@@ -3,7 +3,7 @@
  * ════════════════════════════════════════════════════════════════════════
  *  Seed آزمون آنلاین برای بار-آزمایی ۲۰۰۰ نفره (فاز ۶)
  *
- *  چه می‌سازد (همه در ترم جداگانهٔ LOAD-OE-1405 با isCurrent=0 — به دادهٔ
+ *  چه می‌سازد (همه در ترم جداگانهٔ LOE-1405 با isCurrent=0 — به دادهٔ
  *  آموزشی/مالی واقعی دست نمی‌زند):
  *    · ۲۰۰۰ کاربر/دانشجو با پیشوند قابل‌تشخیص (nationalCode=99xxxxxxxx،
  *      studentCode=LOE########)
@@ -44,7 +44,7 @@ const RESET = process.argv.includes('--reset');
 const CLEANUP = process.argv.includes('--cleanup');
 const MAP_FILE = argOf('map', process.env.LOAD_MAP || '/tmp/online-exam-load-sessions.json');
 
-const TERM_CODE = 'LOAD-OE-1405';
+const TERM_CODE = 'LOE-1405';
 const COURSE_CODE = 'LOE-101';
 const EXAM_TITLE = 'LOAD — آزمون بار ۲۰۰۰ نفره';
 const NC_PREFIX = '99';
