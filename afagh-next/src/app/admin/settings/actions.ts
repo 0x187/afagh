@@ -129,7 +129,8 @@ export async function adminSaveClassroomAction(
       rowsCount: Number(fd.get('rows')) || null,
       colsCount: Number(fd.get('cols')) || null,
       isActive: fd.get('isActive') == null ? 1 : (Number(fd.get('isActive')) ? 1 : 0),
-      isExamHall: fd.get('isExamHall') == null ? 0 : 1,
+      // مقدار «۰» (خیر) هم معتبر است؛ نباید مثل گذشته هر مقدارِ غیرِ null را «۱» کرد.
+      isExamHall: fd.get('isExamHall') == null ? 0 : (Number(fd.get('isExamHall')) ? 1 : 0),
       examCapacity: Number(fd.get('examCapacity')) || null,
     };
         let savedClassroomId = id;
@@ -246,6 +247,62 @@ export async function adminBulkClassroomAction(
       revalidatePath('/admin/settings');
       revalidatePath('/admin/weekly-board');
       return { ok: true, msg: `${owned.length} کلاس ${on ? 'فعال' : 'غیرفعال'} شد.${tail}` };
+    }
+
+    if (op === 'update') {
+      const set: { isActive?: number; isExamHall?: number } = {};
+      const activeRaw = String(fd.get('isActive') ?? '').trim();
+      if (activeRaw === '1' || activeRaw === '0') set.isActive = Number(activeRaw);
+      const examRaw = String(fd.get('isExamHall') ?? '').trim();
+      if (examRaw === '1' || examRaw === '0') set.isExamHall = Number(examRaw);
+      if (Object.keys(set).length === 0) return { ok: false, err: 'هیچ تغییری انتخاب نشده است.' };
+
+      await db.update(classrooms).set(set).where(inArray(classrooms.id, owned));
+
+      // همگام‌سازی سالن امتحان (مثل ذخیرهٔ تکی): وقتی سالن امتحان «بله» شد.
+      if (set.isExamHall === 1) {
+        const full = await db
+          .select({
+            id: classrooms.id,
+            name: classrooms.name,
+            buildingName: classrooms.buildingName,
+            capacity: classrooms.capacity,
+            examCapacity: classrooms.examCapacity,
+            rowsCount: classrooms.rowsCount,
+            colsCount: classrooms.colsCount,
+            universityId: classrooms.universityId,
+          })
+          .from(classrooms)
+          .where(inArray(classrooms.id, owned));
+        for (const r of full) {
+          const hallPayload = {
+            name: r.name,
+            buildingName: r.buildingName ?? null,
+            totalCapacity: r.examCapacity ?? r.capacity ?? 1,
+            rowsCount: r.rowsCount ?? null,
+            colsCount: r.colsCount ?? null,
+            universityId: r.universityId ?? null,
+          };
+          const existingHall = await db
+            .select({ id: exam_halls.id })
+            .from(exam_halls)
+            .where(and(eq(exam_halls.name, r.name), r.universityId ? eq(exam_halls.universityId, r.universityId) : isNull(exam_halls.universityId)))
+            .limit(1);
+          if (existingHall[0]) {
+            await db.update(exam_halls).set(hallPayload).where(eq(exam_halls.id, existingHall[0].id));
+          } else {
+            await db.insert(exam_halls).values(hallPayload);
+          }
+        }
+      }
+
+      revalidatePath('/admin/settings');
+      revalidatePath('/admin/weekly-board');
+      revalidatePath('/admin/exams');
+      const parts: string[] = [];
+      if (set.isActive !== undefined) parts.push(set.isActive ? 'فعال' : 'غیرفعال');
+      if (set.isExamHall !== undefined) parts.push(set.isExamHall ? 'سالن امتحان: بله' : 'سالن امتحان: خیر');
+      return { ok: true, msg: `${owned.length.toLocaleString('fa-IR')} کلاس به‌روزرسانی شد (${parts.join('، ')}).${tail}` };
     }
 
     if (op === 'delete') {

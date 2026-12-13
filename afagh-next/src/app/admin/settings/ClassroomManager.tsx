@@ -586,27 +586,50 @@ export default function ClassroomManager({ rooms, faculties, departments }: { ro
 
  {/* ── نوار عملیات گروهی ── */}
  {selected.size > 0 && (
- <form
- action={bulkAction}
- className="sticky top-2 z-30 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 shadow-md"
- >
- <input type="hidden" name="ids" value={[...selected].join(',')} />
- <span className="text-xs font-black text-indigo-900">
- {selected.size.toLocaleString('fa-IR')} کلاس انتخاب شده
- </span>
- <button
- name="op" value="activate" disabled={bulkPending}
- className="rounded-lg bg-emerald-600 px-3 py-1.5 text-2xs font-bold text-white disabled:opacity-50"
- >
- فعال کردن
- </button>
- <button
- name="op" value="deactivate" disabled={bulkPending}
- className="rounded-lg bg-slate-700 px-3 py-1.5 text-2xs font-bold text-white disabled:opacity-50"
- >
- غیرفعال کردن
- </button>
- {confirmBulkDel ? (
+   <form
+  action={bulkAction}
+  className="sticky top-2 z-30 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 shadow-md"
+  >
+  <input type="hidden" name="ids" value={[...selected].join(',')} />
+  <span className="text-xs font-black text-indigo-900">
+  {selected.size.toLocaleString('fa-IR')} ???? ?????? ???
+  </span>
+  <label className="flex items-center gap-1 text-2xs font-bold text-slate-700">
+    ?????:
+    <select name="isActive" defaultValue="" className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-2xs">
+      <option value="">???? ?????</option>
+      <option value="1">????</option>
+      <option value="0">???????</option>
+    </select>
+  </label>
+  <label className="flex items-center gap-1 text-2xs font-bold text-slate-700">
+    ???? ??????:
+    <select name="isExamHall" defaultValue="" className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-2xs">
+      <option value="">???? ?????</option>
+      <option value="1">???</option>
+      <option value="0">???</option>
+    </select>
+  </label>
+  <button
+  name="op" value="update" disabled={bulkPending}
+  className="rounded-lg bg-indigo-700 px-3 py-1.5 text-2xs font-bold text-white disabled:opacity-50"
+  >
+  ????? ???????
+  </button>
+  <span className="mx-1 hidden h-5 w-px bg-indigo-200 sm:block" aria-hidden />
+  <button
+  name="op" value="activate" disabled={bulkPending}
+  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-2xs font-bold text-white disabled:opacity-50"
+  >
+  ???? ????
+  </button>
+  <button
+  name="op" value="deactivate" disabled={bulkPending}
+  className="rounded-lg bg-slate-700 px-3 py-1.5 text-2xs font-bold text-white disabled:opacity-50"
+  >
+  ??????? ????
+  </button>
+  {confirmBulkDel ? (
  <>
  <button
  name="op" value="delete" disabled={bulkPending}
