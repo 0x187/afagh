@@ -177,7 +177,7 @@ export function isResultVisible(
     case 'AFTER_SUBMIT':
       return true;
     case 'AFTER_CLOSE':
-      return examStatus === 'CLOSED' || graded;
+      return examStatus === 'CLOSED' || attemptStatus === 'PUBLISHED';
     case 'AFTER_PUBLISH':
       return attemptStatus === 'PUBLISHED';
     case 'NEVER':
