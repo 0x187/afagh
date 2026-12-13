@@ -221,7 +221,7 @@ export async function buildSampleDocx(kind: DocKindCode = 'GRAD_DIPLOMA'): Promi
             new TextRun({ text: 'فیلدها: ', bold: true }),
             new TextRun({ text: 'به‌صورت {{نام فیلد}} بنویسید یا Insert → Field → MergeField با همان نام. ' }),
             new TextRun({ text: 'QR: ', bold: true }),
-            new TextRun({ text: 'تگ {%qr} را هرجا بگذارید، تصویر QR همان‌جا چاپ می‌شود. ' }),
+            new TextRun({ text: 'تگ {{%qr}} را هرجا بگذارید، تصویر QR همان‌جا چاپ می‌شود. ' }),
             new TextRun({ text: 'نسخهٔ متنی نشانی: {{qrUrl}}' }),
           ],
         }),
@@ -253,7 +253,7 @@ export async function buildSampleDocx(kind: DocKindCode = 'GRAD_DIPLOMA'): Promi
         new Paragraph({ children: [new TextRun({ text: ' ' })] }),
         new Paragraph({
           children: [
-            new TextRun({ text: '{%qr}', bold: true }),
+            new TextRun({ text: '{{%qr}}', bold: true }),
             new TextRun({ text: '            ' }),
             new TextRun({ text: '{{signer1}}', bold: true }),
             new TextRun({ text: '      ' }),

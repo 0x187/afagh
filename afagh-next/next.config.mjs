@@ -28,7 +28,23 @@ const buildId = process.env.NEXT_PUBLIC_BUILD_ID || `b${Date.now()}`;
 // (پروژه اسکریپت lint جداگانه ندارد؛ دروازه‌های CI تایپ‌چک و تست‌اند.)
 const nextConfig = {
   // minio 8.x -> stream-json export resolution breaks Turbopack bundling; keep it external.
-  serverExternalPackages: ['minio'],
+  // docxtemplater/pizzip/image-module → require های پویا دارند (ماژول‌های درونی‌شان
+  // با مسیرِ رشته‌ای لود می‌شوند)؛ باندل‌کردن‌شان هم بیلد را می‌شکند هم ران‌تایم را.
+  serverExternalPackages: ['minio', 'docxtemplater', 'docxtemplater-image-module-free', 'pizzip'],
+  /**
+   * 🔧 اصلاحِ «Cannot find module 'docxtemplater'» در ایمیج تولید:
+   * خروجی standalone فقط وابستگی‌های «ردیابی‌شده» را در node_modules می‌گذارد
+   * و tracerِ Next ماژول‌های require-پویا (docxtemplater, pizzip و ماژول تصویر)
+   * را از قلم می‌اندازد → در کانتینر واقعاً نبودند و تولیدِ docx با ۵۰۰ می‌مرد.
+   * این کلید آن‌ها را صریحاً به خروجی standalone کپی می‌کند.
+   */
+  outputFileTracingIncludes: {
+    '/**': [
+      './node_modules/docxtemplater/**/*',
+      './node_modules/pizzip/**/*',
+      './node_modules/docxtemplater-image-module-free/**/*',
+    ],
+  },
   reactStrictMode: true,
   /**
    * ⚡ کشِ سمتِ کلاینتِ RSC (staleTimes).
