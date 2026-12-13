@@ -302,7 +302,7 @@ CREATED ─start─► IN_PROGRESS ─submit─► SUBMITTING ─► SUBMITTED �
 `/api/admin/online-exams/[id]/monitor`, `/api/cron/exam-webcam-purge` · داشبورد
 `/admin/online-exams/[id]/monitor` · پیش‌پرواز `/student/online-exams/[id]/check` ·
 `ExamGuard` در رانر. تست خودکار: `tests/online-exam-integrity.test.ts` (۴۰ سنجه) +
-`tests/online-exam-seb.test.ts` (۳۱ سنجه) — هر دو در زنجیرهٔ `npm test` — و `tsc` صفر.
+`tests/online-exam-seb.test.ts` (۳۵ سنجه) — هر دو در زنجیرهٔ `npm test` — و `tsc` صفر.
 
 ---
 
