@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { ALLOWED, isPrivileged } from '@/lib/online-exam-access';
+import { groupConsecutiveByCourse, isMergedOfferingKey } from '@/lib/online-exam-copy-core';
 import { formatJalaliDateTime } from '@/lib/calendar';
 import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
 import { createExamFormAction, listOfferingsForExam } from './actions';
@@ -21,6 +22,7 @@ type ExamRow = {
   groupNumber: number;
   term: string;
   questions: number;
+  mergeKey: string | null;
 };
 
 const statusClass = (s: string) =>
@@ -39,10 +41,26 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
 
   const offeringsRes = await listOfferingsForExam();
   const offerings = offeringsRes.ok ? offeringsRes.offerings : [];
+  const offeringGroups = groupConsecutiveByCourse(offerings);
+
+  /* فاز ۶: اگر پروندهٔ استاد پیدا نشود، قبلاً فیلترِ مالکیت حذف می‌شد و استاد
+     همهٔ درس‌ها را می‌دید. حالا زودتر با پیام برمی‌گردیم — هیچ فهرستِ
+     بی‌فیلتری دیده نمی‌شود. */
+  if (!privileged && !staff) {
+    return (
+      <div className="space-y-4" dir="rtl">
+        <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          پروندهٔ استاد پیدا نشد؛ فهرست آزمون‌ها و درس‌ها تا رفع مشکل نمایش داده نمی‌شود. لطفاً با کارشناس آموزش تماس بگیرید.
+        </div>
+      </div>
+    );
+  }
 
   const res = await db.execute(sql`
     select e.id, e.title, e."examType", e.status, e."startAt", e."endAt",
            c.title as course, o."groupNumber", t.title as term,
+           o."sharedScheduleGroupKey" as "mergeKey",
            (select count(*) from "online_exam_questions" q where q."examId" = e.id)::int as questions
     from "online_exam_defs" e
     join "course_offerings" o on o.id = e."offeringId"
@@ -52,7 +70,7 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
       ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
         select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
       ))` : sql``}
-    order by e.id desc
+    order by c.title, o."groupNumber", e.id desc
     limit 200
   `);
   const exams = (res.rows as unknown as ExamRow[]).map(r => ({
@@ -88,8 +106,15 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
           ارائهٔ درس (ترم جاری)
           <select name="offeringId" required className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
             <option value="">انتخاب درس…</option>
-            {offerings.map(o => (
-              <option key={o.id} value={o.id}>{o.title} — گروه {o.groupNumber} ({o.term})</option>
+            {/* گروه‌بندی بر اساس درس — گروه‌های یک درس و درس‌های ادغامی یکجا */}
+            {offeringGroups.map(g => (
+              <optgroup key={g.courseTitle} label={g.courseTitle}>
+                {g.offerings.map(o => (
+                  <option key={o.id} value={o.id}>
+                    {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}گروه {o.groupNumber} ({o.term})
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -129,7 +154,12 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
             {exams.map(e => (
               <tr key={e.id} className="border-b border-slate-100 hover:bg-slate-50">
                 <td className="p-2.5 font-bold text-slate-800">{e.title}</td>
-                <td className="p-2.5 text-2xs text-slate-600">{e.course} · گروه {e.groupNumber}</td>
+                <td className="p-2.5 text-2xs text-slate-600">
+                  {e.course} · گروه {e.groupNumber}
+                  {isMergedOfferingKey(e.mergeKey) && (
+                    <span title="درس ادغامی (هم‌جلسه)" className="mr-1">🔗</span>
+                  )}
+                </td>
                 <td className="p-2.5 text-2xs text-slate-600">{EXAM_TYPE_LABELS[e.examType] ?? e.examType}</td>
                 <td className="p-2.5">
                   <span className={`rounded px-1.5 py-0.5 text-2xs font-bold ${statusClass(e.status)}`}>

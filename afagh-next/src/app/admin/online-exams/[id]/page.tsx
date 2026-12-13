@@ -9,14 +9,20 @@ import { requireRole } from '@/lib/auth';
 import { ALLOWED, isPrivileged, loadExamForUser } from '@/lib/online-exam-access';
 import { formatJalaliInput } from '@/lib/online-exam-builder';
 import { normalizeLevelCuts } from '@/lib/online-exam-levels';
+import { groupConsecutiveByCourse, isMergedOfferingKey } from '@/lib/online-exam-copy-core';
 import type { ReviewMatrix } from '@/lib/online-exam-types';
+import { copyExamFormAction, listCopyTargetOfferings } from '../actions';
 import ExamBuilderClient from './ExamBuilderClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ExamBuilderPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ExamBuilderPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const user = await requireRole(ALLOWED);
   const { id: rawId } = await params;
+  const sp = await searchParams;
   const examId = Number(rawId);
   if (!Number.isFinite(examId) || examId <= 0) redirect('/admin/online-exams?error=' + encodeURIComponent('شناسهٔ آزمون نامعتبر است.'));
 
@@ -91,8 +97,19 @@ export default async function ExamBuilderPage({ params }: { params: Promise<{ id
     .orderBy(asc(question_bank_items.id))
     .limit(1000);
 
+  // مقصدهای مجازِ کپی — همان ترم، فعال، غیر از ارائهٔ خودِ آزمون (برای استاد فقط مالِ خودش)
+  const copyRes = await listCopyTargetOfferings(examId);
+  const copyTargets = copyRes.ok ? copyRes.offerings : [];
+  const copyGroups = groupConsecutiveByCourse(copyTargets);
+
   return (
-    <ExamBuilderClient
+    <div className="space-y-4">
+      {sp.error && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800" dir="rtl">
+          {sp.error}
+        </div>
+      )}
+      <ExamBuilderClient
       canApprove={isPrivileged(user)}
       exam={{
         id: exam.id,
@@ -151,5 +168,45 @@ export default async function ExamBuilderPage({ params }: { params: Promise<{ id
         topicTags: b.topicTags, defaultScore: Number(b.defaultScore ?? 1), courseId: b.courseId,
       }))}
     />
+
+      {copyGroups.length > 0 && (
+        <form action={copyExamFormAction} dir="rtl"
+          className="grid grid-cols-1 items-end gap-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 md:grid-cols-4">
+          <input type="hidden" name="examId" value={examId} />
+          <div className="md:col-span-1">
+            <div className="text-xs font-black text-slate-800">📋 کپی آزمون به گروه دیگر</div>
+            <p className="mt-1 text-2xs leading-5 text-slate-500">
+              کل آزمون — سؤال‌ها با همان بارم‌بندی، بخش‌ها و استخر تصادفی — به
+              ارائهٔ دیگرِ همین ترم کپی می‌شود و به‌صورت پیش‌نویس ساخته می‌گردد؛
+              پس از بازبینی، آن را منتشر کنید.
+            </p>
+          </div>
+          <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
+            ارائهٔ مقصد (همان ترم)
+            <select name="targetOfferingId" required className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs">
+              <option value="">انتخاب گروه/درس…</option>
+              {copyGroups.map(g => (
+                <optgroup key={g.courseTitle} label={g.courseTitle}>
+                  {g.offerings.map(o => (
+                    <option key={o.id} value={o.id}>
+                      {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}گروه {o.groupNumber}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
+            عنوان (اختیاری)
+            <input name="title" maxLength={200} placeholder={exam.title}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs" />
+          </label>
+          <button type="submit"
+            className="mb-0.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white hover:bg-sky-800">
+            کپی کن
+          </button>
+        </form>
+      )}
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { ALLOWED, PRIVILEGED, isPrivileged, loadExamForUser, offeringOfProfessor } from '@/lib/online-exam-access';
 import { auditChain } from '@/lib/audit-chain';
+import { copyTargetError, remapPoolGroupId, remapSectionId } from '@/lib/online-exam-copy-core';
 import {
   buildQuestionSnapshot, parseJalaliDateTime, pickPoolCandidates, poolEligible,
   publishReadiness, validateExamSettings, type ExamSettingsInput, type PoolCandidate,
@@ -559,13 +560,20 @@ export async function closeExamAction(examId: number): Promise<Result> {
 /** فهرست ارائه‌های قابل انتخاب (برای فرم ایجاد) — در صفحه استفاده می‌شود. */
 export async function listOfferingsForExam(): Promise<{
   ok: true;
-  offerings: { id: number; title: string; term: string; groupNumber: number }[];
+  offerings: { id: number; title: string; term: string; groupNumber: number; mergeKey: string | null }[];
 } | { ok: false; error: string }> {
   try {
     const user = await requireRole(ALLOWED);
     const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
+    /* فاز ۶: اگر پروندهٔ استاد پیدا نشود، قبلاً شرطِ مالکیتِ حذف می‌شد و
+       استاد «همهٔ درس‌ها» را می‌دید. حالا صریحاً خطا می‌دهیم تا هرگز فهرستِ
+       بی‌فیلتر دیده نشود. */
+    if (!isPrivileged(user) && !staff) {
+      return { ok: false, error: 'پروندهٔ استاد پیدا نشد؛ لطفاً با کارشناس آموزش تماس بگیرید.' };
+    }
     const rows = await db.execute(sql`
-      select o.id, c.title, c.code, o."groupNumber", t.title as term
+      select o.id, c.title, c.code, o."groupNumber", t.title as term,
+             o."sharedScheduleGroupKey" as "mergeKey"
       from "course_offerings" o
       join "courses" c on c.id = o."courseId"
       join "academic_terms" t on t.id = o."termId"
@@ -573,11 +581,11 @@ export async function listOfferingsForExam(): Promise<{
         ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
           select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
         ))` : sql``}
-      order by c.title
+      order by c.title, o."groupNumber"
       limit 500
     `);
-    const offerings = (rows.rows as { id: number; title: string; code: string; groupNumber: number; term: string }[])
-      .map(r => ({ id: Number(r.id), title: r.title, term: r.term, groupNumber: Number(r.groupNumber) }));
+    const offerings = (rows.rows as { id: number; title: string; code: string; groupNumber: number; term: string; mergeKey: string | null }[])
+      .map(r => ({ id: Number(r.id), title: r.title, term: r.term, groupNumber: Number(r.groupNumber), mergeKey: r.mergeKey ?? null }));
     return { ok: true, offerings };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'خطا در فهرست ارائه‌ها.' };
@@ -592,5 +600,194 @@ export async function createExamFormAction(formData: FormData): Promise<void> {
   const examType = String(formData.get('examType') ?? 'QUIZ') as ExamType;
   const r = await createExamAction({ offeringId, title, examType });
   if (!r.ok) redirect(`/admin/online-exams?error=${encodeURIComponent(r.error)}`);
+  redirect(`/admin/online-exams/${r.id}`);
+}
+
+// ─────────────────────── کپی آزمون به گروه/درس دیگر ───────────────────────
+
+/**
+ * فهرست ارائه‌های «مقصد مجاز» برای کپی آزمون — همان ترم، فعال، غیر از ارائهٔ
+ * خودِ آزمون؛ برای استاد فقط ارائه‌های خودش. درس‌های ادغامی و گروه‌های دیگرِ
+ * همان درس طبیعتاً در همین فهرست می‌آیند و UI با optgroup یکجا نشان می‌دهد.
+ */
+export async function listCopyTargetOfferings(examId: number): Promise<{
+  ok: true;
+  offerings: { id: number; title: string; groupNumber: number; mergeKey: string | null }[];
+} | { ok: false; error: string }> {
+  try {
+    const user = await requireRole(ALLOWED);
+    const exam = await loadExamForUser(user, examId);
+    const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
+    // استادِ بدون پرونده: به‌جای «نشان دادن همه»، فهرست خالی برگردانید
+    if (!isPrivileged(user) && !staff) return { ok: true, offerings: [] };
+
+    const rows = await db.execute(sql`
+      select o.id, c.title, o."groupNumber", o."sharedScheduleGroupKey" as "mergeKey"
+      from "course_offerings" o
+      join "courses" c on c.id = o."courseId"
+      where o."isActive" = 1 and o."termId" = ${exam.termId} and o.id <> ${exam.offeringId}
+        ${exam.universityId != null ? sql`and o."universityId" = ${exam.universityId}` : sql``}
+        ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
+          select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
+        ))` : sql``}
+      order by c.title, o."groupNumber"
+      limit 500
+    `);
+    const offerings = (rows.rows as { id: number; title: string; groupNumber: number; mergeKey: string | null }[])
+      .map(r => ({ id: Number(r.id), title: String(r.title), groupNumber: Number(r.groupNumber), mergeKey: r.mergeKey ?? null }));
+    return { ok: true, offerings };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'خطا در فهرست مقصدهای کپی.' };
+  }
+}
+
+/**
+ * کپی کامل آزمون به ارائهٔ دیگرِ همان ترم — تنظیمات + بخش‌ها + سؤال‌ها با
+ * همان بارم‌بندی + قواعد استخر. مقصد همیشه DRAFT ساخته می‌شود تا استاد قبل
+ * از انتشار بازبینی کند؛ snapshot سؤال‌ها هم در انتشارِ مقصد از نو ساخته
+ * می‌شود (همان مسیرِ سازندهٔ اصلی) تا منعکس‌کنندهٔ بانکِ روز باشد.
+ */
+export async function copyExamAction(input: { sourceExamId: number; targetOfferingId: number; title?: string }): Promise<Result<{ id: number }>> {
+  try {
+    const user = await requireRole(ALLOWED);
+    const exam = await loadExamForUser(user, input.sourceExamId);
+
+    const [target] = await db
+      .select({
+        id: course_offerings.id,
+        termId: course_offerings.termId,
+        universityId: course_offerings.universityId,
+        isActive: course_offerings.isActive,
+      })
+      .from(course_offerings)
+      .where(eq(course_offerings.id, input.targetOfferingId))
+      .limit(1);
+    if (!target) return { ok: false, error: 'ارائهٔ مقصد پیدا نشد.' };
+
+    if (!isPrivileged(user)) {
+      const staff = await getStaffByUser(user.id);
+      if (!staff || !(await offeringOfProfessor(staff.id, target.id))) {
+        return { ok: false, error: 'ارائهٔ مقصد مربوط به شما نیست.' };
+      }
+    }
+
+    const err = copyTargetError(
+      { examId: exam.id, offeringId: exam.offeringId, termId: exam.termId, universityId: exam.universityId ?? null },
+      { offeringId: target.id, termId: target.termId, universityId: target.universityId ?? null, isActive: target.isActive },
+    );
+    if (err) return { ok: false, error: err };
+
+    const title = (input.title ?? exam.title).trim() || exam.title;
+    if (title.length < 3) return { ok: false, error: 'عنوان آزمون باید حداقل ۳ نویسه باشد.' };
+
+    const newId = await db.transaction(async (tx) => {
+      const [row] = await tx.insert(online_exam_defs).values({
+        universityId: exam.universityId,
+        termId: target.termId,
+        offeringId: target.id,
+        title,
+        description: exam.description,
+        examType: exam.examType,
+        deliveryMode: exam.deliveryMode,
+        structureMode: exam.structureMode,
+        gradingMode: exam.gradingMode,
+        questionBehaviour: exam.questionBehaviour,
+        gradingMethod: exam.gradingMethod,
+        startAt: exam.startAt,
+        endAt: exam.endAt,
+        durationMinutes: exam.durationMinutes,
+        graceSeconds: exam.graceSeconds,
+        attemptsAllowed: exam.attemptsAllowed,
+        passScore: exam.passScore,
+        decimalPlaces: exam.decimalPlaces,
+        shuffleQuestions: exam.shuffleQuestions,
+        shuffleOptions: exam.shuffleOptions,
+        questionsPerPage: exam.questionsPerPage,
+        allowBackwardNav: exam.allowBackwardNav,
+        allowReviewBeforeSubmit: exam.allowReviewBeforeSubmit,
+        accessCodeHash: exam.accessCodeHash,
+        ipAllowlist: exam.ipAllowlist,
+        requireProctor: exam.requireProctor,
+        lockdownLevel: exam.lockdownLevel,
+        // ⚠ هش‌های SEB و وضعیتِ انتشار کپی نمی‌شوند — مالِ همان آزمون‌اند و
+        //   در مسیر انتشار/شروعِ مقصد از نو ساخته می‌شوند.
+        webcamRequired: exam.webcamRequired,
+        webcamIntervalSeconds: exam.webcamIntervalSeconds,
+        resultPolicy: exam.resultPolicy,
+        reviewPolicy: exam.reviewPolicy,
+        reviewMatrix: exam.reviewMatrix,
+        gradeComponent: exam.gradeComponent,
+        gradeSyncMode: exam.gradeSyncMode,
+        requireEduApproval: exam.requireEduApproval,
+        levelCuts: exam.levelCuts,
+        settingsJson: exam.settingsJson,
+        status: 'DRAFT',
+        createdByUserId: user.id,
+      }).returning({ id: online_exam_defs.id });
+      if (!row) throw new Error('کپی آزمون ناموفق بود.');
+
+      // بخش‌ها با نگاشتِ id
+      const srcSections = await tx.select().from(online_exam_sections).where(eq(online_exam_sections.examId, exam.id));
+      const sectionMap = new Map<number, number>();
+      for (const s of srcSections) {
+        const [ns] = await tx.insert(online_exam_sections).values({
+          examId: row.id, title: s.title, order: s.order,
+          timeLimitMinutes: s.timeLimitMinutes, instructions: s.instructions,
+          shuffleQuestions: s.shuffleQuestions, questionsPerPage: s.questionsPerPage,
+        }).returning({ id: online_exam_sections.id });
+        if (ns) sectionMap.set(s.id, ns.id);
+      }
+
+      // قواعد استخر با نگاشتِ id — برای بازنویسی poolGroupId سؤال‌ها
+      const srcPools = await tx.select().from(online_exam_pool_rules).where(eq(online_exam_pool_rules.examId, exam.id));
+      const poolMap = new Map<number, number>();
+      for (const p of srcPools) {
+        const [np] = await tx.insert(online_exam_pool_rules).values({
+          examId: row.id,
+          sectionId: remapSectionId(p.sectionId, sectionMap),
+          tagFilter: p.tagFilter, typeFilter: p.typeFilter,
+          difficultyMin: p.difficultyMin, difficultyMax: p.difficultyMax,
+          drawCount: p.drawCount, scoreEach: p.scoreEach, drawMode: p.drawMode,
+        }).returning({ id: online_exam_pool_rules.id });
+        if (np) poolMap.set(p.id, np.id);
+      }
+
+      // سؤال‌ها با همان ترتیب و بارم (snapshot در انتشار مقصد از نو ساخته می‌شود)
+      const srcQuestions = await tx.select().from(online_exam_questions).where(eq(online_exam_questions.examId, exam.id));
+      for (const q of srcQuestions) {
+        await tx.insert(online_exam_questions).values({
+          examId: row.id,
+          sectionId: remapSectionId(q.sectionId, sectionMap),
+          questionId: q.questionId,
+          order: q.order,
+          score: q.score,
+          isMandatory: q.isMandatory,
+          poolGroupId: remapPoolGroupId(q.poolGroupId, poolMap),
+        });
+      }
+
+      await auditChain(tx, user.id, 'ONLINE_EXAM_COPY', 'online_exam_defs', row.id, {
+        sourceExamId: exam.id, targetOfferingId: target.id,
+        questions: srcQuestions.length, pools: srcPools.length,
+      });
+      return row.id;
+    });
+
+    revalidatePath('/admin/online-exams');
+    return { ok: true, id: newId };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** اکشن فرم کپی — در صفحهٔ سازندهٔ آزمون. */
+export async function copyExamFormAction(formData: FormData): Promise<void> {
+  const examId = Number(formData.get('examId') ?? 0);
+  const targetOfferingId = Number(formData.get('targetOfferingId') ?? 0);
+  const title = String(formData.get('title') ?? '').trim();
+  const back = `/admin/online-exams/${examId}`;
+  if (!Number.isFinite(examId) || examId <= 0) redirect('/admin/online-exams?error=' + encodeURIComponent('شناسهٔ آزمون نامعتبر است.'));
+  const r = await copyExamAction({ sourceExamId: examId, targetOfferingId, title: title || undefined });
+  if (!r.ok) redirect(`${back}?error=${encodeURIComponent(r.error)}`);
   redirect(`/admin/online-exams/${r.id}`);
 }
