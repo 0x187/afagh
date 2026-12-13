@@ -402,6 +402,18 @@ export const ADMIN_MODULES: AdminModule[] = [
     inGrid: true,
   },
   {
+    href: '/admin/online-exams',
+    icon: <Icon emoji="🧪" />,
+    title: 'آزمون آنلاین',
+    desc: 'ساخت آزمون، استخر تصادفی، انتشار و پایش',
+    group: 'exam',
+    roles: ['ADMIN', 'EDU_EXPERT', 'VICE_EDU', 'PROFESSOR'],
+    accent: 'from-sky-900 to-indigo-950 border-sky-700/50',
+    iconBg: 'bg-sky-700/80 border-sky-500/50',
+    inNav: true,
+    inGrid: true,
+  },
+  {
     href: '/admin/evaluations',
     icon: <Icon emoji="🗓️" />,
     title: 'پنجرهٔ ارزشیابی اساتید',

@@ -1,0 +1,156 @@
+import Link from 'next/link';
+import { sql } from 'drizzle-orm';
+import { db } from '@/db';
+import { getStaffByUser, requireRole } from '@/lib/auth';
+import { getCurrentUniversity } from '@/lib/university-scope';
+import { ALLOWED, isPrivileged } from '@/lib/online-exam-access';
+import { formatJalaliDateTime } from '@/lib/calendar';
+import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
+import { createExamFormAction, listOfferingsForExam } from './actions';
+
+export const dynamic = 'force-dynamic';
+
+type ExamRow = {
+  id: number;
+  title: string;
+  examType: string;
+  status: string;
+  startAt: string | null;
+  endAt: string | null;
+  course: string;
+  groupNumber: number;
+  term: string;
+  questions: number;
+};
+
+const statusClass = (s: string) =>
+  s === 'PUBLISHED' ? 'bg-emerald-100 text-emerald-800'
+    : s === 'PENDING_APPROVAL' ? 'bg-sky-100 text-sky-800'
+      : s === 'RUNNING' ? 'bg-indigo-100 text-indigo-800'
+        : s === 'CLOSED' ? 'bg-slate-200 text-slate-700'
+          : 'bg-amber-100 text-amber-800';
+
+export default async function OnlineExamsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const user = await requireRole(ALLOWED);
+  const sp = await searchParams;
+  const privileged = isPrivileged(user);
+  const staff = privileged ? null : await getStaffByUser(user.id);
+  const uni = await getCurrentUniversity().catch(() => null);
+
+  const offeringsRes = await listOfferingsForExam();
+  const offerings = offeringsRes.ok ? offeringsRes.offerings : [];
+
+  const res = await db.execute(sql`
+    select e.id, e.title, e."examType", e.status, e."startAt", e."endAt",
+           c.title as course, o."groupNumber", t.title as term,
+           (select count(*) from "online_exam_questions" q where q."examId" = e.id)::int as questions
+    from "online_exam_defs" e
+    join "course_offerings" o on o.id = e."offeringId"
+    join "courses" c on c.id = o."courseId"
+    join "academic_terms" t on t.id = e."termId"
+    where ${uni ? sql`(e."universityId" = ${uni.id} or e."universityId" is null)` : sql`true`}
+      ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
+        select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
+      ))` : sql``}
+    order by e.id desc
+    limit 200
+  `);
+  const exams = (res.rows as unknown as ExamRow[]).map(r => ({
+    ...r,
+    id: Number(r.id),
+    questions: Number(r.questions),
+    groupNumber: Number(r.groupNumber),
+  }));
+
+  return (
+    <div className="space-y-4" dir="rtl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
+          <p className="text-xs text-slate-500">ساخت آزمون، انتخاب سؤال از بانک، استخر تصادفی و انتشار با snapshot</p>
+        </div>
+        <Link href="/admin/question-bank" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+          بانک سؤال
+        </Link>
+      </div>
+
+      {sp.error && (
+        <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">{sp.error}</div>
+      )}
+      {!offeringsRes.ok && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          فهرست ارائه‌ها بارگذاری نشد: {offeringsRes.error}
+        </div>
+      )}
+
+      <form action={createExamFormAction} className="grid grid-cols-1 items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4">
+        <label className="block text-2xs font-bold text-slate-600 md:col-span-2">
+          ارائهٔ درس (ترم جاری)
+          <select name="offeringId" required className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+            <option value="">انتخاب درس…</option>
+            {offerings.map(o => (
+              <option key={o.id} value={o.id}>{o.title} — گروه {o.groupNumber} ({o.term})</option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-2xs font-bold text-slate-600">
+          عنوان آزمون
+          <input name="title" required minLength={3} maxLength={200}
+            placeholder="مثلاً پایان‌ترم پایگاه داده"
+            className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+        </label>
+        <div className="flex gap-2">
+          <label className="block flex-1 text-2xs font-bold text-slate-600">
+            نوع
+            <select name="examType" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+              {Object.entries(EXAM_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="mb-0.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white hover:bg-sky-800">
+            + ساخت
+          </button>
+        </div>
+      </form>
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <table className="w-full text-right text-xs">
+          <thead>
+            <tr className="bg-slate-100 text-slate-600">
+              <th className="p-2.5">عنوان</th>
+              <th className="p-2.5">درس</th>
+              <th className="p-2.5">نوع</th>
+              <th className="p-2.5">وضعیت</th>
+              <th className="p-2.5">زمان شروع</th>
+              <th className="p-2.5">سؤال</th>
+              <th className="p-2.5 text-center">عملیات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {exams.map(e => (
+              <tr key={e.id} className="border-b border-slate-100 hover:bg-slate-50">
+                <td className="p-2.5 font-bold text-slate-800">{e.title}</td>
+                <td className="p-2.5 text-2xs text-slate-600">{e.course} · گروه {e.groupNumber}</td>
+                <td className="p-2.5 text-2xs text-slate-600">{EXAM_TYPE_LABELS[e.examType] ?? e.examType}</td>
+                <td className="p-2.5">
+                  <span className={`rounded px-1.5 py-0.5 text-2xs font-bold ${statusClass(e.status)}`}>
+                    {STATUS_LABELS[e.status] ?? e.status}
+                  </span>
+                </td>
+                <td className="p-2.5 text-2xs text-slate-600">{e.startAt ? formatJalaliDateTime(e.startAt) : '—'}</td>
+                <td className="p-2.5 font-bold text-slate-700">{e.questions}</td>
+                <td className="p-2.5 text-center">
+                  <Link href={`/admin/online-exams/${e.id}`} className="font-bold text-sky-700 hover:underline">
+                    سازنده / پایش
+                  </Link>
+                </td>
+              </tr>
+            ))}
+            {exams.length === 0 && (
+              <tr><td colSpan={7} className="p-8 text-center text-slate-400">هنوز آزمونی ساخته نشده است.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
