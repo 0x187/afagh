@@ -10,7 +10,7 @@ import { calculateOfficialGpaBreakdown } from '@/lib/regulations-engine';
 import { formatReportCell } from '@/lib/report-format';
 import { getReportPrintBrand } from '@/lib/report-print-brand';
 import { clearReportFilterCache, readFilterCache, writeFilterCache } from './filter-cache';
-import { applyExtraLabels, extraGroupList, extraSelectList, resolveExtraColumns } from './report-extra-sql';
+import { applyExtraLabels, appendExtraGroupBy, appendExtraSelect, extraColumnDefs, extraGroupList, extraSelectList, orgJoins, resolveExtraColumns } from './report-extra-sql';
 import {
   NUM,
   PER,
@@ -657,33 +657,40 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
       const studentConds = sql.join(studentWhere(f), sql` AND `);
       const debtIn = sql`sl."transactionType" IN (${sql.join(DEBT_LEDGER_TYPES.map(t => sql`${t}`), sql`, `)})`;
       const creditIn = sql`sl."transactionType" IN (${sql.join(CREDIT_LEDGER_TYPES.map(t => sql`${t}`), sql`, `)})`;
-      const data = await db.execute<Record<string, unknown>>(sql`
-        SELECT s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
+      /** ستون‌های پایه + «ستون‌های بیشتر» (مشخصات هویتی/تحصیلی/سازمانی) */
+      const baseColumns: ReportColumn[] = [
+        { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
+        { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
+        { key: 'debt', title: 'بدهی (ریال)' }, { key: 'credit', title: 'اعتبار (ریال)' },
+        { key: 'balance', title: 'مانده (ریال)' }, { key: 'txCount', title: 'تراکنش' },
+      ];
+      const extras = resolveExtraColumns('tuition', f.extraCols, baseColumns);
+      const baseSelect = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
           m.name AS major, d.title AS degree,
           COALESCE(SUM(CASE WHEN ${debtIn} THEN sl.amount ELSE 0 END), 0)::int AS debt,
           COALESCE(SUM(CASE WHEN ${creditIn} THEN sl.amount ELSE 0 END), 0)::int AS credit,
           (COALESCE(SUM(CASE WHEN ${debtIn} THEN sl.amount ELSE 0 END), 0)
             - COALESCE(SUM(CASE WHEN ${creditIn} THEN sl.amount ELSE 0 END), 0))::int AS balance,
-          COUNT(sl.id)::int AS txCount
+          COUNT(sl.id)::int AS txCount`;
+      const groupBy = appendExtraGroupBy(sql`s."studentCode", u."firstName", u."lastName", m.name, d.title`, extras);
+      const data = await db.execute<Record<string, unknown>>(sql`
+        SELECT ${appendExtraSelect(baseSelect, extras)}
         FROM students s JOIN users u ON u.id = s."userId"
           LEFT JOIN majors m ON m.id = s."majorId"
           LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+          ${orgJoins(extras)}
           LEFT JOIN student_ledger sl ON sl."studentId" = s.id
           LEFT JOIN academic_terms t ON t.id = sl."termId"
         WHERE s.status = 'ACTIVE' AND ${studentConds} ${termCond}
-        GROUP BY s."studentCode", u."firstName", u."lastName", m.name, d.title
+        GROUP BY ${groupBy}
         ORDER BY balance DESC`);
       const total = data.rows.length;
       const totalDebt = data.rows.reduce((a, x) => a + Number(x.debt), 0);
       const totalCredit = data.rows.reduce((a, x) => a + Number(x.credit), 0);
       return {
-        columns: [
-          { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
-          { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
-          { key: 'debt', title: 'بدهی (ریال)' }, { key: 'credit', title: 'اعتبار (ریال)' },
-          { key: 'balance', title: 'مانده (ریال)' }, { key: 'txCount', title: 'تراکنش' },
-        ],
-        rows: data.rows, total, page: 1, per: total || 1, totalPages: 1,
+        columns: [...baseColumns, ...extraColumnDefs(extras)],
+        rows: extras.length ? applyExtraLabels(data.rows, extras) : data.rows,
+        total, page: 1, per: total || 1, totalPages: 1,
         summary: `جمع بدهی: ${totalDebt.toLocaleString('fa-IR')} ریال — جمع اعتبار: ${totalCredit.toLocaleString('fa-IR')} ریال (بر پایهٔ واژگان کانونی دفتر کل)`,
       };
     }

@@ -107,6 +107,15 @@ const ROSTER_KINDS = [
   'study-cert',
   'no-photo',
   'status-report',
+  // ── مالی ──
+  'tuition',
+  'tuition-statement',
+  'total-payments',
+  'student-payments',
+  // ── نمرات و امتحانات ──
+  'course-grade-status',
+  'transcript-card',
+  'exam-entry-card',
 ] as const;
 
 /** فهرست کاملِ ستون‌های اختیاریِ گزارش‌های «فهرست دانشجویان» */

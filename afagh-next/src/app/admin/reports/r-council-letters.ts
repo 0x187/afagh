@@ -1,5 +1,6 @@
-import type { ReportFilters, ReportResult } from './report-helpers';
+import type { ReportColumn, ReportFilters, ReportResult } from './report-helpers';
 import { paged, studentListReport, studentWhere } from './report-helpers';
+import { applyExtraLabels, appendExtraGroupBy, appendExtraSelect, extraColumnDefs, orgJoins, resolveExtraColumns } from './report-extra-sql';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { requireRole } from '@/lib/auth';
@@ -88,22 +89,26 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
 
     // ── کارنامه: دانشجویان + تعداد اسنپ‌شات کارنامه و دروس نهایی‌شده ──
     case 'transcript-card': {
+      const baseColumns: ReportColumn[] = [
+        { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
+        { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
+        { key: 'y', title: 'ورودی' }, { key: 'snaps', title: 'اسنپ‌شات کارنامه' },
+        { key: 'fin', title: 'درس نهایی‌شده' },
+      ];
+      const extras = resolveExtraColumns('transcript-card', f.extraCols, baseColumns);
       const from = sql`FROM students s JOIN users u ON u.id = s."userId"
         LEFT JOIN majors m ON m.id = s."majorId"
-        LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"`;
-      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
+        LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+        ${orgJoins(extras)}`;
+      const baseSelect = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
         m.name AS major, d.title AS degree, s."entryYear" AS y,
         (SELECT COUNT(*)::int FROM transcript_snapshots ts WHERE ts."studentId" = s.id) AS snaps,
         (SELECT COUNT(*)::int FROM enrollments e WHERE e."studentId" = s.id AND e."gradeStatus" = 'FINALIZED') AS fin`;
       const r = await paged(
-        [
-          { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
-          { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
-          { key: 'y', title: 'ورودی' }, { key: 'snaps', title: 'اسنپ‌شات کارنامه' },
-          { key: 'fin', title: 'درس نهایی‌شده' },
-        ],
-        from, [...studentWhere(f)], cols, sql`ORDER BY code`, f,
+        [...baseColumns, ...extraColumnDefs(extras)],
+        from, [...studentWhere(f)], appendExtraSelect(baseSelect, extras), sql`ORDER BY code`, f,
       );
+      if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
       r.summary = `${r.total.toLocaleString('fa-IR')} پرونده کارنامه`;
       return r;
     }
@@ -111,25 +116,33 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
     // ── کارت ورود به جلسه: دانشجویان دارای تخصیص صندلی در ترم ──
     case 'exam-entry-card': {
       const effectiveTerm = term || (await latestTerm());
+      const baseColumns: ReportColumn[] = [
+        { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
+        { key: 'major', title: 'رشته' }, { key: 'exam_date', title: 'تاریخ آزمون', format: 'DATE' },
+        { key: 'seats', title: 'صندلی' },
+      ];
+      const extras = resolveExtraColumns('exam-entry-card', f.extraCols, baseColumns);
       const from = sql`FROM seat_allocations sa
         JOIN enrollments e ON e.id = sa."enrollmentId"
         JOIN exam_sessions es ON es.id = sa."sessionId"
         JOIN academic_terms t ON t.id = es."termId"
         JOIN students s ON s.id = e."studentId"
         JOIN users u ON u.id = s."userId"
-        LEFT JOIN majors m ON m.id = s."majorId"`;
+        LEFT JOIN majors m ON m.id = s."majorId"
+        LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+        ${orgJoins(extras)}`;
       const conds = [sql`t."termCode" = ${effectiveTerm}`, ...studentWhere(f)];
-      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
+      const baseSelect = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
         m.name AS major, es."examDate" AS exam_date, COUNT(sa.id)::int AS seats`;
       const r = await paged(
-        [
-          { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
-          { key: 'major', title: 'رشته' }, { key: 'exam_date', title: 'تاریخ آزمون', format: 'DATE' },
-          { key: 'seats', title: 'صندلی' },
-        ],
-        from, conds, cols, sql`ORDER BY code, exam_date`, f,
-        sql`s."studentCode", u."firstName", u."lastName", m.name, es."examDate"`,
+        [...baseColumns, ...extraColumnDefs(extras)],
+        from, conds, appendExtraSelect(baseSelect, extras), sql`ORDER BY code, exam_date`, f,
+        appendExtraGroupBy(
+          sql`s."studentCode", u."firstName", u."lastName", m.name, es."examDate"`,
+          extras,
+        ),
       );
+      if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
       r.summary = `${r.total.toLocaleString('fa-IR')} رکورد کارت ورود در ترم ${effectiveTerm}`;
       return r;
     }

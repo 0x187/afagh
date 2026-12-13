@@ -117,6 +117,39 @@ export function extraGroupList(extras: ResolvedExtraColumn[]): Sql {
   return sql.join(extras.map(e => e.expr), sql`, `);
 }
 
+/** SELECT پایه + ستون‌های اختیاری (با کاما) */
+export function appendExtraSelect(base: Sql, extras: ResolvedExtraColumn[]): Sql {
+  return extras.length ? sql`${base}, ${extraSelectList(extras)}` : base;
+}
+
+/** GROUP BY پایه + عبارت‌های ستون‌های اختیاری */
+export function appendExtraGroupBy(base: Sql, extras: ResolvedExtraColumn[]): Sql {
+  return extras.length ? sql`${base}, ${extraGroupList(extras)}` : base;
+}
+
+/**
+ * تعریف ستون‌های خروجی برای ستون‌های اختیاری — برای افزودن به `columns`
+ * گزارش. فقط وقتی از `report-helpers` ایمپورت تایپ می‌شود که چرخهٔ رانتایم
+ * نسازد (type-only).
+ */
+export function extraColumnDefs(extras: ResolvedExtraColumn[]): {
+  key: string;
+  title: string;
+  format?: ExtraColumnDef['format'];
+}[] {
+  return extras.map(e => ({ key: e.key, title: e.title, format: e.format }));
+}
+
+/**
+ * جوین‌های لازم برای ستون‌های سازمانی — فقط اگر کاربر همان ستون را خواسته
+ * باشد، تا گزارش‌های ساده سنگین نشوند. نیاز به alias `m` (majors) دارد.
+ */
+export function orgJoins(extras: ResolvedExtraColumn[]): Sql {
+  const needFaculty = extras.some(e => e.key === 'faculty');
+  const needDept = extras.some(e => e.key === 'department');
+  return sql`${needFaculty ? sql` LEFT JOIN faculties fc ON fc.id = m."facultyId"` : sql``}${needDept ? sql` LEFT JOIN departments dp ON dp.id = m."departmentId"` : sql``}`;
+}
+
 /** کدهای خام را در ردیف‌ها به متن فارسی تبدیل می‌کند (وضعیت/جنسیت/سهمیه). */
 export function applyExtraLabels(
   rows: Record<string, unknown>[],

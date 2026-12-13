@@ -14,8 +14,9 @@
  * - جدول اختصاصی ثبت تغییرات انتخاب واحد وجود ندارد (فقط grade_change_log
  *   برای نمره و audit_logs عمومی)؛ گزارش انتخاب واحد فقط شمارشی است.
  */
-import type { ReportFilters, ReportResult } from './report-helpers';
+import type { ReportColumn, ReportFilters, ReportResult } from './report-helpers';
 import { joinAnd, paged, studentWhere } from './report-helpers';
+import { applyExtraLabels, appendExtraSelect, extraColumnDefs, orgJoins, resolveExtraColumns } from './report-extra-sql';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { requireRole } from '@/lib/auth';
@@ -294,12 +295,14 @@ async function prereqViolations(f: ExtFilters): Promise<ReportResult> {
 /** ۴) وضعیت درس و نمره: فهرست اخذ‌ها با فیلتر ترم + تطبیق دقیق وضعیت نمره و کد سما */
 async function gradeStatusList(f: ExtFilters): Promise<ReportResult> {
   const term = await effectiveTerm(f);
-  const columns = [
+  const baseColumns: ReportColumn[] = [
     { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
     { key: 'course', title: 'درس' }, { key: 'term', title: 'ترم' },
     { key: 'gradeValue', title: 'نمره' }, { key: 'gradeStatus', title: 'وضعیت نمره' },
     { key: 'samaCode', title: 'کد سما' },
   ];
+  const extras = resolveExtraColumns('course-grade-status', f.extraCols, baseColumns);
+  const columns = [...baseColumns, ...extraColumnDefs(extras)];
   if (!term) return empty(columns, 'ترمی یافت نشد');
   const gs = typeof f.gradeStatus === 'string' && f.gradeStatus ? f.gradeStatus : '';
   const sc = typeof f.samaCode === 'string' && f.samaCode ? f.samaCode : '';
@@ -310,6 +313,8 @@ async function gradeStatusList(f: ExtFilters): Promise<ReportResult> {
     JOIN students s ON s.id = e."studentId"
     JOIN users u ON u.id = s."userId"
     LEFT JOIN majors m ON m.id = s."majorId"
+    LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+    ${orgJoins(extras)}
     JOIN courses c ON c.id = o."courseId"`;
   const conds = [
     sql`t."termCode" = ${term}`,
@@ -317,15 +322,16 @@ async function gradeStatusList(f: ExtFilters): Promise<ReportResult> {
     ...(sc ? [sql`e."samaGradeStatusCode" = ${sc}`] : []),
     ...studentWhere(f),
   ];
-  const select = sql`
+  const select = appendExtraSelect(sql`
     s."studentCode" AS code,
     u."firstName" || ' ' || u."lastName" AS name,
     (c.code || ' — ' || c.title) AS course,
     t."termCode" AS term,
     e."gradeValue" AS "gradeValue",
     e."gradeStatus" AS "gradeStatus",
-    e."samaGradeStatusCode" AS "samaCode"`;
+    e."samaGradeStatusCode" AS "samaCode"`, extras);
   const r = await paged(columns, from, conds, select, sql`ORDER BY code, course`, f);
+  if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
   const extra = `${gs ? ` — وضعیت: ${gs}` : ''}${sc ? ` — کد سما: ${sc}` : ''}`;
   r.summary = `${r.total.toLocaleString('fa-IR')} رکورد درس و نمره در ترم ${term}${extra}`;
   return r;

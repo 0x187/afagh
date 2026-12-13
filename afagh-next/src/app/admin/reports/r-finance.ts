@@ -1,5 +1,6 @@
-import type { ReportFilters, ReportResult, ReportRow } from './report-helpers';
+import type { ReportColumn, ReportFilters, ReportResult, ReportRow } from './report-helpers';
 import { PER, joinAnd, paged, studentWhere } from './report-helpers';
+import { applyExtraLabels, appendExtraSelect, extraColumnDefs, orgJoins, resolveExtraColumns } from './report-extra-sql';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { CREDIT_LEDGER_TYPES, DEBT_LEDGER_TYPES, DISCOUNT_LEDGER_TYPES, PAID_LEDGER_TYPES, ledgerTypesCsv } from '@/lib/ledger-balance';
@@ -383,11 +384,22 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
 
   // ── صورت‌حساب شهریه دانشجو: تجمیع student_ledger ──
   if (kind === 'tuition-statement') {
+    const baseColumns: ReportColumn[] = [
+      { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
+      { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
+      { key: 'y', title: 'ورودی', format: 'YEAR' },
+      { key: 'charge', title: 'بدهی شهریه', format: 'MONEY' },
+      { key: 'discount', title: 'تخفیف', format: 'MONEY' }, { key: 'paid', title: 'پرداختی', format: 'MONEY' },
+      { key: 'unmapped', title: 'طبقه‌بندی‌نشده', format: 'MONEY' },
+      { key: 'balance', title: 'مانده بدهی', format: 'MONEY' }, { key: 'txns', title: 'تراکنش', format: 'NUMBER' },
+    ];
+    const extras = resolveExtraColumns('tuition-statement', f.extraCols, baseColumns);
     const from = sql`FROM students s JOIN users u ON u.id = s."userId"
       LEFT JOIN majors m ON m.id = s."majorId"
       LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+      ${orgJoins(extras)}
       ${ledgerSumJoin({ term: f.term })}`;
-    const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
+    const baseSelect = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
       m.name AS major, d.title AS degree, s."entryYear" AS y,
       sl."charge"::bigint AS charge,
       sl."discount"::bigint AS discount,
@@ -396,18 +408,11 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
       (sl."charge" - sl."discount" - sl."paid")::bigint AS balance,
       sl."txnCount" AS txns`;
     const r = await paged(
-      [
-        { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
-        { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
-        { key: 'y', title: 'ورودی', format: 'YEAR' },
-        { key: 'charge', title: 'بدهی شهریه', format: 'MONEY' },
-        { key: 'discount', title: 'تخفیف', format: 'MONEY' }, { key: 'paid', title: 'پرداختی', format: 'MONEY' },
-        { key: 'unmapped', title: 'طبقه‌بندی‌نشده', format: 'MONEY' },
-        { key: 'balance', title: 'مانده بدهی', format: 'MONEY' }, { key: 'txns', title: 'تراکنش', format: 'NUMBER' },
-      ],
-      from, studentWhere(f), cols, sql`ORDER BY balance DESC`, f,
+      [...baseColumns, ...extraColumnDefs(extras)],
+      from, studentWhere(f), appendExtraSelect(baseSelect, extras), sql`ORDER BY balance DESC`, f,
     );
-   r.summary = `${faAmount(r.total)} دانشجو${f.term ? ` — ترم ${f.term}` : ' — همه ترم‌ها'} (مانده = بدهی − تخفیف − پرداختی)` + pagedNote(r);
+    if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
+    r.summary = `${faAmount(r.total)} دانشجو${f.term ? ` — ترم ${f.term}` : ' — همه ترم‌ها'} (مانده = بدهی − تخفیف − پرداختی)` + pagedNote(r);
     return r;
   }
 
@@ -424,16 +429,27 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
 
   // ── ۱) گزارش کل پرداختی دانشجویان: مانده حساب + کل پرداختی هر دانشجو ──
   if (kind === 'total-payments') {
+    const baseColumns: ReportColumn[] = [
+      { key: 'code', title: 'شماره دانشجو' },
+      { key: 'name', title: 'نام و نام خانوادگی' },
+      { key: 'major', title: 'رشته' },
+      { key: 'balance', title: 'مانده حساب', format: 'MONEY' },
+      { key: 'paid', title: 'کل پرداختی', format: 'MONEY' },
+      { key: 'unmapped', title: 'طبقه‌بندی‌نشده', format: 'MONEY' },
+    ];
+    const extras = resolveExtraColumns('total-payments', f.extraCols, baseColumns);
     const from = sql`FROM students s
       JOIN users u ON u.id = s."userId"
       LEFT JOIN majors m ON m.id = s."majorId"
       LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+      ${orgJoins(extras)}
       ${ledgerSumJoin({ term: f.term, uni: f.universityId })}`;
-    const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
+    const baseSelect = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
       m.name AS major, d.title AS degree,
       (sl."charge" - sl."discount" - sl."paid")::bigint AS balance,
       sl."paid"::bigint AS paid,
       sl."unmapped"::bigint AS unmapped`;
+    const cols = appendExtraSelect(baseSelect, extras);
     /**
      * فقط دانشجویانی که در بازهٔ انتخابی ردیفِ دفتر مالی دارند.
      * پیش‌تر همهٔ ۳۹٬۹۵۴ دانشجو (حتی آن‌ها که هیچ ردیف مالی نداشتند) با
@@ -441,16 +457,10 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
      */
     const conds = [...studentWhere(f), sql`sl."txnCount" > 0`];
     const r = await paged(
-      [
-        { key: 'code', title: 'شماره دانشجو' },
-        { key: 'name', title: 'نام و نام خانوادگی' },
-        { key: 'major', title: 'رشته' },
-        { key: 'balance', title: 'مانده حساب', format: 'MONEY' },
-        { key: 'paid', title: 'کل پرداختی', format: 'MONEY' },
-        { key: 'unmapped', title: 'طبقه‌بندی‌نشده', format: 'MONEY' },
-      ],
+      [...baseColumns, ...extraColumnDefs(extras)],
       from, conds, cols, sql`ORDER BY paid DESC, s."studentCode"`, f,
     );
+    if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
     // جمع کل باید روی **همهٔ** ردیف‌ها باشد؛ قبلاً فقط ۵۰ ردیفِ صفحهٔ جاری
     // جمع می‌شد و «جمع پرداختی: ۰ ریال» می‌داد در حالی که گزارش پر از عدد بود.
     const agg = await db.execute<{ paid: string }>(sql`
@@ -465,10 +475,25 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
 
   // ── ۲) گزارش پرداختی دانشجویان (تفصیلی): هر فیش پرداخت ──
   if (kind === 'student-payments') {
+    const baseColumns: ReportColumn[] = [
+      { key: 'code', title: 'شماره دانشجو' },
+      { key: 'name', title: 'نام و نام خانوادگی' },
+      { key: 'major', title: 'رشته' },
+      { key: 'paytype', title: 'نوع پرداخت' },
+      { key: 'paydate', title: 'تاریخ', format: 'DATE' },
+      { key: 'receipt', title: 'شماره فیش' },
+      { key: 'account', title: 'شماره حساب' },
+      { key: 'track', title: 'شماره پیگیری' },
+      { key: 'bank', title: 'بانک' },
+      { key: 'amount', title: 'مبلغ', format: 'MONEY' },
+    ];
+    const extras = resolveExtraColumns('student-payments', f.extraCols, baseColumns);
     const from = sql`FROM student_ledger sl
       JOIN students s ON s.id = sl."studentId"
       JOIN users u ON u.id = s."userId"
       LEFT JOIN majors m ON m.id = s."majorId"
+      LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+      ${orgJoins(extras)}
       ${termJoin}`;
     const conds = [...studentWhere(f), PAID, uniCond];
     if (f.q) {
@@ -477,7 +502,7 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
         OR ${fullNameCond(sql`u."firstName"`, sql`u."lastName"`, String(f.q)) ?? sql`1 = 0`}
         OR sl."receiptNo" ILIKE ${like} ESCAPE '\\')`);
     }
-    const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
+    const baseSelect = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
       m.name AS major,
       COALESCE(sl."depositType", sl."transactionType") AS paytype,
       COALESCE(sl."depositDate", sl."createdAt") AS paydate,
@@ -485,24 +510,15 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
       sl."referenceId"::text AS track, sl."bankName" AS bank,
       sl.amount AS amount`;
     const r = await paged(
-      [
-        { key: 'code', title: 'شماره دانشجو' },
-        { key: 'name', title: 'نام و نام خانوادگی' },
-        { key: 'major', title: 'رشته' },
-        { key: 'paytype', title: 'نوع پرداخت' },
-        { key: 'paydate', title: 'تاریخ', format: 'DATE' },
-        { key: 'receipt', title: 'شماره فیش' },
-        { key: 'account', title: 'شماره حساب' },
-        { key: 'track', title: 'شماره پیگیری' },
-        { key: 'bank', title: 'بانک' },
-        { key: 'amount', title: 'مبلغ', format: 'MONEY' },
-      ],
-      from, conds, cols, sql`ORDER BY COALESCE(sl."depositDate", sl."createdAt") DESC, sl.id DESC`, f,
+      [...baseColumns, ...extraColumnDefs(extras)],
+      from, conds, appendExtraSelect(baseSelect, extras),
+      sql`ORDER BY COALESCE(sl."depositDate", sl."createdAt") DESC, sl.id DESC`, f,
     );
     r.rows = r.rows.map(x => {
       const k = String(x.paytype ?? '');
       return { ...x, paytype: DEPOSIT_FA[k] ?? TXN_FA[k] ?? (k || '—') };
     });
+    if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
     // جمع از **کلِ** مجموعهٔ فیلترشده (همان from/conds) گرفته می‌شود، نه از
     // ردیف‌های صفحه؛ قبلاً «جمع صفحهٔ جاری» بود و با صفحه‌بندی تغییر می‌کرد.
     const agg = await db.execute<{ amount: string }>(sql`
