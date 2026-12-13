@@ -20,7 +20,7 @@
  *  (فلگ react-server برای عبور از import 'server-only' در online-exam-access است.)
  * ════════════════════════════════════════════════════════════════════════
  */
-import { universityMismatch } from '../src/lib/online-exam-access.ts';
+import { universityMismatch } from '../src/lib/online-exam-scope.ts';
 import { copyTargetError } from '../src/lib/online-exam-copy-core.ts';
 
 let pass = 0;

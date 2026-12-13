@@ -3,6 +3,7 @@ import 'server-only';
 import { and, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
+  course_offerings,
   online_exam_attempts, online_exam_defs, online_exam_events, online_exam_incidents,
   online_exam_webcam_shots,
 } from '@/db/schema';
@@ -72,10 +73,20 @@ export async function checkRunAccess(
     status: online_exam_attempts.status,
     lockdown: online_exam_attempts.lockdownLevelAtStart,
     sebVerifiedAt: online_exam_attempts.sebVerifiedAt,
+    examUniversityId: online_exam_defs.universityId,
+    offeringUniversityId: course_offerings.universityId,
   }).from(online_exam_attempts)
+    .innerJoin(online_exam_defs, eq(online_exam_defs.id, online_exam_attempts.examId))
+    .innerJoin(course_offerings, eq(course_offerings.id, online_exam_defs.offeringId))
     .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
     .limit(1);
   if (!attempt) return { ok: false, status: 404, error: 'تلاش پیدا نشد.' };
+
+  // 🔒 مرز دانشگاه (دفاع در عمق): تلاشِ قدیمی/متقاطع نباید از مسیر اجرا عبور کند.
+  // همان تقدم resolveExamUniversityId: exam.universityId اگر نبود → offering.
+  if (universityMismatch(student.universityId, attempt.examUniversityId ?? attempt.offeringUniversityId)) {
+    return { ok: false, status: 403, error: 'این آزمون به دانشگاه دیگری تعلق دارد.', reason: 'UNIVERSITY_MISMATCH' };
+  }
 
   // تلاش بسته/ابطال‌شده: تصمیم با مسیر خودش است، نه گارد.
   if (attempt.status !== 'IN_PROGRESS') return { ok: true, examId: attempt.examId, status: attempt.status };

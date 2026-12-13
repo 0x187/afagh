@@ -51,21 +51,7 @@ export async function resolveExamUniversityId(exam: {
   return offering?.universityId ?? null;
 }
 
-/**
- * تعارضِ قطعیِ دانشگاه دانشجو با دانشگاه آزمون.
- *
- * سیاستِ سازگاری: اگر هر یک از دو طرف NULL باشد (دادهٔ قدیمی/مبهم) تعارض
- * اعلام نمی‌شود؛ فقط وقتی **هر دو** مقدار دارند و متفاوت‌اند رد می‌شود.
- * این همان قاعده‌ای است که کپی/فهرست هم استفاده می‌کند تا یک دانشگاه نتواند
- * آزمونِ دانشگاه دیگر را ببیند یا شروع کند.
- */
-export function universityMismatch(
-  studentUniversityId: number | null | undefined,
-  examUniversityId: number | null | undefined,
-): boolean {
-  if (studentUniversityId == null || examUniversityId == null) return false;
-  return Number(studentUniversityId) !== Number(examUniversityId);
-}
+export { universityMismatch } from './online-exam-scope';
 
 /**
  * دسترسی به آزمون: مدیر/آموزش همه؛ استاد فقط آزمون درس خودش.
