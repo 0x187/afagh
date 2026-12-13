@@ -1,4 +1,5 @@
 import { requireRole } from '@/lib/auth';
+import { getPrintIssuer } from '@/lib/print-issuer';
 import { getStudentFinance, listFinanceStudents } from '@/lib/finance-engine';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
@@ -13,6 +14,7 @@ const FINANCE = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE'] as never[];
 
 export default async function StudentStatementPage(props: { searchParams: Promise<{ studentId?: string; q?: string }> }) {
   await requireRole(FINANCE);
+  const issuer = await getPrintIssuer();
   const currentUniversity = await getCurrentUniversity();
   if (!currentUniversity) return <div className="card p-6 text-center text-slate-500">دانشگاه فعال یافت نشد</div>;
 
@@ -41,6 +43,8 @@ export default async function StudentStatementPage(props: { searchParams: Promis
       degreeCode={fin.student.degreeCode}
       majorTitle={fin.student.majorTitle}
       degreeTitle={fin.student.degreeTitle}
+      issuerName={issuer?.name ?? null}
+      issuerRole={issuer?.role ?? null}
     />
   );
 }

@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { degree_level_configs, majors, student_cards, students, universities, users } from '@/db/schema';
 import { requireRoleOrPermission } from '@/lib/permissions-enforcer';
+import { getPrintIssuer } from '@/lib/print-issuer';
+import PrintIssuerFooter from '@/components/PrintIssuerFooter';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getPublicBaseUrl, getSetting } from '@/lib/settings';
 import { qrSvg } from '@/lib/qr';
@@ -26,6 +28,7 @@ export default async function StudentCardPrintPage({ params }: { params: Promise
  ['ADMIN', 'EDU_EXPERT', 'ARCHIVE_EXPERT', 'MILITARY_OFFICER', 'GRADUATEAFFAIRS'],
  ['students:view_dossier'],
  );
+ const issuer = await getPrintIssuer();
 
  const { studentId: rawId } = await params;
  const studentId = Number(rawId || 0);
@@ -137,6 +140,7 @@ export default async function StudentCardPrintPage({ params }: { params: Promise
  />
  </div>
  )}
+ <PrintIssuerFooter issuer={issuer} className="mt-2 border-t border-slate-300 pt-1 text-[8px] text-slate-600 print:text-black" />
  </div>
  </div>
  );

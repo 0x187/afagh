@@ -1,6 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
+import { getPrintIssuer } from '@/lib/print-issuer';
+import PrintIssuerFooter from '@/components/PrintIssuerFooter';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { DOC_KIND_BY_CODE, isDocKind, renderDocTemplate } from '@/lib/doc-template';
 import { buildDocVars, findStudentIdByCode } from '@/lib/doc-template-server';
@@ -66,6 +68,7 @@ export default async function StudentDocPrintPage(props: {
 }
 
 async function StudentDocBody({ kind, studentId, uniId }: { kind: string; studentId: number; uniId: number | null }) {
+  const issuer = await getPrintIssuer();
   if (!isDocKind(kind)) notFound();
   const built = await buildDocVars({ kind, universityId: uniId, studentId }).catch((e: unknown) => {
     return { error: e instanceof Error ? e.message : 'ساخت سند ناموفق بود.' };
@@ -106,7 +109,11 @@ async function StudentDocBody({ kind, studentId, uniId }: { kind: string; studen
           قالب این سند فایل ورد است؛ با «دانلود Word» فایل پرشده را بگیرید و از Word چاپ/PDF بگیرید.
         </div>
       ) : (
-        <div className="transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }} dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }}>
+          <div dangerouslySetInnerHTML={{ __html: html }} />
+          {/* صادرکنندهٔ نسخه — داخل ناحیهٔ چاپی تا روی کاغذ بیاید */}
+          <PrintIssuerFooter issuer={issuer} className="border-t border-slate-300 px-4 py-1 text-[8px] text-slate-600 print:text-black" />
+        </div>
       )}
     </>
   );

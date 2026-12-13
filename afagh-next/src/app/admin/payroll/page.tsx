@@ -6,6 +6,7 @@ import { getTermScope } from '@/lib/term-scope';
 import { getSetting } from '@/lib/settings';
 import LivePayrollClient from './LivePayrollClient';
 import PayrollEngineClient from './PayrollEngineClient';
+import { getPrintIssuer } from '@/lib/print-issuer';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,8 @@ export default async function PayrollPage(props: { searchParams: Promise<{ tab?:
  const scopeTermTitle = termScope?.selectedId
  ? (termScope.terms.find((t) => t.id === termScope.selectedId)?.title ?? null)
  : null;
- return <PayrollEngineClient universityTitle={uniTitle} termTitle={scopeTermTitle} />;
+ const issuer = await getPrintIssuer();
+ return <PayrollEngineClient universityTitle={uniTitle} termTitle={scopeTermTitle} issuerName={issuer?.name ?? null} issuerRole={issuer?.role ?? null} />;
  }
 
  const term = await currentTerm();

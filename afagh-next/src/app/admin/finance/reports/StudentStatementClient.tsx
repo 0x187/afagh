@@ -81,6 +81,9 @@ interface Props {
   universityTitle?: string | null;
   logoUrl?: string | null;
   verify?: { url: string; qr: string; expiresAt: string | null; code?: string | null } | null;
+  /** صادرکنندهٔ نسخه (فوتر «چاپ/صدور توسط …») — از سرور */
+  issuerName?: string | null;
+  issuerRole?: string | null;
 }
 
 function generateCSV(data: StatementRow[], studentName: string, studentCode: string): string {
@@ -121,7 +124,7 @@ function SumBox({ icon, label, value, tone, sub }: { icon: string; label: string
 
 export default function StudentStatementClient({
   studentId, studentName, studentCode, majorCode, degreeCode, majorTitle, degreeTitle,
-  universityTitle, logoUrl, verify,
+  universityTitle, logoUrl, verify, issuerName, issuerRole,
 }: Props) {
   const [data, setData] = useState<StatementRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -323,6 +326,8 @@ export default function StudentStatementClient({
           viewerRole="FINANCE"
           universityTitle={universityTitle}
           logoUrl={logoUrl}
+          issuerName={issuerName ?? undefined}
+          issuerRole={issuerRole ?? undefined}
           verifyBlock={verify ? <FinanceVerifyBlock url={verify.url} qr={verify.qr} expiresAt={verify.expiresAt} code={verify.code} /> : undefined}
         />
       </div>

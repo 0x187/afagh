@@ -10,6 +10,8 @@
  */
 'use client';
 
+import PrintIssuerFooter from '@/components/PrintIssuerFooter';
+
 import React, { useMemo, useReducer } from 'react';
 import Link from 'next/link';
 import {
@@ -37,7 +39,7 @@ import BankDisketteTab from './components/BankDisketteTab';
 import CoefficientsRulesTab from './components/CoefficientsRulesTab';
 import { notify } from '@/lib/ui-feedback';
 
-export default function PayrollEngineClient({ universityTitle, termTitle }: { universityTitle?: string | null; termTitle?: string | null } = {}) {
+export default function PayrollEngineClient({ universityTitle, termTitle, issuerName, issuerRole }: { universityTitle?: string | null; termTitle?: string | null; issuerName?: string | null; issuerRole?: string | null } = {}) {
  const [state, dispatch] = useReducer(
  payrollReducer,
  null,
@@ -457,6 +459,8 @@ export default function PayrollEngineClient({ universityTitle, termTitle }: { un
  </div>
  </div>
 
+ <PrintIssuerFooter issuer={{ name: issuerName ?? null, role: issuerRole ?? null }} className="border-t border-slate-300 px-6 py-1 text-[8px] text-slate-600 print:text-black" />
+
  <div className="p-4 bg-slate-50 border-t flex justify-end gap-2 print:hidden">
  <button
  onClick={() => setSelectedDecreeForView(null)}
@@ -681,6 +685,8 @@ export default function PayrollEngineClient({ universityTitle, termTitle }: { un
  </div>
  </div>
  </div>
+
+ <PrintIssuerFooter issuer={{ name: issuerName ?? null, role: issuerRole ?? null }} className="border-t border-slate-300 px-6 py-1 text-[8px] text-slate-600 print:text-black" />
 
  {/* Payslip Footer */}
  <div className="p-4 bg-slate-50 border-t flex justify-end gap-2 print:hidden">

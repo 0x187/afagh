@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
+import { getPrintIssuer } from '@/lib/print-issuer';
+import PrintIssuerFooter from '@/components/PrintIssuerFooter';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { DEGREE_TYPE_LABELS } from '@/lib/degree-labels';
 import { degreeTypeToKind, isDocKind, renderDocTemplate } from '@/lib/doc-template';
@@ -16,6 +18,7 @@ export const dynamic = 'force-dynamic';
  */
 export default async function DegreePrintPage(props: { params: Promise<{ id: string }> }) {
   await requireRole(['ADMIN', 'GRADUATEAFFAIRS']);
+  const issuer = await getPrintIssuer();
   const { id } = await props.params;
   const degreeId = Number(id);
   if (!Number.isFinite(degreeId) || degreeId <= 0) notFound();
@@ -90,7 +93,10 @@ export default async function DegreePrintPage(props: { params: Promise<{ id: str
           </div>
         </div>
       ) : (
-        <div className="transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }} dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }}>
+          <div dangerouslySetInnerHTML={{ __html: html }} />
+          <PrintIssuerFooter issuer={issuer} className="border-t border-slate-300 px-4 py-1 text-[8px] text-slate-600 print:text-black" />
+        </div>
       )}
     </div>
   );

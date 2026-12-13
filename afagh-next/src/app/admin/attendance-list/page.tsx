@@ -5,6 +5,8 @@ import {
  faculties, schedules, students, users,
 } from '@/db/schema';
 import { requireRoleOrPermission } from '@/lib/permissions-enforcer';
+import { getPrintIssuer } from '@/lib/print-issuer';
+import PrintIssuerFooter from '@/components/PrintIssuerFooter';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { faDigits } from '@/lib/calendar';
 import { jalaliDateOf } from '@/lib/scheduling-core';
@@ -62,6 +64,7 @@ type ClassGroup = {
 
 export default async function AttendanceListPage({ searchParams }: { searchParams?: Promise<{ term?: string; cid?: string; photos?: string; sort?: string }> }) {
  await requireRoleOrPermission([...ATT_ROLES], [...ATT_PERMISSION]);
+ const issuer = await getPrintIssuer();
  const uni = await getCurrentUniversity().catch(() => null);
  const universityId = uni?.id ?? null;
  const sp: { term?: string; cid?: string; photos?: string; sort?: string } = (await searchParams) ?? {};
@@ -392,6 +395,7 @@ export default async function AttendanceListPage({ searchParams }: { searchParam
  </tr>
  </tbody>
  </table>
+ <PrintIssuerFooter issuer={issuer} className="mt-1 border-t border-slate-300 pt-1 text-[8px] text-slate-600 print:text-black" />
  </div>
  )}
  </div>

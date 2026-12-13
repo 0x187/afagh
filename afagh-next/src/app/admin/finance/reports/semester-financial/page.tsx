@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { db } from '@/db';
 import { sql } from 'drizzle-orm';
 import { requireRole } from '@/lib/auth';
+import { getPrintIssuer } from '@/lib/print-issuer';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getReportPrintBrand } from '@/lib/report-print-brand';
 import { faNum } from '@/lib/report-format';
@@ -50,6 +51,7 @@ export default async function SemesterFinancialReportPage(props: {
   searchParams: Promise<{ term?: string; run?: string }>;
 }) {
   await requireRole(ROLES);
+  const issuer = await getPrintIssuer();
   const sp = await props.searchParams;
   const uni = await getCurrentUniversity();
   const uid = uni?.id ?? null;
@@ -232,7 +234,7 @@ export default async function SemesterFinancialReportPage(props: {
         </table>
 
         <div className="ff-foot">
-          <span>تهیه‌کننده: سیستم جامع مالی آفاق</span>
+          <span>تهیه‌کننده: {issuer?.name ?? 'سیستم جامع مالی آفاق'}{issuer?.role ? ` — ${issuer.role}` : ''}</span>
           <span>مسئولیت صحت اطلاعات بر عهدهٔ اداره مالی است.</span>
         </div>
       </div>
