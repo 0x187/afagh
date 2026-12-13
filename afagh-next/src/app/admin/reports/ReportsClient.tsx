@@ -930,16 +930,24 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                               {groups.map(g => (
                                 <div key={g.name}>
                                   <p className="sticky top-0 bg-slate-100 px-2 py-1 text-2xs font-extrabold text-slate-600">{g.name}</p>
-                                  {g.items.map(x => (
-                                    <label key={x.key} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2 py-1.5 last:border-b-0 hover:bg-slate-50">
-                                      <input
-                                        type="checkbox"
-                                        checked={extraCols.includes(x.key)}
-                                        onChange={e => setExtraColumn(x.key, e.target.checked)}
-                                      />
-                                      <span className="font-medium text-slate-800">{x.title}</span>
-                                    </label>
-                                  ))}
+                                  {g.items.map(x => {
+                                    const selected = extraCols.includes(x.key);
+                                    /* اگر همین حالا در جدول هست و به‌عنوان «ستون بیشتر» انتخاب
+                                       نشده، چک‌باکس غیرفعال می‌شود تا کاربر گیج نشود. */
+                                    const present = resCols.some(c => c.key === x.key);
+                                    return (
+                                      <label key={x.key} className={`flex items-center gap-2 border-b border-slate-100 px-2 py-1.5 last:border-b-0 ${present && !selected ? 'opacity-60' : 'cursor-pointer hover:bg-slate-50'}`}>
+                                        <input
+                                          type="checkbox"
+                                          checked={selected}
+                                          disabled={present && !selected}
+                                          onChange={e => setExtraColumn(x.key, e.target.checked)}
+                                        />
+                                        <span className="font-medium text-slate-800">{x.title}</span>
+                                        {present && <span className="ms-auto text-2xs text-slate-400">در گزارش هست</span>}
+                                      </label>
+                                    );
+                                  })}
                                 </div>
                               ))}
                             </div>
