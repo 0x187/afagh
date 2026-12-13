@@ -45,6 +45,18 @@ export function parseJalaliDateTime(input: string | null | undefined): Date | nu
   return new Date(Date.UTC(g.gy, g.gm - 1, g.gd, hh - 3, mm - 30));
 }
 
+/**
+ * «1405/10/20 09:00» → { date: '1405/10/20', time: '09:00' }
+ * برای جداکردن two فیلدِ تاریخ و ساعت در UI (قراردادِ سمتِ سرور همان رشتهٔ
+ * ترکیبی است؛ فقط نمایش و ورودی جدا میشود).
+ */
+export function splitJalaliDateTime(input: string | null | undefined): { date: string; time: string } {
+  const s = String(input ?? '').trim();
+  if (!s) return { date: '', time: '' };
+  const parts = s.split(/\s+/);
+  return { date: parts[0] ?? '', time: parts.slice(1).join(' ') };
+}
+
 /** Date → «1405/10/20 09:00» (برای مقدار input و نمایش یکدست). */
 export function formatJalaliInput(input: Date | null | undefined): string {
   if (!input) return '';

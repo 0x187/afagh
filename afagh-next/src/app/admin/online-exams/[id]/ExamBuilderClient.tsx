@@ -4,15 +4,17 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ExamSettingsInput } from '@/lib/online-exam-builder';
-import type { ExamType, LevelCut, LockdownLevel, ReviewMatrix } from '@/lib/online-exam-types';
+import { splitJalaliDateTime } from '@/lib/online-exam-builder';
+import type { BankQuestionInput } from '@/lib/question-bank-core';
+import type { AnswerKey, ExamType, LevelCut, LockdownLevel, ReviewMatrix } from '@/lib/online-exam-types';
 import {
   BEHAVIOUR_LABELS, DELIVERY_LABELS, EXAM_TYPE_LABELS, GRADE_COMPONENT_LABELS,
   GRADING_METHOD_LABELS, LOCKDOWN_LABELS, QUESTION_TYPE_LABELS, RESULT_POLICY_LABELS, REVIEW_ITEM_LABELS,
   REVIEW_ITEMS, REVIEW_PHASES, REVIEW_PHASE_LABELS, STATUS_LABELS, STRUCTURE_LABELS,
 } from '@/lib/online-exam-labels';
 import {
-  addExamQuestionsAction, approveExamAction, closeExamAction, deletePoolRuleAction,
-  deleteSectionAction, publishExamAction, removeExamQuestionAction, saveExamSettingsAction,
+  addExamQuestionsAction, approveExamAction, closeExamAction, createExamQuestionAction,
+  deletePoolRuleAction, deleteSectionAction, publishExamAction, removeExamQuestionAction, saveExamSettingsAction,
   savePoolRuleAction, saveSectionAction, unpublishExamAction, updateExamQuestionAction,
 } from '../actions';
 
@@ -59,7 +61,6 @@ export default function ExamBuilderClient({
     title: exam.title, examType: exam.examType, deliveryMode: exam.deliveryMode,
     structureMode: exam.structureMode, gradingMode: exam.gradingMode,
     questionBehaviour: exam.questionBehaviour, gradingMethod: exam.gradingMethod,
-    startAtText: exam.startAtText, endAtText: exam.endAtText,
     durationMinutes: String(exam.durationMinutes), graceSeconds: String(exam.graceSeconds),
     attemptsAllowed: String(exam.attemptsAllowed), passScore: exam.passScore,
     questionsPerPage: String(exam.questionsPerPage),
@@ -70,12 +71,27 @@ export default function ExamBuilderClient({
     webcamRequired: exam.webcamRequired, requireEduApproval: exam.requireEduApproval,
   });
   const [matrix, setMatrix] = useState<ReviewMatrix>(exam.reviewMatrix ?? {});
+  // تاریخ و ساعت دو فیلدِ جدا در UIاند؛ قراردادِ سرور همان رشتهٔ ترکیبی است.
+  const [startDate, setStartDate] = useState(splitJalaliDateTime(exam.startAtText).date);
+  const [startTime, setStartTime] = useState(splitJalaliDateTime(exam.startAtText).time);
+  const [endDate, setEndDate] = useState(splitJalaliDateTime(exam.endAtText).date);
+  const [endTime, setEndTime] = useState(splitJalaliDateTime(exam.endAtText).time);
   const [levels, setLevels] = useState<LevelCut[]>(exam.levelCuts ?? []);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQ, setPickerQ] = useState('');
   const [pickerType, setPickerType] = useState('');
   const [picked, setPicked] = useState<number[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newQ, setNewQ] = useState({
+    type: 'MCQ_SINGLE', stem: '', score: '1',
+    options: [{ body: '', correct: true }, { body: '', correct: false }],
+    tf: 'TRUE', shortAnswers: '', numericAnswers: '', tolerance: '0',
+  });
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importPreview, setImportPreview] = useState<{ ok: boolean; error?: string; total?: number; okCount?: number; errorCount?: number; inserted?: number; addedToExam?: number } | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
   const [newSection, setNewSection] = useState({ title: '', minutes: '' });
   const [newPool, setNewPool] = useState({
     tagFilter: '', typeFilter: '', difficultyMin: '', difficultyMax: '',
@@ -120,8 +136,8 @@ export default function ExamBuilderClient({
       gradingMode: f.gradingMode as ExamSettingsInput['gradingMode'],
       questionBehaviour: f.questionBehaviour as ExamSettingsInput['questionBehaviour'],
       gradingMethod: f.gradingMethod as ExamSettingsInput['gradingMethod'],
-      startAtText: f.startAtText,
-      endAtText: f.endAtText,
+      startAtText: `${startDate.trim()} ${startTime.trim()}`.trim(),
+      endAtText: `${endDate.trim()} ${endTime.trim()}`.trim(),
       durationMinutes: Number(f.durationMinutes),
       graceSeconds: Number(f.graceSeconds),
       attemptsAllowed: Number(f.attemptsAllowed),
@@ -153,6 +169,63 @@ export default function ExamBuilderClient({
       setPickerOpen(false);
       router.refresh();
     });
+  };
+
+  const buildAnswerKey = (): AnswerKey | null => {
+    if (newQ.type === 'TRUE_FALSE') return { kind: 'CHOICE', correctLabels: [newQ.tf] };
+    if (newQ.type === 'SHORT_ANSWER') {
+      return { kind: 'TEXT', accepted: newQ.shortAnswers.split('|').map(s => s.trim()).filter(Boolean) };
+    }
+    if (newQ.type === 'NUMERICAL') {
+      return {
+        kind: 'NUMERIC',
+        accepted: newQ.numericAnswers.split(/[|,]/).map(s => Number(s.trim())).filter(x => Number.isFinite(x)),
+        tolerance: Math.max(0, Number(newQ.tolerance) || 0),
+      };
+    }
+    if (newQ.type === 'ESSAY') return { kind: 'MANUAL' };
+    return null;
+  };
+
+  const createQuestion = () => {
+    const payload: BankQuestionInput = {
+      type: newQ.type as BankQuestionInput['type'],
+      stem: newQ.stem,
+      score: Number(newQ.score),
+      options: newQ.options.map(o => ({ body: o.body, isCorrect: o.correct })),
+      answerKey: buildAnswerKey() as BankQuestionInput['answerKey'],
+    };
+    run(() => createExamQuestionAction(exam.id, payload), 'سؤال ساخته و به آزمون اضافه شد.');
+    setCreateOpen(false);
+  };
+
+  const doBulkImport = async (mode: 'preview' | 'commit') => {
+    if (!importFile) { setToast('اول فایل اکسل یا CSV را انتخاب کنید.'); return; }
+    setImportBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', importFile);
+      fd.append('mode', mode);
+      fd.append('examId', String(exam.id));
+      fd.append('status', 'DRAFT');
+      const res = await fetch('/api/admin/question-bank/import', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setImportPreview({ ok: false, error: data.error ?? 'واردسازی ناموفق بود.' });
+        return;
+      }
+      if (mode === 'preview') {
+        setImportPreview({ ok: true, total: data.total, okCount: data.okCount, errorCount: data.errorCount });
+      } else {
+        setImportPreview({ ok: true, inserted: data.inserted, addedToExam: data.addedToExam });
+        setToast(`${data.addedToExam ?? 0} سؤال به آزمون اضافه شد.`);
+        router.refresh();
+      }
+    } catch (e) {
+      setImportPreview({ ok: false, error: e instanceof Error ? e.message : 'خطا در واردسازی.' });
+    } finally {
+      setImportBusy(false);
+    }
   };
 
   const addSection = () => {
@@ -325,16 +398,26 @@ export default function ExamBuilderClient({
             </select>
           </label>
           <label className="block text-2xs font-bold text-slate-600">
-            شروع (شمسی)
-            <input value={f.startAtText} onChange={e => setF({ ...f, startAtText: e.target.value })} disabled={!editable}
-              placeholder="1405/10/20 09:00"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs disabled:bg-slate-100" />
+            تاریخ شروع (شمسی)
+            <input value={startDate} onChange={e => setStartDate(e.target.value)} disabled={!editable}
+              placeholder="1405/10/20" dir="ltr"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
           </label>
           <label className="block text-2xs font-bold text-slate-600">
-            پایان (شمسی)
-            <input value={f.endAtText} onChange={e => setF({ ...f, endAtText: e.target.value })} disabled={!editable}
-              placeholder="1405/10/20 11:00"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs disabled:bg-slate-100" />
+            ساعت شروع
+            <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} disabled={!editable}
+              dir="ltr" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
+          </label>
+          <label className="block text-2xs font-bold text-slate-600">
+            تاریخ پایان (شمسی)
+            <input value={endDate} onChange={e => setEndDate(e.target.value)} disabled={!editable}
+              placeholder="1405/10/20" dir="ltr"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
+          </label>
+          <label className="block text-2xs font-bold text-slate-600">
+            ساعت پایان
+            <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} disabled={!editable}
+              dir="ltr" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
           </label>
           <label className="block text-2xs font-bold text-slate-600">
             مدت (دقیقه)
@@ -488,9 +571,17 @@ export default function ExamBuilderClient({
         <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
           <h2 className="font-black text-slate-900">سؤال‌ها ({questions.length})</h2>
           {editable && (
-            <button onClick={() => setPickerOpen(true)} className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-bold text-white">
-              + افزودن از بانک
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setCreateOpen(true)} className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">
+                + سؤال جدید
+              </button>
+              <button onClick={() => setImportOpen(true)} className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">
+                ⬆ بارگذاری گروهی
+              </button>
+              <button onClick={() => setPickerOpen(true)} className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-bold text-white">
+                + افزودن از بانک
+              </button>
+            </div>
           )}
         </div>
         <div className="overflow-x-auto">
@@ -633,6 +724,139 @@ export default function ExamBuilderClient({
           </table>
         </div>
       </section>
+
+      {/* ساخت سؤال جدید همانجا */}
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-3">
+          <div className="my-6 w-full max-w-2xl rounded-2xl bg-white p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+              <h2 className="font-black">سؤال جدید (همانجا)</h2>
+              <button onClick={() => setCreateOpen(false)} className="text-xl text-slate-400">×</button>
+            </div>
+            <p className="mb-3 text-2xs text-slate-500">
+              سؤال در بانک با مالکیتِ شما ذخیره و همان لحظه به همین آزمون اضافه میشود — نیازی به رفتن به صفحهٔ بانک سؤال نیست.
+            </p>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <label className="text-2xs font-bold text-slate-600 md:col-span-2">
+                نوع سؤال
+                <select value={newQ.type} onChange={e => setNewQ({ ...newQ, type: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                  <option value="MCQ_SINGLE">چندگزینه‌ای تکپاسخ</option>
+                  <option value="MCQ_MULTI">چندگزینه‌ای چندپاسخ</option>
+                  <option value="TRUE_FALSE">درست / غلط</option>
+                  <option value="SHORT_ANSWER">پاسخ کوتاه</option>
+                  <option value="NUMERICAL">عددی</option>
+                  <option value="ESSAY">تشریحی</option>
+                </select>
+              </label>
+              <label className="text-2xs font-bold text-slate-600">
+                بارم
+                <input value={newQ.score} onChange={e => setNewQ({ ...newQ, score: e.target.value })} inputMode="decimal"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              </label>
+              <label className="text-2xs font-bold text-slate-600 md:col-span-3">
+                صورت سؤال
+                <textarea value={newQ.stem} onChange={e => setNewQ({ ...newQ, stem: e.target.value })} rows={3}
+                  placeholder="متن سؤال…" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              </label>
+            </div>
+
+            {(newQ.type === 'MCQ_SINGLE' || newQ.type === 'MCQ_MULTI') && (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div className="mb-2 text-2xs font-black text-slate-700">گزینهها (پاسخ درست را علامت بزنید)</div>
+                {newQ.options.map((o, i) => (
+                  <div key={i} className="mb-1.5 flex items-center gap-2">
+                    <input type="checkbox" checked={o.correct} onChange={e => setNewQ(q => ({
+                      ...q,
+                      options: q.options.map((x, j) => j === i
+                        ? { ...x, correct: e.target.checked && q.type !== 'MCQ_SINGLE' }
+                        : (e.target.checked && q.type === 'MCQ_SINGLE' ? { ...x, correct: false } : x)),
+                    }))} />
+                    <input value={o.body} onChange={e => setNewQ(q => ({
+                      ...q, options: q.options.map((x, j) => j === i ? { ...x, body: e.target.value } : x),
+                    }))} placeholder={`گزینه ${i + 1}`} className="flex-1 rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+                    {newQ.options.length > 2 && (
+                      <button onClick={() => setNewQ(q => ({ ...q, options: q.options.filter((_, j) => j !== i) }))}
+                        className="text-2xs text-rose-600">حذف</button>
+                    )}
+                  </div>
+                ))}
+                {newQ.options.length < 8 && (
+                  <button onClick={() => setNewQ(q => ({ ...q, options: [...q.options, { body: '', correct: false }] }))}
+                    className="mt-1 text-2xs font-bold text-sky-700">+ گزینه</button>
+                )}
+              </div>
+            )}
+            {newQ.type === 'TRUE_FALSE' && (
+              <label className="mt-3 block text-2xs font-bold text-slate-600">پاسخ درست
+                <select value={newQ.tf} onChange={e => setNewQ({ ...newQ, tf: e.target.value })}
+                  className="mt-1 w-40 rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                  <option value="TRUE">درست</option><option value="FALSE">غلط</option>
+                </select>
+              </label>
+            )}
+            {newQ.type === 'SHORT_ANSWER' && (
+              <label className="mt-3 block text-2xs font-bold text-slate-600">پاسخهای قابلقبول (با | جدا کنید)
+                <input value={newQ.shortAnswers} onChange={e => setNewQ({ ...newQ, shortAnswers: e.target.value })}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              </label>
+            )}
+            {newQ.type === 'NUMERICAL' && (
+              <div className="mt-3 flex gap-3">
+                <label className="flex-1 text-2xs font-bold text-slate-600">مقادیر درست (با | جدا کنید)
+                  <input value={newQ.numericAnswers} onChange={e => setNewQ({ ...newQ, numericAnswers: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                </label>
+                <label className="w-28 text-2xs font-bold text-slate-600">تلورانس
+                  <input value={newQ.tolerance} onChange={e => setNewQ({ ...newQ, tolerance: e.target.value })} inputMode="decimal"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                </label>
+              </div>
+            )}
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setCreateOpen(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">انصراف</button>
+              <button onClick={createQuestion} disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                ساخت و افزودن
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* بارگذاری یکجای سؤال */}
+      {importOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-3">
+          <div className="my-6 w-full max-w-2xl rounded-2xl bg-white p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+              <h2 className="font-black">بارگذاری گروهی سؤال</h2>
+              <button onClick={() => setImportOpen(false)} className="text-xl text-slate-400">×</button>
+            </div>
+            <p className="text-2xs leading-5 text-slate-600">
+              فایل اکسل/CSV را با همان قالب بانک سؤال بارگذاری کنید. سؤالها به درسِ همین آزمون تعلق میگیرند،
+              بهصورت پیشنویس در بانک ذخیره و مستقیم به آزمون هم اضافه میشوند.
+              <a href="/api/admin/question-bank/template" className="mr-1 font-bold text-sky-700 underline">دانلود قالب</a>
+            </p>
+            <input type="file" accept=".xlsx,.xlsm,.csv,.txt"
+              onChange={e => { setImportFile(e.target.files?.[0] ?? null); setImportPreview(null); }}
+              className="mt-3 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => doBulkImport('preview')} disabled={importBusy || !importFile}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold disabled:opacity-50">پیشنمایش</button>
+              <button onClick={() => doBulkImport('commit')} disabled={importBusy || !importFile}
+                className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50">ثبت و افزودن به آزمون</button>
+            </div>
+            {importPreview && (
+              <div className={`mt-3 rounded-lg p-2 text-xs ${importPreview.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                {importPreview.ok
+                  ? importPreview.inserted != null
+                    ? `ثبت شد: ${importPreview.inserted} سؤالِ نو · ${importPreview.addedToExam ?? 0} سؤال به آزمون اضافه شد.`
+                    : `پیشنمایش: ${importPreview.total} سطر · سالم ${importPreview.okCount} · خطادار ${importPreview.errorCount}`
+                  : importPreview.error}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* انتخاب سؤال */}
       {pickerOpen && (

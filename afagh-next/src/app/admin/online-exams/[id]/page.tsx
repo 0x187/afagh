@@ -1,11 +1,12 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   academic_terms, course_offerings, courses, online_exam_pool_rules, online_exam_questions,
   online_exam_sections, question_bank_items, question_bank_options,
 } from '@/db/schema';
-import { requireRole } from '@/lib/auth';
+import { getStaffByUser, requireRole } from '@/lib/auth';
 import { ALLOWED, isPrivileged, loadExamForUser } from '@/lib/online-exam-access';
 import { formatJalaliInput } from '@/lib/online-exam-builder';
 import { normalizeLevelCuts } from '@/lib/online-exam-levels';
@@ -102,12 +103,72 @@ export default async function ExamBuilderPage({ params, searchParams }: {
   const copyTargets = copyRes.ok ? copyRes.offerings : [];
   const copyGroups = groupConsecutiveByCourse(copyTargets);
 
+  /* 🔗 دروس ادغامی / گروههای همدرس — همانچیزی که استاد هنگام طراحی سؤال
+     باید ببیند: کدام ارائهها همزماناند و آزمونشان کدام است تا بداند سؤالها
+     را باید روی کدام گروهها کپی کند. */
+  const [ownOffering] = await db
+    .select({
+      courseId: course_offerings.courseId,
+      mergeKey: course_offerings.sharedScheduleGroupKey,
+    })
+    .from(course_offerings)
+    .where(eq(course_offerings.id, exam.offeringId))
+    .limit(1);
+  const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
+  const siblingsRes = await db.execute(sql`
+    select o.id, c.title, o."groupNumber", o."sharedScheduleGroupKey" as "mergeKey",
+           x.id as "examId", x.title as "examTitle"
+    from "course_offerings" o
+    join "courses" c on c.id = o."courseId"
+    left join "online_exam_defs" x on x."offeringId" = o.id and x."termId" = ${exam.termId}
+    where o."isActive" = 1 and o."termId" = ${exam.termId} and o.id <> ${exam.offeringId}
+      and (
+        ${ownOffering?.courseId != null ? sql`o."courseId" = ${ownOffering.courseId} or ` : sql``}
+        ${ownOffering?.mergeKey && !ownOffering.mergeKey.startsWith('SOLO-')
+          ? sql`(o."sharedScheduleGroupKey" = ${ownOffering.mergeKey} and o."sharedScheduleGroupKey" not like 'SOLO-%')`
+          : sql`false`}
+      )
+      ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
+        select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
+      ))` : sql``}
+    order by c.title, o."groupNumber", x.id desc
+    limit 100
+  `);
+  const siblings = (siblingsRes.rows as {
+    id: number; title: string; groupNumber: number; mergeKey: string | null;
+    examId: number | null; examTitle: string | null;
+  }[]).map(r => ({ ...r, id: Number(r.id), groupNumber: Number(r.groupNumber), examId: r.examId == null ? null : Number(r.examId) }));
+
   return (
     <div className="space-y-4">
       {sp.error && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800" dir="rtl">
           {sp.error}
         </div>
+      )}
+      {siblings.length > 0 && (
+        <section dir="rtl" className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3">
+          <h2 className="text-xs font-black text-indigo-900">🔗 دروس ادغامی و گروههای همدرسِ این ترم</h2>
+          <p className="mt-0.5 text-2xs text-slate-600">
+            اگر زمان امتحانِ این گروهها یکسان است، سؤالها را میتوانید از پایین همین صفحه («کپی آزمون») روی آنها کپی کنید —
+            همراه با بارمبندی.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {siblings.map(s => (
+              <div key={s.id} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-2xs">
+                <span className="font-bold">{s.title}</span> · گروه {s.groupNumber}
+                {isMergedOfferingKey(s.mergeKey) && <span title="ادغامی (همجلسه)"> 🔗</span>}
+                {s.examId != null ? (
+                  <Link prefetch={false} href={`/admin/online-exams/${s.examId}`} className="mr-2 font-bold text-sky-700 hover:underline">
+                    {s.examTitle ?? 'آزمون'} ←
+                  </Link>
+                ) : (
+                  <span className="mr-2 text-slate-400">آزمونی ندارد</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
       )}
       <ExamBuilderClient
       canApprove={isPrivileged(user)}

@@ -13,6 +13,7 @@ import { ALLOWED, PRIVILEGED, isPrivileged, loadExamForUser, offeringOfProfessor
 import { canActOnUniversity, getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { auditChain } from '@/lib/audit-chain';
 import { copyTargetError, remapPoolGroupId, remapSectionId } from '@/lib/online-exam-copy-core';
+import { normalizeBankQuestion, type BankQuestionInput } from '@/lib/question-bank-core';
 import {
   buildQuestionSnapshot, parseJalaliDateTime, pickPoolCandidates, poolEligible,
   publishReadiness, validateExamSettings, type ExamSettingsInput, type PoolCandidate,
@@ -268,6 +269,85 @@ export async function addExamQuestionsAction(examId: number, questionIds: number
 
     revalidatePath(`/admin/online-exams/${examId}`);
     return { ok: true, added: toAdd.length };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * ساخت سؤالِ نو «همانجا» در سازندهٔ آزمون — بدون نیاز به رفتن به بانک سؤال.
+ * استاد مجاز است (برخلاف اکشنadministrator-only بانک) و سؤال با مالکیتِ او
+ * و وضعیت DRAFT در بانک ذخیره و همان لحظه به آزمون هم اضافه میشود.
+ */
+export async function createExamQuestionAction(examId: number, input: BankQuestionInput): Promise<Result<{ id: number }>> {
+  try {
+    const user = await requireRole(ALLOWED);
+    const exam = await loadExamForUser(user, examId);
+    assertEditable(exam.status);
+    const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
+    if (!isPrivileged(user) && !staff) return { ok: false, error: 'پروندهٔ استاد پیدا نشد.' };
+
+    const normalized = normalizeBankQuestion(input);
+    if (!normalized.ok) return { ok: false, error: normalized.error };
+
+    const [offering] = await db
+      .select({ courseId: course_offerings.courseId })
+      .from(course_offerings)
+      .where(eq(course_offerings.id, exam.offeringId))
+      .limit(1);
+
+    const score = String(Number(input.score));
+    const difficulty = input.difficulty != null && Number(input.difficulty) >= 1 && Number(input.difficulty) <= 5
+      ? Math.round(Number(input.difficulty)) : null;
+
+    const id = await db.transaction(async (tx) => {
+      const [item] = await tx.insert(question_bank_items).values({
+        universityId: exam.universityId ?? null,
+        courseId: offering?.courseId ?? null,
+        ownerStaffId: staff?.id ?? null,
+        type: normalized.type,
+        stem: (input.stem ?? '').trim(),
+        stemFormat: 'MARKDOWN',
+        difficulty,
+        topicTags: (input.topicTags ?? '').trim() || null,
+        defaultScore: score,
+        negativeScore: String(Math.max(0, Number(input.negativeScore ?? 0) || 0)),
+        partialCreditMode: 'PROPORTIONAL',
+        answerKeyJson: normalized.key,
+        explanation: (input.explanation ?? '').trim() || null,
+        status: 'DRAFT',
+        createdByUserId: user.id,
+      }).returning({ id: question_bank_items.id });
+      if (!item) throw new Error('درج سؤال ناموفق بود.');
+      if (normalized.options.length) {
+        await tx.insert(question_bank_options).values(normalized.options.map((o, i) => ({
+          questionId: item.id,
+          order: i,
+          label: o.label,
+          body: o.body,
+          isCorrect: o.isCorrect ? 1 : 0,
+          matchKey: o.matchKey,
+        })));
+      }
+      const [maxRow] = await tx
+        .select({ max: sql<number>`coalesce(max(${online_exam_questions.order}), -1)` })
+        .from(online_exam_questions)
+        .where(eq(online_exam_questions.examId, examId));
+      await tx.insert(online_exam_questions).values({
+        examId,
+        questionId: item.id,
+        order: Number(maxRow?.max ?? -1) + 1,
+        score,
+      });
+      await auditChain(tx, user.id, 'ONLINE_EXAM_BANK_CREATE', 'question_bank_items', item.id, {
+        examId, type: normalized.type, stem: (input.stem ?? '').trim().slice(0, 80),
+      });
+      return item.id;
+    });
+
+    revalidatePath('/admin/question-bank');
+    revalidatePath(`/admin/online-exams/${examId}`);
+    return { ok: true, id };
   } catch (e) {
     return fail(e);
   }
