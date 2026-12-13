@@ -13,6 +13,8 @@ import { db } from '@/db';
 import { process_definitions, process_steps, request_parallel_checkpoints, student_requests, students } from '@/db/schema';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { buildDocVars } from '@/lib/doc-template-server';
+import { renderDocTemplate } from '@/lib/doc-template';
 
 /** درخواست باید متعلق به دانشگاه فعال باشد */
 async function assertWorkflowRequestInUni(requestId: number): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -258,4 +260,67 @@ export async function adminRetryWorkflowEventsAction(limit = 50) {
   const res = await retryPendingWorkflowEvents(limit);
   revalidatePath('/admin/workflows');
   return { ...res, ok: true };
+}
+
+/**
+ * رندر گواهی اشتغال از قالبِ تعریف‌شدهٔ «تعاریف اسناد» — منبع واحد با
+ * /admin/documents/print و کارتابل دانشجو (رفعِ هاردکد بودن پیش‌نمایش).
+ */
+export async function renderWorkflowDocAction(requestId: number): Promise<{
+  ok: boolean;
+  error?: string;
+  kind?: 'HTML' | 'DOCX' | 'FALLBACK';
+  html?: string;
+}> {
+  const user = await requireRole(['ADMIN', 'EDU_EXPERT', 'GRADUATEAFFAIRS', 'FINANCE_EXPERT', 'FINANCE']);
+  try {
+    const uni = await getCurrentUniversity();
+    const [req] = await db
+      .select({
+        id: student_requests.id,
+        studentId: student_requests.studentId,
+        status: student_requests.status,
+        processId: student_requests.processId,
+        formData: student_requests.formData,
+        certificateNumber: student_requests.certificateNumber,
+        trackingCode: student_requests.trackingCode,
+      })
+      .from(student_requests)
+      .where(eq(student_requests.id, requestId))
+      .limit(1);
+    if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
+
+    const [proc] = await db
+      .select({ code: process_definitions.code })
+      .from(process_definitions)
+      .where(eq(process_definitions.id, req.processId))
+      .limit(1);
+    if (proc?.code !== 'ENROLLMENT_CERT') return { ok: false, error: 'این درخواست گواهی اشتغال به تحصیل نیست.' };
+    if (!req.studentId) return { ok: false, error: 'شناسهٔ دانشجوی درخواست نامعلوم است.' };
+
+    let formData: Record<string, any> = {};
+    try { formData = JSON.parse(req.formData || '{}'); } catch { /* ignore */ }
+
+    const built = await buildDocVars({
+      kind: 'ENROLLMENT_CERT',
+      universityId: uni?.id ?? null,
+      studentId: req.studentId,
+      certificateNumber: String(req.certificateNumber || req.trackingCode || ''),
+    });
+
+    if ((built.def.kind || '').toUpperCase() !== 'HTML') {
+      return { ok: true, kind: 'DOCX' };
+    }
+
+    const html = renderDocTemplate(built.def.template, {
+      ...built.vars,
+      recipientOrg: String(formData.recipientOrg ?? ''),
+      qr: built.qrSvg,
+    });
+
+    if (!html?.trim()) return { ok: true, kind: 'FALLBACK' };
+    return { ok: true, kind: 'HTML', html };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'خطا در رندر گواهی.' };
+  }
 }

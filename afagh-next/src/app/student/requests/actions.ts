@@ -25,6 +25,9 @@ import { getPublicBaseUrl, getSetting } from '@/lib/settings';
 import { objectionDeadlineFor } from '@/lib/compliance-integrations';
 import { archiveKey, putArchiveObject } from '@/lib/objectStore';
 import { checkUpload, MAX_UPLOAD_BYTES, sanitizeRequestFormData } from '@/lib/safe-input';
+import { buildDocVars } from '@/lib/doc-template-server';
+import { renderDocTemplate } from '@/lib/doc-template';
+import { getCurrentUniversity } from '@/lib/university-scope';
 
 /** آپلود پیوست درخواست (مثل کارنامه ممهور) در Object Storage — فقط متادیتا در فرم ذخیره می‌شود */
 export async function uploadRequestAttachmentAction(formData: FormData): Promise<{
@@ -246,6 +249,78 @@ export async function issueEnrollmentCertificateQrAction(requestId: number): Pro
  * ثبت اعتراض به نمرهٔ یک درسِ قطعی — فقط در بازهٔ زمانی اعتراض
  * (تنظیم GRADE_OBJECTION_DEADLINE) و فقط برای ثبت‌نامِ متعلق به همین دانشجو.
  */
+/**
+ * رندر گواهی اشتغال به تحصیل از **قالب تعریف‌شدهٔ** «تعاریف اسناد» (منبع واحد).
+ *
+ * چرا: پیش‌تر پیش‌نمایش گواهی در کارتابل دانشجو متن ثابتِ هاردکد داشت و
+ * قالب‌هایی که مدیر در /admin/documents/templates تعریف می‌کرد فقط در
+ * /admin/documents/print استفاده می‌شدند. حالا اگر قالب HTML وجود داشته
+ * باشد، همان قالب با همان داده‌ها رندر می‌شود؛ اگر نباشد، کلاینت به
+ * نمای پیش‌فرض قبلی برمی‌گردد (fallback). قالب ورد هم از مسیر دانلود Word
+ * همان صفحه تعاریف استفاده می‌کند، پس اینجا فقط HTML رندر می‌شود.
+ */
+export async function renderRequestDocAction(requestId: number): Promise<{
+  ok: boolean;
+  error?: string;
+  kind?: 'HTML' | 'DOCX' | 'FALLBACK';
+  html?: string;
+}> {
+  const user = await requireRole(['STUDENT']);
+  const me = await getStudentByUser(user.id);
+  if (!me) return { ok: false, error: 'پروندهٔ دانشجویی یافت نشد.' };
+
+  try {
+    const [req] = await db
+      .select({
+        id: student_requests.id,
+        studentId: student_requests.studentId,
+        status: student_requests.status,
+        processId: student_requests.processId,
+        formData: student_requests.formData,
+        trackingCode: student_requests.trackingCode,
+      })
+      .from(student_requests)
+      .where(eq(student_requests.id, requestId))
+      .limit(1);
+    if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
+    if (req.studentId !== me.id) return { ok: false, error: 'این درخواست متعلق به شما نیست.' };
+    if (req.status !== 'APPROVED') return { ok: false, error: 'درخواست هنوز تأیید نهایی نشده است.' };
+
+    const [proc] = await db
+      .select({ code: process_definitions.code })
+      .from(process_definitions)
+      .where(eq(process_definitions.id, req.processId))
+      .limit(1);
+    if (proc?.code !== 'ENROLLMENT_CERT') return { ok: false, error: 'این درخواست گواهی اشتغال به تحصیل نیست.' };
+
+    let formData: Record<string, any> = {};
+    try { formData = JSON.parse(req.formData || '{}'); } catch { /* ignore */ }
+
+    const uni = await getCurrentUniversity().catch(() => null);
+    const built = await buildDocVars({
+      kind: 'ENROLLMENT_CERT',
+      universityId: uni?.id ?? null,
+      studentId: me.id,
+      certificateNumber: String(formData.certificateNumber || req.trackingCode || ''),
+    });
+
+    // قالب ورد: پیش‌نمایش HTML معنا ندارد؛ کلاینت به نمای پیش‌فرض برمی‌گردد
+    if ((built.def.kind || '').toUpperCase() !== 'HTML') {
+      return { ok: true, kind: 'DOCX' };
+    }
+
+    const html = renderDocTemplate(built.def.template, {
+      ...built.vars,
+      recipientOrg: String(formData.recipientOrg ?? ''),
+      qr: built.qrSvg,
+    });
+
+    if (!html?.trim()) return { ok: true, kind: 'FALLBACK' };
+    return { ok: true, kind: 'HTML', html };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'خطا در رندر گواهی.' };
+  }
+}
 export async function submitGradeObjectionAction(
   enrollmentId: number,
   requestText: string,

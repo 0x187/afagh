@@ -6,6 +6,7 @@ import type { FormFieldSchema } from '@/lib/workflow-engine';
 import {
   issueApprovedTranscriptTokenAction,
   issueEnrollmentCertificateQrAction,
+  renderRequestDocAction,
   submitSatisfactionRatingAction,
   submitStudentRequestAction,
   uploadRequestAttachmentAction,
@@ -211,6 +212,9 @@ export default function StudentRequestsClient({
   const [qrError, setQrError] = useState<string | null>(null);
   const [certQr, setCertQr] = useState<{ requestId: number; url: string; qr: string; code?: string } | null>(null);
   const [certQrLoading, setCertQrLoading] = useState(false);
+  // قالب تعریف‌شدهٔ «تعاریف اسناد» — اگر قالب HTML باشد، همان رندر می‌شود
+  const [docHtml, setDocHtml] = useState<{ reqId: number; html: string } | null>(null);
+  const [docLoading, setDocLoading] = useState(false);
 
   useEffect(() => {
     const req = viewingCertificate;
@@ -228,6 +232,27 @@ export default function StudentRequestsClient({
         setCertQr({ requestId: req.id, url: res.url, qr: res.qr, code: res.code });
       } else {
         setCertQr(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [viewingCertificate]);
+
+  useEffect(() => {
+    const req = viewingCertificate;
+    if (!req || req.processCode !== 'ENROLLMENT_CERT' || req.status !== 'APPROVED') {
+      setDocHtml(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setDocLoading(true);
+      try {
+        const res = await renderRequestDocAction(req.id);
+        if (cancelled) return;
+        setDocLoading(false);
+        setDocHtml(res.ok && res.kind === 'HTML' && res.html ? { reqId: req.id, html: res.html } : null);
+      } catch {
+        if (!cancelled) { setDocLoading(false); setDocHtml(null); }
       }
     })();
     return () => { cancelled = true; };
@@ -1006,6 +1031,12 @@ export default function StudentRequestsClient({
 
             {/* بدنه رسمی گواهی */}
             <div className="print-area border-2 border-slate-800 p-6 rounded-2xl bg-white space-y-6 text-xs leading-relaxed">
+            {docLoading ? (
+              <div className="py-8 text-center text-slate-500">در حال آماده‌سازی گواهی…</div>
+            ) : docHtml && docHtml.reqId === viewingCertificate?.id ? (
+              <div dangerouslySetInnerHTML={{ __html: docHtml.html }} />
+            ) : (
+            <>
               {/* سربرگ */}
               <div className="grid grid-cols-3 items-center text-center border-b-2 border-slate-800 pb-4">
                 <div className="text-right space-y-1">
@@ -1075,6 +1106,8 @@ export default function StudentRequestsClient({
                   )}
                 </div>
               </div>
+            </>
+            )}
             </div>
           </div>
         </div>

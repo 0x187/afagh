@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
  adminApproveWorkflowStepAction,
  adminClearParallelCheckpointAction,
@@ -8,8 +8,7 @@ import {
  adminRejectWorkflowStepAction,
  adminReturnWorkflowStepAction,
  adminRunSlaTimeoutCheckerAction,
- adminSaveProcessDefinitionAction,
-} from './actions';
+ adminSaveProcessDefinitionAction, renderWorkflowDocAction } from './actions';
 import Modal from '@/components/ui/Modal';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { WORKFLOW_TERMINAL_STATUSES, isTerminalStatus, splitActiveArchived } from '@/lib/request-status';
@@ -235,6 +234,26 @@ export default function AdminWorkflowsClient({
  const [isProcessing, setIsProcessing] = useState(false);
  const [detailReq, setDetailReq] = useState<RequestInboxItem | null>(null);
  const [certReq, setCertReq] = useState<RequestInboxItem | null>(null);
+ // قالب تعریف‌شدهٔ «تعاریف اسناد» — در نبودش، نمای سادهٔ قبلی
+ const [certDocHtml, setCertDocHtml] = useState<{ requestId: number; html: string } | null>(null);
+ const [certDocLoading, setCertDocLoading] = useState(false);
+
+ useEffect(() => {
+   if (!certReq || certReq.processCode !== 'ENROLLMENT_CERT') { setCertDocHtml(null); return; }
+   let cancelled = false;
+   (async () => {
+     setCertDocLoading(true);
+     try {
+       const res = await renderWorkflowDocAction(certReq.id);
+       if (cancelled) return;
+       setCertDocLoading(false);
+       setCertDocHtml(res.ok && res.kind === 'HTML' && res.html ? { requestId: certReq.id, html: res.html } : null);
+     } catch {
+       if (!cancelled) { setCertDocLoading(false); setCertDocHtml(null); }
+     }
+   })();
+   return () => { cancelled = true; };
+ }, [certReq]);
 
  // دیالوگ اقدام روی پرونده
  const [decisionModal, setDecisionModal] = useState<{
@@ -1403,7 +1422,13 @@ export default function AdminWorkflowsClient({
  )}
  >
  <div className="space-y-3 text-sm text-slate-800 print:text-black">
- <div className="rounded-xl border border-slate-200 p-4 bg-white">
+ {certDocLoading && (
+ <div className="rounded-xl border border-slate-200 p-6 bg-white text-center text-slate-500">در حال آماده‌سازی گواهی…</div>
+ )}
+ {certDocHtml && certDocHtml.requestId === certReq.id && (
+ <div className="rounded-xl border border-slate-200 p-4 bg-white overflow-x-auto" dangerouslySetInnerHTML={{ __html: certDocHtml.html }} />
+ )}
+ <div className={`rounded-xl border border-slate-200 p-4 bg-white ${certDocHtml && certDocHtml.requestId === certReq.id ? 'hidden' : ''}`}>
  <p className="text-center font-black text-base">گواهی اشتغال به تحصیل</p>
  <p className="mt-3 leading-7">
  گواهی می‌شود دانشجو <b>{certReq.studentName}</b> با شماره دانشجویی <b className="font-mono" dir="ltr">{certReq.studentCode}</b>
