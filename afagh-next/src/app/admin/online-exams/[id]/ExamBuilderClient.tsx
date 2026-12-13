@@ -197,7 +197,7 @@ export default function ExamBuilderClient({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/admin/online-exams" className="text-2xs text-slate-500 hover:underline">← آزمون‌ها</Link>
+            <Link prefetch={false} href="/admin/online-exams" className="text-2xs text-slate-500 hover:underline">← آزمون‌ها</Link>
             <span className={`rounded px-1.5 py-0.5 text-2xs font-bold ${statusClass}`}>
               {STATUS_LABELS[exam.status] ?? exam.status}
             </span>
@@ -240,11 +240,15 @@ export default function ExamBuilderClient({
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
             پیش‌نمایش
           </button>
-          <Link href={`/admin/online-exams/${exam.id}/grading`}
+          <Link prefetch={false} href={`/admin/online-exams/${exam.id}/monitor`}
+            className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800">
+            پایش زنده
+          </Link>
+          <Link prefetch={false} href={`/admin/online-exams/${exam.id}/grading`}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
             تصحیح
           </Link>
-          <Link href={`/admin/online-exams/${exam.id}/report`}
+          <Link prefetch={false} href={`/admin/online-exams/${exam.id}/report`}
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
             گزارش
           </Link>

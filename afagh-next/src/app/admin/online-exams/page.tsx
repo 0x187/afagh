@@ -69,7 +69,7 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
           <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
           <p className="text-xs text-slate-500">ساخت آزمون، انتخاب سؤال از بانک، استخر تصادفی و انتشار با snapshot</p>
         </div>
-        <Link href="/admin/question-bank" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+        <Link prefetch={false} href="/admin/question-bank" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
           بانک سؤال
         </Link>
       </div>
@@ -139,7 +139,7 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
                 <td className="p-2.5 text-2xs text-slate-600">{e.startAt ? formatJalaliDateTime(e.startAt) : '—'}</td>
                 <td className="p-2.5 font-bold text-slate-700">{e.questions}</td>
                 <td className="p-2.5 text-center">
-                  <Link href={`/admin/online-exams/${e.id}`} className="font-bold text-sky-700 hover:underline">
+                  <Link prefetch={false} href={`/admin/online-exams/${e.id}`} className="font-bold text-sky-700 hover:underline">
                     سازنده / پایش
                   </Link>
                 </td>

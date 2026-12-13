@@ -4754,6 +4754,8 @@ export const online_exam_defs = pgTable('online_exam_defs', {
   sebExamKeyHash: varchar('sebExamKeyHash', { length: 128 }),
   sebQuitPasswordHash: varchar('sebQuitPasswordHash', { length: 128 }),
   webcamRequired: smallint('webcamRequired').notNull().default(0),
+  /** فاصلهٔ پایهٔ عکس‌برداری وب‌کم (ثانیه) — کلاینت بین این و ۲× تصادفی می‌گیرد. */
+  webcamIntervalSeconds: integer('webcamIntervalSeconds').notNull().default(90),
 
   resultPolicy: varchar('resultPolicy', { length: 30 }).notNull().default('AFTER_PUBLISH'),
   reviewPolicy: varchar('reviewPolicy', { length: 30 }).notNull().default('AFTER_CLOSE'),
@@ -4903,15 +4905,33 @@ export const online_exam_attempts = pgTable('online_exam_attempts', {
   sessionTokenHash: varchar('sessionTokenHash', { length: 128 }),
   lastHeartbeatAt: timestamp('lastHeartbeatAt', { withTimezone: true }),
   extraTimePercent: smallint('extraTimePercent').notNull().default(0),
-  integrityScore: smallint('integrityScore').notNull().default(0),
+  integrityScore: smallint('integrityScore').notNull().default(100),
   ipFirst: varchar('ipFirst', { length: 64 }),
   ipLast: varchar('ipLast', { length: 64 }),
   uaHash: varchar('uaHash', { length: 64 }),
+
+  // ── نظارت سخت (0163) ──
+  /** قفل نظارتیِ همین تلاش در لحظهٔ شروع (snapshot؛ تغییر تنظیمات آزمون اثر ندارد). */
+  lockdownLevelAtStart: varchar('lockdownLevelAtStart', { length: 20 }).notNull().default('NONE'),
+  webcamRequiredAtStart: smallint('webcamRequiredAtStart').notNull().default(0),
+  sebVerifiedAt: timestamp('sebVerifiedAt', { withTimezone: true }),
+  sebMismatchCount: integer('sebMismatchCount').notNull().default(0),
+  /** هش SHA-256 گذرواژهٔ خروج SEB — متن هرگز ذخیره نمی‌شود. */
+  sebQuitPasswordHash: varchar('sebQuitPasswordHash', { length: 128 }),
+  webcamConsentAt: timestamp('webcamConsentAt', { withTimezone: true }),
+  lastWebcamAt: timestamp('lastWebcamAt', { withTimezone: true }),
+  deviceHash: varchar('deviceHash', { length: 64 }),
+  extendedMinutes: integer('extendedMinutes').notNull().default(0),
+  voidReason: text('voidReason'),
+  voidedByUserId: integer('voidedByUserId').references((): AnyPgColumn => users.id),
+  voidedAt: timestamp('voidedAt', { withTimezone: true }),
+
   createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   uniqueIndex('uq_oea_attempt').on(t.examId, t.studentId, t.attemptNo),
   index('idx_oea_exam_status').on(t.examId, t.status),
   index('idx_oea_student').on(t.studentId, t.examId),
+  index('idx_oea_live').on(t.examId, t.status, t.lastHeartbeatAt),
 ]);
 
 /** سؤالِ همان تلاش + snapshot قفل‌شده (شامل کلید؛ فقط سرور). */
@@ -4997,4 +5017,48 @@ export const online_exam_result_publications = pgTable('online_exam_result_publi
   note: text('note'),
 }, (t) => [
   index('idx_oerp_exam_at').on(t.examId, t.publishedAt),
+]);
+
+/**
+ * گزارش تخلف — چرخهٔ «باز → بررسی → بسته» دارد و باید قابل ویرایش باشد،
+ * پس در `online_exam_events` فقط-افزودنی نمی‌گنجد (0163).
+ */
+export const online_exam_incidents = pgTable('online_exam_incidents', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  type: varchar('type', { length: 40 }).notNull(),
+  description: text('description'),
+  evidenceUrl: text('evidenceUrl'),
+  reportedByUserId: integer('reportedByUserId').references((): AnyPgColumn => users.id),
+  /** OPEN | REVIEWING | RESOLVED | DISMISSED */
+  status: varchar('status', { length: 20 }).notNull().default('OPEN'),
+  resolution: text('resolution'),
+  resolvedByUserId: integer('resolvedByUserId').references((): AnyPgColumn => users.id),
+  resolvedAt: timestamp('resolvedAt', { withTimezone: true }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_oei_exam_status').on(t.examId, t.status, t.createdAt),
+  index('idx_oei_attempt').on(t.attemptId, t.createdAt),
+]);
+
+/**
+ * عکس وب‌کم — مدرک، نه دادهٔ آموزشی.
+ * متن تصویر در MinIO است؛ این‌جا فقط کلید شیء + مهلت نگهداری. `deletedAt`
+ * می‌ماند تا «حذف انجام شد» قابل حسابرسی باشد، در حالی که شیء پاک شده است.
+ */
+export const online_exam_webcam_shots = pgTable('online_exam_webcam_shots', {
+  id: serial('id').primaryKey(),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  objectKey: varchar('objectKey', { length: 300 }).notNull(),
+  mime: varchar('mime', { length: 40 }).notNull().default('image/jpeg'),
+  bytes: integer('bytes').notNull().default(0),
+  /** PERIODIC | EVENT | MANUAL */
+  trigger: varchar('trigger', { length: 20 }).notNull().default('PERIODIC'),
+  expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
+  deletedAt: timestamp('deletedAt', { withTimezone: true }),
+}, (t) => [
+  index('idx_oews_attempt_at').on(t.attemptId, t.at),
+  index('idx_oews_expiry').on(t.expiresAt),
 ]);

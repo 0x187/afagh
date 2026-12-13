@@ -8,6 +8,7 @@ import {
 import { getSessionUser, getStudentByUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { ensureBucket, presignGet, putArchiveObject } from '@/lib/objectStore';
+import { checkRunAccess } from '@/lib/online-exam-proctor';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const attemptId = Number(id);
     if (!Number.isFinite(attemptId) || attemptId <= 0) {
       return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+    }
+
+    // آپلود فایل تشریحی هم کانال اجراست ⇒ همان گارد SEB.
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    if (!access.ok) {
+      return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
 
     const [attempt] = await db.select().from(online_exam_attempts)

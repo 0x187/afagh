@@ -17,6 +17,12 @@ import {
   buildRenderMap, isResultVisible, isValidAnswerShape, resolveMatchAnswer, sanitizeQuestion,
   type RenderMap, type StudentQuestion,
 } from '@/lib/online-exam-attempt';
+import {
+  deriveExamKeys, generateQuitPassword, hashKey, looksLikeSeb, quitPasswordHash,
+} from '@/lib/online-exam-seb';
+import {
+  integrityScore, normalizeEventType, resolveRunPolicy, severityFor, type RunPolicy,
+} from '@/lib/online-exam-integrity';
 import { auditChain } from '@/lib/audit-chain';
 import type { LevelResult, QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
 
@@ -67,6 +73,21 @@ export async function startAttempt(
         graceSeconds: exam.graceSeconds,
       });
 
+      // ── نظارت سخت: قرارداد همین تلاش snapshot می‌شود ──
+      // اگر استاد وسط اجرا سطح قفل را عوض کند، تلاش جاری با همان قراردادی که
+      // دانشجو پذیرفته ادامه می‌یابد (همان اصل snapshot سند §۳٫۱).
+      const isStrict = exam.lockdownLevel === 'STRICT';
+      const quitPassword = isStrict ? generateQuitPassword() : null;
+
+      if (isStrict && (!exam.sebConfigKeyHash || !exam.sebExamKeyHash)) {
+        // کلیدها مشتق می‌شوند؛ در DB فقط هش می‌نشیند (سند §۷ «افشای کلید»).
+        const keys = deriveExamKeys(examId);
+        await tx.update(online_exam_defs).set({
+          sebConfigKeyHash: hashKey(keys.configKey),
+          sebExamKeyHash: hashKey(keys.examKey),
+        }).where(eq(online_exam_defs.id, examId));
+      }
+
       const [attempt] = await tx.insert(online_exam_attempts).values({
         examId,
         studentId: student.id,
@@ -80,6 +101,9 @@ export async function startAttempt(
         ipFirst: meta.ip ?? null,
         ipLast: meta.ip ?? null,
         uaHash: uaHashOf(meta.ua),
+        lockdownLevelAtStart: exam.lockdownLevel,
+        webcamRequiredAtStart: exam.webcamRequired,
+        sebQuitPasswordHash: quitPassword ? quitPasswordHash(quitPassword) : null,
       }).returning({ id: online_exam_attempts.id });
       if (!attempt) throw new Error('شروع آزمون ناموفق بود.');
 
@@ -224,6 +248,19 @@ export interface AttemptState {
     id: number; title: string; examType: string; durationMinutes: number; graceSeconds: number;
     allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean; resultPolicy: string; reviewPolicy: string;
   };
+  /**
+   * قرارداد نظارتی همین تلاش (snapshot شروع) + وضعیت واقعی درخواست.
+   * `sebRequest` فقط از User-Agent می‌آید و **ملاک امنیتی نیست**؛ ملاک،
+   * هدرهای SEB است که در مسیرهای اجرا سنجیده می‌شود. این‌جا فقط برای UI است
+   * تا بدانیم «همین صفحه داخل SEB باز شده یا مرورگر عادی».
+   */
+  lockdown: {
+    policy: RunPolicy;
+    webcamConsent: boolean;
+    sebRequest: boolean;
+    extendedMinutes: number;
+    integrity: number;
+  };
   serverNow: string;
   remainingMs: number;
   graceEndsMs: number;
@@ -232,7 +269,11 @@ export interface AttemptState {
   resultVisible: boolean;
 }
 
-export async function getAttemptState(userId: number, attemptId: number): Promise<AttemptState> {
+export async function getAttemptState(
+  userId: number,
+  attemptId: number,
+  meta: { ua?: string | null } = {},
+): Promise<AttemptState> {
   const student = await getStudentByUser(userId);
   if (!student) throw new Error('پروندهٔ دانشجو پیدا نشد.');
 
@@ -270,6 +311,12 @@ export async function getAttemptState(userId: number, attemptId: number): Promis
     exam.resultPolicy, exam.status, attempt.status, attempt.submittedAt,
   );
 
+  const policy = resolveRunPolicy({
+    lockdownLevel: attempt.lockdownLevelAtStart,
+    webcamRequired: attempt.webcamRequiredAtStart,
+    webcamIntervalSeconds: exam.webcamIntervalSeconds,
+  });
+
   return {
     attempt: {
       id: attempt.id,
@@ -294,6 +341,13 @@ export async function getAttemptState(userId: number, attemptId: number): Promis
       allowReviewBeforeSubmit: exam.allowReviewBeforeSubmit === 1,
       resultPolicy: exam.resultPolicy,
       reviewPolicy: exam.reviewPolicy,
+    },
+    lockdown: {
+      policy,
+      webcamConsent: attempt.webcamConsentAt != null,
+      sebRequest: looksLikeSeb(meta.ua),
+      extendedMinutes: attempt.extendedMinutes,
+      integrity: Number(attempt.integrityScore ?? 100),
     },
     serverNow: now.toISOString(),
     remainingMs: remainingMs(now, { expiresAt: attempt.expiresAt }),
@@ -366,21 +420,28 @@ export interface SubmitResult {
   needsManual: boolean;
 }
 
-export async function submitAttempt(
-  userId: number,
+/**
+ * هستهٔ ارسال — مشترک بین «ارسال خود دانشجو» و «ارسال اجباری مراقب».
+ *
+ * چرا یک هسته: منطق تصحیح/نمره‌گذاری نباید دو نسخه شود؛ تفاوت فقط در
+ * مالکیت است. `actor.studentId = null` یعنی مراقب/آموزش (بررسی مالکیت حذف
+ * می‌شود، ولی نقش در لایهٔ اکشن گارد دارد و در audit ثبت می‌شود).
+ */
+async function submitCore(
   attemptId: number,
-  reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK' = 'MANUAL',
+  reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK',
+  actor: { userId: number; studentId: number | null },
 ): Promise<SubmitResult | { ok: false; error: string }> {
   try {
-    const student = await getStudentByUser(userId);
-    if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
-
     const result = await db.transaction(async (tx) => {
       const [attempt] = await tx.select().from(online_exam_attempts)
-        .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
+        .where(actor.studentId == null
+          ? eq(online_exam_attempts.id, attemptId)
+          : and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, actor.studentId)))
         .for('update')
         .limit(1);
       if (!attempt) throw new Error('تلاش پیدا نشد.');
+      if (attempt.status === 'VOIDED') throw new Error('این تلاش ابطال شده است.');
 
       const [exam] = await tx.select().from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
       if (!exam) throw new Error('آزمون پیدا نشد.');
@@ -438,6 +499,11 @@ export async function submitAttempt(
       const status = graded.needsManual ? 'SUBMITTED' : 'GRADED';
       const now = new Date();
 
+      // امتیاز یکپارچگی از رخدادهای ثبت‌شده — سرور، نه ادعای کلاینت.
+      const evRows = await tx.select({ type: online_exam_events.type })
+        .from(online_exam_events).where(eq(online_exam_events.attemptId, attemptId));
+      const integrity = integrityScore(evRows);
+
       await tx.update(online_exam_attempts).set({
         status,
         submittedAt: now,
@@ -447,15 +513,22 @@ export async function submitAttempt(
         percentage: String(graded.percentage),
         passed: passed == null ? null : (passed ? 1 : 0),
         levelResult: level,
+        integrityScore: integrity,
       }).where(eq(online_exam_attempts.id, attemptId));
 
       await tx.insert(online_exam_events).values({
-        attemptId, type: reason === 'TIMEOUT' ? 'FORCE_SUBMIT' : 'SUBMIT', severity: 'INFO',
-        payloadJson: { reason, score: graded.score, max: graded.max, needsManual: graded.needsManual, level: level?.label ?? null },
+        attemptId,
+        type: reason === 'TIMEOUT' || reason === 'FORCED' || reason === 'PROCTOR' ? 'FORCE_SUBMIT' : 'SUBMIT',
+        severity: 'INFO',
+        payloadJson: {
+          reason, score: graded.score, max: graded.max, needsManual: graded.needsManual,
+          level: level?.label ?? null, byProctor: actor.studentId == null,
+        },
       });
 
-      await auditChain(tx, userId, 'ONLINE_EXAM_ATTEMPT_SUBMIT', 'online_exam_attempts', attemptId, {
-        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual, level: level?.label ?? null,
+      await auditChain(tx, actor.userId, 'ONLINE_EXAM_ATTEMPT_SUBMIT', 'online_exam_attempts', attemptId, {
+        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual, reason,
+        level: level?.label ?? null, byProctor: actor.studentId == null,
       });
 
       const visibleNow = isResultVisible(exam.resultPolicy, exam.status, status, now);
@@ -478,6 +551,28 @@ export async function submitAttempt(
   }
 }
 
+export async function submitAttempt(
+  userId: number,
+  attemptId: number,
+  reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK' = 'MANUAL',
+): Promise<SubmitResult | { ok: false; error: string }> {
+  const student = await getStudentByUser(userId);
+  if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
+  return submitCore(attemptId, reason, { userId, studentId: student.id });
+}
+
+/**
+ * ارسال اجباری توسط مراقب/آموزش — بدون نیاز به نشست دانشجو.
+ * ⚠ گارد نقش در لایهٔ اکشن/روت است؛ این تابع فقط اجرا می‌کند.
+ */
+export async function forceSubmitAsProctor(
+  attemptId: number,
+  actorUserId: number,
+  reason: 'FORCED' | 'PROCTOR' | 'TIMEOUT' = 'PROCTOR',
+): Promise<SubmitResult | { ok: false; error: string }> {
+  return submitCore(attemptId, reason, { userId: actorUserId, studentId: null });
+}
+
 // ─────────────────────────── رخدادها ───────────────────────────
 
 export async function logEvents(
@@ -488,24 +583,58 @@ export async function logEvents(
   try {
     const student = await getStudentByUser(userId);
     if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
-    const [attempt] = await db.select({ id: online_exam_attempts.id })
+    const [attempt] = await db.select({ id: online_exam_attempts.id, deviceHash: online_exam_attempts.deviceHash })
       .from(online_exam_attempts)
       .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
       .limit(1);
     if (!attempt) return { ok: false, error: 'تلاش پیدا نشد.' };
 
-    const clean = events
-      .filter(e => typeof e.type === 'string' && e.type.length <= 40)
+    // شدت را سرور تعیین می‌کند، نه کلاینت: کلاینت می‌تواند `INFO` بفرستد برای
+    // رخدادی که واقعاً HIGH است (تا امتیاز یکپارچگی را بالا نگه دارد). نوع هم
+    // نرمال می‌شود تا جدول با رشتهٔ دلخواه پر نشود.
+    const clean: {
+      attemptId: number; type: string; severity: string; payloadJson: unknown;
+    }[] = events
+      .filter(e => typeof e.type === 'string')
       .slice(0, 20)
-      .map(e => ({
-        attemptId,
-        type: e.type,
-        severity: ['INFO', 'WARN', 'HIGH'].includes(e.severity ?? '') ? (e.severity as string) : 'INFO',
-        payloadJson: (e.payload ?? null) as unknown,
-      }));
+      .map(e => {
+        const type = normalizeEventType(e.type);
+        return { attemptId, type, severity: severityFor(type), payloadJson: (e.payload ?? null) as unknown };
+      });
+
+    // ── قید دستگاه (سند §۷ «اشتراک حساب») ──
+    // هش دستگاه در payload رخداد می‌آید. اولین هش «قید» می‌شود؛ هش متفاوت
+    // رخداد DEVICE_CHANGE می‌سازد (بلوکه نمی‌کنیم — مرورگر عوض‌کردن جرم نیست؛
+    // تصمیم با مراقب است و رخداد مدرک می‌شود).
+    let boundDevice = attempt.deviceHash;
+    for (const e of events) {
+      const raw = (e.payload as { deviceHash?: unknown } | null | undefined)?.deviceHash;
+      if (typeof raw !== 'string') continue;
+      const hash = raw.trim().toLowerCase().slice(0, 64);
+      if (!/^[a-f0-9]{16,64}$/.test(hash)) continue;
+      if (!boundDevice) {
+        boundDevice = hash;
+        await db.update(online_exam_attempts).set({ deviceHash: hash })
+          .where(eq(online_exam_attempts.id, attemptId));
+        continue;
+      }
+      if (hash !== boundDevice) {
+        clean.push({
+          attemptId, type: 'DEVICE_CHANGE', severity: severityFor('DEVICE_CHANGE'),
+          payloadJson: { from: boundDevice.slice(0, 8), to: hash.slice(0, 8) },
+        });
+      }
+    }
+
     if (clean.length) {
-      await db.insert(online_exam_events).values(clean);
-      await db.update(online_exam_attempts).set({ lastHeartbeatAt: new Date() }).where(eq(online_exam_attempts.id, attemptId));
+      await db.insert(online_exam_events).values(clean as never);
+      // امتیاز یکپارچگی همین‌جا تازه می‌شود تا داشبورد مراقب یک ستون ساده
+      // بخواند و لازم نباشد برای هر دانشجو کل رخدادها را دوباره حساب کند.
+      const typeRows = await db.select({ type: online_exam_events.type })
+        .from(online_exam_events).where(eq(online_exam_events.attemptId, attemptId));
+      await db.update(online_exam_attempts)
+        .set({ lastHeartbeatAt: new Date(), integrityScore: integrityScore(typeRows) })
+        .where(eq(online_exam_attempts.id, attemptId));
     }
     return { ok: true };
   } catch (e) {
@@ -526,6 +655,7 @@ export interface StudentExamRow {
   durationMinutes: number;
   attemptsAllowed: number;
   attemptsUsed: number;
+  lockdownLevel: string;
   activeAttemptId: number | null;
   lastAttemptId: number | null;
   lastScore: number | null;
@@ -538,7 +668,7 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
 
   const res = await db.execute(sql`
     select e.id, e.title, e."examType", e.status, e."startAt", e."endAt", e."durationMinutes",
-           e."attemptsAllowed", c.title as course,
+           e."attemptsAllowed", e."lockdownLevel", c.title as course,
            (select count(*) from "online_exam_attempts" a
              where a."examId" = e.id and a."studentId" = ${student.id})::int as attempts_used,
            (select a.id from "online_exam_attempts" a
@@ -573,6 +703,7 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     durationMinutes: Number(r.durationMinutes),
     attemptsAllowed: Number(r.attemptsAllowed),
     attemptsUsed: Number(r.attempts_used ?? 0),
+    lockdownLevel: String(r.lockdownLevel ?? 'NONE'),
     activeAttemptId: r.active_attempt == null ? null : Number(r.active_attempt),
     lastAttemptId: r.last_attempt == null ? null : Number(r.last_attempt),
     lastScore: r.last_score == null ? null : Number(r.last_score),

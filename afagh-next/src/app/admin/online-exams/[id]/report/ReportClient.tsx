@@ -54,14 +54,14 @@ export default function ReportClient({ examId }: { examId: number }) {
     <div className="space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href={`/admin/online-exams/${examId}`} className="text-2xs text-slate-500 hover:underline">← بازگشت به سازنده</Link>
+          <Link prefetch={false} href={`/admin/online-exams/${examId}`} className="text-2xs text-slate-500 hover:underline">← بازگشت به سازنده</Link>
           <h1 className="text-lg font-black text-slate-900">گزارش و تحلیل آزمون</h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <a href={`/api/admin/online-exams/${examId}/results-csv`} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
             خروجی CSV
           </a>
-          <Link href={`/admin/online-exams/${examId}/grading`} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
+          <Link prefetch={false} href={`/admin/online-exams/${examId}/grading`} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
             صف تصحیح
           </Link>
           <button onClick={publish} disabled={busy}

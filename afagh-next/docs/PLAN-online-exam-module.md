@@ -1,7 +1,7 @@
 # ماژول آزمون آنلاین — پلن اجرایی (v2)
 
-**نسخه:** ۲ · **تاریخ:** ۱۴۰۵/۰۹/۲۱ · **وضعیت:** تصمیم‌ها قطعی شد — فاز ۰ در حال اجرا
-**مخزن:** `afagh-next` · **مهاجرت‌ها:** `0160` (هسته) → `0161` (اجرا/رخداد) → `0162` (تصحیح/انتشار)
+**نسخه:** ۳ · **تاریخ:** ۱۴۰۵/۰۹/۲۲ · **وضعیت:** فازهای ۰–۵ اجرا شد — فاز ۶ (سخت‌سازی/بار/استقرار) در انتظار
+**مخزن:** `afagh-next` · **مهاجرت‌ها:** `0160` (هسته) → `0161` (اجرا/رخداد) → `0162` (تصحیح/انتشار) → `0163` (نظارت سخت)
 
 ---
 
@@ -167,6 +167,16 @@
 | `online_exam_incidents` | گزارش/بررسی مراقب | `attemptId`, `type`, `description`, `evidenceUrl`, `reportedByUserId`, `status`, `resolution` |
 | `online_exam_grade_syncs` | اتصال آیندهٔ کارنامه | `examId`, `enrollmentId`, `component`, `score`, `previousValue`, `status`, `appliedByUserId` |
 | `online_exam_result_publications` | انتشار نتیجه | `examId`, `publishedByUserId`, `publishedAt`, `scope` |
+| `online_exam_incidents` | گزارش/بررسی تخلف (۰۱۶۳) | `examId`, `attemptId`, `type`, `description`, `evidenceUrl`, `reportedByUserId`, `status`, `resolution`, `resolvedByUserId/At` |
+| `online_exam_webcam_shots` | مدرک وب‌کم (۰۱۶۳) | `attemptId`, `at`, `objectKey`, `mime`, `bytes`, `trigger`, `expiresAt`, `deletedAt` |
+
+> **اصلاح §۴ (فاز ۵):** جدول سیزدهم `online_exam_webcam_shots` اضافه شد. دلیل: تصویر
+> وب‌کم باید پس از ۳۰ روز حذف شود، ولی حذف ردیف از `online_exam_events` (که append-only
+> است) زنجیرهٔ ممیزی را می‌شکند. پس مدرک در جدول جدا با `expiresAt`/`deletedAt` می‌نشیند
+> و شیء MinIO پاک می‌شود. ستون‌های نظارتی تازه روی `online_exam_attempts`:
+> `lockdownLevelAtStart`, `webcamRequiredAtStart`, `sebVerifiedAt`, `sebMismatchCount`,
+> `sebQuitPasswordHash`, `webcamConsentAt`, `lastWebcamAt`, `deviceHash`,
+> `extendedMinutes`, `voidReason`, `voidedByUserId`, `voidedAt`.
 
 ایندکس‌های ضروری:
 
@@ -192,6 +202,7 @@ CREATE INDEX idx_oee_attempt_at ON "online_exam_events" ("attemptId","at" DESC);
 | `src/lib/online-exam-grading.ts` | تصحیح انواع سؤال، جزئی/منفی، تحلیل سؤال | **خالص** |
 | `src/lib/online-exam-integrity.ts` | قاعدهٔ پرچم و امتیاز یکپارچگی | **خالص** |
 | `src/lib/online-exam-seb.ts` | ساخت کانفیگ SEB، هش کلیدها، اعتبارسنجی هدرها | `node:crypto` |
+| `src/lib/online-exam-proctor.ts` | گارد اجرا، SEB، وب‌کم، داشبورد، ابطال/تمدید (فاز ۵) | `server-only` |
 | `src/lib/online-exam-engine.ts` | شروع/ذخیره/ارسال/تصحیح/انتشار | `server-only` |
 | `src/lib/online-exam-queries.ts` | خواندن UI + **serializer امن** | `server-only` |
 | `src/app/{admin,professor,student}/online-exams/actions.ts` | اکشن‌های گارددار | `requireRole` |
@@ -273,18 +284,25 @@ CREATED ─start─► IN_PROGRESS ─submit─► SUBMITTING ─► SUBMITTED �
 
 ## ۹) فازبندی
 
-| فاز | تحویل | معیار پذیرش | تخمین |
-|---|---|---|---|
-| **۰ — پایه** | تصمیم‌ها، مهاجرت ۰۱۶۰، جدول‌ها، تایپ‌ها، هستهٔ خالص، تست | `tsc` صفر، تست هسته سبز، SQL بدون خطا | ۲ روز |
-| **۱ — بانک سؤال** | ۸ نوع اول + Ordering، CRUD، برچسب/سختی، import Excel، پیش‌نمایش | ساخت ۵۰ سؤال از ۹ نوع، import ۱۰۰ سؤال | ۷ روز |
-| **۲ — سازنده و رفتارها** | بخش‌ها، استخر، چندفرمی، snapshot، رفتار تعاملی، ماتریس بازخورد، انتشار | آزمون ۳ بخشی با استخر و رفتار ADAPTIVE | ۷ روز |
-| **۳ — اجرای دانشجو** | لابی/تست دستگاه، رانر، autosave، ادامه، تایمر سرور، ارسال idempotent | قطع شبکه + رفرش بدون از دست رفتن پاسخ | ۸ روز |
-| **۴ — تصحیح و گزارش** | تصحیح همهٔ انواع، صف تشریحی، تحلیل سؤال، تعیین سطح، خروجی CSV | ۳۰ دانشجو، ۵ تشریحی، گزارش سختی/تمایز | ۵ روز |
-| **۵ — نظارت سخت** | SEB (تولید/اعتبارسنجی)، بلاک کپی/پیست، وب‌کم، داشبورد زنده، ابطال/تمدید | ۵۰ دانشجو، ۳ رخداد، ۱ تلاش ابطال‌شده | ۸ روز |
-| **۶ — سخت‌سازی و انتشار** | RLS کامل، بار ۲۰۰۰، مستندات، runbook، deploy | health 200، مهاجرت‌ها، صفر نشت کلید، p95<۳۰۰ms | ۴ روز |
-| **۷ — CAT/MST** | کالیبراسیون و انتخاب تطبیقی | پس از دو ترم دادهٔ پاسخ | بعدی |
+| فاز | تحویل | معیار پذیرش | تخمین | وضعیت |
+|---|---|---|---|---|
+| **۰ — پایه** | تصمیم‌ها، مهاجرت ۰۱۶۰، جدول‌ها، تایپ‌ها، هستهٔ خالص، تست | `tsc` صفر، تست هسته سبز، SQL بدون خطا | ۲ روز | ✔ انجام شد |
+| **۱ — بانک سؤال** | ۸ نوع اول + Ordering، CRUD، برچسب/سختی، import Excel، پیش‌نمایش | ساخت ۵۰ سؤال از ۹ نوع، import ۱۰۰ سؤال | ۷ روز | ✔ انجام شد |
+| **۲ — سازنده و رفتارها** | بخش‌ها، استخر، چندفرمی، snapshot، رفتار تعاملی، ماتریس بازخورد، انتشار | آزمون ۳ بخشی با استخر و رفتار ADAPTIVE | ۷ روز | ✔ انجام شد |
+| **۳ — اجرای دانشجو** | لابی/تست دستگاه، رانر، autosave، ادامه، تایمر سرور، ارسال idempotent | قطع شبکه + رفرش بدون از دست رفتن پاسخ | ۸ روز | ✔ انجام شد |
+| **۴ — تصحیح و گزارش** | تصحیح همهٔ انواع، صف تشریحی، تحلیل سؤال، تعیین سطح، خروجی CSV | ۳۰ دانشجو، ۵ تشریحی، گزارش سختی/تمایز | ۵ روز | ✔ انجام شد |
+| **۵ — نظارت سخت** | SEB (تولید/اعتبارسنجی)، بلاک کپی/پیست، وب‌کم، داشبورد زنده، ابطال/تمدید | ۵۰ دانشجو، ۳ رخداد، ۱ تلاش ابطال‌شده | ۸ روز | ✔ انجام شد — `docs/online-exam-proctoring.md` |
+| **۶ — سخت‌سازی و انتشار** | RLS کامل، بار ۲۰۰۰، مستندات، runbook، deploy | health 200، مهاجرت‌ها، صفر نشت کلید، p95<۳۰۰ms | ۴ روز | در انتظار |
+| **۷ — CAT/MST** | کالیبراسیون و انتخاب تطبیقی | پس از دو ترم دادهٔ پاسخ | بعدی | — |
 
 **جمع v1: ~۴۱ روز کاری.** فازهای ۱→۲→۳ ترتیبی؛ ۴ و ۵ هم‌پوشان.
+
+**تحویل فاز ۵ (خلاصه):** مهاجرت `0163` · `online-exam-seb.ts` · `online-exam-integrity.ts` ·
+`online-exam-proctor.ts` · مسیرهای `/api/exam/seb-config`, `.../consent`, `.../webcam`,
+`/api/admin/online-exams/[id]/monitor`, `/api/cron/exam-webcam-purge` · داشبورد
+`/admin/online-exams/[id]/monitor` · پیش‌پرواز `/student/online-exams/[id]/check` ·
+`ExamGuard` در رانر. تست خودکار: `tests/online-exam-integrity.test.ts` (۴۰ سنجه) +
+`tests/online-exam-seb.test.ts` (۳۱ سنجه) — هر دو در زنجیرهٔ `npm test` — و `tsc` صفر.
 
 ---
 
@@ -292,6 +310,9 @@ CREATED ─start─► IN_PROGRESS ─submit─► SUBMITTING ─► SUBMITTED �
 
 - **واحد:** ماشین حالت، زمان/grace، shuffle با seed، نرمال‌سازی فارسی، هر گریدر، جزئی/منفی، CBM، تحلیل سؤال.
 - **قرارداد:** assert روی منبع — serializer کلید را حذف می‌کند، submit قفل دارد، `STRICT` بدون هدر SEB رد می‌شود.
+  پوشش خودکار فاز ۵: `tests/online-exam-seb.test.ts` (مشتق‌سازی کلید، هش درخواست، پنج خروجی
+  `verifySebRequest`، چرخش راز، plist و escape تزریق XML) و `tests/online-exam-integrity.test.ts`
+  (وزن/سقف/شدت/نوار ریسک/سیاست اجرا).
 - **یکپارچه:** start→answer→reload→submit→grade→publish روی DB تست.
 - **امنیت:** اسکن خروجی API برای `answerKey`/`isCorrect`، IDOR، ارسال پس از انقضا، SEB mismatch.
 - **بار:** ۲۰۰۰ هم‌زمان، autosave هر ۲۰ثانیه (~۱۰۰ req/s)، p95<۳۰۰ms.
@@ -321,7 +342,15 @@ CREATED ─start─► IN_PROGRESS ─submit─► SUBMITTING ─► SUBMITTED �
 3. **نظارت:** `STRICT` (SEB + وب‌کم) برای آزمون رسمی؛ `BASIC` برای کوییز؛ `NONE` برای تمرینی.
 4. **کارنامه:** فعلاً فقط گزارش؛ جدول و قرارداد اتصال از حالا ساخته می‌شود تا فعال‌سازی بعدی مهاجرت نخواهد.
 
-**موارد باز (در فاز ۵ نهایی می‌شود):** سیاست Android؛ مدت نگهداری تصاویر وب‌کم؛ اجباری بودن وب‌کم برای همهٔ پایان‌ترم‌ها یا فقط برخی دانشکده‌ها.
+**موارد باز — در فاز ۵ نهایی شد:**
+
+1. **سیاست Android:** آزمون `STRICT` روی Android مجاز نیست (SEB رسمی kiosk کامل ندارد). دانشجو باید
+   دسکتاپ یا iOS استفاده کند؛ جایگزین، برگزاری `BASIC` با هشدار صریح برای همان دانشجو. سیاست در
+   `resolveRunPolicy` و UI صریح اعلام شده است. اگر Android Enterprise مستقر شود، فقط همین سیاست عوض می‌شود.
+2. **مدت نگهداری تصاویر وب‌کم:** ۳۰ روز، با cron روزانه (`/api/cron/exam-webcam-purge`)؛ ردیف با
+   `deletedAt` می‌ماند تا حذف قابل حسابرسی باشد.
+3. **دامنهٔ اجباری‌بودن وب‌کم:** اجباری برای همهٔ پایان‌ترم‌ها نیست؛ هر آزمون با `webcamRequired` خودش
+   تصمیم می‌گیرد و پیش‌فرض `STRICT` = روشن است. دلیل: تفاوت زیرساخت و ملاحظات حریم خصوصی دانشکده‌ها.
 
 ---
 

@@ -98,7 +98,7 @@ export default function GradingClient({ examId }: { examId: number }) {
       <div className="space-y-3" dir="rtl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <Link href={`/admin/online-exams/${examId}/grading`} onClick={() => setOpenId(null)} className="text-2xs text-slate-500 hover:underline">← بازگشت به صف</Link>
+            <Link prefetch={false} href={`/admin/online-exams/${examId}/grading`} onClick={() => setOpenId(null)} className="text-2xs text-slate-500 hover:underline">← بازگشت به صف</Link>
             <h1 className="text-lg font-black text-slate-900">{a.studentName} <span className="text-2xs text-slate-500">({a.studentCode})</span></h1>
             <p className="text-2xs text-slate-500">تلاش #{a.attemptNo} · {STATUS_FA[a.status] ?? a.status} · ثبت: {a.submittedAt ? new Date(a.submittedAt).toLocaleString('fa-IR') : '—'}</p>
             {a.level && <span className="mt-1 inline-block rounded bg-violet-100 px-2 py-0.5 text-2xs font-bold text-violet-800">سطح: {a.level}</span>}
@@ -179,10 +179,10 @@ export default function GradingClient({ examId }: { examId: number }) {
     <div className="space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href={`/admin/online-exams/${examId}`} className="text-2xs text-slate-500 hover:underline">← بازگشت به سازنده</Link>
+          <Link prefetch={false} href={`/admin/online-exams/${examId}`} className="text-2xs text-slate-500 hover:underline">← بازگشت به سازنده</Link>
           <h1 className="text-lg font-black text-slate-900">صف تصحیح</h1>
         </div>
-        <Link href={`/admin/online-exams/${examId}/report`} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
+        <Link prefetch={false} href={`/admin/online-exams/${examId}/report`} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
           گزارش و تحلیل
         </Link>
       </div>

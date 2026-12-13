@@ -37,10 +37,28 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
   };
 
   const actionFor = (r: StudentExamRow) => {
+    // آزمون با قفل سخت: ابتدا صفحهٔ پیش‌پرواز (تست دستگاه/SEB/وب‌کم) تا زمان
+    // آزمون با سردرگمی «چرا ذخیره نمی‌شود» نسوزد.
+    const preflight = `/student/online-exams/${r.examId}/check`;
     if (r.activeAttemptId) {
-      return <Link href={`/student/online-exams/attempt/${r.activeAttemptId}`} className="font-bold text-emerald-700 hover:underline">ادامهٔ آزمون</Link>;
+      return (
+        <span className="flex flex-col items-center gap-1">
+          <Link prefetch={false} href={`/student/online-exams/attempt/${r.activeAttemptId}`} className="font-bold text-emerald-700 hover:underline">ادامهٔ آزمون</Link>
+          {r.lockdownLevel !== 'NONE' && (
+            <Link prefetch={false} href={preflight} className="text-3xs text-slate-500 underline">تست دستگاه / SEB</Link>
+          )}
+        </span>
+      );
     }
     if (r.status === 'PUBLISHED' && r.attemptsUsed < r.attemptsAllowed) {
+      if (r.lockdownLevel !== 'NONE') {
+        return (
+          <Link prefetch={false} href={preflight}
+            className="rounded-lg bg-sky-700 px-3 py-1.5 text-2xs font-bold text-white">
+            آماده‌سازی و شروع
+          </Link>
+        );
+      }
       return (
         <button onClick={() => startExam(r.examId)} disabled={starting === r.examId}
           className="rounded-lg bg-sky-700 px-3 py-1.5 text-2xs font-bold text-white disabled:opacity-50">
@@ -91,7 +109,15 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
               <tr key={r.examId} className="border-b border-slate-100 hover:bg-slate-50">
                 <td className="p-2.5 font-bold text-slate-800">{r.title}</td>
                 <td className="p-2.5 text-2xs text-slate-600">{r.course}</td>
-                <td className="p-2.5 text-2xs text-slate-600">{EXAM_TYPE_LABELS[r.examType] ?? r.examType}</td>
+                <td className="p-2.5 text-2xs text-slate-600">
+                  {EXAM_TYPE_LABELS[r.examType] ?? r.examType}
+                  {r.lockdownLevel === 'STRICT' && (
+                    <span className="mr-1 rounded bg-rose-100 px-1 py-0.5 text-3xs font-bold text-rose-800">SEB</span>
+                  )}
+                  {r.lockdownLevel === 'BASIC' && (
+                    <span className="mr-1 rounded bg-amber-100 px-1 py-0.5 text-3xs font-bold text-amber-800">قفل پایه</span>
+                  )}
+                </td>
                 <td className="p-2.5 text-2xs text-slate-600">
                   {r.startAt ? formatJalaliDateTime(r.startAt) : '—'} تا {r.endAt ? formatJalaliDateTime(r.endAt) : '—'}
                 </td>

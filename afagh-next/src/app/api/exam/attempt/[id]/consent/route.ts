@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getSessionUser } from '@/lib/auth';
+import { assertCsrf } from '@/lib/security';
+import { clientIp, guardedRateLimit } from '@/lib/rateLimit';
+import { recordWebcamConsent } from '@/lib/online-exam-proctor';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/**
+ * ثبت رضایت‌نامهٔ وب‌کم پیش از شروع پاسخ‌دهی.
+ *
+ * چرا سرور و نه فقط کلاینت: بدون `webcamConsentAt` هیچ عکسی پذیرفته نمی‌شود
+ * (`saveWebcamShot`)، پس رضایت یک «تیک UI» نیست؛ یک رخداد ثبت‌شده با زمان است.
+ */
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
+  const csrf = assertCsrf(req);
+  if (csrf) return csrf;
+
+  const rl = await guardedRateLimit(`exam:consent:${await clientIp()}`, 30, 60);
+  if (!rl.ok) return NextResponse.json({ ok: false, error: rl.error }, { status: 429 });
+
+  try {
+    const { id } = await ctx.params;
+    const attemptId = Number(id);
+    if (!Number.isFinite(attemptId) || attemptId <= 0) {
+      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+    }
+    const body = await req.json().catch(() => ({}));
+    const rawHash = typeof body?.deviceHash === 'string' ? body.deviceHash.trim().toLowerCase() : '';
+    const deviceHash = /^[a-f0-9]{16,64}$/.test(rawHash) ? rawHash : null;
+
+    const r = await recordWebcamConsent(user.id, attemptId, {
+      deviceHash,
+      ip: await clientIp(),
+    });
+    return NextResponse.json(r, { status: r.ok ? 200 : 400 });
+  } catch {
+    return NextResponse.json({ ok: false, error: 'ثبت رضایت‌نامه ناموفق بود.' }, { status: 400 });
+  }
+}

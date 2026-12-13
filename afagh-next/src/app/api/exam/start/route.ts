@@ -19,9 +19,8 @@ export async function POST(req: NextRequest) {
     if (!Number.isFinite(examId) || examId <= 0) {
       return NextResponse.json({ ok: false, error: 'شناسهٔ آزمون نامعتبر است.' }, { status: 400 });
     }
-    const ip = await clientIp();
     const r = await startAttempt(user.id, examId, {
-      ip,
+      ip: await clientIp(),
       ua: req.headers.get('user-agent'),
     });
     return NextResponse.json(r, { status: r.ok ? 200 : 400 });

@@ -1640,3 +1640,93 @@ CREATE POLICY oerp_write ON "online_exam_result_publications" FOR ALL TO afagh_a
                         WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
     )
   );
+
+
+ALTER TABLE "online_exam_incidents" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oei_read ON "online_exam_incidents";
+CREATE POLICY oei_read ON "online_exam_incidents" FOR SELECT TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "online_exam_attempts" a
+            WHERE a."id" = "online_exam_incidents"."attemptId"
+              AND a."studentId" IN (SELECT "id" FROM "students"
+                                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int))
+    OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_incidents"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );
+DROP POLICY IF EXISTS oei_write ON "online_exam_incidents";
+CREATE POLICY oei_write ON "online_exam_incidents" FOR ALL TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_incidents"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_incidents"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );
+
+ALTER TABLE "online_exam_webcam_shots" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oews_proctor ON "online_exam_webcam_shots";
+CREATE POLICY oews_proctor ON "online_exam_webcam_shots" FOR ALL TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_webcam_shots"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_webcam_shots"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );

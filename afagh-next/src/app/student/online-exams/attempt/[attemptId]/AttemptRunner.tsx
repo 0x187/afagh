@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { isAnswerEmpty } from '@/lib/online-exam-attempt';
 import type { StudentAnswer } from '@/lib/online-exam-types';
+import ExamGuard from './ExamGuard';
 
 type Q = {
   id: number; order: number; type: string; stem: string; stemFormat?: string; score: number;
@@ -11,9 +12,19 @@ type Q = {
   targets?: { id: string; body: string }[];
 };
 type LevelView = { label: string; minPercent: number; percentage: number } | null;
+type RunPolicy = {
+  level: 'NONE' | 'BASIC' | 'STRICT';
+  requireSeb: boolean;
+  blockInput: boolean;
+  webcam: boolean;
+  captureIntervalMs: number;
+  fullscreenStrict: boolean;
+  note: string;
+};
 type ApiState = {
   attempt: { id: number; status: string; attemptNo: number; startedAt: string; expiresAt: string; submittedAt: string | null; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; level: LevelView };
   exam: { id: number; title: string; examType: string; durationMinutes: number; graceSeconds: number; allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean; resultPolicy: string; reviewPolicy: string };
+  lockdown: { policy: RunPolicy; webcamConsent: boolean; sebRequest: boolean; extendedMinutes: number; integrity: number };
   serverNow: string; remainingMs: number; graceEndsMs: number;
   questions: Q[];
   answers: Record<number, StudentAnswer>;
@@ -66,6 +77,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const [dirtyCount, setDirtyCount] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const [consentBusy, setConsentBusy] = useState(false);
 
   const answersRef = useRef<Record<number, StudentAnswer>>({});
   const dirtyRef = useRef<Set<number>>(new Set());
@@ -160,15 +172,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     return () => clearInterval(t);
   }, [flush]);
 
-  // رخداد جابه‌جایی تب
+  // رخداد جابه‌جایی تب — خودِ رخداد را ExamGuard می‌فرستد؛ این‌جا فقط ذخیرهٔ فوری
   useEffect(() => {
     const onVis = () => {
       if (document.visibilityState === 'hidden' && statusRef.current === 'IN_PROGRESS') {
-        void fetch(`/api/exam/attempt/${attemptId}/events`, {
-          method: 'POST', keepalive: true,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ events: [{ type: 'TAB_BLUR', severity: 'WARN' }] }),
-        }).catch(() => undefined);
         void flush();
       }
     };
@@ -181,7 +188,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('beforeunload', onBefore);
     };
-  }, [attemptId, flush]);
+  }, [flush]);
 
   const setAnswer = (qid: number, ans: StudentAnswer) => {
     answersRef.current = { ...answersRef.current, [qid]: ans };
@@ -224,11 +231,31 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     setIdx(Math.max(0, Math.min(data.questions.length - 1, i)));
   };
 
+  /** ثبت رضایت وب‌کم — سرور زمان رضایت را نگه می‌دارد؛ بدون آن هیچ عکسی پذیرفته نمی‌شود. */
+  const grantConsent = async () => {
+    setConsentBusy(true);
+    setToast(null);
+    try {
+      const res = await fetch(`/api/exam/attempt/${attemptId}/consent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const d = await res.json();
+      if (!d.ok) { setToast(d.error ?? 'ثبت رضایت ناموفق بود.'); return; }
+      setData(prev => (prev ? { ...prev, lockdown: { ...prev.lockdown, webcamConsent: true } } : prev));
+    } catch {
+      setToast('خطا در ثبت رضایت.');
+    } finally {
+      setConsentBusy(false);
+    }
+  };
+
   if (loadErr) {
     return (
       <div className="mx-auto max-w-lg space-y-3 p-6" dir="rtl">
         <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">{loadErr}</div>
-        <Link href="/student/online-exams" className="text-xs font-bold text-sky-700 underline">بازگشت به آزمون‌ها</Link>
+        <Link prefetch={false} href="/student/online-exams" className="text-xs font-bold text-sky-700 underline">بازگشت به آزمون‌ها</Link>
       </div>
     );
   }
@@ -261,7 +288,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="rounded-xl border border-slate-200 bg-white p-3 text-2xs text-slate-600">
           کد تلاش: #{attemptId} · تاریخ: {new Date().toLocaleString('fa-IR')}
         </div>
-        <Link href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
+        <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
           بازگشت به آزمون‌ها
         </Link>
       </div>
@@ -283,9 +310,77 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             </p>
           )}
         </div>
-        <Link href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
+        <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
           بازگشت به آزمون‌ها
         </Link>
+      </div>
+    );
+  }
+
+  // ── دروازهٔ قفل مرورگر ──
+  // اگر این صفحه در مرورگر عادی باز شده باشد و آزمون STRICT باشد، هیچ پاسخی
+  // ذخیره نمی‌شود (سرور ۴۰۳ می‌دهد). به‌جای پیام خطای خشک، راهنمای عملی می‌دهیم.
+  const policy = data.lockdown?.policy ?? {
+    level: 'NONE' as const, requireSeb: false, blockInput: false, webcam: false,
+    captureIntervalMs: 90_000, fullscreenStrict: false, note: '',
+  };
+
+  if (policy.requireSeb && !data.lockdown?.sebRequest) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
+        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-5">
+          <div className="text-2xl">🔒</div>
+          <h1 className="mt-1 text-base font-black text-rose-900">این آزمون فقط داخل Safe Exam Browser باز می‌شود</h1>
+          <p className="mt-2 text-xs text-rose-800">
+            شما این صفحه را در مرورگر عادی باز کرده‌اید. تا آزمون را در SEB باز نکنید، پاسخ‌ها ذخیره نمی‌شوند
+            و زمان آزمون همچنان می‌گذرد. اگر تازه تلاش را شروع کرده‌اید، همین حالا فایل کانفیگ را بگیرید.
+          </p>
+          <ol className="mt-2 list-decimal space-y-1 pr-4 text-2xs text-rose-900">
+            <li>فایل کانفیگ را دانلود کنید.</li>
+            <li>فایل را باز کنید تا SEB اجرا شود.</li>
+            <li>داخل SEB با همان حساب وارد شوید و به «آزمون‌های آنلاین» بروید.</li>
+            <li>روی «ادامهٔ آزمون» بزنید — پاسخ‌های ذخیره‌شده سر جایشان هستند.</li>
+          </ol>
+          <a href={`/api/exam/seb-config?exam=${data.exam.id}`}
+            className="mt-3 inline-block rounded-lg bg-rose-700 px-4 py-2 text-xs font-bold text-white">
+            دانلود فایل SEB
+          </a>
+        </div>
+        <button onClick={() => window.location.reload()}
+          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">
+          دوباره بررسی کن (اگر الان داخل SEB هستی)
+        </button>
+        <Link prefetch={false} href="/student/online-exams" className="block text-center text-2xs text-slate-500 underline">
+          بازگشت به فهرست آزمون‌ها
+        </Link>
+      </div>
+    );
+  }
+
+  // ── رضایت وب‌کم ──
+  if (policy.webcam && !data.lockdown?.webcamConsent) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
+        <div className="rounded-2xl border border-indigo-300 bg-indigo-50 p-5 text-xs text-indigo-900">
+          <h1 className="text-base font-black">رضایت‌نامهٔ وب‌کم</h1>
+          <p className="mt-2">
+            این آزمون با نظارت سخت برگزار می‌شود. در طول آزمون هر ۶۰ تا ۱۲۰ ثانیه (و هنگام رخداد) یک تصویر
+            کم‌حجم از شما ثبت می‌شود.
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pr-4 text-2xs">
+            <li>تصاویر فقط برای مراقب و آموزش قابل مشاهده است.</li>
+            <li>پس از ۳۰ روز به‌صورت خودکار حذف می‌شوند.</li>
+            <li>هیچ تحلیل خودکار چهره یا تشخیص هویت انجام نمی‌شود؛ بازبینی انسانی است.</li>
+            <li>رد کردن دسترسی دوربین، رخداد ثبت می‌کند و مراقب آن را می‌بیند.</li>
+          </ul>
+        </div>
+        <button
+          onClick={() => { void grantConsent(); }}
+          disabled={consentBusy}
+          className="w-full rounded-lg bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">
+          {consentBusy ? 'در حال ثبت…' : 'رضایت می‌دهم و ادامه می‌دهم'}
+        </button>
+        {toast && <p className="text-2xs text-rose-700">{toast}</p>}
       </div>
     );
   }
@@ -334,6 +429,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   };
 
   return (
+    <ExamGuard attemptId={attemptId} policy={policy} consent={data.lockdown?.webcamConsent ?? false}>
     <div className="mx-auto max-w-3xl space-y-3 p-3 pb-24" dir="rtl">
       {/* هدر */}
       <div className="sticky top-0 z-10 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -533,5 +629,6 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         </button>
       </div>
     </div>
+    </ExamGuard>
   );
 }

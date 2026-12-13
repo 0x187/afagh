@@ -201,6 +201,7 @@ try {
   //   GREETINGS_CRON_SECRET      → تبریک تولد + شروع ترم
   //   MSG_LINK_CRON_SECRET       → پاکسازی لینک اتصال پیام‌رسان
   //   SCHED_WARN_CRON_SECRET     → ارسال هشدارهای زمان‌بندی‌شده
+  //   EXAM_WEBCAM_CRON_SECRET    → پاک‌سازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز)
   // کلید قدیمیِ GRAD_CRON_SECRET (نسل اول: فارغ‌التحصیلی + BI + گردش کار) دیگر
   // هیچ مسیری را باز نمی‌کند؛ فقط برای مهاجرت ارزش خواندن دارد (پایین).
   // رفتار:
@@ -218,6 +219,7 @@ try {
       { key: 'GREETINGS_CRON_SECRET', env: process.env.GREETINGS_CRON_SECRET },                 // تبریک تولد + شروع ترم
       { key: 'MSG_LINK_CRON_SECRET', env: process.env.MSG_LINK_CRON_SECRET },                   // پاکسازی لینک پیام‌رسان
       { key: 'SCHED_WARN_CRON_SECRET', env: process.env.SCHED_WARN_CRON_SECRET },               // هشدارهای زمان‌بندی‌شده
+      { key: 'EXAM_WEBCAM_CRON_SECRET', env: process.env.EXAM_WEBCAM_CRON_SECRET },             // پاک‌سازی تصاویر وب‌کم آزمون
     ];
     // مهاجرت: نصب‌های پیشین فقط GRAD_CRON_SECRET دارند. اگر کلید اختصاصیِ
     // همان پویش هنوز ساخته نشده، همان مقدارِ قدیمی را به ارث می‌برد تا بعد از

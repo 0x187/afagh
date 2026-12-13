@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
+import { checkRunAccess } from '@/lib/online-exam-proctor';
 import { saveAnswer } from '@/lib/online-exam-attempt-engine';
 
 export const runtime = 'nodejs';
@@ -15,9 +16,19 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   try {
     const { id } = await ctx.params;
     const attemptId = Number(id);
+    if (!Number.isFinite(attemptId) || attemptId <= 0) {
+      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+    }
+
+    // در STRICT بدون هدر SEB هیچ پاسخی ذخیره نمی‌شود (سند §۳٫۱۰).
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    if (!access.ok) {
+      return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
+    }
+
     const body = await req.json();
     const attemptQuestionId = Number(body?.attemptQuestionId);
-    if (!Number.isFinite(attemptId) || attemptId <= 0 || !Number.isFinite(attemptQuestionId)) {
+    if (!Number.isFinite(attemptQuestionId)) {
       return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
     }
     const r = await saveAnswer(user.id, attemptId, attemptQuestionId, body?.answer);
