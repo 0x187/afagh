@@ -390,6 +390,18 @@ export const ADMIN_MODULES: AdminModule[] = [
     inGrid: true,
   },
   {
+    href: '/admin/question-bank',
+    icon: <Icon emoji="🗂️" />,
+    title: 'بانک سؤال آزمون آنلاین',
+    desc: 'ساخت، تأیید و واردسازی انبوه سؤال (Excel/CSV)',
+    group: 'exam',
+    roles: ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'],
+    accent: 'from-teal-900 to-emerald-950 border-teal-700/50',
+    iconBg: 'bg-teal-700/80 border-teal-500/50',
+    inNav: true,
+    inGrid: true,
+  },
+  {
     href: '/admin/evaluations',
     icon: <Icon emoji="🗓️" />,
     title: 'پنجرهٔ ارزشیابی اساتید',
