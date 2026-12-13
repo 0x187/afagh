@@ -80,7 +80,7 @@ curl -fsS -X POST -H "x-cron-secret: $EXAM_WEBCAM_CRON_SECRET" http://localhost:
 | `configKey` / `examKey` | مشتق از `HMAC-SHA256(AFAGH_SEB_SECRET, "seb:config:<examId>" / "seb:exam:<examId>")` | هرگز در DB نمی‌نشیند |
 | هش کلیدها | `online_exam_defs."sebConfigKeyHash"/"sebExamKeyHash"` | فقط SHA-256 |
 | `configKeyHash` درخواست | هدر `X-SafeExamBrowser-ConfigKeyHash` | مقایسهٔ زمان‌ثابت |
-| `requestHash` | هدر `X-SafeExamBrowser-RequestHash` = `Base64(HMAC-SHA256(examKey, absoluteURL))` | فقط URL امضا می‌شود؛ یکپارچگی بدنه با CSRF/اعتبارسنجی تأمین می‌شود |
+| `requestHash` | هدر `X-SafeExamBrowser-RequestHash` = `Base64(HMAC-SHA256(examKey, absoluteURL + rawBody))` | بدنهٔ خام (متن یا بایت multipart) هم امضا می‌شود؛ برای سازگاری، URL بدون بدنه هم پذیرفته می‌شود (بدون examKey ساختن هش ممکن نیست) |
 
 **چرخش راز:** با تغییر `AFAGH_SEB_SECRET` همهٔ کانفیگ‌های صادرشده بی‌اعتبار می‌شوند
 (هش ذخیره‌شده با کلید تازه نمی‌خواند). فقط برای حادثهٔ امنیتی؛ بعدش دانشجوها باید
@@ -202,8 +202,10 @@ DevTools یا افزونه دور زده می‌شود؛ ملاک نهایی، �
 
 ## ۹) محدودیت‌های شناخته‌شده
 
-1. **امضای بدنهٔ درخواست:** `requestHash` فقط URL را امضا می‌کند (نه بدنهٔ multipart).
-   برای «این درخواست از SEB آمده» کافی است؛ یکپارچگی بدنه با CSRF + اعتبارسنجی تأمین می‌شود.
+1. **امضای بدنهٔ درخواست:** `requestHash` روی «URL + بدنهٔ خام» بررسی می‌شود و مسیرهای اجرا
+   بدنه را به گارد می‌دهند (برای multipart، بایت‌ها نه رشته). برای سازگاری با نسخه‌هایی که
+   بدنه را در هش نمی‌آورند، هشِ فقط-URL هم پذیرفته می‌شود؛ یکپارچگی محتوا همچنان با
+   CSRF + اعتبارسنجی سرور تأمین می‌شود.
 2. **Android:** بدون kiosk مدیریت‌شده، `STRICT` پشتیبانی نمی‌شود (سیاست بالا).
 3. **اسکرین‌شات سیستمی:** نه مرورگر و نه SEB کامل نمی‌بندند؛ با پایش و بازبینی پس‌رویدادی مدیریت می‌شود.
 4. **تست SEB:** `tests/online-exam-seb.test.ts` قرارداد را کامل می‌سنجد (کلید، هش درخواست،

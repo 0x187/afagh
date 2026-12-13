@@ -119,12 +119,21 @@ export function quitPasswordHash(password: string): string {
 
 // ─────────────────────── هش درخواست ───────────────────────
 
+/** بدنهٔ درخواست: متن خام یا بایت‌های خام (برای multipart که UTF-8 نیست). */
+export type SebRequestBody = string | Buffer;
+
 /**
  * هش درخواست: Base64(HMAC-SHA256(examKey, url + body)).
- * `url` باید مطلق باشد (همان چیزی که SEB می‌بیند) و `body` متن خام درخواست.
+ * `url` باید مطلق باشد (همان چیزی که SEB می‌بیند) و `body` بدنهٔ خام درخواست.
+ *
+ * چرا Buffer هم پذیرفته می‌شود: بدنهٔ multipart (آپلود فایل/عکس وب‌کم) بایت
+ * دودویی دارد؛ اگر آن را به رشته تبدیل کنیم، HMAC روی بایت‌های دیگری حساب
+ * می‌شود و درخواست معتبرِ SEB رد می‌شد.
  */
-export function computeRequestHash(examKey: string, url: string, body = ''): string {
-  return createHmac('sha256', examKey).update(`${url}${body}`, 'utf8').digest('base64');
+export function computeRequestHash(examKey: string, url: string, body: SebRequestBody = ''): string {
+  const h = createHmac('sha256', examKey).update(url, 'utf8');
+  if (body && body.length > 0) h.update(body);
+  return h.digest('base64');
 }
 
 function base64Equal(a: string, b: string): boolean {
@@ -150,7 +159,8 @@ export interface SebRequestInput {
   examId: number;
   /** URL مطلق درخواست (با پروتکل و میزبان). */
   url: string;
-  body?: string;
+  /** بدنهٔ خام همان درخواست (متن یا بایت). */
+  body?: SebRequestBody;
   /** هش‌های ثبت‌شده در DB — اگر null باشند، مبنا همان کلید مشتق‌شده است. */
   storedConfigKeyHash?: string | null;
   storedExamKeyHash?: string | null;
@@ -203,9 +213,16 @@ export function verifySebRequest(input: SebRequestInput): SebVerifyResult {
   // برخی نسخه‌ها URL را با query امضا می‌کنند و برخی بدون آن. پذیرش هر دو
   // صورت، «آیا این درخواست از SEB است» را تضعیف نمی‌کند (کلید هنوز لازم است)
   // ولی از ردِ نادرستِ دانشجو در نسخه‌های مختلف جلوگیری می‌کند.
+  //
+  // بدنه هم همین‌طور: SEB 3.x هش را روی «URL + بدنه» می‌سازد، ولی بعضی نسخه‌ها/
+  // حالت‌ها بدنه را در هش نمی‌آورند (و درخواست‌های GET بدنه‌ای ندارند). هر دو
+  // پذیرفته می‌شود؛ در هر حالت بدون examKey ساختن هش ممکن نیست، پس این تحمل
+  // قفل را تضعیف نمی‌کند — فقط از ردِ نادرستِ درخواست معتبر جلوگیری می‌کند.
   const candidates = [input.url, input.url.split('?')[0] ?? input.url];
+  const bodies: SebRequestBody[] = [''];
+  if (input.body !== undefined && input.body.length > 0) bodies.unshift(input.body);
   const requestOk = candidates.some(c =>
-    base64Equal(providedRequest, computeRequestHash(examKey, c, input.body ?? '')),
+    bodies.some(b => base64Equal(providedRequest, computeRequestHash(examKey, c, b))),
   );
   if (!requestOk) {
     return {

@@ -26,12 +26,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
     // رخداد هم باید از همان کانال معتبر بیاید؛ وگرنه مهاجم می‌توانست با
     // فرستادن رخداد جعلی «امتیاز یکپارچگی» دانشجو را خراب کند.
-    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    const raw = await req.text();
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
 
-    const body = await req.json();
+    const body = raw ? JSON.parse(raw) : {};
     const events = Array.isArray(body?.events) ? body.events : [];
     const r = await logEvents(user.id, attemptId, events);
     return NextResponse.json(r, { status: r.ok ? 200 : 400 });

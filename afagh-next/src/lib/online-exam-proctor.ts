@@ -13,7 +13,7 @@ import { ensureBucket, presignGet, putArchiveObject, removeArchiveObject } from 
 import { forceSubmitAsProctor } from '@/lib/online-exam-attempt-engine';
 import {
   buildSebConfigXml, deriveExamKeys, generateQuitPassword, hashKey, quitPasswordHash,
-  sebConfigFilename, verifySebRequest, type HeaderReader,
+  sebConfigFilename, verifySebRequest, type HeaderReader, type SebRequestBody,
 } from '@/lib/online-exam-seb';
 import { integrityScore, resolveRunPolicy, severityFor } from '@/lib/online-exam-integrity';
 
@@ -40,7 +40,8 @@ export interface RunAccessInput {
   headers: HeaderReader;
   /** URL مطلق درخواست — SEB همین را امضا می‌کند. */
   url: string;
-  body?: string;
+  /** بدنهٔ خام همان درخواست؛ در multipart بایت‌ها را بدهید نه رشته. */
+  body?: SebRequestBody;
 }
 
 export type RunAccessResult =
@@ -133,7 +134,7 @@ export async function checkRunAccess(
  */
 export async function checkStartAccess(
   examId: number,
-  input: { headers: HeaderReader; url: string; body?: string },
+  input: { headers: HeaderReader; url: string; body?: SebRequestBody },
 ): Promise<{ ok: true } | { ok: false; status: number; error: string; reason?: string }> {
   const [exam] = await db.select({
     lockdownLevel: online_exam_defs.lockdownLevel,

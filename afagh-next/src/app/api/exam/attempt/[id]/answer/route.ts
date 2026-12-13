@@ -21,12 +21,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
 
     // در STRICT بدون هدر SEB هیچ پاسخی ذخیره نمی‌شود (سند §۳٫۱۰).
-    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    // بدنهٔ خام هم به گارد داده می‌شود: هش درخواست SEB روی «URL + بدنه» است.
+    const raw = await req.text();
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
 
-    const body = await req.json();
+    const body = raw ? JSON.parse(raw) : {};
     const attemptQuestionId = Number(body?.attemptQuestionId);
     if (!Number.isFinite(attemptQuestionId)) {
       return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });

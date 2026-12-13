@@ -31,10 +31,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
     // در STRICT رضایت هم فقط از داخل SEB ثبت می‌شود؛ وگرنه رضایت/اثر انگشت
     // دستگاه از یک مرورگر بیرونی ثبت می‌شد و مدرکِ «داخل SEB بود» ناقص می‌ماند.
-    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    const raw = await req.text();
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) return NextResponse.json({ ok: false, error: access.error }, { status: access.status });
 
-    const body = await req.json().catch(() => ({}));
+    let body: { deviceHash?: unknown } = {};
+    try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
     const rawHash = typeof body?.deviceHash === 'string' ? body.deviceHash.trim().toLowerCase() : '';
     const deviceHash = /^[a-f0-9]{16,64}$/.test(rawHash) ? rawHash : null;
 

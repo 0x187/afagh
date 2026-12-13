@@ -51,6 +51,43 @@ console.log('اعتبارسنجی درخواست');
 
   ok('هدر درست پذیرفته', verifySebRequest({ headers: signed(7, URL), examId: 7, url: URL, lockdownLevel: 'STRICT', secret: SECRET }).ok);
 
+  // بدنه: SEB 3.x هش را روی «URL + بدنه» می‌سازد؛ همین باید پذیرفته شود،
+  // وگرنه همهٔ POST/PATCHهای واقعی SEB با REQUEST_MISMATCH رد می‌شدند.
+  const examKey = deriveExamKeys(7, SECRET).examKey;
+  const configHash = hashKey(deriveExamKeys(7, SECRET).configKey);
+  const bodyText = JSON.stringify({ attemptQuestionId: 12, answer: 'الف' });
+  const withBody = hdr({
+    'x-safeexambrowser-configkeyhash': configHash,
+    'x-safeexambrowser-requesthash': computeRequestHash(examKey, URL, bodyText),
+  });
+  ok('هش روی بدنه پذیرفته می‌شود', verifySebRequest({
+    headers: withBody, examId: 7, url: URL, body: bodyText, lockdownLevel: 'STRICT', secret: SECRET,
+  }).ok);
+
+  // سازگاری: نسخه‌هایی که بدنه را در هش نمی‌آورند (و درخواست‌های GET) هم پذیرفته شوند.
+  ok('هش بدون بدنه هم پذیرفته می‌شود', verifySebRequest({
+    headers: signed(7, URL), examId: 7, url: URL, body: bodyText, lockdownLevel: 'STRICT', secret: SECRET,
+  }).ok);
+
+  // مشبکهٔ multipart: بایت دودویی نباید به رشته تبدیل شود.
+  const binBody = Buffer.from([0xff, 0x00, 0x41, 0x42]);
+  const withBin = hdr({
+    'x-safeexambrowser-configkeyhash': configHash,
+    'x-safeexambrowser-requesthash': computeRequestHash(examKey, URL, binBody),
+  });
+  ok('بدنهٔ دودویی پذیرفته می‌شود', verifySebRequest({
+    headers: withBin, examId: 7, url: URL, body: binBody, lockdownLevel: 'STRICT', secret: SECRET,
+  }).ok);
+
+  const wrongBody = hdr({
+    'x-safeexambrowser-configkeyhash': configHash,
+    'x-safeexambrowser-requesthash': computeRequestHash(examKey, URL, bodyText + 'x'),
+  });
+  const wrongBodyVerdict = verifySebRequest({
+    headers: wrongBody, examId: 7, url: URL, body: bodyText, lockdownLevel: 'STRICT', secret: SECRET,
+  });
+  ok('بدنهٔ ناهمخوان رد می‌شود', !wrongBodyVerdict.ok && wrongBodyVerdict.reason === 'REQUEST_MISMATCH');
+
   const wrongCfg = verifySebRequest({
     headers: hdr({ 'x-safeexambrowser-configkeyhash': 'ffff', 'x-safeexambrowser-requesthash': computeRequestHash(deriveExamKeys(7, SECRET).examKey, URL) }),
     examId: 7, url: URL, lockdownLevel: 'STRICT', secret: SECRET,

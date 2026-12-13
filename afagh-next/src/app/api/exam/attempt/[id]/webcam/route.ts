@@ -32,12 +32,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
     }
 
-    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    const raw = Buffer.from(await req.arrayBuffer());
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
 
-    const form = await req.formData();
+    const form = await new Response(raw, {
+      headers: { 'content-type': req.headers.get('content-type') ?? '' },
+    }).formData();
     const file = form.get('file');
     const triggerRaw = String(form.get('trigger') ?? 'PERIODIC').toUpperCase();
     const trigger = triggerRaw === 'EVENT' || triggerRaw === 'MANUAL' ? triggerRaw : 'PERIODIC';

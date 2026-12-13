@@ -22,14 +22,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
     // ارسال هم از همان کانال: در STRICT، مرورگر عادی نمی‌تواند آزمون را ببندد.
     // اگر SEB دانشجو از کار بیفتد، مراقب از داشبورد «ارسال اجباری» می‌زند.
-    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    const raw = await req.text();
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
 
     let reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK' = 'MANUAL';
     try {
-      const body = await req.json();
+      const body = raw ? JSON.parse(raw) : {};
       if (['TIMEOUT', 'FORCED', 'PROCTOR', 'NETWORK'].includes(body?.reason)) reason = body.reason;
     } catch { /* بدنهٔ خالی مجاز است */ }
     const r = await submitAttempt(user.id, attemptId, reason);
