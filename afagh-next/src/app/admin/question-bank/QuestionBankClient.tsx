@@ -163,7 +163,8 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
     const needle = n(q.trim());
     return items.filter(it => {
       if (typeFilter && it.type !== typeFilter) return false;
-      if (courseFilter && String(it.courseId ?? '') !== courseFilter) return false;
+      if (courseFilter === 'general') { if (it.courseId != null) return false; }
+      else if (courseFilter && String(it.courseId ?? '') !== courseFilter) return false;
       if (statusFilter && it.status !== statusFilter) return false;
       if (!needle) return true;
       return n(`${it.stem} ${it.topicTags ?? ''} ${courseTitle(it.courseId)}`).includes(needle);
@@ -335,7 +336,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
         <select value={courseFilter} onChange={e => setCourseFilter(e.target.value)}
           className="max-w-56 rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
           <option value="">همهٔ درس‌ها</option>
-          <option value="">عمومی</option>
+          <option value="general">عمومی</option>
           {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
         </select>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
