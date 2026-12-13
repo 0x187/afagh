@@ -3,6 +3,7 @@ import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { clientIp } from '@/lib/rateLimit';
 import { startAttempt } from '@/lib/online-exam-attempt-engine';
+import { checkStartAccess } from '@/lib/online-exam-proctor';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,12 @@ export async function POST(req: NextRequest) {
     if (!Number.isFinite(examId) || examId <= 0) {
       return NextResponse.json({ ok: false, error: 'شناسهٔ آزمون نامعتبر است.' }, { status: 400 });
     }
+
+    // در STRICT تلاش نباید از مرورگر عادی ساخته شود (گارد پس از ساخت هم دیر است:
+    // دانشجو زمان می‌سوزاند و رخداد SEB_MISMATCH بی‌دلیل انبار می‌شود).
+    const access = await checkStartAccess(examId, { headers: req.headers, url: req.url });
+    if (!access.ok) return NextResponse.json({ ok: false, error: access.error }, { status: access.status });
+
     const r = await startAttempt(user.id, examId, {
       ip: await clientIp(),
       ua: req.headers.get('user-agent'),

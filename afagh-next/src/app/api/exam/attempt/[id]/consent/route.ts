@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { clientIp, guardedRateLimit } from '@/lib/rateLimit';
-import { recordWebcamConsent } from '@/lib/online-exam-proctor';
+import { checkRunAccess, recordWebcamConsent } from '@/lib/online-exam-proctor';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +28,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (!Number.isFinite(attemptId) || attemptId <= 0) {
       return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
     }
+
+    // در STRICT رضایت هم فقط از داخل SEB ثبت می‌شود؛ وگرنه رضایت/اثر انگشت
+    // دستگاه از یک مرورگر بیرونی ثبت می‌شد و مدرکِ «داخل SEB بود» ناقص می‌ماند.
+    const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
+    if (!access.ok) return NextResponse.json({ ok: false, error: access.error }, { status: access.status });
+
     const body = await req.json().catch(() => ({}));
     const rawHash = typeof body?.deviceHash === 'string' ? body.deviceHash.trim().toLowerCase() : '';
     const deviceHash = /^[a-f0-9]{16,64}$/.test(rawHash) ? rawHash : null;

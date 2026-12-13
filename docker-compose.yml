@@ -112,6 +112,10 @@ x-common-env: &common-env
   PREVIOUS_TICKET_TOKEN_SECRET: ${PREVIOUS_TICKET_TOKEN_SECRET:-}
   # 🔐 امنیت (موج audit) — بدون pepper، صدور OTP امضای الکترونیک در production fail-closed است
   AFAGH_OTP_PEPPER: ${AFAGH_OTP_PEPPER:-}
+  # 🔐 قفل مرورگر آزمون آنلاین (SEB): راز مشتق‌سازی کلید هر آزمون. خالی بماند،
+  #   آزمون‌های STRICT در production با ۴۰۳ و پیام «قفل پیکربندی نشده» بسته می‌شوند
+  #   (fail-closed عمدی). تولید: node afagh-next/scripts/lib/secret-policy.mjs --gen 48
+  AFAGH_SEB_SECRET: ${AFAGH_SEB_SECRET:-}
   # 🔐 رمزنگاری داده‌های هویتی (کد ملی سنجش، کارت دانشجویی…). ۶۴ hex یا عبارت عبور قوی.
   #   بدون این متغیر، `piiKey()` در production خطا می‌دهد و هر مسیر PII fail-closed می‌شود
   #   (قبلاً فقط در .env بود و به کانتینر نمی‌رسید ⇒ صفحهٔ سنجش بنر قرمز می‌داد).

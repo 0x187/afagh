@@ -11,7 +11,7 @@
 | قرارداد SEB | `src/lib/online-exam-seb.ts` | مشتق‌سازی کلید per-exam، تولید plist، اعتبارسنجی زمان‌ثابت هدرها |
 | امتیاز یکپارچگی | `src/lib/online-exam-integrity.ts` | وزن/شدت رخداد، امتیاز ۰–۱۰۰، نوار ریسک، سیاست اجرا |
 | موتور مراقب | `src/lib/online-exam-proctor.ts` | گارد اجرا، صدور کانفیگ، رضایت/عکس وب‌کم، داشبورد، ابطال/تمدید/ارسال اجباری، پاک‌سازی |
-| اجرا | `src/app/api/exam/{seb-config,attempt/*}` | مسیرهای دانشجو + گارد SEB روی پاسخ/ارسال/رخداد/آپلود/وب‌کم |
+| اجرا | `src/app/api/exam/{seb-config,start,attempt/*}` | مسیرهای دانشجو + گارد SEB روی شروع/پاسخ/ارسال/رخداد/آپلود/رضایت/وب‌کم |
 | پایش | `src/app/api/admin/online-exams/[id]/monitor` | GET دادهٔ زنده، POST اکشن‌های مراقب |
 | پاک‌سازی | `src/app/api/cron/exam-webcam-purge` | حذف تصاویر منقضی (۳۰ روز) |
 | UI مراقب | `src/app/admin/online-exams/[id]/monitor/*` | داشبورد زنده، تصاویر، گزارش تخلف |
@@ -39,10 +39,16 @@ node scripts/hardening.mjs        # RLS دو جدول تازه را هم می‌
 «قفل مرورگر پیکربندی نشده است» بسته می‌شوند — این عمدی است: آزمون رسمی بدون
 قفل معتبر برگزار نمی‌شود.
 
-### کران پاک‌سازی تصاویر
+### پاک‌سازی تصاویر
 
-```
-40 3 * * * curl -fsS -X POST -H "x-cron-secret: $EXAM_WEBCAM_CRON_SECRET" http://localhost:8080/api/cron/exam-webcam-purge
+سرویس `scheduler` (`deploy/scheduler.sh`) روزی یک‌بار endpoint
+`/api/cron/exam-webcam-purge` را با کلید `EXAM_WEBCAM_CRON_SECRET` صدا می‌زند
+(بازه از `EXAM_WEBCAM_PURGE_INTERVAL_MIN`، پیش‌فرض ۱۴۴۰ دقیقه). کلید را
+`seed-base` در `system_settings` و `/secrets/cron.env` می‌سازد؛ نیازی به
+`crontab` سیستمی نیست. اجرای دستی:
+
+```bash
+curl -fsS -X POST -H "x-cron-secret: $EXAM_WEBCAM_CRON_SECRET" http://localhost:8080/api/cron/exam-webcam-purge
 ```
 
 خروجی: `{ ok, scanned, removed, failed, durationMs }`. ردیف پس از حذف شیء می‌ماند
@@ -57,8 +63,10 @@ node scripts/hardening.mjs        # RLS دو جدول تازه را هم می‌
 2. صفحهٔ پیش‌پرواز: تشخیص SEB، تک‌نمایشگر، تمام‌صفحه، حافظهٔ محلی، تست دوربین، رضایت وب‌کم.
 3. **دانلود فایل `.seb`** از `/api/exam/seb-config?exam=<id>`.
 4. فایل را باز می‌کند ⇒ SEB بالا می‌آید ⇒ داخل SEB وارد می‌شود ⇒ همان آزمون ⇒ «شروع».
-5. از این پس هر درخواست پاسخ/ارسال/رخداد/آپلود/عکس با هدرهای SEB می‌آید. نبود یا
-   ناهم‌خوانی هدر ⇒ **۴۰۳ + رخداد `SEB_MISMATCH`** و افزایش `sebMismatchCount`.
+5. از این پس هر درخواست شروع/پاسخ/ارسال/رخداد/آپلود/رضایت/عکس با هدرهای SEB
+   می‌آید. نبود یا ناهم‌خوانی هدر ⇒ **۴۰۳**؛ برای درخواست‌های اجرا افزون بر آن
+   رخداد `SEB_MISMATCH` و افزایش `sebMismatchCount` ثبت می‌شود. شروع تلاش در
+   `STRICT` پیش از ساخت attempt هم بررسی می‌شود تا زمان آزمون بی‌دلیل نسوزد.
 
 > چرا کانفیگ به‌ازای **آزمون** و نه تلاش: SEB کوکی نشست مرورگر معمولی را ندارد؛
 > دانشجو باید داخل SEB وارد شود. اگر `startURL` به یک تلاش خاص اشاره می‌کرد،

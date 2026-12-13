@@ -29,6 +29,11 @@ const WEBCAM_MAX_BYTES = 512 * 1024;
 /** حداقل فاصلهٔ دو عکس (ضدسوءاستفاده از endpoint به‌عنوان فضای ذخیره‌سازی). */
 const WEBCAM_MIN_GAP_MS = 20_000;
 
+/** پیام یکدست ردِ SEB — هم در شروع تلاش و هم در درخواست‌های اجرا. */
+const sebBlockMessage = (reason: string): string => reason === 'MISSING_HEADERS'
+  ? 'این آزمون فقط داخل Safe Exam Browser اجرا می‌شود. فایل کانفیگ را دانلود کنید و آزمون را در SEB باز کنید.'
+  : 'قفل مرورگر این درخواست معتبر نیست. فایل کانفیگ را دوباره دانلود کنید یا با مراقب تماس بگیرید.';
+
 // ═══════════════════════════ گارد اجرا (SEB) ═══════════════════════════
 
 export interface RunAccessInput {
@@ -114,11 +119,50 @@ export async function checkRunAccess(
     .set({ sebMismatchCount: sql`${online_exam_attempts.sebMismatchCount} + 1` })
     .where(eq(online_exam_attempts.id, attemptId));
 
-  const message = verdict.reason === 'MISSING_HEADERS'
-    ? 'این آزمون فقط داخل Safe Exam Browser اجرا می‌شود. فایل کانفیگ را دانلود کنید و آزمون را در SEB باز کنید.'
-    : 'قفل مرورگر این درخواست معتبر نیست. فایل کانفیگ را دوباره دانلود کنید یا با مراقب تماس بگیرید.';
+  return { ok: false, status: 403, error: sebBlockMessage(verdict.reason), reason: verdict.reason };
+}
 
-  return { ok: false, status: 403, error: message, reason: verdict.reason };
+/**
+ * گاردِ «شروع تلاش» — پیش از وجود attempt.
+ *
+ * چرا جدا از `checkRunAccess`: آن تابع به مالکیت تلاش وابسته است، ولی شروع
+ * هنوز تلاشی نساخته. در `STRICT` نباید اجازه داد تلاش از مرورگر عادی ساخته
+ * شود؛ وگرنه دانشجو زمان آزمون را با تلاشی می‌سوزاند که هر پاسخ‌اش ۴۰۳
+ * می‌گیرد. این‌جا سطح قفل از **تنظیم فعلی آزمون** خوانده می‌شود (تلاش هنوز
+ * snapshot ندارد).
+ */
+export async function checkStartAccess(
+  examId: number,
+  input: { headers: HeaderReader; url: string; body?: string },
+): Promise<{ ok: true } | { ok: false; status: number; error: string; reason?: string }> {
+  const [exam] = await db.select({
+    lockdownLevel: online_exam_defs.lockdownLevel,
+    sebConfigKeyHash: online_exam_defs.sebConfigKeyHash,
+    sebExamKeyHash: online_exam_defs.sebExamKeyHash,
+  }).from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
+  if (!exam) return { ok: false, status: 404, error: 'آزمون پیدا نشد.' };
+  if (exam.lockdownLevel !== 'STRICT') return { ok: true };
+
+  let verdict;
+  try {
+    verdict = verifySebRequest({
+      headers: input.headers,
+      examId,
+      url: input.url,
+      body: input.body,
+      storedConfigKeyHash: exam.sebConfigKeyHash,
+      storedExamKeyHash: exam.sebExamKeyHash,
+      lockdownLevel: 'STRICT',
+    });
+  } catch {
+    return {
+      ok: false, status: 403,
+      error: 'قفل مرورگر پیکربندی نشده است؛ با آموزش تماس بگیرید.',
+      reason: 'SEB_NOT_CONFIGURED',
+    };
+  }
+  if (verdict.ok) return { ok: true };
+  return { ok: false, status: 403, error: sebBlockMessage(verdict.reason), reason: verdict.reason };
 }
 
 // ═══════════════════════════ صدور کانفیگ SEB ═══════════════════════════
