@@ -6,6 +6,7 @@ import {
   tuition_coefficients, tuition_discount_types, tuition_rules, tuition_sponsors,
 } from '@/db/schema';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { getLeaveWithdrawalRules } from '@/lib/leave-tuition';
 import RulesClient from './RulesClient';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,7 @@ const FINANCE = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE'];
 export default async function FinanceRulesPage() {
   await requireRole(FINANCE);
   const uniId = (await getCurrentUniversity()).id;
+  const { leave: leaveRule, withdrawal: withdrawalRules } = await getLeaveWithdrawalRules().catch(() => ({ leave: { fixedCoefficient: 1, variableUnits: 0 }, withdrawal: [] as { degreeLevelId: number; fixedCoefficient: number; variableUnits: number; note?: string | null }[] }));
 
   const [discountTypes, sponsors, formulas, degreeRows, loanRows, majorRows, coeffRows, subjectFeeRows, termRows] = await Promise.all([
     db.select().from(tuition_discount_types)
@@ -119,6 +121,8 @@ export default async function FinanceRulesPage() {
           appliesTo: s.appliesTo, isActive: s.isActive === 1, note: s.note,
         }))}
         terms={termRows}
+        leaveRule={leaveRule}
+        withdrawalRules={withdrawalRules}
       />
     </div>
   );

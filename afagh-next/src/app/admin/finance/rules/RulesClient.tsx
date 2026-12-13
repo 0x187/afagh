@@ -7,6 +7,7 @@ import {
   deleteSponsorAction, saveDiscountTypeAction, saveFormulaAction,
   saveLoanProductAction, saveSponsorAction,
 } from '../actions';
+import { saveLeaveWithdrawalRulesAction } from '../actions/tuition-leave';
 
 type DiscountType = {
   id: number; code: string; title: string; kind: string;
@@ -41,6 +42,9 @@ type SubjectFeeType = {
 };
 type Term = { id: number; termCode: string; termTitle: string };
 
+type LeaveRule = { fixedCoefficient: number; variableUnits: number };
+type WithdrawalRule = LeaveRule & { degreeLevelId: number; note?: string | null };
+
 const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500';
@@ -60,14 +64,19 @@ export default function RulesClient(props: {
   coefficients: Coefficient[];
   subjectFeeTypes: SubjectFeeType[];
   terms: Term[];
+  leaveRule: LeaveRule;
+  withdrawalRules: WithdrawalRule[];
 }) {
-  const [tab, setTab] = useState<'discount' | 'sponsor' | 'formula' | 'loan' | 'coefficient' | 'subjectFee'>('discount');
+  const [tab, setTab] = useState<'discount' | 'sponsor' | 'formula' | 'loan' | 'coefficient' | 'subjectFee' | 'leave'>('discount');
   const [editingDiscount, setEditingDiscount] = useState<DiscountType | null>(null);
   const [editingSponsor, setEditingSponsor] = useState<Sponsor | null>(null);
   const [editingFormula, setEditingFormula] = useState<Formula | null>(null);
   const [editingLoan, setEditingLoan] = useState<LoanProduct | null>(null);
   const [editingCoefficient, setEditingCoefficient] = useState<Coefficient | null>(null);
   const [editingSubjectFee, setEditingSubjectFee] = useState<SubjectFeeType | null>(null);
+  // ── شهریهٔ مرخصی و انصراف ──
+  const [leave, setLeave] = useState<LeaveRule>(props.leaveRule);
+  const [withdrawal, setWithdrawal] = useState<WithdrawalRule[]>(props.withdrawalRules);
   const [pending, startTransition] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -91,6 +100,7 @@ export default function RulesClient(props: {
     { id: 'loan', label: '💰 وام‌ها' },
     { id: 'coefficient', label: '📈 ضریب افزایشی نیمسال' },
     { id: 'subjectFee', label: '🏷️ مبالغ موضوعی' },
+    { id: 'leave', label: '📋 مرخصی و انصراف' },
   ] as const;
 
   return (
@@ -554,6 +564,101 @@ export default function RulesClient(props: {
           pending={pending}
           run={run}
         />
+      )}
+      {/* ═══ شهریهٔ مرخصی و انصراف ═══ */}
+      {tab === 'leave' && (
+        <div className="card space-y-4">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-2xs leading-6 text-amber-900">
+            <b>مرخصی:</b> معمولاً فقط شهریهٔ ثابت گرفته می‌شود (ضریب ۱ و صفر واحد متغیر).
+            <b>انصراف:</b> برای هر مقطع تعیین می‌شود چه ضریبی از شهریهٔ ثابت و چند واحد
+            شهریهٔ متغیر از دانشجو گرفته شود. ردیف «پیش‌فرض همهٔ مقاطع» وقتی اعمال می‌شود
+            که مقطع دانشجو قاعدهٔ اختصاصی نداشته باشد.
+          </div>
+
+          <div className="rounded-lg border border-slate-200 p-3">
+            <h4 className="mb-2 text-xs font-bold text-slate-800">📋 شهریهٔ نیمسال مرخصی</h4>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className={labelCls}>ضریب شهریهٔ ثابت (۰ تا ۵)
+                <input type="number" step="0.05" min={0} max={5} value={leave.fixedCoefficient}
+                  onChange={e => setLeave({ ...leave, fixedCoefficient: Number(e.target.value) })} className={inputCls} />
+              </label>
+              <label className={labelCls}>تعداد واحد شهریهٔ متغیر (۰ تا ۴۰)
+                <input type="number" min={0} max={40} value={leave.variableUnits}
+                  onChange={e => setLeave({ ...leave, variableUnits: Number(e.target.value) })} className={inputCls} />
+              </label>
+            </div>
+            <p className="mt-1 text-2xs text-slate-500">
+              فرمول: شهریهٔ ثابت × ضریب + تعداد واحد × شهریهٔ هر واحد.
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 p-3">
+            <h4 className="mb-2 text-xs font-bold text-slate-800">🚪 شهریهٔ انصراف (به تفکیک مقطع)</h4>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-2xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600">
+                    <th className="border border-slate-200 p-1.5 text-right">مقطع</th>
+                    <th className="border border-slate-200 p-1.5">ضریب شهریهٔ ثابت</th>
+                    <th className="border border-slate-200 p-1.5">تعداد واحد شهریهٔ متغیر</th>
+                    <th className="border border-slate-200 p-1.5">عمل</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[{ id: 0, title: 'پیش‌فرض همهٔ مقاطع' }, ...props.degrees].map(d => {
+                    const row = withdrawal.find(r => r.degreeLevelId === d.id) ?? { degreeLevelId: d.id, fixedCoefficient: 0, variableUnits: 0 };
+                    const has = withdrawal.some(r => r.degreeLevelId === d.id);
+                    return (
+                      <tr key={d.id}>
+                        <td className="border border-slate-200 p-1.5 text-right">
+                          {d.id === 0 ? <b>پیش‌فرض همهٔ مقاطع</b> : d.title}
+                        </td>
+                        <td className="border border-slate-200 p-1">
+                          <input type="number" step="0.05" min={0} max={5}
+                            value={row.fixedCoefficient}
+                            onChange={e => {
+                              const v = Number(e.target.value);
+                              setWithdrawal(prev => has ? prev.map(r => r.degreeLevelId === d.id ? { ...r, fixedCoefficient: v } : r) : [...prev, { ...row, fixedCoefficient: v }]);
+                            }} className={inputCls} />
+                        </td>
+                        <td className="border border-slate-200 p-1">
+                          <input type="number" min={0} max={40}
+                            value={row.variableUnits}
+                            onChange={e => {
+                              const v = Number(e.target.value);
+                              setWithdrawal(prev => has ? prev.map(r => r.degreeLevelId === d.id ? { ...r, variableUnits: v } : r) : [...prev, { ...row, variableUnits: v }]);
+                            }} className={inputCls} />
+                        </td>
+                        <td className="border border-slate-200 p-1 text-center">
+                          {has && d.id !== 0 && (
+                            <button type="button" onClick={() => setWithdrawal(prev => prev.filter(r => r.degreeLevelId !== d.id))} className={ghostBtn}>حذف قاعده</button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-1 text-2xs text-slate-500">
+              مقطعی که قاعده ندارد و «پیش‌فرض» هم نیست، هنگام محاسبه نتیجه‌ای نمی‌دهد (بدون برداشت خودکار).
+            </p>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => run(
+                () => saveLeaveWithdrawalRulesAction({ leave, withdrawal }),
+                'قواعد مرخصی و انصراف ذخیره شد'
+              )}
+              className={btnCls}
+            >
+              💾 ذخیرهٔ قواعد مرخصی و انصراف
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
