@@ -29,6 +29,8 @@
  *    LOAD_OUT       پیش‌فرض benchmarks/online-exam-load.json
  *    LOAD_P95_MS    پیش‌فرض 300 (دروازهٔ پذیرش)
  *    LOAD_MAX_ERR   پیش‌فرض 0.01 (کسر خطا)
+ *    LOAD_SOCKET_TIMEOUT_MS  پیش‌فرض 60000 (keep-alive)
+ *    LOAD_REQUEST_TIMEOUT_MS پیش‌فرض 30000
  *
  *  ⚠ محافظ production: مقصد b.afagh.ac.ir / 100.70.187.120 بدون
  *    ALLOW_PROD_LOAD=1 مسدود است (هم‌رفتار با http-load-run).
@@ -85,7 +87,12 @@ if (pool.length < N) {
   process.exit(2);
 }
 
-const AGENT_OPTS = { agent: false, timeout: 20_000 };
+// اتصالِ پایدار (keep-alive): بدون آن هر درخواست یک سوکت/TCP تازه می‌ساخت و
+// در ۲۰۰۰ هم‌زمان، چرخهٔ connect/TIME_WAIT و hang-up باعث خطای کاذب می‌شد.
+const KEEPALIVE_TIMEOUT_MS = envNum('LOAD_SOCKET_TIMEOUT_MS', 60_000, { min: 1000 });
+const REQUEST_TIMEOUT_MS = envNum('LOAD_REQUEST_TIMEOUT_MS', 30_000, { min: 1000 });
+const httpAgent = new http.Agent({ keepAlive: true, maxSockets: Infinity, maxFreeSockets: 1024, timeout: KEEPALIVE_TIMEOUT_MS });
+const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: Infinity, maxFreeSockets: 1024, timeout: KEEPALIVE_TIMEOUT_MS });
 const cookieOf = (token) => `token=${token}`;
 
 /** یک درخواست با اندازه‌گیری دقیق؛ هرگز throw نمی‌کند. */
@@ -95,12 +102,13 @@ function call(method, path, token, body) {
     const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
     const url = new URL(BASE + path);
     const mod = url.protocol === 'https:' ? https : http;
+    const agent = url.protocol === 'https:' ? httpsAgent : httpAgent;
     const headers = { Cookie: cookieOf(token), Accept: 'application/json' };
     if (payload) {
       headers['Content-Type'] = 'application/json';
       headers['Content-Length'] = payload.length;
     }
-    const req = mod.request(url, { method, headers, ...AGENT_OPTS }, (res) => {
+    const req = mod.request(url, { method, headers, agent, timeout: REQUEST_TIMEOUT_MS }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {

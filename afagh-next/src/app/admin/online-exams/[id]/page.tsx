@@ -7,7 +7,7 @@ import {
   online_exam_sections, question_bank_items, question_bank_options,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { ALLOWED, isPrivileged, loadExamForUser } from '@/lib/online-exam-access';
+import { ALLOWED, isPrivileged, loadExamForUser, resolveExamUniversityId } from '@/lib/online-exam-access';
 import { formatJalaliInput } from '@/lib/online-exam-builder';
 import { normalizeLevelCuts } from '@/lib/online-exam-levels';
 import { groupConsecutiveByCourse, isMergedOfferingKey } from '@/lib/online-exam-copy-core';
@@ -78,6 +78,10 @@ export default async function ExamBuilderPage({ params, searchParams }: {
     optsByQ.set(o.questionId, list);
   }
 
+  // دانشگاهِ مؤثر (fallback به ارائه) — نه ستون خامِ آزمون؛ وگرنه آزمون‌های
+  // قدیمی با universityId=NULL کل بانک سایر دانشگاه‌ها را نشان می‌دهند.
+  const examUniversityId = await resolveExamUniversityId(exam);
+
   const bank = await db
     .select({
       id: question_bank_items.id,
@@ -91,8 +95,8 @@ export default async function ExamBuilderPage({ params, searchParams }: {
     .from(question_bank_items)
     .where(and(
       ne(question_bank_items.status, 'RETIRED'),
-      exam.universityId != null
-        ? or(eq(question_bank_items.universityId, exam.universityId), isNull(question_bank_items.universityId))
+      examUniversityId != null
+        ? or(eq(question_bank_items.universityId, examUniversityId), isNull(question_bank_items.universityId))
         : undefined,
     ))
     .orderBy(asc(question_bank_items.id))
@@ -128,6 +132,9 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           ? sql`(o."sharedScheduleGroupKey" = ${ownOffering.mergeKey} and o."sharedScheduleGroupKey" not like 'SOLO-%')`
           : sql`false`}
       )
+      ${examUniversityId != null
+        ? sql`and (o."universityId" = ${examUniversityId} or o."universityId" is null)`
+        : sql``}
       ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
         select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
       ))` : sql``}

@@ -300,9 +300,13 @@ export async function createExamQuestionAction(examId: number, input: BankQuesti
     const difficulty = input.difficulty != null && Number(input.difficulty) >= 1 && Number(input.difficulty) <= 5
       ? Math.round(Number(input.difficulty)) : null;
 
+    // دانشگاه مؤثر (fallback به ارائه) تا سؤالِ ساخته‌شده در آزمون legacy
+    // به‌اشتباه NULL/global ذخیره نشود و به سایر دانشگاه‌ها نشت نکند.
+    const examUniversityId = await resolveExamUniversityId(exam);
+
     const id = await db.transaction(async (tx) => {
       const [item] = await tx.insert(question_bank_items).values({
-        universityId: exam.universityId ?? null,
+        universityId: examUniversityId ?? null,
         courseId: offering?.courseId ?? null,
         ownerStaffId: staff?.id ?? null,
         type: normalized.type,

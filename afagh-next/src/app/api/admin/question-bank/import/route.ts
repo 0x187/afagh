@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { course_offerings, courses, online_exam_questions, question_bank_items, question_bank_options } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { ALLOWED, isPrivileged, loadExamForUser } from '@/lib/online-exam-access';
+import { ALLOWED, isPrivileged, loadExamForUser, resolveExamUniversityId } from '@/lib/online-exam-access';
 import { assertCsrf } from '@/lib/security';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { auditChain } from '@/lib/audit-chain';
@@ -98,8 +98,11 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
+    // دانشگاهِ لنگر: در حالت آزمون، دانشگاه مؤثر همان آزمون (exam ← ارائه) است،
+    // نه دانشگاهِ نشست؛ وگرنه سؤال‌ها/تطبیق‌ها در دامنهٔ اشتباه ثبت می‌شوند.
     const uni = await getCurrentUniversity().catch(() => null);
-    const universityId = uni?.id ?? null;
+    const examUniversityId = exam ? await resolveExamUniversityId(exam) : null;
+    const universityId = exam ? examUniversityId : (uni?.id ?? null);
 
     let formCourseId = Number(form.get('courseId') ?? '') || null;
     if (exam) {
@@ -137,14 +140,19 @@ export async function POST(req: NextRequest) {
     });
     const duplicateInFile = valid.length - deduped.length;
 
-    // تکرار نسبت به بانک موجود (همان دانشگاه + همان متن خام)
+    // تکرار نسبت به بانک موجود (در حالت آزمون: همان دانشگاه + آیتم‌های مشترک NULL)
+    const bankScope = exam
+      ? (universityId != null
+          ? or(eq(question_bank_items.universityId, universityId), isNull(question_bank_items.universityId))
+          : isNull(question_bank_items.universityId))
+      : (universityId ? eq(question_bank_items.universityId, universityId) : isNull(question_bank_items.universityId));
     const stems = deduped.map(q => q.stem);
     const existing = stems.length
       ? await db
         .select({ id: question_bank_items.id, stem: question_bank_items.stem, type: question_bank_items.type, defaultScore: question_bank_items.defaultScore })
         .from(question_bank_items)
         .where(and(
-          universityId ? eq(question_bank_items.universityId, universityId) : isNull(question_bank_items.universityId),
+          bankScope,
           inArray(question_bank_items.stem, stems),
         ))
       : [];
