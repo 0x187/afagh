@@ -1,0 +1,439 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { isAnswerEmpty } from '@/lib/online-exam-attempt';
+import type { StudentAnswer } from '@/lib/online-exam-types';
+
+type Q = {
+  id: number; order: number; type: string; stem: string; stemFormat?: string; score: number;
+  options: { label: string; body: string }[];
+  targets?: { id: string; body: string }[];
+};
+type ApiState = {
+  attempt: { id: number; status: string; attemptNo: number; startedAt: string; expiresAt: string; submittedAt: string | null; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null };
+  exam: { id: number; title: string; examType: string; durationMinutes: number; graceSeconds: number; allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean; resultPolicy: string; reviewPolicy: string };
+  serverNow: string; remainingMs: number; graceEndsMs: number;
+  questions: Q[];
+  answers: Record<number, StudentAnswer>;
+  resultVisible: boolean;
+};
+type DoneResult = { status: string; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; needsManual: boolean };
+
+const fmt = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+
+export default function AttemptRunner({ attemptId }: { attemptId: number }) {
+  const lsKey = `oea:${attemptId}`;
+
+  const [data, setData] = useState<ApiState | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<number, StudentAnswer>>({});
+  const [idx, setIdx] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState<DoneResult | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [dirtyCount, setDirtyCount] = useState(0);
+
+  const answersRef = useRef<Record<number, StudentAnswer>>({});
+  const dirtyRef = useRef<Set<number>>(new Set());
+  const deadlineRef = useRef<number>(0);
+  const submittingRef = useRef(false);
+  const statusRef = useRef<string>('');
+
+  const emptyCount = useMemo(() => {
+    if (!data) return 0;
+    return data.questions.filter(q => isAnswerEmpty(answers[q.id])).length;
+  }, [data, answers]);
+
+  const persistLocal = useCallback(() => {
+    try { localStorage.setItem(lsKey, JSON.stringify({ answers: answersRef.current })); } catch { /* ignore */ }
+  }, [lsKey]);
+
+  const flush = useCallback(async (): Promise<boolean> => {
+    const ids = [...dirtyRef.current];
+    if (ids.length === 0 || statusRef.current !== 'IN_PROGRESS') return true;
+    setSaving(true);
+    let okAll = true;
+    for (const id of ids) {
+      try {
+        const res = await fetch(`/api/exam/attempt/${attemptId}/answer`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ attemptQuestionId: id, answer: answersRef.current[id] ?? { kind: 'NONE' } }),
+        });
+        const d = await res.json();
+        if (d.ok) { dirtyRef.current.delete(id); setSavedAt(d.savedAt); }
+        else { okAll = false; setToast(d.error ?? 'ذخیرهٔ پاسخ ناموفق بود.'); }
+      } catch { okAll = false; }
+    }
+    setSaving(false);
+    setDirtyCount(dirtyRef.current.size);
+    persistLocal();
+    return okAll;
+  }, [attemptId, persistLocal]);
+
+  // بارگذاری اولیه
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/exam/attempt/${attemptId}`);
+        const d = await res.json();
+        if (!d.ok) { setLoadErr(d.error ?? 'تلاش پیدا نشد.'); return; }
+        setData(d);
+        statusRef.current = d.attempt.status;
+        deadlineRef.current = Date.now() + d.remainingMs;
+        setRemaining(d.remainingMs);
+
+        const ans: Record<number, StudentAnswer> = { ...d.answers };
+        const dirty = new Set<number>();
+        try {
+          const local = JSON.parse(localStorage.getItem(lsKey) ?? 'null') as { answers?: Record<number, StudentAnswer> } | null;
+          if (local?.answers) {
+            for (const q of d.questions) {
+              const server = d.answers[q.id];
+              const loc = local.answers[q.id];
+              if (isAnswerEmpty(server) && !isAnswerEmpty(loc)) { ans[q.id] = loc; dirty.add(q.id); }
+            }
+          }
+        } catch { /* ignore */ }
+        answersRef.current = ans;
+        dirtyRef.current = dirty;
+        setAnswers(ans);
+        setDirtyCount(dirty.size);
+      } catch {
+        setLoadErr('خطا در ارتباط با سرور.');
+      }
+    };
+    void load();
+  }, [attemptId, lsKey]);
+
+  // تایمر + ارسال خودکار
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (deadlineRef.current <= 0) return;
+      const rem = deadlineRef.current - Date.now();
+      setRemaining(Math.max(0, rem));
+      if (rem <= 0 && statusRef.current === 'IN_PROGRESS' && !submittingRef.current) {
+        void doSubmit('TIMEOUT');
+      }
+    }, 1000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ذخیرهٔ دوره‌ای
+  useEffect(() => {
+    const t = setInterval(() => { void flush(); }, 3000);
+    return () => clearInterval(t);
+  }, [flush]);
+
+  // رخداد جابه‌جایی تب
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden' && statusRef.current === 'IN_PROGRESS') {
+        void fetch(`/api/exam/attempt/${attemptId}/events`, {
+          method: 'POST', keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ events: [{ type: 'TAB_BLUR', severity: 'WARN' }] }),
+        }).catch(() => undefined);
+        void flush();
+      }
+    };
+    const onBefore = (e: BeforeUnloadEvent) => {
+      if (statusRef.current === 'IN_PROGRESS') e.preventDefault();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('beforeunload', onBefore);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('beforeunload', onBefore);
+    };
+  }, [attemptId, flush]);
+
+  const setAnswer = (qid: number, ans: StudentAnswer) => {
+    answersRef.current = { ...answersRef.current, [qid]: ans };
+    dirtyRef.current.add(qid);
+    setAnswers(answersRef.current);
+    setDirtyCount(dirtyRef.current.size);
+    persistLocal();
+  };
+
+  const doSubmit = async (reason: 'MANUAL' | 'TIMEOUT' = 'MANUAL') => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      await flush();
+      const res = await fetch(`/api/exam/attempt/${attemptId}/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      const d = await res.json();
+      if (d.ok) {
+        statusRef.current = d.status;
+        setDone(d);
+        try { localStorage.removeItem(lsKey); } catch { /* ignore */ }
+      } else {
+        setToast(d.error ?? 'ارسال ناموفق بود.');
+      }
+    } catch {
+      setToast('خطا در ارسال.');
+    } finally {
+      setSubmitting(false);
+      submittingRef.current = false;
+    }
+  };
+
+  const go = (i: number) => {
+    if (!data) return;
+    void flush();
+    setIdx(Math.max(0, Math.min(data.questions.length - 1, i)));
+  };
+
+  if (loadErr) {
+    return (
+      <div className="mx-auto max-w-lg space-y-3 p-6" dir="rtl">
+        <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">{loadErr}</div>
+        <Link href="/student/online-exams" className="text-xs font-bold text-sky-700 underline">بازگشت به آزمون‌ها</Link>
+      </div>
+    );
+  }
+  if (!data) {
+    return <div className="p-10 text-center text-sm text-slate-500" dir="rtl">در حال بارگذاری…</div>;
+  }
+
+  // ── بعد از ارسال ──
+  if (done) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
+        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 text-center">
+          <div className="text-3xl">✅</div>
+          <h1 className="mt-2 font-black text-emerald-900">آزمون ثبت شد</h1>
+          {done.needsManual ? (
+            <p className="mt-2 text-xs text-emerald-800">پاسخ‌های تشریحی در صف تصحیح است؛ نمره پس از تأیید اعلام می‌شود.</p>
+          ) : (
+            done.score != null && (
+              <div className="mt-3 text-sm text-emerald-900">
+                نمره: <b>{done.score}</b> از <b>{done.maxScore}</b>
+                {done.percentage != null && <span> · {done.percentage}٪</span>}
+                {done.passed != null && <span> · {done.passed ? 'قبول' : 'مردود'}</span>}
+              </div>
+            )
+          )}
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 text-2xs text-slate-600">
+          کد تلاش: #{attemptId} · تاریخ: {new Date().toLocaleString('fa-IR')}
+        </div>
+        <Link href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
+          بازگشت به آزمون‌ها
+        </Link>
+      </div>
+    );
+  }
+
+  // ── تلاش بسته‌شده (رفرش پس از ارسال) ──
+  if (data.attempt.status !== 'IN_PROGRESS') {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
+        <div className="rounded-xl border border-slate-300 bg-white p-5 text-center text-sm">
+          <p className="font-black">این تلاش بسته است.</p>
+          {data.resultVisible && data.attempt.score != null && (
+            <p className="mt-2 text-xs text-slate-600">
+              نمره: <b>{data.attempt.score}</b> از <b>{data.attempt.maxScore}</b>
+              {data.attempt.percentage != null && <span> · {data.attempt.percentage}٪</span>}
+              {data.attempt.passed != null && <span> · {data.attempt.passed ? 'قبول' : 'مردود'}</span>}
+            </p>
+          )}
+        </div>
+        <Link href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
+          بازگشت به آزمون‌ها
+        </Link>
+      </div>
+    );
+  }
+
+  const q = data.questions[idx];
+  if (!q) return null;
+  const ans = answers[q.id] ?? { kind: 'NONE' as const };
+  const timerDanger = remaining < 5 * 60_000;
+
+  const setChoice = (labels: string[]) => setAnswer(q.id, { kind: 'CHOICE', selected: labels });
+  const answered = (qid: number) => !isAnswerEmpty(answers[qid]);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-3 p-3 pb-24" dir="rtl">
+      {/* هدر */}
+      <div className="sticky top-0 z-10 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-black text-slate-900">{data.exam.title}</div>
+            <div className="text-2xs text-slate-500">سؤال {idx + 1} از {data.questions.length} · پاسخ‌داده‌شده: {data.questions.length - emptyCount}</div>
+          </div>
+          <div className={`rounded-xl border px-3 py-1.5 text-lg font-black ${timerDanger ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-300 bg-slate-50 text-slate-800'}`}>
+            {fmt(remaining)}
+          </div>
+        </div>
+        <div className="mt-1 flex items-center gap-2 text-2xs text-slate-500">
+          {saving ? <span className="text-amber-700">در حال ذخیره…</span>
+            : savedAt ? <span className="text-emerald-700">ذخیره شد ✓</span>
+              : <span>پاسخ‌ها خودکار ذخیره می‌شوند</span>}
+          {dirtyCount > 0 && <span className="text-amber-700">({dirtyCount} در صف)</span>}
+        </div>
+        {/* پالت */}
+        <div className="mt-2 flex flex-wrap gap-1">
+          {data.questions.map((qq, i) => (
+            <button key={qq.id} onClick={() => go(i)}
+              className={`h-8 w-8 rounded-lg text-2xs font-bold ${
+                i === idx ? 'bg-sky-700 text-white'
+                  : answered(qq.id) ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-slate-100 text-slate-600'
+              }`}>
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {toast && (
+        <div className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <span>{toast}</span><button onClick={() => setToast(null)} className="font-bold">×</button>
+        </div>
+      )}
+
+      {/* سؤال */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4">
+        <div className="mb-2 text-2xs text-slate-500">نوع: {q.type} · بارم: {q.score}</div>
+        <div className="whitespace-pre-wrap text-sm font-medium text-slate-900">{q.stem}</div>
+
+        {(q.type === 'MCQ_SINGLE' || q.type === 'TRUE_FALSE') && (
+          <div className="mt-3 space-y-1.5">
+            {q.options.map(o => (
+              <label key={o.label} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm hover:bg-slate-50">
+                <input type="radio" name={`q${q.id}`}
+                  checked={ans?.kind === 'CHOICE' && ans.selected[0] === o.label}
+                  onChange={() => setChoice([o.label])} />
+                <span>{o.body}</span>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {q.type === 'MCQ_MULTI' && (
+          <div className="mt-3 space-y-1.5">
+            {q.options.map(o => {
+              const sel = ans?.kind === 'CHOICE' ? ans.selected : [];
+              return (
+                <label key={o.label} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm hover:bg-slate-50">
+                  <input type="checkbox"
+                    checked={sel.includes(o.label)}
+                    onChange={e => setChoice(e.target.checked ? [...sel, o.label] : sel.filter(x => x !== o.label))} />
+                  <span>{o.body}</span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+
+        {q.type === 'SHORT_ANSWER' && (
+          <input
+            className="mt-3 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+            value={ans?.kind === 'TEXT' ? ans.text : ''}
+            onChange={e => setAnswer(q.id, { kind: 'TEXT', text: e.target.value })}
+            placeholder="پاسخ کوتاه" />
+        )}
+
+        {q.type === 'NUMERICAL' && (
+          <input
+            className="mt-3 w-48 rounded-lg border border-slate-300 px-2 py-2 text-sm"
+            value={ans?.kind === 'NUMERIC' ? ans.value : ''}
+            onChange={e => setAnswer(q.id, { kind: 'NUMERIC', value: e.target.value })}
+            inputMode="decimal" placeholder="مثلاً 3.14" />
+        )}
+
+        {q.type === 'ESSAY' && (
+          <textarea
+            className="mt-3 min-h-40 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+            value={ans?.kind === 'TEXT' ? ans.text : ''}
+            onChange={e => setAnswer(q.id, { kind: 'TEXT', text: e.target.value })}
+            placeholder="پاسخ تشریحی…" />
+        )}
+
+        {q.type === 'DESCRIPTION' && <p className="mt-3 text-2xs text-slate-400">این بخش توضیح است.</p>}
+
+        {q.type === 'MATCHING' && q.targets && (
+          <div className="mt-3 space-y-1.5">
+            {q.options.map(o => (
+              <div key={o.label} className="flex items-center gap-2">
+                <span className="w-40 text-sm">{o.body}</span>
+                <span className="text-slate-400">↔</span>
+                <select
+                  value={ans?.kind === 'MATCH' ? ans.pairs[o.label] ?? '' : ''}
+                  onChange={e => {
+                    const cur = ans?.kind === 'MATCH' ? ans.pairs : {};
+                    setAnswer(q.id, { kind: 'MATCH', pairs: { ...cur, [o.label]: e.target.value } });
+                  }}
+                  className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+                  <option value="">انتخاب…</option>
+                  {q.targets!.map(t => <option key={t.id} value={t.id}>{t.body}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {q.type === 'ORDERING' && (
+          <div className="mt-3 space-y-1.5">
+            {(ans?.kind === 'ORDER' ? ans.order : q.options.map(o => o.label)).map((label, oi, arr) => {
+              const item = q.options.find(o => o.label === label);
+              return (
+                <div key={label} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm">
+                  <span className="w-6 text-2xs text-slate-400">{oi + 1}</span>
+                  <span className="flex-1">{item?.body ?? label}</span>
+                  <button disabled={oi === 0}
+                    onClick={() => {
+                      const a = [...arr]; [a[oi - 1], a[oi]] = [a[oi]!, a[oi - 1]!];
+                      setAnswer(q.id, { kind: 'ORDER', order: a });
+                    }} className="text-slate-600">↑</button>
+                  <button disabled={oi === arr.length - 1}
+                    onClick={() => {
+                      const a = [...arr]; [a[oi + 1], a[oi]] = [a[oi]!, a[oi + 1]!];
+                      setAnswer(q.id, { kind: 'ORDER', order: a });
+                    }} className="text-slate-600">↓</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* ناوبری */}
+      <div className="flex items-center justify-between gap-2">
+        <button onClick={() => go(idx - 1)} disabled={idx === 0 || !data.exam.allowBackwardNav}
+          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold disabled:opacity-40">
+          سؤال قبل
+        </button>
+        {idx < data.questions.length - 1 ? (
+          <button onClick={() => go(idx + 1)} className="rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white">
+            سؤال بعد
+          </button>
+        ) : <span />}
+        <button
+          onClick={() => {
+            if (emptyCount > 0 && !window.confirm(`${emptyCount} سؤال بی‌پاسخ است؛ ارسال شود؟`)) return;
+            void doSubmit('MANUAL');
+          }}
+          disabled={submitting}
+          className="rounded-lg bg-emerald-700 px-5 py-2 text-xs font-bold text-white disabled:opacity-50">
+          {submitting ? 'در حال ارسال…' : 'ارسال آزمون'}
+        </button>
+      </div>
+    </div>
+  );
+}

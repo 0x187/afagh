@@ -4,7 +4,7 @@
 //  SQLite→PG مستقیم باشد. لایهٔ سخت‌سازی (ایندکس/پارتیشن/RLS — سند §۲۰۹۳–۲۲۴۰)
 //  → src/db/pg-hardening.sql
 // ══════════════════════════════════════════════════════════════════════
-import { pgTable, serial, integer, bigint, smallint, varchar, text, timestamp, date, time, numeric, jsonb, boolean, unique, uniqueIndex, primaryKey, index, check, customType, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, serial, bigserial, integer, bigint, smallint, varchar, text, timestamp, date, time, numeric, jsonb, boolean, unique, uniqueIndex, primaryKey, index, check, customType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const roles = pgTable('roles', {
@@ -4873,4 +4873,82 @@ export const online_exam_pool_rules = pgTable('online_exam_pool_rules', {
   drawMode: varchar('drawMode', { length: 20 }).notNull().default('PER_STUDENT'),
 }, (t) => [
   index('idx_oepr_exam').on(t.examId, t.sectionId),
+]);
+
+
+// ══════════════════════════════════════════════════════════════════════
+//  ماژول آزمون آنلاین — مهاجرت 0161 (تلاش، پاسخ، رخداد)
+// ══════════════════════════════════════════════════════════════════════
+
+/** یک تلاش دانشجو — زمان پایان فقط از سرور. */
+export const online_exam_attempts = pgTable('online_exam_attempts', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  studentId: integer('studentId').notNull().references(() => students.id),
+  enrollmentId: integer('enrollmentId').notNull().references(() => enrollments.id),
+  attemptNo: integer('attemptNo').notNull().default(1),
+  status: varchar('status', { length: 20 }).notNull().default('IN_PROGRESS'),
+  seed: varchar('seed', { length: 80 }).notNull(),
+  formVariant: varchar('formVariant', { length: 40 }),
+  startedAt: timestamp('startedAt', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
+  submittedAt: timestamp('submittedAt', { withTimezone: true }),
+  submitReason: varchar('submitReason', { length: 20 }),
+  score: numeric('score', { precision: 8, scale: 2 }),
+  maxScore: numeric('maxScore', { precision: 8, scale: 2 }),
+  percentage: numeric('percentage', { precision: 6, scale: 2 }),
+  passed: smallint('passed'),
+  sessionTokenHash: varchar('sessionTokenHash', { length: 128 }),
+  lastHeartbeatAt: timestamp('lastHeartbeatAt', { withTimezone: true }),
+  extraTimePercent: smallint('extraTimePercent').notNull().default(0),
+  integrityScore: smallint('integrityScore').notNull().default(0),
+  ipFirst: varchar('ipFirst', { length: 64 }),
+  ipLast: varchar('ipLast', { length: 64 }),
+  uaHash: varchar('uaHash', { length: 64 }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('uq_oea_attempt').on(t.examId, t.studentId, t.attemptNo),
+  index('idx_oea_exam_status').on(t.examId, t.status),
+  index('idx_oea_student').on(t.studentId, t.examId),
+]);
+
+/** سؤالِ همان تلاش + snapshot قفل‌شده (شامل کلید؛ فقط سرور). */
+export const online_exam_attempt_questions = pgTable('online_exam_attempt_questions', {
+  id: serial('id').primaryKey(),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  examQuestionId: integer('examQuestionId').references(() => online_exam_questions.id, { onDelete: 'set null' }),
+  questionId: integer('questionId').references(() => question_bank_items.id, { onDelete: 'set null' }),
+  order: integer('order').notNull(),
+  score: numeric('score', { precision: 6, scale: 2 }).notNull().default('1'),
+  snapshotJson: jsonb('snapshotJson').notNull(),
+  renderOptionsJson: jsonb('renderOptionsJson'),
+  answerJson: jsonb('answerJson'),
+  answerUpdatedAt: timestamp('answerUpdatedAt', { withTimezone: true }),
+  autoScore: numeric('autoScore', { precision: 6, scale: 2 }),
+  manualScore: numeric('manualScore', { precision: 6, scale: 2 }),
+  finalScore: numeric('finalScore', { precision: 6, scale: 2 }),
+  gradingStatus: varchar('gradingStatus', { length: 20 }).notNull().default('UNGRADED'),
+  graderUserId: integer('graderUserId').references((): AnyPgColumn => users.id),
+  graderComment: text('graderComment'),
+  isFlaggedByStudent: smallint('isFlaggedByStudent').notNull().default(0),
+  timeSpentMs: integer('timeSpentMs').notNull().default(0),
+}, (t) => [
+  uniqueIndex('uq_oeaq_order').on(t.attemptId, t.order),
+  index('idx_oeaq_attempt').on(t.attemptId),
+  index('idx_oeaq_exam_question').on(t.examQuestionId),
+]);
+
+/** رخدادهای یکپارچگی — append-only. */
+export const online_exam_events = pgTable('online_exam_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  type: varchar('type', { length: 40 }).notNull(),
+  severity: varchar('severity', { length: 10 }).notNull().default('INFO'),
+  payloadJson: jsonb('payloadJson'),
+  ip: varchar('ip', { length: 64 }),
+  uaHash: varchar('uaHash', { length: 64 }),
+}, (t) => [
+  index('idx_oee_attempt_at').on(t.attemptId, t.at),
+  index('idx_oee_type_at').on(t.type, t.at),
 ]);

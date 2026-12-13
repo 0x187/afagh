@@ -1,0 +1,564 @@
+import 'server-only';
+
+import { randomUUID, createHash } from 'node:crypto';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import {
+  enrollments, online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
+  online_exam_events, online_exam_pool_rules, online_exam_questions,
+  question_bank_items, question_bank_options,
+} from '@/db/schema';
+import { getStudentByUser } from '@/lib/auth';
+import { computeExamWindow, remainingMs, shuffleWithSeed } from '@/lib/online-exam-core';
+import { gradeAttempt } from '@/lib/online-exam-grading';
+import { buildQuestionSnapshot, pickPoolCandidates, type PoolCandidate } from '@/lib/online-exam-builder';
+import {
+  buildRenderMap, isValidAnswerShape, resolveMatchAnswer, sanitizeQuestion,
+  type RenderMap, type StudentQuestion,
+} from '@/lib/online-exam-attempt';
+import { auditChain } from '@/lib/audit-chain';
+import type { QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
+
+const uaHashOf = (ua: string | null | undefined) =>
+  ua ? createHash('sha256').update(ua).digest('hex').slice(0, 64) : null;
+
+// ─────────────────────────── شروع تلاش ───────────────────────────
+
+export async function startAttempt(
+  userId: number,
+  examId: number,
+  meta: { ip?: string | null; ua?: string | null } = {},
+): Promise<{ ok: true; attemptId: number } | { ok: false; error: string }> {
+  try {
+    const student = await getStudentByUser(userId);
+    if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
+
+    const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
+    if (!exam) return { ok: false, error: 'آزمون پیدا نشد.' };
+    if (exam.status !== 'PUBLISHED' && exam.status !== 'RUNNING') return { ok: false, error: 'این آزمون در دسترس نیست.' };
+
+    const now = new Date();
+    if (exam.startAt && now.getTime() < exam.startAt.getTime()) return { ok: false, error: 'زمان شروع آزمون نرسیده است.' };
+    if (exam.endAt && now.getTime() > exam.endAt.getTime()) return { ok: false, error: 'پنجرهٔ زمانی آزمون تمام شده است.' };
+
+    const [enr] = await db.select({ id: enrollments.id })
+      .from(enrollments)
+      .where(and(eq(enrollments.studentId, student.id), eq(enrollments.offeringId, exam.offeringId)))
+      .limit(1);
+    if (!enr) return { ok: false, error: 'شما در این درس ثبت‌نام نشده‌اید.' };
+
+    const attemptId = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`exam_start:${examId}:${student.id}`}))`);
+
+      const [{ count }] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(online_exam_attempts)
+        .where(and(eq(online_exam_attempts.examId, examId), eq(online_exam_attempts.studentId, student.id)));
+      const attemptNo = Number(count ?? 0) + 1;
+      if (attemptNo > exam.attemptsAllowed) throw new Error('تعداد تلاش‌های مجاز این آزمون تمام شده است.');
+
+      const seed = randomUUID();
+      const win = computeExamWindow({
+        startedAt: now,
+        durationMinutes: exam.durationMinutes,
+        endAt: exam.endAt,
+        extraTimePercent: 0,
+        graceSeconds: exam.graceSeconds,
+      });
+
+      const [attempt] = await tx.insert(online_exam_attempts).values({
+        examId,
+        studentId: student.id,
+        enrollmentId: enr.id,
+        attemptNo,
+        status: 'IN_PROGRESS',
+        seed,
+        startedAt: now,
+        expiresAt: win.expiresAt,
+        lastHeartbeatAt: now,
+        ipFirst: meta.ip ?? null,
+        ipLast: meta.ip ?? null,
+        uaHash: uaHashOf(meta.ua),
+      }).returning({ id: online_exam_attempts.id });
+      if (!attempt) throw new Error('شروع آزمون ناموفق بود.');
+
+      // سؤال‌های ثابت (شامل استخرهای FIXED که در انتشار ماده‌سازی شده‌اند)
+      const fixed = await tx.select().from(online_exam_questions)
+        .where(eq(online_exam_questions.examId, examId))
+        .orderBy(asc(online_exam_questions.order));
+
+      const usedBankIds = new Set<number>(
+        fixed.map(f => f.questionId).filter((x): x is number => x != null),
+      );
+
+      type Built = {
+        examQuestionId: number | null;
+        questionId: number | null;
+        score: number;
+        snapshot: QuestionSnapshot;
+      };
+      const built: Built[] = [];
+
+      for (const f of fixed) {
+        if (!f.snapshotJson) throw new Error('این آزمون snapshot ندارد؛ لطفاً دوباره منتشر شود.');
+        built.push({
+          examQuestionId: f.id,
+          questionId: f.questionId,
+          score: Number(f.score ?? 0),
+          snapshot: f.snapshotJson as QuestionSnapshot,
+        });
+      }
+
+      // استخرهای per-student
+      const poolRules = await tx.select().from(online_exam_pool_rules)
+        .where(and(eq(online_exam_pool_rules.examId, examId), eq(online_exam_pool_rules.drawMode, 'PER_STUDENT')));
+
+      if (poolRules.length) {
+        const candidates: PoolCandidate[] = await tx.select({
+          id: question_bank_items.id,
+          type: question_bank_items.type,
+          difficulty: question_bank_items.difficulty,
+          topicTags: question_bank_items.topicTags,
+          courseId: question_bank_items.courseId,
+        }).from(question_bank_items).where(
+          and(
+            sql`${question_bank_items.status} <> 'RETIRED'`,
+            exam.universityId != null
+              ? sql`(${question_bank_items.universityId} = ${exam.universityId} or ${question_bank_items.universityId} is null)`
+              : undefined,
+          ),
+        );
+
+        for (const p of poolRules) {
+          const picked = pickPoolCandidates(candidates, {
+            tagFilter: p.tagFilter, typeFilter: p.typeFilter,
+            difficultyMin: p.difficultyMin, difficultyMax: p.difficultyMax,
+            drawCount: p.drawCount,
+          }, `${seed}:pool:${p.id}`, usedBankIds);
+
+          if (picked.length < p.drawCount) {
+            throw new Error(`استخر آزمون به اندازهٔ کافی سؤال واجد شرایط ندارد (${picked.length}/${p.drawCount}).`);
+          }
+          picked.forEach(q => usedBankIds.add(q.id));
+
+          const ids = picked.map(q => q.id);
+          const items = await tx.select().from(question_bank_items).where(inArray(question_bank_items.id, ids));
+          const opts = await tx.select().from(question_bank_options)
+            .where(inArray(question_bank_options.questionId, ids)).orderBy(asc(question_bank_options.order));
+          const optsByQ = new Map<number, typeof opts>();
+          for (const o of opts) {
+            const list = optsByQ.get(o.questionId) ?? [];
+            list.push(o);
+            optsByQ.set(o.questionId, list);
+          }
+          const itemById = new Map(items.map(i => [i.id, i]));
+
+          for (const q of picked) {
+            const item = itemById.get(q.id);
+            if (!item) continue;
+            built.push({
+              examQuestionId: null,
+              questionId: item.id,
+              score: Number(p.scoreEach ?? 0),
+              snapshot: buildQuestionSnapshot(item, optsByQ.get(item.id) ?? []),
+            });
+          }
+        }
+      }
+
+      if (built.length === 0) throw new Error('این آزمون سؤالی ندارد.');
+
+      const ordered = exam.shuffleQuestions === 1
+        ? shuffleWithSeed(built, `${seed}:questions`)
+        : built;
+
+      let order = 0;
+      for (const b of ordered) {
+        const render = buildRenderMap(b.snapshot, {
+          shuffleOptions: exam.shuffleOptions === 1,
+          seed: `${seed}:q:${order}`,
+        });
+        await tx.insert(online_exam_attempt_questions).values({
+          attemptId: attempt.id,
+          examQuestionId: b.examQuestionId,
+          questionId: b.questionId,
+          order,
+          score: String(b.score),
+          snapshotJson: b.snapshot,
+          renderOptionsJson: render,
+        });
+        order++;
+      }
+
+      await tx.insert(online_exam_events).values({
+        attemptId: attempt.id, type: 'JOIN', severity: 'INFO',
+        payloadJson: { questions: built.length, attemptNo },
+        ip: meta.ip ?? null, uaHash: uaHashOf(meta.ua),
+      });
+
+      await auditChain(tx, userId, 'ONLINE_EXAM_ATTEMPT_START', 'online_exam_attempts', attempt.id, {
+        examId, attemptNo, questions: built.length,
+      });
+
+      return attempt.id;
+    });
+
+    return { ok: true, attemptId };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'شروع آزمون ناموفق بود.' };
+  }
+}
+
+// ─────────────────────────── وضعیت تلاش ───────────────────────────
+
+export interface AttemptState {
+  attempt: {
+    id: number; status: string; attemptNo: number; startedAt: string; expiresAt: string;
+    submittedAt: string | null; score: number | null; maxScore: number | null; percentage: number | null;
+    passed: boolean | null;
+  };
+  exam: {
+    id: number; title: string; examType: string; durationMinutes: number; graceSeconds: number;
+    allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean; resultPolicy: string; reviewPolicy: string;
+  };
+  serverNow: string;
+  remainingMs: number;
+  graceEndsMs: number;
+  questions: StudentQuestion[];
+  answers: Record<number, StudentAnswer>;
+  resultVisible: boolean;
+}
+
+export async function getAttemptState(userId: number, attemptId: number): Promise<AttemptState> {
+  const student = await getStudentByUser(userId);
+  if (!student) throw new Error('پروندهٔ دانشجو پیدا نشد.');
+
+  const [attempt] = await db.select().from(online_exam_attempts)
+    .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
+    .limit(1);
+  if (!attempt) throw new Error('تلاش پیدا نشد.');
+
+  const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
+  if (!exam) throw new Error('آزمون پیدا نشد.');
+
+  const aqs = await db.select().from(online_exam_attempt_questions)
+    .where(eq(online_exam_attempt_questions.attemptId, attemptId))
+    .orderBy(asc(online_exam_attempt_questions.order));
+
+  const questions: StudentQuestion[] = aqs.map(aq => {
+    const snapshot = aq.snapshotJson as QuestionSnapshot;
+    const render = (aq.renderOptionsJson as RenderMap | null) ?? {};
+    return {
+      id: aq.id,
+      order: aq.order,
+      score: Number(aq.score ?? 0),
+      ...sanitizeQuestion(snapshot, render),
+    };
+  });
+
+  const answers: Record<number, StudentAnswer> = {};
+  for (const aq of aqs) {
+    if (aq.answerJson) answers[aq.id] = aq.answerJson as StudentAnswer;
+  }
+
+  const now = new Date();
+  const graceEnds = new Date(attempt.expiresAt.getTime() + (exam.graceSeconds ?? 0) * 1000);
+  const graded = attempt.status === 'GRADED' || attempt.status === 'PUBLISHED';
+  const resultVisible = graded && exam.resultPolicy !== 'NEVER';
+
+  return {
+    attempt: {
+      id: attempt.id,
+      status: attempt.status,
+      attemptNo: attempt.attemptNo,
+      startedAt: attempt.startedAt.toISOString(),
+      expiresAt: attempt.expiresAt.toISOString(),
+      submittedAt: attempt.submittedAt ? attempt.submittedAt.toISOString() : null,
+      score: resultVisible && attempt.score != null ? Number(attempt.score) : null,
+      maxScore: resultVisible && attempt.maxScore != null ? Number(attempt.maxScore) : null,
+      percentage: resultVisible && attempt.percentage != null ? Number(attempt.percentage) : null,
+      passed: resultVisible && attempt.passed != null ? attempt.passed === 1 : null,
+    },
+    exam: {
+      id: exam.id,
+      title: exam.title,
+      examType: exam.examType,
+      durationMinutes: exam.durationMinutes,
+      graceSeconds: exam.graceSeconds,
+      allowBackwardNav: exam.allowBackwardNav === 1,
+      allowReviewBeforeSubmit: exam.allowReviewBeforeSubmit === 1,
+      resultPolicy: exam.resultPolicy,
+      reviewPolicy: exam.reviewPolicy,
+    },
+    serverNow: now.toISOString(),
+    remainingMs: remainingMs(now, { expiresAt: attempt.expiresAt }),
+    graceEndsMs: Math.max(0, graceEnds.getTime() - now.getTime()),
+    questions,
+    answers,
+    resultVisible,
+  };
+}
+
+// ─────────────────────────── ذخیرهٔ پاسخ ───────────────────────────
+
+export async function saveAnswer(
+  userId: number,
+  attemptId: number,
+  attemptQuestionId: number,
+  answer: unknown,
+): Promise<{ ok: true; savedAt: string; remainingMs: number } | { ok: false; error: string }> {
+  try {
+    const student = await getStudentByUser(userId);
+    if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
+
+    const [attempt] = await db.select().from(online_exam_attempts)
+      .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
+      .limit(1);
+    if (!attempt) return { ok: false, error: 'تلاش پیدا نشد.' };
+    if (attempt.status !== 'IN_PROGRESS') return { ok: false, error: 'این تلاش بسته شده است.' };
+
+    const [exam] = await db.select({ graceSeconds: online_exam_defs.graceSeconds })
+      .from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
+    const graceEnds = attempt.expiresAt.getTime() + (exam?.graceSeconds ?? 0) * 1000;
+    if (Date.now() > graceEnds) return { ok: false, error: 'زمان پاسخ‌دهی تمام شده است.' };
+
+    if (!isValidAnswerShape(answer)) return { ok: false, error: 'ساختار پاسخ نامعتبر است.' };
+    if (JSON.stringify(answer).length > 20_000) return { ok: false, error: 'پاسخ بیش از حد بزرگ است.' };
+
+    const [aq] = await db.select({ id: online_exam_attempt_questions.id })
+      .from(online_exam_attempt_questions)
+      .where(and(
+        eq(online_exam_attempt_questions.id, attemptQuestionId),
+        eq(online_exam_attempt_questions.attemptId, attemptId),
+      )).limit(1);
+    if (!aq) return { ok: false, error: 'سؤال تلاش پیدا نشد.' };
+
+    const now = new Date();
+    await db.update(online_exam_attempt_questions)
+      .set({ answerJson: answer, answerUpdatedAt: now })
+      .where(eq(online_exam_attempt_questions.id, attemptQuestionId));
+    await db.update(online_exam_attempts)
+      .set({ lastHeartbeatAt: now })
+      .where(eq(online_exam_attempts.id, attemptId));
+
+    return { ok: true, savedAt: now.toISOString(), remainingMs: Math.max(0, attempt.expiresAt.getTime() - now.getTime()) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'ذخیرهٔ پاسخ ناموفق بود.' };
+  }
+}
+
+// ─────────────────────────── ارسال و تصحیح ───────────────────────────
+
+export interface SubmitResult {
+  ok: true;
+  status: string;
+  score: number | null;
+  maxScore: number | null;
+  percentage: number | null;
+  passed: boolean | null;
+  needsManual: boolean;
+}
+
+export async function submitAttempt(
+  userId: number,
+  attemptId: number,
+  reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK' = 'MANUAL',
+): Promise<SubmitResult | { ok: false; error: string }> {
+  try {
+    const student = await getStudentByUser(userId);
+    if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
+
+    const result = await db.transaction(async (tx) => {
+      const [attempt] = await tx.select().from(online_exam_attempts)
+        .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
+        .for('update')
+        .limit(1);
+      if (!attempt) throw new Error('تلاش پیدا نشد.');
+
+      if (attempt.status !== 'IN_PROGRESS') {
+        return {
+          ok: true as const,
+          status: attempt.status,
+          score: attempt.score == null ? null : Number(attempt.score),
+          maxScore: attempt.maxScore == null ? null : Number(attempt.maxScore),
+          percentage: attempt.percentage == null ? null : Number(attempt.percentage),
+          passed: attempt.passed == null ? null : attempt.passed === 1,
+          needsManual: attempt.status === 'SUBMITTED',
+        };
+      }
+
+      const [exam] = await tx.select().from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
+      if (!exam) throw new Error('آزمون پیدا نشد.');
+
+      const aqs = await tx.select().from(online_exam_attempt_questions)
+        .where(eq(online_exam_attempt_questions.attemptId, attemptId))
+        .orderBy(asc(online_exam_attempt_questions.order));
+
+      const answers = new Map<number, StudentAnswer | null>();
+      for (const aq of aqs) {
+        const render = (aq.renderOptionsJson as RenderMap | null) ?? {};
+        const raw = (aq.answerJson as StudentAnswer | null) ?? null;
+        answers.set(aq.id, resolveMatchAnswer(raw, render));
+      }
+
+      const graded = gradeAttempt(
+        aqs.map(aq => ({
+          questionId: aq.id,
+          snapshot: aq.snapshotJson as QuestionSnapshot,
+          maxScore: Number(aq.score ?? 0),
+        })),
+        answers,
+      );
+
+      for (const item of graded.items) {
+        const g = item;
+        await tx.update(online_exam_attempt_questions).set({
+          autoScore: g.score == null ? null : String(g.score),
+          finalScore: g.score == null ? null : String(g.score),
+          gradingStatus: g.score == null ? 'UNGRADED' : 'AUTO_GRADED',
+        }).where(eq(online_exam_attempt_questions.id, g.questionId));
+      }
+
+      const passed = exam.passScore == null
+        ? null
+        : (graded.percentage / 100) * 20 >= Number(exam.passScore);
+      const status = graded.needsManual ? 'SUBMITTED' : 'GRADED';
+      const now = new Date();
+
+      await tx.update(online_exam_attempts).set({
+        status,
+        submittedAt: now,
+        submitReason: reason,
+        score: String(graded.score),
+        maxScore: String(graded.max),
+        percentage: String(graded.percentage),
+        passed: passed == null ? null : (passed ? 1 : 0),
+      }).where(eq(online_exam_attempts.id, attemptId));
+
+      await tx.insert(online_exam_events).values({
+        attemptId, type: reason === 'TIMEOUT' ? 'FORCE_SUBMIT' : 'SUBMIT', severity: 'INFO',
+        payloadJson: { reason, score: graded.score, max: graded.max, needsManual: graded.needsManual },
+      });
+
+      await auditChain(tx, userId, 'ONLINE_EXAM_ATTEMPT_SUBMIT', 'online_exam_attempts', attemptId, {
+        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual,
+      });
+
+      return {
+        ok: true as const,
+        status,
+        score: graded.score,
+        maxScore: graded.max,
+        percentage: graded.percentage,
+        passed,
+        needsManual: graded.needsManual,
+      };
+    });
+
+    return result;
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'ارسال آزمون ناموفق بود.' };
+  }
+}
+
+// ─────────────────────────── رخدادها ───────────────────────────
+
+export async function logEvents(
+  userId: number,
+  attemptId: number,
+  events: { type: string; severity?: string; payload?: unknown }[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const student = await getStudentByUser(userId);
+    if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
+    const [attempt] = await db.select({ id: online_exam_attempts.id })
+      .from(online_exam_attempts)
+      .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
+      .limit(1);
+    if (!attempt) return { ok: false, error: 'تلاش پیدا نشد.' };
+
+    const clean = events
+      .filter(e => typeof e.type === 'string' && e.type.length <= 40)
+      .slice(0, 20)
+      .map(e => ({
+        attemptId,
+        type: e.type,
+        severity: ['INFO', 'WARN', 'HIGH'].includes(e.severity ?? '') ? (e.severity as string) : 'INFO',
+        payloadJson: (e.payload ?? null) as unknown,
+      }));
+    if (clean.length) {
+      await db.insert(online_exam_events).values(clean);
+      await db.update(online_exam_attempts).set({ lastHeartbeatAt: new Date() }).where(eq(online_exam_attempts.id, attemptId));
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'ثبت رخداد ناموفق بود.' };
+  }
+}
+
+// ─────────────────────────── فهرست دانشجو ───────────────────────────
+
+export interface StudentExamRow {
+  examId: number;
+  title: string;
+  examType: string;
+  status: string;
+  course: string;
+  startAt: string | null;
+  endAt: string | null;
+  durationMinutes: number;
+  attemptsAllowed: number;
+  attemptsUsed: number;
+  activeAttemptId: number | null;
+  lastAttemptId: number | null;
+  lastScore: number | null;
+  lastPercentage: number | null;
+}
+
+export async function listStudentExams(userId: number): Promise<StudentExamRow[]> {
+  const student = await getStudentByUser(userId);
+  if (!student) return [];
+
+  const res = await db.execute(sql`
+    select e.id, e.title, e."examType", e.status, e."startAt", e."endAt", e."durationMinutes",
+           e."attemptsAllowed", c.title as course,
+           (select count(*) from "online_exam_attempts" a
+             where a."examId" = e.id and a."studentId" = ${student.id})::int as attempts_used,
+           (select a.id from "online_exam_attempts" a
+             where a."examId" = e.id and a."studentId" = ${student.id} and a.status = 'IN_PROGRESS'
+             order by a.id desc limit 1) as active_attempt,
+           (select a.id from "online_exam_attempts" a
+             where a."examId" = e.id and a."studentId" = ${student.id}
+             order by a.id desc limit 1) as last_attempt,
+           (select a.score from "online_exam_attempts" a
+             where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
+             order by a.id desc limit 1) as last_score,
+           (select a.percentage from "online_exam_attempts" a
+             where a."examId" = e.id and a."studentId" = ${student.id} and a.percentage is not null
+             order by a.id desc limit 1) as last_percentage
+    from "online_exam_defs" e
+    join "course_offerings" o on o.id = e."offeringId"
+    join "courses" c on c.id = o."courseId"
+    join "enrollments" en on en."offeringId" = o.id and en."studentId" = ${student.id}
+    where e.status in ('PUBLISHED','RUNNING','CLOSED')
+    order by e."startAt" desc nulls last, e.id desc
+    limit 100
+  `);
+
+  return (res.rows as unknown as Record<string, unknown>[]).map(r => ({
+    examId: Number(r.id),
+    title: String(r.title),
+    examType: String(r.examType),
+    status: String(r.status),
+    course: String(r.course),
+    startAt: r.startAt ? new Date(r.startAt as string).toISOString() : null,
+    endAt: r.endAt ? new Date(r.endAt as string).toISOString() : null,
+    durationMinutes: Number(r.durationMinutes),
+    attemptsAllowed: Number(r.attemptsAllowed),
+    attemptsUsed: Number(r.attempts_used ?? 0),
+    activeAttemptId: r.active_attempt == null ? null : Number(r.active_attempt),
+    lastAttemptId: r.last_attempt == null ? null : Number(r.last_attempt),
+    lastScore: r.last_score == null ? null : Number(r.last_score),
+    lastPercentage: r.last_percentage == null ? null : Number(r.last_percentage),
+  }));
+}

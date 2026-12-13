@@ -9,6 +9,7 @@ export const NAV_ITEMS = [
   { href: '/student/enroll', label: 'انتخاب واحد دروس ارائه‌شده', icon: '🛒', exact: true, badge: 'Redis' },
   { href: '/student/enroll-confirm', label: 'تأییدیهٔ انتخاب واحد', icon: '🧾', exact: false },
   { href: '/student/exam-card', label: 'کارت آزمون و صندلی', icon: '📇', exact: false },
+  { href: '/student/online-exams', label: 'آزمون آنلاین', icon: '🧪', exact: false },
   { href: '/student/transcript', label: 'کارنامه کامل', icon: '📜', exact: true },
   { href: '/student/transcript/term', label: 'کارنامه نیمسال', icon: '🧾', exact: false },
   { href: '/student/finance', label: 'امور مالی و شهریه', icon: '💳', exact: false },
