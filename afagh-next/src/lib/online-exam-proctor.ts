@@ -696,27 +696,61 @@ export async function proctorAction(
       return { ok: true, message: 'آزمون به‌صورت اجباری ارسال و تصحیح شد.' };
     }
 
-    // ROTATE_QUIT
-    if (attempt.lockdown !== 'STRICT') {
-      return { ok: false, error: 'این تلاش قفل مراقب ندارد؛ گذرواژهٔ خروج معنا ندارد.' };
+    if (input.action === 'INCIDENT') {
+      const type = (input.type ?? '').trim().toUpperCase();
+      if (!type) return { ok: false, error: 'نوع تخلف لازم است.' };
+      const description = (input.description ?? '').trim();
+      if (description.length > 2000) return { ok: false, error: 'توضیح تخلف بیش از حد بلند است.' };
+
+      let incidentId = 0;
+      await db.transaction(async (tx) => {
+        const [row] = await tx.insert(online_exam_incidents).values({
+          examId,
+          attemptId: attempt.id,
+          type: type.slice(0, 40),
+          description: description || null,
+          reportedByUserId: user.id,
+          status: 'OPEN',
+        }).returning({ id: online_exam_incidents.id });
+        incidentId = row.id;
+        await tx.insert(online_exam_events).values({
+          attemptId: attempt.id, type: 'PROCTOR_INCIDENT', severity: 'HIGH',
+          payloadJson: { incidentId: row.id, incidentType: type, byUserId: user.id },
+        });
+        await auditChain(tx, user.id, 'ONLINE_EXAM_INCIDENT_CREATE', 'online_exam_incidents', row.id, {
+          examId, attemptId: attempt.id, type,
+        });
+      });
+      return { ok: true, message: `گزارش تخلف ثبت شد (#${incidentId}).` };
     }
-    const password = generateQuitPassword();
-    await db.transaction(async (tx) => {
-      await tx.update(online_exam_attempts).set({ sebQuitPasswordHash: quitPasswordHash(password) })
-        .where(eq(online_exam_attempts.id, attempt.id));
-      await tx.insert(online_exam_events).values({
-        attemptId: attempt.id, type: 'SEB_QUIT_ROTATED', severity: 'INFO',
-        payloadJson: { byUserId: user.id },
+
+    if (input.action === 'ROTATE_QUIT') {
+      if (attempt.lockdown !== 'STRICT') {
+        return { ok: false, error: 'این تلاش قفل مراقب ندارد؛ گذرواژهٔ خروج معنا ندارد.' };
+      }
+      const password = generateQuitPassword();
+      await db.transaction(async (tx) => {
+        await tx.update(online_exam_attempts).set({ sebQuitPasswordHash: quitPasswordHash(password) })
+          .where(eq(online_exam_attempts.id, attempt.id));
+        await tx.insert(online_exam_events).values({
+          attemptId: attempt.id, type: 'SEB_QUIT_ROTATED', severity: 'INFO',
+          payloadJson: { byUserId: user.id },
+        });
+        await auditChain(tx, user.id, 'ONLINE_EXAM_SEB_QUIT_ROTATE', 'online_exam_attempts', attempt.id, {
+          examId, note: 'متن گذرواژه ذخیره نمی‌شود',
+        });
       });
-      await auditChain(tx, user.id, 'ONLINE_EXAM_SEB_QUIT_ROTATE', 'online_exam_attempts', attempt.id, {
-        examId, note: 'متن گذرواژه ذخیره نمی‌شود',
-      });
-    });
-    return {
-      ok: true,
-      message: 'گذرواژهٔ خروج تازه ساخته شد. یک‌بار نمایش داده می‌شود؛ اگر گم شد دوباره بسازید.',
-      quitPassword: password,
-    };
+      return {
+        ok: true,
+        message: 'گذرواژهٔ خروج تازه ساخته شد. یک‌بار نمایش داده می‌شود؛ اگر گم شد دوباره بسازید.',
+        quitPassword: password,
+      };
+    }
+
+    // هیچ شاخه‌ای نمانده؛ این خط فقط برای جلوگیری از «افتادن بی‌صدا» اکشنِ
+    // ناشناخته به آخرین شاخه است (باگ واقعی: INCIDENT پیش‌تر گذرواژهٔ خروج را
+    // می‌چرخاند، چون شرط ROTATE_QUIT صریح نبود).
+    return { ok: false, error: 'اکشن ناشناخته است.' };
   } catch (e) {
     return fail(e);
   }

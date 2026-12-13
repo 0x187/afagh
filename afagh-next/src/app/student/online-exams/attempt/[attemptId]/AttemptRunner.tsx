@@ -172,6 +172,18 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     return () => clearInterval(t);
   }, [flush]);
 
+  // ضربان حضور: بدون آن، دانشجویی که فقط مشغول خواندن سؤال است پس از ۴۵ ثانیه
+  // در داشبورد مراقب «آفلاین» دیده می‌شد (پنجرهٔ آنلاین در listMonitor).
+  useEffect(() => {
+    const ping = async () => {
+      if (statusRef.current !== 'IN_PROGRESS') return;
+      try { await fetch(`/api/exam/attempt/${attemptId}/heartbeat`, { method: 'POST' }); } catch { /* نوبت بعد */ }
+    };
+    void ping();
+    const t = setInterval(() => { void ping(); }, 25_000);
+    return () => clearInterval(t);
+  }, [attemptId]);
+
   // رخداد جابه‌جایی تب — خودِ رخداد را ExamGuard می‌فرستد؛ این‌جا فقط ذخیرهٔ فوری
   useEffect(() => {
     const onVis = () => {

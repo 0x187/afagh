@@ -269,6 +269,33 @@ export interface AttemptState {
   resultVisible: boolean;
 }
 
+/**
+ * ضربان حضور — تلاش در حال اجرا را «زنده» نگه می‌دارد.
+ *
+ * چرا مسیر جدا: پیش‌تر `lastHeartbeatAt` فقط هنگام ذخیرهٔ پاسخ/رخداد به‌روز
+ * می‌شد؛ دانشجویی که ۵ دقیقه یک سؤال را می‌خواند در داشبورد «آفلاین» دیده
+ * می‌شد و مراقب فکر می‌کرد ارتباطش قطع شده. این تابع فقط یک ستون را
+ * به‌روز می‌کند (سبک‌ترین نوشتن ممکن) و تنها برای تلاشِ در حال اجرا عمل می‌کند.
+ */
+export async function touchAttemptHeartbeat(
+  userId: number,
+  attemptId: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const student = await getStudentByUser(userId);
+  if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
+
+  const r = await db.update(online_exam_attempts)
+    .set({ lastHeartbeatAt: new Date() })
+    .where(and(
+      eq(online_exam_attempts.id, attemptId),
+      eq(online_exam_attempts.studentId, student.id),
+      eq(online_exam_attempts.status, 'IN_PROGRESS'),
+    ))
+    .returning({ id: online_exam_attempts.id });
+
+  return r.length > 0 ? { ok: true } : { ok: false, error: 'این تلاش در حال اجرا نیست.' };
+}
+
 export async function getAttemptState(
   userId: number,
   attemptId: number,
