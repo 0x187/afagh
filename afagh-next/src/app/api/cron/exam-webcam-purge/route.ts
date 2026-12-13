@@ -21,8 +21,11 @@ const ACTION = 'CRON_EXAM_WEBCAM_PURGE';
  * است؛ اگر کسی تصاویر را نخواند، باز هم باید پاک شوند. ردیف در DB می‌ماند با
  * `deletedAt` تا حسابرسی بتواند ثابت کند حذف انجام شده.
  *
- * crontab (روزی یک‌بار، شب):
- *   40 3 * * * curl -fsS -X POST -H "x-cron-secret: ***" http://localhost:8080/api/cron/exam-webcam-purge
+ * زمان‌بند: کانتینر `scheduler` (`deploy/scheduler.sh`) — نه crontab سیستمی.
+ * بازه از `EXAM_WEBCAM_PURGE_INTERVAL_MIN` (پیش‌فرض ۱۴۴۰ دقیقه = روزی یک‌بار)؛
+ * کلید از `/secrets/cron.env` خوانده می‌شود (seed-base می‌سازد).
+ * اجرای دستی:
+ *   curl -fsS -X POST -H "x-cron-secret: ***" http://localhost:8080/api/cron/exam-webcam-purge
  *
  * احراز هویت ماشین‌به‌ماشین با EXAM_WEBCAM_CRON_SECRET (fail-closed).
  */
