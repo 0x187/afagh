@@ -1432,6 +1432,15 @@ CREATE POLICY oea_owner_write ON "online_exam_attempts" FOR ALL TO afagh_app
     OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
                WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
                  AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_attempts"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
   )
   WITH CHECK (
     "studentId" IN (SELECT "id" FROM "students"
@@ -1439,6 +1448,15 @@ CREATE POLICY oea_owner_write ON "online_exam_attempts" FOR ALL TO afagh_app
     OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
                WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
                  AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_attempts"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
   );
 
 ALTER TABLE "online_exam_attempt_questions" ENABLE ROW LEVEL SECURITY;

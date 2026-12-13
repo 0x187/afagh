@@ -13,7 +13,7 @@ import { computeExamWindow, remainingMs, shuffleWithSeed } from '@/lib/online-ex
 import { gradeAttempt } from '@/lib/online-exam-grading';
 import { buildQuestionSnapshot, pickPoolCandidates, type PoolCandidate } from '@/lib/online-exam-builder';
 import {
-  buildRenderMap, isValidAnswerShape, resolveMatchAnswer, sanitizeQuestion,
+  buildRenderMap, isResultVisible, isValidAnswerShape, resolveMatchAnswer, sanitizeQuestion,
   type RenderMap, type StudentQuestion,
 } from '@/lib/online-exam-attempt';
 import { auditChain } from '@/lib/audit-chain';
@@ -263,8 +263,9 @@ export async function getAttemptState(userId: number, attemptId: number): Promis
 
   const now = new Date();
   const graceEnds = new Date(attempt.expiresAt.getTime() + (exam.graceSeconds ?? 0) * 1000);
-  const graded = attempt.status === 'GRADED' || attempt.status === 'PUBLISHED';
-  const resultVisible = graded && exam.resultPolicy !== 'NEVER';
+  const resultVisible = isResultVisible(
+    exam.resultPolicy, exam.status, attempt.status, attempt.submittedAt,
+  );
 
   return {
     attempt: {
@@ -352,6 +353,7 @@ export async function saveAnswer(
 export interface SubmitResult {
   ok: true;
   status: string;
+  resultVisible: boolean;
   score: number | null;
   maxScore: number | null;
   percentage: number | null;
@@ -376,13 +378,15 @@ export async function submitAttempt(
       if (!attempt) throw new Error('تلاش پیدا نشد.');
 
       if (attempt.status !== 'IN_PROGRESS') {
+        const visibleNow = isResultVisible(exam?.resultPolicy ?? 'AFTER_PUBLISH', exam?.status ?? '', attempt.status, attempt.submittedAt);
         return {
           ok: true as const,
           status: attempt.status,
-          score: attempt.score == null ? null : Number(attempt.score),
-          maxScore: attempt.maxScore == null ? null : Number(attempt.maxScore),
-          percentage: attempt.percentage == null ? null : Number(attempt.percentage),
-          passed: attempt.passed == null ? null : attempt.passed === 1,
+          resultVisible: visibleNow,
+          score: visibleNow && attempt.score != null ? Number(attempt.score) : null,
+          maxScore: visibleNow && attempt.maxScore != null ? Number(attempt.maxScore) : null,
+          percentage: visibleNow && attempt.percentage != null ? Number(attempt.percentage) : null,
+          passed: visibleNow && attempt.passed != null ? attempt.passed === 1 : null,
           needsManual: attempt.status === 'SUBMITTED',
         };
       }
@@ -444,13 +448,15 @@ export async function submitAttempt(
         examId: attempt.examId, score: graded.score, needsManual: graded.needsManual,
       });
 
+      const visibleNow = isResultVisible(exam.resultPolicy, exam.status, status, now);
       return {
         ok: true as const,
         status,
-        score: graded.score,
-        maxScore: graded.max,
-        percentage: graded.percentage,
-        passed,
+        resultVisible: visibleNow,
+        score: visibleNow ? graded.score : null,
+        maxScore: visibleNow ? graded.max : null,
+        percentage: visibleNow ? graded.percentage : null,
+        passed: visibleNow ? passed : null,
         needsManual: graded.needsManual,
       };
     });

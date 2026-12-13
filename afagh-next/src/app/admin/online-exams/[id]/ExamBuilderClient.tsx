@@ -238,6 +238,14 @@ export default function ExamBuilderClient({
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
             پیش‌نمایش
           </button>
+          <Link href={`/admin/online-exams/${exam.id}/grading`}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+            تصحیح
+          </Link>
+          <Link href={`/admin/online-exams/${exam.id}/report`}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+            گزارش
+          </Link>
         </div>
       </div>
 

@@ -244,6 +244,8 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           <h1 className="mt-2 font-black text-emerald-900">آزمون ثبت شد</h1>
           {done.needsManual ? (
             <p className="mt-2 text-xs text-emerald-800">پاسخ‌های تشریحی در صف تصحیح است؛ نمره پس از تأیید اعلام می‌شود.</p>
+          ) : !done.resultVisible ? (
+            <p className="mt-2 text-xs text-emerald-800">آزمون ثبت شد؛ نمره طبق سیاست آزمون پس از اعلام نمایش داده می‌شود.</p>
           ) : (
             done.score != null && (
               <div className="mt-3 text-sm text-emerald-900">

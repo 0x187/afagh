@@ -155,3 +155,34 @@ export function resolveMatchAnswer(
   }
   return { kind: 'MATCH', pairs };
 }
+
+
+/**
+ * آیا نمرهٔ این تلاش به دانشجو نشان داده می‌شود؟ (سیاست resultPolicy)
+ *   IMMEDIATE / AFTER_SUBMIT → به‌محض ثبت
+ *   AFTER_CLOSE             → پس از بسته‌شدن آزمون یا انتشار نتیجه
+ *   AFTER_PUBLISH           → فقط پس از انتشار نتیجه توسط استاد
+ *   NEVER                   → هرگز (فقط کارنامه)
+ */
+export function isResultVisible(
+  policy: string,
+  examStatus: string,
+  attemptStatus: string,
+  submittedAt: Date | null,
+): boolean {
+  if (!submittedAt) return false;
+  const graded = attemptStatus === 'GRADED' || attemptStatus === 'PUBLISHED';
+  switch (policy) {
+    case 'IMMEDIATE':
+    case 'AFTER_SUBMIT':
+      return true;
+    case 'AFTER_CLOSE':
+      return examStatus === 'CLOSED' || graded;
+    case 'AFTER_PUBLISH':
+      return attemptStatus === 'PUBLISHED';
+    case 'NEVER':
+      return false;
+    default:
+      return false;
+  }
+}

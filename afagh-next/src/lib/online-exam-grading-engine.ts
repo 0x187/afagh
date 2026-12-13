@@ -1,0 +1,377 @@
+import 'server-only';
+
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import {
+  online_exam_attempt_questions, online_exam_attempts, online_exam_defs, students, users,
+} from '@/db/schema';
+import { loadExamForUser } from '@/lib/online-exam-access';
+import type { SessionUser } from '@/lib/auth';
+import { auditChain } from '@/lib/audit-chain';
+import { presignGet } from '@/lib/objectStore';
+import { gradeQuestion } from '@/lib/online-exam-grading';
+import { analyzeItems, examSummaryOf, scoreDistribution, type AnalysisRow } from '@/lib/online-exam-analysis';
+import { resolveMatchAnswer } from '@/lib/online-exam-attempt';
+import type { QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
+
+const fail = (e: unknown): { ok: false; error: string } => ({
+  ok: false,
+  error: e instanceof Error ? e.message : 'عملیات ناموفق بود.',
+});
+
+// ─────────────────────────── صف تصحیح ───────────────────────────
+
+export interface GradingQueueRow {
+  attemptId: number;
+  studentName: string;
+  studentCode: string;
+  attemptNo: number;
+  status: string;
+  score: number | null;
+  maxScore: number | null;
+  percentage: number | null;
+  submittedAt: string | null;
+  pendingManual: number;
+}
+
+export async function listGrading(
+  user: SessionUser,
+  examId: number,
+): Promise<{ ok: true; rows: GradingQueueRow[] } | { ok: false; error: string }> {
+  try {
+    await loadExamForUser(user, examId);
+    const res = await db.execute(sql`
+      select a.id, a."attemptNo", a.status, a.score, a."maxScore", a."percentage", a."submittedAt",
+             trim(concat(u."firstName", ' ', u."lastName")) as "studentName", s."studentCode",
+             (select count(*) from "online_exam_attempt_questions" q
+               where q."attemptId" = a.id and q."finalScore" is null)::int as pending
+      from "online_exam_attempts" a
+      join "students" s on s.id = a."studentId"
+      join "users" u on u.id = s."userId"
+      where a."examId" = ${examId}
+        and a.status in ('SUBMITTED','GRADING','GRADED','PUBLISHED')
+      order by case when a.status in ('SUBMITTED','GRADING') then 0 else 1 end,
+               a."submittedAt" desc nulls last
+      limit 500
+    `);
+    const rows = (res.rows as unknown as Record<string, unknown>[]).map(r => ({
+      attemptId: Number(r.id),
+      studentName: String(r.studentName ?? ''),
+      studentCode: String(r.studentCode ?? ''),
+      attemptNo: Number(r.attemptNo ?? 1),
+      status: String(r.status),
+      score: r.score == null ? null : Number(r.score),
+      maxScore: r.maxScore == null ? null : Number(r.maxScore),
+      percentage: r.percentage == null ? null : Number(r.percentage),
+      submittedAt: r.submittedAt ? new Date(r.submittedAt as string).toISOString() : null,
+      pendingManual: Number(r.pending ?? 0),
+    }));
+    return { ok: true, rows };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export interface GradingQuestionView {
+  aqId: number;
+  type: string;
+  stem: string;
+  score: number;
+  autoScore: number | null;
+  manualScore: number | null;
+  finalScore: number | null;
+  gradingStatus: string;
+  graderComment: string | null;
+  studentText: string | null;
+  files: { id: string; name: string; url: string }[];
+  selected: string | null;
+  correctLabels: string[];
+  explanation: string | null;
+}
+
+export async function getAttemptForGrading(
+  user: SessionUser,
+  examId: number,
+  attemptId: number,
+): Promise<
+  | { ok: true; attempt: GradingQueueRow; questions: GradingQuestionView[] }
+  | { ok: false; error: string }
+> {
+  try {
+    await loadExamForUser(user, examId);
+    const [attempt] = await db.select().from(online_exam_attempts)
+      .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.examId, examId)))
+      .limit(1);
+    if (!attempt) return { ok: false, error: 'تلاش برای این آزمون پیدا نشد.' };
+
+    const [stu] = await db
+      .select({ name: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))`, code: students.studentCode })
+      .from(students).innerJoin(users, eq(users.id, students.userId))
+      .where(eq(students.id, attempt.studentId)).limit(1);
+
+    const aqs = await db.select().from(online_exam_attempt_questions)
+      .where(eq(online_exam_attempt_questions.attemptId, attemptId))
+      .orderBy(asc(online_exam_attempt_questions.order));
+
+    const questions: GradingQuestionView[] = [];
+    for (const aq of aqs) {
+      const snapshot = aq.snapshotJson as QuestionSnapshot;
+      const render = (aq.renderOptionsJson as { targetKey?: Record<string, string> } | null) ?? {};
+      const raw = (aq.answerJson as StudentAnswer | null) ?? null;
+      const resolved = resolveMatchAnswer(raw, render);
+
+      const files: { id: string; name: string; url: string }[] = [];
+      if (resolved?.kind === 'FILE') {
+        const list = resolved.files ?? (resolved.fileId ? [{ id: resolved.fileId, name: 'فایل' }] : []);
+        for (const f of list) {
+          try { files.push({ id: f.id, name: f.name, url: await presignGet(f.id, 3600) }); }
+          catch { files.push({ id: f.id, name: f.name, url: '' }); }
+        }
+      }
+
+      questions.push({
+        aqId: aq.id,
+        type: snapshot.type,
+        stem: snapshot.stem,
+        score: Number(aq.score ?? 0),
+        autoScore: aq.autoScore == null ? null : Number(aq.autoScore),
+        manualScore: aq.manualScore == null ? null : Number(aq.manualScore),
+        finalScore: aq.finalScore == null ? null : Number(aq.finalScore),
+        gradingStatus: aq.gradingStatus,
+        graderComment: aq.graderComment,
+        studentText: resolved?.kind === 'TEXT' ? resolved.text : resolved?.kind === 'FILE' ? resolved.text ?? null : null,
+        files,
+        selected: resolved?.kind === 'CHOICE' ? resolved.selected.join(',') : null,
+        correctLabels: snapshot.answerKey?.kind === 'CHOICE' ? snapshot.answerKey.correctLabels : [],
+        explanation: snapshot.explanation,
+      });
+    }
+
+    return {
+      ok: true,
+      attempt: {
+        attemptId: attempt.id,
+        studentName: stu?.name ?? '',
+        studentCode: stu?.code ?? '',
+        attemptNo: attempt.attemptNo,
+        status: attempt.status,
+        score: attempt.score == null ? null : Number(attempt.score),
+        maxScore: attempt.maxScore == null ? null : Number(attempt.maxScore),
+        percentage: attempt.percentage == null ? null : Number(attempt.percentage),
+        submittedAt: attempt.submittedAt ? attempt.submittedAt.toISOString() : null,
+        pendingManual: questions.filter(q => q.finalScore == null).length,
+      },
+      questions,
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveManualGrade(
+  user: SessionUser,
+  examId: number,
+  attemptId: number,
+  aqId: number,
+  manualScore: number,
+  comment: string | null,
+): Promise<{ ok: true; status: string; score: number; maxScore: number; pending: number } | { ok: false; error: string }> {
+  try {
+    await loadExamForUser(user, examId);
+    if (!Number.isFinite(manualScore) || manualScore < 0) throw new Error('نمره نامعتبر است.');
+
+    const result = await db.transaction(async (tx) => {
+      const [attempt] = await tx.select().from(online_exam_attempts)
+        .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.examId, examId)))
+        .for('update').limit(1);
+      if (!attempt) throw new Error('تلاش پیدا نشد.');
+      if (attempt.status === 'IN_PROGRESS') throw new Error('تلاش هنوز ارسال نشده است.');
+
+      const [aq] = await tx.select().from(online_exam_attempt_questions)
+        .where(and(
+          eq(online_exam_attempt_questions.id, aqId),
+          eq(online_exam_attempt_questions.attemptId, attemptId),
+        )).limit(1);
+      if (!aq) throw new Error('سؤال تلاش پیدا نشد.');
+      const maxScore = Number(aq.score ?? 0);
+      if (manualScore > maxScore) throw new Error(`نمره نمی‌تواند از بارم سؤال (${maxScore}) بیشتر باشد.`);
+
+      await tx.update(online_exam_attempt_questions).set({
+        manualScore: String(manualScore),
+        finalScore: String(manualScore),
+        gradingStatus: 'MANUAL_GRADED',
+        graderUserId: userId,
+        graderComment: comment?.trim() || null,
+      }).where(eq(online_exam_attempt_questions.id, aqId));
+
+      const all = await tx.select().from(online_exam_attempt_questions)
+        .where(eq(online_exam_attempt_questions.attemptId, attemptId));
+      const pending = all.filter(q => q.finalScore == null).length;
+      const score = all.reduce((s, q) => s + Number(q.finalScore ?? 0), 0);
+      const max = all.reduce((s, q) => s + Number(q.score ?? 0), 0);
+      const percentage = max > 0 ? Math.round(((score / max) * 100 + Number.EPSILON) * 100) / 100 : 0;
+
+      const [exam] = await tx.select({ passScore: online_exam_defs.passScore })
+        .from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
+      const passed = exam?.passScore == null
+        ? null
+        : ((percentage / 100) * 20 >= Number(exam.passScore) ? 1 : 0);
+
+      const status = pending > 0 ? 'GRADING' : 'GRADED';
+      await tx.update(online_exam_attempts).set({
+        status,
+        score: String(Math.round((score + Number.EPSILON) * 100) / 100),
+        maxScore: String(max),
+        percentage: String(percentage),
+        passed,
+      }).where(eq(online_exam_attempts.id, attemptId));
+
+      await auditChain(tx, userId, 'ONLINE_EXAM_MANUAL_GRADE', 'online_exam_attempt_questions', aqId, {
+        attemptId, score: manualScore, pending,
+      });
+
+      return { status, score, maxScore: max, pending };
+    });
+
+    return { ok: true, ...result };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ─────────────────────────── انتشار نتیجه ───────────────────────────
+
+export async function publishResults(
+  user: SessionUser,
+  examId: number,
+): Promise<{ ok: true; published: number } | { ok: false; error: string }> {
+  try {
+    const exam = await loadExamForUser(user, examId);
+    if (exam.status !== 'PUBLISHED' && exam.status !== 'CLOSED') {
+      return { ok: false, error: 'آزمون باید منتشر یا بسته باشد.' };
+    }
+    const count = await db.transaction(async (tx) => {
+      const rows = await tx.update(online_exam_attempts)
+        .set({ status: 'PUBLISHED' })
+        .where(and(
+          eq(online_exam_attempts.examId, examId),
+          eq(online_exam_attempts.status, 'GRADED'),
+        ))
+        .returning({ id: online_exam_attempts.id });
+      await auditChain(tx, userId, 'ONLINE_EXAM_RESULTS_PUBLISH', 'online_exam_defs', examId, {
+        published: rows.length,
+      });
+      return rows.length;
+    });
+    return { ok: true, published: count };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ─────────────────────────── تحلیل و خروجی ───────────────────────────
+
+export async function getExamAnalysis(
+  user: SessionUser,
+  examId: number,
+): Promise<
+  | {
+      ok: true;
+      summary: ReturnType<typeof examSummaryOf>;
+      distribution: { bucket: string; count: number }[];
+      items: { questionId: number; stem: string; type: string; maxScore: number }[];
+      stats: ReturnType<typeof analyzeItems>;
+    }
+  | { ok: false; error: string }
+> {
+  try {
+    await loadExamForUser(user, examId);
+    const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
+    if (!exam) return { ok: false, error: 'آزمون پیدا نشد.' };
+
+    const attempts = await db.select({
+      id: online_exam_attempts.id,
+      status: online_exam_attempts.status,
+      score: online_exam_attempts.score,
+      maxScore: online_exam_attempts.maxScore,
+      percentage: online_exam_attempts.percentage,
+      passed: online_exam_attempts.passed,
+    }).from(online_exam_attempts).where(eq(online_exam_attempts.examId, examId));
+
+    const gradedAttempts = attempts.filter(a => a.status === 'GRADED' || a.status === 'PUBLISHED');
+    const totals = new Map(gradedAttempts.map(a => [a.id, Number(a.score ?? 0)]));
+
+    const rows: AnalysisRow[] = [];
+    const stems = new Map<number, { stem: string; type: string; maxScore: number }>();
+
+    if (gradedAttempts.length) {
+      const aqs = await db.select().from(online_exam_attempt_questions)
+        .where(inArray(online_exam_attempt_questions.attemptId, gradedAttempts.map(a => a.id)));
+
+      for (const aq of aqs) {
+        const snapshot = aq.snapshotJson as QuestionSnapshot;
+        const render = (aq.renderOptionsJson as { targetKey?: Record<string, string> } | null) ?? {};
+        const raw = (aq.answerJson as StudentAnswer | null) ?? null;
+        const resolved = resolveMatchAnswer(raw, render);
+        const maxScore = Number(aq.score ?? 0);
+        const g = gradeQuestion({ snapshot, answer: resolved, maxScore });
+        if (!stems.has(aq.id)) {
+          stems.set(aq.id, { stem: snapshot.stem, type: snapshot.type, maxScore });
+        }
+        rows.push({
+          questionId: aq.id,
+          score: g.score,
+          maxScore,
+          correct: g.correct,
+          attemptTotal: totals.get(aq.attemptId) ?? 0,
+          selected: resolved?.kind === 'CHOICE' ? resolved.selected[0] : undefined,
+        });
+      }
+    }
+
+    const stats = analyzeItems(rows);
+    const items = [...stems.entries()].map(([questionId, v]) => ({ questionId, ...v }));
+
+    return {
+      ok: true,
+      summary: examSummaryOf(attempts, exam.passScore != null),
+      distribution: scoreDistribution(
+        gradedAttempts.map(a => ({ score: Number(a.score ?? 0), maxScore: Number(a.maxScore ?? 0) })),
+      ),
+      items,
+      stats,
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function exportResultsCsv(
+  user: SessionUser,
+  examId: number,
+): Promise<{ ok: true; csv: string } | { ok: false; error: string }> {
+  try {
+    await loadExamForUser(user, examId);
+    const res = await db.execute(sql`
+      select s."studentCode", trim(concat(u."firstName", ' ', u."lastName")) as "studentName",
+             a."attemptNo", a.status, a.score, a."maxScore", a."percentage", a.passed, a."submittedAt"
+      from "online_exam_attempts" a
+      join "students" s on s.id = a."studentId"
+      join "users" u on u.id = s."userId"
+      where a."examId" = ${examId}
+      order by s."studentCode", a."attemptNo"
+    `);
+    const header = 'studentCode,studentName,attemptNo,status,score,maxScore,percentage,passed,submittedAt';
+    const lines = (res.rows as unknown as Record<string, unknown>[]).map(r =>
+      [
+        r.studentCode, r.studentName, r.attemptNo, r.status,
+        r.score ?? '', r.maxScore ?? '', r.percentage ?? '',
+        r.passed == null ? '' : (Number(r.passed) === 1 ? 'yes' : 'no'),
+        r.submittedAt ? new Date(r.submittedAt as string).toISOString() : '',
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','),
+    );
+    return { ok: true, csv: '\uFEFF' + header + '\n' + lines.join('\n') };
+  } catch (e) {
+    return fail(e);
+  }
+}
