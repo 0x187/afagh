@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { course_offerings, courses, enrollments, online_exam_defs } from '@/db/schema';
 import { getSessionUser, getStudentByUser } from '@/lib/auth';
 import { resolveRunPolicy } from '@/lib/online-exam-integrity';
+import { universityMismatch } from '@/lib/online-exam-access';
 import CheckClient from './CheckClient';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,8 @@ export default async function CheckPage({ params }: { params: Promise<{ id: stri
     webcamRequired: online_exam_defs.webcamRequired,
     webcamIntervalSeconds: online_exam_defs.webcamIntervalSeconds,
     offeringId: online_exam_defs.offeringId,
+    examUniversityId: online_exam_defs.universityId,
+    offeringUniversityId: course_offerings.universityId,
     courseTitle: courses.title,
   })
     .from(online_exam_defs)
@@ -43,6 +46,9 @@ export default async function CheckPage({ params }: { params: Promise<{ id: stri
     .limit(1);
 
   if (!row) notFound();
+
+  // 🔒 مرز دانشگاه: حتی با ثبت‌نامِ متقاطع، صفحهٔ پیش‌پرواز آزمونِ دانشگاه دیگر باز نمی‌شود.
+  if (universityMismatch(me.universityId, row.examUniversityId ?? row.offeringUniversityId)) notFound();
 
   const [enr] = await db.select({ id: enrollments.id })
     .from(enrollments)

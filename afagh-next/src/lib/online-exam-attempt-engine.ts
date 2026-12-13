@@ -9,6 +9,7 @@ import {
   question_bank_items, question_bank_options,
 } from '@/db/schema';
 import { getStudentByUser } from '@/lib/auth';
+import { resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
 import { computeExamWindow, remainingMs, shuffleWithSeed } from '@/lib/online-exam-core';
 import { gradeAttempt } from '@/lib/online-exam-grading';
 import { asLevelResult, resolveLevel } from '@/lib/online-exam-levels';
@@ -47,6 +48,13 @@ export async function startAttempt(
     const now = new Date();
     if (exam.startAt && now.getTime() < exam.startAt.getTime()) return { ok: false, error: 'زمان شروع آزمون نرسیده است.' };
     if (exam.endAt && now.getTime() > exam.endAt.getTime()) return { ok: false, error: 'پنجرهٔ زمانی آزمون تمام شده است.' };
+
+    // 🔒 مرز دانشگاه: دانشجو نباید آزمونِ دانشگاه دیگر را شروع کند — حتی اگر
+    // (به‌دلیل دادهٔ ادغامی/قدیمی) ثبت‌نامِ متقاطع وجود داشته باشد.
+    const examUniversityId = await resolveExamUniversityId(exam);
+    if (universityMismatch(student.universityId, examUniversityId)) {
+      return { ok: false, error: 'این آزمون به دانشگاه دیگری تعلق دارد.' };
+    }
 
     const [enr] = await db.select({ id: enrollments.id })
       .from(enrollments)
@@ -148,8 +156,8 @@ export async function startAttempt(
         }).from(question_bank_items).where(
           and(
             sql`${question_bank_items.status} <> 'RETIRED'`,
-            exam.universityId != null
-              ? sql`(${question_bank_items.universityId} = ${exam.universityId} or ${question_bank_items.universityId} is null)`
+            examUniversityId != null
+              ? sql`(${question_bank_items.universityId} = ${examUniversityId} or ${question_bank_items.universityId} is null)`
               : undefined,
           ),
         );
@@ -311,6 +319,12 @@ export async function getAttemptState(
 
   const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
   if (!exam) throw new Error('آزمون پیدا نشد.');
+
+  // 🔒 دفاع در عمق: تلاشِ بازمانده از دادهٔ متقاطع هم نباید وضعیت/سؤال بدهد.
+  const examUniversityId = await resolveExamUniversityId(exam);
+  if (universityMismatch(student.universityId, examUniversityId)) {
+    throw new Error('این آزمون به دانشگاه دیگری تعلق دارد.');
+  }
 
   const aqs = await db.select().from(online_exam_attempt_questions)
     .where(eq(online_exam_attempt_questions.attemptId, attemptId))
@@ -715,6 +729,11 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     join "courses" c on c.id = o."courseId"
     join "enrollments" en on en."offeringId" = o.id and en."studentId" = ${student.id}
     where e.status in ('PUBLISHED','RUNNING','CLOSED')
+      and (
+        ${student.universityId}::int is null
+        or coalesce(e."universityId", o."universityId") is null
+        or coalesce(e."universityId", o."universityId") = ${student.universityId}
+      )
     order by e."startAt" desc nulls last, e.id desc
     limit 100
   `);

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { getCurrentUniversity } from '@/lib/university-scope';
+import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { ALLOWED, isPrivileged } from '@/lib/online-exam-access';
 import { groupConsecutiveByCourse, isMergedOfferingKey } from '@/lib/online-exam-copy-core';
 import { formatJalaliDateTime } from '@/lib/calendar';
@@ -66,7 +66,10 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
     join "course_offerings" o on o.id = e."offeringId"
     join "courses" c on c.id = o."courseId"
     join "academic_terms" t on t.id = e."termId"
-    where ${uni ? sql`(e."universityId" = ${uni.id} or e."universityId" is null)` : sql`true`}
+    where ${isRealUniversityId(uni?.id)
+      ? sql`(coalesce(e."universityId", o."universityId") = ${uni.id}
+             or coalesce(e."universityId", o."universityId") is null)`
+      : sql`1 = 0`}
       ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
         select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
       ))` : sql``}

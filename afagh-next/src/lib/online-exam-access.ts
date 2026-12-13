@@ -28,14 +28,59 @@ export async function offeringOfProfessor(staffId: number, offeringId: number): 
 }
 
 /**
+ * دانشگاهِ مؤثرِ یک آزمون — منبع حقیقت «ارائه» است، نه ستونِ قابلِ کهنه‌شدنِ آزمون.
+ *
+ * چرا: `online_exam_defs.universityId` هنگام ساخت از ارائه کپی می‌شود؛ اما
+ * آزمون‌های قدیمی (پیش از چنددانشگاهی‌شدن) NULL دارند. اگر فقط به ستون آزمون
+ * تکیه کنیم، آن آزمون‌ها از قید دانشگاه خارج می‌شوند (fail-open). این‌جا اگر
+ * ستون آزمون خالی بود، دانشگاهِ ارائه جایگزین می‌شود.
+ *
+ * تقدم عمدی: مقدار غیرتهیِ خودِ آزمون اول می‌آید تا اگر عمداً برای آزمون
+ * دانشگاهی متفاوت ثبت شده باشد، همان معیار بماند؛ در نبود آن، ارائه.
+ */
+export async function resolveExamUniversityId(exam: {
+  universityId: number | null;
+  offeringId: number;
+}): Promise<number | null> {
+  if (exam.universityId != null) return exam.universityId;
+  const [offering] = await db
+    .select({ universityId: course_offerings.universityId })
+    .from(course_offerings)
+    .where(eq(course_offerings.id, exam.offeringId))
+    .limit(1);
+  return offering?.universityId ?? null;
+}
+
+/**
+ * تعارضِ قطعیِ دانشگاه دانشجو با دانشگاه آزمون.
+ *
+ * سیاستِ سازگاری: اگر هر یک از دو طرف NULL باشد (دادهٔ قدیمی/مبهم) تعارض
+ * اعلام نمی‌شود؛ فقط وقتی **هر دو** مقدار دارند و متفاوت‌اند رد می‌شود.
+ * این همان قاعده‌ای است که کپی/فهرست هم استفاده می‌کند تا یک دانشگاه نتواند
+ * آزمونِ دانشگاه دیگر را ببیند یا شروع کند.
+ */
+export function universityMismatch(
+  studentUniversityId: number | null | undefined,
+  examUniversityId: number | null | undefined,
+): boolean {
+  if (studentUniversityId == null || examUniversityId == null) return false;
+  return Number(studentUniversityId) !== Number(examUniversityId);
+}
+
+/**
  * دسترسی به آزمون: مدیر/آموزش همه؛ استاد فقط آزمون درس خودش.
  * خطا پرتاب می‌کند تا هم اکشن‌ها و هم صفحه‌ها یک مسیر داشته باشند.
+ *
+ * 🔒 قید دانشگاه: مدیر/کارشناس فقط آزمونِ دانشگاه‌های مجازِ خودش را می‌بیند.
+ * دانشگاهِ مؤثر از خودِ آزمون یا (در نبود آن) از ارائه گرفته می‌شود تا
+ * آزمون‌های قدیمیِ بدون `universityId` هم از قید خارج نشوند.
  */
 export async function loadExamForUser(user: SessionUser, examId: number) {
   const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
   if (!exam) throw new Error('آزمون پیدا نشد.');
-  if (exam.universityId != null) {
-    const allowed = await canActOnUniversity(exam.universityId).catch(() => false);
+  const scopeUniversityId = await resolveExamUniversityId(exam);
+  if (scopeUniversityId != null) {
+    const allowed = await canActOnUniversity(scopeUniversityId).catch(() => false);
     if (!allowed) throw new Error('این آزمون به دانشگاه دیگری تعلق دارد.');
   }
   if (!isPrivileged(user)) {

@@ -7,7 +7,7 @@ import {
   online_exam_webcam_shots,
 } from '@/db/schema';
 import { getStudentByUser, type SessionUser } from '@/lib/auth';
-import { loadExamForUser } from '@/lib/online-exam-access';
+import { loadExamForUser, resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
 import { auditChain } from '@/lib/audit-chain';
 import { ensureBucket, presignGet, putArchiveObject, removeArchiveObject } from '@/lib/objectStore';
 import { forceSubmitAsProctor } from '@/lib/online-exam-attempt-engine';
@@ -213,6 +213,12 @@ export async function issueSebConfig(
 
     const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
     if (!exam) return { ok: false, error: 'آزمون پیدا نشد.' };
+
+    // 🔒 مرز دانشگاه: فایل SEB هم نباید برای آزمونِ دانشگاه دیگر صادر شود.
+    const examUniversityId = await resolveExamUniversityId(exam);
+    if (universityMismatch(student.universityId, examUniversityId)) {
+      return { ok: false, error: 'این آزمون به دانشگاه دیگری تعلق دارد.' };
+    }
     // اگر آزمون وسط اجرا از STRICT خارج شده باشد، تلاشِ در جریان همچنان با
     // قرارداد خودش (snapshot) ادامه می‌دهد و باید بتواند کانفیگ بگیرد.
     const strict = exam.lockdownLevel === 'STRICT' || attemptLockdown === 'STRICT';

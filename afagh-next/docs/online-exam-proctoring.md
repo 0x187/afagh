@@ -216,3 +216,53 @@ DevTools یا افزونه دور زده می‌شود؛ ملاک نهایی، �
    خروجی‌های رد/پذیرش، plist). چیزی که تست خودکار **نمی‌تواند** بسنجد رفتار واقعی کلاینت SEB
    است (فرستادن هدر، اعمال `URLFilterRules`)؛ آن با آزمون دودی §۸ تأیید می‌شود.
 5. **پخش زندهٔ ویدیو** در دامنه نیست؛ فقط snapshot دوره‌ای.
+
+---
+
+## ۱۰) مرز دانشگاه (universityId)
+
+مرز دانشگاه در آزمون آنلاین **لایهٔ برنامه** است، نه RLS؛ هر مسیر تازه باید از گاردهای زیر عبور کند.
+
+| منبع | نقش |
+|---|---|
+| `students.universityId` | دانشگاه دانشجو؛ NULL = نامشخص (دادهٔ قدیمی) |
+| `course_offerings.universityId` | منبع حقیقت |
+| `online_exam_defs.universityId` | پذیرندهٔ NULL؛ هنگام ساخت از ارائه کپی می‌شود (سازگاری عقب‌رو) |
+
+**دانشگاه مؤثر:** `resolveExamUniversityId(exam)` = `exam.universityId` اگر غیر-NULL، وگرنه
+`offering.universityId`. این fallback مانع fail-open شدن آزمون‌های قدیمیِ بدون دانشگاه است.
+
+### نقاط اجرا
+
+| نقطه | رفتار |
+|---|---|
+| `listStudentExams` | `coalesce(e."universityId", o."universityId")` در SQL؛ NULL در هر طرف ⇒ دیده می‌شود |
+| `startAttempt` | پیش از ساخت تلاش: `universityMismatch(student.universityId, examUniversityId)` ⇒ رد |
+| `getAttemptState` | دفاع در عمق؛ برای تلاشِ متقاطع وضعیت/سؤال نمی‌دهد |
+| صدور SEB (`issueSebConfig`) | همان مقایسه؛ فایل برای دانشگاه دیگر صادر نمی‌شود |
+| `loadExamForUser` | `resolveExamUniversityId` + `canActOnUniversity`؛ monitor، تصحیح، انتشار، تحلیل، CSV، مراقب |
+| ساخت/کپی/فهرست ارائه | `createExamAction` از ارائه کپی می‌کند؛ `copyTargetError` مقصد را هم‌دانشگاه می‌خواهد؛ `listOfferingsForExam` به دانشگاه جاری (+ارائه‌های بدون دانشگاه) محدود است |
+
+### سیاست NULL
+
+- فقط وقتی **هر دو** طرف غیر-NULL و متفاوت باشند رد می‌شود (`universityMismatch`)؛ NULL = مبهم، نه تعارض.
+- `ADMIN` پلتفرمی با `users.universityId = NULL` نامحدود است (`authorizedUniversityIds` مقدار
+  `null` ⇒ `canActOnUniversity` مجاز). استثنای عمدی، نه دور زدن مرز.
+
+> **شکاف defence-in-depth:** RLS جداول `online_exam_*` نقش/مالکیت‌محور است و شرط دانشگاهی
+> ندارد؛ مرز دانشگاه فقط با کد برنامه اعمال می‌شود. اگر RLS سخت‌گیرانه‌تر شد، این بخش و
+> گاردها را هم‌زمان به‌روز کنید.
+
+### چک‌لیست بررسی (روی سرور)
+
+```bash
+npm run typecheck
+npx tsx tests/online-exam-attempt.test.ts
+npx tsx tests/online-exam-seb.test.ts
+node scripts/hardening.mjs          # RLS جداول آزمون
+psql "$DATABASE_URL" -c 'SELECT count(*) FROM online_exam_defs WHERE "universityId" IS NULL;'
+```
+
+دستی: دانشجوی A نباید آزمون ارائهٔ B را ببیند/شروع کند/وضعیت یا `.seb` بگیرد؛ با
+`exam.universityId = NULL` و ارائهٔ B هم باید رد شود. `student.universityId = NULL` یا آزمون
+بدون دانشگاهِ قابل‌تشخیص نباید جلوگیری کند (سیاست سازگاری).

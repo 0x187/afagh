@@ -9,7 +9,8 @@ import {
   online_exam_questions, online_exam_sections, question_bank_items, question_bank_options,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { ALLOWED, PRIVILEGED, isPrivileged, loadExamForUser, offeringOfProfessor } from '@/lib/online-exam-access';
+import { ALLOWED, PRIVILEGED, isPrivileged, loadExamForUser, offeringOfProfessor, resolveExamUniversityId } from '@/lib/online-exam-access';
+import { canActOnUniversity, getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { auditChain } from '@/lib/audit-chain';
 import { copyTargetError, remapPoolGroupId, remapSectionId } from '@/lib/online-exam-copy-core';
 import {
@@ -54,6 +55,13 @@ export async function createExamAction(input: { offeringId: number; title: strin
       .where(eq(course_offerings.id, input.offeringId))
       .limit(1);
     if (!offering || offering.isActive !== 1) return { ok: false, error: 'ارائهٔ درس پیدا نشد یا غیرفعال است.' };
+
+    // 🔒 مرز دانشگاه: ساخت آزمون هم باید در دانشگاهِ مجازِ کاربر باشد؛
+    // وگرنه مدیرِ دانشگاه A با دانستن offeringId می‌توانست آزمون دانشگاه B بسازد.
+    // NULL (دادهٔ قدیمی) استثناست تا نصب‌های تک‌دانشگاهی نشکنند.
+    if (offering.universityId != null && !(await canActOnUniversity(offering.universityId).catch(() => false))) {
+      return { ok: false, error: 'این ارائه به دانشگاه دیگری تعلق دارد.' };
+    }
 
     if (!isPrivileged(user)) {
       const staff = await getStaffByUser(user.id);
@@ -214,6 +222,7 @@ export async function addExamQuestionsAction(examId: number, questionIds: number
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
     assertEditable(exam.status);
+    const examUniversityId = await resolveExamUniversityId(exam);
     const ids = [...new Set(questionIds.map(Number).filter(n => Number.isFinite(n) && n > 0))];
     if (ids.length === 0) return { ok: false, error: 'سؤالی انتخاب نشده است.' };
 
@@ -222,8 +231,8 @@ export async function addExamQuestionsAction(examId: number, questionIds: number
       .where(and(
         inArray(question_bank_items.id, ids),
         ne(question_bank_items.status, 'RETIRED'),
-        exam.universityId != null
-          ? or(eq(question_bank_items.universityId, exam.universityId), isNull(question_bank_items.universityId))
+        examUniversityId != null
+          ? or(eq(question_bank_items.universityId, examUniversityId), isNull(question_bank_items.universityId))
           : undefined,
       ));
     if (items.length === 0) return { ok: false, error: 'سؤال معتبری پیدا نشد.' };
@@ -374,6 +383,7 @@ export async function publishExamAction(examId: number): Promise<Result<{ questi
     const exam = await loadExamForUser(user, examId);
     if (exam.status === 'PUBLISHED' || exam.status === 'RUNNING') return { ok: false, error: 'این آزمون قبلاً منتشر شده است.' };
     assertEditable(exam.status);
+    const examUniversityId = await resolveExamUniversityId(exam);
 
     const result = await db.transaction(async (tx) => {
       const pools = await tx.select().from(online_exam_pool_rules).where(eq(online_exam_pool_rules.examId, examId));
@@ -391,8 +401,8 @@ export async function publishExamAction(examId: number): Promise<Result<{ questi
         courseId: question_bank_items.courseId,
       }).from(question_bank_items).where(and(
         ne(question_bank_items.status, 'RETIRED'),
-        exam.universityId != null
-          ? or(eq(question_bank_items.universityId, exam.universityId), isNull(question_bank_items.universityId))
+        examUniversityId != null
+          ? or(eq(question_bank_items.universityId, examUniversityId), isNull(question_bank_items.universityId))
           : undefined,
       ));
 
@@ -571,6 +581,7 @@ export async function listOfferingsForExam(): Promise<{
     if (!isPrivileged(user) && !staff) {
       return { ok: false, error: 'پروندهٔ استاد پیدا نشد؛ لطفاً با کارشناس آموزش تماس بگیرید.' };
     }
+    const uni = await getCurrentUniversity().catch(() => null);
     const rows = await db.execute(sql`
       select o.id, c.title, c.code, o."groupNumber", t.title as term,
              o."sharedScheduleGroupKey" as "mergeKey"
@@ -578,6 +589,9 @@ export async function listOfferingsForExam(): Promise<{
       join "courses" c on c.id = o."courseId"
       join "academic_terms" t on t.id = o."termId"
       where o."isActive" = 1 and t."isCurrent" = 1
+        ${isRealUniversityId(uni?.id)
+          ? sql`and (o."universityId" = ${uni.id} or o."universityId" is null)`
+          : sql`and 1 = 0`}
         ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
           select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
         ))` : sql``}
@@ -617,6 +631,7 @@ export async function listCopyTargetOfferings(examId: number): Promise<{
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
+    const sourceUniversityId = await resolveExamUniversityId(exam);
     const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
     // استادِ بدون پرونده: به‌جای «نشان دادن همه»، فهرست خالی برگردانید
     if (!isPrivileged(user) && !staff) return { ok: true, offerings: [] };
@@ -626,7 +641,9 @@ export async function listCopyTargetOfferings(examId: number): Promise<{
       from "course_offerings" o
       join "courses" c on c.id = o."courseId"
       where o."isActive" = 1 and o."termId" = ${exam.termId} and o.id <> ${exam.offeringId}
-        ${exam.universityId != null ? sql`and o."universityId" = ${exam.universityId}` : sql``}
+        ${sourceUniversityId != null
+          ? sql`and o."universityId" = ${sourceUniversityId}`
+          : sql`and o."universityId" is null`}
         ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
           select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
         ))` : sql``}
@@ -651,6 +668,10 @@ export async function copyExamAction(input: { sourceExamId: number; targetOfferi
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, input.sourceExamId);
+    // دانشگاهِ مؤثر مبدأ (با fallback به ارائه) — هم برای اعتبارسنجی مقصد و
+    // هم برای ستونِ universityId آزمون تازه؛ وگرنه کپیِ آزمونِ قدیمی بدون
+    // دانشگاه، به آزمونِ بدون دانشگاه در دانشگاهِ دیگر تبدیل می‌شد.
+    const sourceUniversityId = await resolveExamUniversityId(exam);
 
     const [target] = await db
       .select({
@@ -672,7 +693,7 @@ export async function copyExamAction(input: { sourceExamId: number; targetOfferi
     }
 
     const err = copyTargetError(
-      { examId: exam.id, offeringId: exam.offeringId, termId: exam.termId, universityId: exam.universityId ?? null },
+      { examId: exam.id, offeringId: exam.offeringId, termId: exam.termId, universityId: sourceUniversityId },
       { offeringId: target.id, termId: target.termId, universityId: target.universityId ?? null, isActive: target.isActive },
     );
     if (err) return { ok: false, error: err };
@@ -682,7 +703,7 @@ export async function copyExamAction(input: { sourceExamId: number; targetOfferi
 
     const newId = await db.transaction(async (tx) => {
       const [row] = await tx.insert(online_exam_defs).values({
-        universityId: exam.universityId,
+        universityId: sourceUniversityId,
         termId: target.termId,
         offeringId: target.id,
         title,
