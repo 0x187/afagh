@@ -137,6 +137,17 @@ export default function StaffProfilePanel({
  ) : undefined}
  />
 
+ {/* ⚡ دسترسی سریع کارشناس به پرونده‌های مرتبط با همین استاد */}
+ <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 print:hidden">
+ <p className="mb-2 text-2xs font-black text-indigo-900">⚡ دسترسی سریع</p>
+ <div className="flex flex-wrap gap-2">
+ <Link prefetch={false} href={`/admin/weekly-board?q=${encodeURIComponent(`${staff.firstName} ${staff.lastName}`.trim())}`} className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">📅 برنامهٔ هفتگی ترم جاری</Link>
+ <Link prefetch={false} href="/admin/payroll?tab=live" className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100" title="فیش و حکم حق‌التدریس، قرارداد و مرحلهٔ پرداخت">💰 حق‌التدریس و قرارداد</Link>
+ <Link prefetch={false} href="/admin/evaluations" className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">📊 گزارش ارزشیابی</Link>
+ <Link prefetch={false} href={`/admin/reports?kind=staff-timetable`} className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">🖨️ گزارش برنامهٔ استاد</Link>
+ </div>
+ <p className="mt-1.5 text-3xs text-indigo-700/80">این لینک‌ها همان ماژول‌های موجودند؛ برای دیدن پروندهٔ همین استاد، در هر صفحه نامش را جست‌وجو کنید.</p>
+ </div>
  <div key={`prof-${staff.id}`} className="space-y-3 rounded-b-md border border-slate-400 bg-white p-3 sm:p-5">
  {/* ── ۱) آموزشی و سازمانی ── */}
  <section className="space-y-2">
