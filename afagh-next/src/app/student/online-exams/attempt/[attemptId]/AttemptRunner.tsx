@@ -25,6 +25,30 @@ const fmt = (ms: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
 
+
+/** فشرده‌سازی تصویر در مرورگر: حداکثر ۱۶۰۰ پیکسل، JPEG با کیفیت ۰٫۷۲. */
+async function compressImage(file: File): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', 0.72));
+    if (!blob || blob.size >= file.size) return file;
+    const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+    return new File([blob], name, { type: 'image/jpeg' });
+  } catch { return file; }
+}
+const isImageName = (n: string) => /\.(jpe?g|png|webp)$/i.test(n);
+
 export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const lsKey = `oea:${attemptId}`;
 
@@ -39,6 +63,8 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const [done, setDone] = useState<DoneResult | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [dirtyCount, setDirtyCount] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
 
   const answersRef = useRef<Record<number, StudentAnswer>>({});
   const dirtyRef = useRef<Set<number>>(new Set());
@@ -267,6 +293,41 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const setChoice = (labels: string[]) => setAnswer(q.id, { kind: 'CHOICE', selected: labels });
   const answered = (qid: number) => !isAnswerEmpty(answers[qid]);
 
+  const onUpload = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!data || data.attempt.status !== 'IN_PROGRESS') { setToast('این تلاش بسته است.'); return; }
+    setUploading(true);
+    try {
+      const cf = await compressImage(file);
+      if (cf.size > 4 * 1024 * 1024) { setToast('حجم فایل بیش از ۴ مگابایت است.'); return; }
+      const fd = new FormData();
+      fd.append('file', cf);
+      fd.append('attemptQuestionId', String(q.id));
+      const res = await fetch(`/api/exam/attempt/${attemptId}/upload`, { method: 'POST', body: fd });
+      const d = await res.json();
+      if (!d.ok) { setToast(d.error ?? 'آپلود ناموفق بود.'); return; }
+      const prev = ans?.kind === 'FILE' ? ans : { files: [] as { id: string; name: string }[], text: ans?.kind === 'TEXT' ? ans.text : '' };
+      const files = [...(prev.files ?? []), { id: d.fileId as string, name: cf.name }].slice(0, 5);
+      const text = (prev.text ?? '') as string;
+      setAnswer(q.id, files.length ? { kind: 'FILE', files, text } : { kind: 'TEXT', text });
+      setPreviewUrls(p => ({ ...p, [d.fileId as string]: d.url as string }));
+      setToast('فایل بارگذاری شد.');
+    } catch {
+      setToast('خطا در آپلود.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeFile = (i: number) => {
+    const cur = ans?.kind === 'FILE' ? ans : { files: [] as { id: string; name: string }[], text: ans?.kind === 'TEXT' ? ans.text : '' };
+    const files = (cur.files ?? []).filter((_, fi) => fi !== i);
+    const text = cur.text ?? '';
+    setAnswer(q.id, files.length ? { kind: 'FILE', files, text } : { kind: 'TEXT', text });
+  };
+
   return (
     <div className="mx-auto max-w-3xl space-y-3 p-3 pb-24" dir="rtl">
       {/* هدر */}
@@ -290,7 +351,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="mt-2 flex flex-wrap gap-1">
           {data.questions.map((qq, i) => (
             <button key={qq.id} onClick={() => go(i)}
-              className={`h-8 w-8 rounded-lg text-2xs font-bold ${
+              className={`h-9 w-9 rounded-lg text-2xs font-bold ${
                 i === idx ? 'bg-sky-700 text-white'
                   : answered(qq.id) ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-slate-100 text-slate-600'
@@ -357,13 +418,45 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             inputMode="decimal" placeholder="مثلاً 3.14" />
         )}
 
-        {q.type === 'ESSAY' && (
-          <textarea
-            className="mt-3 min-h-40 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
-            value={ans?.kind === 'TEXT' ? ans.text : ''}
-            onChange={e => setAnswer(q.id, { kind: 'TEXT', text: e.target.value })}
-            placeholder="پاسخ تشریحی…" />
-        )}
+        {q.type === 'ESSAY' && (() => {
+          const files = ans?.kind === 'FILE' ? ans.files ?? [] : [];
+          const text = ans?.kind === 'FILE' ? ans.text ?? '' : ans?.kind === 'TEXT' ? ans.text : '';
+          return (
+            <div className="mt-3 space-y-2">
+              <textarea
+                className="min-h-40 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                value={text}
+                onChange={e => {
+                  if (files.length) setAnswer(q.id, { kind: 'FILE', files, text: e.target.value });
+                  else setAnswer(q.id, { kind: 'TEXT', text: e.target.value });
+                }}
+                placeholder="پاسخ تشریحی…" />
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-2xs font-bold text-slate-700">
+                  {uploading ? 'در حال آپلود…' : '📎 افزودن عکس / فایل'}
+                  <input type="file" className="hidden" accept="image/*,application/pdf,.doc,.docx"
+                    onChange={e => void onUpload(e.target)} disabled={uploading} />
+                </label>
+                <span className="text-2xs text-slate-500">
+                  JPG/PNG/WebP · PDF · Word — حداکثر ۴MB؛ عکس‌ها خودکار فشرده می‌شوند (حداکثر ۵ فایل)
+                </span>
+              </div>
+              {files.length > 0 && (
+                <ul className="space-y-1">
+                  {files.map((f, fi) => (
+                    <li key={f.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-2xs">
+                      {previewUrls[f.id] && isImageName(f.name)
+                        ? <img src={previewUrls[f.id]} alt={f.name} className="h-12 w-12 rounded object-cover" />
+                        : <span>📄</span>}
+                      <span className="flex-1 truncate">{f.name}</span>
+                      <button onClick={() => removeFile(fi)} className="font-bold text-rose-600">حذف</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })()}
 
         {q.type === 'DESCRIPTION' && <p className="mt-3 text-2xs text-slate-400">این بخش توضیح است.</p>}
 

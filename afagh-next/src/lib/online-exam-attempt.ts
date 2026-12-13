@@ -89,7 +89,12 @@ export function isAnswerEmpty(answer: StudentAnswer | null | undefined): boolean
     case 'NUMERIC': return answer.value.trim() === '';
     case 'MATCH': return Object.values(answer.pairs).every(v => !v);
     case 'ORDER': return answer.order.length === 0;
-    case 'FILE': return !answer.fileId;
+    case 'FILE': {
+      const f = answer as { fileId?: string; files?: { id: string; name: string }[]; text?: string };
+      const hasFiles = (f.files?.length ?? 0) > 0 || Boolean(f.fileId);
+      const hasText = Boolean(f.text && f.text.trim());
+      return !hasFiles && !hasText;
+    }
     default: return true;
   }
 }
@@ -114,8 +119,19 @@ export function isValidAnswerShape(answer: unknown): answer is StudentAnswer {
     }
     case 'ORDER':
       return Array.isArray(a.order) && a.order.length <= 100 && a.order.every(x => typeof x === 'string' && x.length <= 20);
-    case 'FILE':
-      return typeof a.fileId === 'string' && a.fileId.length <= 100;
+    case 'FILE': {
+      if (typeof a.text === 'string' && a.text.length > MAX_TEXT) return false;
+      if (typeof a.fileId === 'string') return a.fileId.length <= 200;
+      if (Array.isArray(a.files)) {
+        return a.files.length <= 5 && a.files.every(f => {
+          if (!f || typeof f !== 'object') return false;
+          const o = f as Record<string, unknown>;
+          return typeof o.id === 'string' && o.id.length <= 200
+            && typeof o.name === 'string' && o.name.length <= 200;
+        });
+      }
+      return typeof a.text === 'string';
+    }
     case 'NONE':
       return true;
     default:

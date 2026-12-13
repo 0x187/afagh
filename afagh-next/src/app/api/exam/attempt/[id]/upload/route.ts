@@ -1,0 +1,106 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import { db } from '@/db';
+import {
+  online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
+} from '@/db/schema';
+import { getSessionUser, getStudentByUser } from '@/lib/auth';
+import { assertCsrf } from '@/lib/security';
+import { ensureBucket, presignGet, putArchiveObject } from '@/lib/objectStore';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/** سقف آپلود پاسخ — پس از فشرده‌سازی سمت مرورگر هم باید رعایت شود. */
+const MAX_BYTES = 4 * 1024 * 1024;
+
+const MIME_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+};
+
+export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const user = await getSessionUser();
+  if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
+  const csrf = assertCsrf(req);
+  if (csrf) return csrf;
+
+  try {
+    const student = await getStudentByUser(user.id);
+    if (!student) return NextResponse.json({ ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' }, { status: 401 });
+
+    const { id } = await ctx.params;
+    const attemptId = Number(id);
+    if (!Number.isFinite(attemptId) || attemptId <= 0) {
+      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+    }
+
+    const [attempt] = await db.select().from(online_exam_attempts)
+      .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
+      .limit(1);
+    if (!attempt) return NextResponse.json({ ok: false, error: 'تلاش پیدا نشد.' }, { status: 404 });
+    if (attempt.status !== 'IN_PROGRESS') {
+      return NextResponse.json({ ok: false, error: 'این تلاش بسته شده است.' }, { status: 400 });
+    }
+    const [exam] = await db.select({ graceSeconds: online_exam_defs.graceSeconds })
+      .from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
+    const graceEnds = attempt.expiresAt.getTime() + (exam?.graceSeconds ?? 0) * 1000;
+    if (Date.now() > graceEnds) {
+      return NextResponse.json({ ok: false, error: 'زمان پاسخ‌دهی تمام شده است.' }, { status: 400 });
+    }
+
+    const form = await req.formData();
+    const file = form.get('file');
+    const aqId = Number(form.get('attemptQuestionId'));
+    if (!(file instanceof File)) {
+      return NextResponse.json({ ok: false, error: 'فایلی ارسال نشده است.' }, { status: 400 });
+    }
+    if (!Number.isFinite(aqId) || aqId <= 0) {
+      return NextResponse.json({ ok: false, error: 'شناسهٔ سؤال نامعتبر است.' }, { status: 400 });
+    }
+
+    const [aq] = await db.select().from(online_exam_attempt_questions)
+      .where(and(
+        eq(online_exam_attempt_questions.id, aqId),
+        eq(online_exam_attempt_questions.attemptId, attemptId),
+      )).limit(1);
+    if (!aq) return NextResponse.json({ ok: false, error: 'سؤال تلاش پیدا نشد.' }, { status: 404 });
+
+    const snapshot = aq.snapshotJson as { type?: string };
+    if (snapshot?.type !== 'ESSAY') {
+      return NextResponse.json({ ok: false, error: 'آپلود فایل فقط برای سؤال تشریحی مجاز است.' }, { status: 400 });
+    }
+
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json({ ok: false, error: 'حجم فایل بیش از ۴ مگابایت است.' }, { status: 400 });
+    }
+    const mime = file.type || 'application/octet-stream';
+    const ext = MIME_EXT[mime];
+    if (!ext) {
+      return NextResponse.json({
+        ok: false,
+        error: 'فرمت مجاز نیست؛ فقط JPG/PNG/WebP، PDF و Word (doc/docx).',
+      }, { status: 400 });
+    }
+
+    const buf = Buffer.from(await file.arrayBuffer());
+    if (buf.length === 0) {
+      return NextResponse.json({ ok: false, error: 'فایل خالی است.' }, { status: 400 });
+    }
+
+    await ensureBucket();
+    const key = `exam-answers/${attemptId}/${aq.id}/${randomUUID()}.${ext}`;
+    await putArchiveObject(key, buf, mime);
+    const url = await presignGet(key, 600);
+
+    return NextResponse.json({ ok: true, fileId: key, url, size: buf.length, mime });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'آپلود ناموفق بود.';
+    return NextResponse.json({ ok: false, error: msg }, { status: 400 });
+  }
+}

@@ -104,5 +104,15 @@ eq('متن بزرگ رد', isValidAnswerShape({ kind: 'TEXT', text: 'x'.repeat(2
 eq('نوع ناشناخته رد', isValidAnswerShape({ kind: 'HACK' }), false);
 eq('بدون شکل رد', isValidAnswerShape('TEXT'), false);
 
+eq('FILE با فایل‌ها', isValidAnswerShape({ kind: 'FILE', files: [{ id: 'exam-answers/1/2/x.jpg', name: 'x.jpg' }] }), true);
+eq('FILE با متن', isValidAnswerShape({ kind: 'FILE', text: 'پاسخ متنی' }), true);
+eq('FILE با بیش از ۵ فایل رد', isValidAnswerShape({
+  kind: 'FILE', files: Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, name: 'x' })),
+}), false);
+eq('FILE با شناسهٔ بلند رد', isValidAnswerShape({ kind: 'FILE', fileId: 'x'.repeat(300) }), false);
+eq('FILE خالی با متن خالی', isAnswerEmpty({ kind: 'FILE', text: '' }), true);
+eq('FILE با فایل', isAnswerEmpty({ kind: 'FILE', files: [{ id: 'a', name: 'b' }] }), false);
+eq('FILE با متن', isAnswerEmpty({ kind: 'FILE', text: 'پاسخ' }), false);
+
 console.log(`\nنتیجه: ${pass} موفق، ${fail} ناموفق`);
 if (fail > 0) process.exit(1);

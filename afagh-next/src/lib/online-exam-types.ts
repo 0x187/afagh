@@ -105,7 +105,7 @@ export type StudentAnswer =
   | { kind: 'NUMERIC'; value: string }
   | { kind: 'MATCH'; pairs: Record<string, string> }
   | { kind: 'ORDER'; order: string[] }
-  | { kind: 'FILE'; fileId: string }
+  | { kind: 'FILE'; fileId?: string; files?: { id: string; name: string }[]; text?: string }
   | { kind: 'NONE' };
 
 export interface ExamWindowInput {
