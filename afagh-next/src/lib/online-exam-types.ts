@@ -108,6 +108,25 @@ export type StudentAnswer =
   | { kind: 'FILE'; fileId?: string; files?: { id: string; name: string }[]; text?: string }
   | { kind: 'NONE' };
 
+/**
+ * یک برش تعیین سطح — حداقل درصد لازم برای رسیدن به این سطح.
+ * نمونه: `{ minPercent: 60, label: 'B1' }` یعنی از ۶۰٪ به بالا «B1».
+ * فقط برای آزمون تعیین‌سطح/ورودی استفاده می‌شود و در کارنامه اثر ندارد.
+ */
+export interface LevelCut {
+  /** ۰ تا ۱۰۰ (شامل). */
+  minPercent: number;
+  /** برچسب سطح (A1…C2 یا هر نام کوتاه دیگر) — حداکثر ۲۴ نویسه. */
+  label: string;
+}
+
+/** نتیجهٔ تعیین سطحِ یک تلاش — همان لحظهٔ نمره‌دهی قفل می‌شود. */
+export interface LevelResult {
+  label: string;
+  minPercent: number;
+  percentage: number;
+}
+
 export interface ExamWindowInput {
   startedAt: Date;
   durationMinutes: number;

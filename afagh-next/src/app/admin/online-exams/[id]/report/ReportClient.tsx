@@ -12,6 +12,7 @@ type Analysis = {
   ok: true;
   summary: { attempts: number; graded: number; avgPercentage: number | null; passRate: number | null; manualPending: number };
   distribution: { bucket: string; count: number }[];
+  levels: { label: string; count: number; minPercent: number | null }[];
   items: { questionId: number; stem: string; type: string; maxScore: number }[];
   stats: ItemStat[];
 };
@@ -46,6 +47,7 @@ export default function ReportClient({ examId }: { examId: number }) {
   };
 
   const maxCount = data ? Math.max(1, ...data.distribution.map(d => d.count)) : 1;
+  const maxLevel = data ? Math.max(1, ...(data.levels ?? []).map(d => d.count)) : 1;
   const stemOf = (qid: number) => data?.items.find(i => i.questionId === qid);
 
   return (
@@ -107,6 +109,29 @@ export default function ReportClient({ examId }: { examId: number }) {
               ))}
             </div>
           </section>
+
+          {(data.levels?.length ?? 0) > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-4">
+              <h2 className="mb-1 font-black">توزیع سطح</h2>
+              <p className="mb-3 text-2xs text-slate-500">
+                بر اساس «حداقل درصد» تعریف‌شده در سازنده؛ سطح هر تلاش در لحظهٔ نمره‌دهی قفل شده است.
+              </p>
+              <div className="space-y-1.5">
+                {data.levels.map(d => (
+                  <div key={d.label} className="flex items-center gap-2 text-2xs">
+                    <span className="w-20 text-slate-600">
+                      {d.label}
+                      {d.minPercent != null && <span className="text-slate-400"> ({d.minPercent}٪+)</span>}
+                    </span>
+                    <div className="h-4 flex-1 rounded bg-slate-100">
+                      <div className="h-4 rounded bg-violet-600" style={{ width: `${(d.count / maxLevel) * 100}%` }} />
+                    </div>
+                    <span className="w-8 text-left font-bold">{d.count}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="rounded-2xl border border-slate-200 bg-white p-4">
             <h2 className="mb-1 font-black">تحلیل سؤال‌ها</h2>

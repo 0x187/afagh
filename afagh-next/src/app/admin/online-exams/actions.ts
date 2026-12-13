@@ -140,6 +140,7 @@ export async function saveExamSettingsAction(examId: number, input: ExamSettings
         reviewMatrix: input.reviewMatrix,
         gradeComponent: input.gradeComponent,
         requireEduApproval: input.requireEduApproval ? 1 : 0,
+        levelCuts: v.levelCuts.length ? v.levelCuts : null,
         updatedAt: new Date(),
       }).where(eq(online_exam_defs.id, examId));
       await auditChain(tx, user.id, 'ONLINE_EXAM_SETTINGS', 'online_exam_defs', examId, {

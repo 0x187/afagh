@@ -6,7 +6,7 @@ import Link from 'next/link';
 type QueueRow = {
   attemptId: number; studentName: string; studentCode: string; attemptNo: number;
   status: string; score: number | null; maxScore: number | null; percentage: number | null;
-  submittedAt: string | null; pendingManual: number;
+  submittedAt: string | null; pendingManual: number; level: string | null;
 };
 type FileRef = { id: string; name: string; url: string };
 type GQ = {
@@ -56,7 +56,7 @@ export default function GradingClient({ examId }: { examId: number }) {
         setDetail(d);
         const g: Record<number, { score: string; comment: string }> = {};
         for (const q of d.questions) {
-          if (q.finalScore == null && (q.type === 'ESSAY' || q.type === 'SHORT_ANSWER')) {
+          if (q.finalScore == null) {
             g[q.aqId] = { score: '', comment: q.graderComment ?? '' };
           }
         }
@@ -101,6 +101,7 @@ export default function GradingClient({ examId }: { examId: number }) {
             <Link href={`/admin/online-exams/${examId}/grading`} onClick={() => setOpenId(null)} className="text-2xs text-slate-500 hover:underline">← بازگشت به صف</Link>
             <h1 className="text-lg font-black text-slate-900">{a.studentName} <span className="text-2xs text-slate-500">({a.studentCode})</span></h1>
             <p className="text-2xs text-slate-500">تلاش #{a.attemptNo} · {STATUS_FA[a.status] ?? a.status} · ثبت: {a.submittedAt ? new Date(a.submittedAt).toLocaleString('fa-IR') : '—'}</p>
+            {a.level && <span className="mt-1 inline-block rounded bg-violet-100 px-2 py-0.5 text-2xs font-bold text-violet-800">سطح: {a.level}</span>}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-center">
             <div className="text-2xs text-slate-500">نمره</div>
@@ -191,7 +192,7 @@ export default function GradingClient({ examId }: { examId: number }) {
           <thead>
             <tr className="bg-slate-100 text-slate-600">
               <th className="p-2.5">دانشجو</th><th className="p-2.5">کد</th><th className="p-2.5">تلاش</th>
-              <th className="p-2.5">وضعیت</th><th className="p-2.5">نمره</th>
+              <th className="p-2.5">وضعیت</th><th className="p-2.5">نمره</th><th className="p-2.5">سطح</th>
               <th className="p-2.5">در انتظار تصحیح</th><th className="p-2.5 text-center">عملیات</th>
             </tr>
           </thead>
@@ -203,6 +204,7 @@ export default function GradingClient({ examId }: { examId: number }) {
                 <td className="p-2.5 text-2xs">#{r.attemptNo}</td>
                 <td className="p-2.5 text-2xs">{STATUS_FA[r.status] ?? r.status}</td>
                 <td className="p-2.5 font-bold">{r.score ?? '—'} / {r.maxScore ?? '—'}</td>
+                <td className="p-2.5 text-2xs">{r.level ?? '—'}</td>
                 <td className="p-2.5">
                   {r.pendingManual > 0
                     ? <span className="rounded bg-rose-100 px-1.5 py-0.5 text-2xs font-bold text-rose-800">{r.pendingManual}</span>
@@ -215,7 +217,7 @@ export default function GradingClient({ examId }: { examId: number }) {
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-slate-400">تلاشی برای تصحیح نیست.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-slate-400">تلاشی برای تصحیح نیست.</td></tr>}
           </tbody>
         </table>
       </div>

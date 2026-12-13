@@ -255,6 +255,8 @@ try {
     'teaching_term_rates',
     // آزمون آنلاین — تلاش/پاسخ/رخداد (0161): studentId دارند ⇒ RLS اجباری
     'online_exam_attempts','online_exam_attempt_questions','online_exam_events',
+    // آزمون آنلاین — اتصال کارنامه/انتشار نتیجه (0162): دادهٔ نمره ⇒ RLS اجباری
+    'online_exam_grade_syncs','online_exam_result_publications',
     // مشخصات ترمی استاد (0155) — staffId دارد ⇒ RLS اجباری (سیاست: professor_term_profiles_admin_read)
     'professor_term_profiles',
     'classroom_edu_experts',

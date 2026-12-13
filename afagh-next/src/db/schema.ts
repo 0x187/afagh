@@ -4898,6 +4898,8 @@ export const online_exam_attempts = pgTable('online_exam_attempts', {
   maxScore: numeric('maxScore', { precision: 8, scale: 2 }),
   percentage: numeric('percentage', { precision: 6, scale: 2 }),
   passed: smallint('passed'),
+  /** نتیجهٔ تعیین سطح — snapshot در لحظهٔ نمره‌دهی؛ تغییر برش‌ها آن را عوض نمی‌کند. */
+  levelResult: jsonb('levelResult'),
   sessionTokenHash: varchar('sessionTokenHash', { length: 128 }),
   lastHeartbeatAt: timestamp('lastHeartbeatAt', { withTimezone: true }),
   extraTimePercent: smallint('extraTimePercent').notNull().default(0),
@@ -4951,4 +4953,48 @@ export const online_exam_events = pgTable('online_exam_events', {
 }, (t) => [
   index('idx_oee_attempt_at').on(t.attemptId, t.at),
   index('idx_oee_type_at').on(t.type, t.at),
+]);
+
+// ══════════════════════════════════════════════════════════════════════
+//  ماژول آزمون آنلاین — مهاجرت 0162 (تعیین سطح، اتصال کارنامه، انتشار)
+// ══════════════════════════════════════════════════════════════════════
+
+/**
+ * اتصال آیندهٔ نمرهٔ آزمون به کارنامه.
+ * در v1 فقط `REPORT_ONLY` نوشته می‌شود: ردیف ثبت می‌شود تا فعال‌سازی بعدی
+ * فقط تغییر تنظیم باشد، نه مهاجرت. هیچ نوشتنی روی `enrollments` انجام نمی‌شود.
+ */
+export const online_exam_grade_syncs = pgTable('online_exam_grade_syncs', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  enrollmentId: integer('enrollmentId').notNull().references(() => enrollments.id, { onDelete: 'cascade' }),
+  attemptId: integer('attemptId').references(() => online_exam_attempts.id, { onDelete: 'set null' }),
+  component: varchar('component', { length: 20 }).notNull().default('NONE'),
+  /** نمرهٔ پیشنهادی در مقیاس ۲۰. */
+  score: numeric('score', { precision: 6, scale: 2 }),
+  previousValue: numeric('previousValue', { precision: 6, scale: 2 }),
+  /** REPORT_ONLY | PENDING | APPLIED | FAILED | REVERTED */
+  status: varchar('status', { length: 20 }).notNull().default('REPORT_ONLY'),
+  appliedByUserId: integer('appliedByUserId').references((): AnyPgColumn => users.id),
+  appliedAt: timestamp('appliedAt', { withTimezone: true }),
+  note: text('note'),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('uq_oegs_exam_enrollment_component').on(t.examId, t.enrollmentId, t.component),
+  index('idx_oegs_exam_status').on(t.examId, t.status),
+  index('idx_oegs_enrollment').on(t.enrollmentId),
+]);
+
+/** هر بار انتشار نتیجه برای دانشجوها — ردّ حسابرسی قابل ارجاع. */
+export const online_exam_result_publications = pgTable('online_exam_result_publications', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  publishedByUserId: integer('publishedByUserId').references((): AnyPgColumn => users.id),
+  publishedAt: timestamp('publishedAt', { withTimezone: true }).notNull().defaultNow(),
+  /** ALL_GRADED | SELECTED */
+  scope: varchar('scope', { length: 30 }).notNull().default('ALL_GRADED'),
+  publishedCount: integer('publishedCount').notNull().default(0),
+  note: text('note'),
+}, (t) => [
+  index('idx_oerp_exam_at').on(t.examId, t.publishedAt),
 ]);

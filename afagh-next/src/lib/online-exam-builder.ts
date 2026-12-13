@@ -9,9 +9,10 @@
  * هیچ وابستگی به DB/Next ندارد؛ `online-exam-actions` فقط نتیجه را می‌نویسد.
  */
 import { shuffleWithSeed } from '@/lib/online-exam-core';
+import { normalizeLevelCuts } from '@/lib/online-exam-levels';
 import { toGregorian, toJalali } from '@/lib/calendar';
 import type {
-  AnswerKey, DeliveryMode, ExamType, GradingMethod, GradingMode, LockdownLevel,
+  AnswerKey, DeliveryMode, ExamType, GradingMethod, GradingMode, LevelCut, LockdownLevel,
   QuestionBehaviour, QuestionOption, QuestionSnapshot, QuestionType, ResultPolicy,
   ReviewItem, ReviewMatrix, ReviewPhase, StructureMode,
 } from '@/lib/online-exam-types';
@@ -80,6 +81,8 @@ export interface ExamSettingsInput {
   gradeComponent: string;
   requireEduApproval: boolean;
   reviewMatrix: ReviewMatrix;
+  /** برش‌های تعیین سطح (اختیاری) — در کارنامه اثر ندارد. */
+  levelCuts: LevelCut[];
 }
 
 export interface ExamSettingsResult {
@@ -87,6 +90,8 @@ export interface ExamSettingsResult {
   errors: string[];
   startAt: Date | null;
   endAt: Date | null;
+  /** برش‌های پاک‌سازی‌شده — همین مقدار باید ذخیره شود (نه ورودی خام). */
+  levelCuts: LevelCut[];
 }
 
 export function validateExamSettings(input: ExamSettingsInput): ExamSettingsResult {
@@ -132,7 +137,15 @@ export function validateExamSettings(input: ExamSettingsInput): ExamSettingsResu
     if (list && list.some(x => !items.includes(x))) errors.push(`قلم بازخورد نامعتبر در مرحلهٔ ${p}.`);
   }
 
-  return { ok: errors.length === 0, errors, startAt, endAt };
+  // تعیین سطح: ورودی خام را سخت‌گیرانه پاک می‌کنیم. اگر ردیفی دور ریخته شد،
+  // به‌جای ذخیرهٔ بی‌صدا، خطا می‌دهیم تا استاد بداند سطح ناقص ذخیره نمی‌شود.
+  const rawCuts = input.levelCuts;
+  const levelCuts = normalizeLevelCuts(rawCuts);
+  if (Array.isArray(rawCuts) && levelCuts.length !== rawCuts.length) {
+    errors.push('برش تعیین سطح نامعتبر است (برچسب ۱ تا ۲۴ نویسه و درصد ۰ تا ۱۰۰).');
+  }
+
+  return { ok: errors.length === 0, errors, startAt, endAt, levelCuts };
 }
 
 // ─────────────────────── snapshot ───────────────────────

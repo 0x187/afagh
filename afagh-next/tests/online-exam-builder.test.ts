@@ -49,6 +49,7 @@ const base: ExamSettingsInput = {
   gradeComponent: 'FINAL',
   requireEduApproval: false,
   reviewMatrix: { closed: ['MARKS', 'CORRECT_ANSWER'] },
+  levelCuts: [],
 };
 
 console.log('\n۲) اعتبارسنجی تنظیمات');
@@ -71,6 +72,29 @@ eq('عنوان کوتاه', validateExamSettings({ ...base, title: 'ا' }).ok, f
 eq('بازهٔ بازخورد نامعتبر', validateExamSettings({
   ...base, reviewMatrix: { closed: ['NOPE' as never] },
 }).ok, false);
+
+console.log('\n۲٫۵) برش تعیین سطح');
+{
+  const r = validateExamSettings({
+    ...base,
+    levelCuts: [
+      { minPercent: 0, label: 'A1' },
+      { minPercent: 60, label: 'B1' },
+      { minPercent: 60, label: 'تکراری' },
+    ],
+  });
+  eq('برش معتبر', r.ok, true);
+  eq('مرتب نزولی و بدون تکرار', r.levelCuts, [
+    { minPercent: 60, label: 'B1' },
+    { minPercent: 0, label: 'A1' },
+  ]);
+  eq('برچسب خالی نامعتبر', validateExamSettings({
+    ...base, levelCuts: [{ minPercent: 10, label: '  ' }],
+  }).ok, false);
+  eq('درصد خارج از بازه نامعتبر', validateExamSettings({
+    ...base, levelCuts: [{ minPercent: 120, label: 'X' }],
+  }).ok, false);
+}
 
 console.log('\n۳) snapshot');
 {

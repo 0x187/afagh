@@ -10,15 +10,16 @@ type Q = {
   options: { label: string; body: string }[];
   targets?: { id: string; body: string }[];
 };
+type LevelView = { label: string; minPercent: number; percentage: number } | null;
 type ApiState = {
-  attempt: { id: number; status: string; attemptNo: number; startedAt: string; expiresAt: string; submittedAt: string | null; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null };
+  attempt: { id: number; status: string; attemptNo: number; startedAt: string; expiresAt: string; submittedAt: string | null; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; level: LevelView };
   exam: { id: number; title: string; examType: string; durationMinutes: number; graceSeconds: number; allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean; resultPolicy: string; reviewPolicy: string };
   serverNow: string; remainingMs: number; graceEndsMs: number;
   questions: Q[];
   answers: Record<number, StudentAnswer>;
   resultVisible: boolean;
 };
-type DoneResult = { status: string; resultVisible: boolean; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; needsManual: boolean };
+type DoneResult = { status: string; resultVisible: boolean; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; level: LevelView; needsManual: boolean };
 
 const fmt = (ms: number) => {
   const s = Math.floor(ms / 1000);
@@ -252,6 +253,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
                 نمره: <b>{done.score}</b> از <b>{done.maxScore}</b>
                 {done.percentage != null && <span> · {done.percentage}٪</span>}
                 {done.passed != null && <span> · {done.passed ? 'قبول' : 'مردود'}</span>}
+                {done.level && <span> · سطح: <b>{done.level.label}</b></span>}
               </div>
             )
           )}
@@ -277,6 +279,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
               نمره: <b>{data.attempt.score}</b> از <b>{data.attempt.maxScore}</b>
               {data.attempt.percentage != null && <span> · {data.attempt.percentage}٪</span>}
               {data.attempt.passed != null && <span> · {data.attempt.passed ? 'قبول' : 'مردود'}</span>}
+              {data.attempt.level && <span> · سطح: <b>{data.attempt.level.label}</b></span>}
             </p>
           )}
         </div>

@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ExamSettingsInput } from '@/lib/online-exam-builder';
-import type { ExamType, LockdownLevel, ReviewMatrix } from '@/lib/online-exam-types';
+import type { ExamType, LevelCut, LockdownLevel, ReviewMatrix } from '@/lib/online-exam-types';
 import {
   BEHAVIOUR_LABELS, DELIVERY_LABELS, EXAM_TYPE_LABELS, GRADE_COMPONENT_LABELS,
   GRADING_METHOD_LABELS, LOCKDOWN_LABELS, QUESTION_TYPE_LABELS, RESULT_POLICY_LABELS, REVIEW_ITEM_LABELS,
@@ -24,7 +24,7 @@ type ExamProp = {
   questionsPerPage: number; allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean;
   lockdownLevel: string; webcamRequired: boolean; resultPolicy: string; reviewPolicy: string;
   reviewMatrix: ReviewMatrix; gradeComponent: string; requireEduApproval: boolean;
-  courseTitle: string; termTitle: string;
+  courseTitle: string; termTitle: string; levelCuts: LevelCut[];
 };
 type SectionProp = { id: number; title: string; timeLimitMinutes: number | null; order: number };
 type QuestionProp = {
@@ -70,6 +70,7 @@ export default function ExamBuilderClient({
     webcamRequired: exam.webcamRequired, requireEduApproval: exam.requireEduApproval,
   });
   const [matrix, setMatrix] = useState<ReviewMatrix>(exam.reviewMatrix ?? {});
+  const [levels, setLevels] = useState<LevelCut[]>(exam.levelCuts ?? []);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQ, setPickerQ] = useState('');
   const [pickerType, setPickerType] = useState('');
@@ -137,6 +138,7 @@ export default function ExamBuilderClient({
       gradeComponent: f.gradeComponent,
       requireEduApproval: f.requireEduApproval,
       reviewMatrix: matrix,
+      levelCuts: levels,
     };
     run(() => saveExamSettingsAction(exam.id, input), 'تنظیمات ذخیره شد.');
   };
@@ -391,6 +393,64 @@ export default function ExamBuilderClient({
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.allowReviewBeforeSubmit} disabled={!editable} onChange={e => setF({ ...f, allowReviewBeforeSubmit: e.target.checked })} /> بازبینی پیش از ارسال</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.webcamRequired} disabled={!editable} onChange={e => setF({ ...f, webcamRequired: e.target.checked })} /> وب‌کم</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.requireEduApproval} disabled={!editable} onChange={e => setF({ ...f, requireEduApproval: e.target.checked })} /> نیاز به تأیید آموزش</label>
+        </div>
+
+        {/* تعیین سطح — اختیاری؛ در کارنامه اثری ندارد */}
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-black text-slate-800">تعیین سطح (اختیاری)</h3>
+              <p className="mt-0.5 text-2xs text-slate-500">
+                نگاشت «حداقل درصد» به سطح (A1…C2). نتیجه در لحظهٔ نمره‌دهی قفل می‌شود و در کارنامه اثر ندارد.
+              </p>
+            </div>
+            {editable && (
+              <div className="flex gap-2">
+                <button type="button"
+                  onClick={() => setLevels([
+                    { minPercent: 0, label: 'A1' }, { minPercent: 40, label: 'A2' },
+                    { minPercent: 55, label: 'B1' }, { minPercent: 70, label: 'B2' },
+                    { minPercent: 85, label: 'C1' }, { minPercent: 95, label: 'C2' },
+                  ])}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-2xs font-bold text-slate-700">
+                  درج نمونهٔ A1–C2
+                </button>
+                <button type="button" onClick={() => setLevels([...levels, { minPercent: 0, label: '' }])}
+                  className="rounded-lg bg-slate-800 px-2 py-1 text-2xs font-bold text-white">
+                  + برش
+                </button>
+              </div>
+            )}
+          </div>
+          {levels.length === 0 ? (
+            <p className="mt-2 text-2xs text-slate-400">بدون برش؛ برای آزمون تعیین سطح، حداقل یک برش تعریف کنید.</p>
+          ) : (
+            <div className="mt-2 space-y-1.5">
+              {levels.map((c, i) => (
+                <div key={i} className="flex flex-wrap items-end gap-2">
+                  <label className="text-2xs font-bold text-slate-600">
+                    سطح
+                    <input value={c.label} disabled={!editable}
+                      onChange={e => setLevels(ls => ls.map((x, j) => j === i ? { ...x, label: e.target.value } : x))}
+                      placeholder="B1" maxLength={24}
+                      className="mt-0.5 block w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs disabled:bg-slate-100" />
+                  </label>
+                  <label className="text-2xs font-bold text-slate-600">
+                    حداقل درصد
+                    <input value={String(c.minPercent)} disabled={!editable} inputMode="decimal"
+                      onChange={e => setLevels(ls => ls.map((x, j) => j === i ? { ...x, minPercent: Number(e.target.value) } : x))}
+                      className="mt-0.5 block w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs disabled:bg-slate-100" />
+                  </label>
+                  {editable && (
+                    <button type="button" onClick={() => setLevels(ls => ls.filter((_, j) => j !== i))}
+                      className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-2xs font-bold text-rose-700">
+                      حذف
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

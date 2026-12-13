@@ -1526,3 +1526,117 @@ CREATE POLICY oee_owner ON "online_exam_events" FOR ALL TO afagh_app
               AND a."studentId" IN (SELECT "id" FROM "students"
                                     WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int))
   );
+
+-- ── آزمون آنلاین — اتصال کارنامه و انتشار نتیجه (مهاجرت 0162) ──
+-- این دو جدول دادهٔ نمره/انتشار دارند: دانشجو فقط ردیف خودش، استاد درس خودش،
+-- مدیر/کارشناس آموزش همه. نوشتن فقط برای مدیر/کارشناس/استادِ همان درس.
+-- (مهاجرت 0162 در afagh_app با نقش سرور می‌نویسد؛ این سیاست‌ها مسیر امن آینده‌اند.)
+
+ALTER TABLE "online_exam_grade_syncs" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oegs_read ON "online_exam_grade_syncs";
+CREATE POLICY oegs_read ON "online_exam_grade_syncs" FOR SELECT TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+            WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+              AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "enrollments" e
+      JOIN "students" st ON st."id" = e."studentId"
+      WHERE e."id" = "online_exam_grade_syncs"."enrollmentId"
+        AND st."userId" = nullif(current_setting('app.user_id', true), '')::int
+    )
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_grade_syncs"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );
+DROP POLICY IF EXISTS oegs_write ON "online_exam_grade_syncs";
+CREATE POLICY oegs_write ON "online_exam_grade_syncs" FOR ALL TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+            WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+              AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_grade_syncs"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+            WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+              AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_grade_syncs"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );
+
+ALTER TABLE "online_exam_result_publications" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oerp_read ON "online_exam_result_publications";
+CREATE POLICY oerp_read ON "online_exam_result_publications" FOR SELECT TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+            WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+              AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "enrollments" e ON e."offeringId" = d."offeringId"
+      JOIN "students" st ON st."id" = e."studentId"
+      WHERE d."id" = "online_exam_result_publications"."examId"
+        AND st."userId" = nullif(current_setting('app.user_id', true), '')::int
+    )
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_result_publications"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );
+DROP POLICY IF EXISTS oerp_write ON "online_exam_result_publications";
+CREATE POLICY oerp_write ON "online_exam_result_publications" FOR ALL TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+            WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+              AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_result_publications"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+            WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+              AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_result_publications"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );

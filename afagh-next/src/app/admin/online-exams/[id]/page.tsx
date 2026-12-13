@@ -8,6 +8,7 @@ import {
 import { requireRole } from '@/lib/auth';
 import { ALLOWED, isPrivileged, loadExamForUser } from '@/lib/online-exam-access';
 import { formatJalaliInput } from '@/lib/online-exam-builder';
+import { normalizeLevelCuts } from '@/lib/online-exam-levels';
 import type { ReviewMatrix } from '@/lib/online-exam-types';
 import ExamBuilderClient from './ExamBuilderClient';
 
@@ -123,6 +124,7 @@ export default async function ExamBuilderPage({ params }: { params: Promise<{ id
         requireEduApproval: exam.requireEduApproval === 1,
         courseTitle: info ? `${info.courseTitle} — گروه ${info.groupNumber}` : '—',
         termTitle: info?.termTitle ?? '—',
+        levelCuts: normalizeLevelCuts(exam.levelCuts),
       }}
       sections={sections.map(s => ({ id: s.id, title: s.title, timeLimitMinutes: s.timeLimitMinutes, order: s.order }))}
       questions={questions.map(q => ({

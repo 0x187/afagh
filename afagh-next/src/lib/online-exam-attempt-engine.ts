@@ -11,13 +11,14 @@ import {
 import { getStudentByUser } from '@/lib/auth';
 import { computeExamWindow, remainingMs, shuffleWithSeed } from '@/lib/online-exam-core';
 import { gradeAttempt } from '@/lib/online-exam-grading';
+import { asLevelResult, resolveLevel } from '@/lib/online-exam-levels';
 import { buildQuestionSnapshot, pickPoolCandidates, type PoolCandidate } from '@/lib/online-exam-builder';
 import {
   buildRenderMap, isResultVisible, isValidAnswerShape, resolveMatchAnswer, sanitizeQuestion,
   type RenderMap, type StudentQuestion,
 } from '@/lib/online-exam-attempt';
 import { auditChain } from '@/lib/audit-chain';
-import type { QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
+import type { LevelResult, QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
 
 const uaHashOf = (ua: string | null | undefined) =>
   ua ? createHash('sha256').update(ua).digest('hex').slice(0, 64) : null;
@@ -216,6 +217,8 @@ export interface AttemptState {
     id: number; status: string; attemptNo: number; startedAt: string; expiresAt: string;
     submittedAt: string | null; score: number | null; maxScore: number | null; percentage: number | null;
     passed: boolean | null;
+    /** نتیجهٔ تعیین سطح — فقط وقتی نتیجه برای دانشجو قابل نمایش است. */
+    level: LevelResult | null;
   };
   exam: {
     id: number; title: string; examType: string; durationMinutes: number; graceSeconds: number;
@@ -279,6 +282,7 @@ export async function getAttemptState(userId: number, attemptId: number): Promis
       maxScore: resultVisible && attempt.maxScore != null ? Number(attempt.maxScore) : null,
       percentage: resultVisible && attempt.percentage != null ? Number(attempt.percentage) : null,
       passed: resultVisible && attempt.passed != null ? attempt.passed === 1 : null,
+      level: resultVisible ? asLevelResult(attempt.levelResult) : null,
     },
     exam: {
       id: exam.id,
@@ -358,6 +362,7 @@ export interface SubmitResult {
   maxScore: number | null;
   percentage: number | null;
   passed: boolean | null;
+  level: LevelResult | null;
   needsManual: boolean;
 }
 
@@ -390,6 +395,7 @@ export async function submitAttempt(
           maxScore: visibleNow && attempt.maxScore != null ? Number(attempt.maxScore) : null,
           percentage: visibleNow && attempt.percentage != null ? Number(attempt.percentage) : null,
           passed: visibleNow && attempt.passed != null ? attempt.passed === 1 : null,
+          level: visibleNow ? asLevelResult(attempt.levelResult) : null,
           needsManual: attempt.status === 'SUBMITTED',
         };
       }
@@ -426,6 +432,9 @@ export async function submitAttempt(
       const passed = exam.passScore == null
         ? null
         : (graded.percentage / 100) * 20 >= Number(exam.passScore);
+      // سطح فقط با تصحیح کامل معنا دارد؛ با سؤال تشریحیِ در انتظار، null می‌ماند
+      // تا گزارش عدد نیمه‌کاره را به‌عنوان سطح نهایی نشان ندهد.
+      const level = graded.needsManual ? null : resolveLevel(exam.levelCuts, graded.percentage);
       const status = graded.needsManual ? 'SUBMITTED' : 'GRADED';
       const now = new Date();
 
@@ -437,15 +446,16 @@ export async function submitAttempt(
         maxScore: String(graded.max),
         percentage: String(graded.percentage),
         passed: passed == null ? null : (passed ? 1 : 0),
+        levelResult: level,
       }).where(eq(online_exam_attempts.id, attemptId));
 
       await tx.insert(online_exam_events).values({
         attemptId, type: reason === 'TIMEOUT' ? 'FORCE_SUBMIT' : 'SUBMIT', severity: 'INFO',
-        payloadJson: { reason, score: graded.score, max: graded.max, needsManual: graded.needsManual },
+        payloadJson: { reason, score: graded.score, max: graded.max, needsManual: graded.needsManual, level: level?.label ?? null },
       });
 
       await auditChain(tx, userId, 'ONLINE_EXAM_ATTEMPT_SUBMIT', 'online_exam_attempts', attemptId, {
-        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual,
+        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual, level: level?.label ?? null,
       });
 
       const visibleNow = isResultVisible(exam.resultPolicy, exam.status, status, now);
@@ -457,6 +467,7 @@ export async function submitAttempt(
         maxScore: visibleNow ? graded.max : null,
         percentage: visibleNow ? graded.percentage : null,
         passed: visibleNow ? passed : null,
+        level: visibleNow ? level : null,
         needsManual: graded.needsManual,
       };
     });
