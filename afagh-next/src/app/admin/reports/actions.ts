@@ -10,6 +10,7 @@ import { calculateOfficialGpaBreakdown } from '@/lib/regulations-engine';
 import { formatReportCell } from '@/lib/report-format';
 import { getReportPrintBrand } from '@/lib/report-print-brand';
 import { clearReportFilterCache, readFilterCache, writeFilterCache } from './filter-cache';
+import { applyExtraLabels, extraGroupList, extraSelectList, resolveExtraColumns } from './report-extra-sql';
 import {
   NUM,
   PER,
@@ -324,45 +325,28 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
     case 'active-term': {
       const effectiveTerm = term || (await db.execute<{ code: string }>(sql`SELECT "termCode" AS code FROM academic_terms ORDER BY "termCode" DESC LIMIT 1`)).rows[0]?.code || '';
       const conds = [sql`t."termCode" = ${effectiveTerm}`, ...studentWhere(f)];
-      const from = sql`FROM enrollments e JOIN course_offerings o ON o.id = e."offeringId" JOIN academic_terms t ON t.id = o."termId" JOIN students s ON s.id = e."studentId" JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId" LEFT JOIN faculties fc ON fc.id = m."facultyId"`;
+      const from = sql`FROM enrollments e JOIN course_offerings o ON o.id = e."offeringId" JOIN academic_terms t ON t.id = o."termId" JOIN students s ON s.id = e."studentId" JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId" LEFT JOIN faculties fc ON fc.id = m."facultyId" LEFT JOIN departments dp ON dp.id = m."departmentId"`;
       /**
        * ستون‌های اختیاری — از پنل «ستون‌ها» با `f.extraCols` می‌آیند تا هم
        * گزارشِ خلاصه (بدون مشخصات شخصی) و هم گزارشِ کامل از همین یک گزارش
-       * ساخته شود. فقط گزارش‌هایی که در `report-extra-columns.ts` اعلام شده‌اند
-       * این کلیدها را به کلاینت نشان می‌دهند.
+       * ساخته شود. تعریف/اعتبارسنجی در `report-extra-sql.ts` انجام می‌شود.
        */
-      const extraDefs: Record<string, { title: string; expr: ReturnType<typeof sql>; format?: ReportColumn['format'] }> = {
-        nc: { title: 'کد ملی', expr: sql`u."nationalCode" AS nc` },
-        st: { title: 'وضعیت', expr: sql`s.status AS st` },
-        y: { title: 'سال ورود', expr: sql`s."entryYear" AS y`, format: 'YEAR' },
-        gender: { title: 'جنسیت', expr: sql`u.gender AS gender` },
-        mobile: { title: 'موبایل', expr: sql`u.mobile AS mobile` },
-        faculty: { title: 'دانشکده', expr: sql`fc.name AS faculty` },
-      };
-      const wantKeys = String(f.extraCols ?? '').split(',').map(x => x.trim()).filter(k => !!extraDefs[k]);
-      const extras = [...new Set(wantKeys)].map(k => ({ key: k, ...extraDefs[k] }));
-      const extraSelect = extras.length ? sql`, ${sql.join(extras.map(e => e.expr), sql`, `)}` : sql``;
+      const baseColumns: ReportColumn[] = [
+        { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
+        { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
+        { key: 'units', title: 'تعداد درس' }, { key: 'avg', title: 'میانگین' },
+      ];
+      const extras = resolveExtraColumns('active-term', f.extraCols, baseColumns);
+      const baseCols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, m.name AS major, d.title AS degree, COUNT(e.id)::int AS units, ROUND(AVG(CASE WHEN e."gradeStatus" = 'FINALIZED' AND ${NUM} THEN e."gradeValue"::numeric END), 2) AS avg`;
+      const cols = extras.length ? sql`${baseCols}, ${extraSelectList(extras)}` : baseCols;
       /* هر ستونِ انتخابی باید در GROUP BY هم باشد، چون این گزارش COUNT/AVG دارد */
-      const extraGroup = extras.length ? sql`, u."nationalCode", s.status, s."entryYear", u.gender, u.mobile, fc.name` : sql``;
-      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, m.name AS major, d.title AS degree, COUNT(e.id)::int AS units, ROUND(AVG(CASE WHEN e."gradeStatus" = 'FINALIZED' AND ${NUM} THEN e."gradeValue"::numeric END), 2) AS avg${extraSelect}`;
+      const baseGroup = sql`s."studentCode", u."firstName", u."lastName", m.name, d.title`;
+      const groupBy = extras.length ? sql`${baseGroup}, ${extraGroupList(extras)}` : baseGroup;
       const r = await paged(
-        [
-          { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
-          { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
-          { key: 'units', title: 'تعداد درس' }, { key: 'avg', title: 'میانگین' },
-          ...extras.map(e => ({ key: e.key, title: e.title, format: e.format })),
-        ],
-        from, conds, cols, sql`ORDER BY code`, f,
-        sql`s."studentCode", u."firstName", u."lastName", m.name, d.title${extraGroup}`,
+        [...baseColumns, ...extras.map(e => ({ key: e.key, title: e.title, format: e.format }))],
+        from, conds, cols, sql`ORDER BY code`, f, groupBy,
       );
-      if (extras.length) {
-        r.rows = r.rows.map(x => {
-          const o = { ...x };
-          if (wantKeys.includes('st')) o.st = faStatus(o.st);
-          if (wantKeys.includes('gender')) o.gender = o.gender === 'MALE' ? 'مرد' : o.gender === 'FEMALE' ? 'زن' : '—';
-          return o;
-        });
-      }
+      if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
       r.summary = `${r.total.toLocaleString('fa-IR')} دانشجو در ترم ${effectiveTerm}`;
       return r;
     }

@@ -8,6 +8,7 @@ import { STUDENT_STATUS_FA } from '@/lib/student-labels';
 import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
 import { parseCodeList } from '@/lib/code-list';
 import { isRealUniversityId } from '@/lib/university-scope';
+import { applyExtraLabels, extraSelectList, resolveRosterExtraColumns } from './report-extra-sql';
 
 export const PER = 50;
 
@@ -269,7 +270,7 @@ export async function paged(
   return { columns, rows, total, page: safe, per, totalPages };
 }
 
-export const STU_FROM = sql`FROM students s JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId" LEFT JOIN faculties fc ON fc.id = m."facultyId"`;
+export const STU_FROM = sql`FROM students s JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId" LEFT JOIN faculties fc ON fc.id = m."facultyId" LEFT JOIN departments dp ON dp.id = m."departmentId"`;
 export const STU_COLS = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCode" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st`;
 
 export async function studentListReport(
@@ -278,8 +279,26 @@ export async function studentListReport(
   f: ReportFilters,
   orderDefault: ReturnType<typeof sql> = sql`ORDER BY s."studentCode"`,
 ): Promise<ReportResult> {
-  const r = await paged(columns, STU_FROM, [...studentWhere(f), ...extraConds], STU_COLS, orderDefault, f);
+  /**
+   * «ستون‌های بیشتر»: کاربر از پنل ستون‌ها می‌تواند فیلدهای هویتی/تحصیلی/
+   * سازمانی را به همین فهرست اضافه کند. کلیدها سمت سرور با `report-extra-sql`
+   * به SQL امن تبدیل می‌شوند و ستون‌های تکراری حذف می‌شوند.
+   */
+  const extras = resolveRosterExtraColumns(f.extraCols, columns);
+  /**
+   * چند فیلد همیشه در `STU_COLS` انتخاب می‌شوند (code/name/nc/major/degree/y/st)؛
+   * اگر کاربر همان‌ها را «ستون بیشتر» بزند، فقط تعریف ستون/برچسب اضافه می‌شود و
+   * عبارت دوباره در SELECT نمی‌آید (تا alias تکراری ساخته نشود).
+   */
+  const inBaseSelect = new Set(['code', 'name', 'nc', 'major', 'degree', 'y', 'st']);
+  const needSelect = extras.filter(e => !inBaseSelect.has(e.key));
+  const sel = needSelect.length ? sql`${STU_COLS}, ${extraSelectList(needSelect)}` : STU_COLS;
+  const cols: ReportColumn[] = extras.length
+    ? [...columns, ...extras.map(e => ({ key: e.key, title: e.title, format: e.format }))]
+    : columns;
+  const r = await paged(cols, STU_FROM, [...studentWhere(f), ...extraConds], sel, orderDefault, f);
   r.rows = r.rows.map(x => ({ ...x, st: faStatus(x.st) }));
+  r.rows = applyExtraLabels(r.rows, extras);
   return r;
 }
 

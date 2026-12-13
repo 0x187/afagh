@@ -903,26 +903,56 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                           <p className="p-3 text-center text-2xs text-slate-400">ستونی با این نام پیدا نشد.</p>
                         )}
                       </div>
-                      {extraColumnsFor(kind).length > 0 && (
-                        <div className="mt-2 border-t border-slate-200 pt-2">
-                          <p className="text-2xs font-extrabold text-slate-700">➕ ستون‌های بیشترِ این گزارش</p>
-                          <p className="mb-1 text-2xs leading-5 text-slate-500">
-                            با انتخاب هر مورد، دادهٔ آن ستون از سرور خوانده می‌شود؛ برای دیدنش «اجرای گزارش ◀» را بزنید.
-                          </p>
-                          <div className="max-h-40 overflow-auto rounded border border-slate-200">
-                            {extraColumnsFor(kind).map(x => (
-                              <label key={x.key} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2 py-1.5 last:border-b-0 hover:bg-slate-50">
-                                <input
-                                  type="checkbox"
-                                  checked={extraCols.includes(x.key)}
-                                  onChange={e => setExtraColumn(x.key, e.target.checked)}
-                                />
-                                <span className="font-medium text-slate-800">{x.title}</span>
-                              </label>
-                            ))}
+                      {(() => {
+                        const defs = extraColumnsFor(kind);
+                        if (!defs.length) return null;
+                        const groups: { name: string; items: typeof defs }[] = [];
+                        for (const d of defs) {
+                          const g = groups.find(x => x.name === d.group);
+                          if (g) g.items.push(d);
+                          else groups.push({ name: d.group, items: [d] });
+                        }
+                        return (
+                          <div className="mt-2 border-t border-slate-200 pt-2">
+                            <p className="flex items-center gap-1.5 text-2xs font-extrabold text-slate-700">
+                              ➕ ستون‌های بیشترِ این گزارش
+                              {extraCols.length > 0 && (
+                                <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-2xs font-bold text-indigo-800">
+                                  {faNum(extraCols.length)} انتخاب‌شده
+                                </span>
+                              )}
+                            </p>
+                            <p className="mb-1 text-2xs leading-5 text-slate-500">
+                              از جدول‌های مختلف (مشخصات هویتی، تحصیلی، سهمیه، رشته و دانشکده) به خروجی اضافه می‌شود.
+                              چون داده از سرور خوانده می‌شود، پس از انتخاب «اجرای گزارش» را بزنید.
+                            </p>
+                            <div className="max-h-56 overflow-auto rounded border border-slate-200">
+                              {groups.map(g => (
+                                <div key={g.name}>
+                                  <p className="sticky top-0 bg-slate-100 px-2 py-1 text-2xs font-extrabold text-slate-600">{g.name}</p>
+                                  {g.items.map(x => (
+                                    <label key={x.key} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2 py-1.5 last:border-b-0 hover:bg-slate-50">
+                                      <input
+                                        type="checkbox"
+                                        checked={extraCols.includes(x.key)}
+                                        onChange={e => setExtraColumn(x.key, e.target.checked)}
+                                      />
+                                      <span className="font-medium text-slate-800">{x.title}</span>
+                                    </label>
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => { setColPanelOpen(false); void run(1); }}
+                              className="mt-2 w-full rounded-lg bg-indigo-700 px-2 py-1.5 text-2xs font-bold text-white hover:bg-indigo-800"
+                            >
+                              ↻ اجرای گزارش با ستون‌های انتخابی
+                            </button>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   </>
                 )}
