@@ -1501,6 +1501,84 @@ export async function loadStaffListAction(q?: string): Promise<{
  * - educational_drop: ثبت حذف آموزشی (کد ۴۰۰) بدون نیاز به نمره.
  * - delete_no_grade: حذف کامل درس بدون‌نمره وقتی هنوز نمره‌ای ثبت نشده.
  */
+
+/**
+ * حذف آموزشی گروهی — چند درس از یک (یا چند) نیمسال با یک دلیل و یک لاگ.
+ *
+ * چرا جدا از نسخهٔ تک‌درس: کارشناس در پایان ترم ده‌ها درس را باید حذف کند و
+ * تک‌تک زدن هم کند است و هم احتمال جاافتادن/اشتباه دارد. هر ردیف لاگ ممیزی
+ * مستقل می‌گیرد و ردیف‌های دارای نمرهٔ ثبت‌شده **حذف نمی‌شوند** (فقط گزارش
+ * می‌شوند) تا نمرهٔ رسمی بی‌سروصدا پاک نشود.
+ */
+export async function adminBulkEducationalDropAction(input: {
+  studentId: number;
+  enrollmentIds: number[];
+  reason: string;
+}): Promise<{ ok: boolean; dropped?: number; skipped?: { id: number; why: string }[]; error?: string }> {
+  try {
+    const user = await requireRole(['ADMIN', 'EDU_EXPERT', 'GRADUATEAFFAIRS']);
+    if (!user.roles.includes('ADMIN') && !user.roles.includes('GRADUATEAFFAIRS')) {
+      const { expertCanEditGrades } = await import('@/lib/expert-scope');
+      if (!(await expertCanEditGrades(user.id))) {
+        return { ok: false, error: 'شما مجوز حذف درس را ندارید.' };
+      }
+    }
+    const studentId = Number(input.studentId);
+    const reason = String(input.reason ?? '').trim();
+    const ids = [...new Set((input.enrollmentIds ?? []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+    if (!Number.isInteger(studentId) || ids.length === 0) return { ok: false, error: 'شناسه نامعتبر است.' };
+    if (ids.length > 60) return { ok: false, error: 'حداکثر ۶۰ درس در هر بار قابل حذف است.' };
+    if (reason.length < 3) return { ok: false, error: 'دلیل حذف الزامی است.' };
+
+    const uniGate = await requireStudentUniversity(studentId);
+    if (!uniGate.ok) return { ok: false, error: 'دسترسی خارج از دانشگاه مجاز نیست.' };
+
+    const rows = await db
+      .select({
+        id: enrollments.id,
+        gradeValue: enrollments.gradeValue,
+        gradeStatus: enrollments.gradeStatus,
+        offeringId: enrollments.offeringId,
+      })
+      .from(enrollments)
+      .where(and(eq(enrollments.studentId, studentId), inArray(enrollments.id, ids)));
+
+    const found = new Set(rows.map(r => r.id));
+    const skipped: { id: number; why: string }[] = [];
+    for (const id of ids) if (!found.has(id)) skipped.push({ id, why: 'ثبت‌نام یافت نشد.' });
+
+    const droppable = rows.filter(r => {
+      const hasGrade = r.gradeValue !== null && String(r.gradeValue).trim() !== '';
+      if (hasGrade) { skipped.push({ id: r.id, why: 'نمرهٔ ثبت‌شده دارد؛ اول نمره را پاک کنید.' }); return false; }
+      return true;
+    });
+
+    if (droppable.length === 0) {
+      return { ok: false, error: 'هیچ درسی قابل حذف نبود.', skipped };
+    }
+
+    await db.transaction(async (tx) => {
+      for (const r of droppable) {
+        await tx.update(enrollments).set({
+          samaGradeStatusCode: '400',
+          gradeStatus: 'FINALIZED',
+          gradeValue: null,
+        }).where(eq(enrollments.id, r.id));
+        await appendAudit(tx, {
+          actorUserId: user.id,
+          action: 'ENROLLMENT_EDUCATIONAL_DROP',
+          entityType: 'enrollment',
+          entityId: r.id,
+          details: JSON.stringify({ studentId, enrollmentId: r.id, offeringId: r.offeringId, reason, code: '400', bulk: true }),
+        });
+      }
+    });
+    revalidatePath('/admin/students');
+    return { ok: true, dropped: droppable.length, skipped };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'خطا در حذف آموزشی گروهی.' };
+  }
+}
 export async function adminDropEnrollmentAction(input: {
   studentId: number;
   enrollmentId: number;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { backfillRolesAction, bulkForcePasswordChangeAction, bulkResetPasswordsAction, bulkResetToNationalCodeAction, createStaffExpertAction, deleteStudentCompletelyAction, getCohortStats, getTranscript, getTranscriptRegulation, loadStaffListAction, resetUserPasswordAction, saveUserRolesAction, setStudentRegulationAction, setStudentTermStateAction, setUserActiveAction, updateStaffProfileAction, updateStudentProfileAction, adminDropEnrollmentAction, type TranscriptRow, type StudentProfilePatch } from './actions';
+import { adminBulkEducationalDropAction, backfillRolesAction, bulkForcePasswordChangeAction, bulkResetPasswordsAction, bulkResetToNationalCodeAction, createStaffExpertAction, deleteStudentCompletelyAction, getCohortStats, getTranscript, getTranscriptRegulation, loadStaffListAction, resetUserPasswordAction, saveUserRolesAction, setStudentRegulationAction, setStudentTermStateAction, setUserActiveAction, updateStaffProfileAction, updateStudentProfileAction, adminDropEnrollmentAction, type TranscriptRow, type StudentProfilePatch } from './actions';
 import { askConfirm } from '@/lib/ui-feedback';
 import { requestStepUpAction } from '@/lib/step-up-actions';
 import type { RegulationConfig } from '@/lib/regulations-engine';
@@ -206,6 +206,11 @@ export default function StudentsManagerClient(props: {
   const [termStatusReason, setTermStatusReason] = useState<string>('');
   const [termStatusSaving, setTermStatusSaving] = useState(false);
  const [termPickCode, setTermPickCode] = useState<string>('');
+ // ── حذف آموزشی گروهی ──
+ const [bulkDropOpen, setBulkDropOpen] = useState(false);
+ const [bulkDropIds, setBulkDropIds] = useState<number[]>([]);
+ const [bulkDropReason, setBulkDropReason] = useState('');
+ const [bulkDropSaving, setBulkDropSaving] = useState(false);
 
  // مودال تاریخچه لاگ تغییرات نمره
  const [auditLogModalOpen, setAuditLogModalOpen] = useState(false);
@@ -388,7 +393,26 @@ export default function StudentsManagerClient(props: {
     setTermPickCode((props.termChoices ?? [])[0]?.code ?? '');
     setTermStatusModal({ termCode: '', termTitle: null, current: null });
   };
-  const saveTermStatus = async () => {
+  /** حذف آموزشی گروهی — یک دلیل، چند درس، لاگ ممیزی برای هر ردیف */
+ const saveBulkDrop = async () => {
+   if (!currentStudent) return;
+   if (bulkDropIds.length === 0) { showToast('حداقل یک درس را انتخاب کنید.'); return; }
+   if (bulkDropReason.trim().length < 3) { showToast('دلیل حذف الزامی است.'); return; }
+   setBulkDropSaving(true);
+   try {
+     const res = await adminBulkEducationalDropAction({ studentId: currentStudent.id, enrollmentIds: bulkDropIds, reason: bulkDropReason.trim() });
+     if (res.ok) {
+       const sk = res.skipped?.length ?? 0;
+       showToast(`✅ ${res.dropped ?? 0} درس حذف آموزشی شد${sk ? ` — ${sk} ردیف رد شد` : ''}.`);
+       setBulkDropOpen(false); setBulkDropIds([]); setBulkDropReason('');
+       setTranscriptLoading(true);
+       getTranscript(currentStudent.id).then(r => setTranscript(r)).catch(() => setTranscript([])).finally(() => setTranscriptLoading(false));
+     } else {
+       showToast(res.error || 'حذف گروهی ناموفق بود.');
+     }
+   } finally { setBulkDropSaving(false); }
+ };
+ const saveTermStatus = async () => {
     if (!currentStudent || !termStatusModal) return;
     const code = Number(termStatusCode);
     if (!Number.isInteger(code) || !termStatusCode) { showToast('وضعیت نیمسال را انتخاب کنید.'); return; }
@@ -1164,6 +1188,14 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  title="تعیین وضعیت نیمسال (مرخصی، اخراج، …) حتی برای ترمی که درس ثبت نشده"
  >
  📅 تعیین وضعیت نیمسال
+ </button>
+ <button
+ type="button"
+ onClick={() => { setBulkDropIds([]); setBulkDropReason(''); setBulkDropOpen(true); }}
+ className="mr-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-2xs font-black text-rose-800 transition-colors hover:bg-rose-100"
+ title="حذف آموزشی (کد ۴۰۰) چند درس با یک دلیل"
+ >
+ 🗑 حذف آموزشی گروهی
  </button>
  </div>
  )}
@@ -2106,6 +2138,68 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </form>
  </Modal>
  )}
+
+ <Modal
+ open={bulkDropOpen}
+ onClose={() => setBulkDropOpen(false)}
+ title="🗑 حذف آموزشی گروهی"
+ size="lg"
+ footer={(
+ <div className="ms-auto flex items-center gap-2">
+ <button type="button" onClick={() => setBulkDropOpen(false)} className="rounded-lg bg-slate-100 px-4 py-2 font-bold text-slate-700 hover:bg-slate-200">انصراف</button>
+ <button type="button" onClick={saveBulkDrop} disabled={bulkDropSaving} className="rounded-lg bg-rose-700 px-5 py-2 font-bold text-white hover:bg-rose-800 disabled:bg-rose-400">
+ {bulkDropSaving ? 'در حال حذف…' : `🗑 حذف ${bulkDropIds.length} درس`}
+ </button>
+ </div>
+ )}
+ >
+ <div className="space-y-3 text-xs">
+ <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-2xs leading-5 text-rose-900">
+ درس‌های انتخاب‌شده با کد وضع «۴۰۰ — حذف آموزشی» ثبت می‌شوند و در کارنامه می‌مانند. ردیف‌هایی که نمرهٔ ثبت‌شده دارند حذف نمی‌شوند.
+ </p>
+ <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+ {(() => {
+   const rows = (transcript ?? []).filter(r => r.enrollmentId);
+   if (rows.length === 0) return <p className="p-3 text-slate-500">درسی برای این دانشجو ثبت نشده است.</p>;
+   const byTerm = new Map<string, typeof rows>();
+   for (const r of rows) {
+     const key = r.termTitle || r.termCode;
+     const arr = byTerm.get(key) ?? [];
+     arr.push(r);
+     byTerm.set(key, arr);
+   }
+   return [...byTerm.entries()].map(([term, list]) => (
+     <div key={term} className="border-b border-slate-100 last:border-0">
+       <p className="bg-slate-50 px-2 py-1 text-2xs font-black text-slate-700">{term}</p>
+       {list.map((r, i) => {
+         const id = Number(r.enrollmentId);
+         const hasGrade = r.gradeValue !== null && String(r.gradeValue).trim() !== '';
+         const checked = bulkDropIds.includes(id);
+         return (
+           <label key={`${id}-${i}`} className={`flex cursor-pointer items-center gap-2 px-2 py-1 text-2xs ${hasGrade ? 'cursor-not-allowed opacity-50' : 'hover:bg-rose-50'}`}>
+             <input
+               type="checkbox"
+               disabled={hasGrade}
+               checked={checked}
+               onChange={e => setBulkDropIds(prev => e.target.checked ? [...prev, id] : prev.filter(x => x !== id))}
+             />
+             <span className="font-mono">{r.courseCode}</span>
+             <span className="flex-1">{r.courseTitle}</span>
+             <span className="text-slate-500">نمره: {r.gradeValue ?? '—'}</span>
+             {hasGrade && <span className="font-bold text-amber-700">قابل حذف نیست</span>}
+           </label>
+         );
+       })}
+     </div>
+   ));
+ })()}
+ </div>
+ <div>
+ <label className="mb-1 block font-bold text-slate-700">دلیل حذف (الزامی)</label>
+ <textarea value={bulkDropReason} onChange={e => setBulkDropReason(e.target.value)} rows={2} className="w-full rounded-lg border border-slate-300 p-2" placeholder="مثلاً: حذف آموزشی پایان ترم با تأیید شورای آموزشی" />
+ </div>
+ </div>
+ </Modal>
 
  <Modal
  open={!!termStatusModal}
