@@ -115,6 +115,8 @@ export default function StudentsManagerClient(props: {
  facultyOptions?: { id: number; name: string }[];
  acceptOptions?: { code: string; title: string }[];
  termStatusOptions?: { code: number; title: string }[];
+ /** فهرست ترم‌های دانشگاه — برای تعیین وضعیت روی ترمی که هنوز ردیفی ندارد */
+ termChoices?: { code: string; title: string }[];
  deptOptions?: { id: number; name: string; facultyId: number | null }[];
  /** گزینه‌های محل تولد/صدور از geo (سراسری) — کد وزارت در سرور resolve می‌شود */
  geoPlaces?: { title: string; ministryCode: string | null }[];
@@ -203,6 +205,7 @@ export default function StudentsManagerClient(props: {
   const [termStatusCode, setTermStatusCode] = useState<string>('');
   const [termStatusReason, setTermStatusReason] = useState<string>('');
   const [termStatusSaving, setTermStatusSaving] = useState(false);
+ const [termPickCode, setTermPickCode] = useState<string>('');
 
  // مودال تاریخچه لاگ تغییرات نمره
  const [auditLogModalOpen, setAuditLogModalOpen] = useState(false);
@@ -375,7 +378,15 @@ export default function StudentsManagerClient(props: {
     const cur = (props.termStatusOptions ?? []).find(o => o.title === current);
     setTermStatusCode(cur ? String(cur.code) : '');
     setTermStatusReason('');
+    setTermPickCode(termCode);
     setTermStatusModal({ termCode, termTitle, current });
+  };
+  /** بازکردن مودال با انتخاب ترم — برای ترمی که هنوز هیچ ردیفی در کارنامه ندارد (مرخصی) */
+  const openTermStatusPicker = () => {
+    setTermStatusCode('');
+    setTermStatusReason('');
+    setTermPickCode((props.termChoices ?? [])[0]?.code ?? '');
+    setTermStatusModal({ termCode: '', termTitle: null, current: null });
   };
   const saveTermStatus = async () => {
     if (!currentStudent || !termStatusModal) return;
@@ -384,7 +395,9 @@ export default function StudentsManagerClient(props: {
     if (!termStatusReason.trim()) { showToast('دلیل تغییر وضعیت الزامی است.'); return; }
     setTermStatusSaving(true);
     try {
-      const res = await setStudentTermStateAction({ studentId: currentStudent.id, termCode: termStatusModal.termCode, statusCode: code, reason: termStatusReason.trim() });
+      const termCode = termStatusModal.termCode || termPickCode;
+      if (!termCode) { showToast('نیمسال را انتخاب کنید.'); setTermStatusSaving(false); return; }
+      const res = await setStudentTermStateAction({ studentId: currentStudent.id, termCode, statusCode: code, reason: termStatusReason.trim() });
       if (res.ok) { showToast(`وضعیت نیمسال به «${res.title || '—'}» تغییر کرد.`); setTermStatusModal(null); setTranscriptLoading(true); getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(() => setTranscript([])).finally(() => setTranscriptLoading(false)); }
       else { showToast(res.error || 'خطا در تغییر وضعیت نیمسال.'); }
     } finally { setTermStatusSaving(false); }
@@ -1142,6 +1155,18 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </div>
  )}
  </div>
+ {props.canEditTermStatus && currentStudent && (
+ <div className="mb-2 flex justify-end print:hidden">
+ <button
+ type="button"
+ onClick={openTermStatusPicker}
+ className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-2xs font-black text-indigo-800 transition-colors hover:bg-indigo-100"
+ title="تعیین وضعیت نیمسال (مرخصی، اخراج، …) حتی برای ترمی که درس ثبت نشده"
+ >
+ 📅 تعیین وضعیت نیمسال
+ </button>
+ </div>
+ )}
  {transcriptLoading ? (
  <p className="text-center text-slate-500 py-6">در حال بارگذاری کارنامه…</p>
  ) : !transcript || transcript.length === 0 ? (
@@ -2081,6 +2106,54 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </form>
  </Modal>
  )}
+
+ <Modal
+ open={!!termStatusModal}
+ onClose={() => setTermStatusModal(null)}
+ title="📅 وضعیت نیمسال"
+ size="md"
+ footer={(
+ <div className="ms-auto flex items-center gap-2">
+ <button type="button" onClick={() => setTermStatusModal(null)} className="rounded-lg bg-slate-100 px-4 py-2 font-bold text-slate-700 transition-colors hover:bg-slate-200">انصراف</button>
+ <button type="button" onClick={saveTermStatus} disabled={termStatusSaving} className="rounded-lg bg-indigo-700 px-5 py-2 font-bold text-white transition-colors hover:bg-indigo-800 disabled:bg-indigo-400">
+ {termStatusSaving ? 'در حال ذخیره…' : '💾 ذخیرهٔ وضعیت'}
+ </button>
+ </div>
+ )}
+ >
+ <div className="space-y-3 text-xs">
+ <div>
+ <label className="mb-1 block font-bold text-slate-700">نیمسال</label>
+ {termStatusModal?.termCode ? (
+ <p className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-mono text-slate-800">
+ {termStatusModal.termTitle || termStatusModal.termCode}
+ </p>
+ ) : (
+ <select value={termPickCode} onChange={e => setTermPickCode(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white p-2 font-mono">
+ {(props.termChoices ?? []).map(t => (
+ <option key={t.code} value={t.code}>{t.title}</option>
+ ))}
+ </select>
+ )}
+ </div>
+ <div>
+ <label className="mb-1 block font-bold text-slate-700">وضعیت</label>
+ <select value={termStatusCode} onChange={e => setTermStatusCode(e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white p-2">
+ <option value="">— انتخاب کنید —</option>
+ {(props.termStatusOptions ?? []).map(o => (
+ <option key={o.code} value={o.code}>{o.title}</option>
+ ))}
+ </select>
+ </div>
+ <div>
+ <label className="mb-1 block font-bold text-slate-700">دلیل (الزامی)</label>
+ <textarea value={termStatusReason} onChange={e => setTermStatusReason(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-300 p-2" placeholder="مثلاً: مرخصی تحصیلی با تأیید شورای آموزشی" />
+ </div>
+ <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-2xs leading-5 text-amber-900">
+ برای «مرخصی» باید دانشجو در آن نیمسال هیچ درس ثبت‌شده‌ای نداشته باشد؛ در غیر این صورت ابتدا دروس را حذف کنید.
+ </p>
+ </div>
+ </Modal>
 
  </div>
  );

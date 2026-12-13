@@ -2,7 +2,7 @@ import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizz
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
-import { degree_level_configs, departments, educational_regulations, faculties, legacy_code_maps, majors, roles, staff, students, term_status_types, thesis_progress, universities, user_roles, users } from '@/db/schema';
+import { academic_terms, degree_level_configs, departments, educational_regulations, faculties, legacy_code_maps, majors, roles, staff, students, term_status_types, thesis_progress, universities, user_roles, users } from '@/db/schema';
 import type { RegulationPick } from './types';
 import { currentExpertFilters, scopedMajorIds } from '@/lib/expert-scope';
 import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/university-scope';
@@ -361,6 +361,16 @@ export default async function AdminStudentsPage({
  .select({ code: term_status_types.code, title: term_status_types.title })
  .from(term_status_types)
  .orderBy(term_status_types.code);
+ // فهرست ترم‌ها — برای «تعیین وضعیت نیمسال» روی ترمی که هنوز هیچ ردیفی ندارد
+ // (مثلاً مرخصیِ ابتدای ترم). بدون این، ویرایش وضعیت فقط از سربرگ ترمِ موجود ممکن بود.
+ const termChoices = (
+ await db
+ .select({ code: academic_terms.termCode, title: academic_terms.title })
+ .from(academic_terms)
+ .where(isRealUniversityId(currentUniversityId) ? eq(academic_terms.universityId, currentUniversityId) : sql`1 = 0`)
+ .orderBy(desc(academic_terms.termCode))
+ .limit(40)
+ ).map(r => ({ code: r.code, title: r.title || r.code }));
  // ── محل تولد/صدور از geo (سراسری) — عنوان‌های یکتا با کد وزارت غیرخالی ──
  let geoPlaces: { title: string; ministryCode: string | null }[] = [];
  try {
@@ -549,6 +559,7 @@ const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).l
  degrees={degrees}
  acceptOptions={acceptOptions}
  termStatusOptions={termStatusOptions}
+ termChoices={termChoices}
  majorOptions={majorOptions}
  facultyOptions={facultyOptions}
  deptOptions={deptOptions}
