@@ -4706,3 +4706,171 @@ export const document_verify_codes = pgTable('document_verify_codes', {
 }, (t) => [
   index('idx_dvc_expires').on(t.expiresAt),
 ]);
+
+// ══════════════════════════════════════════════════════════════════════
+//  ماژول آزمون آنلاین — مهاجرت 0160 (هستهٔ تعریف و بانک سؤال)
+//  جدا از exam_sessions/exam_halls که چرخهٔ حضوری/کاغذی‌اند.
+//  مرجع طراحی: docs/PLAN-online-exam-module.md
+// ══════════════════════════════════════════════════════════════════════
+
+/** تعریف یک آزمون آنلاین — همهٔ ابعاد مدل (نوع، زمان، ساختار، رفتار، نظارت). */
+export const online_exam_defs = pgTable('online_exam_defs', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  termId: integer('termId').notNull().references(() => academic_terms.id),
+  offeringId: integer('offeringId').notNull().references(() => course_offerings.id),
+  comprehensiveExamId: integer('comprehensiveExamId').references((): AnyPgColumn => comprehensive_exams.id),
+
+  title: varchar('title', { length: 200 }).notNull(),
+  description: text('description'),
+
+  examType: varchar('examType', { length: 20 }).notNull().default('QUIZ'),
+  deliveryMode: varchar('deliveryMode', { length: 20 }).notNull().default('SCHEDULED'),
+  structureMode: varchar('structureMode', { length: 20 }).notNull().default('LINEAR'),
+  gradingMode: varchar('gradingMode', { length: 20 }).notNull().default('AUTO'),
+  questionBehaviour: varchar('questionBehaviour', { length: 30 }).notNull().default('DEFERRED'),
+  gradingMethod: varchar('gradingMethod', { length: 20 }).notNull().default('HIGHEST'),
+
+  startAt: timestamp('startAt', { withTimezone: true }),
+  endAt: timestamp('endAt', { withTimezone: true }),
+  durationMinutes: integer('durationMinutes').notNull().default(60),
+  graceSeconds: integer('graceSeconds').notNull().default(60),
+  attemptsAllowed: integer('attemptsAllowed').notNull().default(1),
+  passScore: numeric('passScore', { precision: 5, scale: 2 }),
+  decimalPlaces: smallint('decimalPlaces').notNull().default(2),
+
+  shuffleQuestions: smallint('shuffleQuestions').notNull().default(0),
+  shuffleOptions: smallint('shuffleOptions').notNull().default(0),
+  questionsPerPage: integer('questionsPerPage').notNull().default(1),
+  allowBackwardNav: smallint('allowBackwardNav').notNull().default(1),
+  allowReviewBeforeSubmit: smallint('allowReviewBeforeSubmit').notNull().default(1),
+
+  accessCodeHash: varchar('accessCodeHash', { length: 128 }),
+  ipAllowlist: text('ipAllowlist'),
+
+  requireProctor: smallint('requireProctor').notNull().default(0),
+  lockdownLevel: varchar('lockdownLevel', { length: 20 }).notNull().default('NONE'),
+  sebConfigKeyHash: varchar('sebConfigKeyHash', { length: 128 }),
+  sebExamKeyHash: varchar('sebExamKeyHash', { length: 128 }),
+  sebQuitPasswordHash: varchar('sebQuitPasswordHash', { length: 128 }),
+  webcamRequired: smallint('webcamRequired').notNull().default(0),
+
+  resultPolicy: varchar('resultPolicy', { length: 30 }).notNull().default('AFTER_PUBLISH'),
+  reviewPolicy: varchar('reviewPolicy', { length: 30 }).notNull().default('AFTER_CLOSE'),
+  reviewMatrix: jsonb('reviewMatrix'),
+
+  gradeComponent: varchar('gradeComponent', { length: 20 }).notNull().default('NONE'),
+  gradeSyncMode: varchar('gradeSyncMode', { length: 20 }).notNull().default('REPORT_ONLY'),
+  requireEduApproval: smallint('requireEduApproval').notNull().default(0),
+  levelCuts: jsonb('levelCuts'),
+
+  settingsJson: jsonb('settingsJson'),
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
+  publishedAt: timestamp('publishedAt', { withTimezone: true }),
+  publishedByUserId: integer('publishedByUserId').references((): AnyPgColumn => users.id),
+  closedAt: timestamp('closedAt', { withTimezone: true }),
+  createdByUserId: integer('createdByUserId').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_oe_defs_term_status').on(t.termId, t.status),
+  index('idx_oe_defs_offering').on(t.offeringId),
+  index('idx_oe_defs_window').on(t.startAt, t.endAt).where(sql`"status" IN ('PUBLISHED', 'RUNNING')`),
+]);
+
+/** بخش‌های آزمون — تایمر مستقل و دستورالعمل جدا. */
+export const online_exam_sections = pgTable('online_exam_sections', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  title: varchar('title', { length: 200 }).notNull(),
+  order: integer('order').notNull().default(0),
+  timeLimitMinutes: integer('timeLimitMinutes'),
+  instructions: text('instructions'),
+  shuffleQuestions: smallint('shuffleQuestions'),
+  questionsPerPage: integer('questionsPerPage'),
+}, (t) => [
+  unique('uq_oe_sections_order').on(t.examId, t.order),
+  index('idx_oe_sections_exam').on(t.examId, t.order),
+]);
+
+/** بانک سؤال — مستقل از آزمون؛ در انتشار به snapshot تبدیل می‌شود. */
+export const question_bank_items = pgTable('question_bank_items', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  courseId: integer('courseId').references(() => courses.id),
+  ownerStaffId: integer('ownerStaffId').references(() => staff.id),
+  type: varchar('type', { length: 30 }).notNull(),
+  stem: text('stem').notNull(),
+  stemFormat: varchar('stemFormat', { length: 20 }).notNull().default('MARKDOWN'),
+  mediaJson: jsonb('mediaJson'),
+  difficulty: smallint('difficulty').default(3),
+  bloomLevel: varchar('bloomLevel', { length: 20 }),
+  topicTags: text('topicTags'),
+  defaultScore: numeric('defaultScore', { precision: 6, scale: 2 }).notNull().default('1'),
+  negativeScore: numeric('negativeScore', { precision: 6, scale: 2 }).notNull().default('0'),
+  partialCreditMode: varchar('partialCreditMode', { length: 30 }).notNull().default('PROPORTIONAL'),
+  answerKeyJson: jsonb('answerKeyJson'),
+  explanation: text('explanation'),
+  settingsJson: jsonb('settingsJson'),
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
+  version: integer('version').notNull().default(1),
+  usageCount: integer('usageCount').notNull().default(0),
+  lastUsedAt: timestamp('lastUsedAt', { withTimezone: true }),
+  createdByUserId: integer('createdByUserId').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_qbi_pick').on(t.universityId, t.courseId, t.type, t.status),
+  index('idx_qbi_owner').on(t.ownerStaffId),
+  index('idx_qbi_course').on(t.courseId),
+]);
+
+/** گزینه/جفت/ناحیهٔ سؤال. */
+export const question_bank_options = pgTable('question_bank_options', {
+  id: serial('id').primaryKey(),
+  questionId: integer('questionId').notNull().references(() => question_bank_items.id, { onDelete: 'cascade' }),
+  order: integer('order').notNull().default(0),
+  label: varchar('label', { length: 10 }),
+  body: text('body').notNull(),
+  isCorrect: smallint('isCorrect').notNull().default(0),
+  scoreShare: numeric('scoreShare', { precision: 6, scale: 2 }),
+  matchKey: varchar('matchKey', { length: 100 }),
+  feedback: text('feedback'),
+}, (t) => [
+  unique('uq_qbo_order').on(t.questionId, t.order),
+  index('idx_qbo_question').on(t.questionId, t.order),
+]);
+
+/** سؤال داخل آزمون + snapshot قفل‌شده در لحظهٔ انتشار. */
+export const online_exam_questions = pgTable('online_exam_questions', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  sectionId: integer('sectionId').references(() => online_exam_sections.id, { onDelete: 'set null' }),
+  questionId: integer('questionId').references(() => question_bank_items.id, { onDelete: 'set null' }),
+  order: integer('order').notNull().default(0),
+  score: numeric('score', { precision: 6, scale: 2 }).notNull().default('1'),
+  isMandatory: smallint('isMandatory').notNull().default(1),
+  poolGroupId: varchar('poolGroupId', { length: 40 }),
+  snapshotJson: jsonb('snapshotJson'),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_oeq_exam').on(t.examId, t.order),
+  index('idx_oeq_section').on(t.sectionId),
+  index('idx_oeq_pool').on(t.examId, t.poolGroupId),
+]);
+
+/** قاعدهٔ استخر تصادفی — کدام سؤال‌ها و چند تا از بانک کشیده شوند. */
+export const online_exam_pool_rules = pgTable('online_exam_pool_rules', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  sectionId: integer('sectionId').references(() => online_exam_sections.id, { onDelete: 'cascade' }),
+  tagFilter: text('tagFilter'),
+  typeFilter: varchar('typeFilter', { length: 60 }),
+  difficultyMin: smallint('difficultyMin'),
+  difficultyMax: smallint('difficultyMax'),
+  drawCount: integer('drawCount').notNull(),
+  scoreEach: numeric('scoreEach', { precision: 6, scale: 2 }).notNull().default('1'),
+  drawMode: varchar('drawMode', { length: 20 }).notNull().default('PER_STUDENT'),
+}, (t) => [
+  index('idx_oepr_exam').on(t.examId, t.sectionId),
+]);
