@@ -8,6 +8,7 @@ import {
   saveLoanProductAction, saveSponsorAction,
 } from '../actions';
 import { saveLeaveWithdrawalRulesAction } from '../actions/tuition-leave';
+import type { LeaveRule, WithdrawalRule } from '@/lib/leave-tuition';
 
 type DiscountType = {
   id: number; code: string; title: string; kind: string;
@@ -42,8 +43,7 @@ type SubjectFeeType = {
 };
 type Term = { id: number; termCode: string; termTitle: string };
 
-type LeaveRule = { fixedCoefficient: number; variableUnits: number };
-type WithdrawalRule = LeaveRule & { degreeLevelId: number; note?: string | null };
+type WithdrawalUnits = import('@/lib/leave-tuition').WithdrawalUnits;
 
 const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 const inputCls =
@@ -600,13 +600,15 @@ export default function RulesClient(props: {
                   <tr className="bg-slate-50 text-slate-600">
                     <th className="border border-slate-200 p-1.5 text-right">مقطع</th>
                     <th className="border border-slate-200 p-1.5">ضریب شهریهٔ ثابت</th>
-                    <th className="border border-slate-200 p-1.5">تعداد واحد شهریهٔ متغیر</th>
+                    <th className="border border-slate-200 p-1.5">واحد نظری</th>
+                    <th className="border border-slate-200 p-1.5">واحد عملی</th>
+                    <th className="border border-slate-200 p-1.5">واحد عمومی</th>
                     <th className="border border-slate-200 p-1.5">عمل</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[{ id: 0, title: 'پیش‌فرض همهٔ مقاطع' }, ...props.degrees].map(d => {
-                    const row = withdrawal.find(r => r.degreeLevelId === d.id) ?? { degreeLevelId: d.id, fixedCoefficient: 0, variableUnits: 0 };
+                    const row = withdrawal.find(r => r.degreeLevelId === d.id) ?? { degreeLevelId: d.id, fixedCoefficient: 0, unitsByType: { theory: 0, practical: 0, general: 0 } };
                     const has = withdrawal.some(r => r.degreeLevelId === d.id);
                     return (
                       <tr key={d.id}>
@@ -623,11 +625,27 @@ export default function RulesClient(props: {
                         </td>
                         <td className="border border-slate-200 p-1">
                           <input type="number" min={0} max={40}
-                            value={row.variableUnits}
+                            value={row.unitsByType.theory}
                             onChange={e => {
                               const v = Number(e.target.value);
-                              setWithdrawal(prev => has ? prev.map(r => r.degreeLevelId === d.id ? { ...r, variableUnits: v } : r) : [...prev, { ...row, variableUnits: v }]);
-                            }} className={inputCls} />
+                              setWithdrawal(prev => has ? prev.map(r => r.degreeLevelId === d.id ? { ...r, unitsByType: { ...r.unitsByType, theory: v } } : r) : [...prev, { ...row, unitsByType: { ...row.unitsByType, theory: v } }]);
+                            }} className={inputCls} title="واحد درس نظری" />
+                        </td>
+                        <td className="border border-slate-200 p-1">
+                          <input type="number" min={0} max={40}
+                            value={row.unitsByType.practical}
+                            onChange={e => {
+                              const v = Number(e.target.value);
+                              setWithdrawal(prev => has ? prev.map(r => r.degreeLevelId === d.id ? { ...r, unitsByType: { ...r.unitsByType, practical: v } } : r) : [...prev, { ...row, unitsByType: { ...row.unitsByType, practical: v } }]);
+                            }} className={inputCls} title="واحد درس عملی" />
+                        </td>
+                        <td className="border border-slate-200 p-1">
+                          <input type="number" min={0} max={40}
+                            value={row.unitsByType.general}
+                            onChange={e => {
+                              const v = Number(e.target.value);
+                              setWithdrawal(prev => has ? prev.map(r => r.degreeLevelId === d.id ? { ...r, unitsByType: { ...r.unitsByType, general: v } } : r) : [...prev, { ...row, unitsByType: { ...row.unitsByType, general: v } }]);
+                            }} className={inputCls} title="واحد درس عمومی" />
                         </td>
                         <td className="border border-slate-200 p-1 text-center">
                           {has && d.id !== 0 && (

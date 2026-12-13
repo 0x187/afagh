@@ -33,13 +33,18 @@ async function main() {
     const ch2 = computeLeaveCharge({ fixedTuition: 2_000_000, perUnitTuition: 350_000, rule: { fixedCoefficient: 0.5, variableUnits: 2 } });
     ok(ch2.fixed === 1_000_000 && ch2.variable === 700_000 && ch2.total === 1_700_000, 'مرخصی با نصف ثابت + ۲ واحد متغیر');
 
-    const rules = parseWithdrawalRules('[{"degreeLevelId":3,"fixedCoefficient":0.5,"variableUnits":6},{"degreeLevelId":0,"fixedCoefficient":1,"variableUnits":0}]');
+    const rules = parseWithdrawalRules('[{"degreeLevelId":3,"fixedCoefficient":0.5,"unitsByType":{"theory":6,"practical":2,"general":1}},{"degreeLevelId":0,"fixedCoefficient":1,"variableUnits":4}]');
     ok(rules.length === 2, 'قواعد انصراف از JSON خوانده می‌شود');
     ok(resolveWithdrawalRule(rules, 3)?.fixedCoefficient === 0.5, 'قاعدهٔ اختصاصی مقطع مقدم است');
     ok(resolveWithdrawalRule(rules, 9)?.degreeLevelId === 0, 'مقطع بدون قاعده → ردیف پیش‌فرض (۰)');
-    const w = computeWithdrawalCharge({ degreeLevelId: 3, fixedTuition: 2_000_000, perUnitTuition: 350_000, rules });
-    ok(w !== null && w.total === 1_000_000 + 6 * 350_000, 'انصراف: نصف ثابت + ۶ واحد متغیر');
-    ok(computeWithdrawalCharge({ degreeLevelId: 7, fixedTuition: 100, perUnitTuition: 10, rules: [] }) === null, 'بدون قاعده → null (بدون برداشت خودکار)');
+    ok(rules[1].unitsByType.theory === 4 && rules[1].unitsByType.practical === 0, 'فرمت قدیمی (variableUnits) به‌عنوان واحد نظری تفسیر می‌شود');
+    const rates = { theory: 350_000, practical: 500_000, general: 200_000 };
+    const w = computeWithdrawalCharge({ degreeLevelId: 3, fixedTuition: 2_000_000, perUnit: rates, rules });
+    ok(w !== null && w.total === 1_000_000 + 6 * 350_000 + 2 * 500_000 + 1 * 200_000, 'انصراف: نصف ثابت + ۶ نظری + ۲ عملی + ۱ عمومی');
+    ok(w !== null && w.formula.includes('نظری'), 'فرمولِ نمایشی، تفکیک نوع درس را نشان می‌دهد');
+    const w0 = computeWithdrawalCharge({ degreeLevelId: 9, fixedTuition: 1_000_000, perUnit: rates, rules });
+    ok(w0 !== null && w0.total === 1_000_000 + 4 * 350_000, 'پیش‌فرض: فرمت قدیمی = ۴ واحد نظری');
+    ok(computeWithdrawalCharge({ degreeLevelId: 7, fixedTuition: 100, perUnit: rates, rules: [] }) === null, 'بدون قاعده → null (بدون برداشت خودکار)');
   }
 
   console.log('\n— پنل و سیم‌کشی —');
