@@ -377,8 +377,11 @@ export async function submitAttempt(
         .limit(1);
       if (!attempt) throw new Error('تلاش پیدا نشد.');
 
+      const [exam] = await tx.select().from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
+      if (!exam) throw new Error('آزمون پیدا نشد.');
+
       if (attempt.status !== 'IN_PROGRESS') {
-        const visibleNow = isResultVisible(exam?.resultPolicy ?? 'AFTER_PUBLISH', exam?.status ?? '', attempt.status, attempt.submittedAt);
+        const visibleNow = isResultVisible(exam.resultPolicy, exam.status, attempt.status, attempt.submittedAt);
         return {
           ok: true as const,
           status: attempt.status,
@@ -390,9 +393,6 @@ export async function submitAttempt(
           needsManual: attempt.status === 'SUBMITTED',
         };
       }
-
-      const [exam] = await tx.select().from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
-      if (!exam) throw new Error('آزمون پیدا نشد.');
 
       const aqs = await tx.select().from(online_exam_attempt_questions)
         .where(eq(online_exam_attempt_questions.attemptId, attemptId))

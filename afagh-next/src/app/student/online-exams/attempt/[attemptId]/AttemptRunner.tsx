@@ -18,7 +18,7 @@ type ApiState = {
   answers: Record<number, StudentAnswer>;
   resultVisible: boolean;
 };
-type DoneResult = { status: string; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; needsManual: boolean };
+type DoneResult = { status: string; resultVisible: boolean; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; needsManual: boolean };
 
 const fmt = (ms: number) => {
   const s = Math.floor(ms / 1000);

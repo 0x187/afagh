@@ -139,11 +139,16 @@ export async function getAttemptForGrading(
         finalScore: aq.finalScore == null ? null : Number(aq.finalScore),
         gradingStatus: aq.gradingStatus,
         graderComment: aq.graderComment,
-        studentText: resolved?.kind === 'TEXT' ? resolved.text : resolved?.kind === 'FILE' ? resolved.text ?? null : null,
+        studentText: (() => {
+          if (!resolved) return null;
+          if (resolved.kind === 'TEXT') return resolved.text;
+          if (resolved.kind === 'FILE') return resolved.text ?? null;
+          return null;
+        })(),
         files,
         selected: resolved?.kind === 'CHOICE' ? resolved.selected.join(',') : null,
         correctLabels: snapshot.answerKey?.kind === 'CHOICE' ? snapshot.answerKey.correctLabels : [],
-        explanation: snapshot.explanation,
+        explanation: snapshot.explanation ?? null,
       });
     }
 
@@ -200,7 +205,7 @@ export async function saveManualGrade(
         manualScore: String(manualScore),
         finalScore: String(manualScore),
         gradingStatus: 'MANUAL_GRADED',
-        graderUserId: userId,
+        graderUserId: user.id,
         graderComment: comment?.trim() || null,
       }).where(eq(online_exam_attempt_questions.id, aqId));
 
@@ -226,7 +231,7 @@ export async function saveManualGrade(
         passed,
       }).where(eq(online_exam_attempts.id, attemptId));
 
-      await auditChain(tx, userId, 'ONLINE_EXAM_MANUAL_GRADE', 'online_exam_attempt_questions', aqId, {
+      await auditChain(tx, user.id, 'ONLINE_EXAM_MANUAL_GRADE', 'online_exam_attempt_questions', aqId, {
         attemptId, score: manualScore, pending,
       });
 
@@ -258,7 +263,7 @@ export async function publishResults(
           eq(online_exam_attempts.status, 'GRADED'),
         ))
         .returning({ id: online_exam_attempts.id });
-      await auditChain(tx, userId, 'ONLINE_EXAM_RESULTS_PUBLISH', 'online_exam_defs', examId, {
+      await auditChain(tx, user.id, 'ONLINE_EXAM_RESULTS_PUBLISH', 'online_exam_defs', examId, {
         published: rows.length,
       });
       return rows.length;
@@ -334,7 +339,13 @@ export async function getExamAnalysis(
 
     return {
       ok: true,
-      summary: examSummaryOf(attempts, exam.passScore != null),
+      summary: examSummaryOf(attempts.map(a => ({
+        status: String(a.status),
+        score: a.score == null ? null : Number(a.score),
+        maxScore: a.maxScore == null ? null : Number(a.maxScore),
+        percentage: a.percentage == null ? null : Number(a.percentage),
+        passed: a.passed == null ? null : Number(a.passed) === 1,
+      })), exam.passScore != null),
       distribution: scoreDistribution(
         gradedAttempts.map(a => ({ score: Number(a.score ?? 0), maxScore: Number(a.maxScore ?? 0) })),
       ),
