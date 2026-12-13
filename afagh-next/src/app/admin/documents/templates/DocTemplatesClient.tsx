@@ -44,6 +44,9 @@ export default function DocTemplatesClient({
   const [qrSource, setQrSource] = useState<QrSource>(current?.qrSource ?? 'AUTO');
   const [qrUrlTemplate, setQrUrlTemplate] = useState(current?.qrUrlTemplate ?? '');
   const [showPreview, setShowPreview] = useState(true);
+  const [docStyleDraft, setDocStyleDraft] = useState<Partial<{ font: string; size: number; lh: number }>>({});
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [directEdit, setDirectEdit] = useState(false);
   const [fieldGroup, setFieldGroup] = useState<DocPlaceholderGroup | 'ALL'>('ALL');
   const [fieldQuery, setFieldQuery] = useState('');
   const [docxInfo, setDocxInfo] = useState<{ name: string | null; size: number | null }>({
@@ -119,6 +122,49 @@ export default function DocTemplatesClient({
     return renderDocTemplate(tpl, sampleDocVars(active));
   }, [qrSource, qrUrlTemplate, active, meta]);
 
+  // ── فونت/اندازهٔ قالب: بلوک <style data-doc-style> داخل خود قالب ذخیره می‌شود ──
+  // و چون رندر نهایی داخل .transcript-print-area است، همان بلوک در چاپ هم اعمال می‌شود.
+  const parsedDocStyle = useMemo(() => {
+    const css = new RegExp('data-doc-style>\\s*\\.doc-style\\s*\\{([^}]*)\\}').exec(template)?.[1] ?? '';
+    const font = new RegExp('font-family:\\s*([^;]+);?').exec(css)?.[1]?.trim() ?? 'Vazirmatn, Tahoma, sans-serif';
+    const size = Number(new RegExp('font-size:\\s*([\\d.]+)pt').exec(css)?.[1] ?? '12');
+    const lh = Number(new RegExp('line-height:\\s*([\\d.]+)').exec(css)?.[1] ?? '1.9');
+    return {
+      font,
+      size: Number.isFinite(size) && size > 4 ? size : 12,
+      lh: Number.isFinite(lh) && lh >= 1 ? lh : 1.9,
+    };
+  }, [template]);
+
+  const docStyle = useMemo(() => ({ ...parsedDocStyle, ...docStyleDraft }), [parsedDocStyle, docStyleDraft]);
+
+  const applyDocStyle = (tpl: string, st: { font: string; size: number; lh: number }): string => {
+    const stripped = tpl.replace(new RegExp('<style data-doc-style>[\\s\\S]*?</style>\\s*', 'g'), '');
+    const block = '<style data-doc-style>\n.transcript-print-area, .doc-style-root { font-family: ' + st.font + '; font-size: ' + st.size + 'pt; line-height: ' + st.lh + '; }\n</style>\n';
+    return block + stripped;
+  };
+
+  const setDocStyleInTemplate = (st: { font: string; size: number; lh: number }) => setTemplate(applyDocStyle(template, st));
+
+  /** نگاشت معکوسِ دادهٔ نمونه → تگ‌ها؛ برای «ویرایش مستقیم پیش‌نمایش» */
+  const reverseMap = useMemo(() => {
+    const vars = sampleDocVars(active);
+    return Object.entries(vars)
+      .filter(([, v]) => typeof v === 'string' && v.length > 0 && !String(v).includes('<'))
+      .map(([k, v]) => [String(v), '{{' + k + '}}'] as [string, string])
+      .sort((a, b) => b[0].length - a[0].length);
+  }, [active]);
+
+  const applyDirectEdit = () => {
+    const body = iframeRef.current?.contentDocument?.querySelector('.sheet');
+    if (!body) { setMsg({ kind: 'err', text: 'پیش‌نمایش برای ویرایش در دسترس نیست.' }); return; }
+    let html = body.innerHTML;
+    for (const [sample, token] of reverseMap) html = html.split(sample).join(token);
+    setTemplate(html);
+    setMsg({ kind: 'ok', text: 'ویرایش پیش‌نمایش به قالب منتقل شد؛ فیلدهای {{…}} را بازبینی کنید.' });
+  };
+
+
   const previewHtml = useMemo(() => {
     const vars = sampleDocVars(active);
     vars.universityName = universityName || vars.universityName;
@@ -127,11 +173,11 @@ export default function DocTemplatesClient({
     vars.verifyUrl = vars.qrUrl;
     const body = renderDocTemplate(template, vars);
     return `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8" />
-      <style>html,body{margin:0;padding:0;background:#e5e7eb}
+      ${applyDocStyle('', docStyle).replace(/^\n/, '')}html,body{margin:0;padding:0;background:#e5e7eb}
         .sheet{background:#fff;width:190mm;min-height:277mm;margin:8px auto;padding:6mm;box-sizing:border-box;box-shadow:0 1px 8px rgba(0,0,0,.25)}
         @media (max-width:520px){ .sheet{width:100%;min-height:auto} }</style></head>
       <body><div class="sheet">${body}</div></body></html>`;
-  }, [template, title, universityName, active, qrExample]);
+  }, [template, title, universityName, active, qrExample, docStyle]);
 
   const save = () => {
     setMsg(null);
@@ -347,6 +393,23 @@ export default function DocTemplatesClient({
                   {showPreview ? 'بستن پیش‌نمایش' : 'نمایش پیش‌نمایش'}
                 </button>
               </div>
+              <div className="flex flex-wrap items-end gap-2 mb-2 print:hidden">
+                <label className="flex flex-col gap-0.5 text-2xs font-bold text-slate-700">فونت سند
+                  <select value={docStyle.font} onChange={e => setDocStyleInTemplate({ ...docStyle, font: e.target.value })} className="border border-slate-300 rounded px-2 py-1 text-2xs" dir="ltr">
+                    <option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn / Tahoma</option>
+                    <option value="IRANSans, Tahoma, sans-serif">IRANSans</option>
+                    <option value="Nazanin, Tahoma, sans-serif">Nazanin</option>
+                    <option value="Tahoma, sans-serif">Tahoma</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-0.5 text-2xs font-bold text-slate-700">اندازهٔ پایه (pt)
+                  <input type="number" min={6} max={24} step={0.5} value={docStyle.size} onChange={e => setDocStyleInTemplate({ ...docStyle, size: Number(e.target.value) })} className="w-20 border border-slate-300 rounded px-2 py-1 text-2xs" dir="ltr" />
+                </label>
+                <label className="flex flex-col gap-0.5 text-2xs font-bold text-slate-700">ارتفاع خط
+                  <input type="number" min={1} max={3} step={0.1} value={docStyle.lh} onChange={e => setDocStyleInTemplate({ ...docStyle, lh: Number(e.target.value) })} className="w-20 border border-slate-300 rounded px-2 py-1 text-2xs" dir="ltr" />
+                </label>
+                <span className="text-3xs text-slate-500 pb-1.5">بلوک فونت خودکار در قالب ذخیره و در چاپ اعمال می‌شود</span>
+              </div>
               <textarea ref={taRef} value={template} onChange={(e) => setTemplate(e.target.value)} spellCheck={false} dir="ltr"
                 className="w-full h-72 border border-slate-200 rounded-lg p-2 font-mono text-2xs leading-5" />
             </div>
@@ -427,7 +490,17 @@ export default function DocTemplatesClient({
               سپس از صفحهٔ چاپ سند، «خروجی آزمایشی» را ببینید.
             </div>
           ) : showPreview ? (
-            <iframe title="پیش‌نمایش سند" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-slate-200 bg-slate-100" />
+            <>
+            <div className="flex flex-wrap gap-2 mb-2 print:hidden">
+              <button type="button" onClick={() => { const doc = iframeRef.current?.contentDocument; if (doc?.body) { doc.body.contentEditable = directEdit ? 'false' : 'true'; setDirectEdit(!directEdit); } }} className={`px-2.5 py-1 rounded-lg text-2xs font-black border ${directEdit ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-indigo-700 border-indigo-300 hover:bg-indigo-50'}`}>
+                {directEdit ? '✏️ حالت ویرایش فعال — متن را در پیش‌نمایش تغییر دهید' : '✏️ ویرایش مستقیم پیش‌نمایش'}
+              </button>
+              {directEdit && (
+                <button type="button" onClick={applyDirectEdit} className="px-2.5 py-1 rounded-lg text-2xs font-black bg-emerald-700 text-white hover:bg-emerald-800">✅ انتقال ویرایش به قالب</button>
+              )}
+            </div>
+            <iframe ref={iframeRef} title="پیش‌نمایش سند" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-slate-200 bg-slate-100" />
+            </>
           ) : (
             <p className="text-2xs text-slate-400 font-bold">پیش‌نمایش بسته است.</p>
           )}
