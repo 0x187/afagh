@@ -81,10 +81,11 @@ now_min() { echo $(( $(date +%s) / 60 )); }
 RETRY_MIN=$(num "${SCHEDULER_RETRY_MIN:-5}" 5)
 FAIL_ALERT_AT=$(num "${SCHEDULER_FAIL_ALERT_AT:-3}" 3)
 
-# call <برچسب> <مسیر> <کلید> <نام متغیرِ next> <بازهٔ عادی دقیقه>
+# call <برچسب> <مسیر> <کلید> <نام متغیرِ next> <بازهٔ عادی دقیقه> [مهلت ثانیه]
 # در POSIX ش (alpine) مقداردهی متغیر پویا فقط با eval ممکن است.
 call() {
   _label="$1" _path="$2" _secret="$3" _nextvar="$4" _interval="$5"
+  _timeout="${6:-180}"
   if [ -z "$_secret" ]; then
     echo "[scheduler] $_label: کلید محرمانه تنظیم نشده — فراخوانی نشد"
     return 0
@@ -92,7 +93,11 @@ call() {
   _tmp=$(mktemp 2>/dev/null || echo /tmp/afagh-cron.$$)
   # ⚠️ مسیرهای /api/cron/* کار واقعی را فقط با POST انجام می‌دهند؛ GET فقط
   #    وضعیت خواندنی می‌دهد. بدون --post-data همهٔ پویش‌ها بی‌صدا no-op بودند.
-  _err=$(wget -q -O "$_tmp" --post-data="" --header="x-cron-secret: $_secret" "$APP_URL$_path" 2>&1)
+  # ⚠️ `-T`: بدون سقف زمانی، یک endpointِ گیرکرده کل حلقه را می‌خواباند و
+  #    پویش‌های بعدی (مثل پاک‌سازی وب‌کم که آخر صف است) هرگز اجرا نمی‌شوند.
+  #    این واقعاً رخ داد: پس از ری‌استارت اپ، درخواست پویش فارغ‌التحصیلی بی‌پاسخ
+  #    ماند و حلقه ۹ دقیقه پشت همان یک تماس ایستاد.
+  _err=$(wget -q -T "$_timeout" -O "$_tmp" --post-data="" --header="x-cron-secret: $_secret" "$APP_URL$_path" 2>&1)
   _rc=$?
   _body=$(head -c 220 "$_tmp" 2>/dev/null | tr '\n' ' ')
   rm -f "$_tmp"
@@ -178,7 +183,7 @@ while :; do
   fi
 
   if [ "$now" -ge "$next_grad" ]; then
-    call grad "/api/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN"
+    call grad "/api/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN" 600
   fi
 
   if [ "$now" -ge "$next_bi" ]; then
