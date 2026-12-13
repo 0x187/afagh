@@ -95,21 +95,32 @@ async function main() {
   if (CLEANUP) return;
 
   // ── ترم جدا (isCurrent=0) ─────────────────────────────────────────────
-  await c.query(
-    `INSERT INTO academic_terms ("termCode",title,"termType","isCurrent")
-     VALUES ($1,'نیمسال آزمون بار آنلاین', 'NORMAL', 0)
-     ON CONFLICT ("termCode") DO UPDATE SET title=EXCLUDED.title`,
-    [TERM_CODE],
-  );
-  const termId = (await c.query(`SELECT id FROM academic_terms WHERE "termCode"=$1`, [TERM_CODE])).rows[0].id;
+  // ⚠ ON CONFLICT ("termCode") کار نمی‌کند: یکتایی واقعی (universityId, termCode)
+  //   است و universityId این‌جا NULL ⇒ NULL هرگز تعارض نمی‌سازد. پس دستی upsert.
+  const termRow = (await c.query(
+    `SELECT id FROM academic_terms WHERE "termCode"=$1 LIMIT 1`, [TERM_CODE],
+  )).rows[0];
+  if (termRow) {
+    await c.query(`UPDATE academic_terms SET title=$2 WHERE id=$1`, [termRow.id, 'نیمسال آزمون بار آنلاین']);
+  } else {
+    await c.query(
+      `INSERT INTO academic_terms ("termCode",title,"termType","isCurrent")
+       VALUES ($1,'نیمسال آزمون بار آنلاین', 'NORMAL', 0)`,
+      [TERM_CODE],
+    );
+  }
+  const termId = (await c.query(`SELECT id FROM academic_terms WHERE "termCode"=$1 LIMIT 1`, [TERM_CODE])).rows[0].id;
 
   // ── درس + ارائه ──────────────────────────────────────────────────────
-  const courseId = (await c.query(
-    `INSERT INTO courses (code,title,units,"courseType","gradingType")
-     VALUES ($1,'درس بار-آزمایی آنلاین',3,'نظری','NUMERIC')
-     ON CONFLICT (code) DO UPDATE SET title=EXCLUDED.title RETURNING id`,
-    [COURSE_CODE],
-  )).rows[0].id;
+  // یکتایی واقعی (universityId, code) است و universityId=NULL ⇒ همان داستان.
+  let courseId = (await c.query(`SELECT id FROM courses WHERE code=$1 LIMIT 1`, [COURSE_CODE])).rows[0]?.id;
+  if (!courseId) {
+    courseId = (await c.query(
+      `INSERT INTO courses (code,title,units,"courseType","gradingType")
+       VALUES ($1,'درس بار-آزمایی آنلاین',3,'نظری','NUMERIC') RETURNING id`,
+      [COURSE_CODE],
+    )).rows[0].id;
+  }
 
   const existingOffering = (await c.query(
     `SELECT id FROM course_offerings WHERE "termId"=$1 AND "courseId"=$2 LIMIT 1`,
@@ -137,26 +148,39 @@ async function main() {
   }
 
   // ── ۲۰۰۰ کاربر (رمز ساختگی معتبر؛ ورود از این حساب‌ها لازم نیست) ──────
+  // users.nationalCode یکتا نیست؛ پس «فقط اگر هیچ‌کدام نیست» درج می‌کنیم تا
+  // اجرای دوباره بدون --reset دادهٔ تکراری نسازد.
   const salt = crypto.randomBytes(16).toString('hex');
   const dummyHash = `${salt}:${crypto.scryptSync('load-only-not-a-login', salt, 32).toString('hex')}`;
-  await c.query(
-    `INSERT INTO users ("nationalCode","firstName","lastName","passwordHash","isActive","mustChangePassword")
-     SELECT $1 || lpad(g::text, 8, '0'), 'بار', 'آزمون ' || g, $2, 1, 0
-     FROM generate_series(1, $3::int) g
-     ON CONFLICT ("nationalCode") DO NOTHING`,
-    [NC_PREFIX, dummyHash, STUDENTS],
-  );
+  const haveUsers = Number((await c.query(
+    `SELECT count(*)::int n FROM users WHERE "nationalCode" LIKE $1 AND "firstName"='بار'`,
+    [`${NC_PREFIX}%`],
+  )).rows[0].n);
+  if (haveUsers === 0) {
+    await c.query(
+      `INSERT INTO users ("nationalCode","firstName","lastName","passwordHash","isActive","mustChangePassword")
+       SELECT $1 || lpad(g::text, 8, '0'), 'بار', 'آزمون ' || g, $2, 1, 0
+       FROM generate_series(1, $3::int) g`,
+      [NC_PREFIX, dummyHash, STUDENTS],
+    );
+  }
 
   // ── دانشجو + ثبت‌نام ─────────────────────────────────────────────────
-  await c.query(
-    `INSERT INTO students ("userId","studentCode","degreeLevelId","regulationId","entryYear","status")
-     SELECT u.id, $1 || lpad((row_number() OVER (ORDER BY u.id))::text, 8, '0'), $2, $3, 1404, 'ACTIVE'
-     FROM users u
-     WHERE u."nationalCode" LIKE $4 AND u."firstName"='بار'
-     ORDER BY u.id
-     ON CONFLICT ("studentCode") DO NOTHING`,
-    [ST_PREFIX, deg.id, reg.id, `${NC_PREFIX}%`],
-  );
+  // یکتایی (universityId, studentCode) با NULL هم تعارض نمی‌سازد؛ پس فقط وقتی
+  // هیچ دانشجوی بار در DB نیست درج می‌کنیم.
+  const haveStudents = Number((await c.query(
+    `SELECT count(*)::int n FROM students WHERE "studentCode" LIKE $1`, [`${ST_PREFIX}%`],
+  )).rows[0].n);
+  if (haveStudents === 0) {
+    await c.query(
+      `INSERT INTO students ("userId","studentCode","degreeLevelId","regulationId","entryYear","status")
+       SELECT u.id, $1 || lpad((row_number() OVER (ORDER BY u.id))::text, 8, '0'), $2, $3, 1404, 'ACTIVE'
+       FROM users u
+       WHERE u."nationalCode" LIKE $4 AND u."firstName"='بار'
+       ORDER BY u.id`,
+      [ST_PREFIX, deg.id, reg.id, `${NC_PREFIX}%`],
+    );
+  }
 
   await c.query(
     `INSERT INTO enrollments ("studentId","offeringId",status,"gradeStatus")
