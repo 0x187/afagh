@@ -253,6 +253,8 @@ try {
     'teaching_role_defs',
     // نرخ ساعتی حق‌التدریس ترم (0154) — staffId دارد ⇒ RLS اجباری (سیاست: teaching_term_rates_admin_read)
     'teaching_term_rates',
+    // آزمون آنلاین — تلاش/پاسخ/رخداد (0161): studentId دارند ⇒ RLS اجباری
+    'online_exam_attempts','online_exam_attempt_questions','online_exam_events',
     // مشخصات ترمی استاد (0155) — staffId دارد ⇒ RLS اجباری (سیاست: professor_term_profiles_admin_read)
     'professor_term_profiles',
     'classroom_edu_experts',

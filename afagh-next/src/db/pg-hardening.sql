@@ -1399,3 +1399,112 @@ CREATE POLICY gl_posting_rules_rw ON "gl_posting_rules" FOR ALL TO afagh_app
   WITH CHECK (EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
     WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
       AND r."code" IN ('ADMIN','FINANCE_EXPERT','FINANCE')));
+
+
+-- ── آزمون آنلاین — تلاش/پاسخ/رخداد (مهاجرت 0161): studentId دارند → RLS اجباری ──
+-- دانشجو فقط ردیف‌های خودش؛ مدیر/کارشناس آموزش با نقش؛ استاد فقط تلاش‌های درس خودش.
+-- نوشتن: دانشجو ردیف‌های خودش (موتور)؛ استاد فقط تصحیح سؤال‌های تلاشِ درس خودش (فاز ۴).
+
+ALTER TABLE "online_exam_attempts" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oea_owner_read ON "online_exam_attempts";
+CREATE POLICY oea_owner_read ON "online_exam_attempts" FOR SELECT TO afagh_app
+  USING (
+    "studentId" IN (SELECT "id" FROM "students"
+                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int)
+    OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_defs" d
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE d."id" = "online_exam_attempts"."examId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );
+DROP POLICY IF EXISTS oea_owner_write ON "online_exam_attempts";
+CREATE POLICY oea_owner_write ON "online_exam_attempts" FOR ALL TO afagh_app
+  USING (
+    "studentId" IN (SELECT "id" FROM "students"
+                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int)
+    OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+  )
+  WITH CHECK (
+    "studentId" IN (SELECT "id" FROM "students"
+                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int)
+    OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+  );
+
+ALTER TABLE "online_exam_attempt_questions" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oeaq_owner ON "online_exam_attempt_questions";
+CREATE POLICY oeaq_owner ON "online_exam_attempt_questions" FOR ALL TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "online_exam_attempts" a
+            WHERE a."id" = "online_exam_attempt_questions"."attemptId"
+              AND a."studentId" IN (SELECT "id" FROM "students"
+                                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int))
+    OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_attempt_questions"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM "online_exam_attempts" a
+            WHERE a."id" = "online_exam_attempt_questions"."attemptId"
+              AND a."studentId" IN (SELECT "id" FROM "students"
+                                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_attempt_questions"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  );
+
+ALTER TABLE "online_exam_events" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oee_owner ON "online_exam_events";
+CREATE POLICY oee_owner ON "online_exam_events" FOR ALL TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "online_exam_attempts" a
+            WHERE a."id" = "online_exam_events"."attemptId"
+              AND a."studentId" IN (SELECT "id" FROM "students"
+                                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int))
+    OR EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+               WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+                 AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+    OR EXISTS (
+      SELECT 1 FROM "online_exam_attempts" a
+      JOIN "online_exam_defs" d ON d."id" = a."examId"
+      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
+      WHERE a."id" = "online_exam_events"."attemptId"
+        AND (o."professorId" = s."id"
+             OR EXISTS (SELECT 1 FROM "offering_professors" op
+                        WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
+    )
+  )
+  WITH CHECK (
+    EXISTS (SELECT 1 FROM "online_exam_attempts" a
+            WHERE a."id" = "online_exam_events"."attemptId"
+              AND a."studentId" IN (SELECT "id" FROM "students"
+                                    WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int))
+  );
