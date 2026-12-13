@@ -85,8 +85,8 @@ console.log('\n۲٫۵) برش تعیین سطح');
   });
   eq('برش معتبر', r.ok, true);
   eq('مرتب نزولی و بدون تکرار', r.levelCuts, [
-    { minPercent: 60, label: 'B1' },
-    { minPercent: 0, label: 'A1' },
+    { label: 'B1', minPercent: 60 },
+    { label: 'A1', minPercent: 0 },
   ]);
   eq('برچسب خالی نامعتبر', validateExamSettings({
     ...base, levelCuts: [{ minPercent: 10, label: '  ' }],

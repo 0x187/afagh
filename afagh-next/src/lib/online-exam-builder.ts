@@ -9,7 +9,7 @@
  * هیچ وابستگی به DB/Next ندارد؛ `online-exam-actions` فقط نتیجه را می‌نویسد.
  */
 import { shuffleWithSeed } from '@/lib/online-exam-core';
-import { normalizeLevelCuts } from '@/lib/online-exam-levels';
+import { parseLevelCuts } from '@/lib/online-exam-levels';
 import { toGregorian, toJalali } from '@/lib/calendar';
 import type {
   AnswerKey, DeliveryMode, ExamType, GradingMethod, GradingMode, LevelCut, LockdownLevel,
@@ -137,11 +137,10 @@ export function validateExamSettings(input: ExamSettingsInput): ExamSettingsResu
     if (list && list.some(x => !items.includes(x))) errors.push(`قلم بازخورد نامعتبر در مرحلهٔ ${p}.`);
   }
 
-  // تعیین سطح: ورودی خام را سخت‌گیرانه پاک می‌کنیم. اگر ردیفی دور ریخته شد،
-  // به‌جای ذخیرهٔ بی‌صدا، خطا می‌دهیم تا استاد بداند سطح ناقص ذخیره نمی‌شود.
-  const rawCuts = input.levelCuts;
-  const levelCuts = normalizeLevelCuts(rawCuts);
-  if (Array.isArray(rawCuts) && levelCuts.length !== rawCuts.length) {
+  // تعیین سطح: ورودی خام را سخت‌گیرانه پاک می‌کنیم. ردیفِ نامعتبر خطا می‌دهد تا
+  // سطح ناقص بی‌صدا ذخیره نشود؛ درصد تکراری فقط یک‌بار نگه داشته می‌شود.
+  const { cuts: levelCuts, invalid: invalidCuts } = parseLevelCuts(input.levelCuts);
+  if (invalidCuts > 0) {
     errors.push('برش تعیین سطح نامعتبر است (برچسب ۱ تا ۲۴ نویسه و درصد ۰ تا ۱۰۰).');
   }
 

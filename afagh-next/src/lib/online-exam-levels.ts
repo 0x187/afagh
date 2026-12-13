@@ -16,24 +16,26 @@ const MAX_CUTS = 20;
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /**
- * پاک‌سازی ورودی JSON به برش‌های معتبر.
- * - برچسب خالی/بلندتر از ۲۴ نویسه و درصد خارج از ۰..۱۰۰ حذف می‌شود.
+ * پاک‌سازی ورودی JSON به برش‌های معتبر + شمارش ردیف‌های نامعتبر.
+ * - برچسب خالی/بلندتر از ۲۴ نویسه و درصد خارج از ۰..۱۰۰ «نامعتبر» و حذف می‌شود.
  * - درصدها دو رقم اعشار و بر اساس نزولی مرتب می‌شوند تا جست‌وجو قطعی باشد.
- * - برش‌های با درصد تکراری (پس از گرد کردن) تنها یک‌بار نگه داشته می‌شوند.
+ * - برش با درصد تکراری (پس از گرد کردن) تکرار محسوب می‌شود، نه خطا؛
+ *   اولین ردیف نگه داشته می‌شود.
  */
-export function normalizeLevelCuts(raw: unknown): LevelCut[] {
-  if (!Array.isArray(raw)) return [];
+export function parseLevelCuts(raw: unknown): { cuts: LevelCut[]; invalid: number } {
+  if (!Array.isArray(raw)) return { cuts: [], invalid: 0 };
 
   const seen = new Set<number>();
   const out: LevelCut[] = [];
+  let invalid = 0;
 
   for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object') { invalid++; continue; }
     const rec = item as Record<string, unknown>;
     const label = typeof rec.label === 'string' ? rec.label.trim() : '';
     const minPercent = Number(rec.minPercent);
-    if (!label || label.length > LABEL_MAX) continue;
-    if (!Number.isFinite(minPercent) || minPercent < 0 || minPercent > 100) continue;
+    if (!label || label.length > LABEL_MAX) { invalid++; continue; }
+    if (!Number.isFinite(minPercent) || minPercent < 0 || minPercent > 100) { invalid++; continue; }
 
     const rounded = round2(minPercent);
     if (seen.has(rounded)) continue;
@@ -41,9 +43,15 @@ export function normalizeLevelCuts(raw: unknown): LevelCut[] {
     out.push({ label, minPercent: rounded });
   }
 
-  return out
+  const cuts = out
     .sort((a, b) => b.minPercent - a.minPercent || a.label.localeCompare(b.label))
     .slice(0, MAX_CUTS);
+  return { cuts, invalid };
+}
+
+/** فقط برش‌های معتبر (بدون نیاز به شمارش خطا). */
+export function normalizeLevelCuts(raw: unknown): LevelCut[] {
+  return parseLevelCuts(raw).cuts;
 }
 
 /**
@@ -74,8 +82,9 @@ export function asLevelResult(raw: unknown): LevelResult | null {
 }
 
 /**
- * توزیع سطح‌ها برای گزارش — ترتیب بر اساس برش‌های تعریف‌شده (نزولی)،
- * و برچسب‌های ناشناخته در پایان. تلاش‌های بدون سطح شمرده نمی‌شوند.
+ * توزیع سطح‌ها برای گزارش — ترتیب صعودی بر اساس برش‌های تعریف‌شده
+ * (A1…C2 برای خوانایی نمودار)، و برچسب‌های ناشناخته در پایان. تلاش‌های بدون
+ * سطح شمرده نمی‌شوند.
  */
 export function levelDistribution(
   entries: readonly (LevelResult | null | undefined)[],
@@ -92,7 +101,7 @@ export function levelDistribution(
       label: c.label,
       minPercent: c.minPercent,
       count: counts.get(c.label) ?? 0,
-    }));
+    })).reverse();
   const known = new Set(ordered.map(o => o.label));
   for (const [label, count] of counts) {
     if (!known.has(label)) ordered.push({ label, minPercent: null, count });

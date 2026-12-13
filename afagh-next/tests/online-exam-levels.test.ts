@@ -24,9 +24,9 @@ eq('حذف نامعتبر + مرتب نزولی', normalizeLevelCuts([
   { minPercent: 50, label: 'B1' },
   { minPercent: 50, label: 'تکراری' },
   { minPercent: 'x', label: 'نامعتبر' },
-]), [{ minPercent: 80, label: 'C1' }, { minPercent: 50, label: 'B1' }, { minPercent: 0, label: 'A1' }]);
+]), [{ label: 'C1', minPercent: 80 }, { label: 'B1', minPercent: 50 }, { label: 'A1', minPercent: 0 }]);
 eq('گرد کردن دو رقم', normalizeLevelCuts([{ minPercent: 59.999, label: 'B1' }]),
-  [{ minPercent: 60, label: 'B1' }]);
+  [{ label: 'B1', minPercent: 60 }]);
 eq('برچسب بلند حذف', normalizeLevelCuts([{ minPercent: 10, label: 'x'.repeat(25) }]), []);
 
 const cuts = [
