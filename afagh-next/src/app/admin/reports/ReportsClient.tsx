@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { exportReport, fetchReportForPrint, runReport, type FilterOptions, type ReportResult } from './actions';
@@ -10,6 +10,7 @@ import { faIncludes } from '@/lib/persian-search';
 import { MAX_TERM_CODES, parseTermSelection } from '@/lib/term-selection';
 import { CODE_LIST_LIMIT, parseCodeList } from '@/lib/code-list';
 import { faNum, formatReportCell as fmtCell } from '@/lib/report-format';
+import { extraColumnsFor } from './report-extra-columns';
 import ReportPrint from '@/components/ui/ReportPrint';
 import CardTile from '@/components/ui/CardTile';
 
@@ -29,6 +30,33 @@ const FINANCE_CATS = new Set<ReportCat>(['finance', 'finance-tuition', 'finance-
 function visibleReportColumns(cols: ReportColumn[]): ReportColumn[] {
   return cols.filter(c => c.line !== 'bottom');
 }
+
+/**
+ * «جفت‌های دوخطی» را با هم پنهان/نمایان می‌کند: اگر یکی از دو ستونِ یک `pair`
+ * پنهان شود، هر دو پنهان می‌شوند تا سرفصل و سلولِ دوخطی ناهم‌خوان نشود.
+ */
+function expandHiddenPairs(cols: ReportColumn[], hidden: Set<string>): Set<string> {
+  if (!hidden.size) return hidden;
+  const out = new Set(hidden);
+  for (const c of cols) {
+    if (!c.pair || !hidden.has(c.key)) continue;
+    for (const x of cols) if (x.pair === c.pair) out.add(x.key);
+  }
+  return out;
+}
+
+/**
+ * ستون‌های نهاییِ نمایش با احترام به انتخابِ کاربر (بدون ستونِ خطِ دومِ pair).
+ * این انتخاب هم روی جدولِ صفحه، هم چاپ و هم خروجی Excel اعمال می‌شود.
+ */
+function chosenReportColumns(cols: ReportColumn[], hidden: Set<string>): ReportColumn[] {
+  const h = expandHiddenPairs(cols, hidden);
+  return cols.filter(c => c.line !== 'bottom' && !h.has(c.key));
+}
+
+/** کلیدِ ذخیرهٔ انتخاب ستون‌ها برای هر گزارش (پایدار بین اجراها/ورودها) */
+const REPORT_COLS_LS_PREFIX = 'afagh-report-cols:';
+const NO_COLUMNS: ReportColumn[] = [];
 
 /** ستونِ خطِ دومِ یک pair — اگر pair نبود، undefined. */
 function pairBottomColumn(cols: ReportColumn[], pair?: string): ReportColumn | undefined {
@@ -337,6 +365,15 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
   const [universityId, setUniversityId] = useState(initialUniversityId ?? 0);
   const [extra, setExtra] = useState<Record<string, string>>(initialExtra ?? {});
   const [res, setRes] = useState<ReportResult | null>(null);
+  /**
+   * ستون‌هایی که کاربر برای **همین گزارش** پنهان کرده است. انتخاب در
+   * localStorage ذخیره می‌شود تا دفعهٔ بعد هم همان ستون‌های دلخواه بیاید.
+   */
+  const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => new Set());
+  /** ستون‌های «بیشتر»ی که کاربر برای همین گزارش فعال کرده (از سرور می‌آیند) */
+  const [extraCols, setExtraCols] = useState<string[]>([]);
+  const [colPanelOpen, setColPanelOpen] = useState(false);
+  const [colQuery, setColQuery] = useState('');
   /** اثر انگشتِ فیلتر‌هایی که نتیجهٔ جاری با آن‌ها اجرا شده (برای هشدار کهنگی) */
   const [ranKey, setRanKey] = useState('');
   const [loading, setLoading] = useState(false);
@@ -451,8 +488,15 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
    */
   const filterKey = (o: Record<string, unknown>) =>
     JSON.stringify(Object.entries(o).filter(([k]) => k !== 'page').sort(([a], [b]) => a.localeCompare(b)));
-  const filters = { term: effectiveTerm, terms: multiTerms, studentCodes, degreeId, facultyId, departmentId, majorId, entryYear, q: q.trim(), nationalCode: nationalCode.trim(), miss, page: 1, universityId, status: statusValue, scope: scopeMode, ...extra };
+  const filters = { term: effectiveTerm, terms: multiTerms, studentCodes, degreeId, facultyId, departmentId, majorId, entryYear, q: q.trim(), nationalCode: nationalCode.trim(), miss, page: 1, universityId, status: statusValue, scope: scopeMode, extraCols: extraCols.join(','), ...extra };
   const staleResult = !!res && ranKey !== '' && ranKey !== filterKey(filters as Record<string, unknown>);
+
+  /* ── ستون‌های خروجیِ انتخابی (همان انتخاب برای جدول، چاپ و Excel) ── */
+  const resCols = res?.columns ?? NO_COLUMNS;
+  const hiddenEffective = useMemo(() => expandHiddenPairs(resCols, hiddenCols), [resCols, hiddenCols]);
+  const shownColumns = useMemo(() => chosenReportColumns(resCols, hiddenCols), [resCols, hiddenCols]);
+  /** تعداد ستون‌های قابل انتخاب (خطِ اولِ جفت‌های دوخطی) — برای شمارندهٔ دکمه */
+  const selectableColumns = useMemo(() => visibleReportColumns(resCols), [resCols]);
 
   const run = async (page = 1, kindOverride?: string) => {
     const k = kindOverride ?? kind;
@@ -521,6 +565,63 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
   };
 
   /**
+   * انتخاب ستون‌ها برای هر گزارش جداگانه ذخیره/بازیابی می‌شود.
+   * چرا localStorage؟ انتخاب «چه ستون‌هایی در خروجی بیاید» یک ترجیحِ کاریِ
+   * پایدار است (مثلاً کاربر مالی همیشه «کد ملی/مشخصات شخصی» را پنهان می‌کند)
+   * و نباید با هر بار ورود یا هر اجرا از دست برود.
+   */
+  useEffect(() => {
+    let keys: string[] = [];
+    let extras: string[] = [];
+    try {
+      const raw = window.localStorage.getItem(REPORT_COLS_LS_PREFIX + kind);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed)) keys = parsed.filter((x: unknown): x is string => typeof x === 'string');
+      const rawExtra = window.localStorage.getItem(REPORT_COLS_LS_PREFIX + kind + ':extra');
+      const parsedExtra = rawExtra ? JSON.parse(rawExtra) : null;
+      const allowed = new Set(extraColumnsFor(kind).map(c => c.key));
+      if (Array.isArray(parsedExtra)) {
+        extras = parsedExtra.filter((x: unknown): x is string => typeof x === 'string' && allowed.has(x));
+      }
+    } catch {
+      // localStorage در حالت‌های خصوصی/مسدود می‌تواند خطا بدهد؛ انتخاب فقط در حافظه می‌ماند
+    }
+    setHiddenCols(new Set(keys));
+    setExtraCols(extras);
+    setColPanelOpen(false);
+    setColQuery('');
+  }, [kind]);
+
+  /** پنهان/نمایان کردن یک یا چند ستون + ذخیرهٔ پایدار انتخاب همان گزارش */
+  const setColumnsHidden = (keys: string[], hide: boolean) => {
+    setHiddenCols(prev => {
+      const next = new Set(prev);
+      for (const k of keys) {
+        if (hide) next.add(k);
+        else next.delete(k);
+      }
+      try {
+        window.localStorage.setItem(REPORT_COLS_LS_PREFIX + kind, JSON.stringify([...next]));
+      } catch {
+        // ذخیره نشد؛ حداقل در همین صفحه معتبر است
+      }
+      return next;
+    });
+  };
+  /** فعال/غیرفعال کردن یک ستونِ «بیشتر» + ذخیره برای همین گزارش */
+  const setExtraColumn = (key: string, on: boolean) => {
+    setExtraCols(prev => {
+      const next = on ? [...new Set([...prev, key])] : prev.filter(k => k !== key);
+      try {
+        window.localStorage.setItem(REPORT_COLS_LS_PREFIX + kind + ':extra', JSON.stringify(next));
+      } catch {
+        // ذخیره نشد؛ در همین صفحه معتبر است
+      }
+      return next;
+    });
+  };
+
+  /**
    * اعمالِ ورودیِ آزادِ «چند ترم» — بازه («14031-14035»)، ویرگولی
    * («14031,14033») یا ترکیبی؛ ارقام فارسی و «تا» هم پشتیبانی می‌شوند.
    * فقط ترم‌های موجودِ همین دانشگاه اضافه می‌شوند تا تایپِ اشتباه، گزارش را
@@ -574,13 +675,24 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
     setErr('');
     try {
       const { header, lines, total, truncated } = await exportReport(kind, { ...filters, page: 1 });
+      /* 🔒 ستون‌های CSV باید دقیقاً همان ستون‌های انتخابیِ روی صفحه باشند
+         (کاربر می‌تواند ستون‌های غیرلازم مثل مشخصات شخصی را پنهان کند).
+         ترتیب/تعداد ستون‌های خروجیِ سرور با `res.columns` یکی است؛ اگر
+         شمارشان فرق کرد (ستون‌های پویا مثل «به تفکیک دانشکده») دست نمی‌زنیم
+         تا فایل ناقص/جابه‌جا تولید نشود. */
+      const keepIdx = resCols
+        .map((c, i) => (!hiddenEffective.has(c.key) ? i : -1))
+        .filter(i => i >= 0);
+      const aligned = header.length === resCols.length;
+      const outHeader = aligned ? keepIdx.map(i => header[i]) : header;
+      const outLines = aligned ? lines.map(l => keepIdx.map(i => l[i])) : lines;
       // گارد تزریق فرمول CSV: مقادیر شروع‌شونده با = + - @ | تب/CR با ' خنثی می‌شوند
       const esc = (v: string) => {
         const s = /^[=+\-@|\t\r]/.test(v.trimStart()) ? `'${v}` : v;
         return `"${s.replace(/"/g, '""')}"`;
       };
       // خروجی در سرور با همان `format` ستون‌ها قالب‌بندی شده است (تاریخ شمسی/مبلغ)
-      const csv = '﻿' + [header.map(esc).join(','), ...lines.map(l => l.map(esc).join(','))].join('\r\n');
+      const csv = '﻿' + [outHeader.map(esc).join(','), ...outLines.map(l => l.map(esc).join(','))].join('\r\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -692,7 +804,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                   studentCodes ? `فیلتر لیست (${faNum(studentCodes.split(',').length)} دانشجو)` : null,
                   `${faNum(res.total)} رکورد`,
                 ].filter(Boolean).join('  •  ')}
-                columns={res.columns}
+                columns={shownColumns}
                 rows={res.rows}
                 summary={res.summary}
                 totals={res.totals}
@@ -704,6 +816,117 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                   : () => fetchReportForPrint(kind, { ...filters })}
                               form={kind === 'semester-detail' ? 'semester-detail' : undefined}
               />
+              {/* ── انتخاب ستون‌های خروجی: روی جدول، چاپ و Excel اثر می‌گذارد ── */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setColPanelOpen(v => !v)}
+                  aria-expanded={colPanelOpen}
+                  title="انتخاب ستون‌های خروجی (جدول، چاپ و Excel) — برای هر گزارش ذخیره می‌شود"
+                  className={`px-3 py-1.5 rounded border-2 text-xs font-bold transition-colors ${hiddenEffective.size
+                    ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                    : 'border-slate-300 bg-white text-slate-700 hover:border-indigo-300'}`}
+                >
+                  🧩 ستون‌ها{hiddenEffective.size ? ` (${faNum(shownColumns.length)}/${faNum(selectableColumns.length)})` : ''}
+                </button>
+                {colPanelOpen && (
+                  <>
+                    <div className="fixed inset-0 z-20" onClick={() => setColPanelOpen(false)} aria-hidden="true" />
+                    <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-xl border border-slate-300 bg-white p-2.5 text-xs shadow-xl">
+                      <p className="mb-1 font-extrabold text-slate-700">ستون‌های خروجی این گزارش</p>
+                      <p className="mb-1.5 text-2xs text-slate-500">
+                        تیک‌ها روی جدول، چاپ و فایل Excel اعمال می‌شود و برای همین گزارش ذخیره می‌ماند.
+                      </p>
+                      <input
+                        value={colQuery}
+                        onChange={e => setColQuery(e.target.value)}
+                        placeholder="🔍 جست‌وجوی ستون…"
+                        className="w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs"
+                      />
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHiddenCols(new Set());
+                            try { window.localStorage.setItem(REPORT_COLS_LS_PREFIX + kind, '[]'); } catch { /* ignore */ }
+                          }}
+                          className="rounded bg-slate-100 px-2 py-1 text-2xs font-bold text-slate-700 hover:bg-slate-200"
+                        >
+                          همه
+                        </button>
+                        <button
+                          type="button"
+                          disabled={shownColumns.length <= 1}
+                          onClick={() => {
+                            // فقط اولین ستونِ قابل نمایش؛ حداقل یک ستون باید بماند
+                            const keep = selectableColumns[0]?.key;
+                            if (!keep) return;
+                            const hide = selectableColumns.filter(c => c.key !== keep).flatMap(c =>
+                              c.pair ? resCols.filter(x => x.pair === c.pair).map(x => x.key) : [c.key]);
+                            setColumnsHidden(hide, true);
+                          }}
+                          className="rounded bg-slate-100 px-2 py-1 text-2xs font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-40"
+                        >
+                          فقط ستون اول
+                        </button>
+                        <span className="ms-auto text-2xs font-bold text-slate-500">
+                          {faNum(shownColumns.length)} از {faNum(selectableColumns.length)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 max-h-64 overflow-auto rounded border border-slate-200">
+                        {selectableColumns
+                          .filter(c => !colQuery.trim() || faIncludes(c.title, colQuery))
+                          .map(c => {
+                            const pairKeys = c.pair ? resCols.filter(x => x.pair === c.pair).map(x => x.key) : [c.key];
+                            const on = pairKeys.some(k => !hiddenEffective.has(k));
+                            return (
+                              <label key={c.key} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2 py-1.5 last:border-b-0 hover:bg-slate-50">
+                                <input
+                                  type="checkbox"
+                                  checked={on}
+                                  onChange={e => {
+                                    // حداقل یک ستونِ نمایش‌داده‌شده باقی بماند
+                                    if (!e.target.checked && shownColumns.length <= pairKeys.filter(k => !hiddenEffective.has(k)).length) {
+                                      setInfoMsg('دست‌کم یک ستون باید در خروجی بماند.');
+                                      setTimeout(() => setInfoMsg(''), 4000);
+                                      return;
+                                    }
+                                    setColumnsHidden(pairKeys, !e.target.checked);
+                                  }}
+                                />
+                                <span className="font-medium text-slate-800">{c.title}</span>
+                                {c.pair && <span className="ms-auto text-2xs text-slate-400">دوخطی</span>}
+                              </label>
+                            );
+                          })}
+                        {!selectableColumns.some(c => !colQuery.trim() || faIncludes(c.title, colQuery)) && (
+                          <p className="p-3 text-center text-2xs text-slate-400">ستونی با این نام پیدا نشد.</p>
+                        )}
+                      </div>
+                      {extraColumnsFor(kind).length > 0 && (
+                        <div className="mt-2 border-t border-slate-200 pt-2">
+                          <p className="text-2xs font-extrabold text-slate-700">➕ ستون‌های بیشترِ این گزارش</p>
+                          <p className="mb-1 text-2xs leading-5 text-slate-500">
+                            با انتخاب هر مورد، دادهٔ آن ستون از سرور خوانده می‌شود؛ برای دیدنش «اجرای گزارش ◀» را بزنید.
+                          </p>
+                          <div className="max-h-40 overflow-auto rounded border border-slate-200">
+                            {extraColumnsFor(kind).map(x => (
+                              <label key={x.key} className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2 py-1.5 last:border-b-0 hover:bg-slate-50">
+                                <input
+                                  type="checkbox"
+                                  checked={extraCols.includes(x.key)}
+                                  onChange={e => setExtraColumn(x.key, e.target.checked)}
+                                />
+                                <span className="font-medium text-slate-800">{x.title}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
             </>
           )}
         </div>
@@ -1217,7 +1440,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
               <table className="w-full min-w-[720px] text-right text-xs rt rt--scroll">
                 <thead className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 sticky top-0">
                   <tr>
-                    {visibleReportColumns(res.columns).map(c => {
+                    {shownColumns.map(c => {
                       const b = pairBottomColumn(res.columns, c.pair);
                       return (
                         <th key={c.key} scope="col" className={b ? 'p-2 rp-pair-head' : 'p-2 print:whitespace-normal'}>
@@ -1233,7 +1456,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                     if (r.__kind === 'band') {
                       return (
                         <tr key={i} className="bg-slate-200 border-y border-slate-400">
-                          <td colSpan={res.columns.length} className="px-2 py-1.5 font-extrabold text-slate-900">
+                          <td colSpan={Math.max(1, shownColumns.length)} className="px-2 py-1.5 font-extrabold text-slate-900">
                             {String(r.__label ?? '')}
                           </td>
                         </tr>
@@ -1244,7 +1467,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                     const labelCol = String(r.__labelCol ?? '');
                     return (
                     <tr key={i} className={isSub ? 'bg-slate-100 border-y border-slate-300 font-extrabold' : 'border-b border-slate-200 hover:bg-slate-50'}>
-                      {visibleReportColumns(res.columns).map(c => {
+                      {shownColumns.map(c => {
                         if (isSub && labelCol === c.key) {
                           return (
                             <td key={c.key} className="p-2 font-extrabold text-slate-900">
@@ -1286,7 +1509,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                 {res.totals && (
                   <tfoot className="bg-amber-50 border-t-2 border-slate-400 font-extrabold text-slate-900">
                     <tr>
-                      {visibleReportColumns(res.columns).map(c => {
+                      {shownColumns.map(c => {
                         const b = pairBottomColumn(res.columns, c.pair);
                         if (b) {
                           return (

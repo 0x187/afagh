@@ -41,6 +41,13 @@ export type ReportFilters = {
   gender?: string;
   /** سهمیه (NORMAL/SHAHED/STAFF/TOP_TALENT) */
   quotaType?: string;
+  /**
+   * ستون‌های «بیشتر»ی که کاربر از پنل «ستون‌ها» می‌خواهد (کلیدها با ویرگول).
+   * فقط گزارش‌هایی که این قابلیت را دارند از آن استفاده می‌کنند — بقیه نادیده
+   * می‌گیرند. چون دادهٔ این ستون‌ها در کوئری می‌آید، تغییرش نیازمند اجرای مجدد
+   * گزارش است (فیلترِ اثرانگشت هم همین را نشان می‌دهد).
+   */
+  extraCols?: string;
   /** دامنهٔ وضعیت دانشجو: ACTIVE | INACTIVE | ALL (پیش‌فرض ALL) */
   statusScope?: string;
   /** وضعیت تحصیلیِ دقیق (ACTIVE | GRADUATED | EXPELLED | WITHDRAWN | SUSPENDED | TRANSFERRED | NO_SHOW | DECEASED) */
