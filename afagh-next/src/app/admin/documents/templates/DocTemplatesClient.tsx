@@ -173,7 +173,7 @@ export default function DocTemplatesClient({
     vars.verifyUrl = vars.qrUrl;
     const body = renderDocTemplate(template, vars);
     return `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8" />
-      ${applyDocStyle('', docStyle).replace(/^\n/, '')}html,body{margin:0;padding:0;background:#e5e7eb}
+      ${applyDocStyle('', docStyle).replace(/^\n/, '')}<style>html,body{margin:0;padding:0;background:#e5e7eb}
         .sheet{background:#fff;width:190mm;min-height:277mm;margin:8px auto;padding:6mm;box-sizing:border-box;box-shadow:0 1px 8px rgba(0,0,0,.25)}
         @media (max-width:520px){ .sheet{width:100%;min-height:auto} }</style></head>
       <body><div class="sheet">${body}</div></body></html>`;

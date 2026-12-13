@@ -595,7 +595,7 @@ export default function RulesClient(props: {
           <div className="rounded-lg border border-slate-200 p-3">
             <h4 className="mb-2 text-xs font-bold text-slate-800">🚪 شهریهٔ انصراف (به تفکیک مقطع)</h4>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-2xs">
+              <table className="w-full min-w-[620px] border-collapse text-2xs">
                 <thead>
                   <tr className="bg-slate-50 text-slate-600">
                     <th className="border border-slate-200 p-1.5 text-right">مقطع</th>
