@@ -5,6 +5,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import ShowcaseSlider from './ShowcaseSlider';
 import UniversitySwitcher from './UniversitySwitcher';
 import { rememberDeviceDays } from '@/lib/auth';
+import { faDigits } from '@/lib/calendar';
 import { getLoginShowcase, type ShowcaseNotice } from '@/lib/login-showcase';
 
 export const metadata = { title: 'ورود | سامانه جامع آفاق' };
@@ -38,6 +39,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
   const rememberDays = await rememberDeviceDays().catch(() => 0);
   const ua = (await headers()).get('user-agent') ?? '';
   const defaultRemember = /android|iphone|ipad|ipod|mobile|samsungbrowser/i.test(ua);
+  const rememberDaysLabel = rememberDays > 0 ? faDigits(rememberDays) : '';
   const important = show.notices.filter(n => n.kind === 'important');
   const rest = show.notices.filter(n => n.kind !== 'important');
   const uni = show.university;
@@ -91,7 +93,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
               ))}
             </div>
           )}
-          <LoginCard rememberDays={rememberDays} defaultRemember={defaultRemember} />
+          <LoginCard rememberDays={rememberDays} rememberDaysLabel={rememberDaysLabel} defaultRemember={defaultRemember} />
           <p className="text-center text-2xs text-emerald-200/60">
             <Link prefetch={false} href="/help?tab=shared" className="hover:underline">📖 راهنمای ورود و حساب‌ها</Link>
           </p>

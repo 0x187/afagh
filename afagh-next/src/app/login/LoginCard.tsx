@@ -11,7 +11,7 @@ type Candidate = {
 };
 
 /** فرم ورود — منطق قبلی صفحه لاگین، بدون تغییر رفتار */
-export default function LoginCard({ rememberDays = 0, defaultRemember = false }: { rememberDays?: number; defaultRemember?: boolean }) {
+export default function LoginCard({ rememberDays = 0, rememberDaysLabel = '', defaultRemember = false }: { rememberDays?: number; rememberDaysLabel?: string; defaultRemember?: boolean }) {
   const router = useRouter();
   const [code, setCode] = useState('');
   const [pass, setPass] = useState('');
@@ -147,7 +147,7 @@ export default function LoginCard({ rememberDays = 0, defaultRemember = false }:
               <span className="leading-5">
                 <b>این دستگاه را به خاطر بسپار</b>
                 <span className="block text-2xs text-slate-500 dark:text-slate-400">
-                  تا {rememberDays} روز نیازی به ورود دوباره روی این دستگاه نیست. فقط روی دستگاه شخصی (گوشی یا رایانهٔ خودتان) فعال کنید.
+                  تا {rememberDaysLabel || rememberDays} روز نیازی به ورود دوباره روی این دستگاه نیست. فقط روی دستگاه شخصی (گوشی یا رایانهٔ خودتان) فعال کنید.
                 </span>
               </span>
             </label>
