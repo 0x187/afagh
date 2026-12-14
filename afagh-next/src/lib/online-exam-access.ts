@@ -53,6 +53,8 @@ export async function resolveExamUniversityId(exam: {
 
 export { universityMismatch } from './online-exam-scope';
 
+export { examContentLockedForPrivileged, examWindowEnded } from './online-exam-content-lock';
+
 /**
  * دسترسی به آزمون: مدیر/آموزش همه؛ استاد فقط آزمون درس خودش.
  * خطا پرتاب می‌کند تا هم اکشن‌ها و هم صفحه‌ها یک مسیر داشته باشند.

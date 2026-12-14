@@ -225,6 +225,9 @@ export const SETTING_DEFS: SettingDef[] = [
   /* فاز ۵/۶: بدون ثبت در این فهرست، `getSetting` برای کلید ناشناخته پرتاب میکند
      و مسیر پاکسازی وبکم حتی با وجود ردیف در DB با ۵۰۰ میشکست. */
   { key: 'EXAM_WEBCAM_CRON_SECRET', env: 'EXAM_WEBCAM_CRON_SECRET', group: 'آزمون آنلاین', label: 'کلید پاکسازی تصاویر وبکم آزمون', type: 'secret', default: '', help: 'هدر x-cron-secret برای POST /api/cron/exam-webcam-purge — حذف تصاویر قدیمیتر از ۳۰ روز' },
+  /* مهاجرت ۰۱۶۴: حق‌التدریس اصلاحِ مصحح دوم — هنگام تخصیص اسنپ‌شات میشود؛
+     0 = غیرفعال (ادمین میتواند هر زمان خاموش کند). */
+  { key: 'EXAM_REVIEW_GRADER_PAY_HOURS', env: 'AFAGH_EXAM_REVIEW_GRADER_PAY_HOURS', group: 'آزمون آنلاین', label: 'ساعت حق‌التدریس اصلاحِ مصحح دوم بازبینی', type: 'number', default: '2', help: 'ساعت حق‌التدریسِ ثبتشده هنگام تخصیص مصحح دوم برای بازبینی برگه؛ 0 = غیرفعال' },
   { key: 'SCHED_WARN_CHANNELS', env: 'SCHED_WARN_CHANNELS', group: 'پیامک و ربات‌های پیام‌رسان', label: 'کانال‌های ارسال هشدار زمان‌بندی‌شده', type: 'text', default: '', help: 'با ویرگول (INAPP,SMS,TELEGRAM,BALE,EITAA,SOROUSH,IGAP)؛ خالی = همهٔ کانال‌های فعال' },
   { key: 'GREET_TERM_CHANNELS', env: 'GREET_TERM_CHANNELS', group: 'پیامک و ربات‌های پیام‌رسان', label: 'کانال‌های تبریک شروع ترم', type: 'text', default: 'INAPP', help: 'پیش‌فرض فقط داخل‌پورتال (بدون هزینهٔ پیامک برای ارسال انبوه)' },
   { key: 'GREET_BIRTHDAY_TEXT', env: 'GREET_BIRTHDAY_TEXT', group: 'پیامک و ربات‌های پیام‌رسان', label: 'متن تبریک تولد', type: 'textarea', default: '🎂 {name} عزیز، تولدت مبارک! دانشگاه آفاق برایت سالی سرشار از موفقیت آرزو می‌کند.', help: '{name} = نام کوچک؛ اگر نام ثبت نباشد «دوست عزیز» گذاشته می‌شود' },

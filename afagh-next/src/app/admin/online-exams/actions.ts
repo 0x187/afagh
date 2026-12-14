@@ -9,7 +9,7 @@ import {
   online_exam_questions, online_exam_sections, question_bank_items, question_bank_options,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { ALLOWED, PRIVILEGED, isPrivileged, loadExamForUser, offeringOfProfessor, resolveExamUniversityId } from '@/lib/online-exam-access';
+import { ALLOWED, PRIVILEGED, examContentLockedForPrivileged, isPrivileged, loadExamForUser, offeringOfProfessor, resolveExamUniversityId } from '@/lib/online-exam-access';
 import { canActOnUniversity, getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { auditChain } from '@/lib/audit-chain';
 import { copyTargetError, remapPoolGroupId, remapSectionId } from '@/lib/online-exam-copy-core';
@@ -752,6 +752,11 @@ export async function copyExamAction(input: { sourceExamId: number; targetOfferi
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, input.sourceExamId);
+    // 🔒 مسیر غیرمستقیم دیدن سؤالها بسته است: مدیر/کارشناس نمیتواند آزمونِ
+    // جاری را تا پایان امتحان کپی کند و از پیش‌نویسِ کپی متن سؤالها را بخواند.
+    if (isPrivileged(user) && examContentLockedForPrivileged(exam)) {
+      return { ok: false, error: '🔒 تا پایان امتحان، کپی آزمون برای مدیر/کارشناس مجاز نیست (سیاست امنیتی محتوای سؤالها).' };
+    }
     // دانشگاهِ مؤثر مبدأ (با fallback به ارائه) — هم برای اعتبارسنجی مقصد و
     // هم برای ستونِ universityId آزمون تازه؛ وگرنه کپیِ آزمونِ قدیمی بدون
     // دانشگاه، به آزمونِ بدون دانشگاه در دانشگاهِ دیگر تبدیل می‌شد.

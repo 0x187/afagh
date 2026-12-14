@@ -5062,3 +5062,83 @@ export const online_exam_webcam_shots = pgTable('online_exam_webcam_shots', {
   index('idx_oews_attempt_at').on(t.attemptId, t.at),
   index('idx_oews_expiry').on(t.expiresAt),
 ]);
+
+/**
+ * اعتراض به نمره و درخواست بازبینی (مهاجرت ۰۱۶۴) — هم برای آزمون آنلاین و
+ * هم برای امتحان آفلاین (کاغذی) با «کمی تغییر» همان گردشکار:
+ *
+ *  ① kind = 'OBJECTION' — «اعتراض به نمره» پیش از نهایی‌شدن نمرات:
+ *     دانشجو روی نمرهٔ (گرید‌شدهٔ) درس اعتراض میزند → مستقیم به استادِ درس
+ *     میرسد و خود استاد پاسخ میدهد. با نهایی‌شدن نمرات ارائه بسته میشود.
+ *  ② kind = 'REVIEW' — «درخواست بازبینی نمره» فقط پس از نهایی‌شدن نمرات
+ *     (course_offerings.gradesFinalizedAt):
+ *     ۱. درخواست مستقیم به «مدیرگروه» میرود (departments.headStaffId گروهِ درس؛
+ *        NULL = ادمین دستی تعیین میکند). مدیرگروه میتواند خودش مصحح دوم باشد.
+ *     ۲. مدیرگروه «مصحح دوم» را تعیین میکند (یا رد میکند)؛ هنگام تخصیص،
+ *        حق‌التدریسِ اصلاح (ساعتِ تنظیم‌شدهٔ ادمین) اسنپ‌شات میشود.
+ *     ۳. مصحح دوم برگه را بازبینی و نمرهٔ پیشنهادی ثبت میکند — نمرهٔ اصلی تا
+ *        حکم شورا دستنخورده میماند (audit-friendly).
+ *     ۴. تفاوت نمره → ارجاع به «شورای آموزشی»؛ حکم (اعمال تغییر یا تأیید
+ *        نمرهٔ اولیه) ادمین ثبت میکند.
+ *
+ * لنگرگاه:
+ *  - source = 'ONLINE' → attemptId (تلاش آزمون آنلاین) + onlineExamId
+ *  - source = 'OFFLINE' → فقط enrollmentId (برگه فیزیکی است؛ مصحح دوم کاغذ را
+ *    بازبینی و فقط نمرهٔ پیشنهادی ثبت میکند — هیچ سؤالی سیستمی وجود ندارد)
+ *  - در هر دو حالت enrollmentId پر میشود (اجزای نمرهٔ میان‌ترم/فعالیت و… از
+ *    همان خوانده میشود تا مدیرگروه سنجش نسبی داشته باشد).
+ */
+export const online_exam_review_requests = pgTable('online_exam_review_requests', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  /** ONLINE = آزمون آنلاین | OFFLINE = امتحان کاغذی */
+  source: varchar('source', { length: 20 }).notNull().default('ONLINE'),
+  /** OBJECTION = اعتراض به نمره (پیش از نهایی، پاسخ استاد) | REVIEW = بازبینی (پس از نهایی، گردشکار مدیرگروه) */
+  kind: varchar('kind', { length: 20 }).notNull().default('REVIEW'),
+  /** آزمون آنلاین (فقط ONLINE) */
+  onlineExamId: integer('onlineExamId').references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  /** تلاش آزمون آنلاین (فقط ONLINE؛ NULL برای OFFLINE) */
+  attemptId: integer('attemptId').references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  /** لنگرگاه مشترک — ثبت‌نامِ همان درس (هر دو منبع) */
+  enrollmentId: integer('enrollmentId').notNull().references(() => enrollments.id),
+  studentId: integer('studentId').notNull().references(() => students.id),
+  /** توضیح اعتراض/درخواست دانشجو */
+  reasonText: text('reasonText').notNull(),
+  /** OBJECTION: OBJECTION_PENDING → OBJECTION_ANSWERED · REVIEW: PENDING_HEAD → ASSIGNED → NO_CHANGE|COUNCIL → RESOLVED (یا REJECTED) */
+  status: varchar('status', { length: 30 }).notNull().default('PENDING_HEAD'),
+  /** استادِ صاحب درس (گیرندهٔ OBJECTION) */
+  professorStaffId: integer('professorStaffId').references(() => staff.id),
+  /** مدیرگروهِ رسیدگیکننده (از departments.headStaffId گروهِ درس — فقط REVIEW) */
+  headStaffId: integer('headStaffId').references(() => staff.id),
+  /** مصحح دومِ تعیینشده توسط مدیرگروه (فقط REVIEW) — مدیرگروه میتواند خودش مصحح دوم باشد */
+  assignedStaffId: integer('assignedStaffId').references(() => staff.id),
+  assignedAt: timestamp('assignedAt', { withTimezone: true }),
+  /** ساعت حق‌التدریسِ اصلاحِ ثبتشده برای مصحح دوم هنگام تخصیص (اسنپ‌شاتِ تنظیم؛ 0/NULL = بدون حق‌التدریس) */
+  graderPayHours: numeric('graderPayHours', { precision: 5, scale: 2 }),
+  /** نمرهٔ فعلی هنگام ثبت درخواست (آنلاین: تلاش | آفلاین: gradeValue ثبتنام) */
+  oldTotal: numeric('oldTotal', { precision: 8, scale: 2 }),
+  /** نمرهٔ پیشنهادی مصحح دوم + توضیح (فقط REVIEW) */
+  proposedTotal: numeric('proposedTotal', { precision: 8, scale: 2 }),
+  regradeNote: text('regradeNote'),
+  regradedAt: timestamp('regradedAt', { withTimezone: true }),
+  /** پاسخ استاد به OBJECTION */
+  professorReply: text('professorReply'),
+  professorReplyAt: timestamp('professorReplyAt', { withTimezone: true }),
+  /** متن مصوبهٔ شورای آموزشی + تصمیم (فقط REVIEW) */
+  councilNote: text('councilNote'),
+  /** APPLY_CHANGE | KEEP_ORIGINAL */
+  councilDecision: varchar('councilDecision', { length: 30 }),
+  councilDecidedAt: timestamp('councilDecidedAt', { withTimezone: true }),
+  resolvedAt: timestamp('resolvedAt', { withTimezone: true }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  // حداکثر یک OBJECTION و یک REVIEW برای هر تلاش آنلاین
+  uniqueIndex('uq_oerr_online_attempt').on(t.attemptId, t.kind).where(sql`"attemptId" is not null`),
+  // و برای آفلاین، حداکثر یکی از هر kind برای هر ثبت‌نام
+  uniqueIndex('uq_oerr_offline_enrollment').on(t.enrollmentId, t.kind).where(sql`"source" = 'OFFLINE'`),
+  index('idx_oerr_head_status').on(t.headStaffId, t.status),
+  index('idx_oerr_assigned_status').on(t.assignedStaffId, t.status),
+  index('idx_oerr_prof_status').on(t.professorStaffId, t.status),
+  index('idx_oerr_enrollment').on(t.enrollmentId),
+]);

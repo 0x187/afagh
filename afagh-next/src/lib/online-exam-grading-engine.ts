@@ -6,7 +6,7 @@ import {
   online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
   online_exam_grade_syncs, online_exam_result_publications, students, users,
 } from '@/db/schema';
-import { loadExamForUser } from '@/lib/online-exam-access';
+import { examContentLockedForPrivileged, isPrivileged, loadExamForUser } from '@/lib/online-exam-access';
 import type { SessionUser } from '@/lib/auth';
 import { auditChain } from '@/lib/audit-chain';
 import { presignGet } from '@/lib/objectStore';
@@ -103,7 +103,12 @@ export async function getAttemptForGrading(
   | { ok: false; error: string }
 > {
   try {
-    await loadExamForUser(user, examId);
+    const exam = await loadExamForUser(user, examId);
+    // 🔒 سیاست امنیتی محتوا: مدیر/کارشناس تا پایان پنجرهٔ امتحان متن سؤالها
+    // (حتی از snapshot تلاشها) را نمیبیند. استاد صاحب آزمون مستثناست.
+    if (isPrivileged(user) && examContentLockedForPrivileged(exam)) {
+      return { ok: false, error: '🔒 تا پایان امتحان، دیدن سؤالها برای مدیر/کارشناس مجاز نیست (سیاست امنیتی).' };
+    }
     const [attempt] = await db.select().from(online_exam_attempts)
       .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.examId, examId)))
       .limit(1);

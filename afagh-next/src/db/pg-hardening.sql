@@ -1730,3 +1730,31 @@ CREATE POLICY oews_proctor ON "online_exam_webcam_shots" FOR ALL TO afagh_app
                         WHERE op."offeringId" = o."id" AND op."staffId" = s."id"))
     )
   );
+
+
+-- ── مهاجرت ۰۱۶۴: اعتراض به نمره / درخواست بازبینی (آنلاین + آفلاین) ──
+ALTER TABLE "online_exam_review_requests" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oerr_read ON "online_exam_review_requests";
+CREATE POLICY oerr_read ON "online_exam_review_requests" FOR SELECT TO afagh_app
+USING (
+  current_setting('app.role', true) = ANY (ARRAY['ADMIN','EDU_EXPERT','VICE_EDU'])
+  OR current_setting('app.role', true) = 'PROFESSOR'
+  OR ("studentId" IN (SELECT s.id FROM students s WHERE s."userId" = current_setting('app.user_id', true)::int))
+  OR ("professorStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
+  OR ("headStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
+  OR ("assignedStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
+);
+DROP POLICY IF EXISTS oerr_write ON "online_exam_review_requests";
+CREATE POLICY oerr_write ON "online_exam_review_requests" FOR INSERT TO afagh_app
+WITH CHECK (
+  current_setting('app.role', true) = ANY (ARRAY['ADMIN','EDU_EXPERT','VICE_EDU'])
+  OR ("studentId" IN (SELECT s.id FROM students s WHERE s."userId" = current_setting('app.user_id', true)::int))
+);
+DROP POLICY IF EXISTS oerr_update ON "online_exam_review_requests";
+CREATE POLICY oerr_update ON "online_exam_review_requests" FOR UPDATE TO afagh_app
+USING (
+  current_setting('app.role', true) = ANY (ARRAY['ADMIN','EDU_EXPERT','VICE_EDU'])
+  OR ("professorStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
+  OR ("headStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
+  OR ("assignedStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
+);

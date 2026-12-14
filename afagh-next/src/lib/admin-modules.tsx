@@ -414,6 +414,18 @@ export const ADMIN_MODULES: AdminModule[] = [
     inGrid: true,
   },
   {
+    href: '/admin/exam-reviews',
+    icon: <Icon emoji="⚖️" />,
+    title: 'اعتراض و بازبینی نمره',
+    desc: 'اعتراض به نمره (پاسخ استاد) و بازبینی پس از نهایی‌شدن: مدیرگروه، مصحح دوم، شورای آموزشی',
+    group: 'exam',
+    roles: ['ADMIN', 'EDU_EXPERT', 'VICE_EDU', 'PROFESSOR'],
+    accent: 'from-amber-900 to-orange-950 border-amber-700/50',
+    iconBg: 'bg-amber-700/80 border-amber-500/50',
+    inNav: true,
+    inGrid: true,
+  },
+  {
     href: '/admin/exam-day',
     icon: <Icon emoji="📅" />,
     title: 'تابلوی روز امتحان',

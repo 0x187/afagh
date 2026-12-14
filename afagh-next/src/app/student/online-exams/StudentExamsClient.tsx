@@ -6,11 +6,14 @@ import { useRouter } from 'next/navigation';
 import type { StudentExamRow } from '@/lib/online-exam-attempt-engine';
 import { formatJalaliDateTime } from '@/lib/calendar';
 import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
+import { createObjectionAction, createReviewRequestAction } from './actions';
 
 export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] }) {
   const router = useRouter();
   const [toast, setToast] = useState<string | null>(null);
   const [starting, setStarting] = useState<number | null>(null);
+  const [appealFor, setAppealFor] = useState<StudentExamRow | null>(null);
+  const [appealKind, setAppealKind] = useState<'OBJECTION' | 'REVIEW'>('OBJECTION');
 
   const listed = useMemo(() => rows, [rows]);
 
@@ -67,9 +70,23 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
       );
     }
     if (r.lastAttemptId) {
+      const hasGrade = r.lastScore != null;
+      const appealOpen = r.appealStatus != null && !['OBJECTION_ANSWERED', 'NO_CHANGE', 'RESOLVED', 'REJECTED'].includes(r.appealStatus);
       return (
-        <span className="text-2xs text-slate-500">
-          {r.lastScore != null ? `نمرهٔ ثبت‌شده: ${r.lastScore}` : 'ثبت‌شده — در انتظار تصحیح'}
+        <span className="flex flex-col items-center gap-1">
+          <span className="text-2xs text-slate-500">
+            {hasGrade ? `نمرهٔ ثبت‌شده: ${r.lastScore}` : 'ثبت‌شده — در انتظار تصحیح'}
+          </span>
+          {hasGrade && r.gradedAttemptId != null && !appealOpen && (
+            <button
+              onClick={() => { setAppealFor(r); setAppealKind(r.gradesFinalized ? 'REVIEW' : 'OBJECTION'); }}
+              className="text-3xs font-bold text-amber-800 underline">
+              {r.gradesFinalized ? 'درخواست بازبینی نمره' : 'اعتراض به نمره'}
+            </button>
+          )}
+          {appealOpen && (
+            <span className="text-3xs font-bold text-sky-800">درخواست شما در جریان است</span>
+          )}
         </span>
       );
     }
@@ -139,6 +156,40 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
       <p className="text-3xs text-slate-400">
         وضعیت آزمون‌ها: {STATUS_LABELS.PUBLISHED} یعنی باز است؛ پس از شروع، صفحه را ببندید و دوباره باز کنید، پاسخ‌ها ذخیره شده‌اند.
       </p>
+
+      {/* مودال اعتراض به نمره / درخواست بازبینی */}
+      {appealFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" dir="rtl">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl">
+            <h2 className="text-sm font-black text-slate-900">
+              {appealKind === 'REVIEW' ? 'درخواست بازبینی نمره' : 'اعتراض به نمره'} — {appealFor.course}
+            </h2>
+            <p className="mt-1 text-2xs leading-5 text-slate-500">
+              {appealKind === 'REVIEW'
+                ? 'نمرات این درس نهایی شده است؛ درخواست شما مستقیم به مدیرگروه میرسد، مصحح دوم تعیین میشود و در صورت تغییر نمره به شورای آموزشی ارجاع میگردد.'
+                : 'درخواست شما مستقیم به استاد درس میرسد و خود استاد پاسخ میدهد. پس از نهایی‌شدن نمرات، درخواست بازبینی با ارجاع به مدیرگروه در دسترس خواهد بود.'}
+            </p>
+            <p className="mt-1 text-2xs text-slate-600">نمرهٔ فعلی شما: <b>{appealFor.lastScore}</b></p>
+            <form
+              action={appealKind === 'REVIEW' ? createReviewRequestAction : createObjectionAction}
+              className="mt-3 space-y-2">
+              <input type="hidden" name="attemptId" value={appealFor.gradedAttemptId ?? ''} />
+              <textarea name="reason" required minLength={10} rows={4}
+                placeholder="توضیح اعتراض/درخواست (حداقل ۱۰ نویسه)…"
+                className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              <div className="flex gap-2">
+                <button type="submit" className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white">
+                  ارسال
+                </button>
+                <button type="button" onClick={() => setAppealFor(null)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">
+                  انصراف
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -750,6 +750,12 @@ export interface StudentExamRow {
   lastAttemptId: number | null;
   lastScore: number | null;
   lastPercentage: number | null;
+  /** نمرات ارائه نهایی شده؟ ( REVIEW پس از آن فعال میشود، پیش از آن OBJECTION) */
+  gradesFinalized: boolean;
+  /** وضعیت درخواست باز/اعتراض ثبتشدهٔ دانشجو روی آخرین تلاش (NULL = هیچ) */
+  appealStatus: string | null;
+  /** آخرین تلاشِ نمره‌دار (برای فرم اعتراض/بازبینی) */
+  gradedAttemptId: number | null;
 }
 
 export async function listStudentExams(userId: number): Promise<StudentExamRow[]> {
@@ -771,8 +777,16 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
              where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
              order by a.id desc limit 1) as last_score,
            (select a.percentage from "online_exam_attempts" a
-             where a."examId" = e.id and a."studentId" = ${student.id} and a.percentage is not null
-             order by a.id desc limit 1) as last_percentage
+             where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
+             order by a.id desc limit 1) as last_percentage,
+           (o."gradesFinalizedAt" is not null) as "grades_finalized",
+           (select r.status from "online_exam_review_requests" r
+             join "online_exam_attempts" a2 on a2.id = r."attemptId"
+             where a2."examId" = e.id and a2."studentId" = ${student.id}
+             order by r.id desc limit 1) as "appeal_status",
+           (select a.id from "online_exam_attempts" a
+             where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
+             order by a.id desc limit 1) as "graded_attempt"
     from "online_exam_defs" e
     join "course_offerings" o on o.id = e."offeringId"
     join "courses" c on c.id = o."courseId"
@@ -803,5 +817,8 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     lastAttemptId: r.last_attempt == null ? null : Number(r.last_attempt),
     lastScore: r.last_score == null ? null : Number(r.last_score),
     lastPercentage: r.last_percentage == null ? null : Number(r.last_percentage),
+    gradesFinalized: r.grades_finalized === true,
+    appealStatus: r.appeal_status == null ? null : String(r.appeal_status),
+    gradedAttemptId: r.graded_attempt == null ? null : Number(r.graded_attempt),
   }));
 }

@@ -7,7 +7,7 @@ import {
   online_exam_sections, question_bank_items, question_bank_options,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { ALLOWED, isPrivileged, loadExamForUser, resolveExamUniversityId } from '@/lib/online-exam-access';
+import { ALLOWED, examContentLockedForPrivileged, isPrivileged, loadExamForUser, resolveExamUniversityId } from '@/lib/online-exam-access';
 import { formatJalaliInput } from '@/lib/online-exam-builder';
 import { normalizeLevelCuts } from '@/lib/online-exam-levels';
 import { groupConsecutiveByCourse, isMergedOfferingKey } from '@/lib/online-exam-copy-core';
@@ -78,6 +78,12 @@ export default async function ExamBuilderPage({ params, searchParams }: {
     optsByQ.set(o.questionId, list);
   }
 
+  const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
+
+  // 🔒 سیاست امنیتی: مدیر/کارشناس تا پایان امتحان متن سؤالها و گزینهها را
+  // نمیبیند (فقط فراداده: تعداد، بارم، نوع). استاد صاحب آزمون همیشه کامل.
+  const contentLocked = isPrivileged(user) && examContentLockedForPrivileged(exam);
+
   // دانشگاهِ مؤثر (fallback به ارائه) — نه ستون خامِ آزمون؛ وگرنه آزمون‌های
   // قدیمی با universityId=NULL کل بانک سایر دانشگاه‌ها را نشان می‌دهند.
   const examUniversityId = await resolveExamUniversityId(exam);
@@ -98,6 +104,8 @@ export default async function ExamBuilderPage({ params, searchParams }: {
       examUniversityId != null
         ? or(eq(question_bank_items.universityId, examUniversityId), isNull(question_bank_items.universityId))
         : undefined,
+      // 🔒 استاد فقط سؤالهای خودش را در بانک میبیند — سؤالهای همکاران پنهان است.
+      staff ? eq(question_bank_items.ownerStaffId, staff.id) : undefined,
     ))
     .orderBy(asc(question_bank_items.id))
     .limit(1000);
@@ -118,7 +126,6 @@ export default async function ExamBuilderPage({ params, searchParams }: {
     .from(course_offerings)
     .where(eq(course_offerings.id, exam.offeringId))
     .limit(1);
-  const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
   const siblingsRes = await db.execute(sql`
     select o.id, c.title, o."groupNumber", o."sharedScheduleGroupKey" as "mergeKey",
            x.id as "examId", x.title as "examTitle"
@@ -179,6 +186,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
       )}
       <ExamBuilderClient
       canApprove={isPrivileged(user)}
+      contentLocked={contentLocked}
       exam={{
         id: exam.id,
         title: exam.title,
@@ -219,10 +227,10 @@ export default async function ExamBuilderPage({ params, searchParams }: {
         order: q.order,
         score: Number(q.score ?? 0),
         poolGroupId: q.poolGroupId,
-        type: q.type ?? '—',
-        stem: q.stem ?? '—',
+        type: contentLocked ? '🔒' : (q.type ?? '—'),
+        stem: contentLocked ? '' : (q.stem ?? '—'),
         hasSnapshot: q.snapshotJson != null,
-        options: (q.questionId != null ? optsByQ.get(q.questionId) ?? [] : []).map(o => ({
+        options: contentLocked || q.questionId == null ? [] : (optsByQ.get(q.questionId) ?? []).map(o => ({
           label: o.label ?? '', body: o.body, isCorrect: o.isCorrect === 1,
         })),
       }))}
@@ -237,7 +245,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
       }))}
     />
 
-      {copyGroups.length > 0 && (
+      {!contentLocked && copyGroups.length > 0 && (
         <form action={copyExamFormAction} dir="rtl"
           className="grid grid-cols-1 items-end gap-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 md:grid-cols-4">
           <input type="hidden" name="examId" value={examId} />

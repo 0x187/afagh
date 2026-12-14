@@ -259,6 +259,8 @@ try {
     'online_exam_grade_syncs','online_exam_result_publications',
     // آزمون آنلاین — نظارت سخت (0163): گزارش تخلف و مدرک وب‌کم ⇒ RLS اجباری
     'online_exam_incidents','online_exam_webcam_shots',
+    // اعتراض/بازبینی نمره (0164) — studentId دارد ⇒ RLS اجباری
+    'online_exam_review_requests',
     // مشخصات ترمی استاد (0155) — staffId دارد ⇒ RLS اجباری (سیاست: professor_term_profiles_admin_read)
     'professor_term_profiles',
     'classroom_edu_experts',

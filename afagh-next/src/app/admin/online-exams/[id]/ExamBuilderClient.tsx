@@ -47,10 +47,10 @@ type BankProp = {
 const n = (s: string) => s.toLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
 
 export default function ExamBuilderClient({
-  exam, sections, questions, pools, bank, canApprove,
+  exam, sections, questions, pools, bank, canApprove, contentLocked,
 }: {
   exam: ExamProp; sections: SectionProp[]; questions: QuestionProp[];
-  pools: PoolProp[]; bank: BankProp[]; canApprove: boolean;
+  pools: PoolProp[]; bank: BankProp[]; canApprove: boolean; contentLocked?: boolean;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -309,10 +309,12 @@ export default function ExamBuilderClient({
               بستن آزمون
             </button>
           )}
-          <button onClick={() => setPreviewOpen(true)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
-            پیش‌نمایش
-          </button>
+          {!contentLocked && (
+            <button onClick={() => setPreviewOpen(true)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+              پیش‌نمایش
+            </button>
+          )}
           <Link prefetch={false} href={`/admin/online-exams/${exam.id}/monitor`}
             className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800">
             پایش زنده
@@ -568,6 +570,12 @@ export default function ExamBuilderClient({
 
       {/* سؤال‌ها */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        {contentLocked && (
+          <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-2xs font-bold text-amber-900" dir="rtl">
+            🔒 محتوای سؤال‌ها تا پایان امتحان برای مدیر/کارشناس پنهان است (سیاست امنیتی).
+            فراداده — تعداد، بارم، بخش و ترتیب — قابل مشاهده است؛ پس از سپری‌شدن زمان امتحان متن سؤال‌ها باز می‌شود.
+          </div>
+        )}
         <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
           <h2 className="font-black text-slate-900">سؤال‌ها ({questions.length})</h2>
           {editable && (
@@ -601,7 +609,7 @@ export default function ExamBuilderClient({
               {questions.map((q, i) => (
                 <tr key={q.id} className="border-b border-slate-100">
                   <td className="p-2 text-2xs text-slate-500">{i + 1}</td>
-                  <td className="max-w-md p-2">{q.stem}</td>
+                  <td className="max-w-md p-2">{contentLocked ? <span className="text-slate-400">🔒 پنهان تا پایان امتحان</span> : q.stem}</td>
                   <td className="p-2 text-2xs text-slate-600">{QUESTION_TYPE_LABELS[q.type] ?? q.type}</td>
                   <td className="p-2">
                     <select defaultValue={q.sectionId ?? ''} disabled={!editable}
