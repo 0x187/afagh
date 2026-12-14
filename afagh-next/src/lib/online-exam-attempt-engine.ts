@@ -25,10 +25,45 @@ import {
   integrityScore, normalizeEventType, resolveRunPolicy, severityFor, type RunPolicy,
 } from '@/lib/online-exam-integrity';
 import { auditChain } from '@/lib/audit-chain';
+import { createLogger } from '@/lib/logger';
 import type { LevelResult, QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
 
 const uaHashOf = (ua: string | null | undefined) =>
   ua ? createHash('sha256').update(ua).digest('hex').slice(0, 64) : null;
+
+const log = createLogger({ mod: 'online-exam-attempt' });
+
+/**
+ * صفِ ممیزیِ درون‌فرایندی (FIFO، هم‌زمانی ۱).
+ *
+ * چرا: `auditChain` برای حفظِ زنجیرهٔ هش، یک قفلِ advisory **سراسری** می‌گیرد.
+ * اگر ثبتِ ممیزی داخل تراکنشِ شروع/ارسال بماند، موجِ ۲۰۰۰ نفرهٔ شروع آزمون
+ * همه را پشتِ همان قفل سریال می‌کند و استخر اتصال (۲۰) را اشغال می‌کند؛
+ * نتیجه: p95 چند ده ثانیه و health «db down».
+ *
+ * این‌جا ممیزی پس از commit و خارج از مسیر پاسخ ثبت می‌شود؛ صف تضمین می‌کند
+ * حداکثر یک تراکنشِ ممیزی هم‌زمان باشد (بدون گرسنگیِ استخر) و ترتیب حفظ شود.
+ * خطای ممیزی فقط لاگ می‌شود و مسیر دانشجو را نمی‌شکند (رخداد اصلی در DB هست).
+ */
+let auditQueue: Promise<void> = Promise.resolve();
+function auditSoon(
+  actorUserId: number | null,
+  action: string,
+  entityType: string,
+  entityId: number | null,
+  details: Record<string, unknown>,
+): void {
+  auditQueue = auditQueue
+    .then(async () => {
+      await db.transaction((tx) =>
+        auditChain(tx, actorUserId, action, entityType, entityId, details));
+    })
+    .catch((e) => {
+      log.error('audit_async_failed', {
+        action, entityId, error: e instanceof Error ? e.message : String(e),
+      });
+    });
+}
 
 // ─────────────────────────── شروع تلاش ───────────────────────────
 
@@ -62,7 +97,7 @@ export async function startAttempt(
       .limit(1);
     if (!enr) return { ok: false, error: 'شما در این درس ثبت‌نام نشده‌اید.' };
 
-    const attemptId = await db.transaction(async (tx) => {
+    const created = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`exam_start:${examId}:${student.id}`}))`);
 
       const [{ count }] = await tx
@@ -229,14 +264,15 @@ export async function startAttempt(
         ip: meta.ip ?? null, uaHash: uaHashOf(meta.ua),
       });
 
-      await auditChain(tx, userId, 'ONLINE_EXAM_ATTEMPT_START', 'online_exam_attempts', attempt.id, {
-        examId, attemptNo, questions: built.length,
-      });
-
-      return attempt.id;
+      return { id: attempt.id, attemptNo, questions: built.length };
     });
 
-    return { ok: true, attemptId };
+    // خارج از تراکنشِ شروع — قفلِ سراسریِ زنجیرهٔ ممیزی نباید شروعِ ۲۰۰۰ نفره را سریال کند.
+    auditSoon(userId, 'ONLINE_EXAM_ATTEMPT_START', 'online_exam_attempts', created.id, {
+      examId, attemptNo: created.attemptNo, questions: created.questions,
+    });
+
+    return { ok: true, attemptId: created.id };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'شروع آزمون ناموفق بود.' };
   }
@@ -473,7 +509,11 @@ async function submitCore(
   reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK',
   actor: { userId: number; studentId: number | null },
 ): Promise<SubmitResult | { ok: false; error: string }> {
+  type SubmitAudit = {
+    examId: number; score: number; needsManual: boolean; level: string | null; byProctor: boolean;
+  };
   try {
+    let submitAudit: SubmitAudit | null = null;
     const result = await db.transaction(async (tx) => {
       const [attempt] = await tx.select().from(online_exam_attempts)
         .where(actor.studentId == null
@@ -567,10 +607,10 @@ async function submitCore(
         },
       });
 
-      await auditChain(tx, actor.userId, 'ONLINE_EXAM_ATTEMPT_SUBMIT', 'online_exam_attempts', attemptId, {
-        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual, reason,
+      submitAudit = {
+        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual,
         level: level?.label ?? null, byProctor: actor.studentId == null,
-      });
+      };
 
       const visibleNow = isResultVisible(exam.resultPolicy, exam.status, status, now);
       return {
@@ -585,6 +625,15 @@ async function submitCore(
         needsManual: graded.needsManual,
       };
     });
+
+    // ممیزیِ ارسال هم پس از commit؛ مسیر تصحیح نباید پشت قفل سراسری بماند.
+    if (submitAudit) {
+      // TS تخصیص داخل کال‌بک تراکنش را ردیابی نمی‌کند؛ cast امن است.
+      const payload = submitAudit as SubmitAudit;
+      auditSoon(actor.userId, 'ONLINE_EXAM_ATTEMPT_SUBMIT', 'online_exam_attempts', attemptId, {
+        ...payload, reason,
+      });
+    }
 
     return result;
   } catch (e) {
