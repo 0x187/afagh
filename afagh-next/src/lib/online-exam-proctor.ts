@@ -46,7 +46,7 @@ export interface RunAccessInput {
 }
 
 export type RunAccessResult =
-  | { ok: true; examId: number; status: string; attemptExpiresAt: Date | null }
+  | { ok: true; examId: number; status: string; attemptExpiresAt: Date | null; studentId: number }
   | { ok: false; status: number; error: string; reason?: string };
 
 /** 🚀 فاز ۶ (بار ۲۰۰۰): دانشگاه مؤثرِ آزمون و graceSeconds «غیرتغییرپذیر»اند —
@@ -89,6 +89,7 @@ export async function checkRunAccess(
   const [attempt] = await db.select({
     id: online_exam_attempts.id,
     examId: online_exam_attempts.examId,
+    studentId: online_exam_attempts.studentId,
     status: online_exam_attempts.status,
     lockdown: online_exam_attempts.lockdownLevelAtStart,
     sebVerifiedAt: online_exam_attempts.sebVerifiedAt,
@@ -106,8 +107,8 @@ export async function checkRunAccess(
   }
 
   // تلاش بسته/ابطال‌شده: تصمیم با مسیر خودش است، نه گارد.
-  if (attempt.status !== 'IN_PROGRESS') return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt };
-  if (attempt.lockdown !== 'STRICT') return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt };
+  if (attempt.status !== 'IN_PROGRESS') return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt, studentId: student.id };
+  if (attempt.lockdown !== 'STRICT') return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt, studentId: student.id };
 
   const [exam] = await db.select({
     sebConfigKeyHash: online_exam_defs.sebConfigKeyHash,
@@ -135,7 +136,7 @@ export async function checkRunAccess(
       await db.update(online_exam_attempts).set({ sebVerifiedAt: new Date() })
         .where(eq(online_exam_attempts.id, attemptId));
     }
-    return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt };
+    return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt, studentId: student.id };
   }
 
   await db.insert(online_exam_events).values({
@@ -462,7 +463,7 @@ export interface MonitorPayload {
 }
 
 /** «آنلاین» = تلاش در جریان با ضربان تازه‌تر از ۴۵ ثانیه. */
-const ONLINE_WINDOW_MS = 45_000;
+const ONLINE_WINDOW_MS = 60_000; // فاز ۶: ضربان کلاینت ۴۰ ثانیه شد → پنجره ۶۰
 
 export async function listMonitor(user: SessionUser, examId: number): Promise<MonitorPayload | { ok: false; error: string }> {
   try {

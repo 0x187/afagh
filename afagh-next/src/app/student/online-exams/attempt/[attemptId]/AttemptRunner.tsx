@@ -180,7 +180,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       try { await fetch(`/api/exam/attempt/${attemptId}/heartbeat`, { method: 'POST' }); } catch { /* نوبت بعد */ }
     };
     void ping();
-    const t = setInterval(() => { void ping(); }, 25_000);
+    // 🚀 فاز ۶: ضربان ۴۰ ثانیه — پنجرهٔ حضور سرور ۶۰ ثانیه است (حاشیهٔ ۱.۵×).
+    //    کاهش نرخ ضربان، بار نهاییِ ۲۰۰۰ دانشجوی هم‌زمان را ~۳۰٪ پایین میآورد
+    //    بدون هیچ تغییر رفتاری قابل مشاهده برای دانشجو.
+    const t = setInterval(() => { void ping(); }, 40_000);
     return () => clearInterval(t);
   }, [attemptId]);
 

@@ -456,28 +456,40 @@ export async function saveAnswer(
   attemptId: number,
   attemptQuestionId: number,
   answer: unknown,
+  /** 🚀 فاز ۶: وقتی checkRunAccess تلاش را پیشخوانده (مالکیت+انقضا)، دوباره
+   *  select نکن — یک رفت‌وبرگشت کمتر برای پرتقاضاترین مسیر autosave. */
+  prefetched?: { studentId: number; examId: number; expiresAt: Date },
 ): Promise<{ ok: true; savedAt: string; remainingMs: number } | { ok: false; error: string }> {
   try {
-    // 🚀 فاز ۶ (بار ۲۰۰۰): قبلاً ۵ رفت‌وبرگشت DB بود (student→attempt→exam→aq→2×update).
-    //    حالا ۲ رفت‌وبرگشت: (۱) select تلاش روی جدولِ تنها + grace از کش
-    //    غیرتغییرپذیر، (۲) CTE دو UPDATE در یک رفت‌وبرگشت.
-    const [row] = await db.select({
-      attemptId: online_exam_attempts.id,
-      examId: online_exam_attempts.examId,
-      status: online_exam_attempts.status,
-      expiresAt: online_exam_attempts.expiresAt,
-    })
-      .from(online_exam_attempts)
-      .where(and(
-        eq(online_exam_attempts.id, attemptId),
-        eq(online_exam_attempts.studentId, (await getStudentByUser(userId))?.id ?? -1),
-      ))
-      .limit(1);
-    if (!row) return { ok: false, error: 'تلاش پیدا نشد.' };
-    if (row.status !== 'IN_PROGRESS') return { ok: false, error: 'این تلاش بسته شده است.' };
-
-    const graceSeconds = await examGraceSeconds(row.examId ?? attemptId);
-    const graceEnds = row.expiresAt.getTime() + graceSeconds * 1000;
+    let studentId: number;
+    let examId: number;
+    let expiresAt: Date;
+    if (prefetched && prefetched.expiresAt) {
+      // مسیر سریع — checkRunAccess همین‌جا مالکیت/انقضا را با یک select گرفته است
+      studentId = prefetched.studentId;
+      examId = prefetched.examId;
+      expiresAt = prefetched.expiresAt;
+    } else {
+      const [row] = await db.select({
+        studentId: online_exam_attempts.studentId,
+        status: online_exam_attempts.status,
+        expiresAt: online_exam_attempts.expiresAt,
+        examId: online_exam_attempts.examId,
+      })
+        .from(online_exam_attempts)
+        .where(and(
+          eq(online_exam_attempts.id, attemptId),
+          eq(online_exam_attempts.studentId, (await getStudentByUser(userId))?.id ?? -1),
+        ))
+        .limit(1);
+      if (!row) return { ok: false, error: 'تلاش پیدا نشد.' };
+      if (row.status !== 'IN_PROGRESS') return { ok: false, error: 'این تلاش بسته شده است.' };
+      studentId = row.studentId;
+      examId = row.examId;
+      expiresAt = row.expiresAt;
+    }
+    const graceSeconds = await examGraceSeconds(examId);
+    const graceEnds = expiresAt.getTime() + graceSeconds * 1000;
     if (Date.now() > graceEnds) return { ok: false, error: 'زمان پاسخ‌دهی تمام شده است.' };
 
     if (!isValidAnswerShape(answer)) return { ok: false, error: 'ساختار پاسخ نامعتبر است.' };
@@ -497,6 +509,7 @@ export async function saveAnswer(
       update "online_exam_attempts"
         set "lastHeartbeatAt" = ${now}::timestamptz
         where "id" = ${attemptId}
+          and "studentId" = ${studentId}
           and "status" = 'IN_PROGRESS'
           and exists (select 1 from aq_upd)
         returning "id"
@@ -504,7 +517,7 @@ export async function saveAnswer(
     const updated = (upd as unknown as { rows: unknown[] }).rows?.length ?? 0;
     if (updated === 0) return { ok: false, error: 'سؤال تلاش پیدا نشد.' };
 
-    return { ok: true, savedAt: now.toISOString(), remainingMs: Math.max(0, row.expiresAt.getTime() - now.getTime()) };
+    return { ok: true, savedAt: now.toISOString(), remainingMs: Math.max(0, expiresAt.getTime() - now.getTime()) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'ذخیرهٔ پاسخ ناموفق بود.' };
   }

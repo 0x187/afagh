@@ -60,7 +60,7 @@ const N = Math.floor(envNum('LOAD_STUDENTS', 2000, { min: 1 }));
 const RAMP_SEC = envNum('LOAD_RAMP_SEC', 60);
 const MINUTES = envNum('LOAD_MINUTES', 5, { min: 0.1 });
 const SAVE_SEC = envNum('LOAD_SAVE_SEC', 20, { min: 1 });
-const HB_SEC = envNum('LOAD_HB_SEC', 25, { min: 1 });
+const HB_SEC = envNum('LOAD_HB_SEC', 40, { min: 1 }); // هم‌سو با AttemptRunner (فاز ۶)
 const P95_GATE = envNum('LOAD_P95_MS', 300, { min: 1 });
 const MAX_ERR = envNum('LOAD_MAX_ERR', 0.01);
 

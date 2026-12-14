@@ -33,7 +33,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     if (!Number.isFinite(attemptQuestionId)) {
       return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
     }
-    const r = await saveAnswer(user.id, attemptId, attemptQuestionId, body?.answer);
+    const r = await saveAnswer(
+      user.id, attemptId, attemptQuestionId, body?.answer,
+      access.attemptExpiresAt
+        ? { studentId: access.studentId, examId: access.examId, expiresAt: access.attemptExpiresAt }
+        : undefined,
+    );
     return NextResponse.json(r, { status: r.ok ? 200 : 400 });
   } catch {
     return NextResponse.json({ ok: false, error: 'ذخیرهٔ پاسخ ناموفق بود.' }, { status: 400 });
