@@ -78,7 +78,10 @@ export default function ExamBuilderClient({
   const [startTime, setStartTime] = useState(splitJalaliDateTime(exam.startAtText).time);
   const [endDate, setEndDate] = useState(splitJalaliDateTime(exam.endAtText).date);
   const [endTime, setEndTime] = useState(splitJalaliDateTime(exam.endAtText).time);
-  const [levels, setLevels] = useState<LevelCut[]>(exam.levelCuts ?? []);
+  // نمایش صعودی (A1 → C2)؛ ذخیره‌سازی در سرور همچنان نرمال‌شده (نزولی) می‌ماند.
+  const [levels, setLevels] = useState<LevelCut[]>(
+    () => [...(exam.levelCuts ?? [])].sort((a, b) => a.minPercent - b.minPercent),
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerQ, setPickerQ] = useState('');
   const [pickerType, setPickerType] = useState('');
