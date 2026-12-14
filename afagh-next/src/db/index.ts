@@ -28,11 +28,23 @@ const requireEnvInProd = (name: string, url: string) => {
 //  و RLS روی نقشی با رمز قابل‌حدس می‌نشست.)
 assertProdSecrets();
 
+// ── سقف استخر per-process ──
+// در استقرار چند-پروسه‌ای (server-cluster.cjs)، هر ورکر سهم کوچکی از
+// max_connections را می‌گیرد تا مجموع اتصال‌ها از سقف Postgres نگذرد.
+// پیش‌فرض‌ها همان مقادیر قبلی‌اند (۲۰/۱۰) تا رفتار اجرای تک‌پروسه‌ای عوض نشود.
+const envPoolMax = (name: string, fallback: number): number => {
+  const n = Number(String(process.env[name] ?? '').trim());
+  // مقدار خالی/نامعتبر → پیش‌فرض قبلی
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), 100) : fallback;
+};
+const APP_POOL_MAX = envPoolMax('AFAGH_DB_POOL_MAX', 20);
+const RLS_POOL_MAX = envPoolMax('AFAGH_RLS_POOL_MAX', 10);
+
 // اتصال تنبل (lazy) — در زمان build فایل‌های استاتیک، به دیتابیس وصل نمی‌شود
 const globalForDb = globalThis as unknown as { pool?: Pool; appPool?: Pool };
 export const pool = globalForDb.pool ?? new Pool({
   connectionString: requireEnvInProd('DATABASE_URL', 'postgres://afagh:afagh@localhost:5432/afagh_db'),
-  max: 20,
+  max: APP_POOL_MAX,
 });
 if (process.env.NODE_ENV !== 'production') globalForDb.pool = pool;
 
@@ -82,7 +94,7 @@ export async function ensureDbSchemaPatches() {
 // بایپس کد اپ، دیتای دانشجوی دیگر قابل خواندن نیست.
 export const appPool = globalForDb.appPool ?? new Pool({
   connectionString: requireEnvInProd('DATABASE_URL_APP', 'postgres://afagh_app:afagh_app@127.0.0.1:5432/afagh_db'),
-  max: 10,
+  max: RLS_POOL_MAX,
 });
 if (process.env.NODE_ENV !== 'production') globalForDb.appPool = appPool;
 

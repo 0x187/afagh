@@ -130,6 +130,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 RUN chown -R nextjs:nodejs /app/public/uploads
+# راه‌انداز چند-پروسه‌ای (cluster): یک event loop تک‌رشته‌ای برای ۲۰۰۰ دانشجوی
+# هم‌زمان کافی نیست؛ این فایل چند ورکر server.js را fork می‌کند.
+COPY --chown=nextjs:nodejs server-cluster.cjs /app/server-cluster.cjs
 COPY --chown=nextjs:nodejs docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh
 USER nextjs
