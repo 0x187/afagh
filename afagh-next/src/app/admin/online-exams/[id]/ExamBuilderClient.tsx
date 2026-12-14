@@ -519,28 +519,29 @@ export default function ExamBuilderClient({
           {levels.length === 0 ? (
             <p className="mt-2 text-2xs text-slate-400">بدون برش؛ برای آزمون تعیین سطح، حداقل یک برش تعریف کنید.</p>
           ) : (
-            <div className="mt-2 space-y-1.5">
+            <div className="mt-2 overflow-hidden rounded-lg border border-slate-200 bg-white">
+              {/* سرستون یک‌بار — ردیف‌ها فشرده و هم‌تراز */}
+              <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 border-b border-slate-200 bg-slate-50 px-2 py-1 text-2xs font-black text-slate-600">
+                <span>سطح (A1 → C2)</span>
+                <span>حداقل درصد</span>
+                <span className="w-12" />
+              </div>
               {levels.map((c, i) => (
-                <div key={i} className="flex flex-wrap items-end gap-2">
-                  <label className="text-2xs font-bold text-slate-600">
-                    سطح
-                    <input value={c.label} disabled={!editable}
-                      onChange={e => setLevels(ls => ls.map((x, j) => j === i ? { ...x, label: e.target.value } : x))}
-                      placeholder="B1" maxLength={24}
-                      className="mt-0.5 block w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs disabled:bg-slate-100" />
-                  </label>
-                  <label className="text-2xs font-bold text-slate-600">
-                    حداقل درصد
-                    <input value={String(c.minPercent)} disabled={!editable} inputMode="decimal"
-                      onChange={e => setLevels(ls => ls.map((x, j) => j === i ? { ...x, minPercent: Number(e.target.value) } : x))}
-                      className="mt-0.5 block w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs disabled:bg-slate-100" />
-                  </label>
-                  {editable && (
+                <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 border-b border-slate-100 px-2 py-1 last:border-0">
+                  <input value={c.label} disabled={!editable} aria-label={`سطح ردیف ${i + 1}`}
+                    onChange={e => setLevels(ls => ls.map((x, j) => j === i ? { ...x, label: e.target.value } : x))}
+                    placeholder="B1" maxLength={24}
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs disabled:bg-slate-100" />
+                  <input value={String(c.minPercent)} disabled={!editable} inputMode="decimal"
+                    aria-label={`حداقل درصد ردیف ${i + 1}`}
+                    onChange={e => setLevels(ls => ls.map((x, j) => j === i ? { ...x, minPercent: Number(e.target.value) } : x))}
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs disabled:bg-slate-100" />
+                  {editable ? (
                     <button type="button" onClick={() => setLevels(ls => ls.filter((_, j) => j !== i))}
-                      className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-2xs font-bold text-rose-700">
+                      className="w-12 rounded-lg border border-rose-200 bg-white px-2 py-1 text-2xs font-bold text-rose-700">
                       حذف
                     </button>
-                  )}
+                  ) : <span />}
                 </div>
               ))}
             </div>

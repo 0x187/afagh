@@ -12,7 +12,7 @@ import { formatJalaliInput } from '@/lib/online-exam-builder';
 import { normalizeLevelCuts } from '@/lib/online-exam-levels';
 import { groupConsecutiveByCourse, isMergedOfferingKey } from '@/lib/online-exam-copy-core';
 import type { ReviewMatrix } from '@/lib/online-exam-types';
-import { linkOfferingFormAction, listLinkTargetOfferings, unlinkOfferingFormAction } from '../actions';
+import { copyExamFormAction, linkOfferingFormAction, listLinkTargetOfferings, unlinkOfferingFormAction } from '../actions';
 import ExamBuilderClient from './ExamBuilderClient';
 
 export const dynamic = 'force-dynamic';
@@ -181,6 +181,8 @@ export default async function ExamBuilderPage({ params, searchParams }: {
   const linkedIds = new Set(linked.map(l => l.id));
   // اتصال/قطع گروه فقط پیش از انتشار/اجرا مجاز است (هم‌راستا با assertEditable).
   const linkEditable = exam.status === 'DRAFT' || exam.status === 'PENDING_APPROVAL';
+  // مقصدهای کپی: همان فهرستِ اتصال (همان ترم/دانشگاه، فعال، غیر از ارائه‌های همین آزمون)
+  const copyGroups = linkGroups;
 
   return (
     <div className="space-y-4">
@@ -194,7 +196,34 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           {sp.msg}
         </div>
       )}
-      <section dir="rtl" className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3">
+
+      {/* ابزارهای گروه‌دهی — دسترسی مستقیم، بدون گشتن تا انتهای صفحه */}
+      <nav dir="rtl" className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2">
+        <span className="px-1 text-2xs font-black text-slate-700">ابزارهای گروه‌دهی:</span>
+        <a href="#linked-groups"
+          className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-2xs font-bold text-emerald-800 hover:bg-emerald-100">
+          🧩 گروه‌های این آزمون ({linked.length})
+        </a>
+        {linkGroups.length > 0 && (
+          <a href="#link-exam"
+            className="rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">
+            🔗 آزمون مشترک (یک آزمون، چند گروه)
+          </a>
+        )}
+        {!contentLocked && copyGroups.length > 0 && (
+          <a href="#copy-exam"
+            className="rounded-lg border border-sky-300 bg-sky-50 px-2 py-1 text-2xs font-bold text-sky-800 hover:bg-sky-100">
+            📋 کپی آزمون (زمان/گروه دیگر)
+          </a>
+        )}
+        {contentLocked && (
+          <span className="px-1 text-2xs text-amber-700">
+            کپی آزمون تا پایان امتحان برای مدیر/کارشناس مجاز نیست.
+          </span>
+        )}
+      </nav>
+
+      <section id="linked-groups" dir="rtl" className="scroll-mt-24 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3">
         <h2 className="text-xs font-black text-emerald-900">
           🧩 گروه‌های این آزمون ({linked.length})
           {linked.length > 1 && <span className="mr-1 font-bold text-emerald-700">— آزمون مشترک</span>}
@@ -366,6 +395,46 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           <button type="submit"
             className="mb-0.5 rounded-lg bg-indigo-700 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-800">
             اتصال به آزمون
+          </button>
+        </form>
+      )}
+
+      {/* 📋 کپی آزمون: برای همان درس در زمان دیگر، یا درس دیگر با محتوای یکسان */}
+      {!contentLocked && copyGroups.length > 0 && (
+        <form action={copyExamFormAction} dir="rtl" id="copy-exam"
+          className="grid scroll-mt-24 grid-cols-1 items-end gap-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 md:grid-cols-4">
+          <input type="hidden" name="examId" value={examId} />
+          <div className="md:col-span-1">
+            <div className="text-xs font-black text-slate-800">📋 کپی آزمون به گروه/درس دیگر</div>
+            <p className="mt-1 text-2xs leading-5 text-slate-500">
+              کل آزمون — سؤال‌ها با همان بارم‌بندی، بخش‌ها و استخر تصادفی — در ارائهٔ دیگری
+              به‌صورت <b>پیش‌نویس</b> ساخته می‌شود (زمان/تاریخ را بعداً تنظیم کنید).
+              مناسب: همان درس با جلسهٔ دیگر، یا درس دیگری با محتوای یکسان.
+            </p>
+          </div>
+          <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
+            ارائهٔ مقصد (همان ترم)
+            <select name="targetOfferingId" required className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs">
+              <option value="">انتخاب گروه/درس…</option>
+              {copyGroups.map(g => (
+                <optgroup key={g.courseTitle} label={g.courseTitle}>
+                  {g.offerings.map(o => (
+                    <option key={o.id} value={o.id}>
+                      {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}گروه {o.groupNumber}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
+            عنوان کپی (اختیاری)
+            <input name="title" maxLength={200} placeholder={exam.title}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+          </label>
+          <button type="submit"
+            className="mb-0.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white hover:bg-sky-800">
+            ساخت کپی
           </button>
         </form>
       )}
