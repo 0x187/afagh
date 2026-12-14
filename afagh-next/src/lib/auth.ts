@@ -196,11 +196,29 @@ function clearSessionCookies(cookieStore: CookieStore): void {
  * آبجکتِ تازه می‌ساخت و کش هرگز برخورد نمی‌کرد — یعنی هیچ سودی نداشت. برای همین
  * تابعِ کش‌شده فقط یک **بولی** می‌گیرد تا کلید همیشه یکتا باشد.
  */
+/** TTL کش نشست + نگهدارندهٔ آن (فاز ۶ — بار ۲۰۰۰ نفر؛ see getSessionUserCached) */
+const SESSION_CACHE_TTL_MS = 15_000;
+const sessionLookupCache = new Map<string, { at: number; user: SessionUser }>();
+
 const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): Promise<SessionUser | null> => {
   const cookieStore = await cookies();
   // DUAL-READ: نام جدید (__Host-afagh_session) در اولویت، سپس نام قدیمی token
   const token = readSessionToken(cookieStore);
   if (!token) return null;
+
+  // 🚀 کش درون-پروسه‌ای (فاز ۶ — بار ۲۰۰۰ نفر): کوئری چهارتاییِ نشست گرم‌ترین
+  //    نقطهٔ هر درخواست runtime بود (join چهارتایی + sha256 در هر heartbeat/
+  //    autosave). کش per-worker با TTL کوتاه، ~۹۹٪ ضربه‌ها را حذف میکند.
+  //    امنیت: خروج/ابطال نشست حداکثر TTL در ورکرهای دیگر با تأخیر اعمال
+  //    میشود (TTL=۱۵ ثانیه؛ مستند در runbook). ورودی نامعتبر کش نمیشود.
+  const tokenHash = sha256(token);
+  const hit = sessionLookupCache.get(tokenHash);
+  if (hit && Date.now() - hit.at < SESSION_CACHE_TTL_MS) {
+    const u = hit.user;
+    if (!allowPendingPasswordChange && u.mustChangePassword) return null;
+    return u;
+  }
+
   const rows = await db
     .select({
       id: users.id, firstName: users.firstName, lastName: users.lastName, role: roles.code,
@@ -210,7 +228,7 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
     .innerJoin(users, eq(users.id, sessions.userId))
     .leftJoin(user_roles, eq(user_roles.userId, users.id))
     .leftJoin(roles, eq(roles.id, user_roles.roleId))
-    .where(and(eq(sessions.token, sha256(token)), gt(sessions.expiresAt, new Date())));
+    .where(and(eq(sessions.token, tokenHash), gt(sessions.expiresAt, new Date())));
   if (!rows.length) return null;
   // ⛔ غیرفعال‌سازیِ «کامل» کاربر: نشستِ باز هم بی‌اعتبار است، نه فقط ورودِ بعدی.
   //    اینجا همهٔ کانال‌های مبتنی بر کوکی (وب، کارتابل، اکشن‌ها و APIها) قطع می‌شوند.
@@ -220,7 +238,7 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
   }
   // 🔒 تغییر اجباری رمز: تا تغییر رمز، هیچ گارد عمومی نشست معتبر نمی‌بیند.
   if (rows[0].mustChangePassword === 1 && !allowPendingPasswordChange) return null;
-  return {
+  const sessionUser: SessionUser = {
     id: rows[0].id,
     name: rows[0].firstName + ' ' + rows[0].lastName,
     // یک نقش ممکن است چند سطر user_roles داشته باشد — تکراری‌ها را حذف می‌کنیم
@@ -229,6 +247,16 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
     mustChangePassword: rows[0].mustChangePassword === 1,
     universityId: rows[0].universityId ?? null,
   };
+  // 🚀 فقط نشستِ سالم کش میشود (isActive/mustChange از قبل فیلتر شدهاند)
+  sessionLookupCache.set(tokenHash, { at: Date.now(), user: sessionUser });
+  if (sessionLookupCache.size > 5000) {
+    // سقف حافظه: قدیمیترینها را دور بریز (بار ۲۰۰۰ نفر × چند ورکر امن است)
+    for (const k of sessionLookupCache.keys()) {
+      if (sessionLookupCache.size <= 4000) break;
+      sessionLookupCache.delete(k);
+    }
+  }
+  return sessionUser;
 });
 
 /** امضای عمومی — بدون تغییر برای ۱۱۹ نقطهٔ فراخوانیِ موجود. */
@@ -758,13 +786,30 @@ export async function requireRole(allowed: string[]): Promise<SessionUser> {
  */
 export const homeFor = homeForRoute;
 
+/** 🚀 کش پروندهٔ دانشجو (فاز ۶ — بار ۲۰۰۰ نفر): گرم‌ترین مسیر runtime
+ *    (heartbeat/autosave/state) در هر درخواست این را میخواهد؛ رکورد دانشجو
+ *    در طول آزمون ثابت است. TTL=۵ دقیقه، per-worker. */
+const STUDENT_CACHE_TTL_MS = 5 * 60_000;
+const studentByUserCache = new Map<number, { at: number; row: unknown }>();
+
 export async function getStudentByUser(userId: number) {
+  const hit = studentByUserCache.get(userId);
+  if (hit && Date.now() - hit.at < STUDENT_CACHE_TTL_MS) return hit.row;
   // یک کاربر می‌تواند چند پروندهٔ دانشجویی داشته باشد (مثلاً یک NO_SHOW قدیمی
   // + یک ACTIVE جدید). بدون ترتیب، limit(1) پروندهٔ اشتباه را برمی‌دارد و پنل
   // در همهٔ ترم‌ها خالی نشان می‌دهد — پس ACTIVE اول، بعد جدیدترین.
   const [s] = await db.select().from(students).where(eq(students.userId, userId))
     .orderBy(sql`CASE WHEN ${students.status} = 'ACTIVE' THEN 0 ELSE 1 END`, desc(students.id)).limit(1);
-  if (s) return s;
+  if (s) {
+    studentByUserCache.set(userId, { at: Date.now(), row: s });
+    if (studentByUserCache.size > 6000) {
+      for (const k of studentByUserCache.keys()) {
+        if (studentByUserCache.size <= 5000) break;
+        studentByUserCache.delete(k);
+      }
+    }
+    return s;
+  }
   // ── خودترمیم: اگر کاربر دمو است ولی رکورد دانشجویی ندارد (مشکل شناخته‌شدهٔ
   //    نصب تازه)، پرونده را همان لحظه می‌سازیم تا صفحه‌ها «پرونده یافت نشد» ندهند.
   try {

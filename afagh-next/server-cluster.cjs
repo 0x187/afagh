@@ -31,8 +31,9 @@ const os = require('node:os');
 const cpus =
   (typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length) || 1;
 
-/** پیش‌فرض خودکار: تا ۶ ورکر (بیش از این روی سرور ۸ هسته‌ای سود چندانی ندارد). */
-const AUTO_WORKERS = Math.max(1, Math.min(cpus, 6));
+/** پیش‌فرض خودکار: تا ۸ ورکر (۸ هسته؛ کاشت کش نشست هزینهٔ هر درخواست را کوتاه کرده،
+ *  هستهٔ آزاد به event loop بیشتر تبدیل میشود). */
+const AUTO_WORKERS = Math.max(1, Math.min(cpus, 8));
 
 function resolveWorkers() {
   const raw = String(process.env.AFAGH_WEB_CONCURRENCY ?? '').trim();
@@ -48,8 +49,9 @@ if (cluster.isPrimary) {
 
   // سهم هر ورکر از اتصال‌های Postgres — مجموع نباید به max_connections نزدیک شود.
   // (مقدار صریح در ENV همیشه برنده است؛ پیش‌فرض db/index.ts همان ۲۰/۱۰ قبلی است.)
+  // بودجه: ۶۴ اصلی + ۲۴ RLS = ۸۸ < ۱۰۰ (با ۸ ورکر: ۸ + ۳ برای هر ورکر).
   if (!String(process.env.AFAGH_DB_POOL_MAX ?? '').trim()) {
-    process.env.AFAGH_DB_POOL_MAX = String(Math.max(4, Math.floor(48 / workers)));
+    process.env.AFAGH_DB_POOL_MAX = String(Math.max(4, Math.floor(64 / workers)));
   }
   if (!String(process.env.AFAGH_RLS_POOL_MAX ?? '').trim()) {
     process.env.AFAGH_RLS_POOL_MAX = String(Math.max(3, Math.floor(24 / workers)));
