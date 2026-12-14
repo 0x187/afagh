@@ -414,6 +414,18 @@ export const ADMIN_MODULES: AdminModule[] = [
     inGrid: true,
   },
   {
+    href: '/admin/exam-day',
+    icon: <Icon emoji="📅" />,
+    title: 'تابلوی روز امتحان',
+    desc: 'امتحانهای روز با ساعت، بارگذاری سؤال اساتید، حاضر/غایب و حذف غایبین با مصوبهٔ شورا',
+    group: 'exam',
+    roles: ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'],
+    accent: 'from-indigo-900 to-violet-950 border-indigo-700/50',
+    iconBg: 'bg-indigo-700/80 border-indigo-500/50',
+    inNav: true,
+    inGrid: true,
+  },
+  {
     href: '/admin/evaluations',
     icon: <Icon emoji="🗓️" />,
     title: 'پنجرهٔ ارزشیابی اساتید',

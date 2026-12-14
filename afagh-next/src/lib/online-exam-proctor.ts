@@ -3,7 +3,7 @@ import 'server-only';
 import { and, desc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  course_offerings,
+  course_offerings, courses,
   online_exam_attempts, online_exam_defs, online_exam_events, online_exam_incidents,
   online_exam_webcam_shots,
 } from '@/db/schema';
@@ -389,14 +389,16 @@ export async function purgeExpiredWebcamShots(limit = 200): Promise<{
 // ═══════════════════════════ داشبورد زنده ═══════════════════════════
 
 export interface MonitorRow {
-  attemptId: number;
+  /** دانشجو بدون تلاش → null (وضعیت «شروع نکرده»). */
+  attemptId: number | null;
+  studentId: number;
   studentName: string;
   studentCode: string;
   attemptNo: number;
   status: string;
   lockdownLevel: string;
-  startedAt: string;
-  expiresAt: string;
+  startedAt: string | null;
+  expiresAt: string | null;
   submittedAt: string | null;
   lastHeartbeatAt: string | null;
   heartbeatAgeMs: number | null;
@@ -430,11 +432,14 @@ export interface MonitorIncident {
 export interface MonitorPayload {
   ok: true;
   serverNow: string;
-  exam: { id: number; title: string; status: string; lockdownLevel: string; webcamRequired: boolean };
+  exam: {
+    id: number; title: string; status: string; lockdownLevel: string; webcamRequired: boolean;
+    courseCode: string; courseTitle: string; groupNumber: number; enrolled: number;
+  };
   rows: MonitorRow[];
   incidents: MonitorIncident[];
   summary: {
-    total: number; inProgress: number; online: number; submitted: number; voided: number;
+    total: number; notStarted: number; inProgress: number; online: number; submitted: number; voided: number;
     hardEvents: number; openIncidents: number;
   };
 }
@@ -447,11 +452,30 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
     const exam = await loadExamForUser(user, examId);
     const now = Date.now();
 
+    // اطلاعات درس: کد/عنوان/گروه + تعداد ثبتنامیها (همان قاعدهٔ شروع تلاش:
+    // هر ردیف ثبتنام در ارائه، بدون فیلتر وضعیت).
+    const [info] = await db.select({
+      courseCode: courses.code,
+      courseTitle: courses.title,
+      groupNumber: course_offerings.groupNumber,
+    })
+      .from(course_offerings)
+      .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .where(eq(course_offerings.id, exam.offeringId))
+      .limit(1);
+    const enrolledRes = await db.execute(sql`
+      select count(*)::int as n from "enrollments" where "offeringId" = ${exam.offeringId}
+    `);
+    const enrolled = Number((enrolledRes.rows as { n: number }[])[0]?.n ?? 0);
+
+    /* رسترِ کامل: همهٔ ثبتنامیهای ارائه، حتی آنهایی که تلاشی نساختهاند.
+       آخرین تلاش هر دانشجو (بیشترین attemptNo) با lateral انتخاب میشود. */
     const res = await db.execute(sql`
-      select a.id, a."attemptNo", a.status, a."lockdownLevelAtStart", a."startedAt", a."expiresAt",
+      select en."studentId", s."studentCode",
+             trim(concat(u."firstName", ' ', u."lastName")) as "studentName",
+             a.id, a."attemptNo", a.status, a."lockdownLevelAtStart", a."startedAt", a."expiresAt",
              a."submittedAt", a."lastHeartbeatAt", a."integrityScore", a."sebMismatchCount",
              a."extendedMinutes", a."score", a."percentage", a."voidReason", a."webcamConsentAt",
-             trim(concat(u."firstName", ' ', u."lastName")) as "studentName", s."studentCode",
              (select count(*) from "online_exam_attempt_questions" q where q."attemptId" = a.id)::int as total,
              (select count(*) from "online_exam_attempt_questions" q
                where q."attemptId" = a.id and q."answerJson" is not null
@@ -462,30 +486,38 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
                where w."attemptId" = a.id and w."deletedAt" is null)::int as shots,
              (select e.type from "online_exam_events" e where e."attemptId" = a.id order by e.at desc limit 1) as "lastEventType",
              (select e.at from "online_exam_events" e where e."attemptId" = a.id order by e.at desc limit 1) as "lastEventAt"
-      from "online_exam_attempts" a
-      join "students" s on s.id = a."studentId"
+      from "enrollments" en
+      join "students" s on s.id = en."studentId"
       join "users" u on u.id = s."userId"
-      where a."examId" = ${examId}
-      order by case when a.status = 'IN_PROGRESS' then 0 else 1 end, a.id desc
-      limit 500
+      left join lateral (
+        select * from "online_exam_attempts" x
+        where x."examId" = ${examId} and x."studentId" = en."studentId"
+        order by x."attemptNo" desc limit 1
+      ) a on true
+      where en."offeringId" = ${exam.offeringId}
+      order by case when a.status = 'IN_PROGRESS' then 0 when a.status is null then 2 else 1 end,
+               s."studentCode"
+      limit 1000
     `);
 
     const rows: MonitorRow[] = (res.rows as unknown as Record<string, unknown>[]).map(r => {
       const hb = r.lastHeartbeatAt ? new Date(r.lastHeartbeatAt as string).getTime() : null;
       const age = hb == null ? null : Math.max(0, now - hb);
+      const status = r.status == null ? 'NOT_STARTED' : String(r.status);
       return {
-        attemptId: Number(r.id),
+        attemptId: r.id == null ? null : Number(r.id),
+        studentId: Number(r.studentId),
         studentName: String(r.studentName ?? ''),
         studentCode: String(r.studentCode ?? ''),
         attemptNo: Number(r.attemptNo ?? 1),
-        status: String(r.status),
+        status,
         lockdownLevel: String(r.lockdownLevelAtStart ?? 'NONE'),
-        startedAt: new Date(r.startedAt as string).toISOString(),
-        expiresAt: new Date(r.expiresAt as string).toISOString(),
+        startedAt: r.startedAt ? new Date(r.startedAt as string).toISOString() : null,
+        expiresAt: r.expiresAt ? new Date(r.expiresAt as string).toISOString() : null,
         submittedAt: r.submittedAt ? new Date(r.submittedAt as string).toISOString() : null,
         lastHeartbeatAt: hb == null ? null : new Date(hb).toISOString(),
         heartbeatAgeMs: age,
-        online: String(r.status) === 'IN_PROGRESS' && age != null && age < ONLINE_WINDOW_MS,
+        online: status === 'IN_PROGRESS' && age != null && age < ONLINE_WINDOW_MS,
         answered: Number(r.answered ?? 0),
         total: Number(r.total ?? 0),
         integrity: Number(r.integrityScore ?? 100),
@@ -537,11 +569,16 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
         status: exam.status,
         lockdownLevel: exam.lockdownLevel,
         webcamRequired: exam.webcamRequired === 1,
+        courseCode: info?.courseCode ?? '—',
+        courseTitle: info?.courseTitle ?? '—',
+        groupNumber: Number(info?.groupNumber ?? 1),
+        enrolled,
       },
       rows,
       incidents,
       summary: {
         total: rows.length,
+        notStarted: rows.filter(r => r.status === 'NOT_STARTED').length,
         inProgress: rows.filter(r => r.status === 'IN_PROGRESS').length,
         online: rows.filter(r => r.online).length,
         submitted: rows.filter(r => r.status === 'SUBMITTED' || r.status === 'GRADED' || r.status === 'PUBLISHED').length,
@@ -595,6 +632,7 @@ export async function listWebcamShots(
 export type ProctorAction =
   | { action: 'VOID'; attemptId: number; reason: string }
   | { action: 'EXTEND'; attemptId: number; minutes: number; note?: string }
+  | { action: 'EXTEND_ALL'; minutes: number; note?: string }
   | { action: 'FORCE_SUBMIT'; attemptId: number; note?: string }
   | { action: 'ROTATE_QUIT'; attemptId: number }
   | { action: 'INCIDENT'; attemptId: number; type: string; description?: string }
@@ -653,6 +691,53 @@ export async function proctorAction(
         });
       });
       return { ok: true, message: 'گزارش تخلف بسته شد.' };
+    }
+
+    /** تمدید کلی — پس از شروع آزمون، همهٔ تلاشهای در جریان + پنجرهٔ آزمون. */
+    if (input.action === 'EXTEND_ALL') {
+      const minutes = Math.trunc(input.minutes);
+      if (!Number.isFinite(minutes) || minutes < 1 || minutes > 120) {
+        return { ok: false, error: 'تمدید باید بین ۱ تا ۱۲۰ دقیقه باشد.' };
+      }
+
+      const attemptsExtended = await db.transaction(async (tx) => {
+        const [ex] = await tx.select({ endAt: online_exam_defs.endAt })
+          .from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
+        // پنجرهٔ آزمون هم کشیده میشود تا دانشجویی که هنوز شروع نکرده، پس از
+        // شروعِ دیرهنگام، از پنجرهٔ جدید بهره ببرد (شروعِ تلاش از endAt محاسبه میشود).
+        const base = ex?.endAt ? ex.endAt.getTime() : Date.now();
+        const newEnd = new Date(Math.max(base, Date.now()) + minutes * 60_000);
+        await tx.update(online_exam_defs)
+          .set({ endAt: newEnd, updatedAt: new Date() })
+          .where(eq(online_exam_defs.id, examId));
+
+        const targets = await tx.select({
+          id: online_exam_attempts.id,
+          expiresAt: online_exam_attempts.expiresAt,
+        }).from(online_exam_attempts)
+          .where(and(eq(online_exam_attempts.examId, examId), eq(online_exam_attempts.status, 'IN_PROGRESS')));
+
+        for (const a of targets) {
+          const newExpiry = new Date(a.expiresAt.getTime() + minutes * 60_000);
+          await tx.update(online_exam_attempts).set({
+            expiresAt: newExpiry,
+            extendedMinutes: sql`${online_exam_attempts.extendedMinutes} + ${minutes}`,
+          }).where(eq(online_exam_attempts.id, a.id));
+          await tx.insert(online_exam_events).values({
+            attemptId: a.id, type: 'TIME_EXTENDED', severity: 'INFO',
+            payloadJson: { minutes, global: true, byUserId: user.id, note: input.note ?? null, newExpiry: newExpiry.toISOString() },
+          });
+        }
+        await auditChain(tx, user.id, 'ONLINE_EXAM_EXTEND_ALL', 'online_exam_defs', examId, {
+          minutes, attempts: targets.length, newEnd: newEnd.toISOString(),
+        });
+        return targets.length;
+      });
+
+      return {
+        ok: true,
+        message: `${minutes} دقیقه به کل آزمون اضافه شد (${attemptsExtended} تلاش در جریان تمدید شد).`,
+      };
     }
 
     const attempt = await loadAttempt();

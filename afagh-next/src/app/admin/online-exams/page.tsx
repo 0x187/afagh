@@ -19,9 +19,11 @@ type ExamRow = {
   startAt: string | null;
   endAt: string | null;
   course: string;
+  code: string | null;
   groupNumber: number;
   term: string;
   questions: number;
+  enrolled: number;
   mergeKey: string | null;
 };
 
@@ -59,8 +61,9 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
 
   const res = await db.execute(sql`
     select e.id, e.title, e."examType", e.status, e."startAt", e."endAt",
-           c.title as course, o."groupNumber", t.title as term,
+           c.title as course, c.code as code, o."groupNumber", t.title as term,
            o."sharedScheduleGroupKey" as "mergeKey",
+           (select count(*) from "enrollments" en where en."offeringId" = o.id)::int as enrolled,
            (select count(*) from "online_exam_questions" q where q."examId" = e.id)::int as questions
     from "online_exam_defs" e
     join "course_offerings" o on o.id = e."offeringId"
@@ -159,9 +162,11 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
                 <td className="p-2.5 font-bold text-slate-800">{e.title}</td>
                 <td className="p-2.5 text-2xs text-slate-600">
                   {e.course} · گروه {e.groupNumber}
+                  {e.code ? <span className="mr-1 text-slate-400">({e.code})</span> : null}
                   {isMergedOfferingKey(e.mergeKey) && (
                     <span title="درس ادغامی (هم‌جلسه)" className="mr-1">🔗</span>
                   )}
+                  <div className="text-slate-400">ثبتنامی: {e.enrolled}</div>
                 </td>
                 <td className="p-2.5 text-2xs text-slate-600">{EXAM_TYPE_LABELS[e.examType] ?? e.examType}</td>
                 <td className="p-2.5">

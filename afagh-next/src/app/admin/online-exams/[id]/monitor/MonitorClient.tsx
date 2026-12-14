@@ -7,8 +7,8 @@ import {
 } from '@/lib/online-exam-integrity';
 
 type Row = {
-  attemptId: number; studentName: string; studentCode: string; attemptNo: number; status: string;
-  lockdownLevel: string; startedAt: string; expiresAt: string; submittedAt: string | null;
+  attemptId: number | null; studentId: number; studentName: string; studentCode: string; attemptNo: number; status: string;
+  lockdownLevel: string; startedAt: string | null; expiresAt: string | null; submittedAt: string | null;
   lastHeartbeatAt: string | null; heartbeatAgeMs: number | null; online: boolean;
   answered: number; total: number; integrity: number; hardEvents: number; sebMismatchCount: number;
   webcamShots: number; webcamConsent: boolean; extendedMinutes: number;
@@ -21,15 +21,19 @@ type Incident = {
 };
 type Payload = {
   ok: true; serverNow: string;
-  exam: { id: number; title: string; status: string; lockdownLevel: string; webcamRequired: boolean };
+  exam: {
+    id: number; title: string; status: string; lockdownLevel: string; webcamRequired: boolean;
+    courseCode: string; courseTitle: string; groupNumber: number; enrolled: number;
+  };
   rows: Row[]; incidents: Incident[];
   summary: {
-    total: number; inProgress: number; online: number; submitted: number; voided: number;
+    total: number; notStarted: number; inProgress: number; online: number; submitted: number; voided: number;
     hardEvents: number; openIncidents: number;
   };
 };
 
 const STATUS_LABELS: Record<string, string> = {
+  NOT_STARTED: 'شروع نکرده',
   IN_PROGRESS: 'در حال اجرا', SUBMITTED: 'ارسال‌شده', GRADING: 'در تصحیح',
   GRADED: 'تصحیح‌شده', PUBLISHED: 'منتشرشده', VOIDED: 'ابطال‌شده', CREATED: 'ایجادشده',
 };
@@ -70,6 +74,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
   const [shots, setShots] = useState<{ attemptId: number; name: string; items: { id: number; at: string; url: string; trigger: string }[] } | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
   const [onlyIssues, setOnlyIssues] = useState(false);
+  const [filter, setFilter] = useState<'ALL' | 'IN_PROGRESS' | 'NOT_STARTED' | 'DONE'>('ALL');
   const offsetRef = useRef(0);
   const pollRef = useRef<number | null>(null);
 
@@ -121,38 +126,56 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     }
   };
 
-  const rows = useMemo(
-    () => (onlyIssues ? data.rows.filter(r => r.integrity < 85 || r.hardEvents > 0 || r.sebMismatchCount > 0) : data.rows),
-    [data.rows, onlyIssues],
-  );
+  const rows = useMemo(() => {
+    let list = data.rows;
+    if (onlyIssues) list = list.filter(r => r.integrity < 85 || r.hardEvents > 0 || r.sebMismatchCount > 0);
+    if (filter === 'IN_PROGRESS') list = list.filter(r => r.status === 'IN_PROGRESS');
+    if (filter === 'NOT_STARTED') list = list.filter(r => r.status === 'NOT_STARTED');
+    if (filter === 'DONE') list = list.filter(r => ['SUBMITTED', 'GRADING', 'GRADED', 'PUBLISHED', 'VOIDED'].includes(r.status));
+    return list;
+  }, [data.rows, onlyIssues, filter]);
+
+  const onExtendAll = () => {
+    const raw = window.prompt('چند دقیقه به کل آزمون اضافه شود؟ (۱ تا ۱۲۰)\nهمهٔ تلاشهای در جریان و پنجرهٔ آزمون تمدید میشود.', '10');
+    const minutes = Number(raw);
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 120) return;
+    if (!window.confirm(`تمدید ${minutes} دقیقه‌ای برای همهٔ تلاشهای در جریان؟`)) return;
+    void act({ action: 'EXTEND_ALL', minutes }, `${minutes} دقیقه به کل آزمون اضافه شد.`);
+  };
 
   const openShots = async (row: Row) => {
+    if (row.attemptId == null) return;
+    const attemptId: number = row.attemptId;
     setSelected(row);
-    setShots({ attemptId: row.attemptId, name: row.studentName, items: [] });
+    setShots({ attemptId, name: row.studentName, items: [] });
     try {
-      const res = await fetch(`/api/admin/online-exams/${examId}/monitor?attemptId=${row.attemptId}`, { cache: 'no-store' });
+      const res = await fetch(`/api/admin/online-exams/${examId}/monitor?attemptId=${attemptId}`, { cache: 'no-store' });
       const d = await res.json();
-      if (d.ok) setShots({ attemptId: row.attemptId, name: row.studentName, items: d.shots ?? [] });
+      if (d.ok) setShots({ attemptId, name: row.studentName, items: d.shots ?? [] });
       else setToast(d.error ?? 'خواندن تصاویر ناموفق بود.');
     } catch { setToast('خواندن تصاویر ناموفق بود.'); }
   };
 
   const onVoid = (row: Row) => {
+    if (row.attemptId == null) return;
     const reason = window.prompt(`دلیل ابطال تلاش «${row.studentName}»؟\n(در گزارش و ممیزی ثبت می‌شود.)`);
     if (!reason || reason.trim().length < 3) return;
     void act({ action: 'VOID', attemptId: row.attemptId, reason: reason.trim() }, 'تلاش ابطال شد.');
   };
 
   const onExtend = (row: Row, minutes: number) => {
+    if (row.attemptId == null) return;
     void act({ action: 'EXTEND', attemptId: row.attemptId, minutes }, `${minutes} دقیقه اضافه شد.`);
   };
 
   const onForceSubmit = (row: Row) => {
+    if (row.attemptId == null) return;
     if (!window.confirm(`ارسال اجباری آزمون «${row.studentName}»؟ پاسخ‌های ذخیره‌شده تصحیح می‌شوند.`)) return;
     void act({ action: 'FORCE_SUBMIT', attemptId: row.attemptId }, 'ارسال اجباری انجام شد.');
   };
 
   const onIncident = (row: Row) => {
+    if (row.attemptId == null) return;
     const type = window.prompt(
       'نوع تخلف را وارد کنید:\nSEB_MISMATCH | DEVICE_CHANGE | EXTENDED_DISPLAY | WEBCAM_DENIED | TAB_SWITCH | IDENTITY_DOUBT | MULTI_SESSION | OTHER',
       'IDENTITY_DOUBT',
@@ -163,8 +186,10 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
   };
 
   const onRotate = async (row: Row) => {
-    const d = await act({ action: 'ROTATE_QUIT', attemptId: row.attemptId }, 'گذرواژهٔ خروج تازه ساخته شد.');
-    if (d?.quitPassword) setQuitPassword({ attemptId: row.attemptId, value: d.quitPassword });
+    if (row.attemptId == null) return;
+    const attemptId: number = row.attemptId;
+    const d = await act({ action: 'ROTATE_QUIT', attemptId }, 'گذرواژهٔ خروج تازه ساخته شد.');
+    if (d?.quitPassword) setQuitPassword({ attemptId, value: d.quitPassword });
   };
 
   const onResolve = (inc: Incident, status: 'RESOLVED' | 'DISMISSED') => {
@@ -191,13 +216,32 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
               <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-2xs font-bold text-indigo-800">وب‌کم</span>
             )}
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-bold text-slate-600">{data.exam.status}</span>
+            <span className="rounded bg-sky-100 px-1.5 py-0.5 text-2xs font-bold text-sky-800" title={data.exam.courseTitle}>
+              کد درس: {data.exam.courseCode}
+            </span>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-bold text-slate-600">گروه {data.exam.groupNumber}</span>
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-2xs font-bold text-emerald-800">
+              ثبتنامی: {data.exam.enrolled}
+            </span>
           </div>
           <h1 className="mt-1 text-xl font-black text-slate-900">پایش زنده — {data.exam.title}</h1>
           <p className="text-2xs text-slate-500">
-            تازه‌سازی هر ۵ ثانیه · آخرین دریافت {new Date(now).toLocaleTimeString('fa-IR')} · «آنلاین» یعنی ضربان کمتر از ۴۵ ثانیه
+            {data.exam.courseTitle} · تازه‌سازی هر ۵ ثانیه · آخرین دریافت {new Date(now).toLocaleTimeString('fa-IR')} · «آنلاین» یعنی ضربان کمتر از ۴۵ ثانیه
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button onClick={onExtendAll} disabled={busy}
+            className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 disabled:opacity-50"
+            title="تمدید زمان برای همهٔ تلاشهای در جریان + پنجرهٔ آزمون">
+            ⏱ تمدید کل آزمون
+          </button>
+          <select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}
+            className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-2xs font-bold text-slate-700">
+            <option value="ALL">همه ({data.summary.total})</option>
+            <option value="IN_PROGRESS">در حال اجرا ({data.summary.inProgress})</option>
+            <option value="NOT_STARTED">شروع نکرده ({data.summary.notStarted})</option>
+            <option value="DONE">تمامشده ({data.summary.submitted + data.summary.voided})</option>
+          </select>
           <label className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-2xs font-bold text-slate-700">
             <input type="checkbox" checked={onlyIssues} onChange={e => setOnlyIssues(e.target.checked)} />
             فقط نیازمند بررسی
@@ -235,9 +279,10 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
       )}
 
       {/* خلاصه */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
         {[
-          { k: 'کل تلاش‌ها', v: data.summary.total, c: 'text-slate-900' },
+          { k: 'ثبتنامی', v: data.exam.enrolled, c: 'text-slate-900' },
+          { k: 'شروع نکرده', v: data.summary.notStarted, c: data.summary.notStarted > 0 ? 'text-amber-800' : 'text-slate-700' },
           { k: 'در حال اجرا', v: data.summary.inProgress, c: 'text-sky-800' },
           { k: 'آنلاین', v: data.summary.online, c: 'text-emerald-800' },
           { k: 'ارسال‌شده', v: data.summary.submitted, c: 'text-slate-700' },
@@ -274,12 +319,13 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
             )}
             {rows.map(r => {
               const band = riskBand(r.integrity);
-              const remaining = new Date(r.expiresAt).getTime() - serverNow;
+              const remaining = r.expiresAt ? new Date(r.expiresAt).getTime() - serverNow : null;
+              const hasAttempt = r.attemptId != null;
               return (
-                <tr key={r.attemptId} className={`border-t border-slate-100 ${r.status === 'VOIDED' ? 'bg-rose-50/40' : ''}`}>
+                <tr key={r.attemptId ?? `s${r.studentId}`} className={`border-t border-slate-100 ${r.status === 'VOIDED' ? 'bg-rose-50/40' : r.status === 'NOT_STARTED' ? 'bg-amber-50/30' : ''}`}>
                   <td className="p-2">
                     <div className="font-bold text-slate-900">{r.studentName || '—'}</div>
-                    <div className="text-slate-500">{r.studentCode} · تلاش {r.attemptNo}</div>
+                    <div className="text-slate-500">{r.studentCode}{hasAttempt ? ` · تلاش ${r.attemptNo}` : ''}</div>
                     {r.voidReason && <div className="mt-0.5 text-rose-700">ابطال: {r.voidReason}</div>}
                   </td>
                   <td className="p-2">
@@ -290,7 +336,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                     <div className="text-slate-500">ضربان: {ago(r.heartbeatAgeMs)}</div>
                   </td>
                   <td className="p-2">
-                    {r.status === 'IN_PROGRESS'
+                    {r.status === 'IN_PROGRESS' && remaining != null
                       ? <span className={remaining < 300_000 ? 'font-bold text-rose-700' : 'font-bold text-slate-800'}>{fmtClock(remaining)}</span>
                       : <span className="text-slate-400">—</span>}
                     {r.extendedMinutes > 0 && <div className="text-sky-700">+{r.extendedMinutes} دقیقه</div>}
@@ -310,13 +356,15 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                       : <span className="text-slate-400">—</span>}
                   </td>
                   <td className="p-2">
-                    <button onClick={() => void openShots(r)} className="underline">
-                      {r.webcamShots} عکس
-                    </button>
-                    {!r.webcamConsent && r.lockdownLevel !== 'NONE' && <div className="text-amber-700">بدون رضایت</div>}
+                    {hasAttempt && (
+                      <button onClick={() => void openShots(r)} className="underline">
+                        {r.webcamShots} عکس
+                      </button>
+                    )}
+                    {!r.webcamConsent && r.lockdownLevel !== 'NONE' && hasAttempt && <div className="text-amber-700">بدون رضایت</div>}
                   </td>
                   <td className="p-2">
-                    {r.lastEventType ? (
+                    {hasAttempt && r.lastEventType ? (
                       <>
                         <div>{eventLabel(r.lastEventType)}</div>
                         <div className="text-slate-500">{r.lastEventAt ? new Date(r.lastEventAt).toLocaleTimeString('fa-IR') : ''}</div>
@@ -325,7 +373,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                   </td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">
-                      {r.status === 'IN_PROGRESS' && (
+                      {hasAttempt && r.status === 'IN_PROGRESS' && (
                         <>
                           <button onClick={() => onExtend(r, 5)} disabled={busy}
                             className="rounded border border-slate-300 px-1.5 py-1 font-bold disabled:opacity-40">+۵′</button>
@@ -337,15 +385,17 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                           </button>
                         </>
                       )}
-                      {r.status !== 'VOIDED' && r.status !== 'PUBLISHED' && (
+                      {hasAttempt && r.status !== 'VOIDED' && r.status !== 'PUBLISHED' && (
                         <button onClick={() => onVoid(r)} disabled={busy}
                           className="rounded border border-rose-300 bg-rose-50 px-1.5 py-1 font-bold text-rose-800 disabled:opacity-40">
                           ابطال
                         </button>
                       )}
-                      <button onClick={() => onIncident(r)} disabled={busy}
-                        className="rounded border border-slate-300 px-1.5 py-1 font-bold disabled:opacity-40">تخلف</button>
-                      {r.lockdownLevel === 'STRICT' && (
+                      {hasAttempt && (
+                        <button onClick={() => onIncident(r)} disabled={busy}
+                          className="rounded border border-slate-300 px-1.5 py-1 font-bold disabled:opacity-40">تخلف</button>
+                      )}
+                      {hasAttempt && r.lockdownLevel === 'STRICT' && (
                         <button onClick={() => void onRotate(r)} disabled={busy}
                           className="rounded border border-indigo-300 bg-indigo-50 px-1.5 py-1 font-bold text-indigo-800 disabled:opacity-40">
                           گذرواژهٔ خروج
