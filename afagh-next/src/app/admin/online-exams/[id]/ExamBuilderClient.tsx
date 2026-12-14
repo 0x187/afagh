@@ -47,10 +47,12 @@ type BankProp = {
 const n = (s: string) => s.toLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
 
 export default function ExamBuilderClient({
-  exam, sections, questions, pools, bank, canApprove, contentLocked,
+  exam, sections, questions, pools, bank, canApprove, contentLocked, canPreview = true,
 }: {
   exam: ExamProp; sections: SectionProp[]; questions: QuestionProp[];
   pools: PoolProp[]; bank: BankProp[]; canApprove: boolean; contentLocked?: boolean;
+  /** پیش‌نمایشِ دانشجو ابزارِ طراحیِ استاد است؛ برای مدیر/کارشناس پنهان می‌شود. */
+  canPreview?: boolean;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -309,7 +311,7 @@ export default function ExamBuilderClient({
               بستن آزمون
             </button>
           )}
-          {!contentLocked && (
+          {!contentLocked && canPreview && (
             <button onClick={() => setPreviewOpen(true)}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
               پیش‌نمایش

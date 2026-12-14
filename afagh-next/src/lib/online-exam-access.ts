@@ -28,6 +28,34 @@ export async function offeringOfProfessor(staffId: number, offeringId: number): 
 }
 
 /**
+ * استاد یکی از ارائه‌های متصل به این آزمون است؟
+ * برای آزمون مشترک (چند ارائه) هر استادِ هر گروه به آزمون دسترسی دارد.
+ */
+export async function professorOfExam(staffId: number, examId: number): Promise<boolean> {
+  const res = await db.execute(sql`
+    select 1
+    from "online_exam_offerings" eo
+    join "course_offerings" o on o."id" = eo."offeringId"
+    where eo."examId" = ${examId}
+      and (
+        o."professorId" = ${staffId}
+        or exists (select 1 from "offering_professors" op
+                   where op."offeringId" = o."id" and op."staffId" = ${staffId})
+      )
+    limit 1
+  `);
+  return (res.rows?.length ?? 0) > 0;
+}
+
+/** شناسهٔ ارائه‌های متصل به آزمون (آزمون مشترک). */
+export async function examOfferingIds(examId: number): Promise<number[]> {
+  const res = await db.execute(sql`
+    select "offeringId" from "online_exam_offerings" where "examId" = ${examId}
+  `);
+  return (res.rows as { offeringId: number }[]).map(r => Number(r.offeringId));
+}
+
+/**
  * دانشگاهِ مؤثرِ یک آزمون — منبع حقیقت «ارائه» است، نه ستونِ قابلِ کهنه‌شدنِ آزمون.
  *
  * چرا: `online_exam_defs.universityId` هنگام ساخت از ارائه کپی می‌شود؛ اما
@@ -74,7 +102,7 @@ export async function loadExamForUser(user: SessionUser, examId: number) {
   if (!isPrivileged(user)) {
     const staff = await getStaffByUser(user.id);
     if (!staff) throw new Error('پروندهٔ استاد پیدا نشد.');
-    const own = await offeringOfProfessor(staff.id, exam.offeringId);
+    const own = await professorOfExam(staff.id, exam.id);
     if (!own) throw new Error('این آزمون مربوط به درس شما نیست.');
   }
   return exam;

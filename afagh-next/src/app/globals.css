@@ -150,6 +150,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
 .border-slate-400 { border-color: var(--b-400) !important; }
 .border-slate-500 { border-color: var(--b-400) !important; }
 .border-slate-800 { border-color: #475569 !important; }
+/* ورودی/انتخابِ غیرفعال: تیلویند پس‌زمینهٔ روشنِ slate-100 می‌دهد که در
+   دارک‌مود با متنِ روشن ناخوانا می‌شود (مثل سازندهٔ آزمونِ منتشرشده). */
+.dark .disabled\:bg-slate-100:disabled { background-color: #334155 !important; color: var(--t-700); }
+.dark .disabled\:bg-slate-50:disabled { background-color: #1e293b !important; color: var(--t-600); }
+.dark .disabled\:bg-slate-200:disabled { background-color: #475569 !important; }
 /* متن‌های رنگی تیره ⇒ در دارک‌مود روشن‌تر */
 .dark .text-emerald-700, .dark .text-emerald-800 { color: #6ee7b7 !important; }
 .dark .text-emerald-600 { color: #34d399 !important; }

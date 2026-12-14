@@ -161,16 +161,25 @@ async function dbQueryBoard(from: Date, to: Date): Promise<BoardRow[]> {
            coalesce((
              select string_agg(distinct trim(u2."firstName" || ' ' || u2."lastName"), '، ')
              from (
-               select o."professorId" as sid
+               select o2."professorId" as sid
+               from "online_exam_offerings" eo
+               join "course_offerings" o2 on o2.id = eo."offeringId"
+               where eo."examId" = e.id
                union
-               select op."staffId" from "offering_professors" op where op."offeringId" = o.id
+               select op."staffId"
+               from "online_exam_offerings" eo
+               join "offering_professors" op on op."offeringId" = eo."offeringId"
+               where eo."examId" = e.id
              ) pr
              join "staff" st2 on st2.id = pr.sid
              join "users" u2 on u2.id = st2."userId"
              where pr.sid is not null
            ), '—') as professors,
            (select count(*) from "online_exam_questions" q where q."examId" = e.id)::int as questions,
-           (select count(*) from "enrollments" en where en."offeringId" = o.id)::int as enrolled,
+           (select count(distinct en."studentId")::int
+              from "enrollments" en
+              join "online_exam_offerings" eo on eo."offeringId" = en."offeringId"
+              where eo."examId" = e.id) as enrolled,
            (select count(distinct a."studentId") from "online_exam_attempts" a
              where a."examId" = e.id)::int as present
     from "online_exam_defs" e

@@ -4780,6 +4780,22 @@ export const online_exam_defs = pgTable('online_exam_defs', {
   index('idx_oe_defs_window').on(t.startAt, t.endAt).where(sql`"status" IN ('PUBLISHED', 'RUNNING')`),
 ]);
 
+/**
+ * نگاشت آزمون ↔ ارائه — مهاجرت 0165 (آزمون مشترک دروس ادغامی/هم‌جلسه).
+ *
+ * `online_exam_defs.offeringId` ارائهٔ اصلی (نمایش/مالکیت) می‌ماند؛ این جدول
+ * همهٔ ارائه‌هایی را که در همان آزمون شرکت می‌کنند نگه می‌دارد. یک دانشجو از
+ * ارائهٔ خودش (enrollmentId روی تلاش) در آزمون مشترک شرکت می‌کند.
+ */
+export const online_exam_offerings = pgTable('online_exam_offerings', {
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  offeringId: integer('offeringId').notNull().references(() => course_offerings.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.examId, t.offeringId] }),
+  index('idx_oe_offerings_offering').on(t.offeringId),
+]);
+
 /** بخش‌های آزمون — تایمر مستقل و دستورالعمل جدا. */
 export const online_exam_sections = pgTable('online_exam_sections', {
   id: serial('id').primaryKey(),

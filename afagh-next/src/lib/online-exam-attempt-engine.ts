@@ -4,7 +4,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  enrollments, online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
+  online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
   online_exam_events, online_exam_pool_rules, online_exam_questions,
   question_bank_items, question_bank_options,
 } from '@/db/schema';
@@ -91,10 +91,18 @@ export async function startAttempt(
       return { ok: false, error: 'این آزمون به دانشگاه دیگری تعلق دارد.' };
     }
 
-    const [enr] = await db.select({ id: enrollments.id })
-      .from(enrollments)
-      .where(and(eq(enrollments.studentId, student.id), eq(enrollments.offeringId, exam.offeringId)))
-      .limit(1);
+    // 🧩 آزمون مشترک: دانشجو می‌تواند از هر ارائه‌ای که به این آزمون متصل است
+    // شرکت کند (گروه‌های ادغامی/هم‌جلسه). enrollmentId روی تلاش می‌ماند تا
+    // هویتِ ارائهٔ همان دانشجو حفظ شود.
+    const enrRes = await db.execute(sql`
+      select en.id::int as id
+      from "enrollments" en
+      join "online_exam_offerings" eo on eo."offeringId" = en."offeringId"
+      where eo."examId" = ${examId} and en."studentId" = ${student.id}
+      order by en.id
+      limit 1
+    `);
+    const enr = (enrRes.rows as { id: number }[])[0];
     if (!enr) return { ok: false, error: 'شما در این درس ثبت‌نام نشده‌اید.' };
 
     const created = await db.transaction(async (tx) => {
@@ -830,8 +838,13 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     from "online_exam_defs" e
     join "course_offerings" o on o.id = e."offeringId"
     join "courses" c on c.id = o."courseId"
-    join "enrollments" en on en."offeringId" = o.id and en."studentId" = ${student.id}
     where e.status in ('PUBLISHED','RUNNING','CLOSED')
+      and exists (
+        select 1
+        from "online_exam_offerings" eo
+        join "enrollments" en on en."offeringId" = eo."offeringId"
+        where eo."examId" = e.id and en."studentId" = ${student.id}
+      )
       and (
         ${student.universityId}::int is null
         or coalesce(e."universityId", o."universityId") is null

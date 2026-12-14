@@ -5,7 +5,8 @@ import { redirect } from 'next/navigation';
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  academic_terms, course_offerings, courses, online_exam_defs, online_exam_pool_rules,
+  academic_terms, course_offerings, courses, online_exam_defs, online_exam_offerings,
+  online_exam_pool_rules,
   online_exam_questions, online_exam_sections, question_bank_items, question_bank_options,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
@@ -98,6 +99,9 @@ export async function createExamAction(input: { offeringId: number; title: strin
         createdByUserId: user.id,
       }).returning({ id: online_exam_defs.id });
       if (!row) throw new Error('ایجاد آزمون ناموفق بود.');
+      await tx.insert(online_exam_offerings)
+        .values({ examId: row.id, offeringId: offering.id })
+        .onConflictDoNothing();
       await auditChain(tx, user.id, 'ONLINE_EXAM_CREATE', 'online_exam_defs', row.id, {
         offeringId: offering.id, title, examType: input.examType,
       });
@@ -704,11 +708,11 @@ export async function createExamFormAction(formData: FormData): Promise<void> {
 // ─────────────────────── کپی آزمون به گروه/درس دیگر ───────────────────────
 
 /**
- * فهرست ارائه‌های «مقصد مجاز» برای کپی آزمون — همان ترم، فعال، غیر از ارائهٔ
- * خودِ آزمون؛ برای استاد فقط ارائه‌های خودش. درس‌های ادغامی و گروه‌های دیگرِ
- * همان درس طبیعتاً در همین فهرست می‌آیند و UI با optgroup یکجا نشان می‌دهد.
+ * فهرست ارائه‌های «مقصد مجاز» برای افزودن به آزمون مشترک — همان ترم، فعال،
+ * غیر از ارائه‌های متصل‌شده؛ برای استاد فقط ارائه‌های خودش. درس‌های ادغامی و
+ * گروه‌های دیگرِ همان درس طبیعتاً در همین فهرست می‌آیند.
  */
-export async function listCopyTargetOfferings(examId: number): Promise<{
+export async function listLinkTargetOfferings(examId: number): Promise<{
   ok: true;
   offerings: { id: number; title: string; groupNumber: number; mergeKey: string | null }[];
 } | { ok: false; error: string }> {
@@ -725,6 +729,10 @@ export async function listCopyTargetOfferings(examId: number): Promise<{
       from "course_offerings" o
       join "courses" c on c.id = o."courseId"
       where o."isActive" = 1 and o."termId" = ${exam.termId} and o.id <> ${exam.offeringId}
+        and not exists (
+          select 1 from "online_exam_offerings" eo
+          where eo."examId" = ${examId} and eo."offeringId" = o.id
+        )
         ${sourceUniversityId != null
           ? sql`and o."universityId" = ${sourceUniversityId}`
           : sql`and o."universityId" is null`}
@@ -738,7 +746,7 @@ export async function listCopyTargetOfferings(examId: number): Promise<{
       .map(r => ({ id: Number(r.id), title: String(r.title), groupNumber: Number(r.groupNumber), mergeKey: r.mergeKey ?? null }));
     return { ok: true, offerings };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در فهرست مقصدهای کپی.' };
+    return { ok: false, error: e instanceof Error ? e.message : 'خطا در فهرست گروه‌های قابل اتصال.' };
   }
 }
 
@@ -835,6 +843,10 @@ export async function copyExamAction(input: { sourceExamId: number; targetOfferi
         createdByUserId: user.id,
       }).returning({ id: online_exam_defs.id });
       if (!row) throw new Error('کپی آزمون ناموفق بود.');
+      // آزمون کپی‌شده هم باید به ارائهٔ مقصد متصل باشد (آزمون مشترک/کپی).
+      await tx.insert(online_exam_offerings)
+        .values({ examId: row.id, offeringId: target.id })
+        .onConflictDoNothing();
 
       // بخش‌ها با نگاشتِ id
       const srcSections = await tx.select().from(online_exam_sections).where(eq(online_exam_sections.examId, exam.id));
@@ -900,4 +912,133 @@ export async function copyExamFormAction(formData: FormData): Promise<void> {
   const r = await copyExamAction({ sourceExamId: examId, targetOfferingId, title: title || undefined });
   if (!r.ok) redirect(`${back}?error=${encodeURIComponent(r.error)}`);
   redirect(`/admin/online-exams/${r.id}`);
+}
+
+// ─────────────────── آزمون مشترک: اتصال/قطع ارائه ───────────────────
+
+/**
+ * افزودن یک ارائه (گروه/درس ادغامی) به همین آزمون — بدون ساخت آزمون جدید.
+ *
+ * چرا: در دروس ادغامی/هم‌جلسه یک آزمون باید همهٔ گروه‌ها را پوشش دهد. با این
+ * اتصال، سؤال/بارم/زمان یکی می‌ماند و هر دانشجو از ارائهٔ خودش شرکت می‌کند
+ * (enrollmentId روی تلاش). فقط پیش از انتشار/اجرا مجاز است تا وسط آزمون
+ * ترکیب شرکت‌کنندگان عوض نشود.
+ */
+export async function linkOfferingToExamAction(input: { examId: number; offeringId: number }): Promise<Result> {
+  try {
+    const user = await requireRole(ALLOWED);
+    const exam = await loadExamForUser(user, input.examId);
+    assertEditable(exam.status);
+
+    const [already] = await db
+      .select({ examId: online_exam_offerings.examId })
+      .from(online_exam_offerings)
+      .where(and(
+        eq(online_exam_offerings.examId, exam.id),
+        eq(online_exam_offerings.offeringId, input.offeringId),
+      ))
+      .limit(1);
+    if (already) return { ok: false, error: 'این گروه از قبل به آزمون متصل است.' };
+
+    const [target] = await db
+      .select({
+        id: course_offerings.id,
+        termId: course_offerings.termId,
+        universityId: course_offerings.universityId,
+        isActive: course_offerings.isActive,
+      })
+      .from(course_offerings)
+      .where(eq(course_offerings.id, input.offeringId))
+      .limit(1);
+    if (!target) return { ok: false, error: 'ارائهٔ مقصد پیدا نشد.' };
+
+    if (!isPrivileged(user)) {
+      const staff = await getStaffByUser(user.id);
+      if (!staff || !(await offeringOfProfessor(staff.id, target.id))) {
+        return { ok: false, error: 'این درس مربوط به شما نیست.' };
+      }
+    }
+
+    const sourceUniversityId = await resolveExamUniversityId(exam);
+    const err = copyTargetError(
+      { examId: exam.id, offeringId: exam.offeringId, termId: exam.termId, universityId: sourceUniversityId },
+      { offeringId: target.id, termId: target.termId, universityId: target.universityId ?? null, isActive: target.isActive },
+    );
+    if (err) return { ok: false, error: err };
+
+    await db.transaction(async (tx) => {
+      await tx.insert(online_exam_offerings)
+        .values({ examId: exam.id, offeringId: target.id })
+        .onConflictDoNothing();
+      await auditChain(tx, user.id, 'ONLINE_EXAM_LINK_OFFERING', 'online_exam_defs', exam.id, {
+        offeringId: target.id,
+      });
+    });
+
+    revalidatePath('/admin/online-exams');
+    revalidatePath(`/admin/online-exams/${exam.id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** قطع اتصال یک ارائه از آزمون مشترک — ارائهٔ اصلی قابل حذف نیست. */
+export async function unlinkOfferingFromExamAction(input: { examId: number; offeringId: number }): Promise<Result> {
+  try {
+    const user = await requireRole(ALLOWED);
+    const exam = await loadExamForUser(user, input.examId);
+    assertEditable(exam.status);
+    if (input.offeringId === exam.offeringId) {
+      return { ok: false, error: 'ارائهٔ اصلی آزمون قابل حذف نیست.' };
+    }
+
+    if (!isPrivileged(user)) {
+      const staff = await getStaffByUser(user.id);
+      if (!staff || !(await offeringOfProfessor(staff.id, input.offeringId))) {
+        return { ok: false, error: 'این درس مربوط به شما نیست.' };
+      }
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.delete(online_exam_offerings)
+        .where(and(
+          eq(online_exam_offerings.examId, exam.id),
+          eq(online_exam_offerings.offeringId, input.offeringId),
+        ));
+      await auditChain(tx, user.id, 'ONLINE_EXAM_UNLINK_OFFERING', 'online_exam_defs', exam.id, {
+        offeringId: input.offeringId,
+      });
+    });
+
+    revalidatePath('/admin/online-exams');
+    revalidatePath(`/admin/online-exams/${exam.id}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function linkOfferingFormAction(formData: FormData): Promise<void> {
+  const examId = Number(formData.get('examId') ?? 0);
+  const offeringId = Number(formData.get('offeringId') ?? 0);
+  const back = `/admin/online-exams/${examId}`;
+  if (!Number.isFinite(examId) || examId <= 0) {
+    redirect('/admin/online-exams?error=' + encodeURIComponent('شناسهٔ آزمون نامعتبر است.'));
+  }
+  const r = await linkOfferingToExamAction({ examId, offeringId });
+  if (!r.ok) redirect(`${back}?error=${encodeURIComponent(r.error)}`);
+  redirect(`${back}?msg=${encodeURIComponent('گروه به آزمون مشترک اضافه شد.')}`);
+}
+
+export async function unlinkOfferingFormAction(formData: FormData): Promise<void> {
+  const examId = Number(formData.get('examId') ?? 0);
+  const offeringId = Number(formData.get('offeringId') ?? 0);
+  const back = `/admin/online-exams/${examId}`;
+  if (!Number.isFinite(examId) || examId <= 0) {
+    redirect('/admin/online-exams?error=' + encodeURIComponent('شناسهٔ آزمون نامعتبر است.'));
+  }
+  const r = await unlinkOfferingFromExamAction({ examId, offeringId });
+  if (!r.ok) redirect(`${back}?error=${encodeURIComponent(r.error)}`);
+  redirect(`${back}?msg=${encodeURIComponent('گروه از آزمون مشترک خارج شد.')}`);
 }

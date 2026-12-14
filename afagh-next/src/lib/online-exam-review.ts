@@ -118,7 +118,8 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
     if (!exam) return fail('آزمون پیدا نشد.');
     if (!examWindowEnded(exam)) return fail('اعتراض پس از پایان زمان امتحان فعال میشود.');
 
-    const finalized = await isOfferingFinalized(exam.offeringId);
+    const offeringId = await offeringOfEnrollment(att.enrollmentId);
+    const finalized = await isOfferingFinalized(offeringId);
     if (finalized) return fail('نمرات این درس نهایی شده است؛ از «درخواست بازبینی نمره» استفاده کنید.');
 
     const dup = await db.select({ id: online_exam_review_requests.id })
@@ -127,7 +128,7 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
       .limit(1);
     if (dup.length) return fail('برای این تلاش قبلاً اعتراض ثبت کرده‌اید.');
 
-    const professorId = await offeringProfessorId(exam.offeringId);
+    const professorId = await offeringProfessorId(offeringId);
     if (professorId == null) return fail('استاد این درس یافت نشد؛ با کارشناس آموزش تماس بگیرید.');
 
     const [row] = await db.insert(online_exam_review_requests).values({
@@ -208,7 +209,8 @@ export async function createReviewOnline(user: SessionUser, attemptId: number, r
     const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, att.examId)).limit(1);
     if (!exam) return fail('آزمون پیدا نشد.');
 
-    const finalized = await isOfferingFinalized(exam.offeringId);
+    const offeringId = await offeringOfEnrollment(att.enrollmentId);
+    const finalized = await isOfferingFinalized(offeringId);
     if (!finalized) return fail('درخواست بازبینی پس از نهایی‌شدن نمرات فعال میشود؛ فعلاً از «اعتراض به نمره» استفاده کنید.');
 
     const dup = await db.select({ id: online_exam_review_requests.id })
@@ -217,7 +219,7 @@ export async function createReviewOnline(user: SessionUser, attemptId: number, r
       .limit(1);
     if (dup.length) return fail('برای این تلاش قبلاً درخواست بازبینی ثبت شده است.');
 
-    const headStaffId = await resolveHeadStaffId(exam.offeringId);
+    const headStaffId = await resolveHeadStaffId(offeringId);
     const [row] = await db.insert(online_exam_review_requests).values({
       source: 'ONLINE',
       kind: 'REVIEW',
@@ -603,7 +605,7 @@ export async function decideCouncil(user: SessionUser, requestId: number, decisi
         await logGradeChange({
           enrollmentId: att.enrollmentId,
           studentId: req.studentId,
-          offeringId: await examOfferingId(req.onlineExamId),
+          offeringId: await offeringOfEnrollment(att.enrollmentId),
           action: 'APPEAL',
           oldGradeValue: att.score == null ? null : String(att.score),
           newGradeValue: String(newScore),
@@ -627,11 +629,11 @@ export async function decideCouncil(user: SessionUser, requestId: number, decisi
   }
 }
 
-async function examOfferingId(onlineExamId: number | null): Promise<number> {
-  if (onlineExamId == null) return 0;
-  const [exam] = await db.select({ offeringId: online_exam_defs.offeringId })
-    .from(online_exam_defs).where(eq(online_exam_defs.id, onlineExamId)).limit(1);
-  return exam?.offeringId ?? 0;
+/** ارائهٔ همان ثبت‌نام — برای آزمون مشترک، هویتِ ارائهٔ دانشجو ملاک است. */
+async function offeringOfEnrollment(enrollmentId: number): Promise<number> {
+  const [row] = await db.select({ offeringId: enrollments.offeringId })
+    .from(enrollments).where(eq(enrollments.id, enrollmentId)).limit(1);
+  return row?.offeringId ?? 0;
 }
 
 /* ─────────────────────────── صف‌ها ─────────────────────────── */

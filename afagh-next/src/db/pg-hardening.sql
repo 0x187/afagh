@@ -1416,7 +1416,8 @@ CREATE POLICY oea_owner_read ON "online_exam_attempts" FOR SELECT TO afagh_app
                  AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_attempts"."examId"
         AND (o."professorId" = s."id"
@@ -1434,7 +1435,8 @@ CREATE POLICY oea_owner_write ON "online_exam_attempts" FOR ALL TO afagh_app
                  AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_attempts"."examId"
         AND (o."professorId" = s."id"
@@ -1450,7 +1452,8 @@ CREATE POLICY oea_owner_write ON "online_exam_attempts" FOR ALL TO afagh_app
                  AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_attempts"."examId"
         AND (o."professorId" = s."id"
@@ -1473,7 +1476,8 @@ CREATE POLICY oeaq_owner ON "online_exam_attempt_questions" FOR ALL TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_attempt_questions"."attemptId"
         AND (o."professorId" = s."id"
@@ -1489,7 +1493,8 @@ CREATE POLICY oeaq_owner ON "online_exam_attempt_questions" FOR ALL TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_attempt_questions"."attemptId"
         AND (o."professorId" = s."id"
@@ -1512,7 +1517,8 @@ CREATE POLICY oee_owner ON "online_exam_events" FOR ALL TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_events"."attemptId"
         AND (o."professorId" = s."id"
@@ -1547,7 +1553,8 @@ CREATE POLICY oegs_read ON "online_exam_grade_syncs" FOR SELECT TO afagh_app
     )
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_grade_syncs"."examId"
         AND (o."professorId" = s."id"
@@ -1563,7 +1570,8 @@ CREATE POLICY oegs_write ON "online_exam_grade_syncs" FOR ALL TO afagh_app
               AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_grade_syncs"."examId"
         AND (o."professorId" = s."id"
@@ -1577,7 +1585,8 @@ CREATE POLICY oegs_write ON "online_exam_grade_syncs" FOR ALL TO afagh_app
               AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_grade_syncs"."examId"
         AND (o."professorId" = s."id"
@@ -1595,14 +1604,16 @@ CREATE POLICY oerp_read ON "online_exam_result_publications" FOR SELECT TO afagh
               AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "enrollments" e ON e."offeringId" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "enrollments" e ON e."offeringId" = eo."offeringId"
       JOIN "students" st ON st."id" = e."studentId"
       WHERE d."id" = "online_exam_result_publications"."examId"
         AND st."userId" = nullif(current_setting('app.user_id', true), '')::int
     )
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_result_publications"."examId"
         AND (o."professorId" = s."id"
@@ -1618,7 +1629,8 @@ CREATE POLICY oerp_write ON "online_exam_result_publications" FOR ALL TO afagh_a
               AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_result_publications"."examId"
         AND (o."professorId" = s."id"
@@ -1632,7 +1644,8 @@ CREATE POLICY oerp_write ON "online_exam_result_publications" FOR ALL TO afagh_a
               AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
     OR EXISTS (
       SELECT 1 FROM "online_exam_defs" d
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE d."id" = "online_exam_result_publications"."examId"
         AND (o."professorId" = s."id"
@@ -1656,7 +1669,8 @@ CREATE POLICY oei_read ON "online_exam_incidents" FOR SELECT TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_incidents"."attemptId"
         AND (o."professorId" = s."id"
@@ -1673,7 +1687,8 @@ CREATE POLICY oei_write ON "online_exam_incidents" FOR ALL TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_incidents"."attemptId"
         AND (o."professorId" = s."id"
@@ -1688,7 +1703,8 @@ CREATE POLICY oei_write ON "online_exam_incidents" FOR ALL TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_incidents"."attemptId"
         AND (o."professorId" = s."id"
@@ -1707,7 +1723,8 @@ CREATE POLICY oews_proctor ON "online_exam_webcam_shots" FOR ALL TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_webcam_shots"."attemptId"
         AND (o."professorId" = s."id"
@@ -1722,7 +1739,8 @@ CREATE POLICY oews_proctor ON "online_exam_webcam_shots" FOR ALL TO afagh_app
     OR EXISTS (
       SELECT 1 FROM "online_exam_attempts" a
       JOIN "online_exam_defs" d ON d."id" = a."examId"
-      JOIN "course_offerings" o ON o."id" = d."offeringId"
+      JOIN "online_exam_offerings" eo ON eo."examId" = d."id"
+      JOIN "course_offerings" o ON o."id" = eo."offeringId"
       JOIN "staff" s ON s."userId" = nullif(current_setting('app.user_id', true), '')::int
       WHERE a."id" = "online_exam_webcam_shots"."attemptId"
         AND (o."professorId" = s."id"
@@ -1757,4 +1775,21 @@ USING (
   OR ("professorStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
   OR ("headStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
   OR ("assignedStaffId" IN (SELECT st.id FROM staff st WHERE st."userId" = current_setting('app.user_id', true)::int))
+);
+
+-- ── مهاجرت ۰۱۶۵: نگاشت آزمون ↔ ارائه (آزمون مشترک دروس ادغامی) ──
+-- خواندن برای همهٔ نقش‌های برنامه آزاد است (اتصال آزمون به ارائه اطلاعات محرمانه نیست
+-- و بدون آن کوئری‌های دانشجو/استاد که به این جدول join می‌کنند نتیجه نمی‌دهند).
+-- نوشتن فقط برای مدیر/کارشناس آموزش یا استادِ یکی از ارائه‌های همان آزمون.
+ALTER TABLE "online_exam_offerings" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS oeo_read ON "online_exam_offerings";
+CREATE POLICY oeo_read ON "online_exam_offerings" FOR SELECT TO afagh_app
+USING (true);
+DROP POLICY IF EXISTS oeo_write ON "online_exam_offerings";
+CREATE POLICY oeo_write ON "online_exam_offerings" FOR ALL TO afagh_app
+USING (
+  current_setting('app.role', true) = ANY (ARRAY['ADMIN', 'EDU_EXPERT', 'VICE_EDU', 'PROFESSOR'])
+)
+WITH CHECK (
+  current_setting('app.role', true) = ANY (ARRAY['ADMIN', 'EDU_EXPERT', 'VICE_EDU', 'PROFESSOR'])
 );

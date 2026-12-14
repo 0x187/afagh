@@ -24,6 +24,7 @@ type ExamRow = {
   term: string;
   questions: number;
   enrolled: number;
+  linkedCount: number;
   mergeKey: string | null;
 };
 
@@ -63,7 +64,11 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
     select e.id, e.title, e."examType", e.status, e."startAt", e."endAt",
            c.title as course, c.code as code, o."groupNumber", t.title as term,
            o."sharedScheduleGroupKey" as "mergeKey",
-           (select count(*) from "enrollments" en where en."offeringId" = o.id)::int as enrolled,
+           (select count(distinct en."studentId")::int
+              from "enrollments" en
+              join "online_exam_offerings" eo on eo."offeringId" = en."offeringId"
+              where eo."examId" = e.id) as enrolled,
+           (select count(*)::int from "online_exam_offerings" eo where eo."examId" = e.id) as "linkedCount",
            (select count(*) from "online_exam_questions" q where q."examId" = e.id)::int as questions
     from "online_exam_defs" e
     join "course_offerings" o on o.id = e."offeringId"
@@ -73,9 +78,14 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
       ? sql`(coalesce(e."universityId", o."universityId") = ${uni.id}
              or coalesce(e."universityId", o."universityId") is null)`
       : sql`1 = 0`}
-      ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
-        select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
-      ))` : sql``}
+      ${staff ? sql`and exists (
+        select 1 from "online_exam_offerings" eo
+        join "course_offerings" o2 on o2.id = eo."offeringId"
+        where eo."examId" = e.id
+          and (o2."professorId" = ${staff.id} or exists (
+            select 1 from "offering_professors" op where op."offeringId" = o2.id and op."staffId" = ${staff.id}
+          ))
+      )` : sql``}
     order by c.title, o."groupNumber", e.id desc
     limit 200
   `);
@@ -83,6 +93,8 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
     ...r,
     id: Number(r.id),
     questions: Number(r.questions),
+    enrolled: Number(r.enrolled),
+    linkedCount: Number(r.linkedCount),
     groupNumber: Number(r.groupNumber),
   }));
 
@@ -163,9 +175,11 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
                 <td className="p-2.5 text-2xs text-slate-600">
                   {e.course} · گروه {e.groupNumber}
                   {e.code ? <span className="mr-1 text-slate-400">({e.code})</span> : null}
-                  {isMergedOfferingKey(e.mergeKey) && (
-                    <span title="درس ادغامی (هم‌جلسه)" className="mr-1">🔗</span>
-                  )}
+                  {e.linkedCount > 1 ? (
+                    <span title="آزمون مشترک — چند گروه" className="mr-1 font-bold text-indigo-700">🔗 مشترک ({e.linkedCount} گروه)</span>
+                  ) : isMergedOfferingKey(e.mergeKey) ? (
+                    <span title="درس ادغامی" className="mr-1">🔗</span>
+                  ) : null}
                   <div className="text-slate-400">ثبتنامی: {e.enrolled}</div>
                 </td>
                 <td className="p-2.5 text-2xs text-slate-600">{EXAM_TYPE_LABELS[e.examType] ?? e.examType}</td>

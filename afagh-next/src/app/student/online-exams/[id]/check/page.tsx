@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { course_offerings, courses, enrollments, online_exam_defs } from '@/db/schema';
+import { course_offerings, courses, enrollments, online_exam_defs, online_exam_offerings } from '@/db/schema';
 import { getSessionUser, getStudentByUser } from '@/lib/auth';
 import { resolveRunPolicy } from '@/lib/online-exam-integrity';
 import { universityMismatch } from '@/lib/online-exam-access';
@@ -52,7 +52,8 @@ export default async function CheckPage({ params }: { params: Promise<{ id: stri
 
   const [enr] = await db.select({ id: enrollments.id })
     .from(enrollments)
-    .where(and(eq(enrollments.studentId, me.id), eq(enrollments.offeringId, row.offeringId)))
+    .innerJoin(online_exam_offerings, eq(online_exam_offerings.offeringId, enrollments.offeringId))
+    .where(and(eq(enrollments.studentId, me.id), eq(online_exam_offerings.examId, examId)))
     .limit(1);
 
   if (!enr) {

@@ -255,10 +255,11 @@ export async function issueSebConfig(
       return { ok: false, error: 'این آزمون قفل مرورگر ندارد؛ نیازی به فایل SEB نیست.' };
     }
 
-    // ثبت‌نام در همان ارائه — بدون آن، فایل کانفیگ نباید صادر شود.
+    // ثبت‌نام در یکی از ارائه‌های متصل به آزمون — بدون آن، فایل کانفیگ نباید صادر شود.
     const enr = await db.execute(sql`
       select 1 from "enrollments" e
-      where e."studentId" = ${student.id} and e."offeringId" = ${exam.offeringId}
+      join "online_exam_offerings" eo on eo."offeringId" = e."offeringId"
+      where e."studentId" = ${student.id} and eo."examId" = ${examId}
       limit 1
     `);
     if ((enr.rows?.length ?? 0) === 0) return { ok: false, error: 'شما در این درس ثبت‌نام نشده‌اید.' };
@@ -482,14 +483,17 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
       .where(eq(course_offerings.id, exam.offeringId))
       .limit(1);
     const enrolledRes = await db.execute(sql`
-      select count(*)::int as n from "enrollments" where "offeringId" = ${exam.offeringId}
+      select count(distinct en."studentId")::int as n
+      from "enrollments" en
+      join "online_exam_offerings" eo on eo."offeringId" = en."offeringId"
+      where eo."examId" = ${examId}
     `);
     const enrolled = Number((enrolledRes.rows as { n: number }[])[0]?.n ?? 0);
 
     /* رسترِ کامل: همهٔ ثبتنامیهای ارائه، حتی آنهایی که تلاشی نساختهاند.
        آخرین تلاش هر دانشجو (بیشترین attemptNo) با lateral انتخاب میشود. */
     const res = await db.execute(sql`
-      select en."studentId", s."studentCode",
+      select enr."studentId", s."studentCode",
              trim(concat(u."firstName", ' ', u."lastName")) as "studentName",
              a.id, a."attemptNo", a.status, a."lockdownLevelAtStart", a."startedAt", a."expiresAt",
              a."submittedAt", a."lastHeartbeatAt", a."integrityScore", a."sebMismatchCount",
@@ -504,15 +508,19 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
                where w."attemptId" = a.id and w."deletedAt" is null)::int as shots,
              (select e.type from "online_exam_events" e where e."attemptId" = a.id order by e.at desc limit 1) as "lastEventType",
              (select e.at from "online_exam_events" e where e."attemptId" = a.id order by e.at desc limit 1) as "lastEventAt"
-      from "enrollments" en
-      join "students" s on s.id = en."studentId"
+      from (
+        select distinct en."studentId"
+        from "enrollments" en
+        join "online_exam_offerings" eo on eo."offeringId" = en."offeringId"
+        where eo."examId" = ${examId}
+      ) enr
+      join "students" s on s.id = enr."studentId"
       join "users" u on u.id = s."userId"
       left join lateral (
         select * from "online_exam_attempts" x
-        where x."examId" = ${examId} and x."studentId" = en."studentId"
+        where x."examId" = ${examId} and x."studentId" = enr."studentId"
         order by x."attemptNo" desc limit 1
       ) a on true
-      where en."offeringId" = ${exam.offeringId}
       order by case when a.status = 'IN_PROGRESS' then 0 when a.status is null then 2 else 1 end,
                s."studentCode"
       limit 1000

@@ -40,9 +40,10 @@ export async function removeAbsenteesAction(formData: FormData): Promise<void> {
     }
 
     const absent = await db.execute(sql`
-      select en.id
+      select distinct en.id
       from "enrollments" en
-      where en."offeringId" = (select "offeringId" from "online_exam_defs" where id = ${examId})
+      join "online_exam_offerings" eo on eo."offeringId" = en."offeringId"
+      where eo."examId" = ${examId}
         and en.status <> 'DROPPED'
         and not exists (
           select 1 from "online_exam_attempts" a
