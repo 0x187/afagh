@@ -246,12 +246,27 @@ export default async function ExamBuilderPage({ params, searchParams }: {
                 {isMergedOfferingKey(s.mergeKey) && <span title="ادغامی (همجلسه)"> 🔗</span>}
                 {linkedIds.has(s.id) ? (
                   <span className="mr-2 font-bold text-emerald-700">✅ متصل به همین آزمون</span>
-                ) : s.examId != null ? (
-                  <Link prefetch={false} href={`/admin/online-exams/${s.examId}`} className="mr-2 font-bold text-sky-700 hover:underline">
-                    {s.examTitle ?? 'آزمون'} ←
-                  </Link>
                 ) : (
-                  <span className="mr-2 text-slate-400">آزمونی ندارد</span>
+                  <>
+                    {s.examId != null ? (
+                      <Link prefetch={false} href={`/admin/online-exams/${s.examId}`} className="mr-2 font-bold text-sky-700 hover:underline">
+                        {s.examTitle ?? 'آزمون'} ←
+                      </Link>
+                    ) : (
+                      <span className="mr-2 text-slate-400">آزمونی ندارد</span>
+                    )}
+                    {/* اتصال یک‌کلیکی: بدون رفتن تا انتهای صفحه و انتخاب از فهرست بلند */}
+                    {!contentLocked && linkEditable && (
+                      <form action={linkOfferingFormAction} className="mr-1 inline">
+                        <input type="hidden" name="examId" value={examId} />
+                        <input type="hidden" name="offeringId" value={s.id} />
+                        <button type="submit" title="همین گروه هم در این آزمون شرکت کند"
+                          className="rounded bg-indigo-600 px-1.5 py-0.5 text-2xs font-bold text-white hover:bg-indigo-700">
+                          🔗 اتصال
+                        </button>
+                      </form>
+                    )}
+                  </>
                 )}
               </div>
             ))}

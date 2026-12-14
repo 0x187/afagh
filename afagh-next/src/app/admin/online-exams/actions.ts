@@ -739,7 +739,20 @@ export async function listLinkTargetOfferings(examId: number): Promise<{
         ${staff ? sql`and (o."professorId" = ${staff.id} or exists (
           select 1 from "offering_professors" op where op."offeringId" = o.id and op."staffId" = ${staff.id}
         ))` : sql``}
-      order by c.title, o."groupNumber"
+      order by
+        -- اول گروه‌های «هم‌جلسه» (ادغامی): همان کلید زمان‌بندی مشترک با ارائهٔ اصلی
+        (o."sharedScheduleGroupKey" is not null
+         and o."sharedScheduleGroupKey" not like 'SOLO-%'
+         and o."sharedScheduleGroupKey" = (
+           select o2."sharedScheduleGroupKey" from "course_offerings" o2
+           where o2.id = ${exam.offeringId}
+         )) desc,
+        -- سپس همان درسِ ارائهٔ اصلی
+        (o."courseId" = (
+          select o2."courseId" from "course_offerings" o2
+          where o2.id = ${exam.offeringId}
+        )) desc,
+        c.title, o."groupNumber"
       limit 500
     `);
     const offerings = (rows.rows as { id: number; title: string; groupNumber: number; mergeKey: string | null }[])
