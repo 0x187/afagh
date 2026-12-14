@@ -167,11 +167,16 @@ export const user_roles = pgTable('user_roles', {
 export const sessions = pgTable('sessions', {
   token: varchar('token', { length: 64 }).primaryKey(),
   userId: integer('userId').notNull().references(() => users.id),
+  // «این دستگاه را به خاطر بسپار»: ۱ = نشست بلندمدت دستگاه شخصی؛ قفل بیکاری/غیبت
+  // روی آن اعمال نمی‌شود و ورود روی دستگاه دیگر آن را باطل نمی‌کند.
+  rememberDevice: integer('rememberDevice').notNull().default(0),
   expiresAt: timestamp('expiresAt').notNull()
 }, (t) => ({
   // M-4: پاکسازی نشست‌های منقضی (WHERE expiresAt) و چرخش per-user (WHERE userId ORDER BY expiresAt)
   sessionsUserIdIdx: index('sessions_userId_idx').on(t.userId),
   sessionsExpiresAtIdx: index('sessions_expiresAt_idx').on(t.expiresAt),
+  // پاک‌سازیِ «نشست‌های عادیِ کاربر» هنگام ورود (WHERE userId AND rememberDevice=0)
+  sessionsUserRememberIdx: index('sessions_userId_remember_idx').on(t.userId, t.rememberDevice),
 }));
 
 export const degree_level_configs = pgTable('degree_level_configs', {

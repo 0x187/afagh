@@ -50,7 +50,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return calc.length === known.length && timingSafeEqual(calc, known);
 }
 
-export type SessionUser = { id: number; name: string; roles: string[]; mustChangePassword: boolean; universityId: number | null };
+export type SessionUser = { id: number; name: string; roles: string[]; mustChangePassword: boolean; rememberDevice: boolean; universityId: number | null };
 
 export const SESSION_COOKIE = 'token';
 
@@ -112,7 +112,7 @@ const SESSION_MAX_AGE = SESSION_MAX_HOURS * 3600;
  *              AFAGH_COOKIE_SAMESITE=auto|lax|none|strict ،
  *              AFAGH_SESSION_COOKIE_PREFIX=host (اختیاری؛ پیش‌فرض خاموش)
  */
-export async function sessionCookieOptions(): Promise<{
+export async function sessionCookieOptions(maxAgeSec?: number): Promise<{
   httpOnly: true; path: string; maxAge: number; secure: boolean; sameSite: 'lax' | 'none' | 'strict';
 }> {
   const env = {
@@ -122,7 +122,9 @@ export async function sessionCookieOptions(): Promise<{
     AFAGH_COOKIE_SAMESITE: process.env.AFAGH_COOKIE_SAMESITE,
   };
   const { secure, sameSite } = sessionTransport(env);
-  return { httpOnly: true, path: '/', maxAge: SESSION_MAX_AGE, secure, sameSite };
+  // maxAgeSec فقط برای نشستِ «به‌خاطرسپرده» بزرگ‌تر می‌شود (SESSION_REMEMBER_DAYS)؛
+  // نشست عادی همان سقف مطلق ۴ ساعته را دارد.
+  return { httpOnly: true, path: '/', maxAge: maxAgeSec ?? SESSION_MAX_AGE, secure, sameSite };
 }
 
 /**
@@ -161,8 +163,8 @@ export function readSessionToken(cookieStore: CookieStore): string | undefined {
  *   فقط `token` را می‌خواند)، مسیر‌های محافظت‌شده و هر خوانندهٔ نسل قبل
  *   نشکنند. حذف این خط، گام بعدی مهاجرت است (بعد از به‌روزرسانی لبه).
  */
-async function writeSessionCookie(cookieStore: CookieStore, token: string): Promise<void> {
-  const opts = await sessionCookieOptions();
+async function writeSessionCookie(cookieStore: CookieStore, token: string, maxAgeSec?: number): Promise<void> {
+  const opts = await sessionCookieOptions(maxAgeSec);
   if (hostSessionCookieEnabled() && opts.secure) {
     // path='/' و نبودِ domain از sessionCookieOptions تأمین می‌شود — الزام __Host-
     cookieStore.set(SESSION_COOKIE_HOST, token, opts);
@@ -200,6 +202,30 @@ function clearSessionCookies(cookieStore: CookieStore): void {
 const SESSION_CACHE_TTL_MS = 15_000;
 const sessionLookupCache = new Map<string, { at: number; user: SessionUser }>();
 
+/**
+ * مدتِ «این دستگاه را به خاطر بسپار» (روز) — ۰ یعنی گزینه در صفحهٔ ورود نمایش
+ * داده نمی‌شود. سقف ۳۶۵ روز تا نشست عملاً ابدی نشود.
+ */
+export async function rememberDeviceDays(): Promise<number> {
+  const { getNumber } = await import('@/lib/settings');
+  const n = await getNumber('SESSION_REMEMBER_DAYS', 30).catch(() => 30);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(Math.floor(n), 365);
+}
+
+/**
+ * آیا اجبارِ تغییر رمزِ اولیه برای این نقش‌ها اعمال شود؟
+ * • کارکنان (هر ترکیبی که «فقط دانشجو» نباشد) همیشه ملزم‌اند.
+ * • برای دانشجوی محض، تنظیم STUDENT_FORCE_PASSWORD_CHANGE تصمیم می‌گیرد
+ *   (پیش‌فرض روشن = رفتار قبلی). در خطای خواندن تنظیمات، امن‌تر آن است که اجبار بماند.
+ */
+async function mustChangeEnforced(userRoles: string[]): Promise<boolean> {
+  const studentOnly = userRoles.length > 0 && userRoles.every((r) => r === 'STUDENT');
+  if (!studentOnly) return true;
+  const { getBool } = await import('@/lib/settings');
+  return getBool('STUDENT_FORCE_PASSWORD_CHANGE').catch(() => true);
+}
+
 const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): Promise<SessionUser | null> => {
   const cookieStore = await cookies();
   // DUAL-READ: نام جدید (__Host-afagh_session) در اولویت، سپس نام قدیمی token
@@ -223,6 +249,7 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
     .select({
       id: users.id, firstName: users.firstName, lastName: users.lastName, role: roles.code,
       mustChangePassword: users.mustChangePassword, isActive: users.isActive, universityId: users.universityId,
+      rememberDevice: sessions.rememberDevice,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -237,14 +264,20 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
     return null;
   }
   // 🔒 تغییر اجباری رمز: تا تغییر رمز، هیچ گارد عمومی نشست معتبر نمی‌بیند.
-  if (rows[0].mustChangePassword === 1 && !allowPendingPasswordChange) return null;
+  //    (برای دانشجویان، مدیر می‌تواند این اجبار را از تنظیمات خاموش کند.)
+  // یک نقش ممکن است چند سطر user_roles داشته باشد — تکراری‌ها را حذف می‌کنیم
+  // تا نشان‌های نقش در هدر دو بار نمایش داده نشوند.
+  const activeRoles = [...new Set(rows.map(r => r.role).filter(Boolean))] as string[];
+  const mustChange = rows[0].mustChangePassword === 1
+    ? await mustChangeEnforced(activeRoles)
+    : false;
+  if (mustChange && !allowPendingPasswordChange) return null;
   const sessionUser: SessionUser = {
     id: rows[0].id,
     name: rows[0].firstName + ' ' + rows[0].lastName,
-    // یک نقش ممکن است چند سطر user_roles داشته باشد — تکراری‌ها را حذف می‌کنیم
-    // تا نشان‌های نقش در هدر دو بار نمایش داده نشوند.
-    roles: [...new Set(rows.map(r => r.role).filter(Boolean))] as string[],
-    mustChangePassword: rows[0].mustChangePassword === 1,
+    roles: activeRoles,
+    mustChangePassword: mustChange,
+    rememberDevice: rows[0].rememberDevice === 1,
     universityId: rows[0].universityId ?? null,
   };
   // 🚀 فقط نشستِ سالم کش میشود (isActive/mustChange از قبل فیلتر شدهاند)
@@ -488,20 +521,38 @@ export type LoginCandidate = {
 };
 
 /** صدور نشست برای کاربرِ مشخص (پس از احراز هویت) — تنها محل ساخت sessions */
-export async function issueSessionFor(userId: number): Promise<{ mustChange: boolean }> {
+export async function issueSessionFor(userId: number, opts?: { remember?: boolean }): Promise<{ mustChange: boolean }> {
   const [u] = await db.select({ mustChangePassword: users.mustChangePassword }).from(users).where(eq(users.id, userId)).limit(1);
   if (!u) throw new Error('کاربر یافت نشد.');
   const token = randomBytes(32).toString('hex');
 
-  // ── ضد تثبیت نشست (session fixation): همهٔ نشست‌های قبلی کاربر باطل می‌شود ──
-  //    تا کوکیِ مهاجم‌نشانی‌شده پس از ورود قربانی قابل سوءاستفاده نباشد.
-  await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-  await db.delete(sessions).where(eq(sessions.userId, userId));
+  // ── «این دستگاه را به خاطر بسپار» ──
+  // فقط وقتی تنظیمات اجازه بدهد (SESSION_REMEMBER_DAYS > 0) و کاربر خواسته باشد؛
+  // در غیر این صورت همان سقف مطلقِ کوتاه (۴ ساعت) اعمال می‌شود.
+  const rememberDays = opts?.remember ? await rememberDeviceDays().catch(() => 0) : 0;
+  const remember = rememberDays > 0;
+  const ttlSec = remember ? rememberDays * 86400 : SESSION_MAX_AGE;
 
-  await db.insert(sessions).values({ token: sha256(token), userId, expiresAt: new Date(Date.now() + SESSION_MAX_AGE * 1000) });
+  // ── ضد تثبیت نشست (session fixation): نشست‌های قبلی همان دستگاه باطل می‌شود ──
+  //    تا کوکیِ مهاجم‌نشانی‌شده پس از ورود قربانی قابل سوءاستفاده نباشد.
+  //    استثنا: نشستِ «به‌خاطرسپرده» (گوشی شخصی) با ورود روی دستگاه دیگر باطل نمی‌شود؛
+  //    وگرنه همان شکایتِ «هر بار باید دوباره وارد شوم» برمی‌گشت.
+  await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
+  if (remember) {
+    await db.delete(sessions).where(and(eq(sessions.userId, userId), eq(sessions.rememberDevice, 0)));
+  } else {
+    await db.delete(sessions).where(eq(sessions.userId, userId));
+  }
+
+  await db.insert(sessions).values({
+    token: sha256(token),
+    userId,
+    rememberDevice: remember ? 1 : 0,
+    expiresAt: new Date(Date.now() + ttlSec * 1000),
+  });
   const cookieStore = await cookies();
   // DUAL-WRITE: نام جدید (اگر گیت روشن و Secure) + نام قدیمی همیشه
-  await writeSessionCookie(cookieStore, token);
+  await writeSessionCookie(cookieStore, token, ttlSec);
   // 🔓 ورودِ موفق یعنی احراز هویت تازه: هر قفل بیکاریِ باقی‌مانده از نشست/دستگاه
   // قبلی باید پاک شود، وگرنه کاربر بلافاصله بعد از لاگین همان «صفحه قفل» را
   // می‌بیند و مجبور است رمز را دوباره بزند (قفل per-user بود، نه per-session).
@@ -509,7 +560,14 @@ export async function issueSessionFor(userId: number): Promise<{ mustChange: boo
   const { clearSessionLock } = await import('@/lib/session-lock');
   await clearSessionLock(userId).catch(() => {});
   // حساب تازه‌پذیرش‌شده با رمز پیش‌فرض → اجبار به تغییر رمز در اولین ورود
-  return { mustChange: u.mustChangePassword === 1 };
+  // (برای دانشجویان تابع تنظیم STUDENT_FORCE_PASSWORD_CHANGE؛ کارکنان همیشه)
+  let mustChange = false;
+  if (u.mustChangePassword === 1) {
+    const rls = await db.select({ code: roles.code }).from(user_roles)
+      .innerJoin(roles, eq(roles.id, user_roles.roleId)).where(eq(user_roles.userId, userId));
+    mustChange = await mustChangeEnforced(rls.map((r) => r.code).filter(Boolean) as string[]);
+  }
+  return { mustChange };
 }
 
 /** خلاصهٔ نمایشی حساب‌ها برای صفحهٔ «انتخاب حساب» (فقط حساب‌هایی که رمز درست بوده) */
@@ -549,7 +607,7 @@ export class LoginRateLimitError extends Error {
 }
 
 export async function login(
-  identifier: string, password: string,
+  identifier: string, password: string, remember = false,
 ): Promise<{ ok: boolean; error?: string; mustChange?: boolean; needChoice?: boolean; token?: string; candidates?: LoginCandidate[] }> {
   // ── M-1: محدودیت تلاش ورود — دو لایه تا قفل یک حساب به حساب دیگر سرایت نکند:
   //   ۱) per-IP (۱۰۰/۱۰دقیقه؛ بالای سقف، رد سخت با LoginRateLimitError)
@@ -650,7 +708,7 @@ export async function login(
   }
   await releaseReservation();
   if (matched.length === 1) {
-    const { mustChange } = await issueSessionFor(matched[0].id);
+    const { mustChange } = await issueSessionFor(matched[0].id, { remember });
     return { ok: true, mustChange };
   }
   // یک شناسه، چند حسابِ هم‌رمز → کاربر خودش انتخاب می‌کند وارد کدام کارتابل شود.
@@ -673,7 +731,7 @@ export async function login(
 
 /** انتخاب حساب پس از مرحلهٔ «چند حساب با یک شناسه» — توکن امضاشدهٔ ۵دقیقه‌ای */
 export async function chooseLoginAccount(
-  token: string, userId: number,
+  token: string, userId: number, remember = false,
 ): Promise<{ ok: boolean; error?: string; mustChange?: boolean }> {
   const rl = await rateLimit(`choose:${(await requestClientIp()) ?? UNKNOWN_CLIENT_IP}`, 10, 10 * 60);
   if (!rl.ok) {
@@ -686,7 +744,7 @@ export async function chooseLoginAccount(
   if (!allowed.includes(userId)) return { ok: false, error: 'حساب معتبر نیست.' };
   const [u] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!u || !u.isActive) return { ok: false, error: 'حساب غیرفعال است.' };
-  const { mustChange } = await issueSessionFor(userId);
+  const { mustChange } = await issueSessionFor(userId, { remember });
   return { ok: true, mustChange };
 }
 

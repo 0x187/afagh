@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import LoginCard from './LoginCard';
 import ThemeToggle from '@/components/ThemeToggle';
 import ShowcaseSlider from './ShowcaseSlider';
 import UniversitySwitcher from './UniversitySwitcher';
+import { rememberDeviceDays } from '@/lib/auth';
 import { getLoginShowcase, type ShowcaseNotice } from '@/lib/login-showcase';
 
 export const metadata = { title: 'ورود | سامانه جامع آفاق' };
@@ -30,6 +32,12 @@ function NoticeCard({ n }: { n: ShowcaseNotice }) {
 export default async function LoginPage(props: { searchParams: Promise<{ u?: string; expired?: string }> }) {
   const sp = await props.searchParams;
   const show = await getLoginShowcase(sp.u);
+  // «این دستگاه را به خاطر بسپار» — مدت از تنظیمات؛ ۰ = گزینه نمایش داده نمی‌شود.
+  // روی موبایل پیش‌فرض روشن است (دستگاه شخصیِ کاربر)، روی رایانه پیش‌فرض خاموش
+  // (کاربر ایستگاه‌های عمومی باید آگاهانه انتخاب کند).
+  const rememberDays = await rememberDeviceDays().catch(() => 0);
+  const ua = (await headers()).get('user-agent') ?? '';
+  const defaultRemember = /android|iphone|ipad|ipod|mobile|samsungbrowser/i.test(ua);
   const important = show.notices.filter(n => n.kind === 'important');
   const rest = show.notices.filter(n => n.kind !== 'important');
   const uni = show.university;
@@ -83,7 +91,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
               ))}
             </div>
           )}
-          <LoginCard />
+          <LoginCard rememberDays={rememberDays} defaultRemember={defaultRemember} />
           <p className="text-center text-2xs text-emerald-200/60">
             <Link prefetch={false} href="/help?tab=shared" className="hover:underline">📖 راهنمای ورود و حساب‌ها</Link>
           </p>

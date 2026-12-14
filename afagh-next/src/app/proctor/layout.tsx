@@ -17,7 +17,8 @@ export default async function ProctorLayout({ children }: { children: React.Reac
   const lockMin = await resolveIdleTimeoutMinutes(user.roles).catch(() => 15);
   // غیبت طولانی (بیش از SESSION_REAUTH_MINUTES) → نشست همین دستگاه بسته شود و
   // کاربر به صفحهٔ ورود برود؛ نه قفل روی صفحهٔ کهنهٔ چند ساعت پیش.
-  if (lockMin > 0) {
+  // (روی نشست «به‌خاطرسپرده» اعمال نمی‌شود — دستگاه شخصی.)
+  if (lockMin > 0 && !user.rememberDevice) {
     const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
     const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
     if (away != null && away >= reauthMin) {
@@ -25,7 +26,7 @@ export default async function ProctorLayout({ children }: { children: React.Reac
       redirect('/login?expired=1');
     }
   }
-  const lockOn = await evaluateIdleLock(user.id, lockMin).catch(() => false);
+  const lockOn = user.rememberDevice ? false : await evaluateIdleLock(user.id, lockMin).catch(() => false);
   // نقش‌های دیگر همین کاربر (استاد/ستادی) و حساب‌های هم‌کدملی در سوییچر بالای صفحه
   const [siblings, curUni, globalLogo] = await Promise.all([getSiblingAccounts().catch(() => []), getCurrentUniversity().catch(() => null), getSetting('UNIVERSITY_LOGO').catch(() => '')]);
   const uniLogoUrl = curUni?.logoUrl || globalLogo || null;
@@ -83,7 +84,7 @@ export default async function ProctorLayout({ children }: { children: React.Reac
         </nav>
       </header>
       <main id="main" className="mx-auto max-w-6xl p-3 sm:p-5 pb-16">{children}</main>
-      <SessionLock name={user.name} timeoutMin={lockMin} initialLocked={lockOn} />
+      <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
     </div>
   );
 }

@@ -176,7 +176,9 @@ export async function switchAccountAction(
   if (!(await verifyPassword(password, target.passwordHash))) {
     return { ok: false, error: 'رمز این حساب نادرست است.' };
   }
-  const { mustChange } = await issueSessionFor(target.id);
+  // نشست تازهٔ حساب مقصد روی همان دستگاه؛ اگر دستگاه «به‌خاطرسپرده» بود، این
+  // نشست هم بلندمدت می‌ماند (وگرنه سوییچ حساب کاربر موبایل را بیرون می‌انداخت).
+  const { mustChange } = await issueSessionFor(target.id, { remember: me.rememberDevice });
   // نقش مقصد ممکن است متفاوت باشد (مثلاً دانشجو) — مسیر پس از جابه‌جایی را ریشه (/) تعیین می‌کند
   return { ok: true, mustChange };
 }

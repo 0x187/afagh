@@ -92,13 +92,14 @@ export default async function ProfessorLayout({ children }: { children: React.Re
         ),
       }))
     : PROFESSOR_GROUPS;
-  const lockOn = await evaluateIdleLock(user.id, lockMin).catch(() => false);
+  const lockOn = user.rememberDevice ? false : await evaluateIdleLock(user.id, lockMin).catch(() => false);
   const termScope = { terms: termFilter.terms, selectedId: termFilter.selectedTerm?.id ?? null };
   const universityLogoUrl = uniRow?.[0]?.logoUrl || logoSetting || null;
 
   // غیبت طولانی (بیش از SESSION_REAUTH_MINUTES) → نشست همین دستگاه بسته شود و
   // کاربر به صفحهٔ ورود برود؛ نه قفل روی صفحهٔ کهنهٔ چند ساعت پیش.
-  if (lockMin > 0) {
+  // (روی نشست «به‌خاطرسپرده» اعمال نمی‌شود — دستگاه شخصی.)
+  if (lockMin > 0 && !user.rememberDevice) {
     const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
     const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
     if (away != null && away >= reauthMin) {
@@ -199,7 +200,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
         </main>
       </div>
       <ProfessorNav />
-      <SessionLock name={user.name} timeoutMin={lockMin} initialLocked={lockOn} />
+      <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
       {/* تور آشناییِ نخستین ورود — فقط صفحهٔ /professor و فقط یک بار (نسخهٔ v1). */}
       <RoleTour surface="professor" />
     </div>

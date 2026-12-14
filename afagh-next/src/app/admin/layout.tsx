@@ -128,10 +128,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  const [th, termScope, lockOn] = await Promise.all([
  uniThemeResolved(curUni.code),
  getTermScope(curUni.id),
- evaluateIdleLock(user.id, lockMin).catch(() => false),
+ user.rememberDevice ? Promise.resolve(false) : evaluateIdleLock(user.id, lockMin).catch(() => false),
  ]);
  // غیبت طولانی → نشست همین دستگاه بسته و صفحهٔ ورود (نه قفل روی دادهٔ کهنه)
- if (lockMin > 0) {
+ // روی نشستِ «به‌خاطرسپرده» (دستگاه شخصی) اعمال نمی‌شود؛ فقط نشست‌های عادی.
+ if (lockMin > 0 && !user.rememberDevice) {
  const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
  const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
  if (away != null && away >= reauthMin) {
@@ -260,7 +261,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  {children}
  </main>
  </div>
- <SessionLock name={user.name} timeoutMin={lockMin} initialLocked={lockOn} />
+ <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
  {/* تور آشناییِ نخستین ورود — فقط صفحهٔ /admin و فقط یک بار (نسخهٔ v1). */}
  <RoleTour surface="admin" />
  </div>

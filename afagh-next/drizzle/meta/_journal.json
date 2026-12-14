@@ -1191,6 +1191,13 @@
       "when": 1798400000000,
       "tag": "0165_online_exam_offerings",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0166_session_remember_device",
+      "breakpoints": true
     }
   ]
 }

@@ -131,9 +131,10 @@ export default async function StudentLayout({ children }: { children: React.Reac
   // قفل خودکار بیکاری — سرور-محور (مدت به تفکیک نقش؛ ۰ = غیرفعال).
   // منبع حقیقت «زمان آخرین فعالیت» است؛ پس رفرش قفل را دور نمی‌زند و کاربرِ در حال کار بیرون نمی‌افتد.
   // (`lockMin` در همان Promise.all بالا خوانده شد.)
-  const lockOn = await evaluateIdleLock(user.id, lockMin).catch(() => false);
+  const lockOn = user.rememberDevice ? false : await evaluateIdleLock(user.id, lockMin).catch(() => false);
   // غیبت طولانی → پایان نشست همین دستگاه و هدایت به صفحهٔ ورود
-  if (lockMin > 0) {
+  // (نشست «به‌خاطرسپرده» = دستگاه شخصی؛ این دو قاعده روی آن اعمال نمی‌شود.)
+  if (lockMin > 0 && !user.rememberDevice) {
     const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
     const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
     if (away != null && away >= reauthMin) {
@@ -261,7 +262,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
 
       {/* نوار ناوبری پایین فقط برای موبایل */}
       <StudentNav isPostgraduate={isPostgraduate} />
-      <SessionLock name={user.name} timeoutMin={lockMin} initialLocked={lockOn} />
+      <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
       {/* تور آشناییِ نخستین ورود — فقط صفحهٔ /student و فقط یک بار (نسخهٔ v1). */}
       <RoleTour surface="student" />
     </div>

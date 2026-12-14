@@ -11,13 +11,15 @@ type Candidate = {
 };
 
 /** فرم ورود — منطق قبلی صفحه لاگین، بدون تغییر رفتار */
-export default function LoginCard() {
+export default function LoginCard({ rememberDays = 0, defaultRemember = false }: { rememberDays?: number; defaultRemember?: boolean }) {
   const router = useRouter();
   const [code, setCode] = useState('');
   const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState<{ token: string; candidates: Candidate[] } | null>(null);
+  // «این دستگاه را به خاطر بسپار» — فقط اگر مدیر در تنظیمات اجازه داده باشد.
+  const [remember, setRemember] = useState(rememberDays > 0 && defaultRemember);
   /* تا وقتی React هیدراته نشده، دکمهٔ ورود غیرفعال می‌ماند تا ارسال بومیِ فرم
      (که هیچ اعتبارسنجی‌ای ندارد و فقط یک درخواست بی‌مصرف می‌فرستد) رخ ندهد. */
   const [ready, setReady] = useState(false);
@@ -50,7 +52,7 @@ export default function LoginCard() {
     setBusy(true); setErr(''); setChoice(null);
     let res: Awaited<ReturnType<typeof loginAndReport>> | null;
     try {
-      res = await loginAndReport(code, pass);
+      res = await loginAndReport(code, pass, remember);
     } catch (e) {
       // خطای واقعی را نشان بده تا «ارتباط برقرار نشد» کلی، قابل عیب‌یابی باشد
       const msg = e instanceof Error ? e.message : String(e ?? '');
@@ -82,7 +84,7 @@ export default function LoginCard() {
     setBusy(true); setErr('');
     let res: Awaited<ReturnType<typeof chooseLoginAccountAction>> | null;
     try {
-      res = await chooseLoginAccountAction(choice.token, id);
+      res = await chooseLoginAccountAction(choice.token, id, remember);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e ?? '');
       setErr(`خطای انتخاب حساب: ${msg.slice(0, 120) || 'نامشخص'}`);
@@ -134,6 +136,22 @@ export default function LoginCard() {
             spellCheck={false}
             aria-label="رمز عبور"
           />
+          {rememberDays > 0 && (
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={e => setRemember(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-emerald-600"
+              />
+              <span className="leading-5">
+                <b>این دستگاه را به خاطر بسپار</b>
+                <span className="block text-2xs text-slate-500 dark:text-slate-400">
+                  تا {rememberDays} روز نیازی به ورود دوباره روی این دستگاه نیست. فقط روی دستگاه شخصی (گوشی یا رایانهٔ خودتان) فعال کنید.
+                </span>
+              </span>
+            </label>
+          )}
           {err && <p role="alert" className="rounded-xl bg-red-50 p-2 text-center text-sm text-red-700 dark:border dark:border-red-800 dark:bg-red-950 dark:text-red-200">{err}</p>}
           <button className="btn-primary w-full" disabled={!ready || busy}>{busy ? 'در حال ورود…' : 'ورود'}</button>
           <p className="text-center text-2xs text-slate-400">

@@ -5,11 +5,11 @@ import { changePassword, chooseLoginAccount, LoginRateLimitError, login, logout 
 import { assertServerActionOrigin } from '@/lib/security';
 
 /** ورود — نتیجه به client برمی‌گردد تا خطا همان‌جا نشان داده شود */
-export async function loginAndReport(identifier: string, password: string) {
+export async function loginAndReport(identifier: string, password: string, remember = false) {
   const og = await assertServerActionOrigin();
   if (!og.ok) return { ok: false, error: og.error };
   try {
-    return await login(identifier.trim(), password);
+    return await login(identifier.trim(), password, remember === true);
   } catch (e) {
     if (e instanceof LoginRateLimitError) {
       return { ok: false, error: 'تلاش‌های ورود بیش از حد مجاز شد. چند دقیقه دیگر دوباره تلاش کنید.' };
@@ -19,10 +19,10 @@ export async function loginAndReport(identifier: string, password: string) {
 }
 
 /** انتخاب حساب وقتی یک شناسه چند حسابِ هم‌رمز دارد */
-export async function chooseLoginAccountAction(token: string, userId: number) {
+export async function chooseLoginAccountAction(token: string, userId: number, remember = false) {
   const og = await assertServerActionOrigin();
   if (!og.ok) return { ok: false, error: og.error };
-  return chooseLoginAccount(token, userId);
+  return chooseLoginAccount(token, userId, remember === true);
 }
 
 /** تغییر رمز (حلقهٔ تسویهٔ mustChangePassword) — نتیجه به client برمی‌گردد */

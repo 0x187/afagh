@@ -29,6 +29,13 @@ export async function POST(req: NextRequest) {
   const explicit = await isSessionLocked(user.id).catch(() => false);
   if (explicit) return NextResponse.json({ ok: true, locked: true, timeoutMin });
 
+  // 🏠 نشستِ «این دستگاه را به خاطر بسپار» (گوشی/رایانهٔ شخصی): قواعد قفل بیکاری
+  // روی آن اعمال نمی‌شود؛ فقط زمان فعالیت تازه می‌شود تا «غیبت طولانی» هم نگیرد.
+  if (user.rememberDevice) {
+    await touchActivity(user.id).catch(() => {});
+    return NextResponse.json({ ok: true, locked: false, timeoutMin });
+  }
+
   let active = false;
   try {
     const body = (await req.json()) as { active?: unknown } | null;
