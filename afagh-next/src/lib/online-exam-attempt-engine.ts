@@ -811,8 +811,13 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
   if (!student) return [];
 
   const res = await db.execute(sql`
+    /* 🧩 آزمون مشترک: نام درس و وضعیت نهایی‌شدن نمره باید از «ارائهٔ خود دانشجو»
+       خوانده شود، نه ارائهٔ اصلی آزمون؛ وگرنه دانشجوی گروه دوم نام درس دیگری
+       می‌بیند. اگر ثبت‌نامی نبود، به ارائهٔ اصلی برمی‌گردیم. */
     select e.id, e.title, e."examType", e.status, e."startAt", e."endAt", e."durationMinutes",
-           e."attemptsAllowed", e."lockdownLevel", c.title as course,
+           e."attemptsAllowed", e."lockdownLevel",
+           coalesce(so.course, c.title) as course,
+           (coalesce(so."gradesFinalizedAt", o."gradesFinalizedAt") is not null) as "grades_finalized",
            (select count(*) from "online_exam_attempts" a
              where a."examId" = e.id and a."studentId" = ${student.id})::int as attempts_used,
            (select a.id from "online_exam_attempts" a
@@ -827,7 +832,6 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
            (select a.percentage from "online_exam_attempts" a
              where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
              order by a.id desc limit 1) as last_percentage,
-           (o."gradesFinalizedAt" is not null) as "grades_finalized",
            (select r.status from "online_exam_review_requests" r
              join "online_exam_attempts" a2 on a2.id = r."attemptId"
              where a2."examId" = e.id and a2."studentId" = ${student.id}
@@ -838,13 +842,18 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     from "online_exam_defs" e
     join "course_offerings" o on o.id = e."offeringId"
     join "courses" c on c.id = o."courseId"
+    left join lateral (
+      select en3."offeringId", o3."gradesFinalizedAt", c2.title as course
+      from "enrollments" en3
+      join "online_exam_offerings" eo3 on eo3."offeringId" = en3."offeringId" and eo3."examId" = e.id
+      join "course_offerings" o3 on o3.id = en3."offeringId"
+      join "courses" c2 on c2.id = o3."courseId"
+      where en3."studentId" = ${student.id}
+      order by en3.id
+      limit 1
+    ) so on true
     where e.status in ('PUBLISHED','RUNNING','CLOSED')
-      and exists (
-        select 1
-        from "online_exam_offerings" eo
-        join "enrollments" en on en."offeringId" = eo."offeringId"
-        where eo."examId" = e.id and en."studentId" = ${student.id}
-      )
+      and so."offeringId" is not null
       and (
         ${student.universityId}::int is null
         or coalesce(e."universityId", o."universityId") is null
