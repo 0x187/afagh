@@ -26,6 +26,7 @@
 'use strict';
 
 const cluster = require('node:cluster');
+const fs = require('node:fs');
 const os = require('node:os');
 
 const cpus =
@@ -71,6 +72,17 @@ if (cluster.isPrimary) {
     return w;
   };
 
+  // 🔬 دیاگ CPU: اگر فایلِ پرچم /tmp/afagh-cpuprof.enable داخل کانتینر باشد،
+  //    ورکرها با V8 profiler (--cpu-prof) بالا میآیند و هنگام خروجِ مرتب،
+  //    پروفایل در /tmp/prof نوشته میشود (docker cp بیرون بکشید و تحلیل کنید).
+  //    روش: touch flag → docker compose restart app → بار بدهید → kill ورکرها.
+  if (fs.existsSync('/tmp/afagh-cpuprof.enable')) {
+    cluster.setupMaster({
+      execArgv: [...process.execArgv, '--cpu-prof', '--cpu-prof-dir=/tmp/prof', '--cpu-prof-interval=500'],
+    });
+    console.log('[cluster] cpu-prof ENABLED — profiles will land in /tmp/prof on worker exit');
+  }
+
   for (let i = 0; i < workers; i++) spawn();
 
   cluster.on('exit', (worker, code, signal) => {
@@ -114,5 +126,10 @@ if (cluster.isPrimary) {
 } else {
   // هر ورکر همان سرور standalone Next را بالا می‌آورد؛ پورت مشترک را
   // primary به‌صورت round-robin بین ورکرها پخش می‌کند.
+  // 🔬 تضمین خروجِ مرتب برای نوشتنِ پروفایل --cpu-prof (وقتی پرچم فعال است).
+  if (fs.existsSync('/tmp/afagh-cpuprof.enable')) {
+    process.on('SIGTERM', () => process.exit(0));
+    process.on('SIGINT', () => process.exit(0));
+  }
   require('./server.js');
 }

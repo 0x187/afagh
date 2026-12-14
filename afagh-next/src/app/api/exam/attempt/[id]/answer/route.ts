@@ -8,9 +8,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const t0 = Date.now();
   const user = await getSessionUser();
-  const t1 = Date.now();
   if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
@@ -26,7 +24,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     // بدنهٔ خام هم به گارد داده می‌شود: هش درخواست SEB روی «URL + بدنه» است.
     const raw = await req.text();
     const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
-    const t2 = Date.now();
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
@@ -37,10 +34,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
     }
     const r = await saveAnswer(user.id, attemptId, attemptQuestionId, body?.answer);
-    const t3 = Date.now();
-    if (t3 - t0 > 50) {
-      console.log(`[perf-ans] total=${t3 - t0} sess=${t1 - t0} access=${t2 - t1} engine=${t3 - t2}`);
-    }
     return NextResponse.json(r, { status: r.ok ? 200 : 400 });
   } catch {
     return NextResponse.json({ ok: false, error: 'ذخیرهٔ پاسخ ناموفق بود.' }, { status: 400 });

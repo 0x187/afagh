@@ -15,9 +15,7 @@ export const dynamic = 'force-dynamic';
  * ۴۵ ثانیه آفلاین نشان داده می‌شد. بدنه ندارد؛ همان گارد SEB اجرا را دارد.
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
-  const t0 = Date.now();
   const user = await getSessionUser();
-  const t1 = Date.now();
   if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
@@ -30,16 +28,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     }
 
     const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url });
-    const t2 = Date.now();
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
 
     const r = await touchAttemptHeartbeat(user.id, attemptId);
-    const t3 = Date.now();
-    if (t3 - t0 > 50) {
-      console.log(`[perf-hb] total=${t3 - t0} sess=${t1 - t0} access=${t2 - t1} engine=${t3 - t2}`);
-    }
     return NextResponse.json(r, { status: r.ok ? 200 : 400 });
   } catch {
     return NextResponse.json({ ok: false, error: 'ثبت ضربان ناموفق بود.' }, { status: 400 });
