@@ -131,7 +131,14 @@ export default async function ExamBuilderPage({ params, searchParams }: {
            x.id as "examId", x.title as "examTitle"
     from "course_offerings" o
     join "courses" c on c.id = o."courseId"
-    left join "online_exam_defs" x on x."offeringId" = o.id and x."termId" = ${exam.termId}
+    left join lateral (
+      select d.id, d.title
+      from "online_exam_offerings" eo2
+      join "online_exam_defs" d on d.id = eo2."examId"
+      where eo2."offeringId" = o.id and d."termId" = ${exam.termId}
+      order by d.id desc
+      limit 1
+    ) x on true
     where o."isActive" = 1 and o."termId" = ${exam.termId} and o.id <> ${exam.offeringId}
       and (
         ${ownOffering?.courseId != null ? sql`o."courseId" = ${ownOffering.courseId} or ` : sql``}
@@ -172,6 +179,8 @@ export default async function ExamBuilderPage({ params, searchParams }: {
     isPrimary: r.isPrimary === true || String(r.isPrimary) === 'true',
   }));
   const linkedIds = new Set(linked.map(l => l.id));
+  // اتصال/قطع گروه فقط پیش از انتشار/اجرا مجاز است (هم‌راستا با assertEditable).
+  const linkEditable = exam.status === 'DRAFT' || exam.status === 'PENDING_APPROVAL';
 
   return (
     <div className="space-y-4">
@@ -193,6 +202,11 @@ export default async function ExamBuilderPage({ params, searchParams }: {
         <p className="mt-0.5 text-2xs text-slate-600">
           سؤال، بارم و زمان برای همهٔ این گروه‌ها یکی است؛ هر دانشجو از گروه خودش در همین آزمون شرکت می‌کند.
         </p>
+        {!linkEditable && (
+          <p className="mt-1 text-2xs font-bold text-amber-700">
+            این آزمون منتشر شده است؛ افزودن یا حذف گروه فقط در وضعیت «پیش‌نویس» یا «در انتظار تأیید» ممکن است.
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap gap-2">
           {linked.map(l => (
             <div key={l.id} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-2xs">
@@ -201,7 +215,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
               {l.isPrimary ? (
                 <span className="mr-2 rounded bg-emerald-100 px-1.5 py-0.5 text-2xs font-bold text-emerald-800">ارائهٔ اصلی</span>
               ) : (
-                !contentLocked && (
+                !contentLocked && linkEditable && (
                   <form action={unlinkOfferingFormAction} className="mr-2 inline">
                     <input type="hidden" name="examId" value={examId} />
                     <input type="hidden" name="offeringId" value={l.id} />
@@ -219,7 +233,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           <p className="mt-0.5 text-2xs text-slate-600">
             برای دروس ادغامی/هم‌جلسه، گروه را به همین آزمون «متصل» کنید تا با یک آزمون مشترک شرکت کنند — بدون کپی و بدون آزمون دوم.
           </p>
-          {!contentLocked && linkGroups.length > 0 && (
+          {!contentLocked && linkEditable && linkGroups.length > 0 && (
             <a href="#link-exam"
               className="mt-2 inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-2xs font-bold text-sky-800 hover:bg-sky-50">
               🔗 رفتن به مدیریت گروه‌های آزمون
@@ -308,7 +322,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
       }))}
     />
 
-      {!contentLocked && linkGroups.length > 0 && (
+      {!contentLocked && linkEditable && linkGroups.length > 0 && (
         <form action={linkOfferingFormAction} dir="rtl" id="link-exam"
           className="grid scroll-mt-24 grid-cols-1 items-end gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 md:grid-cols-4">
           <input type="hidden" name="examId" value={examId} />
