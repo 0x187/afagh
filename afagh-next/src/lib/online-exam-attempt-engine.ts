@@ -437,6 +437,20 @@ export async function getAttemptState(
 
 // ─────────────────────────── ذخیرهٔ پاسخ ───────────────────────────
 
+/** 🚀 فاز ۶ (بار ۲۰۰۰): graceSeconds آزمون غیرتغییرپذیر است — کش ۱۰ دقیقه‌ای
+ *    per-worker تا کوئری defs از مسیر داغِ autosave حذف شود. */
+const graceCache = new Map<number, { at: number; seconds: number }>();
+const GRACE_TTL_MS = 10 * 60_000;
+async function examGraceSeconds(examId: number): Promise<number> {
+  const hit = graceCache.get(examId);
+  if (hit && Date.now() - hit.at < GRACE_TTL_MS) return hit.seconds;
+  const [exam] = await db.select({ graceSeconds: online_exam_defs.graceSeconds })
+    .from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
+  const seconds = exam?.graceSeconds ?? 0;
+  graceCache.set(examId, { at: Date.now(), seconds });
+  return seconds;
+}
+
 export async function saveAnswer(
   userId: number,
   attemptId: number,
@@ -445,17 +459,15 @@ export async function saveAnswer(
 ): Promise<{ ok: true; savedAt: string; remainingMs: number } | { ok: false; error: string }> {
   try {
     // 🚀 فاز ۶ (بار ۲۰۰۰): قبلاً ۵ رفت‌وبرگشت DB بود (student→attempt→exam→aq→2×update).
-    //    حالا ۲ رفت‌وبرگشت: (۱) join attempt+grace، (۲) batch دو UPDATE در یک
-    //    رفت‌وبرگشت (شناسه‌ها عددِ اعتبارسنجی‌شده‌اند — تزریق ندارند).
+    //    حالا ۲ رفت‌وبرگشت: (۱) select تلاش روی جدولِ تنها + grace از کش
+    //    غیرتغییرپذیر، (۲) CTE دو UPDATE در یک رفت‌وبرگشت.
     const [row] = await db.select({
       attemptId: online_exam_attempts.id,
-      studentId: online_exam_attempts.studentId,
+      examId: online_exam_attempts.examId,
       status: online_exam_attempts.status,
       expiresAt: online_exam_attempts.expiresAt,
-      graceSeconds: online_exam_defs.graceSeconds,
     })
       .from(online_exam_attempts)
-      .innerJoin(online_exam_defs, eq(online_exam_defs.id, online_exam_attempts.examId))
       .where(and(
         eq(online_exam_attempts.id, attemptId),
         eq(online_exam_attempts.studentId, (await getStudentByUser(userId))?.id ?? -1),
@@ -464,7 +476,8 @@ export async function saveAnswer(
     if (!row) return { ok: false, error: 'تلاش پیدا نشد.' };
     if (row.status !== 'IN_PROGRESS') return { ok: false, error: 'این تلاش بسته شده است.' };
 
-    const graceEnds = row.expiresAt.getTime() + (row.graceSeconds ?? 0) * 1000;
+    const graceSeconds = await examGraceSeconds(row.examId ?? attemptId);
+    const graceEnds = row.expiresAt.getTime() + graceSeconds * 1000;
     if (Date.now() > graceEnds) return { ok: false, error: 'زمان پاسخ‌دهی تمام شده است.' };
 
     if (!isValidAnswerShape(answer)) return { ok: false, error: 'ساختار پاسخ نامعتبر است.' };

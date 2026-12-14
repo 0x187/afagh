@@ -46,8 +46,27 @@ export interface RunAccessInput {
 }
 
 export type RunAccessResult =
-  | { ok: true; examId: number; status: string }
+  | { ok: true; examId: number; status: string; attemptExpiresAt: Date | null }
   | { ok: false; status: number; error: string; reason?: string };
+
+/** 🚀 فاز ۶ (بار ۲۰۰۰): دانشگاه مؤثرِ آزمون و graceSeconds «غیرتغییرپذیر»اند —
+ *    join به defs/offerings در هر درخواستِ داغ حذف و با کش ۱۰ دقیقه‌ای per-worker
+ *    جایگزین شد؛ کوئری تلاش روی جدولِ تنها باقی میماند (planning سبک). */
+const examUniCache = new Map<number, { at: number; uni: number | null }>();
+const EXAM_UNI_TTL_MS = 10 * 60_000;
+async function examEffectiveUniversity(examId: number): Promise<number | null> {
+  const hit = examUniCache.get(examId);
+  if (hit && Date.now() - hit.at < EXAM_UNI_TTL_MS) return hit.uni;
+  const [row] = await db.select({
+    examUniversityId: online_exam_defs.universityId,
+    offeringUniversityId: course_offerings.universityId,
+  }).from(online_exam_defs)
+    .innerJoin(course_offerings, eq(course_offerings.id, online_exam_defs.offeringId))
+    .where(eq(online_exam_defs.id, examId)).limit(1);
+  const uni = row ? (row.examUniversityId ?? row.offeringUniversityId) : null;
+  examUniCache.set(examId, { at: Date.now(), uni });
+  return uni;
+}
 
 /**
  * دروازهٔ هر درخواست اجرا.
@@ -73,24 +92,22 @@ export async function checkRunAccess(
     status: online_exam_attempts.status,
     lockdown: online_exam_attempts.lockdownLevelAtStart,
     sebVerifiedAt: online_exam_attempts.sebVerifiedAt,
-    examUniversityId: online_exam_defs.universityId,
-    offeringUniversityId: course_offerings.universityId,
+    expiresAt: online_exam_attempts.expiresAt,
   }).from(online_exam_attempts)
-    .innerJoin(online_exam_defs, eq(online_exam_defs.id, online_exam_attempts.examId))
-    .innerJoin(course_offerings, eq(course_offerings.id, online_exam_defs.offeringId))
     .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
     .limit(1);
   if (!attempt) return { ok: false, status: 404, error: 'تلاش پیدا نشد.' };
 
   // 🔒 مرز دانشگاه (دفاع در عمق): تلاشِ قدیمی/متقاطع نباید از مسیر اجرا عبور کند.
   // همان تقدم resolveExamUniversityId: exam.universityId اگر نبود → offering.
-  if (universityMismatch(student.universityId, attempt.examUniversityId ?? attempt.offeringUniversityId)) {
+  const examUni = await examEffectiveUniversity(attempt.examId);
+  if (universityMismatch(student.universityId, examUni)) {
     return { ok: false, status: 403, error: 'این آزمون به دانشگاه دیگری تعلق دارد.', reason: 'UNIVERSITY_MISMATCH' };
   }
 
   // تلاش بسته/ابطال‌شده: تصمیم با مسیر خودش است، نه گارد.
-  if (attempt.status !== 'IN_PROGRESS') return { ok: true, examId: attempt.examId, status: attempt.status };
-  if (attempt.lockdown !== 'STRICT') return { ok: true, examId: attempt.examId, status: attempt.status };
+  if (attempt.status !== 'IN_PROGRESS') return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt };
+  if (attempt.lockdown !== 'STRICT') return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt };
 
   const [exam] = await db.select({
     sebConfigKeyHash: online_exam_defs.sebConfigKeyHash,
@@ -118,7 +135,7 @@ export async function checkRunAccess(
       await db.update(online_exam_attempts).set({ sebVerifiedAt: new Date() })
         .where(eq(online_exam_attempts.id, attemptId));
     }
-    return { ok: true, examId: attempt.examId, status: attempt.status };
+    return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt };
   }
 
   await db.insert(online_exam_events).values({
