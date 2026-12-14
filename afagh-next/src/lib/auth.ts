@@ -790,7 +790,8 @@ export const homeFor = homeForRoute;
  *    (heartbeat/autosave/state) در هر درخواست این را میخواهد؛ رکورد دانشجو
  *    در طول آزمون ثابت است. TTL=۵ دقیقه، per-worker. */
 const STUDENT_CACHE_TTL_MS = 5 * 60_000;
-const studentByUserCache = new Map<number, { at: number; row: unknown }>();
+type StudentRow = typeof students.$inferSelect;
+const studentByUserCache = new Map<number, { at: number; row: StudentRow }>();
 
 export async function getStudentByUser(userId: number) {
   const hit = studentByUserCache.get(userId);

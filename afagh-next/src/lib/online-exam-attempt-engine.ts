@@ -444,40 +444,54 @@ export async function saveAnswer(
   answer: unknown,
 ): Promise<{ ok: true; savedAt: string; remainingMs: number } | { ok: false; error: string }> {
   try {
-    const student = await getStudentByUser(userId);
-    if (!student) return { ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' };
-
-    const [attempt] = await db.select().from(online_exam_attempts)
-      .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
+    // 🚀 فاز ۶ (بار ۲۰۰۰): قبلاً ۵ رفت‌وبرگشت DB بود (student→attempt→exam→aq→2×update).
+    //    حالا ۲ رفت‌وبرگشت: (۱) join attempt+grace، (۲) batch دو UPDATE در یک
+    //    رفت‌وبرگشت (شناسه‌ها عددِ اعتبارسنجی‌شده‌اند — تزریق ندارند).
+    const [row] = await db.select({
+      attemptId: online_exam_attempts.id,
+      studentId: online_exam_attempts.studentId,
+      status: online_exam_attempts.status,
+      expiresAt: online_exam_attempts.expiresAt,
+      graceSeconds: online_exam_defs.graceSeconds,
+    })
+      .from(online_exam_attempts)
+      .innerJoin(online_exam_defs, eq(online_exam_defs.id, online_exam_attempts.examId))
+      .where(and(
+        eq(online_exam_attempts.id, attemptId),
+        eq(online_exam_attempts.studentId, (await getStudentByUser(userId))?.id ?? -1),
+      ))
       .limit(1);
-    if (!attempt) return { ok: false, error: 'تلاش پیدا نشد.' };
-    if (attempt.status !== 'IN_PROGRESS') return { ok: false, error: 'این تلاش بسته شده است.' };
+    if (!row) return { ok: false, error: 'تلاش پیدا نشد.' };
+    if (row.status !== 'IN_PROGRESS') return { ok: false, error: 'این تلاش بسته شده است.' };
 
-    const [exam] = await db.select({ graceSeconds: online_exam_defs.graceSeconds })
-      .from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
-    const graceEnds = attempt.expiresAt.getTime() + (exam?.graceSeconds ?? 0) * 1000;
+    const graceEnds = row.expiresAt.getTime() + (row.graceSeconds ?? 0) * 1000;
     if (Date.now() > graceEnds) return { ok: false, error: 'زمان پاسخ‌دهی تمام شده است.' };
 
     if (!isValidAnswerShape(answer)) return { ok: false, error: 'ساختار پاسخ نامعتبر است.' };
-    if (JSON.stringify(answer).length > 20_000) return { ok: false, error: 'پاسخ بیش از حد بزرگ است.' };
-
-    const [aq] = await db.select({ id: online_exam_attempt_questions.id })
-      .from(online_exam_attempt_questions)
-      .where(and(
-        eq(online_exam_attempt_questions.id, attemptQuestionId),
-        eq(online_exam_attempt_questions.attemptId, attemptId),
-      )).limit(1);
-    if (!aq) return { ok: false, error: 'سؤال تلاش پیدا نشد.' };
+    const answerText = JSON.stringify(answer);
+    if (answerText.length > 20_000) return { ok: false, error: 'پاسخ بیش از حد بزرگ است.' };
 
     const now = new Date();
-    await db.update(online_exam_attempt_questions)
-      .set({ answerJson: answer, answerUpdatedAt: now })
-      .where(eq(online_exam_attempt_questions.id, attemptQuestionId));
-    await db.update(online_exam_attempts)
-      .set({ lastHeartbeatAt: now })
-      .where(eq(online_exam_attempts.id, attemptId));
+    // یک رفت‌وبرگشت: CTE دو UPDATE را در یک statement پارامتری اجرا میکند —
+    // سؤالِ خارج از این تلاش هرگز تغییر نمیکند (شرط attemptId در هر دو).
+    const upd = await db.execute(sql`
+      with aq_upd as (
+        update "online_exam_attempt_questions"
+          set "answerJson" = ${answerText}::jsonb, "answerUpdatedAt" = ${now}::timestamptz
+          where "id" = ${attemptQuestionId} and "attemptId" = ${attemptId}
+        returning 1 as ok
+      )
+      update "online_exam_attempts"
+        set "lastHeartbeatAt" = ${now}::timestamptz
+        where "id" = ${attemptId}
+          and "status" = 'IN_PROGRESS'
+          and exists (select 1 from aq_upd)
+        returning "id"
+    `);
+    const updated = (upd as unknown as { rows: unknown[] }).rows?.length ?? 0;
+    if (updated === 0) return { ok: false, error: 'سؤال تلاش پیدا نشد.' };
 
-    return { ok: true, savedAt: now.toISOString(), remainingMs: Math.max(0, attempt.expiresAt.getTime() - now.getTime()) };
+    return { ok: true, savedAt: now.toISOString(), remainingMs: Math.max(0, row.expiresAt.getTime() - now.getTime()) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'ذخیرهٔ پاسخ ناموفق بود.' };
   }
