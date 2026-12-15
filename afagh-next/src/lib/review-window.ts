@@ -14,6 +14,7 @@ import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { academic_terms, review_window_grants, students, users } from '@/db/schema';
 import { getNumber } from '@/lib/settings';
+import { termCodeNumber } from '@/lib/term-scope';
 
 export type ReviewWindowGrantRow = {
   id: number;
@@ -93,31 +94,60 @@ export async function activeReviewWindowGrant(studentId: number): Promise<{ vali
   return g ?? null;
 }
 
-/** فاصلهٔ نیمسال درس تا نیمسال جاری دانشگاه (بر اساس ترتیب ثبت ترم‌ها) */
-async function termDistance(termId: number): Promise<number | null> {
+/** شمارهٔ ترمِ نیم‌سال‌محور — همان قرارداد `termOrdinalForEntry` سیستم (هر نیمسال = ۱ گام) */
+function semOfCode(code: number): number {
+  return Math.floor(code / 10) * 2 + (code % 10);
+}
+
+function containsToday(startDate: Date | string | null, endDate: Date | string | null): boolean {
+  const now = Date.now();
+  const s = startDate ? new Date(startDate).getTime() : NaN;
+  const e = endDate ? new Date(endDate).getTime() : NaN;
+  const okS = Number.isFinite(s) ? now >= s : true;
+  const okE = Number.isFinite(e) ? now <= e : true;
+  return okS && okE;
+}
+
+/**
+ * شمارهٔ ترمِ جاری دانشگاه به قرارداد semOf.
+ * کاندیدها: ترم‌های isCurrent=1 همان دانشگاه؛ اگر هیچ‌کدام قابل رتبه‌بندی نبود
+ * (مثلاً کد غیرعددی مثل کد فعلی «Rmxm85sfp»)، جدیدترین ترمِ قابل‌رتبه‌بندیِ
+ * دانشگاه به‌عنوان مبدأ گرفته می‌شود؛ ترمِ حاوی «امروز» مقدم است.
+ */
+async function resolveCurrentSemOf(universityId: number | null): Promise<number | null> {
+  const rows = await db
+    .select({
+      termCode: academic_terms.termCode,
+      isCurrent: academic_terms.isCurrent,
+      startDate: academic_terms.startDate,
+      endDate: academic_terms.endDate,
+    })
+    .from(academic_terms)
+    .where(universityId ? eq(academic_terms.universityId, universityId) : undefined);
+
+  const rankable = rows.filter(r => Number.isFinite(termCodeNumber(r.termCode)));
+  if (rankable.length === 0) return null;
+  const currentRows = rankable.filter(r => r.isCurrent === 1);
+  const pool = currentRows.length > 0 ? currentRows : rankable;
+  const today = pool.filter(r => containsToday(r.startDate, r.endDate));
+  const finalPool = today.length > 0 ? today : pool;
+  return Math.max(...finalPool.map(r => semOfCode(termCodeNumber(r.termCode))));
+}
+
+/** فاصلهٔ نیمسال درس تا نیمسال جاری دانشگاه، به تعداد نیمسال (۰ = ترم جاری) */
+async function termDistanceSemesters(termId: number): Promise<number | null> {
   const [term] = await db
-    .select({ id: academic_terms.id, universityId: academic_terms.universityId })
+    .select({ id: academic_terms.id, universityId: academic_terms.universityId, termCode: academic_terms.termCode })
     .from(academic_terms)
     .where(eq(academic_terms.id, termId))
     .limit(1);
   if (!term) return null;
 
-  const terms = await db
-    .select({ id: academic_terms.id })
-    .from(academic_terms)
-    .where(term.universityId ? eq(academic_terms.universityId, term.universityId) : undefined)
-    .orderBy(academic_terms.id); // قدیم → جدید
-
-  const [current] = await db
-    .select({ id: academic_terms.id })
-    .from(academic_terms)
-    .where(eq(academic_terms.isCurrent, 1))
-    .limit(1);
-
-  const idxTerm = terms.findIndex(t => t.id === termId);
-  const idxCurrent = current ? terms.findIndex(t => t.id === current.id) : -1;
-  if (idxTerm < 0 || idxCurrent < 0) return null;
-  return Math.max(0, idxCurrent - idxTerm);
+  const code = termCodeNumber(term.termCode);
+  if (!Number.isFinite(code)) return null; // کد غیرعددی → قابل رتبه‌بندی نیست
+  const currentSem = await resolveCurrentSemOf(term.universityId).catch(() => null);
+  if (currentSem == null) return null;
+  return Math.max(0, currentSem - semOfCode(code));
 }
 
 /**
@@ -137,7 +167,7 @@ export async function isSheetReviewWindowOpen(studentId: number, termId: number)
     return { ...out, ok: true, granted: true, grantUntil: grant.validUntil };
   }
 
-  const distance = await termDistance(termId).catch(() => null);
+  const distance = await termDistanceSemesters(termId).catch(() => null);
   out.distance = distance;
   if (distance == null) {
     // ترم جاری یا جای ترم در فهرست نامشخص است → گیت نباید مسیر را ببندد
