@@ -1378,6 +1378,25 @@ export const enrollments = pgTable('enrollments', {
  * (رزرو). تأیید = تبدیل همان رزرو به ثبت‌نام قطعی (بدون افزایش دوباره)؛
  * رد/انقضا = آزادسازی صندلی.
  */
+/**
+ * «پنجرهٔ بازبینی برگه» — بازکردن دستیِ مهلت برای دانشجوی خاص (موارد خاص).
+ * طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است؛ درخواست
+ * بازبینی از نیمسال‌های قدیمی‌تر فقط وقتی ممکن است که ادمین/کارشناس آموزش برای
+ * آن دانشجو تا تاریخ مشخصی پنجره باز کرده باشد. لغو = حذف ردیف.
+ */
+export const review_window_grants = pgTable('review_window_grants', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  studentId: integer('studentId').notNull().references(() => students.id, { onDelete: 'cascade' }),
+  /** تا این تاریخ دانشجو میتواند «درخواست بازبینی برگه» برای نیمسال‌های قدیمی بزند */
+  validUntil: timestamp('validUntil').notNull(),
+  note: text('note'),
+  grantedByUserId: integer('grantedByUserId').references(() => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_rwg_student').on(t.studentId),
+]);
+
 export const enroll_bypass_requests = pgTable('enroll_bypass_requests', {
   id: serial('id').primaryKey(),
   studentId: integer('studentId').notNull().references(() => students.id, { onDelete: 'cascade' }),

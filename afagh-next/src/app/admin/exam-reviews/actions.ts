@@ -6,6 +6,10 @@
  */
 
 import { redirect } from 'next/navigation';
+import { and, eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { students } from '@/db/schema';
+import { grantReviewWindow, revokeReviewWindow } from '@/lib/review-window';
 import { revalidatePath } from 'next/cache';
 import { getSessionUser, requireRole } from '@/lib/auth';
 import {
@@ -70,4 +74,48 @@ export async function councilDecisionAction(formData: FormData): Promise<void> {
   const msg = r.ok ? 'حکم شورا ثبت شد.' : r.error;
   revalidatePath('/admin/exam-reviews');
   redirect(`/admin/exam-reviews?msg=${encodeURIComponent(msg)}`);
+}
+
+/** 🔓 بازکردن پنجرهٔ بازبینی برگه برای دانشجوی خاص (موارد خاص — نیمسال‌های قدیمی‌تر از مهلت نگهداری برگه) */
+export async function openReviewWindowAction(formData: FormData): Promise<void> {
+  const user = await requireRole(['ADMIN', 'EDU_EXPERT', 'VICE_EDU']);
+  const studentCode = String(formData.get('studentCode') ?? '').trim();
+  const validUntilRaw = String(formData.get('validUntil') ?? '').trim();
+  const note = String(formData.get('note') ?? '').trim() || null;
+  if (!studentCode) redirect('/admin/exam-reviews?msg=' + encodeURIComponent('شمارهٔ دانشجویی الزامی است.'));
+  if (!validUntilRaw) redirect('/admin/exam-reviews?msg=' + encodeURIComponent('تاریخ پایان پنجره الزامی است.'));
+
+  const uniFilter = user.universityId ? eq(students.universityId, user.universityId) : undefined;
+  const [stu] = await db.select({ id: students.id, universityId: students.universityId })
+    .from(students)
+    .where(uniFilter ? and(eq(students.studentCode, studentCode), uniFilter) : eq(students.studentCode, studentCode))
+    .limit(1);
+  if (!stu) redirect('/admin/exam-reviews?msg=' + encodeURIComponent('دانشجویی با این شماره یافت نشد.'));
+
+  const until = new Date(`${validUntilRaw}T23:59:59`);
+  if (Number.isNaN(until.getTime()) || until.getTime() < Date.now()) {
+    redirect('/admin/exam-reviews?msg=' + encodeURIComponent('تاریخ پایان پنجره باید در آینده باشد.'));
+  }
+
+  const r = await grantReviewWindow({
+    studentId: stu.id,
+    universityId: stu.universityId ?? null,
+    validUntil: until,
+    note,
+    grantedByUserId: user.id,
+  });
+  const msg = r.ok
+    ? `پنجرهٔ بازبینی برگه برای دانشجوی ${studentCode} تا ${validUntilRaw} باز شد.`
+    : (r.error ?? 'ثبت پنجره ناموفق بود.');
+  revalidatePath('/admin/exam-reviews');
+  redirect(`/admin/exam-reviews?msg=${encodeURIComponent(msg)}`);
+}
+
+/** لغو پنجرهٔ بازبینی بازشده */
+export async function revokeReviewWindowAction(formData: FormData): Promise<void> {
+  const user = await requireRole(['ADMIN', 'EDU_EXPERT', 'VICE_EDU']);
+  const grantId = Number(formData.get('grantId') ?? 0);
+  await revokeReviewWindow(grantId);
+  revalidatePath('/admin/exam-reviews');
+  redirect('/admin/exam-reviews?msg=' + encodeURIComponent('پنجرهٔ بازبینی لغو شد.'));
 }

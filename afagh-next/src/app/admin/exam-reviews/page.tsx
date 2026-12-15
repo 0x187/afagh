@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '@/lib/auth';
 import { listProfessorsForAssignment, listReviewQueue, REVIEW_STATUS_LABELS } from '@/lib/online-exam-review';
-import { answerObjectionAction, assignGraderAction, rejectReviewAction } from './actions';
+import { answerObjectionAction, assignGraderAction, openReviewWindowAction, rejectReviewAction, revokeReviewWindowAction } from './actions';
+import { listReviewWindowGrants } from '@/lib/review-window';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,12 @@ export default async function ExamReviewsPage({ searchParams }: {
   const open = rows.filter(r => ['OBJECTION_PENDING', 'PENDING_HEAD', 'ASSIGNED', 'COUNCIL'].includes(r.status));
   const done = rows.filter(r => !['OBJECTION_PENDING', 'PENDING_HEAD', 'ASSIGNED', 'COUNCIL'].includes(r.status));
 
+  const grants = privileged
+    ? await listReviewWindowGrants().catch(() => [])
+    : [];
+  const faDate = (d: Date | string | null) =>
+    d ? new Date(d).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }) : '—';
+
   return (
     <div className="space-y-4 p-4" dir="rtl">
       <div>
@@ -44,6 +51,73 @@ export default async function ExamReviewsPage({ searchParams }: {
       )}
       {!q.ok && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">{q.error}</div>
+      )}
+
+      {privileged && (
+        <section className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+          <div>
+            <h2 className="font-black text-slate-900">🔓 پنجرهٔ بازبینی برگه برای دانشجوی خاص (موارد خاص)</h2>
+            <p className="mt-1 text-2xs leading-5 text-slate-600">
+              طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است و «درخواست بازبینی برگه» فقط برای نیمسال جاری و نیمسال قبل پذیرفته می‌شود.
+              برای موارد خاص (مثلاً درس‌های دو نیمسال قبل)، تا تاریخ مشخصی برای این دانشجو پنجره باز کنید؛ دانشجو تا آن تاریخ می‌تواند درخواست بازبینی بدهد.
+            </p>
+          </div>
+          <form action={openReviewWindowAction} className="flex flex-col gap-2 md:flex-row md:items-end">
+            <label className="flex-1 text-2xs font-bold text-slate-700">
+              شمارهٔ دانشجویی
+              <input name="studentCode" required placeholder="مثلاً 4021251015"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            </label>
+            <label className="text-2xs font-bold text-slate-700">
+              باز تا تاریخ
+              <input type="date" name="validUntil" required
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            </label>
+            <label className="flex-1 text-2xs font-bold text-slate-700">
+              توضیح (اختیاری)
+              <input name="note" placeholder="مثلاً مصوبهٔ شورای آموزشی …"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            </label>
+            <button type="submit" className="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white">
+              بازکردن پنجره
+            </button>
+          </form>
+          {grants.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-right text-2xs border-collapse">
+                <thead>
+                  <tr className="bg-white text-slate-600 border-b border-slate-200">
+                    <th scope="col" className="p-1.5">دانشجو</th>
+                    <th scope="col" className="p-1.5 text-center">شمارهٔ دانشجویی</th>
+                    <th scope="col" className="p-1.5 text-center">باز تا</th>
+                    <th scope="col" className="p-1.5">توضیح</th>
+                    <th scope="col" className="p-1.5 text-center">—</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {grants.map(g => (
+                    <tr key={g.id} className="border-b border-slate-100 bg-white/70">
+                      <td className="p-1.5 font-bold text-slate-900">{g.studentName}</td>
+                      <td className="p-1.5 text-center font-mono" dir="ltr">{g.studentCode}</td>
+                      <td className={`p-1.5 text-center font-bold ${new Date(g.validUntil).getTime() > Date.now() ? 'text-emerald-700' : 'text-slate-400 line-through'}`}>
+                        {faDate(g.validUntil)}
+                      </td>
+                      <td className="p-1.5 text-slate-600">{g.note || '—'}</td>
+                      <td className="p-1.5 text-center">
+                        <form action={revokeReviewWindowAction}>
+                          <input type="hidden" name="grantId" value={g.id} />
+                          <button type="submit" className="rounded border border-rose-300 bg-rose-50 px-2 py-1 text-3xs font-bold text-rose-800 hover:bg-rose-100">
+                            لغو
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">

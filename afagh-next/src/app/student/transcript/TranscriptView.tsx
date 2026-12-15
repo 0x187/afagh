@@ -15,6 +15,7 @@ import { COURSE_TYPE_FA } from '@/lib/student-labels';
 import { sortTermsForTranscript, groupTermsByAcademicYear, EQUIVALENCE_GROUP_YEAR } from '@/lib/scheduling-core';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import GradeObjectionPanel, { type ObjectionRequestState } from './GradeObjectionPanel';
+import { isSheetReviewWindowOpen, type ReviewWindowInfo } from '@/lib/review-window';
 import { listSupervisionTeam } from '@/lib/thesis/team-engine';
 import { teamPrintLines } from '@/lib/thesis/supervision-team';
 
@@ -138,6 +139,7 @@ export default async function TranscriptView({
         affectsGpa: courses.affectsGpa,
         courseMinMark: courses.minPassedMark,
         status: enrollments.status,
+        samaCode: enrollments.samaGradeStatusCode,
         emergencyWithdrawal: enrollments.emergencyWithdrawal,
         grade: enrollments.gradeValue,
         gradeStatus: enrollments.gradeStatus,
@@ -354,6 +356,13 @@ export default async function TranscriptView({
         .where(and(inArray(course_offerings.id, offeringIds), isNotNull(course_offerings.gradesFinalizedAt)))
     : [];
   const finalizedOfferingIds = new Set(finalizedOfferingRows.map(r => r.id));
+  // ⏳ مهلت نگهداری برگه (آیین‌نامه: یک نیمسال) + پنجرهٔ خاص آموزش، برای هر نیمسال
+  const EQUIV_SAMA_CODES = new Set(['3', '16', '17', '32']);
+  const reviewWindowByTerm = new Map<number, ReviewWindowInfo | null>();
+  for (const b of bucketMap.values()) {
+    const w = await isSheetReviewWindowOpen(me.id, b.termId).catch(() => null);
+    reviewWindowByTerm.set(b.termId, w);
+  }
   const objectionTerms = academicYears
     .flatMap(g => g.terms)
     .map((t) => ({
@@ -368,6 +377,18 @@ export default async function TranscriptView({
         gradeStatus: r.gradeStatus,
         hasGrade: r.grade != null,
         isFinalized: r.gradeStatus === 'FINALIZED' || finalizedOfferingIds.has(r.offeringId),
+        // 📎 معادل‌سازی/انتقالی (میهمانی): برگه در دانشگاه میزبان است
+        isEquivRow: r.status === 'EQUIV_PASSED' || EQUIV_SAMA_CODES.has(String(r.samaCode ?? '')),
+        reviewWindow: (() => {
+          const w = reviewWindowByTerm.get(r.termId);
+          if (!w) return null;
+          return {
+            ok: w.ok,
+            granted: w.granted,
+            grantUntil: w.grantUntil ? w.grantUntil.toISOString() : null,
+            windowTerms: w.windowTerms,
+          };
+        })(),
       })),
     }));
 

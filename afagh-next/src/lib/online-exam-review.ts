@@ -38,6 +38,7 @@ import { examWindowEnded } from '@/lib/online-exam-content-lock';
 import { isOfferingFinalized } from '@/lib/grades/finalize-lock';
 import { logGradeChange } from '@/lib/grade-change-log';
 import { getSetting } from '@/lib/settings';
+import { isSheetReviewWindowOpen } from '@/lib/review-window';
 
 export const REVIEW_STATUS_LABELS: Record<string, string> = {
   OBJECTION_PENDING: 'اعتراض — در انتظار پاسخ استاد',
@@ -99,7 +100,11 @@ async function studentOwnsEnrollment(userId: number, enrollmentId: number) {
     universityId: enrollments.universityId,
     gradeValue: enrollments.gradeValue,
     gradeStatus: enrollments.gradeStatus,
+    status: enrollments.status,
+    samaGradeStatusCode: enrollments.samaGradeStatusCode,
+    termId: course_offerings.termId,
   }).from(enrollments)
+    .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
     .where(and(eq(enrollments.id, enrollmentId), eq(enrollments.studentId, student.id)))
     .limit(1);
   if (!en) return fail('این ثبت‌نام مربوط به شما نیست.');
@@ -258,6 +263,17 @@ export async function createReviewOffline(user: SessionUser, enrollmentId: numbe
 
     const finalized = (await isOfferingFinalized(enrollment.offeringId)) || enrollment.gradeStatus === 'FINALIZED';
     if (!finalized) return fail('«درخواست بازبینی برگه» پس از نهایی‌شدن نمرات فعال میشود؛ فعلاً از «اعتراض به نمره» استفاده کنید.');
+
+    // 📎 درس معادل‌سازی/انتقالی (میهمانی): برگه در دانشگاه میزبان نگهداری میشود
+    //    و بازبینی آن با همان دانشگاه است، نه با ما.
+    const EQUIV_SAMA_CODES = new Set(['3', '16', '17', '32']);
+    if (enrollment.status === 'EQUIV_PASSED' || EQUIV_SAMA_CODES.has(String(enrollment.samaGradeStatusCode ?? ''))) {
+      return fail('این نمره به‌صورت معادل‌سازی/انتقالی (میهمانی) ثبت شده و برگهٔ آن در دانشگاه میزبان است؛ بازبینی با همان دانشگاه انجام می‌شود.');
+    }
+
+    // ⏳ مهلت نگهداری برگه (آیین‌نامه: یک نیمسال) + پنجرهٔ خاصِ بازشدهٔ آموزش
+    const win = await isSheetReviewWindowOpen(student.id, enrollment.termId);
+    if (!win.ok) return fail(win.reason ?? 'مهلت بازبینی برگهٔ این نیمسال گذشته است.');
 
     const dup = await db.select({ id: online_exam_review_requests.id })
       .from(online_exam_review_requests)

@@ -15,6 +15,13 @@ export type ObjectionRequestState = {
   createdAt: string;
 };
 
+export type ReviewWindowState = {
+  ok: boolean;
+  granted: boolean;
+  grantUntil: string | null;
+  windowTerms: number;
+};
+
 export type ObjectionRow = {
   enrollmentId: number;
   code: string;
@@ -24,6 +31,10 @@ export type ObjectionRow = {
   /** نمره نهایی شده است (ردیف FINALIZED یا ارائه مهر نهایی خورده) */
   isFinalized: boolean;
   hasGrade: boolean;
+  /** 📎 معادل‌سازی/انتقالی (میهمانی) — برگه در دانشگاه میزبان است */
+  isEquivRow?: boolean;
+  /** ⏳ مهلت نگهداری برگه + پنجرهٔ خاص آموزش برای نیمسال همین ردیف */
+  reviewWindow?: ReviewWindowState | null;
 };
 
 export type ObjectionTerm = {
@@ -37,6 +48,8 @@ export type ExistingRequests = Record<number, {
   objection?: ObjectionRequestState | null;
   review?: ObjectionRequestState | null;
 }>;
+
+const faNum = (n: number | null | undefined) => (n === null || n === undefined) ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
 const OBJECTION_BADGES: Record<string, { label: string; cls: string }> = {
   OBJECTION_PENDING: { label: '⏳ اعتراض موقت — در انتظار پاسخ استاد', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
@@ -154,7 +167,9 @@ export default function GradeObjectionPanel({
                   const objBadge = st.objection ? OBJECTION_BADGES[st.objection.status] : undefined;
                   const revBadge = st.review ? REVIEW_BADGES[st.review.status] : undefined;
                   const canObjection = r.hasGrade && !r.isFinalized && !st.objection;
-                  const canReview = r.hasGrade && r.isFinalized && !st.review;
+                  const win = r.reviewWindow ?? null;
+                  const winBlocked = !!win && !win.ok && !win.granted;
+                  const canReview = r.hasGrade && r.isFinalized && !st.review && !r.isEquivRow && !winBlocked;
                   return (
                     <tr key={r.enrollmentId} className="border-b border-slate-100 last:border-0 align-top">
                       <td className="p-1.5 text-center font-mono text-3xs" dir="ltr">{r.code}</td>
@@ -208,6 +223,21 @@ export default function GradeObjectionPanel({
                           >
                             درخواست بازبینی برگه
                           </button>
+                        )}
+                        {r.isEquivRow && r.hasGrade && (
+                          <p className="text-3xs text-teal-800 bg-teal-50 border border-teal-200 rounded px-1.5 py-0.5 font-bold leading-4">
+                            📎 معادل‌سازی/میهمانی — برگه در دانشگاه میزبان است و بازبینی با همان دانشگاه انجام می‌شود.
+                          </p>
+                        )}
+                        {winBlocked && r.hasGrade && (
+                          <p className="text-3xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 font-bold leading-4" title="طبق آیین‌نامه، استاد برگه را تا یک نیمسال نگه میدارد">
+                            ⏳ برگهٔ این نیمسال در مهلت نگهداری ({faNum(win?.windowTerms ?? 1)} نیمسال) نیست؛ برای موارد خاص از آموزش بخواهید پنجرهٔ بازبینی باز کند.
+                          </p>
+                        )}
+                        {win?.granted && r.hasGrade && r.isFinalized && !st.review && (
+                          <p className="text-3xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5 font-bold leading-4">
+                            🔓 پنجرهٔ بازبینی توسط آموزش تا {win.grantUntil ? new Date(win.grantUntil).toLocaleDateString('fa-IR') : '—'} باز شده است.
+                          </p>
                         )}
                         {!r.hasGrade && (
                           <span className="text-3xs text-slate-400">نمره ثبت نشده</span>
