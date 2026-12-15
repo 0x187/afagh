@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CurriculumCtx } from './curriculum-context';
-import { allBankSelected, buildRuleTree, nonCourseConditionsOf, semesterUnitTotal, dependencyWarningsMap, departmentNames, facultyNames, filterBankCourses, filterMajorsByTree, groupBySemester, isOverflowSemester, leafCourseCodesOf, resolveTab, termGrid, typeSummaryRows, unitsByRoleMap, countsByRoleMap, validateMinGrade, visibleBank, overflowSemesters } from './curriculum-core';
+import { allBankSelected, buildRuleTree, nonCourseConditionsOf, plannedChartUnits, semesterUnitTotal, dependencyWarningsMap, departmentNames, facultyNames, filterBankCourses, filterMajorsByTree, groupBySemester, isOverflowSemester, leafCourseCodesOf, resolveTab, termGrid, typeSummaryRows, unitsByRoleMap, countsByRoleMap, validateMinGrade, visibleBank, overflowSemesters } from './curriculum-core';
 import type { BankCourse, CourseRow, CurriculumTab, CurriculumWorkspace, MajorItem, VersionDetail, VersionRow } from './types';
 import { getCurriculumOverviewAction, getCurriculumVersionDetailAction, listCourseBankAction, listDepartmentsAction } from './actions/read';
 import { createCurriculumRevisionAction, createCurriculumVersionAction, updateCurriculumMetaAction } from './actions/versions';
@@ -829,7 +829,8 @@ function useCurriculumWorkspace(
  const courseCodeOf = new Map((detail?.courses ?? []).map(c => [c.courseId, c.code]));
  const isDraft = (detail?.version.status ?? selectedVersion?.status) === 'DRAFT';
  const { bySemester: semesterCourses, unassigned: unassignedCourses } = useMemo(() => groupBySemester(detail?.courses), [detail?.courses]);
- const totalPlannedUnits = semesterUnitTotal(detail?.courses);
+ // مجموع واحد چارت فقط از دروسِ ترم‌بندی‌شده خوانده می‌شود؛ دروس «بدون ترم» در چارت نمی‌آیند
+ const totalPlannedUnits = plannedChartUnits(detail?.courses);
  // هشدار پوشش/ترتیب پیش‌نیاز و هم‌نیاز (نمایش هنگام چیدمان)
  const depWarnings = useMemo(() => dependencyWarningsMap(detail?.courses, detail?.rules), [detail?.courses, detail?.rules]);
 

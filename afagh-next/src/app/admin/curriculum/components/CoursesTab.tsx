@@ -35,6 +35,7 @@ export default function CoursesTab() {
  setModal,
  totalPlannedUnits,
  typeSummary,
+ unassignedCourses,
  } = useCurriculum();
 
  // ── سورت و فیلتر ستون‌های جدول دروس ──
@@ -73,6 +74,11 @@ export default function CoursesTab() {
  const noSemCount = useMemo(
  () => (detail?.courses ?? []).filter(c => c.recommendedSemester == null).length,
  [detail?.courses],
+ );
+ /** واحد دروس بدون ترم — در «مجموع واحد چارت» شمرده نمی‌شود */
+ const noSemUnits = useMemo(
+ () => (unassignedCourses ?? []).reduce((s, c) => s + Number(c.units || 0), 0),
+ [unassignedCourses],
  );
 
  const visibleCourses = useMemo(() => {
@@ -461,7 +467,14 @@ export default function CoursesTab() {
  <tr className="text-center bg-indigo-50 font-black">
  <td className="p-2 border border-indigo-200">جمع کل</td>
  <td className="p-2 border border-indigo-200">{faNum(detail.courses.length)} درس</td>
- <td className="p-2 border border-indigo-200">{faNum(totalPlannedUnits)} از {faNum(detail.version.totalRequiredUnits)} واحد الزامی</td>
+ <td className="p-2 border border-indigo-200">
+ {faNum(totalPlannedUnits)} از {faNum(detail.version.totalRequiredUnits)} واحد الزامی
+ {noSemUnits > 0 && (
+ <span className="block text-3xs text-rose-700 font-bold">
+ ({faNum(noSemUnits)} واحد بدون ترم جدا است و در مجموع چارت نمی‌آید)
+ </span>
+ )}
+ </td>
  <td className="p-2 border border-indigo-200">
  {Object.keys(roleTargets).length > 0
  ? `${faNum(Object.values(roleTargets).reduce((s, v) => s + v, 0))} واحد مقرر`

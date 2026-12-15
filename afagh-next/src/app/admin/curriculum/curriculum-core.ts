@@ -438,6 +438,16 @@ export function semesterUnitTotal(list: CourseRow[] | null | undefined): number 
   return (list ?? []).reduce((s, c) => s + Number(c.units || 0), 0);
 }
 
+/**
+ * جمع واحد «چارت واقعی»: فقط دروسی که ترم‌بندی شده‌اند (recommendedSemester != null).
+ * دروس «بدون ترم» در چارت دانشجو و در محاسبهٔ مجموع واحدهای چارت شمرده نمی‌شوند.
+ */
+export function plannedChartUnits(courses: CourseRow[] | null | undefined): number {
+  return (courses ?? [])
+    .filter(c => c.recommendedSemester != null)
+    .reduce((s, c) => s + Number(c.units || 0), 0);
+}
+
 /** ترم‌های خارج از چارت که در داده هست (مثلاً نسخهٔ کاردانی با درس در ترم ۵..۸) گم نمی‌شوند */
 export function overflowSemesters(usedTerms: Iterable<number>, planTerms: number[]): number[] {
   return [...usedTerms].filter(t => t !== SUMMER_SEMESTER && !planTerms.includes(t)).sort((a, b) => a - b);
