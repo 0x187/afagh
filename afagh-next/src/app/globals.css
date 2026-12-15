@@ -2001,3 +2001,138 @@ html {
   /* بلوک QR/امضا */
   .enroll-confirm-sheet > div:last-child { font-size: 6.5pt !important; line-height: 1.3 !important; }
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   پس‌زمینهٔ متحرک صفحهٔ ورود (login) — وابسته به تم:
+   • روشن (پیش‌فرض): زمینهٔ روشنِ نعنایی/آبی با هاله‌های ملایم و کاشی‌کاری سبزِ تیره
+   • تیره (.dark): زمینهٔ عمیق زمردی با هاله‌های نئونی و کاشی‌کاری روشن
+   اجزا: هالهٔ چرخان (aurora) + سه گوی شناور + کاشی‌کاری ستارهٔ هشت‌پر +
+   پرتو نور + وینیت. فقط transform/opacity انیمیت می‌شود (GPU-friendly)
+   و با prefers-reduced-motion خاموش است.
+   ───────────────────────────────────────────────────────────── */
+.login-bg {
+  --lb-aurora-op: 0.55;
+  --lb-orb-a: #6ee7b7; --lb-orb-b: #5eead4; --lb-orb-c: #93c5fd;
+  --lb-orb-a-op: 0.55; --lb-orb-b-op: 0.45; --lb-orb-c-op: 0.4;
+  --lb-sheen: rgba(255, 255, 255, 0.7);
+  --lb-vignette: rgba(13, 78, 70, 0.16);
+  --lb-pattern-op: 0.07;
+  background:
+    radial-gradient(1100px 760px at 88% 8%, #d9f5ee 0%, transparent 62%),
+    radial-gradient(900px 700px at 6% 94%, #dcebff 0%, transparent 60%),
+    linear-gradient(155deg, #f5fcfa 0%, #e9f6f3 48%, #eef4fb 100%);
+}
+.dark .login-bg {
+  --lb-aurora-op: 0.5;
+  --lb-orb-a: #34d399; --lb-orb-b: #2dd4bf; --lb-orb-c: #60a5fa;
+  --lb-orb-a-op: 0.45; --lb-orb-b-op: 0.38; --lb-orb-c-op: 0.26;
+  --lb-sheen: rgba(255, 255, 255, 0.055);
+  --lb-vignette: rgba(2, 10, 16, 0.55);
+  --lb-pattern-op: 0.085;
+  background:
+    radial-gradient(1100px 760px at 88% 8%, #0c3f3c 0%, transparent 62%),
+    radial-gradient(900px 700px at 6% 94%, #0a2c44 0%, transparent 60%),
+    linear-gradient(155deg, #03121a 0%, #06212b 48%, #03101a 100%);
+}
+.login-aurora {
+  position: absolute;
+  inset: -35%;
+  background: conic-gradient(from 0deg at 50% 50%,
+    rgba(16, 185, 129, 0.24),
+    rgba(20, 184, 166, 0.05),
+    rgba(56, 189, 248, 0.18),
+    rgba(99, 102, 241, 0.12),
+    rgba(16, 185, 129, 0.24));
+  filter: blur(90px) saturate(120%);
+  opacity: var(--lb-aurora-op);
+  transform-origin: 50% 50%;
+  animation: login-aurora-spin 52s linear infinite;
+  will-change: transform;
+}
+.login-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  will-change: transform;
+}
+.login-orb-a {
+  width: 440px; height: 440px; right: -110px; top: -130px;
+  background: radial-gradient(circle at 35% 35%, var(--lb-orb-a) 0%, transparent 66%);
+  opacity: var(--lb-orb-a-op);
+  animation: login-drift-a 24s ease-in-out infinite alternate;
+}
+.login-orb-b {
+  width: 540px; height: 540px; left: -160px; bottom: -190px;
+  background: radial-gradient(circle at 60% 40%, var(--lb-orb-b) 0%, transparent 66%);
+  opacity: var(--lb-orb-b-op);
+  animation: login-drift-b 30s ease-in-out infinite alternate;
+}
+.login-orb-c {
+  width: 380px; height: 380px; left: 36%; top: 40%;
+  background: radial-gradient(circle at 50% 50%, var(--lb-orb-c) 0%, transparent 66%);
+  opacity: var(--lb-orb-c-op);
+  animation: login-drift-c 36s ease-in-out infinite alternate;
+}
+.login-pattern {
+  position: absolute;
+  inset: -96px;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20viewBox='0%200%2096%2096'%3E%3Cg%20fill='none'%20stroke='%230f766e'%20stroke-width='1.2'%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'/%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'%20transform='rotate%2845%2048%2048%29'/%3E%3Ccircle%20cx='48'%20cy='48'%20r='4'/%3E%3Cpath%20d='M0%200l10%2010M96%200l-10%2010M0%2096l10-10M96%2096l-10-10'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+  opacity: var(--lb-pattern-op);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 25%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 25%, transparent 80%);
+  animation: login-pattern-pan 80s linear infinite;
+  will-change: background-position;
+}
+.dark .login-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20viewBox='0%200%2096%2096'%3E%3Cg%20fill='none'%20stroke='%23dff7ee'%20stroke-width='1.2'%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'/%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'%20transform='rotate%2845%2048%2048%29'/%3E%3Ccircle%20cx='48'%20cy='48'%20r='4'/%3E%3Cpath%20d='M0%200l10%2010M96%200l-10%2010M0%2096l10-10M96%2096l-10-10'/%3E%3C/g%3E%3C/svg%3E");
+}
+.login-sheen {
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(112deg,
+    transparent 40%,
+    var(--lb-sheen) 50%,
+    transparent 60%);
+  animation: login-sheen-sweep 16s ease-in-out infinite;
+  will-change: transform;
+}
+.login-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 42%, var(--lb-vignette) 100%);
+}
+@keyframes login-aurora-spin {
+  from { transform: rotate(0deg) scale(1.02); }
+  to   { transform: rotate(360deg) scale(1.02); }
+}
+@keyframes login-drift-a {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-70px, 80px, 0) scale(1.14); }
+  100% { transform: translate3d(50px, -40px, 0) scale(0.95); }
+}
+@keyframes login-drift-b {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(90px, -70px, 0) scale(1.1); }
+  100% { transform: translate3d(-40px, 50px, 0) scale(0.94); }
+}
+@keyframes login-drift-c {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-80px, -60px, 0) scale(1.18); }
+  100% { transform: translate3d(60px, 70px, 0) scale(0.92); }
+}
+@keyframes login-pattern-pan {
+  from { background-position: 0 0; }
+  to   { background-position: 384px 384px; }
+}
+@keyframes login-sheen-sweep {
+  0%   { transform: translate3d(-60%, 0, 0); }
+  55%, 100% { transform: translate3d(60%, 0, 0); }
+}
+@media (max-width: 640px) {
+  .login-orb-a { width: 300px; height: 300px; right: -90px; top: -90px; }
+  .login-orb-b { width: 360px; height: 360px; left: -120px; bottom: -130px; }
+  .login-orb-c { display: none; }
+  .login-pattern { opacity: calc(var(--lb-pattern-op) * 0.85); }
+}

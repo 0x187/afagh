@@ -18,6 +18,25 @@ const NOTICE_STYLE: Record<string, string> = {
 };
 const NOTICE_ICON: Record<string, string> = { important: '📢', warning: '⚠️', info: 'ℹ️' };
 
+/**
+ * پس‌زمینهٔ متحرک صفحهٔ ورود — بدون تصویر خارجی و کاملاً CSS:
+ * هالهٔ چرخان (aurora) + سه گوی نورانی شناور + شبکهٔ هندسی ستارهٔ هشت‌پر (کاشی‌کاری ایرانی)
+ * + پرتو نورِ آرام + وینیت برای خوانایی کارت ورود. با prefers-reduced-motion متوقف می‌شود.
+ */
+function LoginBackdrop() {
+  return (
+    <div aria-hidden className="login-bg pointer-events-none fixed inset-0 overflow-hidden">
+      <div className="login-aurora" />
+      <div className="login-orb login-orb-a" />
+      <div className="login-orb login-orb-b" />
+      <div className="login-orb login-orb-c" />
+      <div className="login-pattern" />
+      <div className="login-sheen" />
+      <div className="login-vignette" />
+    </div>
+  );
+}
+
 function NoticeCard({ n }: { n: ShowcaseNotice }) {
   return (
     <div className={`rounded-2xl border p-3.5 shadow-sm ${NOTICE_STYLE[n.kind] ?? NOTICE_STYLE.info}`}>
@@ -45,21 +64,22 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
   const uni = show.university;
 
   return (
-    <main dir="rtl" className="min-h-screen bg-gradient-to-bl from-emerald-950 via-slate-900 to-teal-950 p-4 sm:p-8 flex items-start sm:items-center justify-center">
-      <div className="w-full max-w-6xl grid gap-6 lg:grid-cols-5 items-start">
+    <main dir="rtl" className="relative min-h-screen overflow-hidden login-bg p-4 sm:p-8 flex items-start sm:items-center justify-center">
+      <LoginBackdrop />
+      <div className="relative z-10 w-full max-w-6xl grid gap-6 lg:grid-cols-5 items-start">
         {/* ── پنل معرفی / اسلایدر ── */}
         <div className="order-1 space-y-4 lg:order-1 lg:col-span-3">
           <div className="flex items-center gap-4">
             {uni.logoUrl ? (
-              <img src={uni.logoUrl} alt={uni.title} className="h-16 w-16 sm:h-20 sm:w-20 object-contain rounded-3xl bg-white p-2 shadow-2xl" />
+              <img src={uni.logoUrl} alt={uni.title} className="h-16 w-16 sm:h-20 sm:w-20 object-contain rounded-3xl bg-white p-2 shadow-xl ring-1 ring-emerald-900/10 dark:shadow-2xl dark:ring-0" />
             ) : (
-              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-3xl bg-emerald-500 flex items-center justify-center font-black text-3xl text-emerald-950 shadow-2xl">
+              <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-3xl bg-emerald-500 flex items-center justify-center font-black text-3xl text-emerald-950 shadow-xl ring-1 ring-emerald-700/20 dark:shadow-2xl">
                 آ
               </div>
             )}
             <div>
-              <h1 className="text-white font-black text-lg sm:text-2xl leading-9">{uni.title}</h1>
-              <p className="text-emerald-200/80 text-xs sm:text-sm mt-0.5">سامانه جامع آموزشی، مالی و پژوهشی</p>
+              <h1 className="text-slate-900 dark:text-white font-black text-lg sm:text-2xl leading-9">{uni.title}</h1>
+              <p className="text-emerald-700/80 dark:text-emerald-200/80 text-xs sm:text-sm mt-0.5">سامانه جامع آموزشی، مالی و پژوهشی</p>
             </div>
           </div>
 
@@ -94,7 +114,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
             </div>
           )}
           <LoginCard rememberDays={rememberDays} rememberDaysLabel={rememberDaysLabel} defaultRemember={defaultRemember} />
-          <p className="text-center text-2xs text-emerald-200/60">
+          <p className="text-center text-2xs text-emerald-800/70 dark:text-emerald-200/60">
             <Link prefetch={false} href="/help?tab=shared" className="hover:underline">📖 راهنمای ورود و حساب‌ها</Link>
           </p>
         </div>

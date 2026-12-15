@@ -27,7 +27,7 @@ export default function ShowcaseSlider({ slides }: { slides: ShowcaseSlide[] }) 
   const s = slides[idx];
 
   return (
-    <div className="relative h-52 sm:h-64 overflow-hidden rounded-3xl shadow-2xl border border-white/20">
+    <div className="relative h-52 sm:h-64 overflow-hidden rounded-3xl shadow-xl border border-slate-900/10 dark:shadow-2xl dark:border-white/20">
       {s.linkUrl && isSafeLinkUrl(s.linkUrl) ? (
         <a href={s.linkUrl} className="block h-full w-full" aria-label={s.title}>
           {s.imageUrl ? (
