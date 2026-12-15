@@ -106,6 +106,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
               ⏰ به دلیل عدم فعالیت طولانی، نشست شما در این دستگاه بسته شد. لطفاً دوباره وارد شوید.
             </div>
           )}
+          <LoginCard rememberDays={rememberDays} rememberDaysLabel={rememberDaysLabel} defaultRemember={defaultRemember} />
           {important.length > 0 && (
             <div className="space-y-2.5">
               {important.map(n => (
@@ -113,7 +114,6 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
               ))}
             </div>
           )}
-          <LoginCard rememberDays={rememberDays} rememberDaysLabel={rememberDaysLabel} defaultRemember={defaultRemember} />
           <p className="text-center text-2xs text-emerald-800/70 dark:text-emerald-200/60">
             <Link prefetch={false} href="/help?tab=shared" className="hover:underline">📖 راهنمای ورود و حساب‌ها</Link>
           </p>
