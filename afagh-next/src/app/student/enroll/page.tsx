@@ -25,7 +25,8 @@ import { evaluateStudentRegulationStatus, type StudentAcademicSummary } from '@/
 import { getBool, getSetting } from '@/lib/settings';
 import { toShamsi } from '@/lib/shamsi';
 import { windowStatus } from '@/lib/enrollment-window';
-import EnrollClient from './EnrollClient';
+import EnrollClient, { type HigherTermOfferingItem, type HigherTermEligibility } from './EnrollClient';
+import { loadHigherTermState, checkHigherTermOffering, type SimpleSched } from '@/lib/higher-term';
 import { emergencyDropFormAction } from './actions';
 import { resolveTuitionRule, type TuitionRuleContext } from '@/lib/tuition-resolver';
 import { toNum } from '@/lib/finance-rules';
@@ -217,6 +218,18 @@ export default async function EnrollPage() {
     }
   }
 
+  // نسخهٔ خامِ زمان‌بندی (بدون تبدیل تاریخ امتحان) برای مقایسهٔ تداخل در درخواست ترم بالاتر
+  const rawSchedMap = new Map<number, SimpleSched>();
+  for (const s of rawSchedules) {
+    if (!rawSchedMap.has(s.offeringId)) rawSchedMap.set(s.offeringId, { classes: [] });
+    const entry = rawSchedMap.get(s.offeringId)!;
+    if (s.scheduleType === 'CLASS' && s.dayOfWeek != null) {
+      entry.classes.push({ dayOfWeek: s.dayOfWeek, startTime: String(s.startTime), endTime: String(s.endTime) });
+    } else if (s.scheduleType === 'EXAM' && s.examDate) {
+      entry.exam = { examDate: String(s.examDate), startTime: String(s.startTime), endTime: String(s.endTime) };
+    }
+  }
+
   // برچسب پیش‌نیاز هر درس از قاعدهٔ مؤثر دانشجو
   const prereqCtx = await buildPrereqContext(me.id);
   const prereqLabel = new Map<number, string>();
@@ -385,6 +398,80 @@ export default async function EnrollPage() {
     };
   });
 
+  // ── ⬆️ دروس ترم‌های بالاتر (درخواست اخذ) — خارج از کاتالوگ عادی ──
+  // این دروس عمداً در scopeOfferingsByCurriculum نیستند (ترم پیشنهادی > ترم جاری)؛
+  // فقط برای «درخواست اخذ از ترم بالاتر» و پس از سنجش شرایط/قواعد نمایش داده می‌شوند.
+  let higherTermOfferings: HigherTermOfferingItem[] = [];
+  let higherTermEligibility: HigherTermEligibility | null = null;
+  if (term && curriculumScope.resolved && curriculumScope.planningMode === 'TERM_MAPPED' && studentTermOrdinal != null) {
+    const scopedIds = new Set(scopedOfferings.map(o => o.id));
+    const higherCandidates = offeringsForStudent.filter(o => {
+      if (scopedIds.has(o.id)) return false;
+      if (o.courseId == null) return false;
+      const rec = curriculumScope.recommendedByCourse.get(o.courseId);
+      if (rec == null || rec <= studentTermOrdinal) return false;
+      if (curriculumScope.grantedCourseIds.has(o.courseId)) return false;
+      if (passedCourseIds.has(o.courseId) || prereqCtx.passed.has(o.code)) return false;
+      if (inProgressCourseIds.has(o.courseId)) return false;
+      if (me.degreeLevelId === 1 && (o.code.startsWith('21') || o.title.includes('پایان‌نامه'))) return false;
+      if (o.title.includes('معرفی به استاد') || o.title.includes('مطالعه فردی')) return false;
+      return true;
+    });
+    if (higherCandidates.length > 0) {
+      const state = await loadHigherTermState(me.id, term.id);
+      higherTermEligibility = {
+        eligible: state.eligible,
+        reasons: state.reasons,
+        gpa: state.gpa,
+        minGpa: state.minGpa,
+        usedUnits: state.usedUnits,
+        capUnits: state.capUnits,
+        remainingUnits: state.remainingUnits,
+        currentOrdinal: state.currentOrdinal,
+        previousRemainingCount: state.previousRemaining.length,
+        ownTermMissingCount: state.ownTermMissing.length,
+      };
+      higherTermOfferings = higherCandidates.map(o => {
+        const check = checkHigherTermOffering(
+          state,
+          {
+            id: o.id,
+            courseId: o.courseId,
+            code: o.code,
+            title: o.title,
+            units: Number(o.units),
+            capacity: o.capacity,
+            enrolled: o.enrolled,
+          },
+          rawSchedMap.get(o.id),
+        );
+        const s = schedMap.get(o.id);
+        return {
+          id: o.id,
+          courseId: o.courseId,
+          code: o.code,
+          title: o.title,
+          units: Number(o.units),
+          capacity: o.capacity,
+          enrolled: o.enrolled,
+          group: o.group,
+          professor: o.professorId ? profMap.get(o.professorId) || 'نامشخص' : 'نامشخص',
+          prereq: formatPrereq(prereqCtx.ruleByCourse.get(o.courseId), prereqCtx.titles),
+          prereqMet: check.prereqMet,
+          classSchedules: s?.classes || [],
+          examSchedule: s?.exam || null,
+          tuitionTotal: 0,
+          recommendedSemester: curriculumScope.recommendedByCourse.get(o.courseId) ?? 0,
+          classConflict: check.classConflict,
+          examConflict: check.examConflict,
+          capacityFull: check.capacityFull,
+          alreadyRequested: check.alreadyRequested,
+          checkReasons: check.reasons,
+        };
+      });
+    }
+  }
+
   return (
     <div className="space-y-4">
       {filteredTerm && (
@@ -422,6 +509,8 @@ export default async function EnrollPage() {
         curriculumReason={curriculumScope.reason}
         curriculumVersionLabel={curriculumScope.versionCode ?? null}
         studentTermOrdinal={studentTermOrdinal}
+        higherTermOfferings={higherTermOfferings}
+        higherTermEligibility={higherTermEligibility}
       />
     </div>
   );

@@ -1384,7 +1384,7 @@ export const enroll_bypass_requests = pgTable('enroll_bypass_requests', {
   offeringId: integer('offeringId').notNull().references(() => course_offerings.id, { onDelete: 'cascade' }),
   termId: integer('termId').notNull().references(() => academic_terms.id, { onDelete: 'cascade' }),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
-  /** PREREQ | EXAM_CONFLICT */
+  /** PREREQ | EXAM_CONFLICT | HIGHER_TERM */
   kind: varchar('kind', { length: 20 }).notNull(),
   /** PENDING_MANAGER | ESCALATED_EXPERT | APPROVED | REJECTED | AUTO_REJECTED | CANCELLED */
   status: varchar('status', { length: 30 }).notNull().default('PENDING_MANAGER'),

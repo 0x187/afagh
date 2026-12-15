@@ -340,7 +340,7 @@ export default async function StudentCurriculumChartPage() {
           <table className="w-full text-right text-xs rt">
             <thead>
               <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
-                <th scope="col" className="p-2 text-center w-8" title="تیک زدن دستی برای نسخهٔ چاپی">✓</th>
+                <th scope="col" className="p-2 text-center w-8" title="دروس گذرانده‌شده تیک ثابت دارند؛ دروس پاس‌نشده را می‌توانید برای نسخهٔ چاپی تیک بزنید">✓</th>
                 <th scope="col" className="p-2">کد درس</th>
                 <th scope="col" className="p-2">عنوان درس</th>
                 <th scope="col" className="p-2 text-center">واحد</th>
@@ -358,14 +358,28 @@ export default async function StudentCurriculumChartPage() {
 
                 return (
                   <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
-                    {/* تیک دستی: در نسخهٔ چاپی دانشجو هر درسِ گذرانده را تیک می‌زند */}
+                    {/* تیک دستی نسخهٔ چاپی: دروس گذرانده‌شده تیک ثابت و غیرقابل تغییر دارند؛
+                        فقط دروس پاس‌نشده را دانشجو می‌تواند برای چاپ تیک بزند. */}
                     <td className="p-2 text-center">
-                      <input
-                        type="checkbox"
-                        defaultChecked={isPassed}
-                        title="این درس را گذرانده‌ام"
-                        className="w-4 h-4 accent-emerald-600 cursor-pointer"
-                      />
+                      {isPassed ? (
+                        <input
+                          type="checkbox"
+                          defaultChecked
+                          disabled
+                          readOnly
+                          aria-label={`«${c.title}» گذرانده‌شده — تیک ثابت`}
+                          title="گذرانده‌شده — تیک ثابت و غیرقابل برداشتن"
+                          className="w-4 h-4 accent-emerald-600 cursor-not-allowed opacity-100"
+                        />
+                      ) : (
+                        <input
+                          type="checkbox"
+                          defaultChecked={false}
+                          aria-label={`تیک دستی «${c.title}» برای نسخهٔ چاپی`}
+                          title="این درس را گذرانده‌ام (فقط برای نسخهٔ چاپی)"
+                          className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                        />
+                      )}
                     </td>
                     <td className="p-2 font-mono text-slate-600" dir="ltr">{c.code}</td>
                     <td className="p-2 font-semibold text-slate-900">{c.title}</td>
@@ -468,6 +482,9 @@ export default async function StudentCurriculumChartPage() {
 
           <div className="rounded-xl bg-amber-50/80 p-3.5 text-xs text-amber-900 border border-amber-200">
             💡 <b>راهنمای سرفصل:</b> بر اساس چارت مصوب رشته، در صورت تمایل به اخذ دروس ترم‌های بالاتر، رعایت تمامی پیش‌نیاز‌ها و سقف واحد‌های ترم الزامی است.
+            <span className="block mt-1 text-2xs text-emerald-800">
+              🔒 تیک دروس <b>گذرانده‌شده</b> ثابت و غیرقابل برداشتن است؛ تیک دروس پاس‌نشده فقط برای نسخهٔ چاپی و یادآوری شماست.
+            </span>
           </div>
 
           {/* جمع‌بندی نوع درس + چک‌لیست پیشرفت دانشجو — فقط از دروسِ ترم‌بندی‌شدهٔ چارت */}
