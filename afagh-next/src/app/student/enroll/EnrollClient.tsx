@@ -78,6 +78,9 @@ export type HigherTermEligibility = {
   usedUnits: number;
   capUnits: number;
   remainingUnits: number;
+  /** 🎓 دانشجوی ترم آخر — معاف از شرایط معدل/ترم‌های قبل/اخذ کامل ترم جاری */
+  graduating: boolean;
+  remainingUnitsToGraduate: number;
   currentOrdinal: number | null;
   previousRemainingCount: number;
   ownTermMissingCount: number;
@@ -284,6 +287,8 @@ export default function EnrollClient(props: {
   const toast = useToast();
   const [msg, setMsg] = useState('');
   const [result, setResult] = useState<SubmitResult | null>(null);
+  /* پیشنهادِ چیدمان هوشمند: ثبت موقت در سبد؛ دانشجو با یک کلیک «تأیید ثبت نهایی همه» را می‌زند */
+  const [autoFillInfo, setAutoFillInfo] = useState<{ count: number; units: number } | null>(null);
   const [queuePos, setQueuePos] = useState<number | null>(null);
   const [processing, setProcessing] = useState(false);
   const [live, setLive] = useState<Live>({});
@@ -704,8 +709,11 @@ export default function EnrollClient(props: {
     const res = await autoFillCartFromChartAction();
     if (res.ok) {
       setMsg(`✅ ${res.message}`);
+      // چیدمان به‌صورت «ثبت موقت» در سبد قرار گرفت؛ تأیید نهایی با دکمهٔ ثبت کلی است
+      setAutoFillInfo(res.count > 0 ? { count: res.count, units: res.units } : null);
     } else {
       setMsg(`⛔ ${res.message || 'خطا در چیدمان دروس چارت.'}`);
+      setAutoFillInfo(null);
     }
     router.refresh();
     setBusy(false);
@@ -929,6 +937,35 @@ export default function EnrollClient(props: {
               <span>چیدمان خودکار دروس ترم (بدون تداخل)</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* ✅ پیشنهاد چیدمان هوشمند: ثبت موقت در سبد + تأیید ثبت کلی با یک دکمه */}
+      {windowOpen && autoFillInfo && cart.length > 0 && (
+        <div
+          role="status"
+          className="rounded-2xl bg-sky-50 border-2 border-sky-300 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"
+        >
+          <div className="text-sky-950">
+            <p className="font-extrabold text-sm flex items-center gap-1.5">
+              <span aria-hidden="true">🧩</span>
+              <span>
+                چیدمان پیشنهادی آماده است: {faNum(autoFillInfo.count)} درس ({faNum(autoFillInfo.units)} واحد) به‌صورت <b>ثبت موقت</b> در سبد شما قرار گرفته است.
+              </span>
+            </p>
+            <p className="text-2xs text-sky-800 mt-1">
+              فهرست سبد را بررسی کنید (گروه‌ها، تایم کلاس‌ها و امتحان‌ها). اگر موافق هستید، با یک کلیک همهٔ دروس را ثبت نهایی کنید؛ در صورت نیاز می‌توانید هر درس را حذف یا گروهش را تغییر دهید.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={busy || isBlockedCommission}
+            className="bg-sky-700 hover:bg-sky-800 text-white font-black text-xs px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 disabled:opacity-50 inline-flex items-center gap-1.5"
+          >
+            <span aria-hidden="true">✅</span>
+            <span>تأیید ثبت نهایی همهٔ دروس پیشنهادی</span>
+          </button>
         </div>
       )}
 
@@ -1675,6 +1712,11 @@ export default function EnrollClient(props: {
                 </p>
               </div>
             </div>
+            {props.higherTermEligibility.graduating && (
+              <p className="text-2xs font-bold bg-white/70 border border-emerald-300 rounded-lg px-2.5 py-1.5 inline-block">
+                🎓 دانشجوی ترم آخر هستید ({faNum(props.higherTermEligibility.remainingUnitsToGraduate)} واحد تا فراغت) — از شرایط «معدل»، «گذراندن کامل ترم‌های قبل» و «اخذ کامل ترم جاری» معافید؛ فقط پیش‌نیاز، تداخل کلاسی/امتحانی، ظرفیت و سقف واحد برای هر درس بررسی می‌شود.
+              </p>
+            )}
             {props.higherTermEligibility.reasons.length > 0 && (
               <ul className="list-disc list-inside space-y-1 text-2xs font-medium">
                 {props.higherTermEligibility.reasons.map((r, i) => (

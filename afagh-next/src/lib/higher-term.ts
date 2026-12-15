@@ -36,7 +36,7 @@ import {
 } from '@/db/schema';
 import { resolveStudentCurriculumScope, type StudentCurriculumScope } from '@/lib/enroll-curriculum-scope';
 import { buildPrereqContext, evaluateLogicTree, type PrereqContext } from '@/lib/enroll-engine';
-import { calculateOfficialGPA, evaluateStudentRegulationStatus } from '@/lib/regulations-engine';
+import { calculateOfficialGPA, evaluateStudentRegulationStatus, round2 } from '@/lib/regulations-engine';
 import { listTermsForUniversity, termOrdinalForEntry } from '@/lib/term-scope';
 import { offeringVisible } from '@/lib/offering-targeting';
 import { getNumber } from '@/lib/settings';
@@ -61,6 +61,10 @@ export type HigherTermState = {
   usedUnits: number;
   capUnits: number;
   remainingUnits: number;
+  /** 🎓 دانشجوی ترم آخر (باقیماندهٔ واحد ≤ سقف ترم فارغ‌التحصیلی آیین‌نامه، مثلاً ۲۴ واحد کارشناسی) —
+   *  از شرایط معدل/گذراندن ترم‌های قبل/اخذ کامل ترم جاری معاف است؛ قواعد پیش‌نیاز/تداخل/ظرفیت همچنان اعمال می‌شود. */
+  graduating: boolean;
+  remainingUnitsToGraduate: number;
   occupied: { offeringId: number; courseId: number; code: string; title: string }[];
   openRequestCourseIds: Set<number>;
   registeredCourseIds: Set<number>;
@@ -264,10 +268,16 @@ export async function loadHigherTermState(studentId: number, termId: number): Pr
   const usedUnits = registeredUnits + cartUnits + pendingUnits;
 
   let capUnits = 20;
+  let graduating = false;
+  let remainingUnitsToGraduate = 0;
   try {
     const reg = await evaluateStudentRegulationStatus(studentId, termId);
     const cap = Number(reg?.effectiveMaxUnits);
     if (Number.isFinite(cap) && cap > 0) capUnits = cap;
+    // 🎓 تعریف دانشجوی ترم آخر همان موتور آیین‌نامه است: باقیماندهٔ واحد تا فراغت
+    // کمتر یا مساوی سقفِ «ترم فارغ‌التحصیلی» آیین‌نامه (کارشناسی معمولاً ۲۴ واحد؛ تابستان ۸).
+    graduating = !!reg?.isGraduating;
+    remainingUnitsToGraduate = round2(Math.max(0, Number(reg?.totalRequiredUnits ?? 0) - Number(reg?.passedUnits ?? 0)));
   } catch {
     /* موتور آیین‌نامه در دسترس نبود → سقف پیش‌فرض */
   }
@@ -314,22 +324,29 @@ export async function loadHigherTermState(studentId: number, termId: number): Pr
   if (term && currentOrdinal == null) {
     reasons.push('شمارهٔ ترم تحصیلی شما قابل تعیین نیست.');
   }
-  if (previousRemaining.length > 0) {
-    const names = previousRemaining.slice(0, 4).map(c => `«${c.title}»`).join('، ');
-    reasons.push(
-      `هنوز ${previousRemaining.length} درس از ترم‌های قبل را نگذرانده‌اید (${names}${previousRemaining.length > 4 ? ' و …' : ''})؛ ابتدا باید دروس ترم‌های قبل را بگذرانید.`,
-    );
-  }
-  if (gpa == null) {
-    reasons.push(`معدل کل شما هنوز محاسبه نشده است؛ حداقل معدل لازم برای این درخواست ${minGpa} است.`);
-  } else if (gpa < minGpa) {
-    reasons.push(`معدل کل شما (${gpa}) کمتر از حداقل معدل لازم (${minGpa}) برای اخذ درس از ترم بالاتر است.`);
-  }
-  if (ownTermMissing.length > 0) {
-    const names = ownTermMissing.slice(0, 4).map(c => `«${c.title}»`).join('، ');
-    reasons.push(
-      `هنوز همهٔ دروس ترم جاری خود را اخذ نکرده‌اید: ${ownTermMissing.length} درس (${names}${ownTermMissing.length > 4 ? ' و …' : ''}) در سبد یا ثبت‌نام شما نیست.`,
-    );
+  // 🎓 استثنای دانشجوی ترم آخر: شرایط معدل، گذراندن کامل ترم‌های قبل و اخذ کامل
+  // ترم جاری برای دانشجوی ترم آخر اعمال نمی‌شود؛ فقط قواعد همان درس
+  // (پیش‌نیاز، تداخل کلاسی/امتحانی، ظرفیت و سقف واحد) بررسی می‌شود.
+  if (graduating) {
+    // بدون شرط اضافه — شرایط کلی برای ترم آخر معاف است
+  } else {
+    if (previousRemaining.length > 0) {
+      const names = previousRemaining.slice(0, 4).map(c => `«${c.title}»`).join('، ');
+      reasons.push(
+        `هنوز ${previousRemaining.length} درس از ترم‌های قبل را نگذرانده‌اید (${names}${previousRemaining.length > 4 ? ' و …' : ''})؛ ابتدا باید دروس ترم‌های قبل را بگذرانید.`,
+      );
+    }
+    if (gpa == null) {
+      reasons.push(`معدل کل شما هنوز محاسبه نشده است؛ حداقل معدل لازم برای این درخواست ${minGpa} است.`);
+    } else if (gpa < minGpa) {
+      reasons.push(`معدل کل شما (${gpa}) کمتر از حداقل معدل لازم (${minGpa}) برای اخذ درس از ترم بالاتر است.`);
+    }
+    if (ownTermMissing.length > 0) {
+      const names = ownTermMissing.slice(0, 4).map(c => `«${c.title}»`).join('، ');
+      reasons.push(
+        `هنوز همهٔ دروس ترم جاری خود را اخذ نکرده‌اید: ${ownTermMissing.length} درس (${names}${ownTermMissing.length > 4 ? ' و …' : ''}) در سبد یا ثبت‌نام شما نیست.`,
+      );
+    }
   }
 
   return {
@@ -348,6 +365,8 @@ export async function loadHigherTermState(studentId: number, termId: number): Pr
     usedUnits,
     capUnits,
     remainingUnits,
+    graduating,
+    remainingUnitsToGraduate,
     occupied,
     openRequestCourseIds,
     registeredCourseIds,

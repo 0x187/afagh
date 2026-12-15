@@ -427,6 +427,8 @@ export default async function EnrollPage() {
         usedUnits: state.usedUnits,
         capUnits: state.capUnits,
         remainingUnits: state.remainingUnits,
+        graduating: state.graduating,
+        remainingUnitsToGraduate: state.remainingUnitsToGraduate,
         currentOrdinal: state.currentOrdinal,
         previousRemainingCount: state.previousRemaining.length,
         ownTermMissingCount: state.ownTermMissing.length,
