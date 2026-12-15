@@ -176,21 +176,27 @@ function hasCycle(nodes: Set<string>, edges: { prereq: string; dependent: string
 export function validateCurriculumCore(input: CurriculumCheckInput): CheckResult[] {
   const results: CheckResult[] = [];
 
+  // «دروس چارت»: در حالت TERM_MAPPED فقط دروسِ ترم‌بندی‌شده شمرده می‌شوند؛ دروس «بدون ترم»
+  // هنوز وارد چارت نشده‌اند و نباید پوشش واحد/سهم نقش‌ها را باد کنند (COURSE_LIST: همهٔ دروس).
+  const chartCourses = input.planningMode === 'COURSE_LIST'
+    ? input.courses
+    : input.courses.filter((c) => c.recommendedSemester != null);
+
   // ── ۱) پوشش واحد الزامی: نسخه باید دست‌کم به‌اندازهٔ کل واحد لازم، درس
   // ارائه دهد (الزامی + مخزن اختیاری)، و دست‌کم یک درس الزامی داشته باشد.
   // (مقایسهٔ قبلی فقط دروس اصلی/تخصصی را می‌شمرد و برای برنامه‌های دارای
   // دروس پایه/عمومی/اختیاری همیشه خطای کاذب می‌داد.)
-  const requiredSum = input.courses
+  const requiredSum = chartCourses
     .filter((c) => c.isRequired === 1)
     .reduce((s, c) => s + c.units, 0);
-  const offeredSum = input.courses.reduce((s, c) => s + c.units, 0);
+  const offeredSum = chartCourses.reduce((s, c) => s + c.units, 0);
   if (requiredSum === 0 || offeredSum < input.totalRequiredUnits) {
     results.push(err(
       'UNITS_COVER_MIN',
       requiredSum === 0
         ? `هیچ درس الزامی‌ای در نسخه تعریف نشده است (کل واحد‌های لازم برنامه: ${input.totalRequiredUnits}).`
         : `مجموع واحد‌های ارائه‌شده در نسخه (${offeredSum}) از کل واحد‌های لازم برنامه (${input.totalRequiredUnits}) کمتر است.`,
-      input.courses.filter((c) => c.isRequired === 1).map((c) => c.code)
+      chartCourses.filter((c) => c.isRequired === 1).map((c) => c.code)
     ));
   }
 
@@ -333,7 +339,7 @@ export function validateCurriculumCore(input: CurriculumCheckInput): CheckResult
   }
 
   // ── ۶) پوشش فارغ‌التحصیلی: حداقل یک درس الزامیِ فارغ‌التحصیلی علامت‌خورده ──
-  const gradRequired = input.courses.filter((c) => c.isGraduationRequired === 1);
+  const gradRequired = chartCourses.filter((c) => c.isGraduationRequired === 1);
   if (gradRequired.length === 0) {
     results.push(err(
       'GRADUATION_COVERAGE',
@@ -369,7 +375,7 @@ export function validateCurriculumCore(input: CurriculumCheckInput): CheckResult
   // دست‌کم یک درس در چارت داشته باشد؛ هیچ حداقلِ ثابتی تحمیل نمی‌شود.
   {
     const countByRole = new Map<string, number>();
-    for (const c of input.courses) {
+    for (const c of chartCourses) {
       countByRole.set(c.roleType, (countByRole.get(c.roleType) ?? 0) + 1);
     }
     const roleFa: Record<string, string> = {
@@ -404,7 +410,7 @@ export function validateCurriculumCore(input: CurriculumCheckInput): CheckResult
   // ── ۸ب) سهم واحد نقش‌ها: هر سهم مقرر نسخه باید با واحد تأمین‌شده پوشش داده شود ──
   if (input.minRoleUnits && Object.keys(input.minRoleUnits).length > 0) {
     const unitsByRole = new Map<string, number>();
-    for (const c of input.courses) {
+    for (const c of chartCourses) {
       unitsByRole.set(c.roleType, (unitsByRole.get(c.roleType) ?? 0) + (Number(c.units) || 0));
     }
     const roleFa: Record<string, string> = {

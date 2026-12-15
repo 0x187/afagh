@@ -141,6 +141,8 @@ export default function SemestersTab() {
  const unassignedShown = refine(unassignedCourses);
  /** واحد دروس بدون ترم — از مجموع واحدهای چارت بیرون است و جداگانه اطلاع داده می‌شود */
  const unassignedUnits = useMemo(() => semesterUnitTotal(unassignedCourses), [unassignedCourses]);
+ /** حالت COURSE_LIST عمداً بدون ترم‌بندی است؛ هشدار «بدون ترم» برایش معنا ندارد */
+ const isCourseList = ((detail?.version as { planningMode?: string } | undefined)?.planningMode === 'COURSE_LIST');
 
  if (!selectedVersion) return null;
 
@@ -177,7 +179,7 @@ export default function SemestersTab() {
  <div className="text-2xs bg-indigo-50 border border-indigo-100 rounded-xl px-3 py-2 font-black text-indigo-900">
  مجموع واحد‌های چارت: {faNum(totalPlannedUnits)} از {faNum(detail.version.totalRequiredUnits)} واحد الزامی
  {detail.version.maxUnitsPerTerm != null ? ` · سقف هر ترم: ${faNum(detail.version.maxUnitsPerTerm)} واحد` : ''}
- {unassignedUnits > 0 && (
+ {!isCourseList && unassignedUnits > 0 && (
  <span className="block mt-0.5 text-rose-700 font-bold">
  ⚠️ {faNum(unassignedCourses.length)} درس بدون ترم ({faNum(unassignedUnits)} واحد) — در مجموع واحدهای چارت حساب نمی‌شود.
  </span>

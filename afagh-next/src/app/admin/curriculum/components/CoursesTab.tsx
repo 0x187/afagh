@@ -80,6 +80,8 @@ export default function CoursesTab() {
  () => (unassignedCourses ?? []).reduce((s, c) => s + Number(c.units || 0), 0),
  [unassignedCourses],
  );
+ /** حالت COURSE_LIST عمداً بدون ترم‌بندی است؛ یادداشت «بدون ترم» برایش معنا ندارد */
+ const isCourseList = ((detail?.version as { planningMode?: string } | undefined)?.planningMode === 'COURSE_LIST');
 
  const visibleCourses = useMemo(() => {
  const courses = detail?.courses ?? [];
@@ -466,10 +468,15 @@ export default function CoursesTab() {
  })}
  <tr className="text-center bg-indigo-50 font-black">
  <td className="p-2 border border-indigo-200">جمع کل</td>
- <td className="p-2 border border-indigo-200">{faNum(detail.courses.length)} درس</td>
+ <td className="p-2 border border-indigo-200">
+ {faNum(isCourseList ? detail.courses.length : detail.courses.length - (unassignedCourses?.length ?? 0))} درس
+ {!isCourseList && (unassignedCourses?.length ?? 0) > 0 && (
+ <span className="block text-3xs text-slate-500 font-bold">({faNum(unassignedCourses.length)} درس بدون ترم جدا)</span>
+ )}
+ </td>
  <td className="p-2 border border-indigo-200">
  {faNum(totalPlannedUnits)} از {faNum(detail.version.totalRequiredUnits)} واحد الزامی
- {noSemUnits > 0 && (
+ {!isCourseList && noSemUnits > 0 && (
  <span className="block text-3xs text-rose-700 font-bold">
  ({faNum(noSemUnits)} واحد بدون ترم جدا است و در مجموع چارت نمی‌آید)
  </span>

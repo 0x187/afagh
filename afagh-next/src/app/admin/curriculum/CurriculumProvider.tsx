@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CurriculumCtx } from './curriculum-context';
-import { allBankSelected, buildRuleTree, nonCourseConditionsOf, plannedChartUnits, semesterUnitTotal, dependencyWarningsMap, departmentNames, facultyNames, filterBankCourses, filterMajorsByTree, groupBySemester, isOverflowSemester, leafCourseCodesOf, resolveTab, termGrid, typeSummaryRows, unitsByRoleMap, countsByRoleMap, validateMinGrade, visibleBank, overflowSemesters } from './curriculum-core';
+import { allBankSelected, buildRuleTree, nonCourseConditionsOf, semesterUnitTotal, dependencyWarningsMap, departmentNames, facultyNames, filterBankCourses, filterMajorsByTree, groupBySemester, isOverflowSemester, leafCourseCodesOf, resolveTab, termGrid, typeSummaryRows, unitsByRoleMap, countsByRoleMap, validateMinGrade, visibleBank, overflowSemesters } from './curriculum-core';
 import type { BankCourse, CourseRow, CurriculumTab, CurriculumWorkspace, MajorItem, VersionDetail, VersionRow } from './types';
 import { getCurriculumOverviewAction, getCurriculumVersionDetailAction, listCourseBankAction, listDepartmentsAction } from './actions/read';
 import { createCurriculumRevisionAction, createCurriculumVersionAction, updateCurriculumMetaAction } from './actions/versions';
@@ -829,8 +829,16 @@ function useCurriculumWorkspace(
  const courseCodeOf = new Map((detail?.courses ?? []).map(c => [c.courseId, c.code]));
  const isDraft = (detail?.version.status ?? selectedVersion?.status) === 'DRAFT';
  const { bySemester: semesterCourses, unassigned: unassignedCourses } = useMemo(() => groupBySemester(detail?.courses), [detail?.courses]);
+ // «دروس چارت»: در حالت TERM_MAPPED فقط دروسِ ترم‌بندی‌شده (recommendedSemester != null)؛
+ // در حالت COURSE_LIST (برنامهٔ بدون ترم‌بندی) همهٔ دروس. مجموع واحد چارت، جمع‌بندی نوع درس
+ // و سهم واحد/تعداد هر نقش همه از همین فهرست خوانده می‌شوند تا دروس «بدون ترم» اعداد را باد نکنند.
+ const isCourseList = ((detail?.version as { planningMode?: string } | undefined)?.planningMode === 'COURSE_LIST');
+ const chartCourses = useMemo(
+ () => (detail?.courses ?? []).filter(c => isCourseList || c.recommendedSemester != null),
+ [detail?.courses, isCourseList]
+ );
  // مجموع واحد چارت فقط از دروسِ ترم‌بندی‌شده خوانده می‌شود؛ دروس «بدون ترم» در چارت نمی‌آیند
- const totalPlannedUnits = plannedChartUnits(detail?.courses);
+ const totalPlannedUnits = semesterUnitTotal(chartCourses);
  // هشدار پوشش/ترتیب پیش‌نیاز و هم‌نیاز (نمایش هنگام چیدمان)
  const depWarnings = useMemo(() => dependencyWarningsMap(detail?.courses, detail?.rules), [detail?.courses, detail?.rules]);
 
@@ -871,14 +879,15 @@ function useCurriculumWorkspace(
  };
 
  // ── جمع‌بندی نوع درس نسخه (معادل «نمایش اطلاعات نوع درس» مدل قدیم: جمع ۲) ──
- const typeSummary = useMemo(() => typeSummaryRows(detail?.courses), [detail?.courses]);
+ // فقط دروسِ چارت (ترم‌بندی‌شده) — همان قاعدهٔ «مجموع واحدهای چارت»
+ const typeSummary = useMemo(() => typeSummaryRows(chartCourses), [chartCourses]);
  // ── سهم واحد مقرر هر نقش (ستون minRoleUnits نسخه) + واحد موجود هر نقش ──
  const roleTargets = useMemo(
  () => parseRoleUnitTargets((detail?.version as { minRoleUnits?: unknown } | undefined)?.minRoleUnits),
  [detail?.version]
  );
- const unitsByRole = useMemo(() => unitsByRoleMap(detail?.courses), [detail?.courses]);
- const countsByRole = useMemo(() => countsByRoleMap(detail?.courses), [detail?.courses]);
+ const unitsByRole = useMemo(() => unitsByRoleMap(chartCourses), [chartCourses]);
+ const countsByRole = useMemo(() => countsByRoleMap(chartCourses), [chartCourses]);
  const roleTargetsKey = `${detail?.version.id ?? 0}:${JSON.stringify(roleTargets)}`;
 
  const handleSaveRoleTargets = async (targets: Record<string, number>) => {

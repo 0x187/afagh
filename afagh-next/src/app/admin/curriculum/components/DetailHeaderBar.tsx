@@ -12,9 +12,12 @@ export default function DetailHeaderBar() {
  handleCreateRevision,
  selectedVersion,
  totalPlannedUnits,
+ unassignedCourses,
  } = useCurriculum();
 
  if (!selectedVersion) return null;
+ const isCourseList = ((detail?.version as { planningMode?: string } | undefined)?.planningMode === 'COURSE_LIST');
+ const chartCount = detail ? (isCourseList ? detail.courses.length : detail.courses.length - (unassignedCourses?.length ?? 0)) : 0;
 
  return (
  <>
@@ -30,7 +33,8 @@ export default function DetailHeaderBar() {
  <p className="text-2xs text-indigo-200 mt-1 font-bold">
  کد {selectedVersion.versionCode} · ورودی {faNum(selectedVersion.entryYearFrom)}
  {' '}· واحد الزامی {faNum(selectedVersion.totalRequiredUnits)}
- {detail ? ` · ${faNum(detail.courses.length)} درس · مجموع ${faNum(totalPlannedUnits)} واحد` : ''}
+ {detail ? ` · ${faNum(chartCount)} درسِ چارت · مجموع ${faNum(totalPlannedUnits)} واحد` : ''}
+ {detail && !isCourseList && (unassignedCourses?.length ?? 0) > 0 ? ` · ${faNum(unassignedCourses.length)} درس بدون ترم` : ''}
  {detail?.version.maxUnitsPerTerm != null ? ` · سقف ترم ${faNum(detail.version.maxUnitsPerTerm)} واحد` : ''}
  </p>
  </div>
