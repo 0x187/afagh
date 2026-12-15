@@ -571,7 +571,7 @@ export default async function TranscriptView({
             </div>
             
             {/* ترم‌های این سال */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
               {yearGroup.terms.map((termItem, idx) => {
                 let termUnits = 0;
                 let termPassed = 0;
@@ -637,16 +637,27 @@ export default async function TranscriptView({
                     </div>
 
                     {/* جدول دروس */}
+                  {/* جدولِ هر نیمسال باید بدون اسکرول افقی در کارت جا شود تا ستون «نمره» و
+                      «نتیجه» همیشه دیده شوند؛ به‌جای min-width ثابت، عرض ستون‌ها ثابت و
+                      ستون «نام درس» کشسان است و عنوان در صورت نیاز می‌شکند. */}
                   <div className="overflow-x-auto">
-                  <table className="w-full min-w-[680px] text-right text-2xs border-collapse rt">
+                  <table className="tr-term-table w-full table-fixed text-right text-2xs border-collapse rt">
+                    <colgroup>
+                      <col className="w-6" />
+                      <col className="w-[54px]" />
+                      <col />
+                      <col className="w-8" />
+                      <col className="w-11" />
+                      <col className="w-14" />
+                    </colgroup>
                     <thead>
                       <tr className="bg-slate-100 border-b border-slate-700 font-bold text-slate-800">
-                        <th scope="col" className="p-1 border-l border-slate-300 text-center w-6">ردیف</th>
-                        <th scope="col" className="p-1 border-l border-slate-300 text-center w-16">کد درس</th>
+                        <th scope="col" className="p-1 border-l border-slate-300 text-center">ردیف</th>
+                        <th scope="col" className="p-1 border-l border-slate-300 text-center">کد درس</th>
                         <th scope="col" className="p-1 border-l border-slate-300">نام درس</th>
-                        <th scope="col" className="p-1 border-l border-slate-300 text-center w-12">واحد</th>
-                        <th scope="col" className="p-1 border-l border-slate-300 text-center w-14">نمره</th>
-                        <th scope="col" className="p-1 text-center w-24">نتیجه / وضعیت</th>
+                        <th scope="col" className="p-1 border-l border-slate-300 text-center">واحد</th>
+                        <th scope="col" className="p-1 border-l border-slate-300 text-center">نمره</th>
+                        <th scope="col" className="p-1 text-center leading-tight">نتیجه / وضعیت</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -676,8 +687,8 @@ export default async function TranscriptView({
                         return (
                           <tr key={row.id} className="border-b border-slate-200 hover:bg-slate-50">
                             <td className="p-1 border-l border-slate-200 text-center text-slate-600">{rIdx + 1}</td>
-                            <td className="p-1 border-l border-slate-200 text-center font-mono text-3xs" dir="ltr">{row.code}</td>
-                            <td className="p-1 border-l border-slate-200 font-semibold text-slate-900">
+                            <td className="p-1 border-l border-slate-200 text-center font-mono text-3xs break-all leading-tight" dir="ltr">{row.code}</td>
+                            <td className="p-1 border-l border-slate-200 font-semibold text-slate-900 break-words leading-snug">
                               {row.title}
                             </td>
                             <td className="p-1 border-l border-slate-200 text-center font-bold font-mono">{totalU}</td>

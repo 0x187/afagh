@@ -232,11 +232,18 @@ export default async function StudentCurriculumChartPage() {
   }
 
   const isCourseListMode = String((versionFull as any)?.planningMode || 'TERM_MAPPED') === 'COURSE_LIST';
-  // در حالت ترم‌بندی‌شده فقط دروسِ دارای ترمِ چارت مبنای نمایش و جمع‌بندی است؛
-  // دروس «بدون ترم» فقط وقتی می‌آیند که دانشجو هیچ چارتِ ترم‌بندی‌شده‌ای ندارد.
+  // در حالت ترم‌بندی‌شده، «واحدهای مورد نیاز» و جمع‌بندی فقط از دروسِ دارای ترم
+  // محاسبه می‌شود. دروس «بدون ترم» حذف نمی‌شوند: در انتهای صفحه (بعد از آخرین
+  // ترم و پس از جمع‌بندی) به‌عنوان بخش جداگانه نمایش داده می‌شوند تا دانشجو
+  // متوجه شود مثلاً درسی را با کد/هم‌ارز دیگری گذرانده است. فقط اگر دانشجو هیچ
+  // درسِ ترم‌بندی‌شده‌ای نداشته باشد، همان دروس بدون ترم جای چارت می‌نشیند.
   const mappedRows = chartRows.filter(r => r.recommendedSemester != null);
-  const effectiveRows = isCourseListMode ? chartRows : mappedRows.length > 0 ? mappedRows : chartRows;
+  const unassignedRows = isCourseListMode ? [] : chartRows.filter(r => r.recommendedSemester == null);
+  const hasMapped = mappedRows.length > 0;
+  const effectiveRows = isCourseListMode ? chartRows : hasMapped ? mappedRows : chartRows;
   const effectivePassedCount = effectiveRows.filter(r => passedCourseIds.has(r.courseId)).length;
+  const unassignedUnits = unassignedRows.reduce((s, c) => s + Number(c.chartUnits ?? c.units ?? 0), 0);
+  const showUnassignedAtBottom = !isCourseListMode && hasMapped && unassignedRows.length > 0;
   const semesterGroups = new Map<number, typeof chartRows>();
   const groupLabels = new Map<number, string>();
   let chartUnitsTotal = 0;
@@ -284,6 +291,119 @@ export default async function StudentCurriculumChartPage() {
     }
     roleSummary.set(r.roleType, e);
   }
+
+  const renderCourseGroup = (semKey: number, rows: typeof chartRows, opts?: { unassigned?: boolean }) => {
+    const semUnits = rows.reduce((sum, c) => sum + Number(c.chartUnits ?? c.units ?? 0), 0);
+    const isCurrentSemester = !opts?.unassigned && currentSemesters.has(semKey);
+    const isHighlighted = !opts?.unassigned && highlightSemesters.has(semKey);
+    const title = isCourseListMode
+      ? (groupLabels.get(semKey) ?? `گروه ${semKey}`)
+      : opts?.unassigned
+        ? 'دروس بدون ترم پیشنهادی (خارج از چارت ترم‌بندی‌شده)'
+        : semKey === 0
+          ? 'دروس بدون ترم پیشنهادی'
+          : semesterTitle[semKey] ?? `ترم ${semKey}`;
+
+    return (
+      <div
+        key={opts?.unassigned ? 'unassigned-bottom' : `afagh-term-sem-${semKey}`}
+        id={opts?.unassigned ? 'afagh-term-unassigned' : `afagh-term-sem-${semKey}`}
+        className={`card !p-4 shadow-sm space-y-3 scroll-mt-24 ${
+          opts?.unassigned
+            ? 'bg-slate-50/60 border border-dashed border-slate-300'
+            : `bg-white ${isHighlighted ? 'border-2 border-emerald-500 ring-2 ring-emerald-200' : 'border border-slate-200'}`
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+          <div className="flex items-center gap-2">
+            <span className={`font-extrabold text-sm ${opts?.unassigned ? 'text-slate-600' : 'text-slate-800'}`}>{title}</span>
+            <span className="text-2xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-mono">
+              {semUnits} واحد
+            </span>
+            {isHighlighted && (
+              <span className="text-3xs bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded">
+                نیمسال انتخابی: {filteredTerm?.title}
+              </span>
+            )}
+          </div>
+          {isCurrentSemester && (
+            <Link prefetch={false}
+              href="/student/enroll"
+              className="text-2xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition-colors print:hidden"
+            >
+              ⚡ انتخاب هوشمند این ترم
+            </Link>
+          )}
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-right text-xs rt">
+            <thead>
+              <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <th scope="col" className="p-2 text-center w-8" title="تیک زدن دستی برای نسخهٔ چاپی">✓</th>
+                <th scope="col" className="p-2">کد درس</th>
+                <th scope="col" className="p-2">عنوان درس</th>
+                <th scope="col" className="p-2 text-center">واحد</th>
+                <th scope="col" className="p-2">نوع</th>
+                <th scope="col" className="p-2">پیش‌نیاز‌ها</th>
+                <th scope="col" className="p-2 text-left">وضعیت شما</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(c => {
+                const isPassed = passedCourseIds.has(c.courseId);
+                const isInProgress = !isPassed && currentTermCourseIds.has(c.courseId);
+                const isPastSemester =
+                  !opts?.unassigned && currentSemesterNo != null && semKey > 0 && semKey < currentSemesterNo;
+
+                return (
+                  <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
+                    {/* تیک دستی: در نسخهٔ چاپی دانشجو هر درسِ گذرانده را تیک می‌زند */}
+                    <td className="p-2 text-center">
+                      <input
+                        type="checkbox"
+                        defaultChecked={isPassed}
+                        title="این درس را گذرانده‌ام"
+                        className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                      />
+                    </td>
+                    <td className="p-2 font-mono text-slate-600" dir="ltr">{c.code}</td>
+                    <td className="p-2 font-semibold text-slate-900">{c.title}</td>
+                    <td className="p-2 text-center font-mono font-bold">{Number(c.chartUnits ?? c.units ?? 0)}</td>
+                    <td className="p-2 text-slate-600">{roleFa[c.roleType] || c.roleType}</td>
+                    <td className="p-2 text-slate-500">{(prereqMap.get(c.courseId) ?? []).join('، ') || '—'}</td>
+                    <td className="p-2 text-left">
+                      {isPassed ? (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-3xs">
+                          ✅ گذرانده‌شده
+                        </span>
+                      ) : isInProgress ? (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-3xs">
+                          ⏳ در حال گذران (ترم جاری)
+                        </span>
+                      ) : opts?.unassigned ? (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium text-3xs">
+                          📎 خارج از چارت
+                        </span>
+                      ) : isPastSemester ? (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-3xs">
+                          ✗ اخذ‌نشده (ترم گذشته)
+                        </span>
+                      ) : (
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium text-3xs">
+                          🔒 ترم‌های بعد
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="student-chart-print space-y-4">
@@ -343,120 +463,14 @@ export default async function StudentCurriculumChartPage() {
             </p>
           )}
           <div className="space-y-4">
-            {semesterKeys.map((semKey) => {
-              const sem = semesterGroups.get(semKey)!;
-              const semUnits = sem.reduce((sum, c) => sum + Number(c.chartUnits ?? c.units ?? 0), 0);
-              const isCurrentSemester = currentSemesters.has(semKey);
-              const isHighlighted = highlightSemesters.has(semKey);
-              const title = isCourseListMode
-                ? (groupLabels.get(semKey) ?? `گروه ${semKey}`)
-                : semKey === 0
-                  ? 'دروس بدون ترم پیشنهادی'
-                  : semesterTitle[semKey] ?? `ترم ${semKey}`;
-
-              return (
-                <div
-                  key={semKey}
-                  id={`afagh-term-sem-${semKey}`}
-                  className={`card !p-4 bg-white shadow-sm space-y-3 scroll-mt-24 ${
-                    isHighlighted
-                      ? 'border-2 border-emerald-500 ring-2 ring-emerald-200'
-                      : 'border border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-slate-800 text-sm">{title}</span>
-                      <span className="text-2xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-mono">
-                        {semUnits} واحد
-                      </span>
-                      {isHighlighted && (
-                        <span className="text-3xs bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded">
-                          نیمسال انتخابی: {filteredTerm?.title}
-                        </span>
-                      )}
-                    </div>
-                    {isCurrentSemester && (
-                      <Link prefetch={false}
-                        href="/student/enroll"
-                        className="text-2xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition-colors print:hidden"
-                      >
-                        ⚡ انتخاب هوشمند این ترم
-                      </Link>
-                    )}
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-right text-xs rt">
-                      <thead>
-                        <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
-                          <th scope="col" className="p-2 text-center w-8" title="تیک زدن دستی برای نسخهٔ چاپی">✓</th>
-                          <th scope="col" className="p-2">کد درس</th>
-                          <th scope="col" className="p-2">عنوان درس</th>
-                          <th scope="col" className="p-2 text-center">واحد</th>
-                          <th scope="col" className="p-2">نوع</th>
-                          <th scope="col" className="p-2">پیش‌نیاز‌ها</th>
-                          <th scope="col" className="p-2 text-left">وضعیت شما</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sem.map(c => {
-                          const isPassed = passedCourseIds.has(c.courseId);
-                          const isInProgress = !isPassed && currentTermCourseIds.has(c.courseId);
-                          const isPastSemester =
-                            currentSemesterNo != null && semKey > 0 && semKey < currentSemesterNo;
-
-                          return (
-                            <tr key={c.id} className="border-b border-slate-100 hover:bg-slate-50">
-                              {/* تیک دستی: در نسخهٔ چاپی دانشجو هر درسِ گذرانده را تیک می‌زند */}
-                              <td className="p-2 text-center">
-                                <input
-                                  type="checkbox"
-                                  defaultChecked={isPassed}
-                                  title="این درس را گذرانده‌ام"
-                                  className="w-4 h-4 accent-emerald-600 cursor-pointer"
-                                />
-                              </td>
-                              <td className="p-2 font-mono text-slate-600" dir="ltr">{c.code}</td>
-                              <td className="p-2 font-semibold text-slate-900">{c.title}</td>
-                              <td className="p-2 text-center font-mono font-bold">{Number(c.chartUnits ?? c.units ?? 0)}</td>
-                              <td className="p-2 text-slate-600">{roleFa[c.roleType] || c.roleType}</td>
-                              <td className="p-2 text-slate-500">{(prereqMap.get(c.courseId) ?? []).join('، ') || '—'}</td>
-                              <td className="p-2 text-left">
-                                {isPassed ? (
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-3xs">
-                                    ✅ گذرانده‌شده
-                                  </span>
-                                ) : isInProgress ? (
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-3xs">
-                                    ⏳ در حال گذران (ترم جاری)
-                                  </span>
-                                ) : isPastSemester ? (
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-3xs">
-                                    ✗ اخذ‌نشده (ترم گذشته)
-                                  </span>
-                                ) : (
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium text-3xs">
-                                    🔒 ترم‌های بعد
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              );
-            })}
+            {semesterKeys.map((semKey) => renderCourseGroup(semKey, semesterGroups.get(semKey)!))}
           </div>
 
           <div className="rounded-xl bg-amber-50/80 p-3.5 text-xs text-amber-900 border border-amber-200">
             💡 <b>راهنمای سرفصل:</b> بر اساس چارت مصوب رشته، در صورت تمایل به اخذ دروس ترم‌های بالاتر، رعایت تمامی پیش‌نیاز‌ها و سقف واحد‌های ترم الزامی است.
           </div>
 
-          {/* جمع‌بندی نوع درس + چک‌لیست پیشرفت دانشجو */}
+          {/* جمع‌بندی نوع درس + چک‌لیست پیشرفت دانشجو — فقط از دروسِ ترم‌بندی‌شدهٔ چارت */}
           {effectiveRows.length > 0 && (
             <div className="card !p-4 bg-white shadow-sm space-y-3">
               <h4 className="font-extrabold text-slate-900 text-sm">📋 جمع‌بندی نوع درس و پیشرفت شما</h4>
@@ -507,6 +521,18 @@ export default async function StudentCurriculumChartPage() {
               </table>
               </div>
               <p className="text-3xs text-slate-400 font-bold">خانهٔ تیک‌دار = همهٔ دروس آن نوع گذرانده شده‌اند؛ خالی = هنوز مانده.</p>
+            </div>
+          )}
+
+          {/* دروس بدون ترم — در انتهای صفحه، خارج از محاسبهٔ واحدهای مورد نیاز */}
+          {showUnassignedAtBottom && (
+            <div className="space-y-2 pt-1">
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-3.5 py-2.5 text-2xs leading-5 text-slate-600">
+                <b className="text-slate-800">📎 دروس بدون ترم ({faNum(unassignedRows.length)} درس، {faNum(unassignedUnits)} واحد)</b> —
+                این دروس در چارت ترم‌بندی‌شده جایگاه مشخصی ندارند و در «واحدهای مورد نیاز» و جمع‌بندی بالا حساب نمی‌شوند؛ فقط برای اطلاع شما اینجا در انتهای صفحه آمده‌اند.
+                اگر یکی از آن‌ها را با کد یا درسِ هم‌ارز دیگری گذرانده‌اید، در ستون «وضعیت شما» به‌صورت «گذرانده‌شده» مشخص می‌شود.
+              </div>
+              {renderCourseGroup(0, unassignedRows, { unassigned: true })}
             </div>
           )}
         </>
