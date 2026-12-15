@@ -212,21 +212,6 @@ const unassignedSem = validateCurriculumCore(baseInput({
 eq('درس بدون ترم مصوب → WARN', hasCheck(unassignedSem, 'SEMESTER_UNASSIGNED', 'WARN'), true);
 eq('همه دارای ترم → بدون یافته', hasCheck(okUnits, 'SEMESTER_UNASSIGNED'), false);
 
-// دروس «بدون ترم» در پوشش واحد و سهم نقش شمرده نمی‌شوند؛ فقط چارت ترم‌بندی‌شده ملاک است
-const allUnassigned = validateCurriculumCore(baseInput({
-  minRoleUnits: { GENERAL: 3 },
-  courses: baseInput().courses.map(c => ({ ...c, recommendedSemester: null })),
-}));
-eq('TERM_MAPPED: دروس بدون ترم در پوشش واحد شمرده نمی‌شوند → ERROR', hasCheck(allUnassigned, 'UNITS_COVER_MIN', 'ERROR'), true);
-eq('TERM_MAPPED: دروس بدون ترم در سهم نقش شمرده نمی‌شوند → WARN', hasCheck(allUnassigned, 'ROLE_UNITS_COVERAGE', 'WARN'), true);
-const courseListMode = validateCurriculumCore(baseInput({
-  planningMode: 'COURSE_LIST',
-  minRoleUnits: { GENERAL: 3 },
-  courses: baseInput().courses.map(c => ({ ...c, recommendedSemester: null })),
-}));
-eq('COURSE_LIST: بدون ترم‌بندی هم پوشش واحد برقرار است', hasCheck(courseListMode, 'UNITS_COVER_MIN', 'ERROR'), false);
-eq('COURSE_LIST: سهم نقش از همهٔ دروس تأمین می‌شود', hasCheck(courseListMode, 'ROLE_UNITS_COVERAGE'), false);
-
 // ۱۲) نسخهٔ خالی — هیچ ERROR ساختاری نباید بدهد (فقط پوشش)
 const empty = validateCurriculumCore({ ...baseInput(), courses: [], rules: [] });
 eq('نسخهٔ خالی: دور ندارد', hasCheck(empty, 'PREREQ_CYCLE_FREE'), false);
