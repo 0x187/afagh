@@ -94,29 +94,48 @@ export async function activeReviewWindowGrant(studentId: number): Promise<{ vali
   return g ?? null;
 }
 
-/** شمارهٔ ترمِ نیم‌سال‌محور — همان قرارداد `termOrdinalForEntry` سیستم (هر نیمسال = ۱ گام) */
-function semOfCode(code: number): number {
-  return Math.floor(code / 10) * 2 + (code % 10);
+/**
+ * ترم‌های «واقعی» دانشگاه — فقط کدهایی که رقم آخرشان نیمسال واقعی است
+ * (۱ = پاییز، ۲ = بهار، ۳ = تابستان). کدهای مهاجرت‌شدهٔ سما با رقم‌های
+ * ۰/۴/۵/۶ ترم واقعی نیستند و در تعیین «ترم جاری/قبلی» نمی‌آیند.
+ */
+function isRealSemesterCode(termCode: string | null | undefined): boolean {
+  const last = termCodeNumber(termCode).toString();
+  return ['1', '2', '3'].includes(last.slice(-1)) && Number.isFinite(termCodeNumber(termCode));
 }
 
-function containsToday(startDate: Date | string | null, endDate: Date | string | null): boolean {
+type TermLite = { id: number; termCode: string; isCurrent: number | null; startDate: Date | string | null; endDate: Date | string | null };
+
+function endsDesc(a: TermLite, b: TermLite): number {
+  const ea = a.endDate ? new Date(a.endDate).getTime() : Number.NEGATIVE_INFINITY;
+  const eb = b.endDate ? new Date(b.endDate).getTime() : Number.NEGATIVE_INFINITY;
+  if (ea !== eb) return eb - ea;
+  const sa = a.startDate ? new Date(a.startDate).getTime() : Number.NEGATIVE_INFINITY;
+  const sb = b.startDate ? new Date(b.startDate).getTime() : Number.NEGATIVE_INFINITY;
+  return sb - sa;
+}
+
+function containsToday(t: TermLite): boolean {
   const now = Date.now();
-  const s = startDate ? new Date(startDate).getTime() : NaN;
-  const e = endDate ? new Date(endDate).getTime() : NaN;
+  const s = t.startDate ? new Date(t.startDate).getTime() : NaN;
+  const e = t.endDate ? new Date(t.endDate).getTime() : NaN;
   const okS = Number.isFinite(s) ? now >= s : true;
   const okE = Number.isFinite(e) ? now <= e : true;
   return okS && okE;
 }
 
 /**
- * شمارهٔ ترمِ جاری دانشگاه به قرارداد semOf.
- * کاندیدها: ترم‌های isCurrent=1 همان دانشگاه؛ اگر هیچ‌کدام قابل رتبه‌بندی نبود
- * (مثلاً کد غیرعددی مثل کد فعلی «Rmxm85sfp»)، جدیدترین ترمِ قابل‌رتبه‌بندیِ
- * دانشگاه به‌عنوان مبدأ گرفته می‌شود؛ ترمِ حاوی «امروز» مقدم است.
+ * مجموعهٔ نیمسال‌های مجاز برای بازبینی برگه: «ترم جاری» به‌علاوهٔ
+ * windowTerms ترمِ واقعیِ قبل از آن (بر اساس تاریخ پایان ترم‌ها).
+ *
+ * چرا تاریخ و نه کد؟ در دادهٔ مهاجرت‌شده، شناسهٔ ترم‌ها ترتیب زمانی ندارند،
+ * کد ترم جاری غیرعددی است و کدهای بی‌معنی (رقم ۴/۵/۶) وجود دارد؛ تاریخِ
+ * پایانِ ترم‌های واقعی تنها مرجعِ قابل‌اتکاست.
  */
-async function resolveCurrentSemOf(universityId: number | null): Promise<number | null> {
-  const rows = await db
+async function allowedReviewTermIds(universityId: number | null, windowTerms: number): Promise<Set<number>> {
+  const rows: TermLite[] = await db
     .select({
+      id: academic_terms.id,
       termCode: academic_terms.termCode,
       isCurrent: academic_terms.isCurrent,
       startDate: academic_terms.startDate,
@@ -125,29 +144,20 @@ async function resolveCurrentSemOf(universityId: number | null): Promise<number 
     .from(academic_terms)
     .where(universityId ? eq(academic_terms.universityId, universityId) : undefined);
 
-  const rankable = rows.filter(r => Number.isFinite(termCodeNumber(r.termCode)));
-  if (rankable.length === 0) return null;
-  const currentRows = rankable.filter(r => r.isCurrent === 1);
-  const pool = currentRows.length > 0 ? currentRows : rankable;
-  const today = pool.filter(r => containsToday(r.startDate, r.endDate));
-  const finalPool = today.length > 0 ? today : pool;
-  return Math.max(...finalPool.map(r => semOfCode(termCodeNumber(r.termCode))));
-}
+  const real = rows.filter(r => isRealSemesterCode(r.termCode)).sort(endsDesc);
+  if (real.length === 0) return new Set();
 
-/** فاصلهٔ نیمسال درس تا نیمسال جاری دانشگاه، به تعداد نیمسال (۰ = ترم جاری) */
-async function termDistanceSemesters(termId: number): Promise<number | null> {
-  const [term] = await db
-    .select({ id: academic_terms.id, universityId: academic_terms.universityId, termCode: academic_terms.termCode })
-    .from(academic_terms)
-    .where(eq(academic_terms.id, termId))
-    .limit(1);
-  if (!term) return null;
+  // ترم جاری: isCurrent=1 (ترمِ حاوی امروز مقدم است)؛ در نبودش، جدیدترین ترمِ واقعی
+  const currentRows = real.filter(r => r.isCurrent === 1);
+  const todayRows = currentRows.filter(containsToday);
+  const current = todayRows[0] ?? currentRows[0] ?? real[0];
 
-  const code = termCodeNumber(term.termCode);
-  if (!Number.isFinite(code)) return null; // کد غیرعددی → قابل رتبه‌بندی نیست
-  const currentSem = await resolveCurrentSemOf(term.universityId).catch(() => null);
-  if (currentSem == null) return null;
-  return Math.max(0, currentSem - semOfCode(code));
+  const startIdx = real.findIndex(t => t.id === current.id);
+  const take = Math.max(0, windowTerms) + 1;
+  if (startIdx < 0) {
+    return new Set([current.id, ...real.slice(0, Math.max(0, windowTerms)).map(t => t.id)]);
+  }
+  return new Set(real.slice(startIdx, startIdx + take).map(t => t.id));
 }
 
 /**
@@ -167,15 +177,21 @@ export async function isSheetReviewWindowOpen(studentId: number, termId: number)
     return { ...out, ok: true, granted: true, grantUntil: grant.validUntil };
   }
 
-  const distance = await termDistanceSemesters(termId).catch(() => null);
-  out.distance = distance;
-  if (distance == null) {
-    // ترم جاری یا جای ترم در فهرست نامشخص است → گیت نباید مسیر را ببندد
+  const [termRow] = await db
+    .select({ universityId: academic_terms.universityId })
+    .from(academic_terms)
+    .where(eq(academic_terms.id, termId))
+    .limit(1);
+  if (!termRow) return { ...out, ok: true }; // ترم ناشناخته → fail-open
+
+  const allowed = await allowedReviewTermIds(termRow.universityId ?? null, windowTerms).catch(() => null);
+  if (allowed == null || allowed.size === 0) {
+    // نتوانستیم ترم‌های واقعی را تعیین کنیم → گیت باز می‌ماند (fail-open)
     return { ...out, ok: true };
   }
-  if (distance <= windowTerms) {
+  if (allowed.has(termId)) {
     return { ...out, ok: true };
   }
-  out.reason = `طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است و برگهٔ دروسِ ${distance} نیمسال قبل دیگر در دسترس نیست. در موارد خاص، آموزش می‌تواند برای شما پنجرهٔ بازبینی برگه باز کند.`;
+  out.reason = `طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است و برگهٔ دروسِ نیمسال‌های قبل از مهلت نگهداری دیگر در دسترس نیست. در موارد خاص، آموزش می‌تواند برای شما پنجرهٔ بازبینی برگه باز کند.`;
   return out;
 }
