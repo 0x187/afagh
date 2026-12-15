@@ -232,13 +232,18 @@ export default async function StudentCurriculumChartPage() {
   }
 
   const isCourseListMode = String((versionFull as any)?.planningMode || 'TERM_MAPPED') === 'COURSE_LIST';
+  // در حالت ترم‌بندی‌شده فقط دروسِ دارای ترمِ چارت مبنای نمایش و جمع‌بندی است؛
+  // دروس «بدون ترم» فقط وقتی می‌آیند که دانشجو هیچ چارتِ ترم‌بندی‌شده‌ای ندارد.
+  const mappedRows = chartRows.filter(r => r.recommendedSemester != null);
+  const effectiveRows = isCourseListMode ? chartRows : mappedRows.length > 0 ? mappedRows : chartRows;
+  const effectivePassedCount = effectiveRows.filter(r => passedCourseIds.has(r.courseId)).length;
   const semesterGroups = new Map<number, typeof chartRows>();
   const groupLabels = new Map<number, string>();
   let chartUnitsTotal = 0;
   if (isCourseListMode) {
     const roleOrder = ['GENERAL','BASIC','CORE','MAJOR','SPECIALIZED','ELECTIVE','THESIS','INTERNSHIP','WORKSHOP','COMPENSATORY','OTHER'];
     const byRole = new Map<string, typeof chartRows>();
-    for (const r of chartRows) {
+    for (const r of effectiveRows) {
       const u = Number(r.chartUnits ?? r.units ?? 0);
       chartUnitsTotal += u;
       const role = String((r as any).roleType || 'OTHER');
@@ -247,7 +252,7 @@ export default async function StudentCurriculumChartPage() {
     const roles = [...byRole.keys()].sort((a,b)=>{const ia=roleOrder.indexOf(a), ib=roleOrder.indexOf(b); return (ia<0?999:ia)-(ib<0?999:ib) || a.localeCompare(b);});
     roles.forEach((role, idx) => { const key = idx + 1; semesterGroups.set(key, byRole.get(role)!); groupLabels.set(key, roleFa[role] || role); });
   } else {
-    for (const r of chartRows) {
+    for (const r of effectiveRows) {
       const u = Number(r.chartUnits ?? r.units ?? 0);
       chartUnitsTotal += u;
       const key = r.recommendedSemester ?? 0;
@@ -259,7 +264,7 @@ export default async function StudentCurriculumChartPage() {
 
   const requiredUnits = versionFull ? Number(versionFull.totalRequiredUnits ?? 0) : 0;
   const currentSemesters = new Set<number>(
-    isCourseListMode ? [] : chartRows.filter(r => currentTermCourseIds.has(r.courseId)).map(r => r.recommendedSemester ?? 0)
+    isCourseListMode ? [] : effectiveRows.filter(r => currentTermCourseIds.has(r.courseId)).map(r => r.recommendedSemester ?? 0)
   );
   const currentSemesterNo = currentSemesters.size > 0 ? Math.min(...currentSemesters) : null;
   const highlightSemesters = filteredTerm ? currentSemesters : new Set<number>();
@@ -269,7 +274,7 @@ export default async function StudentCurriculumChartPage() {
 
   // جمع‌بندی نوع درس + پیشرفت (برای چک‌لیست دانشجو)
   const roleSummary = new Map<string, { total: number; passed: number; units: number; passedUnits: number }>();
-  for (const r of chartRows) {
+  for (const r of effectiveRows) {
     const e = roleSummary.get(r.roleType) ?? { total: 0, passed: 0, units: 0, passedUnits: 0 };
     e.total += 1;
     e.units += Number(r.chartUnits ?? r.units ?? 0);
@@ -452,7 +457,7 @@ export default async function StudentCurriculumChartPage() {
           </div>
 
           {/* جمع‌بندی نوع درس + چک‌لیست پیشرفت دانشجو */}
-          {chartRows.length > 0 && (
+          {effectiveRows.length > 0 && (
             <div className="card !p-4 bg-white shadow-sm space-y-3">
               <h4 className="font-extrabold text-slate-900 text-sm">📋 جمع‌بندی نوع درس و پیشرفت شما</h4>
               <div className="overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
@@ -485,13 +490,13 @@ export default async function StudentCurriculumChartPage() {
                   <tr className="text-center bg-indigo-50 font-black">
                     <td className="p-2 border border-indigo-200">جمع کل</td>
                     <td className="p-2 border border-indigo-200">
-                      {faNum(Array.from(roleSummary.values()).reduce((s, v) => s + v.passed, 0))} / {faNum(chartRows.length)}
+                      {faNum(Array.from(roleSummary.values()).reduce((s, v) => s + v.passed, 0))} / {faNum(effectiveRows.length)}
                     </td>
                     <td className="p-2 border border-indigo-200">
                       {faNum(Array.from(roleSummary.values()).reduce((s, v) => s + v.passedUnits, 0))} / {faNum(chartUnitsTotal)}
                     </td>
                     <td className="p-2 border border-indigo-200">
-                      {chartRows.length > 0 && passedCourseIds.size === chartRows.length ? (
+                      {effectiveRows.length > 0 && effectivePassedCount === effectiveRows.length ? (
                         <span className="text-emerald-600 font-black">✓</span>
                       ) : (
                         <span className="inline-block w-4 h-4 border-2 border-slate-400 rounded-sm" />
