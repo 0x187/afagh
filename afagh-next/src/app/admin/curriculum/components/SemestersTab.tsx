@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useCurriculum } from '../curriculum-context';
 import { ROLE_LABELS, STATUS_UI, faNum, semesterUnitTotal, dependencyWarningText, depWarningBadge, compareCourseCode } from '../curriculum-core';
 import { SUMMER_SEMESTER, isSummerSemester } from '@/lib/term-plan';
+import { canDeleteStatus, type CurriculumVersionStatus } from '@/lib/curriculum-types';
 import type { CourseRow } from '../types';
 
 type SortKey = 'CODE' | 'TITLE' | 'UNITS';
@@ -21,6 +22,7 @@ export default function SemestersTab() {
  dropTarget,
  gridTerms,
  handleAssignSemester,
+ handleRemoveCourse,
  isDraft,
  isOverflowTerm,
  onCourseDragEnd,
@@ -47,6 +49,30 @@ export default function SemestersTab() {
  */
  const isCourseBusy = (courseId: number) =>
  (busyCourses as Set<number> | undefined)?.has(courseId) === true;
+
+ /**
+ * برداشتن کامل درس از کاتالوگ تا وقتی نسخه **منتشر نشده** مجاز است
+ * (DRAFT / REVIEW / APPROVED) — هم‌قاعده با CoursesTab و حذف کل نسخه.
+ * ⚠️ دکمهٔ ✕ فقط ترم را برمی‌دارد و درس را به «بدون ترم» می‌برد؛ حذف واقعی
+ * از کاتالوگ با دکمهٔ 🗑 انجام می‌شود.
+ */
+ const canRemove = canDeleteStatus((detail?.version.status ?? 'DRAFT') as CurriculumVersionStatus);
+
+ /** دکمهٔ حذف کامل درس از کاتالوگ (تخصیص ترم + قواعد) — فقط پیش از انتشار */
+ const removeBtn = (c: CourseRow) => (
+ canRemove ? (
+ <button
+ type="button"
+ onClick={() => handleRemoveCourse(c.courseId)}
+ disabled={isCourseBusy(c.courseId)}
+ title="برداشتن کامل این درس از کاتالوگ (تخصیص ترم + قواعد پیش‌نیاز/هم‌نیاز) — خودِ درس در بانک می‌ماند"
+ aria-label={`حذف کامل ${c.code} از کاتالوگ`}
+ className="print:hidden text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded px-1 font-black text-3xs disabled:opacity-40"
+ >
+ 🗑
+ </button>
+ ) : null
+ );
 
  const matches = (c: CourseRow): boolean => {
  if (roleFilter && c.roleType !== roleFilter) return false;
@@ -155,6 +181,7 @@ export default function SemestersTab() {
  {!isDraft && (
  <div className="print:hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-2xs font-bold text-slate-600">
  ⚠️ این نسخه «{(STATUS_UI[selectedVersion.status] ?? { label: selectedVersion.status }).label}» است و فقط مشاهده مجاز است؛ برای تغییر ترمبندی از «🔁 ایجاد نسخهٔ جدید (R+1)» یک پیشنویس بسازید.
+ {canRemove ? ' (حذف کامل درس‌های اشتباه با دکمهٔ 🗑 تا پیش از انتشار مجاز است.)' : ''}
  </div>
  )}
 
@@ -254,14 +281,17 @@ export default function SemestersTab() {
  {isDraft && termMover(c, c.recommendedSemester)}
  {isDraft && (
  <button
+ type="button"
  onClick={() => handleAssignSemester(c.courseId, null)}
  disabled={isCourseBusy(c.courseId)}
- title="حذف از این ترم (نامشخص)"
+ title="خارج کردن از این ترم (انتقال به «بدون ترم») — برای حذف کامل از کاتالوگ، 🗑 را بزنید"
+ aria-label={`خارج کردن ${c.code} از این ترم`}
  className="text-rose-500 hover:text-rose-700 font-black px-1 disabled:opacity-40"
  >
  ✕
  </button>
  )}
+ {removeBtn(c)}
  </div>
  {renderDepWarn(c.courseId)}
  </div>
@@ -280,7 +310,11 @@ export default function SemestersTab() {
  >
  <div className="flex flex-wrap items-center justify-between gap-2">
  <span className="font-black text-slate-800 text-xs">🌫️ دروس بدون ترم (نامشخص) — {faNum(unassignedCourses.length)} درس</span>
- <span className="text-3xs text-slate-400 font-bold">{isDraft ? 'بکشید و روی ترم موردنظر رها کنید — یا از منوی هر درس ترم بدهید' : 'با انتخاب «ترم» از منوی هر درس، به ترمبندی اضافه میشود'}</span>
+ <span className="text-3xs text-slate-400 font-bold">
+ {isDraft
+ ? `بکشید و روی ترم موردنظر رها کنید — یا از منوی هر درس ترم بدهید${canRemove ? ' · حذف کامل از کاتالوگ: دکمهٔ 🗑' : ''}`
+ : `با انتخاب «ترم» از منوی هر درس، به ترم‌بندی اضافه می‌شود${canRemove ? ' · حذف درس اشتباهی تا پیش از انتشار با 🗑 مجاز است' : ''}`}
+ </span>
  </div>
  {unassignedCourses.length === 0 && <div className="text-3xs text-slate-400 font-bold py-2 text-center">{isDraft && dropTarget === 'pool' ? '⬇ اینجا رها کنید تا از ترم خارج شود' : 'همهٔ دروس ترمبندی شدهاند. ✓'}</div>}
  {unassignedCourses.length > 0 && unassignedShown.length !== unassignedCourses.length && (
@@ -321,6 +355,7 @@ export default function SemestersTab() {
  ) : (
  <span className="text-3xs text-slate-400 font-bold">نامشخص</span>
  )}
+ {removeBtn(c)}
  </div>
  {renderDepWarn(c.courseId)}
  </div>

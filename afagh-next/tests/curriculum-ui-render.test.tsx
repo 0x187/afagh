@@ -119,7 +119,14 @@ const CASES: [string, React.ComponentType, string[], Record<string, unknown>?][]
     activeTab: 'COURSES',
     detail: { ...detail, version: { ...detail.version, status: 'PUBLISHED' } },
   }],
-  ['SemestersTab', SemestersTab, ['تابستان', 'نامشخص', 'ساختار داده'], { activeTab: 'SEMESTERS' }],
+  ['SemestersTab', SemestersTab, ['تابستان', 'نامشخص', 'ساختار داده', '🗑', 'حذف کامل'], { activeTab: 'SEMESTERS' }],
+  // نسخهٔ منتشرشده: دکمهٔ حذف کامل درس در ترم‌بندی هم نیست (فقط مشاهده)
+  ['SemestersTab (منتشرشده)', SemestersTab, ['فقط مشاهده مجاز است', '!🗑', '!حذف کامل'], {
+    activeTab: 'SEMESTERS',
+    isDraft: false,
+    selectedVersion: { ...detail.version, status: 'PUBLISHED' },
+    detail: { ...detail, version: { ...detail.version, status: 'PUBLISHED' } },
+  }],
   ['TransferTab', TransferTab, ['نسخهٔ جدید (R+1) از همین نسخه', 'مهندسی کامپیوتر', 'لغو انتقال'], { activeTab: 'TRANSFER' }],
   ['NewVersionModal', NewVersionModal, ['ایجاد نسخهٔ جدید برای', '1404-1', 'کپی عمیق از نسخهٔ دیگر'], { modal: 'NEW_VERSION' }],
   ['NewCourseModal', NewCourseModal, ['معرفی درس جدید در بانک دروس', 'CM900', 'عددی'], { modal: 'NEW_COURSE' }],
