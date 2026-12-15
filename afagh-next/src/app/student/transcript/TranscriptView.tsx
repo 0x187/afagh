@@ -633,14 +633,16 @@ export default async function TranscriptView({
                     <div>
                       {/* هدر نیمسال */}
                       <div className="bg-slate-200/90 px-3 py-1.5 flex items-center justify-between border-b border-slate-700 font-bold">
-                        <div className="flex items-center gap-2">
-                          <span className="text-slate-950 text-xs">
-                            📚 {termDisplayTitle}
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-slate-950 text-xs inline-flex items-center gap-1.5 flex-wrap">
+                            <span className="whitespace-nowrap">📚 {termDisplayTitle}</span>
                             {termItem.normalized.termType === 'EQUIVALENCE' && (
-                              <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1 py-0.2 rounded">معادل‌سازی</span>
+                              <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1 py-0.2 rounded whitespace-nowrap">معادل‌سازی</span>
                             )}
-                            {termItem.normalized.termType === 'SUMMER' && (
-                              <span className="text-[9px] bg-sky-100 text-sky-800 font-bold px-1 py-0.2 rounded">تابستان</span>
+                            {/* عنوان «نیمسال تابستان» خودش کلمهٔ تابستان را دارد؛ چیپ تکراری فقط وقتی
+                                نشان داده می‌شود که در عنوان نباشد — تا «تابستان تابستان» چسبیده دیده نشود */}
+                            {termItem.normalized.termType === 'SUMMER' && !termDisplayTitle.includes('تابستان') && (
+                              <span className="text-[9px] bg-sky-100 text-sky-800 font-bold px-1 py-0.2 rounded whitespace-nowrap">تابستان</span>
                             )}
                           </span>
                           {termItem.isCurrent && (
@@ -698,7 +700,11 @@ export default async function TranscriptView({
                         let resultDisplay: ReactNode = '';
                         if (isEmergency) resultDisplay = <span className="text-rose-700">حذف اضطراری</span>;
                         else if (isEquiv) resultDisplay = <span className="text-teal-700">معادل</span>;
-                        else if (isPending) resultDisplay = <span className="text-slate-500 font-normal">جاری</span>;
+                        else if (isPending) resultDisplay = row.status === 'DROPPED'
+                          ? <span className="text-slate-500 font-normal">حذف‌شده</span>
+                          : termItem.isCurrent
+                            ? <span className="text-slate-500 font-normal">جاری</span>
+                            : <span className="text-amber-700 font-normal" title="درسی از نیمسال‌های گذشته که نمرهٔ نهایی آن ثبت نشده است">بی‌نمره</span>;
                         else if (isFailed) resultDisplay = <span className="text-red-700">مردود</span>;
                         else if (isPassed) resultDisplay = <span className="text-emerald-700">قبول</span>;
                         else resultDisplay = <span className="text-slate-500">{statusFa[row.status] ?? row.status}</span>;
