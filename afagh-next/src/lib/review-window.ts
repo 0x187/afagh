@@ -95,13 +95,21 @@ export async function activeReviewWindowGrant(studentId: number): Promise<{ vali
 }
 
 /**
- * ترم‌های «واقعی» دانشگاه — فقط کدهایی که رقم آخرشان نیمسال واقعی است
- * (۱ = پاییز، ۲ = بهار، ۳ = تابستان). کدهای مهاجرت‌شدهٔ سما با رقم‌های
- * ۰/۴/۵/۶ ترم واقعی نیستند و در تعیین «ترم جاری/قبلی» نمی‌آیند.
+ * نیمسالهای عادی (پاییز/بهار) — رقم آخر ۱ یا ۲.
+ * کدهای مهاجرتشدهٔ سما با رقم ۰/۴/۵/۶ ترم واقعی نیستند.
+ * ⚠️ «تابستان» (رقم ۳) عمداً در شمارش مهلت نگهداری برگه حساب نمیشود:
+ *    برگهٔ نیمسال دوم ۱۴۰۴-۱۴۰۵ تا نیمسال بعد نگه داشته میشود و تابستانِ
+ *    بینِ آن و نیمسال اول سال بعد، نیمسالِ جدا محسوب نمیشود.
+ *    استثنا: اگر خودِ ترم جاری تابستان باشد، همان ترم مجاز است.
  */
 function isRealSemesterCode(termCode: string | null | undefined): boolean {
-  const last = termCodeNumber(termCode).toString();
-  return ['1', '2', '3'].includes(last.slice(-1)) && Number.isFinite(termCodeNumber(termCode));
+  const code = termCodeNumber(termCode);
+  return Number.isFinite(code) && ['1', '2'].includes(code.toString().slice(-1));
+}
+
+function isSummerCode(termCode: string | null | undefined): boolean {
+  const code = termCodeNumber(termCode);
+  return Number.isFinite(code) && code.toString().slice(-1) === '3';
 }
 
 type TermLite = { id: number; termCode: string; isCurrent: number | null; startDate: Date | string | null; endDate: Date | string | null };
@@ -145,19 +153,25 @@ async function allowedReviewTermIds(universityId: number | null, windowTerms: nu
     .where(universityId ? eq(academic_terms.universityId, universityId) : undefined);
 
   const real = rows.filter(r => isRealSemesterCode(r.termCode)).sort(endsDesc);
-  if (real.length === 0) return new Set();
+  // ترم جاریِ تابستانی: فقط «خودش» وارد فهرست میشود تا مجاز بماند،
+  // ولی بهعنوان نیمسالِ واسطه در شمارش مهلت حساب نمیشود.
+  const currentSummer = rows
+    .filter(r => r.isCurrent === 1 && isSummerCode(r.termCode) && containsToday(r))
+    .sort(endsDesc)[0];
+  const list: TermLite[] = currentSummer ? [currentSummer, ...real] : real;
+  if (list.length === 0) return new Set();
 
   // ترم جاری: isCurrent=1 (ترمِ حاوی امروز مقدم است)؛ در نبودش، جدیدترین ترمِ واقعی
-  const currentRows = real.filter(r => r.isCurrent === 1);
+  const currentRows = list.filter(r => r.isCurrent === 1);
   const todayRows = currentRows.filter(containsToday);
-  const current = todayRows[0] ?? currentRows[0] ?? real[0];
+  const current = todayRows[0] ?? currentRows[0] ?? list[0];
 
-  const startIdx = real.findIndex(t => t.id === current.id);
+  const startIdx = list.findIndex(t => t.id === current.id);
   const take = Math.max(0, windowTerms) + 1;
   if (startIdx < 0) {
-    return new Set([current.id, ...real.slice(0, Math.max(0, windowTerms)).map(t => t.id)]);
+    return new Set([current.id, ...list.slice(0, Math.max(0, windowTerms)).map(t => t.id)]);
   }
-  return new Set(real.slice(startIdx, startIdx + take).map(t => t.id));
+  return new Set(list.slice(startIdx, startIdx + take).map(t => t.id));
 }
 
 /**
