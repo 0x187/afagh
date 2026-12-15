@@ -261,6 +261,8 @@ try {
     'online_exam_incidents','online_exam_webcam_shots',
     // اعتراض/بازبینی نمره (0164) — studentId دارد ⇒ RLS اجباری
     'online_exam_review_requests',
+    // درخواست مدرک از دانشجو (0167) — studentUserId دارد ⇒ RLS اجباری
+    'document_requests',
     // مشخصات ترمی استاد (0155) — staffId دارد ⇒ RLS اجباری (سیاست: professor_term_profiles_admin_read)
     'professor_term_profiles',
     'classroom_edu_experts',

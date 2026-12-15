@@ -82,6 +82,13 @@ async function offeringProfessorId(offeringId: number): Promise<number | null> {
   return prof?.professorId ?? null;
 }
 
+/** نمرهٔ «نهایی» برای یک ثبت‌نام: یا ردیف نمره FINALIZED است یا ارائه مهر نهایی خورده */
+async function enrollmentRowFinalized(enrollmentId: number): Promise<boolean> {
+  const [en] = await db.select({ gradeStatus: enrollments.gradeStatus })
+    .from(enrollments).where(eq(enrollments.id, enrollmentId)).limit(1);
+  return en?.gradeStatus === 'FINALIZED';
+}
+
 async function studentOwnsEnrollment(userId: number, enrollmentId: number) {
   const student = await getStudentByUser(userId);
   if (!student) return fail('پروندهٔ دانشجو پیدا نشد.');
@@ -119,8 +126,8 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
     if (!examWindowEnded(exam)) return fail('اعتراض پس از پایان زمان امتحان فعال میشود.');
 
     const offeringId = await offeringOfEnrollment(att.enrollmentId);
-    const finalized = await isOfferingFinalized(offeringId);
-    if (finalized) return fail('نمرات این درس نهایی شده است؛ از «درخواست بازبینی نمره» استفاده کنید.');
+    const finalized = (await isOfferingFinalized(offeringId)) || (await enrollmentRowFinalized(att.enrollmentId));
+    if (finalized) return fail('نمرات این درس نهایی شده است؛ از «درخواست بازبینی برگه» استفاده کنید.');
 
     const dup = await db.select({ id: online_exam_review_requests.id })
       .from(online_exam_review_requests)
@@ -160,8 +167,8 @@ export async function createObjectionOffline(user: SessionUser, enrollmentId: nu
     const { student, enrollment } = owned.data;
     if (enrollment.gradeValue == null) return fail('نمرهٔ این درس هنوز ثبت نشده است.');
 
-    const finalized = await isOfferingFinalized(enrollment.offeringId);
-    if (finalized) return fail('نمرات این درس نهایی شده است؛ از «درخواست بازبینی نمره» استفاده کنید.');
+    const finalized = (await isOfferingFinalized(enrollment.offeringId)) || enrollment.gradeStatus === 'FINALIZED';
+    if (finalized) return fail('نمرات این درس نهایی شده است؛ از «درخواست بازبینی برگه» استفاده کنید.');
 
     const dup = await db.select({ id: online_exam_review_requests.id })
       .from(online_exam_review_requests)
@@ -210,8 +217,8 @@ export async function createReviewOnline(user: SessionUser, attemptId: number, r
     if (!exam) return fail('آزمون پیدا نشد.');
 
     const offeringId = await offeringOfEnrollment(att.enrollmentId);
-    const finalized = await isOfferingFinalized(offeringId);
-    if (!finalized) return fail('درخواست بازبینی پس از نهایی‌شدن نمرات فعال میشود؛ فعلاً از «اعتراض به نمره» استفاده کنید.');
+    const finalized = (await isOfferingFinalized(offeringId)) || (await enrollmentRowFinalized(att.enrollmentId));
+    if (!finalized) return fail('«درخواست بازبینی برگه» پس از نهایی‌شدن نمرات فعال میشود؛ فعلاً از «اعتراض به نمره» استفاده کنید.');
 
     const dup = await db.select({ id: online_exam_review_requests.id })
       .from(online_exam_review_requests)
@@ -249,8 +256,8 @@ export async function createReviewOffline(user: SessionUser, enrollmentId: numbe
     const { student, enrollment } = owned.data;
     if (enrollment.gradeValue == null) return fail('نمرهٔ این درس هنوز ثبت نشده است.');
 
-    const finalized = await isOfferingFinalized(enrollment.offeringId);
-    if (!finalized) return fail('درخواست بازبینی پس از نهایی‌شدن نمرات فعال میشود؛ فعلاً از «اعتراض به نمره» استفاده کنید.');
+    const finalized = (await isOfferingFinalized(enrollment.offeringId)) || enrollment.gradeStatus === 'FINALIZED';
+    if (!finalized) return fail('«درخواست بازبینی برگه» پس از نهایی‌شدن نمرات فعال میشود؛ فعلاً از «اعتراض به نمره» استفاده کنید.');
 
     const dup = await db.select({ id: online_exam_review_requests.id })
       .from(online_exam_review_requests)
@@ -260,7 +267,7 @@ export async function createReviewOffline(user: SessionUser, enrollmentId: numbe
         eq(online_exam_review_requests.kind, 'REVIEW'),
       ))
       .limit(1);
-    if (dup.length) return fail('برای این درس قبلاً درخواست بازبینی ثبت شده است.');
+    if (dup.length) return fail('برای این درس قبلاً «درخواست بازبینی برگه» ثبت شده است.');
 
     const headStaffId = await resolveHeadStaffId(enrollment.offeringId);
     const [row] = await db.insert(online_exam_review_requests).values({
@@ -555,7 +562,18 @@ export async function submitRegradeProposal(user: SessionUser, requestId: number
       .limit(1);
     if (!req) return fail('پروندهٔ بازبینیِ تخصیصیافته به شما پیدا نشد.');
     if (req.status !== 'ASSIGNED') return fail('این پرونده در مرحلهٔ بازبینی مصحح دوم نیست.');
-    if (!Number.isFinite(proposedTotal) || proposedTotal < 0 || proposedTotal > 100) return fail('نمرهٔ پیشنهادی نامعتبر است.');
+    // سقف نمره: برگهٔ کاغذی/درس ۲۰ نمره‌ای است؛ آزمون آنلاین از بارم تلاش
+    let maxAllowed = 100;
+    if (req.source === 'OFFLINE') {
+      maxAllowed = 20;
+    } else if (req.attemptId != null) {
+      const [att] = await db.select({ maxScore: online_exam_attempts.maxScore })
+        .from(online_exam_attempts).where(eq(online_exam_attempts.id, req.attemptId)).limit(1);
+      if (att?.maxScore != null) maxAllowed = Number(att.maxScore);
+    }
+    if (!Number.isFinite(proposedTotal) || proposedTotal < 0 || proposedTotal > maxAllowed) {
+      return fail(`نمرهٔ پیشنهادی نامعتبر است (باید بین ۰ تا ${maxAllowed} باشد).`);
+    }
     const old = req.oldTotal == null ? null : Number(req.oldTotal);
     const changed = old == null || Math.abs(proposedTotal - old) > 0.001;
     const status = changed ? 'COUNCIL' : 'NO_CHANGE';
@@ -589,6 +607,28 @@ export async function decideCouncil(user: SessionUser, requestId: number, decisi
     if (!req) return fail('پرونده پیدا نشد.');
     if (req.status !== 'COUNCIL') return fail('این پرونده در مرحلهٔ شورا نیست.');
     if (req.proposedTotal == null) return fail('نمرهٔ پیشنهادی ثبت نشده است.');
+
+    if (req.source === 'OFFLINE' && decision === 'APPLY_CHANGE') {
+      // اعمال نمرهٔ پیشنهادی روی ردیف ثبت‌نام (حتی اگر کمتر از نمرهٔ فعلی باشد)
+      const [en] = await db.select({
+        id: enrollments.id, studentId: enrollments.studentId, offeringId: enrollments.offeringId,
+        gradeValue: enrollments.gradeValue,
+      }).from(enrollments).where(eq(enrollments.id, req.enrollmentId)).limit(1);
+      if (!en) return fail('ثبت‌نام پیدا نشد.');
+      const newGrade = Number(req.proposedTotal);
+      if (!Number.isFinite(newGrade) || newGrade < 0 || newGrade > 20) return fail('نمرهٔ پیشنهادی خارج از بازهٔ ۰ تا ۲۰ است.');
+      await db.update(enrollments).set({ gradeValue: String(newGrade) }).where(eq(enrollments.id, req.enrollmentId));
+      await logGradeChange({
+        enrollmentId: req.enrollmentId,
+        studentId: req.studentId,
+        offeringId: en.offeringId,
+        action: 'APPEAL',
+        oldGradeValue: en.gradeValue == null ? null : String(en.gradeValue),
+        newGradeValue: String(newGrade),
+        reason: `حکم شورای آموزشی — بازبینی برگه #${requestId}: ${note.trim()}`,
+        actorUserId: user.id,
+      }).catch(() => undefined);
+    }
 
     if (req.source === 'ONLINE' && req.attemptId != null && decision === 'APPLY_CHANGE') {
       const [att] = await db.select().from(online_exam_attempts).where(eq(online_exam_attempts.id, req.attemptId)).limit(1);

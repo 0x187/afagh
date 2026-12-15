@@ -2277,6 +2277,42 @@ export const student_documents = pgTable('student_documents', {
   rejectionReason: text('rejectionReason'),
   uploadedAt: timestamp('uploadedAt').defaultNow(),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  // ── بررسی خودکار کیفیت (مهاجرت ۰۱۶۷) ──
+  /** PASS | WARN | FAIL — نتیجهٔ تحلیل خودکار وضوح/ابعاد/حجم هنگام بارگذاری */
+  qualityStatus: varchar('qualityStatus', { length: 20 }),
+  qualityScore: integer('qualityScore'),
+  qualityNotes: text('qualityNotes'),
+  /** اگر از مسیر «درخواست مدرک» بارگذاری شده باشد، شناسهٔ همان درخواست */
+  requestId: integer('requestId'),
+});
+
+/**
+ * درخواست مدرک از دانشجو (مهاجرت ۰۱۶۷):
+ * ادمین/کارشناس بایگانی سندی را از دانشجو درخواست می‌کند → دانشجو بارگذاری
+ * می‌کند → کیفیت فایل خودکار سنجیده می‌شود (ابعاد/وضوح/حجم) → کارشناس بایگانی
+ * تأیید یا رد می‌کند → با تأیید، سند در بایگانی اصلی (VERIFIED) می‌نشیند.
+ */
+export const document_requests = pgTable('document_requests', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  studentUserId: integer('studentUserId').notNull().references(() => users.id),
+  requestedByUserId: integer('requestedByUserId').references(() => users.id),
+  categoryId: integer('categoryId').references(() => document_categories.id),
+  typeId: integer('typeId').references(() => document_types.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  note: text('note'),
+  dueDate: timestamp('dueDate'),
+  /** PENDING (در انتظار بارگذاری) | UPLOADED (بارگذاری شد — در انتظار کارشناس) | APPROVED | REJECTED | CANCELLED */
+  status: varchar('status', { length: 20 }).notNull().default('PENDING'),
+  documentId: integer('documentId').references(() => student_documents.id),
+  qualityStatus: varchar('qualityStatus', { length: 20 }),
+  qualityScore: integer('qualityScore'),
+  qualityNotes: text('qualityNotes'),
+  expertNote: text('expertNote'),
+  reviewedByUserId: integer('reviewedByUserId').references(() => users.id),
+  reviewedAt: timestamp('reviewedAt'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
 });
 
 export const kyc_verifications = pgTable('kyc_verifications', {

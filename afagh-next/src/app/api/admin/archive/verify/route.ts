@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { audit_logs, student_documents } from '@/db/schema';
+import { audit_logs, document_requests, student_documents } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { assertSameOrigin } from '@/lib/security';
 import { getCurrentUniversity } from '@/lib/university-scope';
@@ -39,6 +39,19 @@ export async function POST(req: NextRequest) {
     ))
     .returning({ id: student_documents.id });
   if (!updated) return NextResponse.json({ error: 'not found' }, { status: 404 });
+
+  // اگر این سند از مسیر «درخواست مدرک از دانشجو» بارگذاری شده، وضعیت همان
+  // درخواست هم به‌روز می‌شود: تأیید = نشستن در بایگانی اصلی (APPROVED).
+  await db.update(document_requests)
+    .set({
+      status: decision === 'VERIFIED' ? 'APPROVED' : 'REJECTED',
+      expertNote: reason,
+      reviewedByUserId: user.id,
+      reviewedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(document_requests.documentId, docId))
+    .catch(() => undefined);
 
   const [last] = await db.select({ hash: audit_logs.hash }).from(audit_logs).orderBy(desc(audit_logs.id)).limit(1);
   const prevHash = last?.hash ?? '';

@@ -33,7 +33,7 @@ export default async function ReviewCasePage({ params }: {
     return (
       <div className="p-4" dir="rtl">
         <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">{c.error}</div>
-        <Link href="/admin/exam-reviews" className="mt-3 inline-block text-xs text-sky-700 hover:underline">← بازگشت به صف</Link>
+        <Link prefetch={false} href="/admin/exam-reviews" className="mt-3 inline-block text-xs text-sky-700 hover:underline">← بازگشت به صف</Link>
       </div>
     );
   }
@@ -45,7 +45,7 @@ export default async function ReviewCasePage({ params }: {
   return (
     <div className="space-y-4 p-4" dir="rtl">
       <div className="flex flex-wrap items-center gap-2">
-        <Link href="/admin/exam-reviews" className="text-xs text-sky-700 hover:underline">← صف بازبینی</Link>
+        <Link prefetch={false} href="/admin/exam-reviews" className="text-xs text-sky-700 hover:underline">← صف بازبینی</Link>
         <span className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-bold text-slate-700">
           {REVIEW_STATUS_LABELS[d.request.status] ?? d.request.status}
         </span>
@@ -85,6 +85,23 @@ export default async function ReviewCasePage({ params }: {
           </p>
         )}
       </section>
+
+      {/* نمرهٔ فعلی و پیشنهادی — برای بازبینی برگهٔ کاغذی/درس */}
+      {d.request.source === 'OFFLINE' && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 text-2xs text-slate-700">
+          <span className="font-black text-slate-900">نمرهٔ فعلی ثبت‌نام:</span>{' '}
+          <b className="font-mono">{d.request.oldTotal ?? '—'}</b>
+          {d.request.proposedTotal != null && (
+            <>
+              {' '}· <span className="font-black text-slate-900">نمرهٔ پیشنهادی مصحح دوم:</span>{' '}
+              <b className="font-mono text-emerald-800">{d.request.proposedTotal}</b>
+              {d.request.oldTotal != null && d.request.proposedTotal !== d.request.oldTotal && (
+                <span className="text-rose-700"> (تغییر نسبت به نمرهٔ فعلی)</span>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       {/* اجزای نمره — برای سنجش نسبی مدیرگروه/مصحح دوم */}
       {d.components && (
@@ -163,7 +180,7 @@ export default async function ReviewCasePage({ params }: {
             </p>
           </div>
           <label className="block text-2xs font-bold text-slate-600">
-            نمرهٔ پیشنهادی (از {d.attempt?.maxScore ?? 100})
+            نمرهٔ پیشنهادی (از {d.request.source === 'OFFLINE' ? 20 : (d.attempt?.maxScore ?? 100)})
             <input name="proposedTotal" type="number" step="0.25" min="0" required
               defaultValue={d.request.oldTotal ?? ''}
               className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
@@ -186,8 +203,9 @@ export default async function ReviewCasePage({ params }: {
           <div className="md:col-span-1">
             <div className="text-xs font-black text-slate-800">حکم شورای آموزشی</div>
             <p className="mt-1 text-2xs leading-5 text-slate-500">
-              اعمال تغییر برای آزمون آنلاین روی نمرهٔ تلاش انجام میشود؛ برای تغییر نمرهٔ نهایی
-              ثبت‌نام از مسیر «بازگشایی نمره» با ارجاع به همین حکم استفاده کنید.
+              {d.request.source === 'OFFLINE'
+                ? 'با اعمال تغییر، نمرهٔ پیشنهادی مصحح دوم مستقیماً روی نمرهٔ ثبت‌نام (کارنامه) اعمال می‌شود — حتی اگر از نمرهٔ فعلی کمتر باشد.'
+                : 'اعمال تغییر برای آزمون آنلاین روی نمرهٔ تلاش انجام می‌شود؛ برای تغییر نمرهٔ نهایی ثبت‌نام از مسیر «بازگشایی نمره» با ارجاع به همین حکم استفاده کنید.'}
             </p>
           </div>
           <label className="block text-2xs font-bold text-slate-600">

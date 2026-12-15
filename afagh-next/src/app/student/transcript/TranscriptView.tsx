@@ -1,13 +1,12 @@
-﻿import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+﻿import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { ReactNode } from 'react';
-import { academic_terms, course_offerings, courses, degree_level_configs, educational_regulations, enrollments, grade_objections, majors, process_definitions, staff, student_requests, students, universities, users } from '@/db/schema';
+import { academic_terms, course_offerings, courses, degree_level_configs, educational_regulations, enrollments, majors, online_exam_review_requests, process_definitions, staff, student_requests, students, universities, users } from '@/db/schema';
 import { db, withUserRls } from '@/db';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { calculateOfficialGPA, getRegulationConfig } from '@/lib/regulations-engine';
 import { maskNationalCode, issueTranscriptToken, issuerUserIdOfRequest } from '@/lib/verification';
 import { getPublicBaseUrl, getSetting, getBool } from '@/lib/settings';
 import { THESIS_SETTING_KEYS } from '@/lib/thesis/types';
-import { objectionDeadlineFor } from '@/lib/compliance-integrations';
 import { qrSvg } from '@/lib/qr';
 import VerifyQrBlock from '@/components/VerifyQrBlock';
 import { isDemoStudentUser } from '@/lib/demo-accounts';
@@ -15,7 +14,7 @@ import { DEMO_STUDENT } from '@/lib/demo-student-data';
 import { COURSE_TYPE_FA } from '@/lib/student-labels';
 import { sortTermsForTranscript, groupTermsByAcademicYear, EQUIVALENCE_GROUP_YEAR } from '@/lib/scheduling-core';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
-import GradeObjectionPanel from './GradeObjectionPanel';
+import GradeObjectionPanel, { type ObjectionRequestState } from './GradeObjectionPanel';
 import { listSupervisionTeam } from '@/lib/thesis/team-engine';
 import { teamPrintLines } from '@/lib/thesis/supervision-team';
 
@@ -143,6 +142,7 @@ export default async function TranscriptView({
         grade: enrollments.gradeValue,
         gradeStatus: enrollments.gradeStatus,
         ev: enrollments.hasEvaluated,
+        offeringId: enrollments.offeringId,
         termId: course_offerings.termId,
         termTitle: academic_terms.title,
         termCode: academic_terms.termCode,
@@ -302,55 +302,74 @@ export default async function TranscriptView({
     }
   }
 
-  // ── دادهٔ پنل اعتراض به نمره (کارنامه نیمسال) ──
+  // ── دادهٔ پنل «اعتراض به نمره / بازبینی برگه» (دو مسیر جدا) ──
+  // ① اعتراض به نمرهٔ موقت (پیش از نهایی‌شدن) → استاد درس
+  // ② درخواست بازبینی برگه (پس از نهایی‌شدن نمرات) → مدیرگروه → مصحح دوم → شورای آموزشی
   const objectionCourseIds = allRows.map(r => r.id);
-  const objectionExistingRows = objectionCourseIds.length
+  const reviewRequestRows = objectionCourseIds.length
     ? await db
         .select({
-          enrollmentId: grade_objections.enrollmentId,
-          status: grade_objections.status,
-          reviewerNote: grade_objections.reviewerNote,
+          id: online_exam_review_requests.id,
+          enrollmentId: online_exam_review_requests.enrollmentId,
+          kind: online_exam_review_requests.kind,
+          status: online_exam_review_requests.status,
+          reasonText: online_exam_review_requests.reasonText,
+          professorReply: online_exam_review_requests.professorReply,
+          proposedTotal: online_exam_review_requests.proposedTotal,
+          councilDecision: online_exam_review_requests.councilDecision,
+          councilNote: online_exam_review_requests.councilNote,
+          createdAt: online_exam_review_requests.createdAt,
         })
-        .from(grade_objections)
-        .where(and(eq(grade_objections.studentId, me.id), inArray(grade_objections.enrollmentId, objectionCourseIds)))
+        .from(online_exam_review_requests)
+        .where(and(
+          eq(online_exam_review_requests.studentId, me.id),
+          inArray(online_exam_review_requests.enrollmentId, objectionCourseIds),
+        ))
+        .orderBy(desc(online_exam_review_requests.id))
     : [];
-  const objectionExisting: Record<number, { status: string; note: string | null }> = {};
-  for (const o of objectionExistingRows) {
-    objectionExisting[o.enrollmentId] = { status: o.status, note: o.reviewerNote };
+  const objectionExisting: Record<number, { objection?: ObjectionRequestState | null; review?: ObjectionRequestState | null }> = {};
+  for (const q of reviewRequestRows) {
+    const state: ObjectionRequestState = {
+      id: q.id,
+      kind: q.kind === 'OBJECTION' ? 'OBJECTION' : 'REVIEW',
+      status: q.status,
+      reasonText: q.reasonText,
+      professorReply: q.professorReply,
+      proposedTotal: q.proposedTotal != null ? Number(q.proposedTotal) : null,
+      councilDecision: q.councilDecision,
+      councilNote: q.councilNote,
+      createdAt: q.createdAt instanceof Date ? q.createdAt.toISOString() : String(q.createdAt),
+    };
+    const cur = objectionExisting[q.enrollmentId] ?? {};
+    if (state.kind === 'OBJECTION' && !cur.objection) cur.objection = state;
+    if (state.kind === 'REVIEW' && !cur.review) cur.review = state;
+    objectionExisting[q.enrollmentId] = cur;
   }
-  const announcedRows = objectionCourseIds.length
+  // نهایی‌بودن نمره: ردیف ثبت‌نام FINALIZED یا ارائه مهر نهایی خورده
+  const offeringIds = Array.from(new Set(allRows.map(r => r.offeringId)));
+  const finalizedOfferingRows = offeringIds.length
     ? await db
-        .select({ id: enrollments.id, finalizedAt: course_offerings.gradesFinalizedAt })
-        .from(enrollments)
-        .leftJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
-        .where(inArray(enrollments.id, objectionCourseIds))
+        .select({ id: course_offerings.id })
+        .from(course_offerings)
+        .where(and(inArray(course_offerings.id, offeringIds), isNotNull(course_offerings.gradesFinalizedAt)))
     : [];
-  const announcedAtByEnrollment = new Map(announcedRows.map((r) => [r.id, r.finalizedAt]));
-  const now = new Date();
-  const objectionTerms = await Promise.all(
-    academicYears
-      .flatMap(g => g.terms)
-      .map(async (t) => ({
-        termTitle: t.title || `${t.normalized?.displayYear}/${t.normalized?.semester}`,
-        termCode: `${t.normalized?.displayYear ?? ''}/${t.normalized?.semester ?? ''}`,
-        isCurrent: t.isCurrent,
-        rows: await Promise.all(t.rows.map(async (r) => {
-          const isFinalized = r.gradeStatus === 'FINALIZED' || r.grade != null;
-          const end = isFinalized ? await objectionDeadlineFor(me.id, announcedAtByEnrollment.get(r.id) ?? null).catch(() => null) : null;
-          return {
-            enrollmentId: r.id,
-            code: r.code,
-            title: r.title,
-            grade: r.grade != null ? Number(r.grade) : null,
-            gradeStatus: r.gradeStatus,
-            isFinalized,
-            canObjection: !!end && now <= end,
-          };
-        })),
+  const finalizedOfferingIds = new Set(finalizedOfferingRows.map(r => r.id));
+  const objectionTerms = academicYears
+    .flatMap(g => g.terms)
+    .map((t) => ({
+      termTitle: t.title || `${t.normalized?.displayYear}/${t.normalized?.semester}`,
+      termCode: `${t.normalized?.displayYear ?? ''}/${t.normalized?.semester ?? ''}`,
+      isCurrent: t.isCurrent,
+      rows: t.rows.map((r) => ({
+        enrollmentId: r.id,
+        code: r.code,
+        title: r.title,
+        grade: r.grade != null ? Number(r.grade) : null,
+        gradeStatus: r.gradeStatus,
+        hasGrade: r.grade != null,
+        isFinalized: r.gradeStatus === 'FINALIZED' || finalizedOfferingIds.has(r.offeringId),
       })),
-  );
-  const objectionWindowOpen = objectionTerms.some((t) => t.rows.some((r) => r.canObjection));
-  const objectionDeadline = null;
+    }));
 
   return (
     <div className="space-y-4">
@@ -856,8 +875,6 @@ export default async function TranscriptView({
 
         <GradeObjectionPanel
           terms={objectionTerms}
-          windowOpen={objectionWindowOpen}
-          deadline={objectionDeadline}
           existing={objectionExisting}
         />
       </div>

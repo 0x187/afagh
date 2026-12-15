@@ -1,7 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { submitGradeObjectionAction } from '../requests/actions';
+import { submitProvisionalObjectionAction, submitSheetReviewAction } from './objection-actions';
+
+export type ObjectionRequestState = {
+  id: number;
+  kind: 'OBJECTION' | 'REVIEW';
+  status: string;
+  reasonText: string;
+  professorReply: string | null;
+  proposedTotal: number | null;
+  councilDecision: string | null;
+  councilNote: string | null;
+  createdAt: string;
+};
 
 export type ObjectionRow = {
   enrollmentId: number;
@@ -9,8 +21,9 @@ export type ObjectionRow = {
   title: string;
   grade: number | null;
   gradeStatus: string | null;
+  /** نمره نهایی شده است (ردیف FINALIZED یا ارائه مهر نهایی خورده) */
   isFinalized: boolean;
-  canObjection?: boolean;
+  hasGrade: boolean;
 };
 
 export type ObjectionTerm = {
@@ -20,82 +33,100 @@ export type ObjectionTerm = {
   rows: ObjectionRow[];
 };
 
-const statusBadge: Record<string, { label: string; cls: string }> = {
-  PENDING: { label: '⏳ در حال بررسی', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
-  REVIEWED: { label: '🔎 بررسی شد', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
-  ACCEPTED: { label: '✅ پذیرفته شد', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
-  REJECTED: { label: '❌ رد شد', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+export type ExistingRequests = Record<number, {
+  objection?: ObjectionRequestState | null;
+  review?: ObjectionRequestState | null;
+}>;
+
+const OBJECTION_BADGES: Record<string, { label: string; cls: string }> = {
+  OBJECTION_PENDING: { label: '⏳ اعتراض موقت — در انتظار پاسخ استاد', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  OBJECTION_ANSWERED: { label: '✅ پاسخ استاد ثبت شد', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
 };
 
-function jdate(d: string | null): string {
-  if (!d) return '—';
-  const dt = new Date(d);
-  if (Number.isNaN(dt.getTime())) return '—';
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const day = String(dt.getDate()).padStart(2, '0');
-  return `${y}/${m}/${day}`;
-}
+const REVIEW_BADGES: Record<string, { label: string; cls: string }> = {
+  PENDING_HEAD: { label: '⏳ بازبینی برگه — در انتظار بررسی مدیرگروه', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  ASSIGNED: { label: '🔎 بازبینی برگه — مصحح دوم در حال بررسی', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
+  REJECTED: { label: '❌ بازبینی برگه رد شد', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  NO_CHANGE: { label: '✅ بازبینی شد — بدون تغییر نمره', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  COUNCIL: { label: '⚖️ ارجاع به شورای آموزشی', cls: 'bg-indigo-100 text-indigo-900 border-indigo-300' },
+  RESOLVED: { label: '📜 مختومه — حکم شورا اعمال شد', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+};
 
 export default function GradeObjectionPanel({
   terms,
-  windowOpen,
-  deadline,
   existing,
 }: {
   terms: ObjectionTerm[];
-  windowOpen: boolean;
-  deadline: string | null;
-  existing: Record<number, { status: string; note: string | null }>;
+  existing: ExistingRequests;
 }) {
-  const [localStatus, setLocalStatus] = useState<Record<number, { status: string; note: string | null }>>(existing);
-  const [openId, setOpenId] = useState<number | null>(null);
+  const [local, setLocal] = useState<ExistingRequests>(existing);
+  const [open, setOpen] = useState<{ enrollmentId: number; mode: 'OBJECTION' | 'REVIEW' } | null>(null);
   const [text, setText] = useState('');
+  const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<number | null>(null);
+  const [done, setDone] = useState<{ enrollmentId: number; mode: 'OBJECTION' | 'REVIEW' } | null>(null);
 
-  const openRow = terms.flatMap(t => t.rows).find(r => r.enrollmentId === openId) ?? null;
+  const openRow = open ? terms.flatMap(t => t.rows).find(r => r.enrollmentId === open.enrollmentId) ?? null : null;
+  const mode = open?.mode ?? 'OBJECTION';
 
   async function submit() {
-    if (openId == null) return;
+    if (!open) return;
     setBusy(true);
     setError(null);
-    const res = await submitGradeObjectionAction(openId, text);
+    const res = open.mode === 'OBJECTION'
+      ? await submitProvisionalObjectionAction(open.enrollmentId, text)
+      : await submitSheetReviewAction(open.enrollmentId, text);
     setBusy(false);
     if (res.ok) {
-      setLocalStatus(s => ({ ...s, [openId]: { status: 'PENDING', note: null } }));
-      setDone(openId);
-      setOpenId(null);
+      const optimistic: ObjectionRequestState = {
+        id: 0,
+        kind: open.mode,
+        status: open.mode === 'OBJECTION' ? 'OBJECTION_PENDING' : 'PENDING_HEAD',
+        reasonText: text.trim(),
+        professorReply: null,
+        proposedTotal: null,
+        councilDecision: null,
+        councilNote: null,
+        createdAt: new Date().toISOString(),
+      };
+      setLocal(prev => {
+        const cur = prev[open.enrollmentId] ?? {};
+        return {
+          ...prev,
+          [open.enrollmentId]: open.mode === 'OBJECTION'
+            ? { ...cur, objection: optimistic }
+            : { ...cur, review: optimistic },
+        };
+      });
+      setDone({ enrollmentId: open.enrollmentId, mode: open.mode });
+      setOpen(null);
       setText('');
+      setAck(false);
     } else {
-      setError(res.error || 'خطا در ثبت اعتراض.');
+      setError(res.error || 'خطا در ثبت درخواست.');
     }
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <div className="bg-slate-800 text-white px-4 py-2.5 flex items-center justify-between">
-        <h3 className="font-extrabold text-sm">📑 کارنامه نیمسال و اعتراض به نمره</h3>
-        <span className="text-2xs font-bold">
-          {windowOpen ? (
-            <span className="text-emerald-200">{deadline ? `پنجره اعتراض باز تا ${jdate(deadline)}` : 'بر اساس آیین‌نامه، برای برخی دروس باز است'}</span>
-          ) : (
-            <span className="text-amber-200">در حال حاضر بازهٔ اعتراض فعالی وجود ندارد</span>
-          )}
+    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden print:hidden">
+      <div className="bg-slate-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-extrabold text-sm">📑 کارنامه نیمسال، اعتراض به نمره و بازبینی برگه</h3>
+        <span className="text-2xs font-bold text-slate-200">
+          دو مسیر جدا بر اساس وضعیت نمره
         </span>
       </div>
 
-      <div className="p-3 text-xs text-slate-600 bg-slate-50 border-b border-slate-200">
-        نمرات هر نیمسال را به تفکیک مشاهده کنید. اعتراض به نمره تنها در بازهٔ زمانی اعتراض (تعیین‌شده توسط آموزش) و برای
-        دروسی که نمره‌شان قطعی شده امکان‌پذیر است. پس از ثبت، کارشناس آموزش آن را بررسی و نتیجه را اعلام می‌کند.
+      <div className="p-3 text-xs leading-5 text-slate-600 bg-slate-50 border-b border-slate-200 space-y-1">
+        <p>
+          <b className="text-amber-800">۱) اعتراض به نمرهٔ موقت (پیش از نهایی‌شدن نمرات):</b> وقتی استاد نمره را ثبت کرده ولی هنوز نهایی نشده،
+          اعتراض شما مستقیم به <b>استاد همان درس</b> می‌رسد؛ خود استاد آن را بررسی می‌کند و پاسخ/نتیجه را ثبت می‌کند.
+        </p>
+        <p>
+          <b className="text-indigo-800">۲) درخواست بازبینی برگه (پس از نهایی‌شدن نمرات):</b> روند جداگانه‌ای دارد؛ درخواست به <b>مدیرگروه</b> می‌رود،
+          در صورت نیاز <b>مصحح دوم</b> تعیین می‌شود و اگر نمره تغییر کند، با <b>حکم شورای آموزشی</b> اعمال می‌شود.
+        </p>
       </div>
-
-      {!windowOpen && (
-        <div className="m-3 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-2xs font-bold text-amber-900">
-          🔒 در حال حاضر پنجرهٔ اعتراض به نمره باز نیست (زمان‌بندی اعتراض توسط آموزش تعیین نشده یا به پایان رسیده). دکمه‌های اعتراض تا باز شدن پنجره قفل هستند.
-        </div>
-      )}
 
       <div className="p-3 space-y-3">
         {terms.length === 0 && (
@@ -114,39 +145,73 @@ export default function GradeObjectionPanel({
                   <th scope="col" className="p-1.5 text-center w-16">کد درس</th>
                   <th scope="col" className="p-1.5">نام درس</th>
                   <th scope="col" className="p-1.5 text-center w-14">نمره</th>
-                  <th scope="col" className="p-1.5 text-center w-32">وضعیت / اعتراض</th>
+                  <th scope="col" className="p-1.5 text-center w-48">وضعیت / درخواست</th>
                 </tr>
               </thead>
               <tbody>
                 {t.rows.map(r => {
-                  const st = localStatus[r.enrollmentId];
-                  const badge = st ? statusBadge[st.status] : undefined;
+                  const st = local[r.enrollmentId] ?? {};
+                  const objBadge = st.objection ? OBJECTION_BADGES[st.objection.status] : undefined;
+                  const revBadge = st.review ? REVIEW_BADGES[st.review.status] : undefined;
+                  const canObjection = r.hasGrade && !r.isFinalized && !st.objection;
+                  const canReview = r.hasGrade && r.isFinalized && !st.review;
                   return (
-                    <tr key={r.enrollmentId} className="border-b border-slate-100 last:border-0">
+                    <tr key={r.enrollmentId} className="border-b border-slate-100 last:border-0 align-top">
                       <td className="p-1.5 text-center font-mono text-3xs" dir="ltr">{r.code}</td>
-                      <td className="p-1.5 font-semibold text-slate-900">{r.title}</td>
+                      <td className="p-1.5 font-semibold text-slate-900">
+                        {r.title}
+                        {r.hasGrade && !r.isFinalized && (
+                          <span className="ms-1 inline-block text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 rounded px-1">
+                            نمرهٔ موقت
+                          </span>
+                        )}
+                      </td>
                       <td className="p-1.5 text-center font-black font-mono">
                         {r.grade != null ? r.grade.toFixed(2) : '—'}
                       </td>
-                      <td className="p-1.5 text-center">
-                        {(() => {
-                          const canObj = r.canObjection ?? windowOpen;
-                          if (badge) return (
-                            <span className={`inline-block text-3xs font-bold px-2 py-0.5 rounded-full border ${badge.cls}`}>
-                              {badge.label}
+                      <td className="p-1.5 text-center space-y-1">
+                        {objBadge && (
+                          <div>
+                            <span className={`inline-block text-3xs font-bold px-2 py-0.5 rounded-full border ${objBadge.cls}`} title={st.objection?.reasonText}>
+                              {objBadge.label}
                             </span>
-                          );
-                          if (!r.isFinalized) return <span className="text-3xs text-slate-400">نمره قطعی نشده</span>;
-                          if (!canObj) return <span className="text-3xs text-slate-400">خارج از بازه اعتراض</span>;
-                          return (
-                            <button
-                              onClick={() => { setOpenId(r.enrollmentId); setDone(null); setError(null); setText(''); }}
-                              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-3xs font-extrabold shadow"
-                            >
-                              اعتراض
-                            </button>
-                          );
-                        })()}
+                            {st.objection?.professorReply && (
+                              <p className="mt-1 text-3xs text-slate-600 leading-4">پاسخ استاد: {st.objection.professorReply}</p>
+                            )}
+                          </div>
+                        )}
+                        {revBadge && (
+                          <div>
+                            <span className={`inline-block text-3xs font-bold px-2 py-0.5 rounded-full border ${revBadge.cls}`} title={st.review?.reasonText}>
+                              {revBadge.label}
+                            </span>
+                            {st.review?.status === 'RESOLVED' && st.review.proposedTotal != null && (
+                              <p className="mt-1 text-3xs text-slate-600 leading-4">
+                                نمرهٔ پیشنهادی: {st.review.proposedTotal}
+                                {st.review.councilDecision === 'KEEP_ORIGINAL' ? ' (نمرهٔ اولیه تأیید شد)' : ' (اعمال شد)'}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {canObjection && (
+                          <button
+                            onClick={() => { setOpen({ enrollmentId: r.enrollmentId, mode: 'OBJECTION' }); setDone(null); setError(null); setText(''); setAck(false); }}
+                            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-3xs font-extrabold shadow"
+                          >
+                            اعتراض به نمره (موقت)
+                          </button>
+                        )}
+                        {canReview && (
+                          <button
+                            onClick={() => { setOpen({ enrollmentId: r.enrollmentId, mode: 'REVIEW' }); setDone(null); setError(null); setText(''); setAck(false); }}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-3xs font-extrabold shadow"
+                          >
+                            درخواست بازبینی برگه
+                          </button>
+                        )}
+                        {!r.hasGrade && (
+                          <span className="text-3xs text-slate-400">نمره ثبت نشده</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -158,41 +223,66 @@ export default function GradeObjectionPanel({
         ))}
       </div>
 
-      {/* مودال ثبت اعتراض */}
-      {openRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpenId(null)}>
+      {/* مودال ثبت اعتراض موقت / درخواست بازبینی برگه */}
+      {openRow && open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(null)}>
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-4 space-y-3" onClick={e => e.stopPropagation()}>
             <h4 className="font-extrabold text-slate-900 text-sm">
-              اعتراض به نمرهٔ {openRow.title} <span className="font-mono text-2xs text-slate-500" dir="ltr">({openRow.code})</span>
+              {mode === 'OBJECTION' ? 'اعتراض به نمرهٔ موقت' : 'درخواست بازبینی برگه'} — {openRow.title}{' '}
+              <span className="font-mono text-2xs text-slate-500" dir="ltr">({openRow.code})</span>
             </h4>
             {openRow.grade != null && (
               <p className="text-xs text-slate-600">نمرهٔ فعلی: <b className="font-mono">{openRow.grade.toFixed(2)}</b></p>
+            )}
+            {mode === 'OBJECTION' ? (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-2xs leading-5 text-amber-900">
+                این اعتراض مستقیم برای <b>استاد درس</b> ارسال می‌شود؛ خود استاد آن را بررسی می‌کند و پاسخ/نتیجه را ثبت می‌کند.
+                این مسیر فقط برای نمرهٔ <b>موقت</b> (پیش از نهایی‌شدن) است.
+              </p>
+            ) : (
+              <div className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-2xs leading-5 text-rose-900 space-y-1.5">
+                <p className="font-extrabold">⚠️ توجه:</p>
+                <p>
+                  اگر در بازبینی برگه نمره تغییر کند، نمرهٔ جدید <b>با حکم شورای آموزشی</b> اعمال خواهد شد؛
+                  <b> حتی اگر نمرهٔ کمتری به دست آید، همان نمرهٔ کمتر در کارنامهٔ شما اعمال می‌شود.</b>
+                </p>
+                <label className="flex items-start gap-2 font-bold cursor-pointer">
+                  <input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} className="mt-0.5 w-3.5 h-3.5 accent-rose-600" />
+                  <span>این هشدار را خواندم و می‌پذیرم.</span>
+                </label>
+              </div>
             )}
             <textarea
               value={text}
               onChange={e => setText(e.target.value)}
               rows={4}
-              placeholder="دلیل اعتراض خود را به‌طور دقیق بنویسید (حداقل ۵ کاراکتر)..."
+              placeholder={mode === 'OBJECTION'
+                ? 'دلیل اعتراض خود را دقیق بنویسید (حداقل ۱۰ کاراکتر)...'
+                : 'دلیل درخواست بازبینی برگه را دقیق بنویسید (حداقل ۱۰ کاراکتر)...'}
               className="w-full border border-slate-300 rounded-xl p-2 text-xs"
             />
             {error && <p className="text-2xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">{error}</p>}
             <div className="flex items-center justify-end gap-2">
-              <button onClick={() => setOpenId(null)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">انصراف</button>
+              <button onClick={() => setOpen(null)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">انصراف</button>
               <button
                 onClick={submit}
-                disabled={busy || text.trim().length < 5}
-                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow disabled:opacity-50"
+                disabled={busy || text.trim().length < 10 || (mode === 'REVIEW' && !ack)}
+                className={`px-4 py-1.5 rounded-xl text-white text-xs font-extrabold shadow disabled:opacity-50 ${
+                  mode === 'OBJECTION' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
-                {busy ? 'در حال ثبت...' : 'ثبت اعتراض'}
+                {busy ? 'در حال ثبت...' : mode === 'OBJECTION' ? 'ثبت اعتراض موقت' : 'ثبت درخواست بازبینی'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {done != null && (
+      {done && (
         <div className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-2xs font-bold text-emerald-900">
-          ✅ اعتراض شما ثبت شد و در حال بررسی توسط کارشناس آموزش است.
+          {done.mode === 'OBJECTION'
+            ? '✅ اعتراض شما ثبت شد و برای بررسی به استاد درس ارسال شد.'
+            : '✅ درخواست بازبینی برگه ثبت شد و برای بررسی به مدیرگروه ارسال شد.'}
         </div>
       )}
     </div>

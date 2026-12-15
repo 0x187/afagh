@@ -1,6 +1,6 @@
 import { desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { document_categories, document_types, student_documents, users } from '@/db/schema';
+import { document_categories, document_requests, document_types, student_documents, students, users } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import ArchiveClient from './ArchiveClient';
@@ -25,6 +25,9 @@ export default async function ArchivePage() {
  status: student_documents.verificationStatus,
  reason: student_documents.rejectionReason,
  uploadedAt: student_documents.uploadedAt,
+ qualityStatus: student_documents.qualityStatus,
+ qualityScore: student_documents.qualityScore,
+ qualityNotes: student_documents.qualityNotes,
  firstName: users.firstName, lastName: users.lastName, nationalCode: users.nationalCode,
  category: document_categories.title,
  type: document_types.title,
@@ -38,6 +41,32 @@ export default async function ArchivePage() {
 
  const cats = await db.select().from(document_categories).where(scopeOf(document_categories.universityId));
  const types = await db.select().from(document_types).where(scopeOf(document_types.universityId));
+
+ // ── درخواست‌های مدرک از دانشجو (مهاجرت ۰۱۶۷) ──
+ const requestRows = await db
+ .select({
+   id: document_requests.id,
+   title: document_requests.title,
+   note: document_requests.note,
+   status: document_requests.status,
+   dueDate: document_requests.dueDate,
+   createdAt: document_requests.createdAt,
+   qualityStatus: document_requests.qualityStatus,
+   qualityScore: document_requests.qualityScore,
+   qualityNotes: document_requests.qualityNotes,
+   expertNote: document_requests.expertNote,
+   documentId: document_requests.documentId,
+   fileName: student_documents.fileName,
+   docStatus: student_documents.verificationStatus,
+   firstName: users.firstName, lastName: users.lastName, studentCode: students.studentCode,
+ })
+ .from(document_requests)
+ .innerJoin(users, eq(users.id, document_requests.studentUserId))
+ .leftJoin(students, eq(students.userId, document_requests.studentUserId))
+ .leftJoin(student_documents, eq(student_documents.id, document_requests.documentId))
+ .where(scopeOf(document_requests.universityId))
+ .orderBy(desc(document_requests.id))
+ .limit(200);
 
  return (
  <div className="space-y-4">
@@ -53,6 +82,15 @@ export default async function ArchivePage() {
  uploadedAt: r.uploadedAt ? r.uploadedAt.toISOString() : null,
  student: r.firstName + ' ' + r.lastName, nationalCode: r.nationalCode,
  category: r.category ?? '—', type: r.type ?? '—',
+ qualityStatus: r.qualityStatus, qualityScore: r.qualityScore, qualityNotes: r.qualityNotes,
+ }))}
+ requests={requestRows.map(r => ({
+   id: r.id, title: r.title, note: r.note, status: r.status,
+   dueDate: r.dueDate ? r.dueDate.toISOString() : null,
+   createdAt: r.createdAt ? r.createdAt.toISOString() : null,
+   qualityStatus: r.qualityStatus, qualityScore: r.qualityScore, qualityNotes: r.qualityNotes,
+   expertNote: r.expertNote, documentId: r.documentId, fileName: r.fileName, docStatus: r.docStatus,
+   student: `${r.firstName ?? ''} ${r.lastName ?? ''}`.trim(), studentCode: r.studentCode,
  }))}
  stFa={stFa} stColor={stColor}
  cats={cats.map(c => ({ id: c.id, title: c.title }))}
