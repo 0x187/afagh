@@ -5249,3 +5249,21 @@ export const online_exam_review_requests = pgTable('online_exam_review_requests'
   index('idx_oerr_prof_status').on(t.professorStaffId, t.status),
   index('idx_oerr_enrollment').on(t.enrollmentId),
 ]);
+
+// ── P1-06: اعلان‌های زمان‌بندی‌شده (حذف‌و‌اضافه، معرفی به استاد و ...) ──
+export const announcements = pgTable('announcements', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  body: text('body').notNull(),
+  audience: varchar('audience', { length: 20 }).notNull().default('ALL'), // ALL | STUDENT | PROFESSOR
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt').notNull(),
+  isActive: integer('isActive').notNull().default(1),
+  createdBy: integer('createdBy').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_announcements_uni_active').on(t.universityId, t.isActive),
+  index('idx_announcements_window').on(t.startsAt, t.endsAt),
+]);

@@ -22,6 +22,8 @@ import { contractTypeLabel } from '@/lib/professor-labels';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import VirtualClassroomWidget from '@/components/VirtualClassroomWidget';
 import MessengerOnboardBanner from '@/components/MessengerOnboardBanner';
+import AnnouncementsBanner from '@/components/AnnouncementsBanner';
+import { getActiveAnnouncementsFor } from '@/lib/announcements';
 import PanelHero from '@/components/PanelHero';
 import Icon from '@/components/ui/Icon';
 import { getTodayLiveClasses, hasVirtualClassroomSetup } from '@/lib/moodle-bbb';
@@ -46,6 +48,7 @@ export default async function ProfessorHome() {
   if (!me) return <p className="card">پروندهٔ هیئت علمی یافت نشد.</p>;
 
   const universityId = me.universityId ?? user.universityId ?? null;
+  const activeAnnouncements = await getActiveAnnouncementsFor(universityId, 'PROFESSOR').catch(() => []);
 
   const [termFilter, liveSessions, vcConfigured, uniRows] = await Promise.all([
     professorTermFilter(universityId),
@@ -199,6 +202,9 @@ export default async function ProfessorHome() {
 
   return (
     <div className="space-y-6" dir="rtl">
+
+      {/* اعلان‌های زمان‌بندی‌شدهٔ فعال دانشگاه (P1-06) */}
+      <AnnouncementsBanner items={activeAnnouncements} />
 
       {/* ویجت کلاس مجازی فقط وقتی رندر می‌شود که در سامانه برای این استاد
           اتاق کلاس آنلاین تعریف شده باشد. اگر Moodle/BBB راه‌اندازی نشده

@@ -18,8 +18,10 @@ import {
 } from '@/lib/student-dashboard-helpers';
 import { isDemoStudentUser } from '@/lib/demo-accounts';
 import MessengerOnboardBanner from '@/components/MessengerOnboardBanner';
+import AnnouncementsBanner from '@/components/AnnouncementsBanner';
 import PanelHero from '@/components/PanelHero';
 import Icon from '@/components/ui/Icon';
+import { getActiveAnnouncementsFor } from '@/lib/announcements';
 import Link from 'next/link';
 import { DemoDashboard } from './demo-sections';
 
@@ -30,9 +32,10 @@ export default async function StudentDashboardPage() {
   const me = await getStudentByUser(user.id);
   if (!me) return <p className="card p-6 text-center text-slate-500">پروندهٔ دانشجویی یافت نشد.</p>;
 
-  const [termScope, demo, levelRows] = await Promise.all([
+  const [termScope, demo, activeAnnouncements, levelRows] = await Promise.all([
     getTermScope(me.universityId),
     isDemoStudentUser(user.id),
+    getActiveAnnouncementsFor(me.universityId ?? null, 'STUDENT').catch(() => []),
     // مقطع تحصیلی — برای اینکه کاشی‌های «استاد راهنما / پایان‌نامه» فقط به
     // دانشجوی ارشد و دکتری نشان داده شوند (کاردانی/کارشناسی پایان‌نامه ندارند).
     me.degreeLevelId
@@ -146,6 +149,9 @@ export default async function StudentDashboardPage() {
           { label: 'واحد', value: unitsSum.toLocaleString('fa-IR') },
         ]}
       />
+
+      {/* اعلان‌های زمان‌بندی‌شدهٔ فعال دانشگاه (P1-06) */}
+      <AnnouncementsBanner items={activeAnnouncements} />
 
       {/* ========================================================================= */}
       {/* 3. QUICK ACTION SERVICE PORTAL (میز دسترسی سریع به امکانات) */}

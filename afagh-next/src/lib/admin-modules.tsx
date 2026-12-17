@@ -486,6 +486,18 @@ export const ADMIN_MODULES: AdminModule[] = [
     inGrid: true,
   },
   {
+    href: '/admin/announcements',
+    icon: <Icon emoji="📢" />,
+    title: 'اعلان‌های زمان‌بندی‌شده',
+    desc: 'اعلان بازهٔ حذف‌و‌اضافه، معرفی به استاد و پیام‌های زمان‌دار دانشجو/استاد',
+    group: 'settings',
+    roles: ['ADMIN'],
+    accent: 'from-amber-950 to-yellow-950 border-amber-700/50',
+    iconBg: 'bg-amber-700/80 border-amber-500/50',
+    inNav: true,
+    inGrid: true,
+  },
+  {
     href: '/admin/warnings',
     icon: <Icon emoji="⏰" />,
     title: 'هشدار‌های زمان‌بندی‌شده',
