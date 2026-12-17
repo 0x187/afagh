@@ -523,3 +523,25 @@ CREATE INDEX IF NOT EXISTS "idx_enr_offering" ON "enrollments" ("offeringId");
 
 -- طراحیِ نام‌دار کارت دانشجو (انتخاب هنگام صدور) — بدون جدول جدید
 ALTER TABLE student_cards ADD COLUMN IF NOT EXISTS "designId" varchar(40);
+
+-- P0-01 request policy matrix
+CREATE TABLE IF NOT EXISTS "request_policies" (
+  "id" serial PRIMARY KEY,
+  "universityId" integer NOT NULL REFERENCES "universities"("id"),
+  "processId" integer NOT NULL REFERENCES "process_definitions"("id") ON DELETE CASCADE,
+  "windowStartAt" timestamp,
+  "windowEndAt" timestamp,
+  "maxCountPerTerm" integer,
+  "maxUnits" integer,
+  "firstTermFee" integer,
+  "maxSemesters" integer,
+  "smsMaxLength" integer,
+  "preventDuplicateOpen" integer NOT NULL DEFAULT 0,
+  "prereqProcessCode" varchar(50),
+  "isActive" integer NOT NULL DEFAULT 1,
+  "updatedAt" timestamp DEFAULT now(),
+  "createdAt" timestamp DEFAULT now(),
+  CONSTRAINT "uq_request_policies_uni_proc" UNIQUE ("universityId", "processId")
+);
+CREATE INDEX IF NOT EXISTS "idx_request_policies_uni" ON "request_policies"("universityId");
+CREATE INDEX IF NOT EXISTS "idx_request_policies_proc" ON "request_policies"("processId");

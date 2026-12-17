@@ -154,6 +154,9 @@ export default function LoginCard({ rememberDays = 0, rememberDaysLabel = '', de
           )}
           {err && <p role="alert" className="rounded-xl bg-red-50 p-2 text-center text-sm text-red-700 dark:border dark:border-red-800 dark:bg-red-950 dark:text-red-200">{err}</p>}
           <button className="btn-primary w-full" disabled={!ready || busy}>{busy ? 'در حال ورود…' : 'ورود'}</button>
+          <p className="text-center text-xs">
+            <a href="/forgot-password" className="font-bold text-indigo-700 hover:underline dark:text-indigo-300">رمز عبور را فراموش کرده‌اید؟</a>
+          </p>
           <p className="text-center text-2xs text-slate-500 dark:text-slate-400 leading-5">
             ورود اول؟ گذرواژهٔ اولیهٔ شما همان <b className="font-black text-slate-700 dark:text-slate-200">کد ملی</b> است و پس از ورود، سامانه شما را برای تغییر گذرواژه هدایت می‌کند.
             {' '}<a href="/help?tab=shared" className="text-indigo-700 dark:text-indigo-300 font-bold hover:underline">راهنمای ورود</a>

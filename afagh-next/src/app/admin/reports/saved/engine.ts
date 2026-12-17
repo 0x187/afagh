@@ -20,6 +20,14 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { escapeLikeChars, toEnDigits } from '@/lib/persian-search';
 import { formatReportCell } from '@/lib/report-format';
+import { maskBirthCert, maskMobile, maskNationalCode } from '@/lib/pii-mask';
+
+const SENSITIVE_PII_MASKERS: Record<string, (v: unknown) => string> = {
+  nationalcode: maskNationalCode,
+  mobile: maskMobile,
+  payermobile: maskMobile,
+  birthcertno: maskBirthCert,
+};
 import type { ReportColumn, ReportResult } from '../report-helpers';
 import {
   getField,
@@ -181,9 +189,13 @@ export async function runCatalogReport(
     const out: Record<string, unknown> = { ...r };
     for (const c of columns) {
       const map = options[c.field.ref as OptionRef];
-      if (!map || !c.field.ref) continue;
-      const hit = map.find(o => o.value === String(r[c.alias]));
-      if (hit) out[c.alias] = hit.label;
+      if (map && c.field.ref) {
+        const hit = map.find(o => o.value === String(r[c.alias]));
+        if (hit) out[c.alias] = hit.label;
+      }
+      // PII masking by default (preview/export): nationalCode, mobile, payerMobile, birthCertNo.
+      const masker = SENSITIVE_PII_MASKERS[String(c.field.key ?? '').trim().toLowerCase()];
+      if (masker) out[c.alias] = masker(out[c.alias]);
     }
     return out;
   });

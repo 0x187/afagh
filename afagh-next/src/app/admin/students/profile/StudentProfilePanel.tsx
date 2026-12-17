@@ -27,6 +27,7 @@ import { COURSE_TYPE_FA, SAMA_STATUS_TITLE, QUOTA_FA, STUDENT_STATUS_FA, student
 import { dateToJalali, faNum } from '../transcript-utils';
 import { faId } from '@/lib/calendar';
 import { normalizeFa, toEnDigits } from '@/lib/persian-search';
+import { maskBirthCert, maskMobile, maskNationalCode } from '@/lib/pii-mask';
 
 // ── لوک‌آپ دورهٔ سما (COURSTYPE) از واژهنامهٔ واحد student-labels (فایل «دوره.txt» سما —
 //    همان منبع پذیرش/آموزش و ماتریس شهریه‌پردازی مالی؛ کپی محلی ممنوع) ──
@@ -361,7 +362,7 @@ export default function StudentProfilePanel({
  <section className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
  <TextField label="نام" value={String(profile.firstName ?? '')} onChange={bind('firstName')} />
  <TextField label="نام خانوادگی" value={String(profile.lastName ?? '')} onChange={bind('lastName')} />
- <TextField label="کد ملی" value={String(profile.nationalCode ?? '')} onChange={bind('nationalCode')} mono dir="ltr" hint="۱۰ رقم" />
+ <TextField label="کد ملی" value={editing ? String(profile.nationalCode ?? '') : maskNationalCode(profile.nationalCode)} onChange={bind('nationalCode')} mono dir="ltr" hint={editing ? '۱۰ رقم' : 'نمایش ماسک‌شده (فقط ۴ رقم آخر)'} />
  <TextField
  label="تاریخ تولد (شمسی)"
  value={String(profile.birthDate ?? '')}
@@ -466,7 +467,7 @@ export default function StudentProfilePanel({
  />
  <TextField label="نام پدر" value={String(profile.fatherName ?? '')} onChange={bind('fatherName')} />
  <SelectField label="جنسیت" value={String(profile.gender ?? '')} onChange={bind('gender')} options={GENDER_OPTIONS} />
- <TextField label="شمارهٔ شناسنامه" value={String(profile.birthCertNo ?? '')} onChange={bind('birthCertNo')} dir="ltr" mono />
+ <TextField label="شمارهٔ شناسنامه" value={editing ? String(profile.birthCertNo ?? '') : maskBirthCert(profile.birthCertNo)} onChange={bind('birthCertNo')} dir="ltr" mono hint={editing ? undefined : 'نمایش ماسک‌شده'} />
  <GeoSelect
  label="محل صدور"
  value={String(profile.placeOfIssue ?? '')}
@@ -479,7 +480,7 @@ export default function StudentProfilePanel({
  places={geoPlaces}
  onChange={editing ? v => onField('placeOfBirth', v) : undefined}
  />
- <TextField label="شمارهٔ همراه" value={String(profile.mobile ?? '')} onChange={bind('mobile')} dir="ltr" mono maxLength={11} inputMode="tel" />
+ <TextField label="شمارهٔ همراه" value={editing ? String(profile.mobile ?? '') : maskMobile(profile.mobile)} onChange={bind('mobile')} dir="ltr" mono maxLength={11} inputMode="tel" hint={editing ? undefined : 'نمایش ماسک‌شده'} />
  <TextField label="تلفن ثابت منزل" value={String(profile.homeTell ?? '')} onChange={bind('homeTell')} dir="ltr" mono />
  </section>
 

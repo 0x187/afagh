@@ -6,6 +6,7 @@ import { ENTRY_METHODS } from '@/lib/entry-methods';
 import { bestSuggestion } from '@/lib/sanjesh/major-suggest';
 import { simulateStudentId, validateFormula, degreeCodeFor, FORMULA_TOKENS } from '@/lib/student-id-formula';
 import { ClientTh, useClientTable, type ColumnDef } from '@/components/DataTable';
+import { maskMobile, maskNationalCode } from '@/lib/pii-mask';
 import {
  assignStudentNumbersAction,
  finalRegisterStudentsAction,
@@ -201,7 +202,7 @@ export default function AdmissionsClient({
  label: 'کد دانشگاه',
  get: s => s.profile?.universityCode || s.rawSanjeshData?.universityCode || '',
  },
- { key: 'mobile', label: 'موبایل', get: s => s.profile?.mobile || s.mobile || '' },
+ { key: 'mobile', label: 'موبایل', get: s => maskMobile(s.profile?.mobile || s.mobile || '') },
  {
  key: 'status',
  label: 'وضعیت',
@@ -581,7 +582,7 @@ export default function AdmissionsClient({
  };
  const rows = stagingList.map(s => [
  s.assignedStudentCode ?? '',
- s.nationalCode,
+ maskNationalCode(s.nationalCode),
  s.fullName ?? '',
  s.rawSanjeshData?.sanjeshCode ?? '',
  s.rawSanjeshData?.examType ?? '',
@@ -849,7 +850,7 @@ export default function AdmissionsClient({
  {autoLinked.map((it: any) => (
  <tr key={it.stagingId} className="border-t border-slate-100 dark:border-slate-800">
  <td className="p-1.5 font-bold text-slate-900 dark:text-slate-100">{it.fullName}</td>
- <td className="p-1.5 tabular-nums text-slate-500" dir="ltr">{it.nationalCode}</td>
+ <td className="p-1.5 tabular-nums text-slate-500" dir="ltr" title="کد ملی ماسک شده">{maskNationalCode(it.nationalCode)}</td>
  <td className="p-1.5 font-mono tabular-nums text-emerald-700 dark:text-emerald-400" dir="ltr">
  {it.autoLink.studentCode ?? '—'}
  </td>
@@ -880,7 +881,7 @@ export default function AdmissionsClient({
  <div className="flex flex-wrap items-center justify-between gap-2">
  <div className="text-xs">
  <span className="font-black text-slate-900">{it.fullName}</span>
- <span className="text-slate-500 mr-2 tabular-nums" dir="ltr">{it.nationalCode}</span>
+ <span className="text-slate-500 mr-2 tabular-nums" dir="ltr" title="کد ملی ماسک شده">{maskNationalCode(it.nationalCode)}</span>
  {it.sameMajorYearActive && (
  <span className="mr-2 px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-bold text-3xs">احتمال تکرار: پرونده فعال با همین رشته و ورودی</span>
  )}
@@ -1514,7 +1515,7 @@ export default function AdmissionsClient({
  ? <span className="font-mono font-bold text-sky-700 dark:text-sky-300" dir="ltr">{s.assignedStudentCode}</span>
  : <span className="text-slate-300">—</span>}
  </td>
- <td className="p-2 font-mono font-bold text-slate-800" dir="ltr">{s.nationalCode}</td>
+ <td className="p-2 font-mono font-bold text-slate-800" dir="ltr" title="کد ملی ماسک شده">{maskNationalCode(s.nationalCode)}</td>
  <td className="p-2 text-slate-800 whitespace-nowrap">{p.firstName || '—'}</td>
  <td className="p-2 text-slate-800 whitespace-nowrap">{p.lastName || s.fullName || '—'}</td>
  <td className="p-2 text-slate-600 whitespace-nowrap">{p.fatherName || '—'}</td>
@@ -1534,7 +1535,7 @@ export default function AdmissionsClient({
  <td className="p-2 font-mono text-slate-600" dir="ltr">
  {p.universityCode || s.rawSanjeshData?.universityCode || '—'}
  </td>
- <td className="p-2 font-mono text-slate-600" dir="ltr">{p.mobile || s.mobile || '—'}</td>
+ <td className="p-2 font-mono text-slate-600" dir="ltr" title="موبایل ماسک شده">{maskMobile(p.mobile || s.mobile || '')}</td>
  <td className="p-2 whitespace-nowrap">
  <span
  className={`px-2 py-0.5 rounded-full text-3xs font-bold ${
@@ -1617,7 +1618,7 @@ export default function AdmissionsClient({
 
  return (
  <tr key={st.id} className="border-b border-slate-100 hover:bg-slate-50 transition">
- <td className="p-3 font-mono font-bold text-slate-800" dir="ltr">{st.nationalCode}</td>
+ <td className="p-3 font-mono font-bold text-slate-800" dir="ltr" title="کد ملی ماسک شده">{maskNationalCode(st.nationalCode)}</td>
  <td className="p-3 font-semibold text-slate-900">{st.fullName}</td>
  <td className="p-3 font-mono text-indigo-900 font-bold">{st.rawSanjeshData?.sanjeshCode || ''}</td>
  <td className="p-3 text-slate-600 font-mono">{st.rawSanjeshData?.examType || ''}</td>

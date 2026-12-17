@@ -1655,6 +1655,37 @@ export const process_transitions = pgTable('process_transitions', {
   isFinal: integer('isFinal').default(0)
 });
 
+// ── ماتریس سیاست درخواست (P0-01) — محدودیت/شرط ثبت درخواست به ازای دانشگاه+فرآیند ──
+export const request_policies = pgTable('request_policies', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  processId: integer('processId').notNull().references(() => process_definitions.id, { onDelete: 'cascade' }),
+  // بازهٔ زمانی مجاز ثبت (تهی = بدون محدودیت)
+  windowStartAt: timestamp('windowStartAt'),
+  windowEndAt: timestamp('windowEndAt'),
+  // سقف تعداد درخواست در هر ترم جاری
+  maxCountPerTerm: integer('maxCountPerTerm'),
+  // سقف واحد (برای فرآیندهای مرتبط با واحد/درس)
+  maxUnits: integer('maxUnits'),
+  // هزینهٔ ترم اول (ریال) — در صورت تعیین، جایگزین/مبنای هزینهٔ ترم اول می‌شود
+  firstTermFee: integer('firstTermFee'),
+  // حداکثر نیمسال مجاز برای ثبت این درخواست
+  maxSemesters: integer('maxSemesters'),
+  // حداکثر طول پیامک (کاراکتر)
+  smsMaxLength: integer('smsMaxLength'),
+  // جلوگیری از ثبت درخواست تکراریِ باز (در جریان) برای همان فرآیند
+  preventDuplicateOpen: integer('preventDuplicateOpen').notNull().default(0),
+  // وابستگی: کد فرآیندی که باید پیش‌تر تأیید نهایی شده باشد
+  prereqProcessCode: varchar('prereqProcessCode', { length: 50 }),
+  isActive: integer('isActive').notNull().default(1),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_request_policies_uni_proc').on(t.universityId, t.processId),
+  index('idx_request_policies_uni').on(t.universityId),
+  index('idx_request_policies_proc').on(t.processId),
+]);
+
 export const student_requests = pgTable('student_requests', {
   id: serial('id').primaryKey(),
   trackingCode: varchar('trackingCode', { length: 30 }).notNull().unique(),

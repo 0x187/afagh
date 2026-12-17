@@ -8,7 +8,10 @@ import {
  adminRejectWorkflowStepAction,
  adminReturnWorkflowStepAction,
  adminRunSlaTimeoutCheckerAction,
- adminSaveProcessDefinitionAction, renderWorkflowDocAction } from './actions';
+   adminSaveProcessDefinitionAction,
+  adminSaveRequestPolicyAction,
+  renderWorkflowDocAction,
+} from './actions';
 import Modal from '@/components/ui/Modal';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { WORKFLOW_TERMINAL_STATUSES, isTerminalStatus, splitActiveArchived } from '@/lib/request-status';
@@ -142,9 +145,24 @@ interface AnalyticsData {
  }[];
 }
 
+interface RequestPolicyItem {
+ processId: number;
+ windowStartAt: string | null;
+ windowEndAt: string | null;
+ maxCountPerTerm: number | null;
+ maxUnits: number | null;
+ firstTermFee: number | null;
+ maxSemesters: number | null;
+ smsMaxLength: number | null;
+ preventDuplicateOpen: boolean;
+ prereqProcessCode: string | null;
+ isActive: boolean;
+}
+
 interface AdminWorkflowsClientProps {
  processes: ProcessItem[];
  inbox: RequestInboxItem[];
+ policies?: RequestPolicyItem[];
  analytics: AnalyticsData;
 }
 
@@ -215,6 +233,7 @@ const roleLabel = (code?: string | null, fallback = '—'): string => {
 export default function AdminWorkflowsClient({
  processes: initialProcesses,
  inbox: initialInbox,
+ policies: initialPolicies = [],
  analytics,
 }: AdminWorkflowsClientProps) {
  const [activeTab, setActiveTab] = useState<'INBOX' | 'DESIGNER' | 'ANALYTICS'>('INBOX');
@@ -228,6 +247,62 @@ export default function AdminWorkflowsClient({
  const visibleInbox = inboxView === 'active' ? activeInbox : archivedInbox;
  const [processesList, setProcessesList] = useState<ProcessItem[]>(initialProcesses);
  const [selectedProcessId, setSelectedProcessId] = useState<number>(initialProcesses[0]?.id || 1);
+
+ const [policies, setPolicies] = useState<RequestPolicyItem[]>(initialPolicies);
+ const [policySavingId, setPolicySavingId] = useState<number | null>(null);
+
+ const policyFor = (processId: number): RequestPolicyItem => {
+  return policies.find((p) => p.processId === processId) || {
+   processId,
+   windowStartAt: null,
+   windowEndAt: null,
+   maxCountPerTerm: null,
+   maxUnits: null,
+   firstTermFee: null,
+   maxSemesters: null,
+   smsMaxLength: null,
+   preventDuplicateOpen: false,
+   prereqProcessCode: null,
+   isActive: true,
+  };
+ };
+
+ const patchPolicy = (processId: number, patch: Partial<RequestPolicyItem>) => {
+  setPolicies((prev) => {
+   const idx = prev.findIndex((p) => p.processId === processId);
+   const base = idx >= 0 ? prev[idx] : policyFor(processId);
+   const next = { ...base, ...patch, processId };
+   if (idx < 0) return [...prev, next];
+   const copy = [...prev];
+   copy[idx] = next;
+   return copy;
+  });
+ };
+
+ const savePolicy = async (processId: number) => {
+  const p = policyFor(processId);
+  setPolicySavingId(processId);
+  const res = await adminSaveRequestPolicyAction({
+   processId,
+   windowStartAt: p.windowStartAt,
+   windowEndAt: p.windowEndAt,
+   maxCountPerTerm: p.maxCountPerTerm,
+   maxUnits: p.maxUnits,
+   firstTermFee: p.firstTermFee,
+   maxSemesters: p.maxSemesters,
+   smsMaxLength: p.smsMaxLength,
+   preventDuplicateOpen: !!p.preventDuplicateOpen,
+   prereqProcessCode: p.prereqProcessCode,
+   isActive: p.isActive,
+  });
+  setPolicySavingId(null);
+  if (!res.ok) {
+   setFeedbackMsg({ text: res.error || 'ذخیرهٔ سیاست انجام نشد.', type: 'error' });
+   return;
+  }
+  setFeedbackMsg({ text: 'سیاست درخواست برای این فرآیند ذخیره شد.', type: 'success' });
+  setTimeout(() => setFeedbackMsg(null), 4000);
+ };
 
  // پیام‌ها و لاگ‌ها
  const [feedbackMsg, setFeedbackMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -1061,6 +1136,137 @@ export default function AdminWorkflowsClient({
  </div>
  </div>
  )}
+
+
+
+	{activeTab === 'DESIGNER' && (
+	<div className="space-y-6">
+  {/* ماتریس سیاست ثبت درخواست (P0-01) */}
+  <div className="card p-5 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4">
+   <div className="flex items-center justify-between gap-3 border-b pb-3">
+    <div>
+     <h2 className="text-sm font-black text-slate-900">🧭 ماتریس سیاست ثبت درخواست</h2>
+     <p className="text-xs text-slate-500 mt-0.5">محدودیت‌های ثبت درخواست به‌ازای هر فرآیند (دامنه: دانشگاه فعال). پیش‌فرض = بدون محدودیت.</p>
+    </div>
+    {selectedProcess && (
+     <span className="text-2xs px-2 py-1 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200">
+      فرآیند انتخاب‌شده: {selectedProcess.title}
+     </span>
+    )}
+   </div>
+
+   {selectedProcess && (() => {
+    const p = policyFor(selectedProcess.id);
+    const saving = policySavingId === selectedProcess.id;
+    const set = (patch: Partial<RequestPolicyItem>) => patchPolicy(selectedProcess.id, patch);
+    const toLocal = (iso: string | null) => {
+     if (!iso) return '';
+     const d = new Date(iso);
+     if (Number.isNaN(d.getTime())) return '';
+     const pad = (n: number) => String(n).padStart(2, '0');
+     return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    const fromLocal = (v: string) => v ? new Date(v).toISOString() : null;
+    return (
+     <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">شروع بازهٔ زمانی مجاز</span>
+        <input type="datetime-local" value={toLocal(p.windowStartAt)} onChange={e => set({ windowStartAt: fromLocal(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2" dir="ltr" />
+       </label>
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">پایان بازهٔ زمانی مجاز</span>
+        <input type="datetime-local" value={toLocal(p.windowEndAt)} onChange={e => set({ windowEndAt: fromLocal(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2" dir="ltr" />
+       </label>
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">سقف تعداد در هر ترم</span>
+        <input type="number" min={1} value={p.maxCountPerTerm ?? ''} onChange={e => set({ maxCountPerTerm: e.target.value === '' ? null : Number(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono" dir="ltr" placeholder="بدون محدودیت" />
+       </label>
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">سقف واحد</span>
+        <input type="number" min={1} value={p.maxUnits ?? ''} onChange={e => set({ maxUnits: e.target.value === '' ? null : Number(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono" dir="ltr" placeholder="بدون محدودیت" />
+       </label>
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">هزینهٔ ترم اول (ریال)</span>
+        <input type="number" min={0} value={p.firstTermFee ?? ''} onChange={e => set({ firstTermFee: e.target.value === '' ? null : Number(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono" dir="ltr" placeholder="پیش‌فرض فرآیند" />
+       </label>
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">حداکثر نیمسال مجاز</span>
+        <input type="number" min={1} value={p.maxSemesters ?? ''} onChange={e => set({ maxSemesters: e.target.value === '' ? null : Number(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono" dir="ltr" placeholder="بدون محدودیت" />
+       </label>
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">حداکثر طول پیامک (کاراکتر)</span>
+        <input type="number" min={1} value={p.smsMaxLength ?? ''} onChange={e => set({ smsMaxLength: e.target.value === '' ? null : Number(e.target.value) })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono" dir="ltr" placeholder="بدون محدودیت" />
+       </label>
+       <label className="space-y-1">
+        <span className="font-bold text-slate-700">پیش‌نیاز (کد فرآیند تأییدشده)</span>
+        <input value={p.prereqProcessCode ?? ''} onChange={e => set({ prereqProcessCode: e.target.value || null })} className="w-full rounded-xl border border-slate-300 px-2.5 py-2 font-mono" dir="ltr" placeholder="مثلاً ENROLLMENT_CERT" />
+       </label>
+       <div className="space-y-2">
+        <label className="flex items-center gap-2 pt-6">
+         <input type="checkbox" checked={!!p.preventDuplicateOpen} onChange={e => set({ preventDuplicateOpen: e.target.checked })} />
+         <span className="font-bold text-slate-700">جلوگیری از درخواست تکراریِ باز</span>
+        </label>
+        <label className="flex items-center gap-2">
+         <input type="checkbox" checked={p.isActive !== false} onChange={e => set({ isActive: e.target.checked })} />
+         <span className="font-bold text-slate-700">سیاست فعال است</span>
+        </label>
+       </div>
+      </div>
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
+       <p className="text-2xs text-slate-500">خالی گذاشتن هر فیلد یعنی «بدون محدودیت». پیش‌نیاز باید کد فرآیند موجود باشد.</p>
+       <button type="button" onClick={() => savePolicy(selectedProcess.id)} disabled={saving} className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50">
+        {saving ? '⏳ در حال ذخیره…' : '💾 ذخیرهٔ سیاست این فرآیند'}
+       </button>
+      </div>
+     </div>
+    );
+   })()}
+
+   <div className="overflow-x-auto border-t pt-3">
+    <h3 className="text-xs font-bold text-slate-800 mb-2">نمای ماتریسی (همهٔ فرآیندها)</h3>
+    <table className="w-full text-right text-2xs">
+     <thead>
+      <tr className="bg-slate-50 border-b text-slate-600">
+       <th className="p-2">فرآیند</th>
+       <th className="p-2">بازه زمانی</th>
+       <th className="p-2">سقف تعداد/ترم</th>
+       <th className="p-2">سقف واحد</th>
+       <th className="p-2">هزینه ترم اول</th>
+       <th className="p-2">حداکثر نیمسال</th>
+       <th className="p-2">طول پیامک</th>
+       <th className="p-2">جلوگیری تکراری</th>
+       <th className="p-2">پیش‌نیاز</th>
+       <th className="p-2">وضعیت</th>
+      </tr>
+     </thead>
+     <tbody>
+      {processesList.map((proc) => {
+       const p = policyFor(proc.id);
+       const hasAny = p.windowStartAt || p.windowEndAt || p.maxCountPerTerm != null || p.maxUnits != null || p.firstTermFee != null || p.maxSemesters != null || p.smsMaxLength != null || p.preventDuplicateOpen || p.prereqProcessCode;
+       const fmt = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('fa-IR') : '';
+       return (
+        <tr key={proc.id} className={`border-b ${selectedProcessId===proc.id ? 'bg-indigo-50/60' : ''}`}>
+         <td className="p-2 font-bold text-slate-800 whitespace-nowrap">{proc.title}</td>
+         <td className="p-2 whitespace-nowrap">{(p.windowStartAt||p.windowEndAt) ? `${fmt(p.windowStartAt)} تا ${fmt(p.windowEndAt)}` : <span className="text-slate-400">—</span>}</td>
+         <td className="p-2 font-mono">{p.maxCountPerTerm ?? <span className="text-slate-400">—</span>}</td>
+         <td className="p-2 font-mono">{p.maxUnits ?? <span className="text-slate-400">—</span>}</td>
+         <td className="p-2 font-mono">{p.firstTermFee != null ? p.firstTermFee.toLocaleString('fa-IR') : <span className="text-slate-400">—</span>}</td>
+         <td className="p-2 font-mono">{p.maxSemesters ?? <span className="text-slate-400">—</span>}</td>
+         <td className="p-2 font-mono">{p.smsMaxLength ?? <span className="text-slate-400">—</span>}</td>
+         <td className="p-2">{p.preventDuplicateOpen ? 'بله' : <span className="text-slate-400">خیر</span>}</td>
+         <td className="p-2 font-mono">{p.prereqProcessCode || <span className="text-slate-400">—</span>}</td>
+         <td className="p-2">{!hasAny ? <span className="text-slate-400">پیش‌فرض</span> : (p.isActive ? <span className="text-emerald-700 font-bold">فعال</span> : <span className="text-amber-700 font-bold">غیرفعال</span>)}</td>
+        </tr>
+       );
+      })}
+     </tbody>
+    </table>
+   </div>
+  </div>
+
+	</div>
+	)}
 
  {/* TAB 3: تحلیل گلوگاه‌ها و ارزیابی پرسنل (Bottlenecks & Staff KPI Analytics) */}
  {activeTab === 'ANALYTICS' && (

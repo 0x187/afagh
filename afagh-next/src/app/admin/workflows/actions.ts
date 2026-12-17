@@ -15,6 +15,8 @@ import { and, eq, isNull, or } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { buildDocVars } from '@/lib/doc-template-server';
 import { renderDocTemplate } from '@/lib/doc-template';
+import { request_policies } from '@/db/schema';
+import { listRequestPoliciesForUniversity, validateRequestPolicyInput } from '@/lib/request-policy';
 
 /** درخواست باید متعلق به دانشگاه فعال باشد */
 async function assertWorkflowRequestInUni(requestId: number): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -260,6 +262,88 @@ export async function adminRetryWorkflowEventsAction(limit = 50) {
   const res = await retryPendingWorkflowEvents(limit);
   revalidatePath('/admin/workflows');
   return { ...res, ok: true };
+}
+
+export type RequestPolicyPayload = {
+  processId: number;
+  windowStartAt: string | null;
+  windowEndAt: string | null;
+  maxCountPerTerm: number | null;
+  maxUnits: number | null;
+  firstTermFee: number | null;
+  maxSemesters: number | null;
+  smsMaxLength: number | null;
+  preventDuplicateOpen: boolean;
+  prereqProcessCode: string | null;
+  isActive: boolean;
+};
+
+export async function adminSaveRequestPolicyAction(input: RequestPolicyPayload) {
+  await requireRole(['ADMIN']);
+  const uni = await getCurrentUniversity().catch(() => null);
+  if (!uni) return { ok: false as const, error: 'دانشگاه فعال نامشخص است.' };
+
+  const processId = Number(input.processId);
+  if (!Number.isInteger(processId) || processId <= 0) {
+    return { ok: false as const, error: 'فرآیند نامعتبر است.' };
+  }
+
+  // فرآیند باید در دامنهٔ این دانشگاه قابل مشاهده باشد (خود دانشگاه یا سراسری)
+  const [proc] = await db
+    .select({ id: process_definitions.id, universityId: process_definitions.universityId, code: process_definitions.code })
+    .from(process_definitions)
+    .where(and(eq(process_definitions.id, processId), or(eq(process_definitions.universityId, uni.id), isNull(process_definitions.universityId))))
+    .limit(1);
+  if (!proc) return { ok: false as const, error: 'فرآیند یافت نشد یا خارج از دامنهٔ دانشگاه شماست.' };
+
+  // جلوگیری از وابستگی به خودش
+  if (input.prereqProcessCode && input.prereqProcessCode.trim().toUpperCase() === proc.code) {
+    return { ok: false as const, error: 'فرآیند نمی‌تواند پیش‌نیاز خودش باشد.' };
+  }
+
+  const validated = validateRequestPolicyInput(input);
+  if (!validated.ok) return { ok: false as const, error: validated.errors.join(' ') };
+
+  const now = new Date();
+  const values = {
+    universityId: uni.id,
+    processId,
+    windowStartAt: validated.value.windowStartAt,
+    windowEndAt: validated.value.windowEndAt,
+    maxCountPerTerm: validated.value.maxCountPerTerm,
+    maxUnits: validated.value.maxUnits,
+    firstTermFee: validated.value.firstTermFee,
+    maxSemesters: validated.value.maxSemesters,
+    smsMaxLength: validated.value.smsMaxLength,
+    preventDuplicateOpen: validated.value.preventDuplicateOpen,
+    prereqProcessCode: validated.value.prereqProcessCode,
+    isActive: validated.value.isActive,
+    updatedAt: now,
+  };
+
+  const [existing] = await db
+    .select({ id: request_policies.id })
+    .from(request_policies)
+    .where(and(eq(request_policies.universityId, uni.id), eq(request_policies.processId, processId)))
+    .limit(1);
+
+  if (existing) {
+    await db.update(request_policies).set(values).where(eq(request_policies.id, existing.id));
+  } else {
+    await db.insert(request_policies).values({ ...values, createdAt: now });
+  }
+
+  revalidatePath('/admin/workflows');
+  revalidatePath('/student/requests');
+  return { ok: true as const };
+}
+
+export async function adminGetRequestPoliciesAction() {
+  await requireRole(['ADMIN', 'EDU_EXPERT', 'FINANCE_EXPERT', 'FINANCE']);
+  const uni = await getCurrentUniversity().catch(() => null);
+  if (!uni) return { ok: false as const, error: 'دانشگاه فعال نامشخص است.', policies: [] as any[] };
+  const rows = await listRequestPoliciesForUniversity(uni.id);
+  return { ok: true as const, policies: rows };
 }
 
 /**

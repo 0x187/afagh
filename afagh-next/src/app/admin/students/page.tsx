@@ -33,6 +33,8 @@ const NC_COOKIE_OPTS = {
  sameSite: 'lax' as const,
  secure: process.env.NODE_ENV === 'production',
  path: '/admin/students',
+ // PII minimization: keep the raw NC filter only briefly; it is needed for server-side search.
+ maxAge: 15 * 60,
 };
 
 async function setStudentNationalCodeFilter(code: string) {

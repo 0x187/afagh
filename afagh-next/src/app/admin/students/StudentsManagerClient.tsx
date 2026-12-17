@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { adminBulkEducationalDropAction, backfillRolesAction, bulkForcePasswordChangeAction, bulkResetPasswordsAction, bulkResetToNationalCodeAction, createStaffExpertAction, deleteStudentCompletelyAction, getCohortStats, getTranscript, getTranscriptRegulation, loadStaffListAction, resetUserPasswordAction, saveUserRolesAction, setStudentRegulationAction, setStudentTermStateAction, setUserActiveAction, updateStaffProfileAction, updateStudentProfileAction, adminDropEnrollmentAction, type TranscriptRow, type StudentProfilePatch } from './actions';
+import { adminBulkEducationalDropAction, backfillRolesAction, bulkForcePasswordChangeAction, bulkResetPasswordsAction, createStaffExpertAction, deleteStudentCompletelyAction, getCohortStats, getTranscript, getTranscriptRegulation, loadStaffListAction, resetUserPasswordAction, saveUserRolesAction, setStudentRegulationAction, setStudentTermStateAction, setUserActiveAction, updateStaffProfileAction, updateStudentProfileAction, adminDropEnrollmentAction, type TranscriptRow, type StudentProfilePatch } from './actions';
 import { askConfirm } from '@/lib/ui-feedback';
 import { requestStepUpAction } from '@/lib/step-up-actions';
 import type { RegulationConfig } from '@/lib/regulations-engine';
@@ -225,7 +225,7 @@ export default function StudentsManagerClient(props: {
  const [bulkPass, setBulkPass] = useState('');
  const [bulkSaving, setBulkSaving] = useState(false);
  const [bulkBackfill, setBulkBackfill] = useState(false);
- const [bulkMode, setBulkMode] = useState<'password' | 'national_code' | 'force_change'>('password');
+ const [bulkMode, setBulkMode] = useState<'password' | 'force_change'>('password');
  // ── ثبت استاد/کارکن جدید (مودال) ──
  const [createStaffOpen, setCreateStaffOpen] = useState(false);
  const [createStaffBusy, setCreateStaffBusy] = useState(false);
@@ -306,9 +306,7 @@ export default function StudentsManagerClient(props: {
  setBulkSaving(true);
  try {
  let r;
- if (bulkMode === 'national_code') {
- r = await bulkResetToNationalCodeAction(bulkScope);
- } else if (bulkMode === 'force_change') {
+  if (bulkMode === 'force_change') {
  r = await bulkForcePasswordChangeAction(bulkScope);
  if (!r.ok) { showToast(r.error || 'انجام نشد.'); return; }
  showToast(`✅ ${(r.count ?? 0).toLocaleString('fa-IR')} حساب ${bulkScope === 'student' ? 'دانشجویی' : 'استادی'} ملزم به تغییر رمز در ورود بعدی شدند (رمز فعلی دست نخورد).`);
@@ -324,7 +322,7 @@ export default function StudentsManagerClient(props: {
  const b = await backfillRolesAction();
  extra = b.ok ? ` | نقش‌ها: +${(b.inserted ?? 0).toLocaleString('fa-IR')}` : ` | نقش‌ها: ${b.error || 'خطا'}`;
  }
- const modeLabel = bulkMode === 'national_code' ? 'به کد ملی' : 'جدید';
+ const modeLabel = 'رمز';
  showToast(`✅ رمز ${modeLabel} ${(r.count ?? 0).toLocaleString('fa-IR')} حساب ${bulkScope === 'student' ? 'دانشجویی' : 'استادی'} بازنشانی شد (ورود اول اجباری به تغییر).${extra}`);
  setBulkOpen(false);
  setBulkPass('');
@@ -1933,10 +1931,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="space-y-1.5">
  <label className="text-slate-600 font-bold block mb-1">نوع بازنشانی:</label>
  <div className="space-y-2">
- <label className="flex items-center gap-2 cursor-pointer">
- <input type="radio" name="bulkMode" checked={bulkMode === 'national_code'} onChange={() => setBulkMode('national_code')} className="accent-red-600" />
- <span className="font-bold text-red-700">🔄 بازنشانی به کد ملی</span>
- </label>
+
  <label className="flex items-center gap-2 cursor-pointer">
  <input type="radio" name="bulkMode" checked={bulkMode === 'password'} onChange={() => setBulkMode('password')} className="accent-slate-800" />
  <span>رمز دلخواه</span>
@@ -1952,7 +1947,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <b>🔐 اجبار به تغییر رمز</b>
  <p className="text-3xs mt-1">رمز هیچ حسابی عوض نمی‌شود؛ همهٔ حساب‌های فعال این گروه در ورود بعدی ملزم به تعیین رمز جدید خواهند بود.</p>
  </div>
- ) : bulkMode === 'password' ? (
+ ) : (
  <div>
  <label className="text-slate-600 font-bold block mb-1">رمز جدید (۱۰ تا ۱۲۸ کاراکتر):</label>
  <input
@@ -1967,12 +1962,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-slate-500 focus:outline-none"
  />
  </div>
- ) : (
- <div className="rounded-lg bg-amber-50 border border-amber-300 p-3 text-amber-800 leading-relaxed">
- <b>⚠ بازنشانی به کد ملی</b>
- <p className="text-3xs mt-1">رمز همهٔ حساب‌های این گروه به <b>کد ملی</b> خودشان تغییر می‌کند. در اولین ورود ملزم به تغییر رمز خواهند بود.</p>
- </div>
- )}
+  )}
  <label className="flex items-center gap-1.5 cursor-pointer pt-1">
  <input type="checkbox" checked={bulkBackfill} onChange={e => setBulkBackfill(e.target.checked)} className="w-4 h-4 accent-slate-800 rounded" />
  <span>همچنین نقش‌های جاافتادهٔ همهٔ حساب‌ها را بساز (ترمیم norole)</span>

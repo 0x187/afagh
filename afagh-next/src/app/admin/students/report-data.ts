@@ -13,6 +13,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { degree_level_configs, majors, students, users } from '@/db/schema';
 import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
+import { maskMobile, maskNationalCode } from '@/lib/pii-mask';
 import { studentStatusFa } from '@/lib/student-labels';
 
 /** نقش‌هایی که اجازهٔ دیدن پروندهٔ دانشجو و در نتیجه این گزارش را دارند */
@@ -151,6 +152,14 @@ function describeFilters(f: StudentReportFilters, degreeTitle?: string | null): 
   return parts.length ? parts.join(' · ') : 'همهٔ دانشجویان این دانشگاه';
 }
 
+function maskReportRow(row: StudentReportRow): StudentReportRow {
+  return {
+    ...row,
+    nc: maskNationalCode(row.nc),
+    mobile: maskMobile(row.mobile),
+  };
+}
+
 /**
  * اجرای گزارش. `limit` فقط روی پیش‌نمایش اثر دارد؛ خروجی CSV سقف جدا دارد.
  * نکته: پیش‌فرض ۲۰۰ ردیف تا صفحه روی ۴۲هزار رکورد کند نشود.
@@ -175,7 +184,7 @@ export async function runStudentReport(
 
   const total = Number(rowsOf<{ n: number | string }>(countRes)[0]?.n ?? 0);
   return {
-    rows: rowsOf<StudentReportRow>(dataRes),
+    rows: rowsOf<StudentReportRow>(dataRes).map(maskReportRow),
     total,
     summary: describeFilters(f, degreeTitle),
   };
@@ -230,16 +239,19 @@ export async function studentReportCsv(
   const header = [
     'شماره دانشجویی', 'نام', 'نام خانوادگی', 'کد ملی', 'مقطع', 'رشته', 'سال ورود', 'وضعیت', 'موبایل',
   ];
-  const body = rows.map(r => [
-    r.code ?? '',
-    r.first ?? '',
-    r.last ?? '',
-    r.nc ?? '',
-    r.degree ?? '',
-    r.major ?? '',
-    r.year ?? '',
-    studentStatusFa(r.status),
-    r.mobile ?? '',
-  ]);
+  const body = rows.map((r) => {
+    const masked = maskReportRow(r);
+    return [
+      masked.code ?? '',
+      masked.first ?? '',
+      masked.last ?? '',
+      masked.nc ?? '',
+      masked.degree ?? '',
+      masked.major ?? '',
+      masked.year ?? '',
+      studentStatusFa(masked.status),
+      masked.mobile ?? '',
+    ];
+  });
   return `\uFEFF${[header, ...body].map(cells => cells.map(csvCell).join(',')).join('\r\n')}`;
 }

@@ -195,6 +195,8 @@ export async function activeChannels(): Promise<Channel[]> {
  */
 export async function notifyUserMultichannel(input: {
   userId: number; eventCode: string; text: string; channels?: Channel[];
+  /** ارسال بیرونی را حتی وقتی NOTIFY_ENABLED خاموش است انجام بده (فقط برای جریان‌های امنیتی مثل بازیابی رمز) */
+  forceExternal?: boolean;
 }): Promise<{ notificationId: number | null; results: DeliveryResult[] }> {
   const signature = (await getSetting('NOTIFY_SIGNATURE')).trim();
   const body = signature ? `${input.text}\n${signature}` : input.text;
@@ -205,7 +207,7 @@ export async function notifyUserMultichannel(input: {
   const notificationId = ins?.id ?? null;
 
   const results: DeliveryResult[] = [];
-  const externalEnabled = await getBool('NOTIFY_ENABLED');
+  const externalEnabled = input.forceExternal === true || await getBool('NOTIFY_ENABLED');
   const channels = (input.channels ?? (await activeChannels())).filter(c => c !== 'INAPP');
 
   if (externalEnabled) {

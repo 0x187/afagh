@@ -14,6 +14,7 @@ import { ensureDefaultProcesses } from '@/lib/workflow-engine';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { getWorkflowAnalytics } from '@/lib/workflow-analytics';
 import { getExecutiveRealtimeOps } from '@/lib/executive-analytics';
+import { listRequestPoliciesForUniversity } from '@/lib/request-policy';
 import AdminWorkflowsClient from './AdminWorkflowsClient';
 
 export const dynamic = 'force-dynamic';
@@ -202,10 +203,28 @@ export default async function AdminWorkflowsPage() {
  const analytics = await getWorkflowAnalytics();
  const executiveOps = await getExecutiveRealtimeOps();
 
+	const policyRows = isRealUniversityId(currentUniversityId)
+		? await listRequestPoliciesForUniversity(currentUniversityId as number)
+		: [];
+	const policies = policyRows.map((p) => ({
+		processId: p.processId,
+		windowStartAt: p.windowStartAt,
+		windowEndAt: p.windowEndAt,
+		maxCountPerTerm: p.maxCountPerTerm,
+		maxUnits: p.maxUnits,
+		firstTermFee: p.firstTermFee,
+		maxSemesters: p.maxSemesters,
+		smsMaxLength: p.smsMaxLength,
+		preventDuplicateOpen: p.preventDuplicateOpen,
+		prereqProcessCode: p.prereqProcessCode,
+		isActive: p.isActive,
+	}));
+
  return (
  <AdminWorkflowsClient
  processes={processesFormatted}
  inbox={inboxFormatted}
+			policies={policies}
  analytics={{
  ...analytics,
  urgentCases: executiveOps.urgentCases,
