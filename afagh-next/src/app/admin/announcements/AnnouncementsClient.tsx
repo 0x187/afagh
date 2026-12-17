@@ -233,13 +233,13 @@ export default function AnnouncementsClient({ items }: { items: AnnouncementDto[
                     <div className="min-w-0">
                       <p className="font-extrabold text-slate-900">{it.title}</p>
                       <p className="mt-1 whitespace-pre-wrap text-xs leading-6 text-slate-600">{it.body}</p>
-                      <p className="mt-2 text-[11px] font-bold text-slate-500">
+                      <p className="mt-2 text-xs font-bold text-slate-500">
                         مخاطب: {ANNOUNCEMENT_AUDIENCES.find(a => a.value === it.audience)?.label ?? it.audience}
                         {' · '}از {formatFa(it.startsAt)} تا {formatFa(it.endsAt)}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className={`rounded-lg border px-2 py-1 text-[10px] font-extrabold ${st.cls}`}>{st.label}</span>
+                      <span className={`rounded-lg border px-2 py-1 text-xs font-extrabold ${st.cls}`}>{st.label}</span>
                       <button
                         type="button"
                         disabled={pending}

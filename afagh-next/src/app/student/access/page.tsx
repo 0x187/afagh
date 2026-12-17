@@ -186,7 +186,7 @@ export default async function StudentAccessPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-slate-800">{rule.label}</span>
-                        <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-extrabold ${badge.cls}`}>
+                        <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-extrabold ${badge.cls}`}>
                           {badge.label}
                         </span>
                       </div>

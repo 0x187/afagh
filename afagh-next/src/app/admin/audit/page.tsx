@@ -92,7 +92,7 @@ export default async function AdminAuditPage() {
                   <td className="p-2 whitespace-nowrap text-slate-600">{formatFa(r.createdAt)}</td>
                   <td className="p-2 font-bold text-slate-800">
                     {ACTION_LABELS[r.action] || r.action}
-                    <span className="block font-mono text-[10px] font-normal text-slate-400">{r.action}</span>
+                    <span className="block font-mono text-xs font-normal text-slate-400">{r.action}</span>
                   </td>
                   <td className="p-2 text-slate-700">
                     {r.actorUserId ? (actorMap.get(r.actorUserId) || `کاربر #${r.actorUserId}`) : 'سامانه'}
