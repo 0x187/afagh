@@ -498,6 +498,18 @@ export const ADMIN_MODULES: AdminModule[] = [
     inGrid: true,
   },
   {
+    href: '/admin/audit',
+    icon: <Icon emoji="🧾" />,
+    title: 'تاریخچهٔ ممیزی عملیات حساس',
+    desc: 'زنجیرهٔ audit آزمون آنلاین، قواعد درخواست و اعلان‌ها',
+    group: 'settings',
+    roles: ['ADMIN'],
+    accent: 'from-slate-950 to-slate-900 border-slate-700/50',
+    iconBg: 'bg-slate-700/80 border-slate-500/50',
+    inNav: true,
+    inGrid: true,
+  },
+  {
     href: '/admin/warnings',
     icon: <Icon emoji="⏰" />,
     title: 'هشدار‌های زمان‌بندی‌شده',

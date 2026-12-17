@@ -160,17 +160,19 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     if (row.attemptId == null) return;
     const reason = window.prompt(`دلیل ابطال تلاش «${row.studentName}»؟\n(در گزارش و ممیزی ثبت می‌شود.)`);
     if (!reason || reason.trim().length < 3) return;
+    if (!window.confirm(`ابطال تلاش «${row.studentName}» قطعی است و نتیجهٔ آزمون او باطل می‌شود. ادامه می‌دهید؟`)) return;
     void act({ action: 'VOID', attemptId: row.attemptId, reason: reason.trim() }, 'تلاش ابطال شد.');
   };
 
   const onExtend = (row: Row, minutes: number) => {
     if (row.attemptId == null) return;
+    if (!window.confirm(`${minutes} دقیقه به زمان آزمون «${row.studentName}» اضافه شود؟`)) return;
     void act({ action: 'EXTEND', attemptId: row.attemptId, minutes }, `${minutes} دقیقه اضافه شد.`);
   };
 
   const onForceSubmit = (row: Row) => {
     if (row.attemptId == null) return;
-    if (!window.confirm(`ارسال اجباری آزمون «${row.studentName}»؟ پاسخ‌های ذخیره‌شده تصحیح می‌شوند.`)) return;
+    if (!window.confirm(`ارسال اجباری آزمون «${row.studentName}»؟ پاسخ‌های ذخیره‌شده تصحیح می‌شوند و دانشجو دیگر نمی‌تواند ادامه دهد.`)) return;
     void act({ action: 'FORCE_SUBMIT', attemptId: row.attemptId }, 'ارسال اجباری انجام شد.');
   };
 
@@ -182,11 +184,13 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     );
     if (!type) return;
     const description = window.prompt('توضیح کوتاه (اختیاری):') ?? '';
+    if (!window.confirm(`ثبت گزارش تخلف «${type.trim()}» برای «${row.studentName}»؟`)) return;
     void act({ action: 'INCIDENT', attemptId: row.attemptId, type: type.trim(), description }, 'گزارش تخلف ثبت شد.');
   };
 
   const onRotate = async (row: Row) => {
     if (row.attemptId == null) return;
+    if (!window.confirm(`گذرواژهٔ خروج قبلی «${row.studentName}» باطل و گذرواژهٔ تازه‌ای ساخته شود؟`)) return;
     const attemptId: number = row.attemptId;
     const d = await act({ action: 'ROTATE_QUIT', attemptId }, 'گذرواژهٔ خروج تازه ساخته شد.');
     if (d?.quitPassword) setQuitPassword({ attemptId, value: d.quitPassword });
@@ -195,6 +199,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
   const onResolve = (inc: Incident, status: 'RESOLVED' | 'DISMISSED') => {
     const resolution = window.prompt('نتیجهٔ بررسی را بنویسید:', status === 'RESOLVED' ? 'بررسی شد؛ موردی نبود.' : 'رد شد.');
     if (!resolution || resolution.trim().length < 3) return;
+    if (!window.confirm(`بستن گزارش تخلف به‌صورت «${status === 'RESOLVED' ? 'بررسی‌شده' : 'ردشده'}»؟`)) return;
     void act({ action: 'RESOLVE_INCIDENT', incidentId: inc.id, status, resolution: resolution.trim() }, 'گزارش بسته شد.');
   };
 

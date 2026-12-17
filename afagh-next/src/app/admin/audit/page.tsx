@@ -1,0 +1,109 @@
+import { desc, inArray } from 'drizzle-orm';
+import { db } from '@/db';
+import { audit_logs, users } from '@/db/schema';
+import { requireRole } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
+
+const ACTION_LABELS: Record<string, string> = {
+  ONLINE_EXAM_CREATE: 'ایجاد آزمون آنلاین',
+  ONLINE_EXAM_SETTINGS: 'تغییر تنظیمات آزمون',
+  ONLINE_EXAM_PUBLISH: 'انتشار آزمون',
+  ONLINE_EXAM_UNPUBLISH: 'لغو انتشار آزمون',
+  ONLINE_EXAM_APPROVE: 'تأیید آزمون',
+  ONLINE_EXAM_CLOSE: 'بستن آزمون',
+  ONLINE_EXAM_ATTEMPT_EXTEND: 'تمدید زمان تلاش',
+  ONLINE_EXAM_EXTEND_ALL: 'تمدید کل آزمون',
+  ONLINE_EXAM_ATTEMPT_VOID: 'ابطال تلاش',
+  ONLINE_EXAM_INCIDENT_CREATE: 'ثبت تخلف',
+  ONLINE_EXAM_INCIDENT_RESOLVE: 'بستن گزارش تخلف',
+  ONLINE_EXAM_SEB_QUIT_ROTATE: 'چرخش گذرواژهٔ خروج',
+  ONLINE_EXAM_ATTEMPT_SUBMIT: 'ارسال آزمون',
+  REQUEST_POLICY_CREATE: 'ایجاد قاعدهٔ درخواست',
+  REQUEST_POLICY_UPDATE: 'ویرایش قاعدهٔ درخواست',
+  ANNOUNCEMENT_CREATE: 'ایجاد اعلان زمان‌بندی‌شده',
+  ANNOUNCEMENT_UPDATE: 'ویرایش اعلان زمان‌بندی‌شده',
+  ANNOUNCEMENT_DELETE: 'حذف اعلان زمان‌بندی‌شده',
+};
+
+function formatFa(iso: Date | null): string {
+  if (!iso) return '—';
+  try {
+    return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(iso);
+  } catch {
+    return iso.toISOString().slice(0, 16).replace('T', ' ');
+  }
+}
+
+export default async function AdminAuditPage() {
+  await requireRole(['ADMIN']);
+
+  const rows = await db
+    .select({
+      id: audit_logs.id,
+      actorUserId: audit_logs.actorUserId,
+      action: audit_logs.action,
+      entityType: audit_logs.entityType,
+      entityId: audit_logs.entityId,
+      createdAt: audit_logs.createdAt,
+    })
+    .from(audit_logs)
+    .orderBy(desc(audit_logs.id))
+    .limit(100);
+
+  const actorIds = Array.from(new Set(rows.map(r => r.actorUserId).filter((x): x is number => typeof x === 'number')));
+  const actors = actorIds.length
+    ? await db
+        .select({ id: users.id, name: users.name })
+        .from(users)
+        .where(inArray(users.id, actorIds))
+    : [];
+  const actorMap = new Map(actors.map(a => [a.id, a.name]));
+
+  return (
+    <div className="space-y-4">
+      <div className="card p-4 sm:p-5">
+        <h1 className="text-lg font-extrabold text-slate-900">تاریخچهٔ ممیزی عملیات حساس</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          آخرین ۱۰۰ رویداد زنجیرهٔ ممیزی (آزمون آنلاین، قواعد درخواست، اعلان‌ها). هر رویداد با هش زنجیره‌ای قابل راستی‌آزمایی است.
+        </p>
+      </div>
+
+      <div className="card overflow-x-auto p-0">
+        {rows.length === 0 ? (
+          <p className="p-6 text-center text-sm text-slate-500">هنوز رویدادی ثبت نشده است.</p>
+        ) : (
+          <table className="w-full text-right text-xs">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th className="p-2 font-bold">#</th>
+                <th className="p-2 font-bold">زمان</th>
+                <th className="p-2 font-bold">عملیات</th>
+                <th className="p-2 font-bold">کاربر</th>
+                <th className="p-2 font-bold">موجودیت</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.id} className="border-t border-slate-100">
+                  <td className="p-2 font-mono text-slate-500">{r.id}</td>
+                  <td className="p-2 whitespace-nowrap text-slate-600">{formatFa(r.createdAt)}</td>
+                  <td className="p-2 font-bold text-slate-800">
+                    {ACTION_LABELS[r.action] || r.action}
+                    <span className="block font-mono text-[10px] font-normal text-slate-400">{r.action}</span>
+                  </td>
+                  <td className="p-2 text-slate-700">
+                    {r.actorUserId ? (actorMap.get(r.actorUserId) || `کاربر #${r.actorUserId}`) : 'سامانه'}
+                  </td>
+                  <td className="p-2 font-mono text-slate-600" dir="ltr">
+                    {r.entityType || '—'}{r.entityId ? ` #${r.entityId}` : ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
