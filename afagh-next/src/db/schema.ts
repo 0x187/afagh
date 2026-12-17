@@ -452,6 +452,32 @@ export const admissions_staging = pgTable('admissions_staging', {
   index('idx_adm_stg_file').on(t.fileId, t.rowNo),
 ]);
 
+/**
+ * فاز ۱ نقشهٔ راه — چرخهٔ عمر جداگانهٔ داوطلب پیش از تبدیل به دانشجو.
+ * PII رمزشده ذخیره میشود و هیچ شمارهٔ دانشجویی در این جدول وجود ندارد.
+ */
+export const applicant_submissions = pgTable('applicant_submissions', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  stagingId: integer('stagingId').references((): AnyPgColumn => admissions_staging.id),
+  portalCode: varchar('portalCode', { length: 20 }).notNull().unique(),
+  trackingCode: varchar('trackingCode', { length: 30 }).unique(),
+  nationalCodeEnc: text('nationalCodeEnc'),
+  nationalCodeBlindIndex: varchar('nationalCodeBlindIndex', { length: 64 }).notNull(),
+  mobileEnc: text('mobileEnc'),
+  fullName: varchar('fullName', { length: 150 }),
+  formJson: jsonb('formJson').$type<Record<string, unknown>>().default({}),
+  completedSteps: jsonb('completedSteps').$type<string[]>().default([]),
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
+  submittedAt: timestamp('submittedAt'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_applicant_submissions_uni_status').on(t.universityId, t.status),
+  index('idx_applicant_submissions_nc_blind').on(t.nationalCodeBlindIndex),
+  index('idx_applicant_submissions_tracking').on(t.trackingCode),
+]);
+
 export const student_id_formulas = pgTable('student_id_formulas', {
   id: serial('id').primaryKey(),
   degreeLevelId: integer('degreeLevelId').references(() => degree_level_configs.id),

@@ -1233,6 +1233,13 @@
       "when": 1798800000000,
       "tag": "0171_message_center",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1798820000000,
+      "tag": "0172_applicant_portal",
+      "breakpoints": true
     }
   ]
 }
