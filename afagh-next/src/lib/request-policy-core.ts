@@ -152,7 +152,7 @@ export function validateRequestPolicyInput(input: Partial<Record<keyof RequestPo
 /** کلیدهای احتمالی تعداد واحد در فرم‌های درخواست */
 const UNIT_KEYS = ['requestedUnits', 'units', 'unitCount', 'sourceUnits', 'remainingUnits'] as const;
 /** کلیدهای احتمالی متن پیام/توضیح در فرم‌های درخواست */
-const MESSAGE_KEYS = ['message', 'requestText', 'description', 'reason', 'dropReason', 'note', 'purpose', 'abstractText'] as const;
+const MESSAGE_KEYS = ['requestText', 'message', 'description', 'reason', 'dropReason', 'note', 'purpose', 'abstractText'] as const;
 
 /** استخراج تعداد واحد درخواستی از دادهٔ فرم (اگر فیلد مرتبطی وجود داشته باشد) */
 export function extractRequestedUnits(formData: Record<string, unknown> | null | undefined): number | null {
