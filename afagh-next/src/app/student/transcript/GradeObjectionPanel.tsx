@@ -10,6 +10,7 @@ export type ObjectionRequestState = {
   reasonText: string;
   professorReply: string | null;
   proposedTotal: number | null;
+  regradeNote: string | null;
   councilDecision: string | null;
   councilNote: string | null;
   createdAt: string;
@@ -99,6 +100,7 @@ export default function GradeObjectionPanel({
         reasonText: text.trim(),
         professorReply: null,
         proposedTotal: null,
+        regradeNote: null,
         councilDecision: null,
         councilNote: null,
         createdAt: new Date().toISOString(),
@@ -200,11 +202,30 @@ export default function GradeObjectionPanel({
                             <span className={`inline-block text-3xs font-bold px-2 py-0.5 rounded-full border ${revBadge.cls}`} title={st.review?.reasonText}>
                               {revBadge.label}
                             </span>
+                            {st.review?.status === 'REJECTED' && st.review.councilNote && (
+                              <p className="mt-1 text-3xs text-rose-800 leading-4">دلیل رد: {st.review.councilNote}</p>
+                            )}
+                            {st.review?.regradeNote && ['COUNCIL', 'NO_CHANGE', 'RESOLVED'].includes(st.review.status) && (
+                              <p className="mt-1 text-3xs text-slate-600 leading-4">نتیجهٔ بازبینی مصحح دوم: {st.review.regradeNote}</p>
+                            )}
+                            {st.review?.status === 'COUNCIL' && st.review.proposedTotal != null && (
+                              <p className="mt-1 text-3xs text-slate-600 leading-4">
+                                نمرهٔ پیشنهادی: {st.review.proposedTotal} (در انتظار حکم شورای آموزشی)
+                              </p>
+                            )}
+                            {st.review?.status === 'NO_CHANGE' && st.review.proposedTotal != null && (
+                              <p className="mt-1 text-3xs text-slate-600 leading-4">
+                                نمرهٔ پیشنهادی: {st.review.proposedTotal} — نمره بدون تغییر ماند
+                              </p>
+                            )}
                             {st.review?.status === 'RESOLVED' && st.review.proposedTotal != null && (
                               <p className="mt-1 text-3xs text-slate-600 leading-4">
                                 نمرهٔ پیشنهادی: {st.review.proposedTotal}
                                 {st.review.councilDecision === 'KEEP_ORIGINAL' ? ' (نمرهٔ اولیه تأیید شد)' : ' (اعمال شد)'}
                               </p>
+                            )}
+                            {st.review?.status === 'RESOLVED' && st.review.councilNote && (
+                              <p className="mt-1 text-3xs text-slate-600 leading-4">حکم شورا: {st.review.councilNote}</p>
                             )}
                           </div>
                         )}

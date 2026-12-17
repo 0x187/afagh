@@ -803,6 +803,7 @@ export interface StudentExamRow {
   gradesFinalized: boolean;
   /** وضعیت درخواست باز/اعتراض ثبتشدهٔ دانشجو روی آخرین تلاش (NULL = هیچ) */
   appealStatus: string | null;
+  appealKind: string | null;
   /** آخرین تلاشِ نمره‌دار (برای فرم اعتراض/بازبینی) */
   gradedAttemptId: number | null;
 }
@@ -837,6 +838,10 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
              join "online_exam_attempts" a2 on a2.id = r."attemptId"
              where a2."examId" = e.id and a2."studentId" = ${student.id}
              order by r.id desc limit 1) as "appeal_status",
+           (select r.kind from "online_exam_review_requests" r
+             join "online_exam_attempts" a2 on a2.id = r."attemptId"
+             where a2."examId" = e.id and a2."studentId" = ${student.id}
+             order by r.id desc limit 1) as "appeal_kind",
            (select a.id from "online_exam_attempts" a
              where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
              order by a.id desc limit 1) as "graded_attempt"
@@ -882,6 +887,7 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     lastPercentage: r.last_percentage == null ? null : Number(r.last_percentage),
     gradesFinalized: r.grades_finalized === true,
     appealStatus: r.appeal_status == null ? null : String(r.appeal_status),
+    appealKind: r.appeal_kind == null ? null : String(r.appeal_kind),
     gradedAttemptId: r.graded_attempt == null ? null : Number(r.graded_attempt),
   }));
 }

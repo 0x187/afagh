@@ -34,6 +34,12 @@ import { rateLimit } from '@/lib/rateLimit';
 import { notifyUserMultichannel, sendSms } from '@/lib/messaging';
 import { ensureGradePersistence, resolveStudentRow } from '@/lib/demo-grades-seed';
 import { logGradeChange, logBulkGradeChange } from '@/lib/grade-change-log';
+import { writeAuditEntry } from '@/lib/audit-writer';
+import {
+  OBJECTION_AUDIT_ACTIONS,
+  buildObjectionAuditDetails,
+  validateProfessorReply,
+} from '@/lib/grade-objection-core';
 import { resolveSamaGradeStatusCode } from '@/lib/resolve-sama-code';
 import type { StudentGradeField } from './types';
 import {
@@ -890,7 +896,9 @@ export async function resolveAppealAction(
         (!Number.isFinite(payload.newGrade) || payload.newGrade < 0 || payload.newGrade > 20)) {
       return invalid('نمرهٔ جدید باید بین ۰ تا ۲۰ باشد.');
     }
-    if (payload.reply.length > 1000) return invalid('متن پاسخ بیش از حد طولانی است.');
+    const replyCheck = validateProfessorReply(payload.reply);
+    if (!replyCheck.ok) return invalid(replyCheck.error);
+    const cleanReply = replyCheck.value;
 
     const [appeal] = await db
       .select()
@@ -935,39 +943,71 @@ export async function resolveAppealAction(
     }
     serverNewGrade = Math.max(0, Math.min(20, Number(Number(serverNewGrade).toFixed(2))));
 
-    await db
-      .update(grade_appeals)
-      .set({
-        status: payload.decision,
-        professorReply: payload.reply,
-        newGrade: payload.decision === 'ACCEPTED' ? String(serverNewGrade) : undefined,
-      })
-      .where(eq(grade_appeals.id, payload.appealId));
+    const txOutcome = await db.transaction(async tx => {
+      const updated = await tx
+        .update(grade_appeals)
+        .set({
+          status: payload.decision,
+          professorReply: cleanReply,
+          newGrade: payload.decision === 'ACCEPTED' ? String(serverNewGrade) : undefined,
+        })
+        .where(and(eq(grade_appeals.id, payload.appealId), eq(grade_appeals.status, 'OPEN')))
+        .returning({ id: grade_appeals.id });
+      if (updated.length === 0) {
+        return { ok: false as const, error: 'اعتراض یافت نشد یا قبلاً بسته شده است.' };
+      }
 
-    if (payload.decision === 'ACCEPTED') {
-      const row = await resolveStudentRow(payload.offeringId, payload.studentCode);
-      if (row) {
+      let gradeChanged = false;
+      let gradeLog: Parameters<typeof logGradeChange>[0] | null = null;
+      if (payload.decision === 'ACCEPTED') {
         const newGradeStr = String(serverNewGrade);
-        const [enr] = await db.select({ id: enrollments.id, gradeValue: enrollments.gradeValue, gradeStatus: enrollments.gradeStatus }).from(enrollments)
-          .where(and(eq(enrollments.studentId, row.student.id), eq(enrollments.offeringId, payload.offeringId))).limit(1);
-
-        // وضعیت نمره دست نمی‌خورد: به‌ویژه نمرهٔ FINALIZED نباید به TEMPORARY تنزل یابد.
-        await db
-          .update(enrollments)
-          .set({ gradeValue: newGradeStr })
-          .where(and(eq(enrollments.studentId, row.student.id), eq(enrollments.offeringId, payload.offeringId)));
-
+        const [enr] = await tx.select({
+          id: enrollments.id, gradeValue: enrollments.gradeValue, gradeStatus: enrollments.gradeStatus,
+        }).from(enrollments)
+          .where(and(eq(enrollments.studentId, appealEnr.studentId), eq(enrollments.offeringId, payload.offeringId)))
+          .limit(1);
         if (enr) {
-          await logGradeChange({
-            enrollmentId: enr.id, studentId: row.student.id, offeringId: payload.offeringId,
+          // وضعیت نمره دست نمی‌خورد: به‌ویژه نمرهٔ FINALIZED نباید به TEMPORARY تنزل یابد.
+          await tx.update(enrollments).set({ gradeValue: newGradeStr }).where(eq(enrollments.id, enr.id));
+          const oldNum = enr.gradeValue == null ? null : Number(enr.gradeValue);
+          gradeChanged = oldNum == null || Math.abs(oldNum - serverNewGrade) > 0.0001;
+          gradeLog = {
+            enrollmentId: enr.id, studentId: appealEnr.studentId, offeringId: payload.offeringId,
             action: 'APPEAL', oldGradeValue: enr.gradeValue, newGradeValue: newGradeStr,
             oldGradeStatus: enr.gradeStatus, newGradeStatus: enr.gradeStatus,
-            reason: `پذیرش اعتراض: ${payload.reply}`,
+            reason: `پذیرش اعتراض: ${cleanReply}`,
             actorUserId: user.id,
             actorRole: 'PROFESSOR',
-          });
+          };
         }
       }
+
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.PROFESSOR_APPEAL_RESOLVE,
+        entityType: 'grade_appeal',
+        entityId: appeal.id,
+        details: buildObjectionAuditDetails({
+          requestId: appeal.id,
+          universityId: appeal.universityId,
+          kind: 'APPEAL',
+          source: 'PROFESSOR_GRADE_APPEAL',
+          status: payload.decision,
+          previousStatus: 'OPEN',
+          oldTotal: appeal.oldGrade ?? appealEnr.gradeValue,
+          proposedTotal: payload.decision === 'ACCEPTED' ? serverNewGrade : appealEnr.gradeValue,
+          decision: payload.decision,
+          gradeChanged,
+          hasReply: true,
+        }),
+      });
+
+      return { ok: true as const, data: { gradeLog } };
+    });
+
+    if (!txOutcome.ok) return invalid(txOutcome.error);
+    if (txOutcome.data.gradeLog) {
+      await logGradeChange(txOutcome.data.gradeLog).catch(() => undefined);
     }
 
     revalidatePath('/professor/grades');

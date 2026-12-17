@@ -11,6 +11,13 @@ import {
 } from '@/db/schema';
 import { notifyUserMultichannel } from '@/lib/messaging';
 import { logGradeChange } from '@/lib/grade-change-log';
+import { writeAuditEntry } from '@/lib/audit-writer';
+import {
+ OBJECTION_AUDIT_ACTIONS,
+ buildGradeObjectionAuditDetails,
+ validateDecisionNote,
+ validateNewObjectionGrade,
+} from '@/lib/grade-objection-core';
 import { GRADE_STATUS_FA } from '@/lib/student-labels';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -129,8 +136,9 @@ async function applyObjectionDecision(
  const staff = await getStaffByUser(user.id);
  if (!staff) return { ok: false, error: 'پروندهٔ کارمندی یافت نشد.' };
 
- const note = (reviewNote ?? '').trim();
- if (note.length < 3) return { ok: false, error: 'یادداشت بررسی الزامی است (حداقل ۳ کاراکتر).' };
+ const noteCheck = validateDecisionNote(reviewNote, 'یادداشت بررسی');
+ if (!noteCheck.ok) return { ok: false, error: noteCheck.error };
+ const note = noteCheck.value;
 
  // 🔒 دامنهٔ دانشگاهی: فهرست با دانشگاه فعال اسکوپ شده؛ نوشتن هم باید.
  // بدون دانشگاه فعال (id=0 یا نامشخص) هیچ اعتراضی قابل تعیین‌تکلیف نیست.
@@ -141,12 +149,9 @@ async function applyObjectionDecision(
  // نمرهٔ جدید فقط برای پذیرش لازم است (۰..۲۰)
  let newGrade: string | null = null;
  if (decision === 'ACCEPTED') {
- if (newGradeValue == null || !Number.isFinite(Number(newGradeValue))) {
- return { ok: false, error: 'برای پذیرش اعتراض، ثبت «نمرهٔ جدید» (۰ تا ۲۰) الزامی است.' };
- }
- const n = Number(newGradeValue);
- if (n < 0 || n > 20) return { ok: false, error: 'نمرهٔ جدید باید بین ۰ تا ۲۰ باشد.' };
- newGrade = String(Number(n.toFixed(2)));
+ const gradeCheck = validateNewObjectionGrade(newGradeValue);
+ if (!gradeCheck.ok) return { ok: false, error: gradeCheck.error };
+ newGrade = gradeCheck.value;
  }
 
  const [ob] = await db
@@ -214,6 +219,23 @@ async function applyObjectionDecision(
  .returning({ id: enrollments.id });
  if (wrote.length === 0) throw new Error('OBJECTION_STALE');
  }
+
+ await writeAuditEntry(tx, {
+ actorUserId: user.id,
+ action: OBJECTION_AUDIT_ACTIONS.LEGACY_DECIDE,
+ entityType: 'grade_objection',
+ entityId: id,
+ details: buildGradeObjectionAuditDetails({
+ objectionId: id,
+ universityId: actingUniId,
+ status: decision,
+ previousStatus: ob.status,
+ decision,
+ gradeChanged,
+ oldGrade,
+ newGrade: decision === 'ACCEPTED' ? newGrade : oldGrade,
+ }),
+ });
  });
  } catch (err) {
  if ((err as Error)?.message === 'OBJECTION_STALE') {

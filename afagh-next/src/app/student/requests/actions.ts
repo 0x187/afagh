@@ -28,6 +28,11 @@ import { checkUpload, MAX_UPLOAD_BYTES, sanitizeRequestFormData } from '@/lib/sa
 import { buildDocVars } from '@/lib/doc-template-server';
 import { renderDocTemplate } from '@/lib/doc-template';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { writeAuditEntry } from '@/lib/audit-writer';
+import {
+  OBJECTION_AUDIT_ACTIONS,
+  buildGradeObjectionAuditDetails,
+} from '@/lib/grade-objection-core';
 
 /** آپلود پیوست درخواست (مثل کارنامه ممهور) در Object Storage — فقط متادیتا در فرم ذخیره می‌شود */
 export async function uploadRequestAttachmentAction(formData: FormData): Promise<{
@@ -388,16 +393,34 @@ export async function submitGradeObjectionAction(
       ? await db.select({ code: courses.code, title: courses.title }).from(courses).where(eq(courses.id, off.courseId)).limit(1)
       : [null];
 
-    await db.insert(grade_objections).values({
-      studentId: me.id,
-      enrollmentId,
-      termId: off?.termId ?? null,
-      courseCode: c?.code ?? null,
-      courseTitle: c?.title ?? null,
-      gradeAtObjection: enr.grade != null ? String(enr.grade) : null,
-      requestText: text,
-      status: 'PENDING',
-      universityId: me.universityId,
+    await db.transaction(async (tx) => {
+      const [row] = await tx.insert(grade_objections).values({
+        studentId: me.id,
+        enrollmentId,
+        termId: off?.termId ?? null,
+        courseCode: c?.code ?? null,
+        courseTitle: c?.title ?? null,
+        gradeAtObjection: enr.grade != null ? String(enr.grade) : null,
+        requestText: text,
+        status: 'PENDING',
+        universityId: me.universityId,
+      }).returning({ id: grade_objections.id });
+
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.CREATE,
+        entityType: 'grade_objection',
+        entityId: row.id,
+        details: buildGradeObjectionAuditDetails({
+          objectionId: row.id,
+          universityId: me.universityId,
+          status: 'PENDING',
+          decision: 'SUBMIT',
+          gradeChanged: false,
+          oldGrade: enr.grade,
+          newGrade: enr.grade,
+        }),
+      });
     });
 
     revalidatePath('/student/transcript');

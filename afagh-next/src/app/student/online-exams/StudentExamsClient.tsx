@@ -7,6 +7,7 @@ import type { StudentExamRow } from '@/lib/online-exam-attempt-engine';
 import { formatJalaliDateTime } from '@/lib/calendar';
 import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
 import { createObjectionAction, createReviewRequestAction } from './actions';
+import { reviewStatusLabel } from '@/lib/grade-objection-core';
 
 export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] }) {
   const router = useRouter();
@@ -72,20 +73,31 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
     if (r.lastAttemptId) {
       const hasGrade = r.lastScore != null;
       const appealOpen = r.appealStatus != null && !['OBJECTION_ANSWERED', 'NO_CHANGE', 'RESOLVED', 'REJECTED'].includes(r.appealStatus);
+      const appealClosed = r.appealStatus != null && !appealOpen;
+      // اعتراض موقت پاسخ داده شده و اکنون نمرات نهایی شده: مسیر بازبینی جداگانه باز است.
+      const canReviewAfterObjection = r.appealKind === 'OBJECTION'
+        && r.appealStatus === 'OBJECTION_ANSWERED' && r.gradesFinalized;
+      const canSubmitNew = r.appealStatus == null || canReviewAfterObjection;
+      const nextKind: 'OBJECTION' | 'REVIEW' = canReviewAfterObjection || r.gradesFinalized ? 'REVIEW' : 'OBJECTION';
       return (
         <span className="flex flex-col items-center gap-1">
           <span className="text-2xs text-slate-500">
             {hasGrade ? `نمرهٔ ثبت‌شده: ${r.lastScore}` : 'ثبت‌شده — در انتظار تصحیح'}
           </span>
-          {hasGrade && r.gradedAttemptId != null && !appealOpen && (
+          {hasGrade && r.gradedAttemptId != null && canSubmitNew && (
             <button
-              onClick={() => { setAppealFor(r); setAppealKind(r.gradesFinalized ? 'REVIEW' : 'OBJECTION'); }}
+              onClick={() => { setAppealFor(r); setAppealKind(nextKind); }}
               className="text-3xs font-bold text-amber-800 underline">
-              {r.gradesFinalized ? 'درخواست بازبینی نمره' : 'اعتراض به نمره'}
+              {nextKind === 'REVIEW' ? 'درخواست بازبینی نمره' : 'اعتراض به نمره'}
             </button>
           )}
           {appealOpen && (
             <span className="text-3xs font-bold text-sky-800">درخواست شما در جریان است</span>
+          )}
+          {appealClosed && (
+            <span className="text-3xs font-bold text-slate-600">
+              {reviewStatusLabel(r.appealStatus)} — پاسخ/نتیجه در کارنامه
+            </span>
           )}
         </span>
       );

@@ -17,6 +17,7 @@ const TOOLS = [
   { href: '/admin/finance/welfare', title: 'صندوق رفاه' },
   { href: '/admin/finance/pos', title: 'ترمینال‌های POS' },
   { href: '/admin/student-finance', title: 'امور مالی دانشجویان' },
+  { href: '/admin/finance/reports/ops-health', title: 'سلامت مالی و موارد مشکوک' },
 ] as const;
 
 const DOCKS = [

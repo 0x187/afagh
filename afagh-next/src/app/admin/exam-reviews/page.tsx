@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getSessionUser } from '@/lib/auth';
+import { getSessionUser, getStaffByUser } from '@/lib/auth';
 import { listProfessorsForAssignment, listReviewQueue, REVIEW_STATUS_LABELS } from '@/lib/online-exam-review';
 import { answerObjectionAction, assignGraderAction, openReviewWindowAction, rejectReviewAction, revokeReviewWindowAction } from './actions';
 import { listReviewWindowGrants } from '@/lib/review-window';
@@ -19,10 +19,12 @@ export default async function ExamReviewsPage({ searchParams }: {
   if (!user) redirect('/login');
   const sp = await searchParams;
   const privileged = user.roles.some(r => ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'].includes(r));
+  const staff = await getStaffByUser(user.id);
+  const staffId = staff?.id ?? null;
 
   const q = await listReviewQueue(user);
   const rows = q.ok ? q.data : [];
-  const profs = await listProfessorsForAssignment();
+  const profs = await listProfessorsForAssignment(user.universityId);
 
   const open = rows.filter(r => ['OBJECTION_PENDING', 'PENDING_HEAD', 'ASSIGNED', 'COUNCIL'].includes(r.status));
   const done = rows.filter(r => !['OBJECTION_PENDING', 'PENDING_HEAD', 'ASSIGNED', 'COUNCIL'].includes(r.status));
@@ -145,7 +147,8 @@ export default async function ExamReviewsPage({ searchParams }: {
                 <p className="mt-2 rounded bg-slate-50 p-2 text-2xs leading-5 text-slate-700">{r.reasonText}</p>
 
                 {/* استاد: پاسخ به اعتراض */}
-                {r.kind === 'OBJECTION' && r.status === 'OBJECTION_PENDING' && r.professorStaffId != null && (
+                {r.kind === 'OBJECTION' && r.status === 'OBJECTION_PENDING'
+                  && r.professorStaffId != null && r.professorStaffId === staffId && (
                   <form action={answerObjectionAction} className="mt-2 flex flex-col gap-2 md:flex-row">
                     <input type="hidden" name="requestId" value={r.id} />
                     <input name="reply" required minLength={5} placeholder="پاسخ استاد به اعتراض…"
@@ -157,7 +160,8 @@ export default async function ExamReviewsPage({ searchParams }: {
                 )}
 
                 {/* مدیرگروه: تعیین مصحح دوم یا رد */}
-                {r.kind === 'REVIEW' && r.status === 'PENDING_HEAD' && (
+                {r.kind === 'REVIEW' && r.status === 'PENDING_HEAD'
+                  && (privileged || (r.headStaffId != null && r.headStaffId === staffId)) && (
                   <div className="mt-2 flex flex-col gap-2 md:flex-row">
                     <form action={assignGraderAction} className="flex flex-1 gap-2">
                       <input type="hidden" name="requestId" value={r.id} />
@@ -174,8 +178,8 @@ export default async function ExamReviewsPage({ searchParams }: {
                     </form>
                     <form action={rejectReviewAction} className="flex gap-2">
                       <input type="hidden" name="requestId" value={r.id} />
-                      <input name="note" placeholder="دلیل رد (اختیاری)"
-                        className="w-44 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                      <input name="note" required minLength={3} placeholder="دلیل رد (الزامی، حداقل ۳ نویسه)"
+                        className="w-52 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
                       <button type="submit" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-800">
                         رد
                       </button>

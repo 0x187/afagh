@@ -105,9 +105,14 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
           <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
           <p className="text-xs text-slate-500">ساخت آزمون، انتخاب سؤال از بانک، استخر تصادفی و انتشار با snapshot</p>
         </div>
-        <Link prefetch={false} href="/admin/question-bank" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
-          بانک سؤال
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link prefetch={false} href="/admin/online-exams/reports" className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100">
+            گزارش پایش (فقط خواندنی)
+          </Link>
+          <Link prefetch={false} href="/admin/question-bank" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            بانک سؤال
+          </Link>
+        </div>
       </div>
 
       {sp.error && (

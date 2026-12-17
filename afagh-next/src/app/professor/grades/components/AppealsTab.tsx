@@ -61,6 +61,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
 
   const decide = (decision: 'ACCEPTED' | 'REJECTED') => {
     if (!modal) return;
+    if (modal.reply.trim().length < 5) return;
     dispatch({
       type: 'RESOLVE_APPEAL',
       payload: {
@@ -273,7 +274,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
             </div>
 
             <label className="text-2xs font-black text-slate-600 block">
-              پاسخ استاد (متن پیام برای دانشجو)
+              پاسخ استاد (متن پیام برای دانشجو — الزامی، حداقل ۵ نویسه)
               <textarea
                 rows={3}
                 value={modal.reply}
@@ -282,18 +283,21 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
                 className="mt-1 w-full border-2 border-slate-200 rounded-xl p-3 text-xs font-bold focus:ring-2 focus:ring-indigo-500"
               />
             </label>
+            {modal.reply.trim().length < 5 && (
+              <p className="text-2xs font-bold text-amber-700">برای ثبت تصمیم، پاسخ/دلیل استاد الزامی است (حداقل ۵ نویسه).</p>
+            )}
 
             <div className="flex gap-2">
               <button
                 onClick={() => decide('ACCEPTED')}
-                disabled={isResolving}
+                disabled={isResolving || modal.reply.trim().length < 5}
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-sm transition"
               >
                 ✓ پذیرش و ثبت نمرهٔ جدید
               </button>
               <button
                 onClick={() => decide('REJECTED')}
-                disabled={isResolving}
+                disabled={isResolving || modal.reply.trim().length < 5}
                 className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-black text-sm transition"
               >
                 ✕ رد اعتراض

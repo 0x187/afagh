@@ -29,6 +29,14 @@ const ACTION_LABELS: Record<string, string> = {
   ANNOUNCEMENT_CREATE: 'ایجاد اعلان زمان‌بندی‌شده',
   ANNOUNCEMENT_UPDATE: 'ویرایش اعلان زمان‌بندی‌شده',
   ANNOUNCEMENT_DELETE: 'حذف اعلان زمان‌بندی‌شده',
+  GRADE_OBJECTION_CREATE: 'ثبت اعتراض/درخواست بازبینی نمره',
+  GRADE_OBJECTION_ANSWER: 'پاسخ استاد به اعتراض نمره',
+  GRADE_OBJECTION_ASSIGN_GRADER: 'تخصیص مصحح دوم',
+  GRADE_OBJECTION_REJECT: 'رد درخواست بازبینی نمره',
+  GRADE_OBJECTION_REGRADE: 'ثبت بازبینی مصحح دوم',
+  GRADE_OBJECTION_COUNCIL_DECISION: 'حکم شورای آموزشی دربارهٔ نمره',
+  GRADE_OBJECTION_LEGACY_DECIDE: 'تعیین تکلیف اعتراض نمره (مسیر قدیمی)',
+  GRADE_APPEAL_RESOLVE: 'پاسخ استاد به اعتراض نمره (کارنامه)',
 };
 
 function formatFa(iso: Date | null): string {

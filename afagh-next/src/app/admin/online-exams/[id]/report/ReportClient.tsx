@@ -58,6 +58,9 @@ export default function ReportClient({ examId }: { examId: number }) {
           <h1 className="text-lg font-black text-slate-900">گزارش و تحلیل آزمون</h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link prefetch={false} href={`/admin/online-exams/reports?examId=${examId}`} className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800">
+            گزارش پایش (فقط خواندنی)
+          </Link>
           <a href={`/api/admin/online-exams/${examId}/results-csv`} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
             خروجی CSV
           </a>

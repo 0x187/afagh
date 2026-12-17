@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { getSessionUser } from '@/lib/auth';
+import { getSessionUser, getStaffByUser } from '@/lib/auth';
 import { loadReviewCase, REVIEW_STATUS_LABELS, COUNCIL_DECISION_LABELS } from '@/lib/online-exam-review';
 import { councilDecisionAction, submitRegradeAction } from '../actions';
 
@@ -39,7 +39,9 @@ export default async function ReviewCasePage({ params }: {
   }
   const d = c.data;
   const privileged = user.roles.some(r => ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'].includes(r));
-  const canRegrade = d.request.status === 'ASSIGNED';
+  const staff = await getStaffByUser(user.id);
+  const canRegrade = d.request.status === 'ASSIGNED'
+    && staff != null && d.request.assignedStaffId === staff.id;
   const canCouncil = d.request.status === 'COUNCIL' && privileged;
 
   return (
@@ -186,8 +188,8 @@ export default async function ReviewCasePage({ params }: {
               className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
           </label>
           <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
-            توضیح بازبینی
-            <input name="note" placeholder="دلیل تغییر/تأیید نمره…"
+            توضیح بازبینی (الزامی)
+            <input name="note" required minLength={3} placeholder="دلیل تغییر/تأیید نمره…"
               className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
           </label>
           <button type="submit" className="mb-0.5 rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white">

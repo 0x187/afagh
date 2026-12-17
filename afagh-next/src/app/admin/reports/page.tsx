@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { getFilterOptions, allowedReportKinds } from './actions';
 import { ALL_REPORT_KINDS } from './report-helpers';
@@ -31,6 +32,13 @@ export default async function AdminReportsPage({
           <h1 className="text-base font-extrabold text-slate-900">📑 مرکز گزارش‌های آموزشی (سما)</h1>
           <p className="text-xs text-slate-500 mt-0.5">فعال ترم، خلاصه وضعیت، تفکیک دانشکده/رشته، مشروطی، برترها، تکمیلی... — همه صفحه‌بندی‌شده با خروجی Excel</p>
         </div>
+        <Link
+          href="/admin/reports/enrollment-kpi"
+          prefetch={false}
+          className="shrink-0 rounded-xl bg-indigo-700 hover:bg-indigo-800 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition"
+        >
+          📊 KPI آمار ثبت‌نام ترم
+        </Link>
       </div>
       <ReportsClient
         opts={opts}

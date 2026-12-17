@@ -26,7 +26,7 @@ import 'server-only';
  * ══════════════════════════════════════════════════════════════════════
  */
 
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   course_offerings, courses, departments, enrollments, online_exam_attempt_questions,
@@ -39,6 +39,19 @@ import { isOfferingFinalized } from '@/lib/grades/finalize-lock';
 import { logGradeChange } from '@/lib/grade-change-log';
 import { getSetting } from '@/lib/settings';
 import { isSheetReviewWindowOpen } from '@/lib/review-window';
+import { writeAuditEntry } from '@/lib/audit-writer';
+import {
+  OBJECTION_AUDIT_ACTIONS,
+  buildObjectionAuditDetails,
+  canAnswerObjectionRule,
+  canManageReviewRule,
+  canSubmitRegradeRule,
+  isUniversityCompatible,
+  validateDecisionNote,
+  validateObjectionReason,
+  validateProfessorReply,
+  validateProposedGrade,
+} from '@/lib/grade-objection-core';
 
 export const REVIEW_STATUS_LABELS: Record<string, string> = {
   OBJECTION_PENDING: 'اعتراض — در انتظار پاسخ استاد',
@@ -116,8 +129,9 @@ async function studentOwnsEnrollment(userId: number, enrollmentId: number) {
 /** ① اعتراض به نمرهٔ آزمون آنلاین — فقط پیش از نهایی‌شدن نمرات ارائه */
 export async function createObjectionOnline(user: SessionUser, attemptId: number, reason: string): Promise<OK<{ id: number }>> {
   try {
-    const reasonText = reason.trim();
-    if (reasonText.length < 10) return fail('توضیح اعتراض باید حداقل ۱۰ نویسه باشد.');
+    const reasonCheck = validateObjectionReason(reason);
+    if (!reasonCheck.ok) return fail(reasonCheck.error);
+    const reasonText = reasonCheck.value;
     const student = await getStudentByUser(user.id);
     if (!student) return fail('پروندهٔ دانشجو پیدا نشد.');
     const [att] = await db.select().from(online_exam_attempts)
@@ -143,20 +157,37 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
     const professorId = await offeringProfessorId(offeringId);
     if (professorId == null) return fail('استاد این درس یافت نشد؛ با کارشناس آموزش تماس بگیرید.');
 
-    const [row] = await db.insert(online_exam_review_requests).values({
-      source: 'ONLINE',
-      kind: 'OBJECTION',
-      onlineExamId: exam.id,
-      attemptId,
-      enrollmentId: att.enrollmentId,
-      studentId: student.id,
-      universityId: exam.universityId,
-      reasonText,
-      status: 'OBJECTION_PENDING',
-      professorStaffId: professorId,
-      oldTotal: String(att.score),
-    }).returning({ id: online_exam_review_requests.id });
-    return { ok: true, data: { id: row.id } };
+    const id = await db.transaction(async tx => {
+      const [row] = await tx.insert(online_exam_review_requests).values({
+        source: 'ONLINE',
+        kind: 'OBJECTION',
+        onlineExamId: exam.id,
+        attemptId,
+        enrollmentId: att.enrollmentId,
+        studentId: student.id,
+        universityId: exam.universityId,
+        reasonText,
+        status: 'OBJECTION_PENDING',
+        professorStaffId: professorId,
+        oldTotal: String(att.score),
+      }).returning({ id: online_exam_review_requests.id });
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.CREATE,
+        entityType: 'online_exam_review_request',
+        entityId: row.id,
+        details: buildObjectionAuditDetails({
+          requestId: row.id,
+          universityId: exam.universityId,
+          kind: 'OBJECTION',
+          source: 'ONLINE',
+          status: 'OBJECTION_PENDING',
+          oldTotal: att.score,
+        }),
+      });
+      return row.id;
+    });
+    return { ok: true, data: { id } };
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت اعتراض ناموفق بود.');
   }
@@ -165,8 +196,9 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
 /** ① اعتراض به نمرهٔ امتحان آفلاین — فقط پیش از نهایی‌شدن نمرات ارائه */
 export async function createObjectionOffline(user: SessionUser, enrollmentId: number, reason: string): Promise<OK<{ id: number }>> {
   try {
-    const reasonText = reason.trim();
-    if (reasonText.length < 10) return fail('توضیح اعتراض باید حداقل ۱۰ نویسه باشد.');
+    const reasonCheck = validateObjectionReason(reason);
+    if (!reasonCheck.ok) return fail(reasonCheck.error);
+    const reasonText = reasonCheck.value;
     const owned = await studentOwnsEnrollment(user.id, enrollmentId);
     if (!owned.ok) return owned;
     const { student, enrollment } = owned.data;
@@ -188,18 +220,35 @@ export async function createObjectionOffline(user: SessionUser, enrollmentId: nu
     const professorId = await offeringProfessorId(enrollment.offeringId);
     if (professorId == null) return fail('استاد این درس یافت نشد؛ با کارشناس آموزش تماس بگیرید.');
 
-    const [row] = await db.insert(online_exam_review_requests).values({
-      source: 'OFFLINE',
-      kind: 'OBJECTION',
-      enrollmentId,
-      studentId: student.id,
-      universityId: enrollment.universityId,
-      reasonText,
-      status: 'OBJECTION_PENDING',
-      professorStaffId: professorId,
-      oldTotal: String(enrollment.gradeValue),
-    }).returning({ id: online_exam_review_requests.id });
-    return { ok: true, data: { id: row.id } };
+    const id = await db.transaction(async tx => {
+      const [row] = await tx.insert(online_exam_review_requests).values({
+        source: 'OFFLINE',
+        kind: 'OBJECTION',
+        enrollmentId,
+        studentId: student.id,
+        universityId: enrollment.universityId,
+        reasonText,
+        status: 'OBJECTION_PENDING',
+        professorStaffId: professorId,
+        oldTotal: String(enrollment.gradeValue),
+      }).returning({ id: online_exam_review_requests.id });
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.CREATE,
+        entityType: 'online_exam_review_request',
+        entityId: row.id,
+        details: buildObjectionAuditDetails({
+          requestId: row.id,
+          universityId: enrollment.universityId,
+          kind: 'OBJECTION',
+          source: 'OFFLINE',
+          status: 'OBJECTION_PENDING',
+          oldTotal: enrollment.gradeValue,
+        }),
+      });
+      return row.id;
+    });
+    return { ok: true, data: { id } };
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت اعتراض ناموفق بود.');
   }
@@ -208,8 +257,9 @@ export async function createObjectionOffline(user: SessionUser, enrollmentId: nu
 /** ② درخواست بازبینی آزمون آنلاین — فقط پس از نهایی‌شدن نمرات ارائه */
 export async function createReviewOnline(user: SessionUser, attemptId: number, reason: string): Promise<OK<{ id: number }>> {
   try {
-    const reasonText = reason.trim();
-    if (reasonText.length < 10) return fail('توضیح درخواست بازبینی باید حداقل ۱۰ نویسه باشد.');
+    const reasonCheck = validateObjectionReason(reason);
+    if (!reasonCheck.ok) return fail(reasonCheck.error);
+    const reasonText = reasonCheck.value;
     const student = await getStudentByUser(user.id);
     if (!student) return fail('پروندهٔ دانشجو پیدا نشد.');
     const [att] = await db.select().from(online_exam_attempts)
@@ -232,20 +282,37 @@ export async function createReviewOnline(user: SessionUser, attemptId: number, r
     if (dup.length) return fail('برای این تلاش قبلاً درخواست بازبینی ثبت شده است.');
 
     const headStaffId = await resolveHeadStaffId(offeringId);
-    const [row] = await db.insert(online_exam_review_requests).values({
-      source: 'ONLINE',
-      kind: 'REVIEW',
-      onlineExamId: exam.id,
-      attemptId,
-      enrollmentId: att.enrollmentId,
-      studentId: student.id,
-      universityId: exam.universityId,
-      reasonText,
-      status: 'PENDING_HEAD',
-      headStaffId,
-      oldTotal: String(att.score),
-    }).returning({ id: online_exam_review_requests.id });
-    return { ok: true, data: { id: row.id } };
+    const id = await db.transaction(async tx => {
+      const [row] = await tx.insert(online_exam_review_requests).values({
+        source: 'ONLINE',
+        kind: 'REVIEW',
+        onlineExamId: exam.id,
+        attemptId,
+        enrollmentId: att.enrollmentId,
+        studentId: student.id,
+        universityId: exam.universityId,
+        reasonText,
+        status: 'PENDING_HEAD',
+        headStaffId,
+        oldTotal: String(att.score),
+      }).returning({ id: online_exam_review_requests.id });
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.CREATE,
+        entityType: 'online_exam_review_request',
+        entityId: row.id,
+        details: buildObjectionAuditDetails({
+          requestId: row.id,
+          universityId: exam.universityId,
+          kind: 'REVIEW',
+          source: 'ONLINE',
+          status: 'PENDING_HEAD',
+          oldTotal: att.score,
+        }),
+      });
+      return row.id;
+    });
+    return { ok: true, data: { id } };
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت درخواست بازبینی ناموفق بود.');
   }
@@ -254,8 +321,9 @@ export async function createReviewOnline(user: SessionUser, attemptId: number, r
 /** ② درخواست بازبینی امتحان آفلاین — فقط پس از نهایی‌شدن نمرات ارائه */
 export async function createReviewOffline(user: SessionUser, enrollmentId: number, reason: string): Promise<OK<{ id: number }>> {
   try {
-    const reasonText = reason.trim();
-    if (reasonText.length < 10) return fail('توضیح درخواست بازبینی باید حداقل ۱۰ نویسه باشد.');
+    const reasonCheck = validateObjectionReason(reason);
+    if (!reasonCheck.ok) return fail(reasonCheck.error);
+    const reasonText = reasonCheck.value;
     const owned = await studentOwnsEnrollment(user.id, enrollmentId);
     if (!owned.ok) return owned;
     const { student, enrollment } = owned.data;
@@ -286,18 +354,35 @@ export async function createReviewOffline(user: SessionUser, enrollmentId: numbe
     if (dup.length) return fail('برای این درس قبلاً «درخواست بازبینی برگه» ثبت شده است.');
 
     const headStaffId = await resolveHeadStaffId(enrollment.offeringId);
-    const [row] = await db.insert(online_exam_review_requests).values({
-      source: 'OFFLINE',
-      kind: 'REVIEW',
-      enrollmentId,
-      studentId: student.id,
-      universityId: enrollment.universityId,
-      reasonText,
-      status: 'PENDING_HEAD',
-      headStaffId,
-      oldTotal: String(enrollment.gradeValue),
-    }).returning({ id: online_exam_review_requests.id });
-    return { ok: true, data: { id: row.id } };
+    const id = await db.transaction(async tx => {
+      const [row] = await tx.insert(online_exam_review_requests).values({
+        source: 'OFFLINE',
+        kind: 'REVIEW',
+        enrollmentId,
+        studentId: student.id,
+        universityId: enrollment.universityId,
+        reasonText,
+        status: 'PENDING_HEAD',
+        headStaffId,
+        oldTotal: String(enrollment.gradeValue),
+      }).returning({ id: online_exam_review_requests.id });
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.CREATE,
+        entityType: 'online_exam_review_request',
+        entityId: row.id,
+        details: buildObjectionAuditDetails({
+          requestId: row.id,
+          universityId: enrollment.universityId,
+          kind: 'REVIEW',
+          source: 'OFFLINE',
+          status: 'PENDING_HEAD',
+          oldTotal: enrollment.gradeValue,
+        }),
+      });
+      return row.id;
+    });
+    return { ok: true, data: { id } };
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت درخواست بازبینی ناموفق بود.');
   }
@@ -307,39 +392,64 @@ export async function createReviewOffline(user: SessionUser, enrollmentId: numbe
 
 export async function answerObjection(user: SessionUser, requestId: number, reply: string): Promise<OK<{ id: number }>> {
   try {
-    const replyText = reply.trim();
-    if (replyText.length < 5) return fail('پاسخ استاد باید حداقل ۵ نویسه باشد.');
+    const replyCheck = validateProfessorReply(reply);
+    if (!replyCheck.ok) return fail(replyCheck.error);
+    const replyText = replyCheck.value;
     const st = await getStaffByUser(user.id);
     if (!st) return fail('پروندهٔ شما استاد نیست.');
-    const [req] = await db.select().from(online_exam_review_requests)
-      .where(and(
+    return await db.transaction(async tx => {
+      const [req] = await tx.select().from(online_exam_review_requests)
+        .where(eq(online_exam_review_requests.id, requestId))
+        .limit(1);
+      if (!req) return fail('اعتراض مربوط به شما پیدا نشد.');
+      const auth = canAnswerObjectionRule({
+        kind: req.kind,
+        status: req.status,
+        professorStaffId: req.professorStaffId,
+        actorStaffId: st.id,
+      });
+      if (!auth.ok) return fail(auth.error ?? 'اعتراض مربوط به شما پیدا نشد.');
+      if (!isUniversityCompatible(user.universityId, req.universityId)) {
+        return fail('اعتراض مربوط به شما پیدا نشد.');
+      }
+      const now = new Date();
+      const updated = await tx.update(online_exam_review_requests).set({
+        professorReply: replyText,
+        professorReplyAt: now,
+        status: 'OBJECTION_ANSWERED',
+        resolvedAt: now,
+        updatedAt: now,
+      }).where(and(
         eq(online_exam_review_requests.id, requestId),
         eq(online_exam_review_requests.kind, 'OBJECTION'),
         eq(online_exam_review_requests.professorStaffId, st.id),
-      ))
-      .limit(1);
-    if (!req) return fail('اعتراض مربوط به شما پیدا نشد.');
-    if (req.status !== 'OBJECTION_PENDING') return fail('این اعتراض قبلاً پاسخ داده شده است.');
-    await db.update(online_exam_review_requests).set({
-      professorReply: replyText,
-      professorReplyAt: new Date(),
-      status: 'OBJECTION_ANSWERED',
-      resolvedAt: new Date(),
-      updatedAt: new Date(),
-    }).where(eq(online_exam_review_requests.id, requestId));
-    return { ok: true, data: { id: requestId } };
+        eq(online_exam_review_requests.status, 'OBJECTION_PENDING'),
+      )).returning({ id: online_exam_review_requests.id });
+      if (updated.length === 0) return fail('این اعتراض قبلاً پاسخ داده شده است.');
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.ANSWER,
+        entityType: 'online_exam_review_request',
+        entityId: requestId,
+        details: buildObjectionAuditDetails({
+          requestId,
+          universityId: req.universityId,
+          kind: req.kind,
+          source: req.source,
+          status: 'OBJECTION_ANSWERED',
+          previousStatus: req.status,
+          oldTotal: req.oldTotal,
+          hasReply: true,
+        }),
+      });
+      return { ok: true as const, data: { id: requestId } };
+    });
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت پاسخ ناموفق بود.');
   }
 }
 
 /* ─────────────────────────── مدیرگروه ─────────────────────────── */
-
-async function isHeadOf(user: SessionUser, headStaffId: number | null): Promise<boolean> {
-  if (headStaffId == null) return false;
-  const st = await getStaffByUser(user.id);
-  return st?.id === headStaffId;
-}
 
 /**
  * تعیین مصحح دوم توسط مدیرگروه (یا ادمین).
@@ -354,25 +464,67 @@ export async function assignSecondGrader(user: SessionUser, requestId: number, t
       .limit(1);
     if (!req) return fail('درخواست بازبینی پیدا نشد.');
     const privileged = user.roles.some(r => PRIVILEGED.includes(r));
-    if (!privileged && !(await isHeadOf(user, req.headStaffId))) {
+    const st = privileged ? null : await getStaffByUser(user.id);
+    const rule = canManageReviewRule({
+      status: req.status,
+      headStaffId: req.headStaffId,
+      actorStaffId: st?.id ?? null,
+      privileged,
+      actorUniversityId: user.universityId,
+      requestUniversityId: req.universityId,
+      allowedStatuses: ['PENDING_HEAD'],
+    });
+    if (!rule.ok) {
+      if (rule.code === 'STATUS') return fail('این درخواست در مرحلهٔ تعیین مصحح نیست.');
+      if (rule.code === 'UNIVERSITY') return fail(rule.error ?? 'این پرونده متعلق به دانشگاه دیگری است.');
       return fail('فقط مدیرگروه یا ادمین میتواند مصحح دوم تعیین کند.');
     }
-    if (req.status !== 'PENDING_HEAD') return fail('این درخواست در مرحلهٔ تعیین مصحح نیست.');
-    const [target] = await db.select({ id: staff.id }).from(staff).where(eq(staff.id, targetStaffId)).limit(1);
+    const [target] = await db.select({
+      id: staff.id,
+      universityId: staff.universityId,
+    }).from(staff).where(eq(staff.id, targetStaffId)).limit(1);
     if (!target) return fail('استاد موردنظر پیدا نشد.');
+    if (!isUniversityCompatible(req.universityId, target.universityId)) {
+      return fail('استاد موردنظر متعلق به دانشگاه دیگری است.');
+    }
     if (targetStaffId === req.professorStaffId) return fail('مصحح دوم نمیتواند همان استادِ اولیه باشد.');
 
     const hours = Number(await getSetting('EXAM_REVIEW_GRADER_PAY_HOURS'));
     const payHours = Number.isFinite(hours) && hours > 0 ? String(hours) : null;
 
-    await db.update(online_exam_review_requests).set({
-      assignedStaffId: targetStaffId,
-      assignedAt: new Date(),
-      graderPayHours: payHours,
-      status: 'ASSIGNED',
-      updatedAt: new Date(),
-    }).where(eq(online_exam_review_requests.id, requestId));
-    return { ok: true, data: { id: requestId } };
+    const now = new Date();
+    return await db.transaction(async tx => {
+      const updated = await tx.update(online_exam_review_requests).set({
+        assignedStaffId: targetStaffId,
+        assignedAt: now,
+        graderPayHours: payHours,
+        status: 'ASSIGNED',
+        updatedAt: now,
+      }).where(and(
+        eq(online_exam_review_requests.id, requestId),
+        eq(online_exam_review_requests.kind, 'REVIEW'),
+        eq(online_exam_review_requests.status, 'PENDING_HEAD'),
+      )).returning({ id: online_exam_review_requests.id });
+      if (updated.length === 0) return fail('این درخواست در مرحلهٔ تعیین مصحح نیست.');
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.ASSIGN_GRADER,
+        entityType: 'online_exam_review_request',
+        entityId: requestId,
+        details: buildObjectionAuditDetails({
+          requestId,
+          universityId: req.universityId,
+          kind: req.kind,
+          source: req.source,
+          status: 'ASSIGNED',
+          previousStatus: req.status,
+          oldTotal: req.oldTotal,
+          decision: 'ASSIGN_GRADER',
+          graderPayHours: payHours,
+        }),
+      });
+      return { ok: true as const, data: { id: requestId } };
+    });
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'تخصیص مصحح دوم ناموفق بود.');
   }
@@ -380,22 +532,60 @@ export async function assignSecondGrader(user: SessionUser, requestId: number, t
 
 export async function rejectReview(user: SessionUser, requestId: number, note: string): Promise<OK<{ id: number }>> {
   try {
+    const noteCheck = validateDecisionNote(note, 'دلیل رد درخواست');
+    if (!noteCheck.ok) return fail(noteCheck.error);
+    const cleanNote = noteCheck.value;
     const [req] = await db.select().from(online_exam_review_requests)
       .where(and(eq(online_exam_review_requests.id, requestId), eq(online_exam_review_requests.kind, 'REVIEW')))
       .limit(1);
     if (!req) return fail('درخواست بازبینی پیدا نشد.');
     const privileged = user.roles.some(r => PRIVILEGED.includes(r));
-    if (!privileged && !(await isHeadOf(user, req.headStaffId))) {
+    const st = privileged ? null : await getStaffByUser(user.id);
+    const rule = canManageReviewRule({
+      status: req.status,
+      headStaffId: req.headStaffId,
+      actorStaffId: st?.id ?? null,
+      privileged,
+      actorUniversityId: user.universityId,
+      requestUniversityId: req.universityId,
+      allowedStatuses: ['PENDING_HEAD', 'ASSIGNED'],
+    });
+    if (!rule.ok) {
+      if (rule.code === 'STATUS') return fail('این درخواست قابل رد نیست.');
+      if (rule.code === 'UNIVERSITY') return fail(rule.error ?? 'این پرونده متعلق به دانشگاه دیگری است.');
       return fail('فقط مدیرگروه یا ادمین میتواند درخواست را رد کند.');
     }
-    if (!['PENDING_HEAD', 'ASSIGNED'].includes(req.status)) return fail('این درخواست قابل رد نیست.');
-    await db.update(online_exam_review_requests).set({
-      status: 'REJECTED',
-      councilNote: note.trim() || null,
-      resolvedAt: new Date(),
-      updatedAt: new Date(),
-    }).where(eq(online_exam_review_requests.id, requestId));
-    return { ok: true, data: { id: requestId } };
+    const now = new Date();
+    return await db.transaction(async tx => {
+      const updated = await tx.update(online_exam_review_requests).set({
+        status: 'REJECTED',
+        councilNote: cleanNote,
+        resolvedAt: now,
+        updatedAt: now,
+      }).where(and(
+        eq(online_exam_review_requests.id, requestId),
+        eq(online_exam_review_requests.kind, 'REVIEW'),
+        inArray(online_exam_review_requests.status, ['PENDING_HEAD', 'ASSIGNED']),
+      )).returning({ id: online_exam_review_requests.id });
+      if (updated.length === 0) return fail('این درخواست قابل رد نیست.');
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.REJECT,
+        entityType: 'online_exam_review_request',
+        entityId: requestId,
+        details: buildObjectionAuditDetails({
+          requestId,
+          universityId: req.universityId,
+          kind: req.kind,
+          source: req.source,
+          status: 'REJECTED',
+          previousStatus: req.status,
+          oldTotal: req.oldTotal,
+          decision: 'REJECT',
+        }),
+      });
+      return { ok: true as const, data: { id: requestId } };
+    });
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'رد درخواست ناموفق بود.');
   }
@@ -422,6 +612,7 @@ export interface ReviewCaseView {
     oldTotal: number | null; proposedTotal: number | null; regradeNote: string | null;
     professorReply: string | null; councilNote: string | null;
     councilDecision: string | null; graderPayHours: number | null; createdAt: string;
+    assignedStaffId: number | null; headStaffId: number | null; professorStaffId: number | null;
   };
   exam: { title: string; course: string; groupNumber: number; onlineExamId: number | null };
   student: { name: string; code: string };
@@ -442,6 +633,9 @@ export async function loadReviewCase(user: SessionUser, requestId: number): Prom
     const [req] = await db.select().from(online_exam_review_requests)
       .where(eq(online_exam_review_requests.id, requestId)).limit(1);
     if (!req) return fail('پرونده پیدا نشد.');
+    if (!isUniversityCompatible(user.universityId, req.universityId)) {
+      return fail('دسترسی به این پرونده ندارید.');
+    }
 
     const privileged = user.roles.some(r => PRIVILEGED.includes(r));
     let allowed = privileged;
@@ -540,6 +734,9 @@ export async function loadReviewCase(user: SessionUser, requestId: number): Prom
           councilDecision: req.councilDecision,
           graderPayHours: req.graderPayHours == null ? null : Number(req.graderPayHours),
           createdAt: req.createdAt.toISOString(),
+          assignedStaffId: req.assignedStaffId,
+          headStaffId: req.headStaffId,
+          professorStaffId: req.professorStaffId,
         },
         exam: {
           title: examTitle, course: offInfo?.course ?? '—',
@@ -567,6 +764,9 @@ export async function loadReviewCase(user: SessionUser, requestId: number): Prom
 /** ثبت نمرهٔ پیشنهادی مصحح دوم — نمرهٔ اصلی تغییر نمیکند؛ فقط پیشنهاد ثبت میشود. */
 export async function submitRegradeProposal(user: SessionUser, requestId: number, proposedTotal: number, note: string): Promise<OK<{ status: string }>> {
   try {
+    const noteCheck = validateDecisionNote(note, 'توضیح بازبینی مصحح دوم');
+    if (!noteCheck.ok) return fail(noteCheck.error);
+    const cleanNote = noteCheck.value;
     const st = await getStaffByUser(user.id);
     if (!st) return fail('پروندهٔ شما استاد نیست.');
     const [req] = await db.select().from(online_exam_review_requests)
@@ -577,7 +777,15 @@ export async function submitRegradeProposal(user: SessionUser, requestId: number
       ))
       .limit(1);
     if (!req) return fail('پروندهٔ بازبینیِ تخصیصیافته به شما پیدا نشد.');
-    if (req.status !== 'ASSIGNED') return fail('این پرونده در مرحلهٔ بازبینی مصحح دوم نیست.');
+    if (!isUniversityCompatible(user.universityId, req.universityId)) {
+      return fail('دسترسی به این پرونده ندارید.');
+    }
+    const rule = canSubmitRegradeRule({
+      status: req.status,
+      assignedStaffId: req.assignedStaffId,
+      actorStaffId: st.id,
+    });
+    if (!rule.ok) return fail(rule.error ?? 'این پرونده در مرحلهٔ بازبینی مصحح دوم نیست.');
     // سقف نمره: برگهٔ کاغذی/درس ۲۰ نمره‌ای است؛ آزمون آنلاین از بارم تلاش
     let maxAllowed = 100;
     if (req.source === 'OFFLINE') {
@@ -587,21 +795,49 @@ export async function submitRegradeProposal(user: SessionUser, requestId: number
         .from(online_exam_attempts).where(eq(online_exam_attempts.id, req.attemptId)).limit(1);
       if (att?.maxScore != null) maxAllowed = Number(att.maxScore);
     }
-    if (!Number.isFinite(proposedTotal) || proposedTotal < 0 || proposedTotal > maxAllowed) {
-      return fail(`نمرهٔ پیشنهادی نامعتبر است (باید بین ۰ تا ${maxAllowed} باشد).`);
-    }
+    const gradeCheck = validateProposedGrade(proposedTotal, maxAllowed);
+    if (!gradeCheck.ok) return fail(gradeCheck.error);
+    const proposed = gradeCheck.value;
     const old = req.oldTotal == null ? null : Number(req.oldTotal);
-    const changed = old == null || Math.abs(proposedTotal - old) > 0.001;
+    const changed = old == null || Math.abs(proposed - old) > 0.001;
     const status = changed ? 'COUNCIL' : 'NO_CHANGE';
-    await db.update(online_exam_review_requests).set({
-      proposedTotal: String(proposedTotal),
-      regradeNote: note.trim() || null,
-      regradedAt: new Date(),
-      status,
-      resolvedAt: changed ? null : new Date(),
-      updatedAt: new Date(),
-    }).where(eq(online_exam_review_requests.id, requestId));
-    return { ok: true, data: { status } };
+    const now = new Date();
+    return await db.transaction(async tx => {
+      const updated = await tx.update(online_exam_review_requests).set({
+        proposedTotal: String(proposed),
+        regradeNote: cleanNote,
+        regradedAt: now,
+        status,
+        resolvedAt: changed ? null : now,
+        updatedAt: now,
+      }).where(and(
+        eq(online_exam_review_requests.id, requestId),
+        eq(online_exam_review_requests.kind, 'REVIEW'),
+        eq(online_exam_review_requests.assignedStaffId, st.id),
+        eq(online_exam_review_requests.status, 'ASSIGNED'),
+      )).returning({ id: online_exam_review_requests.id });
+      if (updated.length === 0) {
+        return fail('این پرونده در مرحلهٔ بازبینی مصحح دوم نیست.');
+      }
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.REGRADE,
+        entityType: 'online_exam_review_request',
+        entityId: requestId,
+        details: buildObjectionAuditDetails({
+          requestId,
+          universityId: req.universityId,
+          kind: req.kind,
+          source: req.source,
+          status,
+          previousStatus: req.status,
+          oldTotal: req.oldTotal,
+          proposedTotal: proposed,
+          decision: changed ? 'PROPOSE_CHANGE' : 'NO_CHANGE',
+        }),
+      });
+      return { ok: true as const, data: { status } };
+    });
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت پیشنهاد ناموفق بود.');
   }
@@ -617,68 +853,145 @@ export async function submitRegradeProposal(user: SessionUser, requestId: number
 export async function decideCouncil(user: SessionUser, requestId: number, decision: 'APPLY_CHANGE' | 'KEEP_ORIGINAL', note: string): Promise<OK<{ id: number }>> {
   try {
     if (!user.roles.some(r => PRIVILEGED.includes(r))) return fail('ثبت حکم شورا فقط برای ادمین/کارشناس مجاز است.');
+    if (decision !== 'APPLY_CHANGE' && decision !== 'KEEP_ORIGINAL') return fail('حکم شورا نامعتبر است.');
+    const noteCheck = validateDecisionNote(note, 'توضیح حکم شورا');
+    if (!noteCheck.ok) return fail(noteCheck.error);
+    const cleanNote = noteCheck.value;
     const [req] = await db.select().from(online_exam_review_requests)
       .where(and(eq(online_exam_review_requests.id, requestId), eq(online_exam_review_requests.kind, 'REVIEW')))
       .limit(1);
     if (!req) return fail('پرونده پیدا نشد.');
+    if (!isUniversityCompatible(user.universityId, req.universityId)) {
+      return fail('دسترسی به این پرونده ندارید.');
+    }
     if (req.status !== 'COUNCIL') return fail('این پرونده در مرحلهٔ شورا نیست.');
     if (req.proposedTotal == null) return fail('نمرهٔ پیشنهادی ثبت نشده است.');
 
-    if (req.source === 'OFFLINE' && decision === 'APPLY_CHANGE') {
-      // اعمال نمرهٔ پیشنهادی روی ردیف ثبت‌نام (حتی اگر کمتر از نمرهٔ فعلی باشد)
-      const [en] = await db.select({
-        id: enrollments.id, studentId: enrollments.studentId, offeringId: enrollments.offeringId,
-        gradeValue: enrollments.gradeValue,
-      }).from(enrollments).where(eq(enrollments.id, req.enrollmentId)).limit(1);
-      if (!en) return fail('ثبت‌نام پیدا نشد.');
-      const newGrade = Number(req.proposedTotal);
-      if (!Number.isFinite(newGrade) || newGrade < 0 || newGrade > 20) return fail('نمرهٔ پیشنهادی خارج از بازهٔ ۰ تا ۲۰ است.');
-      await db.update(enrollments).set({ gradeValue: String(newGrade) }).where(eq(enrollments.id, req.enrollmentId));
-      await logGradeChange({
-        enrollmentId: req.enrollmentId,
-        studentId: req.studentId,
-        offeringId: en.offeringId,
-        action: 'APPEAL',
-        oldGradeValue: en.gradeValue == null ? null : String(en.gradeValue),
-        newGradeValue: String(newGrade),
-        reason: `حکم شورای آموزشی — بازبینی برگه #${requestId}: ${note.trim()}`,
-        actorUserId: user.id,
-      }).catch(() => undefined);
-    }
+    const now = new Date();
+    const txResult = await db.transaction(async tx => {
+      // اعتبارسنجی و آماده‌سازی پیش از هر نوشتن: اگر خطایی رخ دهد تراکنش بدون
+      // تغییر commit می‌شود (return از callback تراکنش را rollback نمی‌کند).
+      let offlineApply: { oldGrade: string | null; offeringId: number; newGrade: number } | null = null;
+      let onlineApply: {
+        oldScore: string | null; percentage: string | null;
+        enrollmentId: number | null; offeringId: number | null; newScore: number;
+      } | null = null;
 
-    if (req.source === 'ONLINE' && req.attemptId != null && decision === 'APPLY_CHANGE') {
-      const [att] = await db.select().from(online_exam_attempts).where(eq(online_exam_attempts.id, req.attemptId)).limit(1);
-      if (!att) return fail('تلاش پیدا نشد.');
-      const max = att.maxScore == null ? null : Number(att.maxScore);
-      const newScore = Number(req.proposedTotal);
-      if (max != null && (newScore < 0 || newScore > max)) return fail('نمرهٔ پیشنهادی خارج از بازهٔ بارم است.');
-      const percentage = max && max > 0 ? (newScore / max) * 100 : null;
-      await db.update(online_exam_attempts).set({
-        score: String(newScore),
-        percentage: percentage == null ? null : String(percentage),
-      }).where(eq(online_exam_attempts.id, req.attemptId));
-      if (att.enrollmentId != null) {
-        await logGradeChange({
-          enrollmentId: att.enrollmentId,
-          studentId: req.studentId,
-          offeringId: await offeringOfEnrollment(att.enrollmentId),
-          action: 'APPEAL',
-          oldGradeValue: att.score == null ? null : String(att.score),
-          newGradeValue: String(newScore),
-          reason: `حکم شورای آموزشی — بازبینی آزمون آنلاین #${requestId}: ${note.trim()}`,
-          actorUserId: user.id,
-        }).catch(() => undefined);
+      if (req.source === 'OFFLINE' && decision === 'APPLY_CHANGE') {
+        // اعمال نمرهٔ پیشنهادی روی ردیف ثبت‌نام (حتی اگر کمتر از نمرهٔ فعلی باشد)
+        const [en] = await tx.select({
+          id: enrollments.id, offeringId: enrollments.offeringId, gradeValue: enrollments.gradeValue,
+        }).from(enrollments).where(eq(enrollments.id, req.enrollmentId)).limit(1);
+        if (!en) return fail('ثبت‌نام پیدا نشد.');
+        const newGrade = Number(req.proposedTotal);
+        if (!Number.isFinite(newGrade) || newGrade < 0 || newGrade > 20) return fail('نمرهٔ پیشنهادی خارج از بازهٔ ۰ تا ۲۰ است.');
+        offlineApply = {
+          oldGrade: en.gradeValue == null ? null : String(en.gradeValue),
+          offeringId: en.offeringId,
+          newGrade,
+        };
       }
-    }
 
-    await db.update(online_exam_review_requests).set({
-      councilDecision: decision,
-      councilNote: note.trim() || null,
-      councilDecidedAt: new Date(),
-      status: 'RESOLVED',
-      resolvedAt: new Date(),
-      updatedAt: new Date(),
-    }).where(eq(online_exam_review_requests.id, requestId));
+      if (req.source === 'ONLINE' && req.attemptId != null && decision === 'APPLY_CHANGE') {
+        const [att] = await tx.select().from(online_exam_attempts).where(eq(online_exam_attempts.id, req.attemptId)).limit(1);
+        if (!att) return fail('تلاش پیدا نشد.');
+        const max = att.maxScore == null ? null : Number(att.maxScore);
+        const newScore = Number(req.proposedTotal);
+        if (max != null && (newScore < 0 || newScore > max)) return fail('نمرهٔ پیشنهادی خارج از بازهٔ بارم است.');
+        const percentage = max && max > 0 ? (newScore / max) * 100 : null;
+        let offeringId: number | null = null;
+        if (att.enrollmentId != null) {
+          const [en] = await tx.select({ offeringId: enrollments.offeringId })
+            .from(enrollments).where(eq(enrollments.id, att.enrollmentId)).limit(1);
+          offeringId = en?.offeringId ?? 0;
+        }
+        onlineApply = {
+          oldScore: att.score == null ? null : String(att.score),
+          percentage: percentage == null ? null : String(percentage),
+          enrollmentId: att.enrollmentId,
+          offeringId,
+          newScore,
+        };
+      }
+
+      const claimed = await tx.update(online_exam_review_requests).set({
+        councilDecision: decision,
+        councilNote: cleanNote,
+        councilDecidedAt: now,
+        status: 'RESOLVED',
+        resolvedAt: now,
+        updatedAt: now,
+      }).where(and(
+        eq(online_exam_review_requests.id, requestId),
+        eq(online_exam_review_requests.kind, 'REVIEW'),
+        eq(online_exam_review_requests.status, 'COUNCIL'),
+      )).returning({ id: online_exam_review_requests.id });
+      if (claimed.length === 0) return fail('این پرونده در مرحلهٔ شورا نیست.');
+
+      let gradeLog: Parameters<typeof logGradeChange>[0] | null = null;
+      let gradeChanged = false;
+
+      if (offlineApply) {
+        await tx.update(enrollments)
+          .set({ gradeValue: String(offlineApply.newGrade) })
+          .where(eq(enrollments.id, req.enrollmentId));
+        gradeChanged = true;
+        gradeLog = {
+          enrollmentId: req.enrollmentId,
+          studentId: req.studentId,
+          offeringId: offlineApply.offeringId,
+          action: 'APPEAL',
+          oldGradeValue: offlineApply.oldGrade,
+          newGradeValue: String(offlineApply.newGrade),
+          reason: `حکم شورای آموزشی — بازبینی برگه #${requestId}: ${cleanNote}`,
+          actorUserId: user.id,
+        };
+      }
+
+      if (onlineApply && req.attemptId != null) {
+        await tx.update(online_exam_attempts).set({
+          score: String(onlineApply.newScore),
+          percentage: onlineApply.percentage,
+        }).where(eq(online_exam_attempts.id, req.attemptId));
+        gradeChanged = true;
+        if (onlineApply.enrollmentId != null) {
+          gradeLog = {
+            enrollmentId: onlineApply.enrollmentId,
+            studentId: req.studentId,
+            offeringId: onlineApply.offeringId ?? 0,
+            action: 'APPEAL',
+            oldGradeValue: onlineApply.oldScore,
+            newGradeValue: String(onlineApply.newScore),
+            reason: `حکم شورای آموزشی — بازبینی آزمون آنلاین #${requestId}: ${cleanNote}`,
+            actorUserId: user.id,
+          };
+        }
+      }
+
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.COUNCIL_DECISION,
+        entityType: 'online_exam_review_request',
+        entityId: requestId,
+        details: buildObjectionAuditDetails({
+          requestId,
+          universityId: req.universityId,
+          kind: req.kind,
+          source: req.source,
+          status: 'RESOLVED',
+          previousStatus: req.status,
+          oldTotal: req.oldTotal,
+          proposedTotal: req.proposedTotal,
+          decision,
+          gradeChanged,
+        }),
+      });
+      return { ok: true as const, data: { log: gradeLog } };
+    });
+    if (!txResult.ok) return txResult;
+    if (txResult.data.log) {
+      await logGradeChange(txResult.data.log).catch(() => undefined);
+    }
     return { ok: true, data: { id: requestId } };
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت حکم شورا ناموفق بود.');
@@ -720,6 +1033,13 @@ export async function listReviewQueue(user: SessionUser): Promise<OK<ReviewQueue
     const st = await getStaffByUser(user.id);
     if (!privileged && !st) return { ok: true, data: [] };
     const sid = st?.id ?? -1;
+    const uni = user.universityId ?? null;
+    const uniFilter = uni != null
+      ? sql`(r."universityId" is null or r."universityId" = ${uni})`
+      : sql`true`;
+    const roleFilter = privileged
+      ? sql`true`
+      : sql`(r."headStaffId" = ${sid} or r."assignedStaffId" = ${sid} or r."professorStaffId" = ${sid})`;
 
     const res = await db.execute(sql`
       select r.id, r.source, r.kind, r.status, r."oldTotal", r."proposedTotal", r."graderPayHours",
@@ -734,9 +1054,7 @@ export async function listReviewQueue(user: SessionUser): Promise<OK<ReviewQueue
       join "courses" c on c.id = o."courseId"
       join "students" s on s.id = r."studentId"
       join "users" u on u.id = s."userId"
-      where ${privileged ? sql`true` : sql`(
-        r."headStaffId" = ${sid} or r."assignedStaffId" = ${sid} or r."professorStaffId" = ${sid}
-      )`}
+      where ${uniFilter} and ${roleFilter}
       order by case r.status
         when 'OBJECTION_PENDING' then 0
         when 'PENDING_HEAD' then 1
@@ -771,13 +1089,17 @@ export async function listReviewQueue(user: SessionUser): Promise<OK<ReviewQueue
 }
 
 /** فهرست اساتید برای انتخاب مصحح دوم (مدیرگروه میتواند خودش را هم انتخاب کند) */
-export async function listProfessorsForAssignment(): Promise<OK<{ id: number; name: string }[]>> {
+export async function listProfessorsForAssignment(universityId?: number | null): Promise<OK<{ id: number; name: string }[]>> {
   try {
+    const uni = universityId ?? null;
+    const uniFilter = uni != null
+      ? sql`and (coalesce(st."universityId", u."universityId") is null or coalesce(st."universityId", u."universityId") = ${uni})`
+      : sql``;
     const res = await db.execute(sql`
       select st.id, trim(concat(u."firstName", ' ', u."lastName")) as name
       from staff st
       join users u on u.id = st."userId"
-      where u.roles ? 'PROFESSOR'
+      where u.roles ? 'PROFESSOR' ${uniFilter}
       order by name
       limit 300
     `);
