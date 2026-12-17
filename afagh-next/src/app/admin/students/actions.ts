@@ -19,6 +19,16 @@ import { legacyRowOfSource, legacySourceCodeFor } from './transcript-utils';
 import type { StaffItem } from './types';
 import { execRowCount, execRows } from '@/lib/db-result';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
+import {
+  PRINT_FORM_ROLES,
+  buildPrintFormMeta,
+  buildPrintFormRows,
+  validatePrintFormInput,
+} from '@/lib/print-forms-core';
+import {
+  loadPrintFormStudent,
+  recordPrintFormGenerated,
+} from '@/lib/print-forms-server';
 
 /**
  * 🔐 رمز یکبارمصرف تصادفی با آنتروپی کافی (۹۶ بیت).
@@ -1574,5 +1584,58 @@ export async function adminDropEnrollmentAction(input: {
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'خطا در حذف/ثبت حذف آموزشی.' };
+  }
+}
+
+/**
+ * تولید فرمهای چاپی ثبتنام/تعهد/تأییدیه (P2-02) — فقط نقشهای مجاز و دانشگاه فعال.
+ * منطق ماسک و متادیتا در هستهٔ خالص است؛ این لایه فقط دانشجوی دانشگاه فعال را
+ * میخواند و تولید فرم را ممیزی میکند.
+ */
+export async function generateStudentPrintFormAction(input: {
+  studentId: number;
+  kind?: unknown;
+  copy?: unknown;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  meta?: ReturnType<typeof buildPrintFormMeta>;
+  rows?: ReturnType<typeof buildPrintFormRows>;
+}> {
+  try {
+    const user = await requireRole([...PRINT_FORM_ROLES]);
+    const uni = await getCurrentUniversity().catch(() => null);
+    if (!isRealUniversityId(uni?.id)) return { ok: false, error: 'دانشگاه فعال مشخص نیست.' };
+
+    const studentId = Number(input.studentId);
+    if (!Number.isInteger(studentId) || studentId <= 0) return { ok: false, error: 'دانشجو نامعتبر است.' };
+
+    const student = await loadPrintFormStudent({ universityId: uni.id, studentId });
+    if (!student) return { ok: false, error: 'دانشجو در دانشگاه فعال یافت نشد.' };
+
+    const validation = validatePrintFormInput({ kind: input.kind, copy: input.copy, student });
+    if (!validation.ok || !validation.kind || !validation.copy) {
+      return { ok: false, error: validation.errors.join(' ') || 'ورودی فرم نامعتبر است.' };
+    }
+
+    const record = await recordPrintFormGenerated({
+      actorUserId: user.id,
+      universityId: uni.id,
+      kind: validation.kind,
+      copy: validation.copy,
+      studentId,
+    });
+
+    const meta = buildPrintFormMeta({
+      kind: validation.kind,
+      copy: validation.copy,
+      generatedAt: record.generatedAtIso,
+      version: record.version,
+    });
+    const rows = buildPrintFormRows({ kind: validation.kind, copy: validation.copy, student });
+
+    return { ok: true, meta, rows };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'خطا در تولید فرم چاپی.' };
   }
 }

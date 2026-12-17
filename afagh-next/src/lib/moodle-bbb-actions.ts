@@ -11,12 +11,29 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { course_offerings, offering_professors, virtual_classrooms } from '@/db/schema';
+import { appendAudit } from '@/lib/audit';
 import { getSessionUser, getStaffByUser } from '@/lib/auth';
 import { getBigBlueButtonJoinUrl } from '@/lib/moodle-bbb';
 import { createBbbMeeting } from '@/lib/bbb-api';
+import {
+  buildJoinToken,
+  buildVirtualClassAuditDetails,
+  computeJoinExpiry,
+  maskMeetingId,
+  verifyJoinToken,
+} from '@/lib/virtual-class-core';
 
 /** نقش‌هایی که برای پشتیبانی کلاس‌ها مجاز به ورود به‌عنوان مدیر اتاق‌اند */
 const SUPPORT_ROLES = ['ADMIN', 'VICE_EDU', 'EDU_EXPERT', 'DEP_HEAD'];
+
+function virtualClassSecret(): string {
+  const secret = (process.env.AFAGH_VIRTUAL_CLASS_SECRET ?? '').trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('[virtual-class] AFAGH_VIRTUAL_CLASS_SECRET در production ست نشده — fail-closed.');
+  }
+  return 'afagh-dev-virtual-class-secret';
+}
 
 export async function joinVirtualClassAction(params: {
   meetingId: string;
@@ -66,7 +83,13 @@ export async function joinVirtualClassAction(params: {
 
   // جلسه باید در سرور BBB وجود داشته باشد؛ ساخت تکراری بی‌خطر است (idempotent).
   const [roomRow] = await db
-    .select({ name: virtual_classrooms.meetingName, moderatorPw: virtual_classrooms.moderatorPw, attendeePw: virtual_classrooms.attendeePw })
+    .select({
+      id: virtual_classrooms.id,
+      universityId: virtual_classrooms.universityId,
+      name: virtual_classrooms.meetingName,
+      moderatorPw: virtual_classrooms.moderatorPw,
+      attendeePw: virtual_classrooms.attendeePw,
+    })
     .from(virtual_classrooms)
     .where(eq(virtual_classrooms.bbbMeetingId, meetingId))
     .limit(1);
@@ -79,11 +102,57 @@ export async function joinVirtualClassAction(params: {
   });
   if (!ensured.ok) return { ok: false, url: '', error: ensured.error };
 
-  return getBigBlueButtonJoinUrl({
+  // گیت زماندار: توکن scoped داخلی ساخته و بلافاصله تأیید میشود.
+  const classroomId = roomRow.id;
+  const universityId = roomRow.universityId ?? null;
+  const coreRole = role === 'MODERATOR' ? 'PROFESSOR' : 'STUDENT';
+  const token = buildJoinToken({
+    classroomId,
+    userId: user.id,
+    role: coreRole,
+    universityId,
+    exp: computeJoinExpiry(Date.now(), 10),
+  }, virtualClassSecret());
+  const verified = verifyJoinToken(token, virtualClassSecret(), Date.now(), {
+    classroomId,
+    userId: user.id,
+    role: coreRole,
+    universityId,
+  });
+  if (!verified.ok) {
+    return { ok: false, url: '', error: 'گیت ورود کلاس مجازی تأیید نشد.' };
+  }
+
+  const join = await getBigBlueButtonJoinUrl({
     meetingId,
     fullName: user.name,
     role,
     moderatorPw: roomRow.moderatorPw,
     attendeePw: roomRow.attendeePw,
   });
+
+  if (join.ok) {
+    try {
+      await db.transaction(async (tx) => {
+        await appendAudit(tx, {
+          actorUserId: user.id,
+          action: 'VIRTUAL_CLASS_JOIN',
+          entityType: 'virtual_classroom',
+          entityId: classroomId,
+          details: JSON.stringify(buildVirtualClassAuditDetails({
+            event: 'JOIN',
+            classroomId,
+            universityId,
+            byRole: coreRole,
+            success: true,
+            reason: `meetingId=${maskMeetingId(meetingId)}`,
+          })),
+        });
+      });
+    } catch {
+      // ممیزی نباید مانع ورود کاربر شود.
+    }
+  }
+
+  return join;
 }

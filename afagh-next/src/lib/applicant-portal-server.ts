@@ -45,6 +45,11 @@ import {
   type ApplicantSessionPayload,
   type ApplicantStep,
 } from './applicant-portal-core';
+import {
+  buildSmsAuditDetails,
+  normalizeSmsRecipient,
+  renderSmsTemplate,
+} from './sms-core';
 
 const log = createLogger({ mod: 'applicant-portal' });
 
@@ -222,10 +227,37 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
     return id!;
   });
 
-  const text = `آفاق — کد دسترسی داوطلب: ${portalCode}\nکد تأیید: ${otp}\nاین کدها تا ۱۰ دقیقه معتبراند.`;
-  const delivery = await sendSms(staging.mobile, text).catch(() => null);
+  const recipient = normalizeSmsRecipient(staging.mobile);
+  if (!recipient) {
+    log.warn('access_otp_invalid_recipient', { submissionId: savedId });
+    return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
+  }
+
+  const rendered = renderSmsTemplate(
+    'آفاق — کد دسترسی داوطلب: {{portalCode}}\nکد تأیید: {{otp}}\nاین کدها تا ۱۰ دقیقه معتبراند.',
+    { portalCode, otp },
+  );
+  if (!rendered.ok) {
+    log.warn('access_otp_template_failed', { submissionId: savedId, reason: rendered.reason });
+    return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
+  }
+
+  const smsAudit = buildSmsAuditDetails({
+    universityId: staging.universityId,
+    actorUserId: null,
+    role: 'APPLICANT',
+    providerId: 'afagh-applicant-otp',
+    recipientCount: 1,
+    success: true,
+  });
+
+  const delivery = await sendSms(recipient, rendered.body).catch(() => null);
   if (!delivery || delivery.status !== 'SENT') {
-    log.warn('access_otp_not_delivered', { submissionId: savedId, status: delivery?.status ?? 'ERROR' });
+    log.warn('access_otp_not_delivered', {
+      submissionId: savedId,
+      status: delivery?.status ?? 'ERROR',
+      audit: smsAudit,
+    });
   }
 
   return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
