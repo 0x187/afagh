@@ -1781,6 +1781,23 @@ html {
   justify-content: space-between;
   gap: 1mm;
 }
+/* واترمارک نسخه/عنوان/تاریخ — داخل سربرگ تا در هر برگهٔ صفحه‌بندی تکرار شود */
+#report-print-root .rp-watermark {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 92%;
+  transform: translate(-50%, -50%) rotate(-30deg);
+  text-align: center;
+  font-size: 28pt;
+  font-weight: 800;
+  color: rgba(0, 0, 0, 0.075);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+#report-print-root .rp-head-repeat .rp-watermark { font-size: 20pt; }
 #report-print-root .rp-page-signs { display: flex; justify-content: space-between; gap: 4mm; }
 #report-print-root .rp-sign {
   flex: 1 1 0;

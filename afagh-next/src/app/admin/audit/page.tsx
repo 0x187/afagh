@@ -37,6 +37,9 @@ const ACTION_LABELS: Record<string, string> = {
   GRADE_OBJECTION_COUNCIL_DECISION: 'حکم شورای آموزشی دربارهٔ نمره',
   GRADE_OBJECTION_LEGACY_DECIDE: 'تعیین تکلیف اعتراض نمره (مسیر قدیمی)',
   GRADE_APPEAL_RESOLVE: 'پاسخ استاد به اعتراض نمره (کارنامه)',
+  REPORT_EXPORT: 'خروجی گرفتن از گزارش',
+  MESSAGE_CENTER_SEND: 'ارسال پیام از مرکز پیام',
+  MESSAGE_CENTER_READ: 'خواندن پیام مرکز پیام',
 };
 
 function formatFa(iso: Date | null): string {

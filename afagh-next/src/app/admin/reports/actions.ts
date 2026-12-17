@@ -7,8 +7,26 @@ import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope
 import { CREDIT_LEDGER_TYPES, DEBT_LEDGER_TYPES } from '@/lib/ledger-balance';
 import { parseTermSelection } from '@/lib/term-selection';
 import { calculateOfficialGpaBreakdown } from '@/lib/regulations-engine';
-import { formatReportCell } from '@/lib/report-format';
+import { appendAudit } from '@/lib/audit';
 import { getReportPrintBrand } from '@/lib/report-print-brand';
+import {
+  DEFAULT_EXPORT_SIGNERS,
+  REPORT_EXPORT_ACTION,
+  REPORT_EXPORT_FORMATS,
+  REPORT_EXPORT_VERSION,
+  buildReportCsv,
+  buildReportExportAuditDetails,
+  buildReportExportMeta,
+  buildReportPrintHtml,
+  buildSpreadsheetXml,
+  csvCellValue,
+  exportFormatMimeType,
+  isReportExportFormat,
+  safeExportFilename,
+  selectReportColumns,
+  type ReportExportFormat,
+  type ReportExportMeta,
+} from '@/lib/report-export-core';
 import { clearReportFilterCache, readFilterCache, writeFilterCache } from './filter-cache';
 import { applyExtraLabels, appendExtraGroupBy, appendExtraSelect, extraColumnDefs, extraGroupList, extraSelectList, orgJoins, resolveExtraColumns } from './report-extra-sql';
 import {
@@ -849,7 +867,52 @@ async function collectReportRows(kind: string, f: ReportFilters, maxRows: number
     total: first.total,
     expectedTotal: expected,
     truncated: Boolean(first.truncated) || expected > Math.min(all.length, maxRows),
+    totals: first.totals,
+    summary: first.summary,
   };
+}
+
+/**
+ * ثبت ممیزی غیرحساس برای هر خروجی/چاپ گزارش.
+ * فقط دامنهٔ دانشگاه، نوع گزارش، قالب، شمارش ردیف‌ها/ستون‌ها و نسخه ثبت می‌شود؛
+ * هیچ فیلتر یا مقدار شخصی (کد ملی، فهرست دانشجو، جست‌وجو و…) وارد ممیزی نمی‌شود.
+ * خطای ممیزی خروجی را متوقف می‌کند تا هیچ فایلی بی‌ردپا بیرون نرود.
+ */
+async function auditReportExport(params: {
+  actorUserId: number;
+  universityId: number;
+  kind: string;
+  format: ReportExportFormat;
+  rowCount: number;
+  total: number;
+  truncated: boolean;
+  columnCount: number;
+  version?: string;
+}): Promise<void> {
+  const details = buildReportExportAuditDetails({
+    universityId: params.universityId,
+    kind: params.kind,
+    format: params.format,
+    rowCount: params.rowCount,
+    total: params.total,
+    truncated: params.truncated,
+    columnCount: params.columnCount,
+    version: params.version,
+  });
+  try {
+    await db.transaction(async tx => {
+      await appendAudit(tx, {
+        actorUserId: params.actorUserId,
+        action: REPORT_EXPORT_ACTION,
+        entityType: 'report',
+        entityId: null,
+        details: JSON.stringify(details),
+      });
+    });
+  } catch (e) {
+    console.error('[report-export:audit]', e instanceof Error ? e.message : String(e));
+    throw new Error('ثبت ممیزی خروجی گزارش ناموفق بود.');
+  }
 }
 
 /**
@@ -861,48 +924,195 @@ async function collectReportRows(kind: string, f: ReportFilters, maxRows: number
  * CSV هم قابل استفاده است.
  */
 export async function fetchReportForPrint(kind: string, f: ReportFilters) {
-  await requireRole(ROLES);
+  const user = await requireRole(ROLES);
   await assertReportPermission(kind);
   const uni = await getCurrentUniversity().catch(() => null);
   if (!isRealUniversityId(uni?.id)) {
-    return { columns: [], rows: [], total: 0, truncated: false };
+    return { columns: [], rows: [], total: 0, truncated: false, totals: undefined, summary: undefined };
   }
-  return collectReportRows(kind, { ...f, universityId: uni.id }, PRINT_MAX_ROWS);
+  const data = await collectReportRows(kind, { ...f, universityId: uni.id }, PRINT_MAX_ROWS);
+  await auditReportExport({
+    actorUserId: user.id,
+    universityId: uni.id,
+    kind,
+    format: 'print',
+    rowCount: data.rows.length,
+    total: data.total,
+    truncated: data.truncated,
+    columnCount: data.columns.length,
+    version: REPORT_EXPORT_VERSION,
+  });
+  return data;
 }
 
-/** خروجی CSV — از همان مسیر «همهٔ ردیف‌ها» (سقف ۱۰٬۰۰۰) استفاده می‌کند */
+/**
+ * ثبت ممیزی چاپِ صفحهٔ جاری (وقتی نتیجه کهنه است و واکشی کامل انجام نمی‌شود).
+ * آمار ورودی فقط برای گزارش ممیزی است و به سقف‌های مجاز محدود می‌شود؛ داده‌ای
+ * از گزارش به کلاینت یا از کلاینت به کوئری منتقل نمی‌شود.
+ */
+export async function auditReportPrintExport(
+  kind: string,
+  stats?: { rowCount?: number; total?: number; truncated?: boolean; columnCount?: number },
+): Promise<void> {
+  const user = await requireRole(ROLES);
+  await assertReportPermission(kind);
+  const uni = await getCurrentUniversity().catch(() => null);
+  if (!isRealUniversityId(uni?.id)) return;
+  const clampCount = (v: unknown, max: number): number => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.min(Math.trunc(n), max) : 0;
+  };
+  await auditReportExport({
+    actorUserId: user.id,
+    universityId: uni.id,
+    kind,
+    format: 'print',
+    rowCount: clampCount(stats?.rowCount, PRINT_MAX_ROWS),
+    total: clampCount(stats?.total, Number.MAX_SAFE_INTEGER),
+    truncated: Boolean(stats?.truncated),
+    columnCount: clampCount(stats?.columnCount, 500),
+    version: REPORT_EXPORT_VERSION,
+  });
+}
+
+export type ReportExportOptions = {
+  format?: ReportExportFormat;
+  columns?: string[];
+  title?: string;
+  includeSignatures?: boolean;
+  version?: string;
+};
+
+export type ReportExportResult = {
+  /** سازگاری عقب‌رو: عنوان/سلول‌های بدون نقل‌قول (متن‌ها گارد فرمول دارند) */
+  header: string[];
+  lines: string[][];
+  total: number;
+  truncated: boolean;
+  format: ReportExportFormat;
+  /** محتوای آمادهٔ فایل/نمای چاپی (CSV با BOM، صفحه‌گستردهٔ XML یا HTML) */
+  content: string;
+  filename: string;
+  mimeType: string;
+  meta: ReportExportMeta;
+};
+
+/**
+ * خروجی چندقالبی گزارش — از همان مسیر «همهٔ ردیف‌ها» (سقف ۱۰٬۰۰۰) استفاده
+ * می‌کند و برای CSV، صفحه‌گستردهٔ XLS و نمای چاپی HTML خروجی می‌سازد.
+ */
 export async function exportReport(
   kind: string,
   f: ReportFilters,
-): Promise<{ header: string[]; lines: string[][]; total: number; truncated: boolean }> {
-  await requireRole(ROLES);
+  options: ReportExportOptions = {},
+): Promise<ReportExportResult> {
+  const user = await requireRole(ROLES);
   await assertReportPermission(kind);
+  const formatRaw = options.format ?? 'csv';
+  if (!isReportExportFormat(formatRaw)) throw new Error('فرمت خروجی نامعتبر است');
+  if (!(REPORT_EXPORT_FORMATS as readonly string[]).includes(formatRaw)) throw new Error('فرمت خروجی نامعتبر است');
+  const format: ReportExportFormat = formatRaw;
   const uni = await getCurrentUniversity().catch(() => null);
-  // 🔒 همان گارد fail-closed مسیر جدول؛ وگرنه خروجی CSV می‌توانست دادهٔ
+  // 🔒 همان گارد fail-closed مسیر جدول؛ وگرنه خروجی می‌توانست دادهٔ
   //    همهٔ دانشگاه‌ها را برگرداند (در مسیر خروجی مقدار جانشین falsy می‌شد و
   //    شرط‌های دانشگاه کلاً حذف می‌شدند).
-  if (!isRealUniversityId(uni?.id)) return { header: [], lines: [], total: 0, truncated: false };
+  if (!isRealUniversityId(uni?.id)) {
+    const generatedAt = new Date();
+    const meta = buildReportExportMeta({
+      title: options.title ?? kind,
+      kind,
+      version: options.version ?? REPORT_EXPORT_VERSION,
+      generatedAt,
+      rowCount: 0,
+      total: 0,
+      truncated: false,
+      signers: [],
+    });
+    return {
+      header: [],
+      lines: [],
+      total: 0,
+      truncated: false,
+      format,
+      content: '',
+      filename: safeExportFilename(`report-${kind}`, format, generatedAt),
+      mimeType: exportFormatMimeType(format),
+      meta,
+    };
+  }
+
   const data = await collectReportRows(kind, { ...f, universityId: uni.id }, PRINT_MAX_ROWS);
-  // گارد تزریق فرمول سمت سرور (مصرف‌کنندهٔ دیگری لازم نیست دوباره پیاده کند)
-  const esc = (v: string) => (/^[=+\-@|\t\r]/.test(v.trimStart()) ? `'${v}` : v);
-  /**
-   * 🔒 مبالغ باید در فایل اکسل **عدد** باشند، نه متن فارسی.
-   * پیش‌تر ستون‌های MONEY به شکل «۱٬۲۳۴٬۵۶۷ ریال» نوشته می‌شدند و Excel
-   * نمی‌توانست جمع بزند. واحد (ریال) در عنوان ستون است، نه در سلول.
-   * اعداد منفی عدد می‌مانند (گارد فرمول فقط روی متن اعمال می‌شود).
-   */
-  const cellForCsv = (value: unknown, format?: string): string => {
-    // AMOUNT (مبلغ بدون «ریال» — فرم fqSumTa) هم مانند MONEY باید عدد خام شود
-    if (format === 'MONEY' || format === 'AMOUNT' || format === 'NUMBER' || format === 'YEAR') {
-      const n = Number(value);
-      return Number.isFinite(n) ? String(n) : '';
-    }
-    return esc(formatReportCell(value, format));
-  };
-  return {
-    header: data.columns.map(c => esc(c.title)),
-    lines: data.rows.map(row => data.columns.map(c => cellForCsv(row[c.key], c.format))),
+  const allColumns = data.columns;
+  const requestedColumns = Array.isArray(options.columns)
+    ? options.columns.map(k => String(k))
+    : undefined;
+  const columns = selectReportColumns(allColumns, requestedColumns);
+  // 🔒 اگر کاربر ستون‌هایی فرستاده ولی هیچ‌کدام معتبر نبود، هرگز به «همهٔ
+  //    ستون‌ها» برنگرد (ممکن است شامل ستون‌های حساسِ پنهان‌شده باشد).
+  if (requestedColumns && requestedColumns.length > 0 && columns.length === 0 && allColumns.length > 0) {
+    throw new Error('ستون انتخاب‌شده برای خروجی معتبر نیست.');
+  }
+
+  const brand = await getReportPrintBrand(
+    reportCenter(kind) === 'finance' ? 'finance-report' : 'edu-report',
+    uni.id,
+  ).catch(() => ({ universityTitle: 'سامانه جامع آفاق', universityLogoUrl: '', signers: [] as string[] }));
+  const signers =
+    options.includeSignatures === false
+      ? []
+      : brand.signers.length
+        ? brand.signers
+        : [...DEFAULT_EXPORT_SIGNERS];
+
+  const generatedAt = new Date();
+  const meta = buildReportExportMeta({
+    title: options.title?.trim() || `گزارش ${kind}`,
+    kind,
+    version: options.version || REPORT_EXPORT_VERSION,
+    generatedAt,
+    universityTitle: brand.universityTitle,
+    rowCount: data.rows.length,
     total: data.total,
     truncated: data.truncated,
+    signers,
+  });
+
+  let content: string;
+  if (format === 'csv') {
+    content = buildReportCsv(columns, data.rows);
+  } else if (format === 'xls') {
+    content = buildSpreadsheetXml({ columns, rows: data.rows, meta, totals: data.totals });
+  } else {
+    content = buildReportPrintHtml({
+      columns,
+      rows: data.rows,
+      meta,
+      totals: data.totals,
+      summary: data.summary,
+    });
+  }
+
+  await auditReportExport({
+    actorUserId: user.id,
+    universityId: uni.id,
+    kind,
+    format,
+    rowCount: data.rows.length,
+    total: data.total,
+    truncated: data.truncated,
+    columnCount: columns.length,
+    version: meta.version,
+  });
+
+  return {
+    header: columns.map(c => csvCellValue(c.title)),
+    lines: data.rows.map(row => columns.map(c => csvCellValue(row[c.key], c.format))),
+    total: data.total,
+    truncated: data.truncated,
+    format,
+    content,
+    filename: safeExportFilename(`report-${kind}`, format, generatedAt),
+    mimeType: exportFormatMimeType(format),
+    meta,
   };
 }

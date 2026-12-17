@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { faNum, formatReportCell as fmtCell } from '@/lib/report-format';
 import { faDigits, toJalali } from '@/lib/calendar';
+import { buildReportExportMeta, REPORT_EXPORT_VERSION } from '@/lib/report-export-core';
 import {
   cleanupReportPrint,
   prepareReportPrint,
@@ -99,6 +100,8 @@ export default function ReportPrint({
   reportDate,
   fetchAll,
   form,
+  version = REPORT_EXPORT_VERSION,
+  showSignatures = true,
 }: {
   /** عنوان گزارش */
   title: string;
@@ -128,6 +131,10 @@ export default function ReportPrint({
   fetchAll?: () => Promise<{ rows: Record<string, unknown>[]; total: number; truncated: boolean }>;
   /** الگوی چاپ ویژهٔ فرم قدیمی (مثلاً fqTrDaTe2 — تفصیلی مالی نیمسال). */
   form?: 'semester-detail';
+  /** نسخهٔ سند خروجی — در سربرگ و واترمارک چاپ می‌شود */
+  version?: string;
+  /** نمایش جایگاه امضاها در پاصفحه (پیش‌فرض: بله) — امضای اختیاری */
+  showSignatures?: boolean;
 }) {
   const faDate = reportDate || todayJalaliTehran();
   const orientation: ReportPrintOrientation = columns.length >= 7 ? 'landscape' : 'portrait';
@@ -136,7 +143,7 @@ export default function ReportPrint({
     () => columnWeights(renderCols, pair => columns.find(x => x.pair === pair && x.line === 'bottom')),
     [columns, renderCols],
   );
-  const signLabels = signers && signers.length ? signers : DEFAULT_SIGNERS;
+  const signLabels = showSignatures === false ? [] : (signers && signers.length ? signers : DEFAULT_SIGNERS);
 
   /** ردیف‌های کاملِ چاپ (اگر با fetchAll آمده باشند) + وضعیت آماده‌سازی */
   const [printRows, setPrintRows] = useState<Record<string, unknown>[] | null>(null);
@@ -144,6 +151,20 @@ export default function ReportPrint({
   const [printTruncated, setPrintTruncated] = useState(false);
   const [fetching, setFetching] = useState(false);
   const displayRows = printRows ?? rows;
+  const meta = useMemo(
+    () =>
+      buildReportExportMeta({
+        title,
+        kind: form ?? 'report',
+        version,
+        universityTitle,
+        rowCount: displayRows.length,
+        total: printTotal ?? displayRows.length,
+        truncated: printTruncated,
+        signers: signLabels,
+      }),
+    [title, form, version, universityTitle, displayRows.length, printTotal, printTruncated, signLabels],
+  );
 
   /**
    * 🔒 هر تغییر گزارش/فیلتر باید ردیف‌های چاپِ قبلی را دور بریزد.
@@ -236,11 +257,14 @@ export default function ReportPrint({
                 «تعداد ردیف‌ها» ← «تاریخ» است تا تاریخ در سمت چپ بیاید. */}
             <div className="rp-meta">
               <span>تعداد ردیف‌ها: {faNum(displayRows.length)}{printTruncated ? ` از ${faNum(printTotal ?? displayRows.length)} (سقف چاپ)` : ''}</span>
+              <span suppressHydrationWarning>نسخه: {faNum(meta.version)}</span>
               {/* suppressHydrationWarning: تاریخِ «امروز» در سرور و کلاینت در
                   نیمهشب (به وقت تهران) میتواند یکی تیک بخورد؛ ناهماهنگیِ آبِ
                   کاری نباید هشدار React تولید کند. */}
               <span suppressHydrationWarning>تاریخ تهیۀ گزارش: {faDate}</span>
             </div>
+            {/* واترمارک داخل سربرگ است تا هنگام صفحه‌بندی در هر برگه تکرار شود. */}
+            <div className="rp-watermark" aria-hidden="true" suppressHydrationWarning>{meta.watermarkText}</div>
           </div>
 
           <table className="rp-table" data-rp-table>
@@ -354,9 +378,11 @@ export default function ReportPrint({
           {/* پاصفحهٔ تکرارشونده: امضا‌ها + شمارهٔ برگه. محتوای نهایی و شمارهٔ
               واقعی توسط paginateReportPrint() در هر برگه نوشته میشود. */}
           <div className="rp-page-foot" data-rp-foot>
-            <div className="rp-page-signs" data-rp-signs>
-              {signLabels.map(s => <div className="rp-sign" key={s}>{s}</div>)}
-            </div>
+            {signLabels.length > 0 && (
+              <div className="rp-page-signs" data-rp-signs>
+                {signLabels.map(s => <div className="rp-sign" key={s}>{s}</div>)}
+              </div>
+            )}
             <div className="rp-page-num" data-rp-pageno>صفحۀ ۱ از ۱</div>
           </div>
         </div>

@@ -5267,3 +5267,31 @@ export const announcements = pgTable('announcements', {
   index('idx_announcements_uni_active').on(t.universityId, t.isActive),
   index('idx_announcements_window').on(t.startsAt, t.endsAt),
 ]);
+
+// ── P1-08: مرکز پیام یکپارچه (دانشجو/استاد/کارشناس) ──
+export const message_center_messages = pgTable('message_center_messages', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  senderUserId: integer('senderUserId').notNull().references((): AnyPgColumn => users.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  body: text('body').notNull(),
+  audience: varchar('audience', { length: 20 }).notNull().default('ALL'), // ALL | STUDENT | PROFESSOR | USER
+  targetUserId: integer('targetUserId').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_msgcenter_messages_uni_created').on(t.universityId, t.createdAt),
+]);
+
+export const message_center_recipients = pgTable('message_center_recipients', {
+  id: serial('id').primaryKey(),
+  messageId: integer('messageId').notNull().references((): AnyPgColumn => message_center_messages.id, { onDelete: 'cascade' }),
+  userId: integer('userId').notNull().references((): AnyPgColumn => users.id),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  isRead: integer('isRead').notNull().default(0),
+  readAt: timestamp('readAt'),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_msgcenter_recipient').on(t.messageId, t.userId),
+  index('idx_msgcenter_recipients_user').on(t.universityId, t.userId, t.isRead),
+  index('idx_msgcenter_recipients_message').on(t.messageId),
+]);

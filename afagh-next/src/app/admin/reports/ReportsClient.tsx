@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { exportReport, fetchReportForPrint, runReport, type FilterOptions, type ReportResult } from './actions';
+import { auditReportPrintExport, exportReport, fetchReportForPrint, runReport, type FilterOptions, type ReportResult } from './actions';
 import type { ReportColumn } from './report-helpers';
 import { LINK_CARDS } from './report-links';
 import { faIncludes } from '@/lib/persian-search';
@@ -664,7 +664,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
     setStudentMsg(parts.join(' — '));
   };
 
-  const doExport = async () => {
+  const runExport = async (format: 'csv' | 'xls' | 'print' = 'csv') => {
     // 🔒 خروجی باید همان چیزی باشد که روی صفحه است؛ با فیلترِ تغییریافته و
     //    بدون اجرا، فایل با جدول ناهمخوان می‌شد.
     if (staleResult) {
@@ -674,35 +674,47 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
     setExporting(true);
     setErr('');
     try {
-      const { header, lines, total, truncated } = await exportReport(kind, { ...filters, page: 1 });
-      /* 🔒 ستون‌های CSV باید دقیقاً همان ستون‌های انتخابیِ روی صفحه باشند
+      /* 🔒 ستون‌های خروجی باید دقیقاً همان ستون‌های انتخابیِ روی صفحه باشند
          (کاربر می‌تواند ستون‌های غیرلازم مثل مشخصات شخصی را پنهان کند).
-         ترتیب/تعداد ستون‌های خروجیِ سرور با `res.columns` یکی است؛ اگر
-         شمارشان فرق کرد (ستون‌های پویا مثل «به تفکیک دانشکده») دست نمی‌زنیم
-         تا فایل ناقص/جابه‌جا تولید نشود. */
-      const keepIdx = resCols
-        .map((c, i) => (!hiddenEffective.has(c.key) ? i : -1))
-        .filter(i => i >= 0);
-      const aligned = header.length === resCols.length;
-      const outHeader = aligned ? keepIdx.map(i => header[i]) : header;
-      const outLines = aligned ? lines.map(l => keepIdx.map(i => l[i])) : lines;
-      // گارد تزریق فرمول CSV: مقادیر شروع‌شونده با = + - @ | تب/CR با ' خنثی می‌شوند
-      const esc = (v: string) => {
-        const s = /^[=+\-@|\t\r]/.test(v.trimStart()) ? `'${v}` : v;
-        return `"${s.replace(/"/g, '""')}"`;
-      };
-      // خروجی در سرور با همان `format` ستون‌ها قالب‌بندی شده است (تاریخ شمسی/مبلغ)
-      const csv = '﻿' + [outHeader.map(esc).join(','), ...outLines.map(l => l.map(esc).join(','))].join('\r\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `report-${kind}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+         کلیدهای خطِ دومِ جفت‌های دوخطی هم فرستاده می‌شوند تا سلول کامل بماند. */
+      const selectedColumnKeys = resCols
+        .filter(c => !hiddenEffective.has(c.key))
+        .map(c => c.key);
+      const result = await exportReport(
+        kind,
+        { ...filters, page: 1 },
+        {
+          format,
+          columns: selectedColumnKeys.length ? selectedColumnKeys : undefined,
+          title: card?.title ?? 'گزارش',
+        },
+      );
+      const { total, truncated, mimeType } = result;
+      const rowCount = result.meta.rowCount;
+      const blob = new Blob([result.content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      if (format === 'print') {
+        const opener = window.open(url, '_blank');
+        if (opener) opener.opener = null;
+        else {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = result.filename;
+          a.click();
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = result.filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+      const label = format === 'csv' ? 'CSV' : format === 'xls' ? 'صفحه‌گسترده (XLS)' : 'نمای چاپی';
       setInfoMsg(
         truncated
-          ? `فایل CSV ساخته شد: ${faNum(lines.length)} ردیف از ${faNum(total)} ردیف (سقف خروجی). برای دریافت کامل، بازه/فیلتر را محدود کنید.`
-          : `فایل CSV ساخته شد: ${faNum(lines.length)} ردیف.`,
+          ? `فایل ${label} ساخته شد: ${faNum(rowCount)} ردیف از ${faNum(total)} ردیف (سقف خروجی). برای دریافت کامل، بازه/فیلتر را محدود کنید.`
+          : `فایل ${label} ساخته شد: ${faNum(rowCount)} ردیف.`,
       );
       setTimeout(() => setInfoMsg(''), 9000);
     } catch (e: unknown) {
@@ -711,6 +723,8 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
       setExporting(false);
     }
   };
+  /** دکمهٔ CSV با onClick={doExport} سازگار می‌ماند (گارد تست) */
+  const doExport = () => runExport('csv');
 
   return (
     <div className="space-y-4">
@@ -788,7 +802,10 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
           {res && res.rows.length > 0 && (
             <>
               <button onClick={doExport} disabled={exporting || staleResult} title={staleResult ? 'ابتدا گزارش را اجرا کنید' : undefined} className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded disabled:opacity-50 mr-auto">
-                {exporting ? '⏳...' : '📥 خروجی Excel (CSV)'}
+                {exporting ? '⏳...' : '📥 خروجی CSV'}
+              </button>
+              <button onClick={() => runExport('xls')} disabled={exporting || staleResult} title={staleResult ? 'ابتدا گزارش را اجرا کنید' : 'خروجی صفحه‌گسترده با پسوند XLS'} className="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded disabled:opacity-50">
+                {exporting ? '⏳...' : '📊 خروجی XLS'}
               </button>
               <ReportPrint
                 title={card?.title ?? 'گزارش'}
@@ -812,7 +829,15 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                 universityLogoUrl={opts.universityLogoUrl}
                 signers={opts.signers}
                 fetchAll={staleResult
-                  ? async () => ({ rows: res.rows, total: res.total, truncated: false })
+                  ? async () => {
+                      await auditReportPrintExport(kind, {
+                        rowCount: res.rows.length,
+                        total: res.total,
+                        truncated: false,
+                        columnCount: shownColumns.length,
+                      });
+                      return { rows: res.rows, total: res.total, truncated: false };
+                    }
                   : () => fetchReportForPrint(kind, { ...filters })}
                               form={kind === 'semester-detail' ? 'semester-detail' : undefined}
               />

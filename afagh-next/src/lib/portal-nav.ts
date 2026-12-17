@@ -102,6 +102,7 @@ export const PROFESSOR_GROUPS: NavGroup[] = [
     title: 'ارتباطات',
     items: [
       { href: '/professor/broadcast', label: 'پیام به کلاس', icon: '📣' },
+      { href: '/professor/messages', label: 'صندوق پیام‌ها', icon: '✉️' },
     ],
   },
 ];
@@ -179,6 +180,7 @@ export const STUDENT_GROUPS: NavGroup[] = [
     key: 'services',
     title: 'خدمات',
     items: [
+      { href: '/student/messages', label: 'پیام‌های من', icon: '✉️' },
       { href: '/student/requests', label: 'میز خدمات و کمیسیون', icon: '📋' },
       { href: '/student/documents', label: 'مدارک و بایگانی', icon: '📁' },
       { href: '/student/virtual-classes', label: 'کلاس آنلاین و LMS', icon: '💻' },
