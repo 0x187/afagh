@@ -1,4 +1,4 @@
-﻿'use server';
+'use server';
 
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -21,20 +21,20 @@ import { execRowCount, execRows } from '@/lib/db-result';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
 
 /**
- * ≡ƒöÉ ╪▒┘à╪▓ █î┌⌐╪¿╪º╪▒┘à╪╡╪▒┘ü ╪¬╪╡╪º╪»┘ü█î ╪¿╪º ╪ó┘å╪¬╪▒┘ê┘╛█î ┌⌐╪º┘ü█î (█╣█╢ ╪¿█î╪¬).
- * ┘ç╪▒┌»╪▓ ╪º╪▓ ┌⌐╪» ┘à┘ä█î █î╪º ┘ç╪▒ ╪»╪º╪»┘ç┘ö ┘é╪º╪¿┘äΓÇî╪¡╪»╪│ ╪»█î┌»╪▒█î ┘à╪┤╪¬┘é ┘å┘à█îΓÇî╪┤┘ê╪».
+ * 🔐 رمز یکبارمصرف تصادفی با آنتروپی کافی (۹۶ بیت).
+ * هرگز از کد ملی یا هر دادهٔ قابل‌حدس دیگری مشتق نمی‌شود.
  */
 function randomOneTimePassword(): string {
   return randomBytes(12).toString('base64url').slice(0, 16);
 }
 
-/** ┘╛█î┌⌐╪▒╪¿┘å╪»█î ╪º╪¼╪▒╪º█î█î ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ┘à┘ä╪º┌⌐ ╪»╪º┘å╪┤╪¼┘ê ╪¿╪▒╪º█î ┘à╪¡╪º╪│╪¿╪º╪¬ ┌⌐╪º╪▒┘å╪º┘à┘ç */
+/** پیکربندی اجرایی آیین‌نامه ملاک دانشجو برای محاسبات کارنامه */
 export async function getTranscriptRegulation(studentId: number): Promise<{
   title: string | null;
   config: import('@/lib/regulations-engine').RegulationConfig;
 } | null> {
   await requireRole(['ADMIN', 'EDU_EXPERT', 'ARCHIVE_EXPERT', 'MILITARY_OFFICER', 'GRADUATEAFFAIRS']);
-  // ≡ƒöÆ ┘à╪▒╪▓ ╪»╪º┘å╪┤┌»╪º┘ç (┘ç┘àΓÇî╪│╪╖╪¡ getTranscript)
+  // 🔒 مرز دانشگاه (هم‌سطح getTranscript)
   const uniGate = await requireStudentUniversity(studentId);
   if (!uniGate.ok) return null;
   const { getRegulationConfig, DEFAULT_BACHELOR_REGULATION_1403 } = await import('@/lib/regulations-engine');
@@ -52,11 +52,11 @@ export async function getTranscriptRegulation(studentId: number): Promise<{
 }
 
 /**
- * ╪ó┘à╪º╪▒ ┘ç┘àΓÇî╪▒╪┤╪¬┘çΓÇî╪º█îΓÇî┘ç╪º█î ┘ê╪▒┘ê╪»█î ╪¿╪▒╪º█î ┘╛╪º┘å┘ê╪┤╪¬ ┌⌐╪º╪▒┘å╪º┘à┘ç ╪│┘à╪º
- * (┬½╪▒╪¬╪¿┘ç┘ö ┘à╪╣╪»┘ä ┌⌐┘ä ╪»╪▒ ╪▒╪┤╪¬┘ç ┘ê╪▒┘ê╪»█î / ┘à█î╪º┘å┌»█î┘å ┘à╪╣╪»┘ä ┘ê ┘ê╪º╪¡╪» ┘ç┘àΓÇî╪▒╪┤╪¬┘çΓÇî╪º█îΓÇî┘ç╪º┬╗).
- * ┘ç┘àΓÇî╪▒╪┤╪¬┘çΓÇî╪º█î = ┘ç┘à╪º┘å ╪▒╪┤╪¬┘ç + ┘ç┘à╪º┘å ╪│╪º┘ä ┘ê╪▒┘ê╪» (+ ┘ç┘à╪º┘å ╪¬╪▒┘à ┘ê╪▒┘ê╪» ╪»╪▒ ╪¡╪º┘ä╪¬ ╪¬╪▒┘à) + ┘ç┘à╪º┘å ╪»╪º┘å╪┤┌»╪º┘ç.
- * ╪▒╪¬╪¿┘ç █▒ = ╪¿╪º┘ä╪º╪¬╪▒█î┘å ┘à╪╣╪»┘ä. ╪»╪º┘å╪┤╪¼┘ê█î╪º┘å ┬½╪╣╪»┘à ┘à╪▒╪º╪¼╪╣┘ç / ╪º┘å╪╡╪▒╪º┘ü / ╪º╪«╪▒╪º╪¼┬╗ ╪»╪«█î┘ä ┘å█î╪│╪¬┘å╪».
- * ┘ü┘é╪╖ ╪»╪º┘å╪┤╪¼┘ê█î╪º┘å ╪»╪º╪▒╪º█î ┘à╪╣╪»┘ä (>█░ ┘ê╪º╪¡╪» ┘à┘ê╪½╪▒) ╪┤┘à╪▒╪»┘ç ┘à█îΓÇî╪┤┘ê┘å╪».
+ * آمار هم‌رشته‌ای‌های ورودی برای پانوشت کارنامه سما
+ * («رتبهٔ معدل کل در رشته ورودی / میانگین معدل و واحد هم‌رشته‌ای‌ها»).
+ * هم‌رشته‌ای = همان رشته + همان سال ورود (+ همان ترم ورود در حالت ترم) + همان دانشگاه.
+ * رتبه ۱ = بالاترین معدل. دانشجویان «عدم مراجعه / انصراف / اخراج» دخیل نیستند.
+ * فقط دانشجویان دارای معدل (>۰ واحد موثر) شمرده می‌شوند.
  */
 export async function getCohortStats(studentId: number, scope: 'year' | 'term' = 'year'): Promise<{
   scope: 'year' | 'term';
@@ -66,7 +66,7 @@ export async function getCohortStats(studentId: number, scope: 'year' | 'term' =
   avgPassed: number | null;
 } | null> {
   await requireRole(['ADMIN', 'EDU_EXPERT', 'ARCHIVE_EXPERT', 'MILITARY_OFFICER', 'GRADUATEAFFAIRS']);
-  // ≡ƒöÆ ┘à╪½┘ä getTranscriptRegulation: ┘å┘é╪┤ ┌⌐╪º┘ü█î ┘å█î╪│╪¬╪¢ ╪»╪º┘å╪┤╪¼┘ê ╪¿╪º█î╪» ╪»╪▒ ╪»╪º┘å╪┤┌»╪º┘ç ┘à╪¼╪º╪▓ ╪¿╪º╪┤╪».
+  // 🔒 مثل getTranscriptRegulation: نقش کافی نیست؛ دانشجو باید در دانشگاه مجاز باشد.
   const uniGate = await requireStudentUniversity(studentId);
   if (!uniGate.ok) return null;
   const [me] = await db
@@ -78,7 +78,7 @@ export async function getCohortStats(studentId: number, scope: 'year' | 'term' =
   const conds = [
     eq(students.majorId, me.majorId),
     eq(students.entryYear, me.entryYear),
-    // ╪╣╪»┘à ┘à╪▒╪º╪¼╪╣┘ç / ╪º┘å╪╡╪▒╪º┘ü / ╪º╪«╪▒╪º╪¼ ╪»╪▒ ╪▒╪¬╪¿┘ç ╪»╪«█î┘ä ┘å█î╪│╪¬┘å╪»
+    // عدم مراجعه / انصراف / اخراج در رتبه دخیل نیستند
     notInArray(students.status, ['NO_SHOW', 'WITHDRAWN', 'EXPELLED']),
   ];
   if (scope === 'term' && me.entryTerm != null) conds.push(eq(students.entryTerm, me.entryTerm));
@@ -94,7 +94,7 @@ export async function getCohortStats(studentId: number, scope: 'year' | 'term' =
     try {
       const r = await calculateOfficialGPA(s.id);
       if (r.totalUnits > 0 && r.gpa > 0) gpas.push({ id: s.id, gpa: r.gpa, passed: r.passedUnits });
-    } catch { /* ╪º█î┘å ╪»╪º┘å╪┤╪¼┘ê ╪»╪▒ ╪ó┘à╪º╪▒ ┘å┘à█îΓÇî╪ó█î╪» */ }
+    } catch { /* این دانشجو در آمار نمی‌آید */ }
   }
   if (gpas.length === 0) {
     console.warn(`[cohort] no GPA for major=${me.majorId} entryYear=${me.entryYear} scope=${scope} (cohort=${cohort.length})`);
@@ -107,7 +107,7 @@ export async function getCohortStats(studentId: number, scope: 'year' | 'term' =
   return { scope, rank, total: gpas.length, avgGpa, avgPassed };
 }
 
-/** ╪¬╪║█î█î╪▒ ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ┘à┘ä╪º┌⌐ ╪»╪º┘å╪┤╪¼┘ê (╪º╪▓ ┘╛╪▒┘ê┘å╪»┘ç █î╪º ┘à╪▒┌⌐╪▓ ╪ó█î█î┘åΓÇî┘å╪º┘à┘çΓÇî┘ç╪º) + ╪¿╪º╪▓┘à╪¡╪º╪│╪¿┘ç ┌⌐╪»ΓÇî┘ç╪º█î ┘ê╪╢╪╣█î╪¬ ┘ç┘à┘ç ┘å┘à╪▒╪º╪¬ */
+/** تغییر آیین‌نامه ملاک دانشجو (از پرونده یا مرکز آیین‌نامه‌ها) + بازمحاسبه کد‌های وضعیت همه نمرات */
 export async function setStudentRegulationAction(
   studentId: number, regulationId: number,
 ): Promise<{ ok: boolean; error?: string; scanned?: number; updated?: number }> {
@@ -115,16 +115,16 @@ export async function setStudentRegulationAction(
   try {
     user = await requireRole(['ADMIN', 'EDU_EXPERT', 'GRADUATEAFFAIRS']);
   } catch {
-    return { ok: false, error: '╪»╪│╪¬╪▒╪│█î ┘ä╪º╪▓┘à ╪▒╪º ┘å╪»╪º╪▒█î╪».' };
+    return { ok: false, error: 'دسترسی لازم را ندارید.' };
   }
-  if (!studentId || !regulationId) return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê █î╪º ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!studentId || !regulationId) return { ok: false, error: 'دانشجو یا آیین‌نامه نامعتبر است.' };
   const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni) return { ok: false, error: '╪»╪º┘å╪┤┌»╪º┘ç ┘ü╪╣╪º┘ä ┘å╪º┘à╪┤╪«╪╡ ╪º╪│╪¬.' };
+  if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   const [stuRow] = await db.select({ universityId: students.universityId })
     .from(students).where(eq(students.id, studentId)).limit(1);
-  if (!stuRow) return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê █î╪º┘ü╪¬ ┘å╪┤╪».' };
+  if (!stuRow) return { ok: false, error: 'دانشجو یافت نشد.' };
   if (stuRow.universityId !== null && stuRow.universityId !== uni.id) {
-    return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê ┘à╪¬╪╣┘ä┘é ╪¿┘ç ╪»╪º┘å╪┤┌»╪º┘ç ╪»█î┌»╪▒█î ╪º╪│╪¬.' };
+    return { ok: false, error: 'دانشجو متعلق به دانشگاه دیگری است.' };
   }
   try {
     await db.update(students).set({ regulationId }).where(and(
@@ -132,7 +132,7 @@ export async function setStudentRegulationAction(
       or(eq(students.universityId, uni.id), isNull(students.universityId)),
     ));
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪½╪¿╪¬ ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
   }
   const actorRole = user.roles.includes('ADMIN')
     ? 'ADMIN' as const
@@ -140,7 +140,7 @@ export async function setStudentRegulationAction(
       ? 'GRADUATEAFFAIRS' as const
       : undefined;
 
-  // ╪¿╪º╪▓┘à╪¡╪º╪│╪¿┘ç ┌⌐╪» ┘ê╪╢╪╣█î╪¬ ┘ç┘à┘ç ┘å┘à╪▒╪º╪¬ ┘å┘ç╪º█î█î ╪»╪º┘å╪┤╪¼┘ê ╪¿╪º ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ╪¼╪»█î╪»
+  // بازمحاسبه کد وضعیت همه نمرات نهایی دانشجو با آیین‌نامه جدید
   const { resolveSamaGradeStatusCode, syncStudentCourseRegulations } = await import('@/lib/resolve-sama-code');
   const { logGradeChange } = await import('@/lib/grade-change-log');
   const { isPassedStatusCode, REGULATION_FROZEN_CODES } = await import('@/lib/grade-status-codes');
@@ -161,9 +161,9 @@ export async function setStudentRegulationAction(
     scanned = enrs.length;
     for (const enr of enrs) {
       const cur = enr.currentCode?.trim() || null;
-      // ┌⌐╪» ┘é╪¿┘ê┘ä█î ╪«╪º╪╡ (┘à╪½┘ä █▒█▓ ╪¼╪¿╪▒╪º┘å█î) ┌⌐┘ç ╪»╪│╪¬█î █î╪º ╪¬╪╣╪▒█î┘ü█î ╪½╪¿╪¬ ╪┤╪»┘ç ╪¡┘ü╪╕ ╪┤┘ê╪»
+      // کد قبولی خاص (مثل ۱۲ جبرانی) که دستی یا تعریفی ثبت شده حفظ شود
       if (cur && cur !== '1' && isPassedStatusCode(cur)) continue;
-      // ┌⌐╪»ΓÇî┘ç╪º█î ┘à┘å╪¼┘à╪» (█╡/█╢/█╖/█▓█▓) ┘ç╪▒┌»╪▓ ╪¿╪º ╪ó╪¿╪┤╪º╪▒ ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ╪╣┘ê╪╢ ┘å┘à█îΓÇî╪┤┘ê┘å╪»
+      // کد‌های منجمد (۵/۶/۷/۲۲) هرگز با آبشار آیین‌نامه عوض نمی‌شوند
       if (cur && REGULATION_FROZEN_CODES.has(cur)) continue;
       const correct = await resolveSamaGradeStatusCode(studentId, enr.offeringId, enr.gradeValue, cur);
       if (correct === cur) continue;
@@ -185,20 +185,20 @@ export async function setStudentRegulationAction(
         newGradeStatus: 'FINALIZED',
         oldSamaStatusCode: cur,
         newSamaStatusCode: correct,
-        reason: '╪¿╪º╪▓╪¿█î┘å█î ╪«┘ê╪»┌⌐╪º╪▒ ┌⌐╪» ┘ê╪╢╪╣█î╪¬ ┘╛╪│ ╪º╪▓ ╪¬╪║█î█î╪▒ ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ┘à┘ä╪º┌⌐ ╪»╪º┘å╪┤╪¼┘ê',
+        reason: 'بازبینی خودکار کد وضعیت پس از تغییر آیین‌نامه ملاک دانشجو',
         actorUserId: user.id,
         actorRole,
       });
       updated++;
     }
-    // ╪º╪╖┘à█î┘å╪º┘å ╪▓┘å╪¼█î╪▒┘çΓÇî╪º█î ┘ç╪▒ ╪»╪▒╪│ (╪º╪½╪▒ ┘à╪╣╪»┘ä ┘à╪▒╪»┘ê╪»█î ┘╛╪│ ╪º╪▓ ┘é╪¿┘ê┘ä█î ╪¿╪╣╪»█î)
+    // اطمینان زنجیره‌ای هر درس (اثر معدل مردودی پس از قبولی بعدی)
     const courseIds = [...new Set(enrs.map(e => e.courseId))];
     for (const cid of courseIds) {
       try {
         await syncStudentCourseRegulations(studentId, cid, { actorUserId: user.id, actorRole });
-      } catch { /* ╪º╪»╪º┘à┘ç ╪¿╪º ╪¿┘é█î┘ç ╪»╪▒┘ê╪│ */ }
+      } catch { /* ادامه با بقیه دروس */ }
     }
-  } catch { /* ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ╪╣┘ê╪╢ ╪┤╪»┘ç╪¢ ╪«╪╖╪º█î ╪¿╪º╪▓╪¿█î┘å█î ┌⌐╪»ΓÇî┘ç╪º ╪▒╪º ┌»╪▓╪º╪▒╪┤ ┘å┘à█îΓÇî┌⌐┘å█î┘à */ }
+  } catch { /* آیین‌نامه عوض شده؛ خطای بازبینی کد‌ها را گزارش نمی‌کنیم */ }
   revalidatePath('/admin/students');
   return { ok: true, scanned, updated };
 }
@@ -214,19 +214,19 @@ export type TranscriptRow = {
   courseType: string | null;
   gradeValue: string | null;
   gradeStatus: string;
-  /** ╪╣█î┘å ╪╣┘å┘ê╪º┘å ╪│╪¬┘ê┘å ┬½╪╣┘å┘ê╪º┘å┬╗ ┘ü╪º█î┘ä ┘ê╪╢╪╣ ┘å┘à╪▒┘ç (╪º╪▓ ┘à█î╪▓ ╪¬╪╖╪¿█î┘é GRADE_STATUS) */
+  /** عین عنوان ستون «عنوان» فایل وضع نمره (از میز تطبیق GRADE_STATUS) */
   gradeStatusTitle: string | null;
-  /** ┌⌐╪» ╪«╪º┘à ┘ê╪╢╪╣ ┘å┘à╪▒┘ç (markStat) █î╪º samaGradeStatusCode ΓÇö ╪¿╪▒╪º█î ┘å┘à╪º█î╪┤ ┌⌐┘ê╪¬╪º┘ç ╪»╪▒ ╪¼╪»┘ê┘ä + ╪▒╪º┘ç┘å┘à╪º█î ┌⌐╪» ╪»╪▒ ┘╛╪º█î█î┘å ┌⌐╪º╪▒┘å╪º┘à┘ç */
+  /** کد خام وضع نمره (markStat) یا samaGradeStatusCode — برای نمایش کوتاه در جدول + راهنمای کد در پایین کارنامه */
   gradeStatusCode: string | null;
   offeringType: string | null;
-  /** ┘ê╪╢╪╣█î╪¬ ┘ç┘à╪º┘å ┘å█î┘à╪│╪º┘ä (╪º╪▓ ┘ê╪╢╪╣┘è╪¬ ┘å┘è┘à╪│╪º┘ä ╪»╪º┘å╪┤╪¼┘ê┘è╪º┘å) + ┘à╪┤╪▒┘ê╪╖█î ┘ü╪º█î┘ä */
+  /** وضعیت همان نیمسال (از وضعيت نيمسال دانشجويان) + مشروطی فایل */
   termStatusTitle: string | null;
   termProbation: boolean | null;
-  /** ╪ó█î█î┘åΓÇî┘å╪º┘à┘ç ╪º╪╣┘à╪º┘äΓÇî╪┤╪»┘ç ╪▒┘ê█î ╪º█î┘å ╪»╪▒╪│ (┘ü┘é╪╖ ┘ê┘é╪¬█î ┘å┘à╪▒┘ç ┘à╪▒╪»┘ê╪»█î ╪¡╪░┘ü ╪┤╪»┘ç ╪¿╪º╪┤╪») */
+  /** آیین‌نامه اعمال‌شده روی این درس (فقط وقتی نمره مردودی حذف شده باشد) */
   _excludedByRegulation?: string;
 };
 
-/** ┘å┘é╪┤┘ç ┌⌐╪» ╪╣╪»╪»█î ┘ê╪╢╪╣ ┘å┘à╪▒┘ç ΓåÆ ╪╣█î┘å ╪╣┘å┘ê╪º┘å ┘ü╪º█î┘ä ┘à╪▒╪¼╪╣ (DB ╪º┘ê┘ä╪î ╪½╪º╪¿╪¬ ╪│╪▒╪º╪│╪▒█î fallback) */
+/** نقشه کد عددی وضع نمره → عین عنوان فایل مرجع (DB اول، ثابت سراسری fallback) */
 async function gradeStatusTitleMap(): Promise<Map<string, string>> {
   const { GRADE_STATUS_CODES } = await import('@/lib/grade-status-codes');
   const map = new Map<string, string>();
@@ -239,10 +239,10 @@ async function gradeStatusTitleMap(): Promise<Map<string, string>> {
       .from(legacy_code_maps)
       .where(eq(legacy_code_maps.domain, 'GRADE_STATUS'));
     for (const r of rows) {
-      // ╪╣█î┘å ╪╣┘å┘ê╪º┘å ┘ü╪º█î┘ä ┘à╪▒╪¼╪╣ ╪»╪º┘å╪┤┌»╪º┘ç (╪º┌»╪▒ ╪»╪º╪┤╪¬) ╪¿╪▒ ╪½╪º╪¿╪¬ ╪│╪▒╪º╪│╪▒█î ┘à┘é╪»┘à ╪º╪│╪¬
+      // عین عنوان فایل مرجع دانشگاه (اگر داشت) بر ثابت سراسری مقدم است
       if (r.code && r.title) map.set(r.code, r.title);
     }
-  } catch { /* ┘à█î╪▓ ╪¬╪╖╪¿█î┘é ╪«╪º┘ä█î ╪¿╪º╪┤╪»╪î ╪½╪º╪¿╪¬ ╪│╪▒╪º╪│╪▒█î ┌⌐╪º┘ü█î ╪º╪│╪¬ */ }
+  } catch { /* میز تطبیق خالی باشد، ثابت سراسری کافی است */ }
   return map;
 }
 
@@ -257,8 +257,8 @@ function markStatOf(raw: string | null): string | null {
 
 export async function getTranscript(studentId: number): Promise<TranscriptRow[]> {
   await requireRole(['ADMIN', 'EDU_EXPERT', 'ARCHIVE_EXPERT', 'MILITARY_OFFICER', 'GRADUATEAFFAIRS']);
-  // ≡ƒöÆ ┘à╪▒╪▓ ╪»╪º┘å╪┤┌»╪º┘ç: ┌⌐╪º╪▒┘å╪º┘à┘ç┘ö ┌⌐╪º┘à┘ä ╪»╪º╪»┘ç┘ö ╪¡╪│╪º╪│ ╪º╪│╪¬. ╪¿╪»┘ê┘å ╪º█î┘å ┌»█î╪¬╪î █î┌⌐ ┌⌐╪º╪▒╪┤┘å╪º╪│
-  //   ╪¿╪º █î┌⌐ studentId ╪»┘ä╪«┘ê╪º┘ç ┌⌐╪º╪▒┘å╪º┘à┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê█î ╪»╪º┘å╪┤┌»╪º┘ç ╪»█î┌»╪▒ ╪▒╪º ┘à█îΓÇî╪«┘ê╪º┘å╪».
+  // 🔒 مرز دانشگاه: کارنامهٔ کامل دادهٔ حساس است. بدون این گیت، یک کارشناس
+  //   با یک studentId دلخواه کارنامهٔ دانشجوی دانشگاه دیگر را می‌خواند.
   const uniGate = await requireStudentUniversity(studentId);
   if (!uniGate.ok) return [];
   const [stu] = await db
@@ -268,16 +268,16 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
     .where(eq(students.id, studentId))
     .limit(1);
   if (!stu) return [];
-  // ╪»╪º┘à┘å┘ç┘ö ┘å┘à╪▒╪º╪¬ ┘é╪»█î┘à█î: legacy_grades ╪│╪¬┘ê┘å ╪»╪º┘å╪┤┌»╪º┘ç ┘å╪»╪º╪▒╪» ┘ê ╪¿╪º sourceCode ┘à╪▒╪▓╪¿┘å╪»█î
-  // ┘à█îΓÇî╪┤┘ê╪» (┘é╪▒╪º╪▒╪»╪º╪»: sourceCode = universities.code). ╪¿╪»┘ê┘å ╪º█î┘å ╪»╪º┘à┘å┘ç╪î ┘╛█î┘ê╪│╪¬┘å
-  // ╪▒┘ê█î studentCode ┌⌐╪»┘É ┘ê╪╢╪╣█î╪¬┘É ╪»╪º┘å╪┤┌»╪º┘ç┘É ╪»█î┌»╪▒ ╪▒╪º ╪▒┘ê█î ┌⌐╪º╪▒┘å╪º┘à┘ç ┘à█îΓÇî┘å╪┤╪º┘å╪» ΓçÆ ┘ç█î┌å
-  // ┘╛█î┘ê╪│╪¬┘É ╪¿█îΓÇî╪»╪º┘à┘å┘çΓÇî╪º█î ╪º┘å╪¼╪º┘à ┘å┘à█îΓÇî╪»┘ç█î┘à (╪¡╪¬█î ┘ê┘é╪¬█î ╪»╪º┘å╪┤┌»╪º┘ç ╪»╪º┘å╪┤╪¼┘ê NULL ╪º╪│╪¬).
+  // دامنهٔ نمرات قدیمی: legacy_grades ستون دانشگاه ندارد و با sourceCode مرزبندی
+  // می‌شود (قرارداد: sourceCode = universities.code). بدون این دامنه، پیوستن
+  // روی studentCode کدِ وضعیتِ دانشگاهِ دیگر را روی کارنامه می‌نشاند ⇒ هیچ
+  // پیوستِ بی‌دامنه‌ای انجام نمی‌دهیم (حتی وقتی دانشگاه دانشجو NULL است).
   const legacySource = legacySourceCodeFor(stu.universityCode);
   if (!legacySource) {
-    console.warn(`[transcript] ╪»╪º┘å╪┤┌»╪º┘ç ╪»╪º┘å╪┤╪¼┘ê█î ${studentId} ┘å╪º┘à╪┤╪«╪╡ ΓÇö ┘å┘à╪▒╪º╪¬ ╪│█î╪│╪¬┘à ┘é╪»█î┘à█î ┘å╪º╪»█î╪»┘ç ┌»╪▒┘ü╪¬┘ç ╪┤╪».`);
+    console.warn(`[transcript] دانشگاه دانشجوی ${studentId} نامشخص — نمرات سیستم قدیمی نادیده گرفته شد.`);
   }
   const titleMap = await gradeStatusTitleMap();
-  // ┘ê╪╢╪╣█î╪¬ ┘å█î┘à╪│╪º┘äΓÇî┘ç╪º (╪╣┘å┘ê╪º┘å + ┘à╪┤╪▒┘ê╪╖█î ┘ü╪º█î┘ä) ΓÇö █î┌⌐ ┌⌐┘ê╪ª╪▒█î ╪¿╪▒╪º█î ┘ç┘à┘ç ╪¬╪▒┘àΓÇî┘ç╪º
+  // وضعیت نیمسال‌ها (عنوان + مشروطی فایل) — یک کوئری برای همه ترم‌ها
   const termStates = new Map<string, { title: string | null; probation: boolean | null }>();
   try {
     const stRows = await db
@@ -290,10 +290,10 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
         probation: r.probation == null ? null : Number(r.probation) === 1,
       });
     }
-  } catch { /* ╪¼╪»┘ê┘ä ┘ç┘å┘ê╪▓ ╪│╪º╪«╪¬┘ç ┘å╪┤╪»┘ç ╪¿╪º╪┤╪» */ }
+  } catch { /* جدول هنوز ساخته نشده باشد */ }
   const exactTitle = (markStat: string | null): string | null =>
     markStat ? titleMap.get(markStat) ?? null : null;
-  // enrollments (╪│╪º┘à╪º┘å┘ç ╪¼╪»█î╪» ΓÇö ╪º╪▓ ╪│┘à╪º) + ╪º╪¬╪╡╪º┘ä raw ┘ê╪╢╪╣ ┘å┘à╪▒┘ç ╪º╪▓ legacy
+  // enrollments (سامانه جدید — از سما) + اتصال raw وضع نمره از legacy
   const ens = await db
     .select({
       enrollmentId: enrollments.id,
@@ -326,9 +326,9 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
   if (ens.length) {
     const rows: TranscriptRow[] = ens.map(r => {
       const ts = termStates.get(r.termCode);
-      // ┘ü┘é╪╖ raw ┘ç┘à█î┘å ┘à╪¿╪»╪ú ╪¡┘é ┘à┘ç╪▒ ┌⌐╪» ┘ê╪╢╪╣█î╪¬ ╪▒╪º ╪»╪º╪▒╪» (┘å┘ç ╪▒╪»█î┘ü ┘ç┘àΓÇî┌⌐╪»┘É ╪»╪º┘å╪┤┌»╪º┘ç ╪»█î┌»╪▒)
+      // فقط raw همین مبدأ حق مهر کد وضعیت را دارد (نه ردیف هم‌کدِ دانشگاه دیگر)
       const ownRaw = legacyRowOfSource([{ sourceCode: r.legacySource }], legacySource).length ? r.legacyRaw : null;
-      // ╪º┘ê┘ä┘ê█î╪¬: samaGradeStatusCode ╪º╪▓ enrollments (╪¿┘çΓÇî╪▒┘ê╪▓ ╪¬┘ê╪│╪╖ ╪º╪»┘à█î┘å) ┘ê ╪│┘╛╪│ markStat ┘é╪»█î┘à█î
+      // اولویت: samaGradeStatusCode از enrollments (به‌روز توسط ادمین) و سپس markStat قدیمی
       const code = r.samaGradeStatusCode ?? markStatOf(ownRaw) ?? null;
       return {
         enrollmentId: r.enrollmentId,
@@ -348,8 +348,8 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
         termProbation: ts?.probation ?? null,
       };
     });
-    // ╪»╪▒┘ê╪│ ╪¡╪░┘üΓÇî╪┤╪»┘çΓÇî╪º█î ┌⌐┘ç enrollment ┘å╪»╪º╪▒┘å╪» (┘à╪½┘ä ╪¡╪░┘ü ╪ó┘à┘ê╪▓╪┤█î ┌⌐╪» █╖) ┘ü┘é╪╖ ╪¿╪▒╪º█î ┘å┘à╪º█î╪┤ ╪¿┘ç ┌⌐╪º╪▒┘å╪º┘à┘ç ╪º╪╢╪º┘ü┘ç ┘à█îΓÇî╪┤┘ê┘å╪»╪¢
-    // ╪¡╪░┘ü ╪»╪▒ ╪¡╪░┘ü ┘ê ╪º╪╢╪º┘ü┘ç (┌⌐╪» █▒-) ╪»╪▒ ┌⌐╪º╪▒┘å╪º┘à┘ç ┘å┘à█îΓÇî╪ó█î╪». ╪º█î┘å ╪▒╪»█î┘üΓÇî┘ç╪º ╪»╪▒ ╪¼┘à╪╣ ┘ê╪º╪¡╪»/┘à╪╣╪»┘ä ╪º╪½╪▒ ┘å╪»╪º╪▒┘å╪».
+    // دروس حذف‌شده‌ای که enrollment ندارند (مثل حذف آموزشی کد ۷) فقط برای نمایش به کارنامه اضافه می‌شوند؛
+    // حذف در حذف و اضافه (کد ۱-) در کارنامه نمی‌آید. این ردیف‌ها در جمع واحد/معدل اثر ندارند.
     try {
       const { isDroppedStatusCode } = await import('@/lib/grade-status-codes');
       const seen = new Set(ens.map(e => `${e.termCode}|${e.courseCode}`));
@@ -381,7 +381,7 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
           termCode: l.termCode,
           termTitle: null,
           courseCode: l.courseCode,
-          courseTitle: l.courseTitle || `╪»╪▒╪│ ${l.courseCode}`,
+          courseTitle: l.courseTitle || `درس ${l.courseCode}`,
           units: l.units ? String(l.units) : null,
           courseType: null,
           gradeValue: l.gradeValue ? String(l.gradeValue) : null,
@@ -394,10 +394,10 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
         });
       }
       rows.sort((a, b) => b.termCode.localeCompare(a.termCode, 'en') || a.courseCode.localeCompare(b.courseCode, 'en'));
-    } catch { /* ╪¿╪»┘ê┘å ╪▒╪»█î┘ü ╪¡╪░┘ü╪î ┘ç┘à╪º┘å ┘å┘à╪▒╪º╪¬ ╪½╪¿╪¬ΓÇî╪┤╪»┘ç ╪¿╪▒┘à█îΓÇî┌»╪▒╪»╪» */ }
+    } catch { /* بدون ردیف حذف، همان نمرات ثبت‌شده برمی‌گردد */ }
     return rows;
   }
-  // fallback: legacy_grades (╪º┌»╪▒ ┘ç┘å┘ê╪▓ promote ┘å╪┤╪»┘ç) ΓÇö ┘ü┘é╪╖ ┘à╪¿╪»╪ú ┘ç┘à█î┘å ╪»╪º┘å╪┤┌»╪º┘ç
+  // fallback: legacy_grades (اگر هنوز promote نشده) — فقط مبدأ همین دانشگاه
   const fallbackRows = legacySource
     ? await db
         .select({
@@ -425,7 +425,7 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
       termCode: r.termCode,
       termTitle: null,
       courseCode: r.courseCode,
-      courseTitle: r.courseTitle || `╪»╪▒╪│ ${r.courseCode}`,
+      courseTitle: r.courseTitle || `درس ${r.courseCode}`,
       units: r.units ? String(r.units) : null,
       courseType: null,
       gradeValue: r.gradeValue ? String(r.gradeValue) : null,
@@ -439,28 +439,28 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
   });
 }
 
-/** ┘ü╪╣╪º┘ä/╪║█î╪▒┘ü╪╣╪º┘äΓÇî╪│╪º╪▓█î ┬½┌⌐╪º┘à┘ä┬╗ ╪¡╪│╪º╪¿ ┌⌐╪º╪▒╪¿╪▒ (╪»╪º┘å╪┤╪¼┘ê / ╪º╪│╪¬╪º╪» / ┌⌐╪º╪▒╪¿╪▒) ΓÇö ┘ü┘é╪╖ ADMIN
- *  ╪║█î╪▒┘ü╪╣╪º┘äΓÇî╪│╪º╪▓█î = ╪¬┘à╪º┘à ┘å╪┤╪│╪¬ΓÇî┘ç╪º ╪¡╪░┘ü ┘à█îΓÇî╪┤┘ê┘å╪»╪î ┘╛╪▒┘ê┘å╪»┘çΓÇî┘ç╪º█î ╪º╪│╪¬╪º┘ü/╪»╪º┘å╪┤╪¼┘ê ╪║█î╪▒┘ü╪╣╪º┘ä╪î
- *  ┌⌐╪»ΓÇî┘ç╪º█î █î┌⌐ΓÇî╪¿╪º╪▒ ┘à╪╡╪▒┘ü (OTP) ┘à╪╣┘ä┘é ┘ä╪║┘ê ┘à█îΓÇî╪┤┘ê┘å╪». ┘ê╪▒┘ê╪» ┘ê╪¿╪î ┌⌐╪º╪▒╪¬╪º╪¿┘ä╪î ╪¿╪▒┘å╪º┘à┘çΓÇî╪▒█î╪▓█î
- *  ┘ê API┘ç╪º ╪¿╪▒╪º█î ╪º█î┘å ┌⌐╪º╪▒╪¿╪▒ ┘é╪╖╪╣ ┘à█îΓÇî╪┤┘ê╪». */
+/** فعال/غیرفعال‌سازی «کامل» حساب کاربر (دانشجو / استاد / کاربر) — فقط ADMIN
+ *  غیرفعال‌سازی = تمام نشست‌ها حذف می‌شوند، پرونده‌های استاف/دانشجو غیرفعال،
+ *  کد‌های یک‌بار مصرف (OTP) معلق لغو می‌شوند. ورود وب، کارتابل، برنامه‌ریزی
+ *  و APIها برای این کاربر قطع می‌شود. */
 export async function setUserActiveAction(
   userId: number, active: boolean,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç ┘ü╪╣╪º┘ä/╪║█î╪▒┘ü╪╣╪º┘äΓÇî╪│╪º╪▓█î ┌⌐╪º╪▒╪¿╪▒ ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه فعال/غیرفعال‌سازی کاربر را دارد.' };
   }
-  if (!userId) return { ok: false, error: '┌⌐╪º╪▒╪¿╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!userId) return { ok: false, error: 'کاربر نامعتبر است.' };
   try {
     await db.transaction(async (tx) => {
       await tx.update(users).set({ isActive: active ? 1 : 0 }).where(eq(users.id, userId));
       if (!active) {
-        // █▒) ╪¬┘à╪º┘à ┘å╪┤╪│╪¬ΓÇî┘ç╪º█î ┘ü╪╣╪º┘ä ┌⌐╪º╪▒╪¿╪▒ ╪▒╪º ╪¡╪░┘ü ┘à█îΓÇî┌⌐┘å█î┘à (╪«╪º╪▒╪¼ ╪º╪▓ ╪│╪º┘à╪º┘å┘ç ┘à█îΓÇî╪┤┘ê┘å╪»)
+        // ۱) تمام نشست‌های فعال کاربر را حذف می‌کنیم (خارج از سامانه می‌شوند)
         await tx.delete(sessions).where(eq(sessions.userId, userId));
-        // █▓) ┘╛╪▒┘ê┘å╪»┘çΓÇî┘ç╪º█î ╪º╪│╪¬╪º┘ü ╪║█î╪▒┘ü╪╣╪º┘ä ╪┤┘ê┘å╪» ╪¬╪º ╪»╪▒ ┘ä█î╪│╪¬ΓÇî┘ç╪º█î ╪¿╪▒┘å╪º┘à┘çΓÇî╪▒█î╪▓█î/┘à╪»█î╪▒█î╪¬ ┘å╪º┘╛╪»█î╪» ╪┤┘ê┘å╪»
+        // ۲) پرونده‌های استاف غیرفعال شوند تا در لیست‌های برنامه‌ریزی/مدیریت ناپدید شوند
         await tx.update(staff).set({ isActive: 0 }).where(eq(staff.userId, userId));
-        // █│) OTP┘ç╪º█î ┘à╪╣┘ä┘é┘É ┘à╪▒╪¬╪¿╪╖ ╪¿╪º ╪º╪│╪¬╪º┘üΓÇî┘ç╪º█î ╪º█î┘å ┌⌐╪º╪▒╪¿╪▒ ╪▒╪º ╪║█î╪▒┘ü╪╣╪º┘ä ┌⌐┘å█î┘à
+        // ۳) OTPهای معلقِ مرتبط با استاف‌های این کاربر را غیرفعال کنیم
         const staffIds = await tx.select({ id: staff.id }).from(staff).where(eq(staff.userId, userId));
         const sids = staffIds.map(s => s.id);
         if (sids.length) {
@@ -469,18 +469,18 @@ export async function setUserActiveAction(
           await tx.delete(grade_submission_otps).where(and(eq(grade_submission_otps.isUsed, 0), inArray(grade_submission_otps.staffId, sids)));
         }
       } else {
-        // ┘ü╪╣╪º┘äΓÇî╪│╪º╪▓█î: ┘╛╪▒┘ê┘å╪»┘ç ╪º╪│╪¬╪º┘ü ╪»┘ê╪¿╪º╪▒┘ç ┘ü╪╣╪º┘ä ┘à█îΓÇî╪┤┘ê╪»
+        // فعال‌سازی: پرونده استاف دوباره فعال می‌شود
         await tx.update(staff).set({ isActive: 1 }).where(eq(staff.userId, userId));
       }
     });
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪½╪¿╪¬ ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
   }
   revalidatePath('/admin/students');
   return { ok: true };
 }
 
-/** ┘à╪┤╪«╪╡ ┌⌐╪▒╪»┘å ┘å┘é╪┤ΓÇî┘ç╪º█î █î┌⌐ ╪¡╪│╪º╪¿ ╪¿╪▒ ╪º╪│╪º╪│ ╪▒╪»█î┘üΓÇî┘ç╪º█î ╪»╪º┘å╪┤╪¼┘ê█î/┌⌐╪º╪▒┘à┘å╪» ΓÇö ╪▒╪»█î┘üΓÇî┘ç╪º█î ╪¼╪º╪º┘ü╪¬╪º╪»┘ç┘ö user_roles ╪│╪º╪«╪¬┘ç ┘à█îΓÇî╪┤┘ê┘å╪» */
+/** مشخص کردن نقش‌های یک حساب بر اساس ردیف‌های دانشجوی/کارمند — ردیف‌های جاافتادهٔ user_roles ساخته می‌شوند */
 async function ensureAccountRoles(userId: number): Promise<void> {
   const [stu] = await db.select({ id: students.id }).from(students).where(eq(students.userId, userId)).limit(1);
   const [stf] = await db.select({ id: staff.id }).from(staff).where(eq(staff.userId, userId)).limit(1);
@@ -496,9 +496,9 @@ async function ensureAccountRoles(userId: number): Promise<void> {
 }
 
 /**
- * ╪¬╪║█î█î╪▒ ╪▒┘à╪▓ ╪╣╪¿┘ê╪▒ ┌⌐╪º╪▒╪¿╪▒ ╪¬┘ê╪│╪╖ ┘à╪»█î╪▒ ΓÇö ┘ü┘é╪╖ ADMIN.
- * ≡ƒöÆ ┌⌐┘ü/╪│┘é┘ü ╪╖┘ê┘ä ╪»┘é█î┘é╪º┘ï ╪¿╪º ╪º╪│╪¬╪º┘å╪»╪º╪▒╪» ╪│╪º┘à╪º┘å┘ç (changePassword ╪»╪▒ auth.ts: █▒█░ ╪¬╪º █▒█▓█╕)
- * █î┌⌐█î ╪º╪│╪¬╪¢ ┘╛█î╪┤ ╪º╪▓ ╪º█î┘å █┤ ╪¬╪º █╢█┤ ╪¿┘ê╪» ┘ê ╪▒┘à╪▓ ┬½abcd┬╗ ┘╛╪░█î╪▒┘ü╪¬┘ç ┘à█îΓÇî╪┤╪».
+ * تغییر رمز عبور کاربر توسط مدیر — فقط ADMIN.
+ * 🔒 کف/سقف طول دقیقاً با استاندارد سامانه (changePassword در auth.ts: ۱۰ تا ۱۲۸)
+ * یکی است؛ پیش از این ۴ تا ۶۴ بود و رمز «abcd» پذیرفته می‌شد.
  */
 export async function resetUserPasswordAction(
   userId: number, newPassword: string,
@@ -506,50 +506,50 @@ export async function resetUserPasswordAction(
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç ╪¬╪║█î█î╪▒ ╪▒┘à╪▓ ┌⌐╪º╪▒╪¿╪▒╪º┘å ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه تغییر رمز کاربران را دارد.' };
   }
   const pw = String(newPassword || '').trim();
-  if (!userId) return { ok: false, error: '┌⌐╪º╪▒╪¿╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!userId) return { ok: false, error: 'کاربر نامعتبر است.' };
   const policyError = checkNewPassword(pw, { minLength: PASSWORD_MIN_LENGTH_STUDENT });
   if (policyError) return { ok: false, error: policyError };
   try {
     const passwordHash = await hashPassword(pw);
-    // ≡ƒöÆ ╪▒█î╪│╪¬ ╪▒┘à╪▓ = ╪º╪¿╪╖╪º┘ä ┘å╪┤╪│╪¬ΓÇî┘ç╪º ╪»╪▒ ┘ç┘à╪º┘å ╪¬╪▒╪º┌⌐┘å╪┤ (╪º┘ä┌»┘ê█î setUserActiveAction)
+    // 🔒 ریست رمز = ابطال نشست‌ها در همان تراکنش (الگوی setUserActiveAction)
     await db.transaction(async (tx) => {
       await tx.update(users).set({ passwordHash, mustChangePassword: 1 }).where(eq(users.id, userId));
       await tx.delete(sessions).where(eq(sessions.userId, userId));
     });
     await ensureAccountRoles(userId);
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪½╪¿╪¬ ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
   }
   revalidatePath('/admin/students');
   return { ok: true };
 }
 
-/** ╪¿╪º╪▓┘å╪┤╪º┘å█î ┌»╪▒┘ê┘ç█î ╪▒┘à╪▓ ╪¡╪│╪º╪¿ΓÇî┘ç╪º█î ╪»╪º┘å╪┤╪¼┘ê█î╪º┘å/╪º╪│╪º╪¬█î╪» (+ ╪│╪º╪«╪¬ ┘å┘é╪┤ΓÇî┘ç╪º█î ╪¼╪º╪º┘ü╪¬╪º╪»┘ç) ΓÇö ┘ü┘é╪╖ ADMIN */
+/** بازنشانی گروهی رمز حساب‌های دانشجویان/اساتید (+ ساخت نقش‌های جاافتاده) — فقط ADMIN */
 export async function bulkResetPasswordsAction(
   scope: 'student' | 'professor', newPassword: string,
 ): Promise<{ ok: boolean; error?: string; count?: number }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç ╪º█î┘å ╪╣┘à┘ä█î╪º╪¬ ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه این عملیات را دارد.' };
   }
   const pw = String(newPassword || '').trim();
-  // ≡ƒöÆ ┘ç┘à╪º┘å ╪º╪│╪¬╪º┘å╪»╪º╪▒╪» ╪│╪º┘à╪º┘å┘ç ΓÇö ╪▒┘à╪▓ ┘à╪┤╪¬╪▒┌⌐ ┌»╪▒┘ê┘ç█î ┘ç┘à ┘å╪¿╪º█î╪» ╪╢╪╣█î┘ü ╪¿╪º╪┤╪».
+  // 🔒 همان استاندارد سامانه — رمز مشترک گروهی هم نباید ضعیف باشد.
   const policyError = checkNewPassword(pw, { minLength: PASSWORD_MIN_LENGTH_STUDENT });
   if (policyError) return { ok: false, error: policyError };
   const scopeWhere = scope === 'professor'
     ? `EXISTS (SELECT 1 FROM staff st WHERE st."userId" = users.id)`
     : `EXISTS (SELECT 1 FROM students st WHERE st."userId" = users.id)`;
-  // ≡ƒöº ╪▒┘ü╪╣ ╪¿╪º┌» SQL: ╪»╪▒ INSERT ╪▓█î╪▒ ╪¼╪»┘ê┘ä ╪¿╪º ┘å╪º┘à ┘à╪│╪¬╪╣╪º╪▒ u ╪ó┘à╪»┘ç╪î ┘╛╪│ ╪┤╪▒╪╖ ╪»╪º┘à┘å┘ç ┘ç┘à ╪¿╪º█î╪» u.id ╪¿╪º╪┤╪»
+  // 🔧 رفع باگ SQL: در INSERT زیر جدول با نام مستعار u آمده، پس شرط دامنه هم باید u.id باشد
   const scopeWhereAlias = scope === 'professor'
     ? `EXISTS (SELECT 1 FROM staff st WHERE st."userId" = u.id)`
     : `EXISTS (SELECT 1 FROM students st WHERE st."userId" = u.id)`;
   const roleCode = scope === 'professor' ? 'PROFESSOR' : 'STUDENT';
   const uni2 = await getCurrentUniversity().catch(() => null);
-  if (!uni2) return { ok: false, error: '╪»╪º┘å╪┤┌»╪º┘ç ┘ü╪╣╪º┘ä ┘å╪º┘à╪┤╪«╪╡ ╪º╪│╪¬.' };
+  if (!uni2) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   const uniWhere2 = sql`(users."universityId" = ${uni2.id} OR users."universityId" IS NULL)`;
   try {
     const hash = await hashPassword(pw);
@@ -559,7 +559,7 @@ export async function bulkResetPasswordsAction(
     `);
     const idsRows = execRows<{ id: number }>(idsRes);
     const affectedIds = idsRows.map((r) => Number(r.id)).filter(Number.isInteger);
-    // ≡ƒöÆ ╪▒█î╪│╪¬ ╪▒┘à╪▓ = ╪º╪¿╪╖╪º┘ä ┘å╪┤╪│╪¬ΓÇî┘ç╪º ╪»╪▒ ┘ç┘à╪º┘å ╪¬╪▒╪º┌⌐┘å╪┤ (╪º┘ä┌»┘ê█î setUserActiveAction)
+    // 🔒 ریست رمز = ابطال نشست‌ها در همان تراکنش (الگوی setUserActiveAction)
     const upd = await db.transaction(async (tx) => {
       const u = await tx.execute(sql`
         UPDATE users SET "passwordHash" = ${hash}, "mustChangePassword" = 1
@@ -571,7 +571,7 @@ export async function bulkResetPasswordsAction(
       return u;
     });
     const count = execRowCount(upd);
-    // ╪│╪º╪«╪¬ ┘å┘é╪┤ ╪¿╪▒╪º█î ╪¡╪│╪º╪¿ΓÇî┘ç╪º█î ┌»╪▒┘ê┘ç█î ┌⌐┘ç ╪▒╪»█î┘ü user_roles ┘å╪»╪º╪▒┘å╪»
+    // ساخت نقش برای حساب‌های گروهی که ردیف user_roles ندارند
     await db.execute(sql`
       INSERT INTO user_roles ("userId", "roleId")
       SELECT u.id, r.id FROM users u
@@ -583,26 +583,26 @@ export async function bulkResetPasswordsAction(
     `);
     return { ok: true, count };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪º┘å╪¼╪º┘à ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
   } finally {
     revalidatePath('/admin/students');
   }
 }
 
-/** ╪º╪¼╪¿╪º╪▒ ╪¬╪║█î█î╪▒ ╪▒┘à╪▓ ╪»╪▒ ┘ê╪▒┘ê╪» ╪¿╪╣╪»█î ╪¿╪▒╪º█î █î┌⌐ ╪»╪│╪¬┘ç (╪▒┘à╪▓ ┘ü╪╣┘ä█î ╪»╪│╪¬ ┘å┘à█îΓÇî╪«┘ê╪▒╪») ΓÇö ┘ü┘é╪╖ ADMIN */
+/** اجبار تغییر رمز در ورود بعدی برای یک دسته (رمز فعلی دست نمی‌خورد) — فقط ADMIN */
 export async function bulkForcePasswordChangeAction(
   scope: 'student' | 'professor',
 ): Promise<{ ok: boolean; error?: string; count?: number }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç ╪º█î┘å ╪╣┘à┘ä█î╪º╪¬ ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه این عملیات را دارد.' };
   }
   const scopeWhere = scope === 'professor'
     ? `EXISTS (SELECT 1 FROM staff st WHERE st."userId" = users.id)`
     : `EXISTS (SELECT 1 FROM students st WHERE st."userId" = users.id)`;
   const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni) return { ok: false, error: '╪»╪º┘å╪┤┌»╪º┘ç ┘ü╪╣╪º┘ä ┘å╪º┘à╪┤╪«╪╡ ╪º╪│╪¬.' };
+  if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   const uniWhere = sql`(users."universityId" = ${uni.id} OR users."universityId" IS NULL)`;
   try {
     const idsRes = await db.execute(sql<{ id: number }>`
@@ -611,7 +611,7 @@ export async function bulkForcePasswordChangeAction(
     `);
     const idsRows = execRows<{ id: number }>(idsRes);
     const affectedIds = idsRows.map((r) => Number(r.id)).filter(Number.isInteger);
-    // ≡ƒöÆ ╪º╪¼╪¿╪º╪▒ ╪¬╪║█î█î╪▒ ╪▒┘à╪▓ = ╪º╪¿╪╖╪º┘ä ┘å╪┤╪│╪¬ΓÇî┘ç╪º ╪»╪▒ ┘ç┘à╪º┘å ╪¬╪▒╪º┌⌐┘å╪┤ (╪º┘ä┌»┘ê█î setUserActiveAction)
+    // 🔒 اجبار تغییر رمز = ابطال نشست‌ها در همان تراکنش (الگوی setUserActiveAction)
     const upd = await db.transaction(async (tx) => {
       const u = await tx.execute(sql`
         UPDATE users SET "mustChangePassword" = 1
@@ -625,18 +625,18 @@ export async function bulkForcePasswordChangeAction(
     const count = execRowCount(upd);
     return { ok: true, count };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪º┘å╪¼╪º┘à ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
   } finally {
     revalidatePath('/admin/students');
   }
 }
 
-/** ╪¿╪º╪▓╪│╪º╪▓█î ┘å┘é╪┤ΓÇî┘ç╪º█î ╪¼╪º╪º┘ü╪¬╪º╪»┘ç ╪¿╪▒╪º█î ┘ç┘à┘ç┘ö ╪¡╪│╪º╪¿ΓÇî┘ç╪º (╪»╪º┘å╪┤╪¼┘ê=STUDENT╪î ┌⌐╪º╪▒┘à┘å╪»=PROFESSOR) ΓÇö ┘ü┘é╪╖ ADMIN */
+/** بازسازی نقش‌های جاافتاده برای همهٔ حساب‌ها (دانشجو=STUDENT، کارمند=PROFESSOR) — فقط ADMIN */
 export async function backfillRolesAction(): Promise<{ ok: boolean; error?: string; inserted?: number }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç ╪º█î┘å ╪╣┘à┘ä█î╪º╪¬ ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه این عملیات را دارد.' };
   }
   try {
     let inserted = 0;
@@ -653,13 +653,13 @@ export async function backfillRolesAction(): Promise<{ ok: boolean; error?: stri
     }
     return { ok: true, inserted };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪º┘å╪¼╪º┘à ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
   } finally {
     revalidatePath('/admin/students');
   }
 }
 
-/** ╪½╪¿╪¬ ╪¡╪│╪º╪¿ ┌⌐╪º╪▒╪¿╪▒█î ╪¼╪»█î╪» ┬½╪º╪│╪¬╪º╪»/┌⌐╪º╪▒┌⌐┘å┬╗ (┘à╪½┘ä ┌⌐╪º╪▒╪┤┘å╪º╪│ ╪º╪»╪º╪▒█î █î╪º ┘ç┘à┌⌐╪º╪▒ ╪ó┘à┘ê╪▓╪┤█î) ΓÇö ┘ü┘é╪╖ ADMIN */
+/** ثبت حساب کاربری جدید «استاد/کارکن» (مثل کارشناس اداری یا همکار آموزشی) — فقط ADMIN */
 export async function createStaffExpertAction(input: {
   nationalCode: string; firstName: string; lastName: string;
   fatherName?: string; birthCertNo?: string; gender?: string; mobile?: string;
@@ -668,16 +668,16 @@ export async function createStaffExpertAction(input: {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ┘à█îΓÇî╪¬┘ê╪º┘å╪» ╪¡╪│╪º╪¿ ╪º█î╪¼╪º╪» ┌⌐┘å╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) می‌تواند حساب ایجاد کند.' };
   }
   const nc = String(input.nationalCode || '').trim();
   const fn = String(input.firstName || '').trim();
   const ln = String(input.lastName || '').trim();
   const sc = String(input.staffCode || '').trim() || nc;
-  if (!nc || !fn || !ln) return { ok: false, error: '┌⌐╪» ┘à┘ä█î╪î ┘å╪º┘à ┘ê ┘å╪º┘à ╪«╪º┘å┘ê╪º╪»┌»█î ╪º┘ä╪▓╪º┘à█î ╪º╪│╪¬.' };
-  if (!/^\d{10}$/.test(nc)) return { ok: false, error: '┌⌐╪» ┘à┘ä█î ╪¿╪º█î╪» █▒█░ ╪▒┘é┘à ╪¿╪º╪┤╪».' };
+  if (!nc || !fn || !ln) return { ok: false, error: 'کد ملی، نام و نام خانوادگی الزامی است.' };
+  if (!/^\d{10}$/.test(nc)) return { ok: false, error: 'کد ملی باید ۱۰ رقم باشد.' };
   const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni) return { ok: false, error: '╪»╪º┘å╪┤┌»╪º┘ç ┘ü╪╣╪º┘ä ┘å╪º┘à╪┤╪«╪╡ ╪º╪│╪¬.' };
+  if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   try {
     const existingUser = await db.select({ id: users.id }).from(users)
       .where(and(eq(users.nationalCode, nc), or(eq(users.universityId, uni.id), isNull(users.universityId))))
@@ -688,12 +688,12 @@ export async function createStaffExpertAction(input: {
     if (existingUser.length) {
       userId = existingUser[0].id;
       reused = true;
-      // ╪º┌»╪▒ ┘é╪¿┘ä╪º┘ï ╪▒┌⌐┘ê╪▒╪» staff ╪¿╪º ┘ç┘à█î┘å ┌⌐╪» ┘╛╪▒╪│┘å┘ä█î ╪¿╪▒╪º█î ╪┤╪«╪╡ ╪»█î┌»╪▒█î ┘ç╪│╪¬╪î ╪«╪╖╪º ╪¿╪»┘ç
+      // اگر قبلاً رکورد staff با همین کد پرسنلی برای شخص دیگری هست، خطا بده
       const dupScOther = await db.select({ id: staff.id, userId: staff.userId }).from(staff)
         .where(and(eq(staff.staffCode, sc), or(eq(staff.universityId, uni.id), isNull(staff.universityId))))
         .limit(1);
       if (dupScOther.length && dupScOther[0].userId !== userId) {
-        return { ok: false, error: '┌⌐╪» ┘╛╪▒╪│┘å┘ä█î ╪¬┌⌐╪▒╪º╪▒█î ╪º╪│╪¬.' };
+        return { ok: false, error: 'کد پرسنلی تکراری است.' };
       }
       const existingStaff = await db.select({ id: staff.id }).from(staff)
         .where(and(eq(staff.userId, userId), or(eq(staff.universityId, uni.id), isNull(staff.universityId))))
@@ -702,12 +702,12 @@ export async function createStaffExpertAction(input: {
         await db.insert(staff).values({
           universityId: uni.id,
           userId, staffCode: sc,
-          staffType: String(input.staffType || '').trim() || '╪º╪»╪º╪▒█î',
+          staffType: String(input.staffType || '').trim() || 'اداری',
         }).onConflictDoNothing();
       }
     } else {
       const dupSc = await db.select({ id: staff.id }).from(staff).where(and(eq(staff.staffCode, sc), or(eq(staff.universityId, uni.id), isNull(staff.universityId)))).limit(1);
-      if (dupSc.length) return { ok: false, error: '┌⌐╪» ┘╛╪▒╪│┘å┘ä█î ╪¬┌⌐╪▒╪º╪▒█î ╪º╪│╪¬.' };
+      if (dupSc.length) return { ok: false, error: 'کد پرسنلی تکراری است.' };
       const tempPassword = randomBytes(9).toString('base64url').slice(0, 12);
       const passwordHash = await hashPassword(tempPassword);
       const [u] = await db.insert(users).values({
@@ -724,12 +724,12 @@ export async function createStaffExpertAction(input: {
       await db.insert(staff).values({
         universityId: uni.id,
         userId, staffCode: sc,
-        staffType: String(input.staffType || '').trim() || '╪º╪»╪º╪▒█î',
+        staffType: String(input.staffType || '').trim() || 'اداری',
       }).onConflictDoNothing();
     }
-    // ╪º┌»╪▒ ┘å┘ê╪╣ ╪│┘à╪¬ ╪ó┘à┘ê╪▓╪┤█î ╪º╪│╪¬╪î ┘ç┘à█î┘åΓÇî╪¼╪º ┘å┘é╪┤ ┬½╪º╪│╪¬╪º╪»┬╗ ╪▒╪º ┘à█îΓÇî╪»┘ç█î┘à ╪¬╪º ╪¿╪»┘ê┘å ┘å┘é╪┤ ┘å┘à╪º┘å╪»
+    // اگر نوع سمت آموزشی است، همین‌جا نقش «استاد» را می‌دهیم تا بدون نقش نماند
     const stType = String(input.staffType || '').trim();
-    if (stType.includes('┘ç█î╪ª╪¬') || stType.includes('┘à╪▒╪¿█î') || stType.includes('╪º╪│╪¬╪º╪»')) {
+    if (stType.includes('هیئت') || stType.includes('مربی') || stType.includes('استاد')) {
       const [prof] = await db.select({ id: roles.id }).from(roles).where(eq(roles.code, 'PROFESSOR')).limit(1);
       if (prof) {
         await db.insert(user_roles).values({ userId, roleId: prof.id }).onConflictDoNothing();
@@ -740,14 +740,14 @@ export async function createStaffExpertAction(input: {
     revalidatePath('/admin/staff');
     return { ok: true, userId, reused };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪½╪¿╪¬ ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
   }
 }
 
-/** ╪¬┘å╪╕█î┘à ┘å┘é╪┤ΓÇî┘ç╪º█î █î┌⌐ ┌⌐╪º╪▒╪¿╪▒ (┌⌐╪º╪▒╪┤┘å╪º╪│/╪º╪│╪¬╪º╪») ΓÇö ┘ü┘é╪╖ ADMIN╪¢ ╪º╪▓ ╪¬╪¿ ╪º╪│╪º╪¬█î╪» ╪»╪▒ ┘╛┘å┘ä ╪»╪º┘å╪┤╪¼┘ê█î╪º┘å */
+/** تنظیم نقش‌های یک کاربر (کارشناس/استاد) — فقط ADMIN؛ از تب اساتید در پنل دانشجویان */
 /**
- * ╪¬╪╣█î█î┘å ┬½┘ê╪╢╪╣█î╪¬ ╪¬╪¡╪╡█î┘ä█î┬╗ ╪º╪▓ ┌⌐╪»█î┘å┌» term_status_types ╪▒┘ê█î ╪ó╪«╪▒█î┘å ┘ê╪╢╪╣█î╪¬ ╪¬╪▒┘à ╪»╪º┘å╪┤╪¼┘ê.
- * ┘ç┘à╪º┘å ╪╣┘å┘ê╪º┘å█î ┌⌐┘ç ┌⌐┘å╪º╪▒ ╪┤┘à╪º╪▒┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê█î█î ┘å┘à╪º█î╪┤ ╪»╪º╪»┘ç ┘à█îΓÇî╪┤┘ê╪».
+ * تعیین «وضعیت تحصیلی» از کدینگ term_status_types روی آخرین وضعیت ترم دانشجو.
+ * همان عنوانی که کنار شمارهٔ دانشجویی نمایش داده می‌شود.
  */
 export async function setStudentTermStatusAction(
   studentId: number,
@@ -756,24 +756,24 @@ export async function setStudentTermStatusAction(
   try {
     await requireRole(['ADMIN', 'EDU_EXPERT']);
   } catch {
-    return { ok: false, error: '╪»╪│╪¬╪▒╪│█î ╪¿┘ç ╪¬╪║█î█î╪▒ ┘ê╪╢╪╣█î╪¬ ╪¬╪¡╪╡█î┘ä█î ┘å╪»╪º╪▒█î╪».' };
+    return { ok: false, error: 'دسترسی به تغییر وضعیت تحصیلی ندارید.' };
   }
   const id = Number(studentId);
   const c = Number(code);
-  if (!Number.isInteger(id) || !Number.isInteger(c)) return { ok: false, error: '┘ê╪▒┘ê╪»█î ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!Number.isInteger(id) || !Number.isInteger(c)) return { ok: false, error: 'ورودی نامعتبر است.' };
   const [t] = await db
     .select({ code: term_status_types.code, title: term_status_types.title })
     .from(term_status_types)
     .where(eq(term_status_types.code, c))
     .limit(1);
-  if (!t) return { ok: false, error: '╪º█î┘å ┌⌐╪» ┘ê╪╢╪╣█î╪¬ ╪»╪▒ ┌⌐╪»█î┘å┌» ┘ê╪¼┘ê╪» ┘å╪»╪º╪▒╪».' };
+  if (!t) return { ok: false, error: 'این کد وضعیت در کدینگ وجود ندارد.' };
   const [st] = await db
     .select({ id: student_term_states.id })
     .from(student_term_states)
     .where(eq(student_term_states.studentId, id))
     .orderBy(desc(student_term_states.termId))
     .limit(1);
-  if (!st) return { ok: false, error: '╪º█î┘å ╪»╪º┘å╪┤╪¼┘ê ┘ç█î┌å ╪▒┌⌐┘ê╪▒╪» ┘ê╪╢╪╣█î╪¬ ╪¬╪▒┘à ┘å╪»╪º╪▒╪»╪¢ ╪º╪¿╪¬╪»╪º ╪¬╪▒┘à ╪▒╪º ╪½╪¿╪¬ ┌⌐┘å█î╪».' };
+  if (!st) return { ok: false, error: 'این دانشجو هیچ رکورد وضعیت ترم ندارد؛ ابتدا ترم را ثبت کنید.' };
   await db.update(student_term_states).set({
     statusCode: String(t.code),
     statusTitle: t.title,
@@ -785,10 +785,10 @@ export async function setStudentTermStatusAction(
 }
 
 /**
- * ╪¬╪║█î█î╪▒ ┘ê╪╢╪╣█î╪¬ █î┌⌐ ┘å█î┘à╪│╪º┘ä┘É ┘à╪┤╪«╪╡┘É ╪»╪º┘å╪┤╪¼┘ê (╪¿╪º ╪»┘ä█î┘ä ┘ê ┌»╪º╪▒╪»┘É ┘à╪▒╪«╪╡█î).
- * - ┘ü┘é╪╖ ADMIN / EDU_EXPERT / GRADUATEAFFAIRS.
- * - ╪º┌»╪▒ ╪▒┌⌐┘ê╪▒╪» ┘ê╪╢╪╣█î╪¬ ╪¬╪▒┘à ┘ê╪¼┘ê╪» ┘å╪»╪º╪▒╪»╪î ╪│╪º╪«╪¬┘ç ┘à█îΓÇî╪┤┘ê╪» (┘ü╪╣╪º┘äΓÇî╪│╪º╪▓█î/╪½╪¿╪¬ ╪¬╪▒┘à ┘à╪▒╪«╪╡█î).
- * - ╪¬╪║█î█î╪▒ ╪¿┘ç ┬½┘à╪▒╪«╪╡█î┬╗ ┘ê┘é╪¬█î ╪»╪▒ ╪ó┘å ╪¬╪▒┘à ╪½╪¿╪¬ΓÇî┘å╪º┘à (╪»╪▒╪│) ┘ê╪¼┘ê╪» ╪»╪º╪▒╪» ┘à╪│╪»┘ê╪» ╪º╪│╪¬.
+ * تغییر وضعیت یک نیمسالِ مشخصِ دانشجو (با دلیل و گاردِ مرخصی).
+ * - فقط ADMIN / EDU_EXPERT / GRADUATEAFFAIRS.
+ * - اگر رکورد وضعیت ترم وجود ندارد، ساخته می‌شود (فعال‌سازی/ثبت ترم مرخصی).
+ * - تغییر به «مرخصی» وقتی در آن ترم ثبت‌نام (درس) وجود دارد مسدود است.
  */
 export async function setStudentTermStateAction(input: {
   studentId: number;
@@ -803,36 +803,36 @@ export async function setStudentTermStateAction(input: {
     const termCode = String(input.termCode ?? '').trim();
     const reason = String(input.reason ?? '').trim();
     if (!Number.isInteger(studentId) || !Number.isInteger(statusCode) || !termCode) {
-      return { ok: false, error: '┘ê╪▒┘ê╪»█î ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+      return { ok: false, error: 'ورودی نامعتبر است.' };
     }
-    if (reason.length < 3) return { ok: false, error: '╪»┘ä█î┘ä ╪¬╪║█î█î╪▒ ┘ê╪╢╪╣█î╪¬ ╪º┘ä╪▓╪º┘à█î ╪º╪│╪¬.' };
+    if (reason.length < 3) return { ok: false, error: 'دلیل تغییر وضعیت الزامی است.' };
 
     const uniGate = await requireStudentUniversity(studentId);
-    if (!uniGate.ok) return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê ╪«╪º╪▒╪¼ ╪º╪▓ ╪»╪º┘à┘å┘ç┘ö ╪»╪º┘å╪┤┌»╪º┘ç ╪┤┘à╪º╪│╪¬.' };
+    if (!uniGate.ok) return { ok: false, error: 'دانشجو خارج از دامنهٔ دانشگاه شماست.' };
 
     const [stu] = await db
       .select({ id: students.id, universityId: students.universityId })
       .from(students)
       .where(eq(students.id, studentId))
       .limit(1);
-    if (!stu) return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê █î╪º┘ü╪¬ ┘å╪┤╪».' };
+    if (!stu) return { ok: false, error: 'دانشجو یافت نشد.' };
 
     const [t] = await db
       .select({ code: term_status_types.code, title: term_status_types.title, isGraduateStatus: term_status_types.isGraduateStatus, allowRegister: term_status_types.allowRegister })
       .from(term_status_types)
       .where(eq(term_status_types.code, statusCode))
       .limit(1);
-    if (!t) return { ok: false, error: '╪º█î┘å ┌⌐╪» ┘ê╪╢╪╣█î╪¬ ╪»╪▒ ┌⌐╪»█î┘å┌» ┘ê╪¼┘ê╪» ┘å╪»╪º╪▒╪».' };
+    if (!t) return { ok: false, error: 'این کد وضعیت در کدینگ وجود ندارد.' };
 
     const uni = await getCurrentUniversity().catch(() => null);
     const termWhere = uni && isRealUniversityId(uni.id)
       ? and(eq(academic_terms.termCode, termCode), eq(academic_terms.universityId, uni.id))
       : eq(academic_terms.termCode, termCode);
     const [term] = await db.select({ id: academic_terms.id, termCode: academic_terms.termCode }).from(academic_terms).where(termWhere).limit(1);
-    if (!term) return { ok: false, error: '╪¬╪▒┘à █î╪º┘ü╪¬ ┘å╪┤╪».' };
+    if (!term) return { ok: false, error: 'ترم یافت نشد.' };
 
-    // ┌»╪º╪▒╪» ┘à╪▒╪«╪╡█î: ╪º┌»╪▒ ╪»╪▒ ╪º█î┘å ╪¬╪▒┘à ╪½╪¿╪¬ΓÇî┘å╪º┘à ╪»╪º╪▒╪»╪î ╪º╪¼╪º╪▓┘ç┘ö ┘à╪▒╪«╪╡█î ┘å█î╪│╪¬.
-    const isLeave = t.title.includes('┘à╪▒╪«╪╡');
+    // گارد مرخصی: اگر در این ترم ثبت‌نام دارد، اجازهٔ مرخصی نیست.
+    const isLeave = t.title.includes('مرخص');
     if (isLeave) {
       const [enr] = await db
         .select({ n: sql<number>`count(*)::int` })
@@ -840,7 +840,7 @@ export async function setStudentTermStateAction(input: {
         .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
         .where(and(eq(enrollments.studentId, studentId), eq(course_offerings.termId, term.id)));
       if ((enr?.n ?? 0) > 0) {
-        return { ok: false, error: '╪º█î┘å ╪»╪º┘å╪┤╪¼┘ê ╪»╪▒ ╪º█î┘å ┘å█î┘à╪│╪º┘ä ╪»╪▒╪│ ╪½╪¿╪¬ΓÇî╪┤╪»┘ç ╪»╪º╪▒╪»╪¢ ╪º┘ê┘ä ╪»╪▒┘ê╪│ ╪▒╪º ╪¿╪º█î╪» ╪¡╪░┘ü ┌⌐┘å█î╪».' };
+        return { ok: false, error: 'این دانشجو در این نیمسال درس ثبت‌شده دارد؛ اول دروس را باید حذف کنید.' };
       }
     }
 
@@ -901,32 +901,32 @@ export async function setStudentTermStateAction(input: {
     revalidatePath('/admin/students');
     return { ok: true, title: t.title };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪«╪╖╪º ╪»╪▒ ╪¬╪║█î█î╪▒ ┘ê╪╢╪╣█î╪¬ ╪¬╪▒┘à.' };
+    return { ok: false, error: e instanceof Error ? e.message : 'خطا در تغییر وضعیت ترم.' };
   }
 }
 
 /**
- * ╪¡╪░┘ü ┌⌐╪º┘à┘ä┘É ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê ΓÇö ┘ü┘é╪╖ ┘ê┘é╪¬█î ┘ç█î┌å ╪│╪º╪¿┘é┘ç┘ö ╪»╪▒╪│█î/┘à╪º┘ä█î/╪¬╪▒┘à█î ┘å╪»╪º╪▒╪».
- * ┌»╪º╪▒╪» ╪»┘ê┘à ╪¿┘çΓÇî╪╡┘ê╪▒╪¬ ┘╛┘ê█î╪º ┘ç┘à┘ç┘ö FK┘ç╪º█î ╪¼╪»┘ê┘ä students ╪▒╪º ┌å┌⌐ ┘à█îΓÇî┌⌐┘å╪» ╪¬╪º ╪¡╪░┘ü╪î
- * ╪»╪º╪»┘ç┘ö ┘ê╪º╪¿╪│╪¬┘ç ╪▒╪º █î╪¬█î┘à ┘å┌⌐┘å╪» █î╪º ╪¿╪º ╪«╪╖╪º█î ┘╛╪º█î┌»╪º┘çΓÇî╪»╪º╪»┘ç ╪┤┌⌐╪│╪¬ ┘å╪«┘ê╪▒╪».
+ * حذف کاملِ پروندهٔ دانشجو — فقط وقتی هیچ سابقهٔ درسی/مالی/ترمی ندارد.
+ * گارد دوم به‌صورت پویا همهٔ FKهای جدول students را چک می‌کند تا حذف،
+ * دادهٔ وابسته را یتیم نکند یا با خطای پایگاه‌داده شکست نخورد.
  */
 export async function deleteStudentCompletelyAction(studentId: number): Promise<{ ok: boolean; error?: string }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç┘ö ╪¡╪░┘ü ╪»╪º┘å╪┤╪¼┘ê ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازهٔ حذف دانشجو را دارد.' };
   }
   const id = Number(studentId);
-  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: '╪┤┘å╪º╪│┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'شناسهٔ دانشجو نامعتبر است.' };
   const uni = await getCurrentUniversity().catch(() => null);
   const [row] = await db
     .select({ universityId: students.universityId, code: students.studentCode })
     .from(students)
     .where(eq(students.id, id))
     .limit(1);
-  if (!row) return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê █î╪º┘ü╪¬ ┘å╪┤╪».' };
+  if (!row) return { ok: false, error: 'دانشجو یافت نشد.' };
   if (row.universityId !== null && uni && row.universityId !== uni.id) {
-    return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê ┘à╪¬╪╣┘ä┘é ╪¿┘ç ╪»╪º┘å╪┤┌»╪º┘ç ╪»█î┌»╪▒█î ╪º╪│╪¬.' };
+    return { ok: false, error: 'دانشجو متعلق به دانشگاه دیگری است.' };
   }
 
   const counts = await db.execute<{ enr: number; led: number; sts: number }>(sql`
@@ -936,15 +936,15 @@ export async function deleteStudentCompletelyAction(studentId: number): Promise<
       (SELECT count(*)::int FROM student_term_states WHERE "studentId" = ${id}) AS sts`);
   const c = counts.rows[0];
   const blockers = [
-    Number(c?.enr) > 0 ? '╪½╪¿╪¬ΓÇî┘å╪º┘à ╪»╪▒╪│' : null,
-    Number(c?.led) > 0 ? '╪│╪º╪¿┘é┘ç┘ö ┘à╪º┘ä█î' : null,
-    Number(c?.sts) > 0 ? '┘ê╪╢╪╣█î╪¬ ╪¬╪▒┘à' : null,
+    Number(c?.enr) > 0 ? 'ثبت‌نام درس' : null,
+    Number(c?.led) > 0 ? 'سابقهٔ مالی' : null,
+    Number(c?.sts) > 0 ? 'وضعیت ترم' : null,
   ].filter(Boolean);
   if (blockers.length) {
-    return { ok: false, error: `╪º█î┘å ╪»╪º┘å╪┤╪¼┘ê ${blockers.join('╪î ')} ╪»╪º╪▒╪» ┘ê ╪¡╪░┘ü ┌⌐╪º┘à┘ä ╪º┘å╪¼╪º┘à ┘å╪┤╪».` };
+    return { ok: false, error: `این دانشجو ${blockers.join('، ')} دارد و حذف کامل انجام نشد.` };
   }
 
-  // ┘ç╪▒ ╪¼╪»┘ê┘ä█î ┌⌐┘ç ╪¿┘ç students.id ╪º╪▒╪¼╪º╪╣ ┘à█îΓÇî╪»┘ç╪» ΓÇö ╪¡╪¬█î █î┌⌐ ╪▒╪»█î┘ü = ╪¬┘ê┘é┘ü
+  // هر جدولی که به students.id ارجاع می‌دهد — حتی یک ردیف = توقف
   const fks = await db.execute<{ t: string; c: string }>(sql`
     SELECT tc.table_name AS t, kcu.column_name AS c
     FROM information_schema.table_constraints tc
@@ -959,7 +959,7 @@ export async function deleteStudentCompletelyAction(studentId: number): Promise<
     const q = await db.execute<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM ${sql.identifier(fk.t)} WHERE ${sql.identifier(fk.c)} = ${id}`);
     if (Number(q.rows[0]?.n) > 0) {
-      return { ok: false, error: `╪º█î┘å ╪»╪º┘å╪┤╪¼┘ê ╪»╪▒ ┬½${fk.t}┬╗ ╪│╪º╪¿┘é┘ç ╪»╪º╪▒╪» ┘ê ╪¡╪░┘ü ┌⌐╪º┘à┘ä ╪º┘å╪¼╪º┘à ┘å╪┤╪».` };
+      return { ok: false, error: `این دانشجو در «${fk.t}» سابقه دارد و حذف کامل انجام نشد.` };
     }
   }
 
@@ -973,22 +973,22 @@ export async function saveUserRolesAction(userId: number, roleIds: number[]): Pr
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ┘à█îΓÇî╪¬┘ê╪º┘å╪» ┘å┘é╪┤ΓÇî┘ç╪º ╪▒╪º ╪¬╪║█î█î╪▒ ╪»┘ç╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) می‌تواند نقش‌ها را تغییر دهد.' };
   }
-  if (!userId || !Number.isInteger(userId)) return { ok: false, error: '┌⌐╪º╪▒╪¿╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!userId || !Number.isInteger(userId)) return { ok: false, error: 'کاربر نامعتبر است.' };
   const me = await getSessionUser();
   const want = new Set(roleIds.map(Number).filter(Number.isInteger));
   const have = new Set((await db.select({ roleId: user_roles.roleId }).from(user_roles).where(eq(user_roles.userId, userId))).map(x => x.roleId));
-  // ≡ƒöÆ ┌»╪º╪▒╪» ┘é┘ü┘äΓÇî╪┤╪»┘å: ┘à╪»█î╪▒ ╪º╪▒╪┤╪» ┘å╪¿╪º█î╪» ┘å┘é╪┤ ADMIN ╪«┘ê╪»╪┤ ╪▒╪º ╪¿╪▒╪»╪º╪▒╪»
+  // 🔒 گارد قفل‌شدن: مدیر ارشد نباید نقش ADMIN خودش را بردارد
   if (want.size < have.size) {
     const [adm] = await db.select({ id: roles.id }).from(roles).where(eq(roles.code, 'ADMIN')).limit(1);
     if (adm && me?.id === userId && have.has(adm.id) && !want.has(adm.id)) {
-      return { ok: false, error: '┘å┘é╪┤ ┬½┘à╪»█î╪▒ ╪º╪▒╪┤╪»┬╗ ╪▒╪º ┘å┘à█îΓÇî╪¬┘ê╪º┘å ╪º╪▓ ╪«┘ê╪»╪¬╪º┘å ╪¿╪▒╪»╪º╪┤╪¬ (╪«╪╖╪▒ ┘é┘ü┘äΓÇî╪┤╪»┘å ╪│╪º┘à╪º┘å┘ç).' };
+      return { ok: false, error: 'نقش «مدیر ارشد» را نمی‌توان از خودتان برداشت (خطر قفل‌شدن سامانه).' };
     }
   }
   let added = 0;
   let removed = 0;
-  // ≡ƒöÆ ╪¬╪║█î█î╪▒ ┘å┘é╪┤ = ╪º╪¿╪╖╪º┘ä ┘å╪┤╪│╪¬ΓÇî┘ç╪º ╪»╪▒ ┘ç┘à╪º┘å ╪¬╪▒╪º┌⌐┘å╪┤ ╪¬╪º ┘à╪¼┘ê╪▓ΓÇî┘ç╪º█î ┌⌐╪┤ΓÇî╪┤╪»┘ç┘ö ┘å╪┤╪│╪¬ΓÇî┘ç╪º█î ╪¿╪º╪▓ ╪│┘ê╪í╪º╪│╪¬┘ü╪º╪»┘ç ┘å╪┤┘ê┘å╪»
+  // 🔒 تغییر نقش = ابطال نشست‌ها در همان تراکنش تا مجوز‌های کش‌شدهٔ نشست‌های باز سوءاستفاده نشوند
   await db.transaction(async (tx) => {
     for (const rid of [...want]) {
       if (!have.has(rid)) {
@@ -1011,7 +1011,7 @@ export async function saveUserRolesAction(userId: number, roleIds: number[]): Pr
   return { ok: true, added, removed };
 }
 
-/** ┘ü█î┘ä╪»ΓÇî┘ç╪º█î ┘é╪º╪¿┘äΓÇî╪░╪«█î╪▒┘ç┘ö ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê (┘ç┘àΓÇî┌»╪º┘à ╪¿╪º ╪¬┘ü╪º┘ê╪¬ΓÇî┘ç╪º█î types.ts) */
+/** فیلد‌های قابل‌ذخیرهٔ پروندهٔ دانشجو (هم‌گام با تفاوت‌های types.ts) */
 export type StudentProfilePatch = {
   firstName?: string | null;
   birthDate?: string | null;
@@ -1072,7 +1072,7 @@ export type StudentProfilePatch = {
   entryDate?: string | null;
 };
 
-/** Zod allow-list ┌»█î╪¬ ╪º╪╣╪¬╪¿╪º╪▒╪│┘å╪¼█î ┘ê╪╡┘ä┘ç┘ö ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê (max┘ç╪º ┘ç┘àΓÇî┌»╪º┘à ╪¿╪º slicing ╪»╪º╪«┘ä ╪º┌⌐╪┤┘å) */
+/** Zod allow-list گیت اعتبارسنجی وصلهٔ پروندهٔ دانشجو (maxها هم‌گام با slicing داخل اکشن) */
 const studentProfilePatchSchema = z.object({
   firstName: z.coerce.string().max(100).nullish(),
   birthDate: z.coerce.string().max(20).nullish(),
@@ -1133,26 +1133,26 @@ const studentProfilePatchSchema = z.object({
   entryTerm: z.coerce.number().int().min(1).max(3).nullish(),
 }).strict();
 
-/** ╪░╪«█î╪▒┘ç┘ö ╪¬╪║█î█î╪▒╪º╪¬ ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê (┘ç┘ê█î╪¬ + ╪¬┌⌐┘à█î┘ä█î ╪│┘à╪º) ╪¬┘ê╪│╪╖ ╪º╪»┘à█î┘å ΓÇö ┘ü┘é╪╖ ADMIN */
+/** ذخیرهٔ تغییرات پروندهٔ دانشجو (هویت + تکمیلی سما) توسط ادمین — فقط ADMIN */
 export async function updateStudentProfileAction(
   studentId: number, patch: StudentProfilePatch,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç ┘ê█î╪▒╪º█î╪┤ ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه ویرایش پروندهٔ دانشجو را دارد.' };
   }
-  if (!z.coerce.number().int().positive().safeParse(studentId).success) return { ok: false, error: '╪┤┘å╪º╪│┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê █î╪º ┘à┘é╪º╪»█î╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!z.coerce.number().int().positive().safeParse(studentId).success) return { ok: false, error: 'شناسهٔ دانشجو یا مقادیر نامعتبر است.' };
   const gated = studentProfilePatchSchema.safeParse(patch);
-  if (!gated.success) return { ok: false, error: gated.error.issues[0]?.message ?? '┘à┘é╪º╪»█î╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
-  if (!studentId || !patch || typeof patch !== 'object') return { ok: false, error: '╪┤┘å╪º╪│┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê █î╪º ┘à┘é╪º╪»█î╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!gated.success) return { ok: false, error: gated.error.issues[0]?.message ?? 'مقادیر نامعتبر است.' };
+  if (!studentId || !patch || typeof patch !== 'object') return { ok: false, error: 'شناسهٔ دانشجو یا مقادیر نامعتبر است.' };
   const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni) return { ok: false, error: '╪»╪º┘å╪┤┌»╪º┘ç ┘ü╪╣╪º┘ä ┘å╪º┘à╪┤╪«╪╡ ╪º╪│╪¬.' };
+  if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   const [row] = await db.select({ userId: students.userId, universityId: students.universityId })
     .from(students).where(eq(students.id, studentId)).limit(1);
-  if (!row) return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê █î╪º┘ü╪¬ ┘å╪┤╪».' };
+  if (!row) return { ok: false, error: 'دانشجو یافت نشد.' };
   if (row.universityId !== null && row.universityId !== uni.id) {
-    return { ok: false, error: '╪»╪º┘å╪┤╪¼┘ê ┘à╪¬╪╣┘ä┘é ╪¿┘ç ╪»╪º┘å╪┤┌»╪º┘ç ╪»█î┌»╪▒█î ╪º╪│╪¬.' };
+    return { ok: false, error: 'دانشجو متعلق به دانشگاه دیگری است.' };
   }
   const clean = (v: unknown, max: number) => {
     if (v == null) return undefined;
@@ -1169,29 +1169,29 @@ export async function updateStudentProfileAction(
       const ey = patch.entryYear == null ? undefined : Number(patch.entryYear);
       const et = patch.entryTerm == null ? undefined : Number(patch.entryTerm);
       if (ey !== undefined && (!Number.isInteger(ey) || ey < 1300 || ey > 1500)) {
-        return { ok: false, error: '╪│╪º┘ä ┘ê╪▒┘ê╪» ╪¿╪º█î╪» ╪╣╪»╪»█î ╪╡╪¡█î╪¡ ╪¿█î┘å █▒█│█░█░ ╪¬╪º █▒█╡█░█░ ╪¿╪º╪┤╪».' };
+        return { ok: false, error: 'سال ورود باید عددی صحیح بین ۱۳۰۰ تا ۱۵۰۰ باشد.' };
       }
       if (et !== undefined && (!Number.isInteger(et) || et < 1 || et > 3)) {
-        return { ok: false, error: '╪¬╪▒┘à ┘ê╪▒┘ê╪» ╪¿╪º█î╪» █▒ (┘à┘ç╪▒)╪î █▓ (╪¿┘ç┘à┘å) █î╪º █│ (╪¬╪º╪¿╪│╪¬╪º┘å) ╪¿╪º╪┤╪».' };
+        return { ok: false, error: 'ترم ورود باید ۱ (مهر)، ۲ (بهمن) یا ۳ (تابستان) باشد.' };
       }
     }
     const userSet: Record<string, unknown> = {};
-    // ΓöÇΓöÇ ┘å╪º┘à ┘ê ┌⌐╪» ┘à┘ä█î ╪▒┘ê█î users ┘ç╪│╪¬┘å╪» ┘ê ┌⌐╪» ┘à┘ä█î █î┌⌐╪¬╪º╪│╪¬╪¢ ┘╛█î╪┤ ╪º╪▓ ┘å┘ê╪┤╪¬┘å ┌å┌⌐ ╪┤┘ê╪» ΓöÇΓöÇ
+    // ── نام و کد ملی روی users هستند و کد ملی یکتاست؛ پیش از نوشتن چک شود ──
     if ('nationalCode' in patch) {
       const nc = clean((patch as Record<string, unknown>).nationalCode, 10);
       if (nc !== undefined && nc !== null && !/^\d{10}$/.test(nc)) {
-        return { ok: false, error: '┌⌐╪» ┘à┘ä█î ╪¿╪º█î╪» █▒█░ ╪▒┘é┘à ╪¿╪º╪┤╪».' };
+        return { ok: false, error: 'کد ملی باید ۱۰ رقم باشد.' };
       }
       if (nc) {
         const dup = await db.select({ id: users.id }).from(users)
           .where(and(eq(users.nationalCode, nc), ne(users.id, row.userId))).limit(1);
-        if (dup.length) return { ok: false, error: '╪º█î┘å ┌⌐╪» ┘à┘ä█î ╪¿╪▒╪º█î ┌⌐╪º╪▒╪¿╪▒ ╪»█î┌»╪▒█î ╪½╪¿╪¬ ╪┤╪»┘ç ╪º╪│╪¬.' };
+        if (dup.length) return { ok: false, error: 'این کد ملی برای کاربر دیگری ثبت شده است.' };
       }
     }
     if ('birthDate' in patch) {
       const bd = clean((patch as Record<string, unknown>).birthDate, 20);
       if (bd && !/^\d{4}-\d{2}-\d{2}$/.test(bd)) {
-        return { ok: false, error: '┘é╪º┘ä╪¿ ╪¬╪º╪▒█î╪« ╪¬┘ê┘ä╪» ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+        return { ok: false, error: 'قالب تاریخ تولد نامعتبر است.' };
       }
     }
     const us = [
@@ -1203,9 +1203,9 @@ export async function updateStudentProfileAction(
     for (const [k, max] of us) {
       if (k in patch) { const v = clean((patch as Record<string, unknown>)[k], max); if (v !== undefined) userSet[k] = v; }
     }
-    // ┘à╪¡┘ä ╪¬┘ê┘ä╪»/╪╡╪»┘ê╪▒ ╪º╪▓ ╪»╪▒╪º┘╛ΓÇî╪»╪º┘ê┘å geo ┘à█îΓÇî╪ó█î╪» (╪╣┘å┘ê╪º┘å) ΓÇö ┌⌐╪» ┘ê╪▓╪º╪▒╪¬ ╪┤┘ç╪▒ ┘ç┘àΓÇî╪▓┘à╪º┘å
-    // ╪»╪▒ birthPlaceCode/issuePlaceCode ┘à█îΓÇî┘å╪┤█î┘å╪» ╪¬╪º ╪½┘à█î┘å ┌⌐╪» ╪»┘é█î┘é ╪»╪º╪┤╪¬┘ç ╪¿╪º╪┤╪».
-    // ╪º┌»╪▒ ╪╣┘å┘ê╪º┘å ╪¿┘ç ╪»┘é█î┘é╪º┘ï █î┌⌐ ╪┤┘ç╪▒ ┘å╪«┘ê╪▒╪»╪î ┌⌐╪» ┘é╪¿┘ä█î ╪»╪│╪¬ΓÇî┘å╪«┘ê╪▒╪»┘ç ┘à█îΓÇî┘à╪º┘å╪».
+    // محل تولد/صدور از دراپ‌داون geo می‌آید (عنوان) — کد وزارت شهر هم‌زمان
+    // در birthPlaceCode/issuePlaceCode می‌نشیند تا ثمین کد دقیق داشته باشد.
+    // اگر عنوان به دقیقاً یک شهر نخورد، کد قبلی دست‌نخورده می‌ماند.
     if (typeof userSet.placeOfBirth === 'string') {
       const hit = await resolveCityMinistry(userSet.placeOfBirth).catch(() => null);
       if (hit) userSet.birthPlaceCode = hit.cityCode;
@@ -1229,8 +1229,8 @@ export async function updateStudentProfileAction(
     for (const k of ss) {
       if (k in patch) { const v = clean((patch as Record<string, unknown>)[k], 300); if (v !== undefined) stuSet[k] = v; }
     }
-    // ┬½┘ê╪╢╪╣█î╪¬ ╪¬╪¡╪╡█î┘ä█î┬╗ ╪º╪▓ ┌⌐╪»█î┘å┌» ╪│┘à╪º ┘à█îΓÇî╪ó█î╪»╪¢ ┘ê╪╢╪╣█î╪¬ ╪»╪º╪«┘ä█î ┘ç┘à ╪º╪▓ ┘ç┘à╪º┘å ┌⌐╪» ┘à╪┤╪¬┘é ┘à█îΓÇî╪┤┘ê╪»
-    // ╪¬╪º ╪¿╪▒┌å╪│╪¿ ┌⌐┘å╪º╪▒ ╪┤┘à╪º╪▒┘ç┘ö ╪»╪º┘å╪┤╪¼┘ê█î█î ┘ê ┘ü█î┘ä╪» ┘╛╪▒┘ê┘å╪»┘ç █î┌⌐█î ╪¿╪º╪┤┘å╪».
+    // «وضعیت تحصیلی» از کدینگ سما می‌آید؛ وضعیت داخلی هم از همان کد مشتق می‌شود
+    // تا برچسب کنار شمارهٔ دانشجویی و فیلد پرونده یکی باشند.
     if ('samaStatusCode' in patch) {
       const code = clean((patch as Record<string, unknown>).samaStatusCode, 10);
       if (code !== undefined) {
@@ -1249,13 +1249,13 @@ export async function updateStudentProfileAction(
       ));
     }
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪½╪¿╪¬ ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
   }
   revalidatePath('/admin/students');
   return { ok: true };
 }
 
-/** ┘ê╪╡┘ä┘ç┘ö ┘ê█î╪▒╪º█î╪┤ ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪º╪│╪¬╪º╪»/┌⌐╪º╪▒┘à┘å╪» (┘ü╪▒┘à info_combined) ΓÇö ┘ü┘é╪╖ ADMIN */
+/** وصلهٔ ویرایش پروندهٔ استاد/کارمند (فرم info_combined) — فقط ADMIN */
 export type StaffProfilePatch = {
   firstName?: string; lastName?: string; nationalCode?: string;
   mobile?: string; email?: string; address?: string; birthDate?: string;
@@ -1265,7 +1265,7 @@ export type StaffProfilePatch = {
   maritalStatus?: string; phone?: string; isActive?: number;
 };
 
-/** Zod allow-list ┌»█î╪¬ ╪º╪╣╪¬╪¿╪º╪▒╪│┘å╪¼█î ┘ê╪╡┘ä┘ç┘ö ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪º╪│╪¬╪º╪»/┌⌐╪º╪▒┘à┘å╪» (max┘ç╪º ┘ç┘àΓÇî┌»╪º┘à ╪¿╪º slicing ╪»╪º╪«┘ä ╪º┌⌐╪┤┘å) */
+/** Zod allow-list گیت اعتبارسنجی وصلهٔ پروندهٔ استاد/کارمند (maxها هم‌گام با slicing داخل اکشن) */
 const staffProfilePatchSchema = z.object({
   firstName: z.coerce.string().max(100).nullish(),
   lastName: z.coerce.string().max(100).nullish(),
@@ -1290,35 +1290,35 @@ const staffProfilePatchSchema = z.object({
   isActive: z.union([z.coerce.number().int().min(0).max(1), z.null(), z.undefined()]),
 }).strict();
 
-/** ╪░╪«█î╪▒┘ç┘ö ╪¬╪║█î█î╪▒╪º╪¬ ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪º╪│╪¬╪º╪»/┌⌐╪º╪▒┘à┘å╪» ╪¬┘ê╪│╪╖ ╪º╪»┘à█î┘å ΓÇö ┘ü┘é╪╖ ADMIN */
+/** ذخیرهٔ تغییرات پروندهٔ استاد/کارمند توسط ادمین — فقط ADMIN */
 export async function updateStaffProfileAction(
   staffId: number, patch: StaffProfilePatch,
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
-    return { ok: false, error: '┘ü┘é╪╖ ┘à╪»█î╪▒ ╪│█î╪│╪¬┘à (ADMIN) ╪º╪¼╪º╪▓┘ç ┘ê█î╪▒╪º█î╪┤ ┘╛╪▒┘ê┘å╪»┘ç┘ö ╪º╪│╪¬╪º╪» ╪▒╪º ╪»╪º╪▒╪».' };
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه ویرایش پروندهٔ استاد را دارد.' };
   }
-  if (!z.coerce.number().int().positive().safeParse(staffId).success) return { ok: false, error: '╪┤┘å╪º╪│┘ç┘ö ┘╛╪▒┘ê┘å╪»┘ç █î╪º ┘à┘é╪º╪»█î╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!z.coerce.number().int().positive().safeParse(staffId).success) return { ok: false, error: 'شناسهٔ پرونده یا مقادیر نامعتبر است.' };
   const gated = staffProfilePatchSchema.safeParse(patch);
-  if (!gated.success) return { ok: false, error: gated.error.issues[0]?.message ?? '┘à┘é╪º╪»█î╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
-  if (!staffId || !patch || typeof patch !== 'object') return { ok: false, error: '╪┤┘å╪º╪│┘ç┘ö ┘╛╪▒┘ê┘å╪»┘ç █î╪º ┘à┘é╪º╪»█î╪▒ ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
+  if (!gated.success) return { ok: false, error: gated.error.issues[0]?.message ?? 'مقادیر نامعتبر است.' };
+  if (!staffId || !patch || typeof patch !== 'object') return { ok: false, error: 'شناسهٔ پرونده یا مقادیر نامعتبر است.' };
   const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni) return { ok: false, error: '╪»╪º┘å╪┤┌»╪º┘ç ┘ü╪╣╪º┘ä ┘å╪º┘à╪┤╪«╪╡ ╪º╪│╪¬.' };
+  if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   const [row] = await db.select({ userId: staff.userId, universityId: staff.universityId, nationalCode: users.nationalCode })
     .from(staff).leftJoin(users, eq(users.id, staff.userId)).where(eq(staff.id, staffId)).limit(1);
-  if (!row) return { ok: false, error: '┘╛╪▒┘ê┘å╪»┘ç █î╪º┘ü╪¬ ┘å╪┤╪».' };
+  if (!row) return { ok: false, error: 'پرونده یافت نشد.' };
   if (row.universityId !== null && row.universityId !== uni.id) {
-    return { ok: false, error: '┘╛╪▒┘ê┘å╪»┘ç ┘à╪¬╪╣┘ä┘é ╪¿┘ç ╪»╪º┘å╪┤┌»╪º┘ç ╪»█î┌»╪▒█î ╪º╪│╪¬.' };
+    return { ok: false, error: 'پرونده متعلق به دانشگاه دیگری است.' };
   }
   const clean = (v: unknown, max: number) => {
     if (v == null) return undefined;
     const s = String(v).trim();
-    if (s === '' || s === 'ΓÇö') return undefined;
+    if (s === '' || s === '—') return undefined;
     return s.slice(0, max);
   };
   try {
-    // ΓöÇΓöÇ users ΓöÇΓöÇ
+    // ── users ──
     const userSet: Record<string, unknown> = {};
     for (const [k, max] of [['firstName', 100], ['lastName', 100], ['mobile', 11], ['email', 150], ['address', 300]] as const) {
       if (k in patch) { const v = clean((patch as Record<string, unknown>)[k], max); if (v !== undefined) userSet[k] = v; }
@@ -1326,12 +1326,12 @@ export async function updateStaffProfileAction(
     if ('nationalCode' in patch) {
       const nc = clean(patch.nationalCode, 10);
       if (nc !== undefined && nc !== (row.nationalCode ?? null)) {
-        // ┘à┘é╪»╪º╪▒ ╪¼╪»█î╪» ╪º╪│╪¬ ΓåÆ ╪¿╪º█î╪» ┌⌐╪» ┘à┘ä█î ┘à╪╣╪¬╪¿╪▒ █▒█░ ╪▒┘é┘à█î ╪¿╪º╪┤╪».
-        // ┘é█î╪» █î┌⌐╪¬╪º█î█î (UNIQUE nationalCode) ╪¡╪░┘ü ╪┤╪»┘ç╪¢ ╪»┘ê┘é┘ä┘êΓÇî┘ç╪º/╪º╪┤╪«╪º╪╡ ╪¿╪º ┌⌐╪»
-        // ┘à╪┤╪¬╪▒┌⌐ ┘é╪º┘å┘ê┘å█îΓÇî╪º┘å╪» ┘ê ╪»█î┌»╪▒ ╪¿╪▒╪«┘ê╪▒╪» (clash) ╪▒╪º ╪▒╪» ┘å┘à█îΓÇî┌⌐┘å█î┘à.
-        // ╪º┌»╪▒ ┌⌐╪º╪▒╪¿╪▒ ┌⌐╪» ╪▒╪º ╪»╪│╪¬ ┘å╪▓╪»┘ç (╪¡╪¬█î ┌⌐╪»ΓÇî┘ç╪º█î ┘é╪»█î┘à█î SA/SS/ΓÇª)╪î ╪¿╪»┘ê┘å ╪º╪╣╪¬╪¿╪º╪▒╪│┘å╪¼█î
-        // ╪▒╪» ┘à█îΓÇî╪┤┘ê█î┘à ╪¬╪º ┘ê█î╪▒╪º█î╪┤ ╪¿┘é█î┘ç┘ö ┘ü█î┘ä╪»ΓÇî┘ç╪º (┘à┘ê╪¿╪º█î┘ä ┘êΓÇª) ┘é┘ü┘ä ┘å╪┤┘ê╪».
-        if (!/^\d{10}$/.test(nc)) return { ok: false, error: '┌⌐╪» ┘à┘ä█î ╪¿╪º█î╪» █▒█░ ╪▒┘é┘à ╪¿╪º╪┤╪».' };
+        // مقدار جدید است → باید کد ملی معتبر ۱۰ رقمی باشد.
+        // قید یکتایی (UNIQUE nationalCode) حذف شده؛ دوقلو‌ها/اشخاص با کد
+        // مشترک قانونی‌اند و دیگر برخورد (clash) را رد نمی‌کنیم.
+        // اگر کاربر کد را دست نزده (حتی کد‌های قدیمی SA/SS/…)، بدون اعتبارسنجی
+        // رد می‌شویم تا ویرایش بقیهٔ فیلد‌ها (موبایل و…) قفل نشود.
+        if (!/^\d{10}$/.test(nc)) return { ok: false, error: 'کد ملی باید ۱۰ رقم باشد.' };
         userSet.nationalCode = nc;
       }
     }
@@ -1339,11 +1339,11 @@ export async function updateStaffProfileAction(
       const raw = clean(patch.birthDate, 10);
       if (raw !== undefined) {
         const m = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
-        if (!m) return { ok: false, error: '┘é╪º┘ä╪¿ ╪¬╪º╪▒█î╪« ╪¬┘ê┘ä╪» ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬ (┘å┘à┘ê┘å┘ç: █▒█│█╢█░/█░█▒/█░█▒).' };
-        const fa = (s: string) => Number(String(s).replace(/[█░-█╣]/g, (ch: string) => String('█░█▒█▓█│█┤█╡█╢█╖█╕█╣'.indexOf(ch))));
+        if (!m) return { ok: false, error: 'قالب تاریخ تولد نامعتبر است (نمونه: ۱۳۶۰/۰۱/۰۱).' };
+        const fa = (s: string) => Number(String(s).replace(/[۰-۹]/g, (ch: string) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch))));
         const jy = fa(m[1]); const jm = fa(m[2]); const jd = fa(m[3]);
         if (jy < 1300 || jy > 1450 || jm < 1 || jm > 12 || jd < 1 || jd > 31) {
-          return { ok: false, error: '╪¬╪º╪▒█î╪« ╪¬┘ê┘ä╪» ╪«╪º╪▒╪¼ ╪º╪▓ ╪¿╪º╪▓┘ç┘ö ┘à╪¼╪º╪▓ ╪º╪│╪¬.' };
+          return { ok: false, error: 'تاریخ تولد خارج از بازهٔ مجاز است.' };
         }
         const g = toGregorian(jy, jm, jd);
         userSet.birthDate = new Date(Date.UTC(g.gy, g.gm - 1, g.gd));
@@ -1352,7 +1352,7 @@ export async function updateStaffProfileAction(
     if (Object.keys(userSet).length) {
       await db.update(users).set(userSet as never).where(eq(users.id, row.userId));
     }
-    // ΓöÇΓöÇ staff ΓöÇΓöÇ
+    // ── staff ──
     const staffSet: Record<string, unknown> = {};
     for (const [k, max] of [
       ['academicRank', 50], ['degree', 50], ['cooperationType', 50], ['staffType', 50],
@@ -1372,25 +1372,25 @@ export async function updateStaffProfileAction(
       ));
     }
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪½╪¿╪¬ ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
   }
   revalidatePath('/admin/students');
   return { ok: true };
 }
 
 /**
- * ΓöÇΓöÇ ┘ü┘ç╪▒╪│╪¬ ╪º╪│╪¬╪º╪»╪º┘å/┘╛╪▒╪│┘å┘ä╪î **╪¬┘å╪¿┘ä** ΓöÇΓöÇ
- * ┘é╪¿┘ä╪º┘ï ┘ç┘à█î┘å ╪»╪º╪»┘ç ╪»╪▒ ╪▒┘å╪»╪▒ ╪º┘ê┘ä█î┘ç┘ö ╪╡┘ü╪¡┘ç ╪¿╪▒╪º█î ┘ç┘à┘ç┘ö ╪º╪│╪¬╪º╪»╪º┘å (~█▒█┤█░█░ ╪▒╪»█î┘ü ├ù █│█╡ ┘ü█î┘ä╪»)
- * ╪«┘ê╪º┘å╪»┘ç ┘ê ╪¿┘ç ┌⌐┘ä╪º█î┘å╪¬ ┘ü╪▒╪│╪¬╪º╪»┘ç ┘à█îΓÇî╪┤╪»╪¢ ┘å╪¬█î╪¼┘ç HTML █▒.█╢█╢MB ┘ê ╪▒┘å╪»╪▒ █╢█╖█│ms ╪¿┘ê╪».
- * ╪¡╪º┘ä╪º ┘ü┘é╪╖ ┘ê┘é╪¬█î ╪º╪»┘à█î┘å ╪¬╪¿ ┬½╪º╪│╪¬╪º╪»╪º┘å┬╗ ╪▒╪º ╪¿╪º╪▓ ┘à█îΓÇî┌⌐┘å╪» █î┌⌐ΓÇî╪¿╪º╪▒ ┘ê╪º┌⌐╪┤█î ┘à█îΓÇî╪┤┘ê╪».
+ * ── فهرست استادان/پرسنل، **تنبل** ──
+ * قبلاً همین داده در رندر اولیهٔ صفحه برای همهٔ استادان (~۱۴۰۰ ردیف × ۳۵ فیلد)
+ * خوانده و به کلاینت فرستاده می‌شد؛ نتیجه HTML ۱.۶۶MB و رندر ۶۷۳ms بود.
+ * حالا فقط وقتی ادمین تب «استادان» را باز می‌کند یک‌بار واکشی می‌شود.
  *
- * ≡ƒöÆ ┘ç┘à╪º┘å ┌»╪º╪▒╪»┘É ╪«┘ê╪» ╪╡┘ü╪¡┘ç: ┘å┘é╪┤ΓÇî┘ç╪º/┘à╪¼┘ê╪▓ΓÇî┘ç╪º + ╪»╪º┘à┘å┘ç┘ö ╪»╪º┘å╪┤┌»╪º┘ç ┘ü╪╣╪º┘ä.
+ * 🔒 همان گاردِ خود صفحه: نقش‌ها/مجوز‌ها + دامنهٔ دانشگاه فعال.
  */
 export async function loadStaffListAction(q?: string): Promise<{
   ok: boolean;
   staffList?: StaffItem[];
   userRoleIds?: Record<number, number[]>;
-  /** ╪¬╪╣╪»╪º╪» ┌⌐┘ä ┘å╪¬╪º█î╪¼┘É ╪¼╪│╪¬ΓÇî┘ê╪¼┘ê (┘à┘à┌⌐┘å ╪º╪│╪¬ ╪º╪▓ ╪│┘é┘ü┘É █▒█░█░ ╪▒╪»█î┘ü ╪¿█î╪┤╪¬╪▒ ╪¿╪º╪┤╪») */
+  /** تعداد کل نتایجِ جست‌وجو (ممکن است از سقفِ ۱۰۰ ردیف بیشتر باشد) */
   total?: number;
   error?: string;
 }> {
@@ -1409,24 +1409,24 @@ export async function loadStaffListAction(q?: string): Promise<{
     });
     return { ok: true, staffList, userRoleIds, total };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : '┘ü┘ç╪▒╪│╪¬ ╪º╪│╪¬╪º╪»╪º┘å ╪¿╪º╪▒┌»╪░╪º╪▒█î ┘å╪┤╪».' };
+    return { ok: false, error: e instanceof Error ? e.message : 'فهرست استادان بارگذاری نشد.' };
   }
 }
 
 
 /**
- * ╪¡╪░┘ü/╪¡╪░┘üΓÇî╪ó┘à┘ê╪▓╪┤█î █î┌⌐ ╪»╪▒╪│ ╪»╪º┘å╪┤╪¼┘ê ╪¬┘ê╪│╪╖ ┌⌐╪º╪▒╪┤┘å╪º╪│ ┘à╪¼╪º╪▓.
- * - educational_drop: ╪½╪¿╪¬ ╪¡╪░┘ü ╪ó┘à┘ê╪▓╪┤█î (┌⌐╪» █┤█░█░) ╪¿╪»┘ê┘å ┘å█î╪º╪▓ ╪¿┘ç ┘å┘à╪▒┘ç.
- * - delete_no_grade: ╪¡╪░┘ü ┌⌐╪º┘à┘ä ╪»╪▒╪│ ╪¿╪»┘ê┘åΓÇî┘å┘à╪▒┘ç ┘ê┘é╪¬█î ┘ç┘å┘ê╪▓ ┘å┘à╪▒┘çΓÇî╪º█î ╪½╪¿╪¬ ┘å╪┤╪»┘ç.
+ * حذف/حذف‌آموزشی یک درس دانشجو توسط کارشناس مجاز.
+ * - educational_drop: ثبت حذف آموزشی (کد ۴۰۰) بدون نیاز به نمره.
+ * - delete_no_grade: حذف کامل درس بدون‌نمره وقتی هنوز نمره‌ای ثبت نشده.
  */
 
 /**
- * ╪¡╪░┘ü ╪ó┘à┘ê╪▓╪┤█î ┌»╪▒┘ê┘ç█î ΓÇö ┌å┘å╪» ╪»╪▒╪│ ╪º╪▓ █î┌⌐ (█î╪º ┌å┘å╪») ┘å█î┘à╪│╪º┘ä ╪¿╪º █î┌⌐ ╪»┘ä█î┘ä ┘ê █î┌⌐ ┘ä╪º┌».
+ * حذف آموزشی گروهی — چند درس از یک (یا چند) نیمسال با یک دلیل و یک لاگ.
  *
- * ┌å╪▒╪º ╪¼╪»╪º ╪º╪▓ ┘å╪│╪«┘ç┘ö ╪¬┌⌐ΓÇî╪»╪▒╪│: ┌⌐╪º╪▒╪┤┘å╪º╪│ ╪»╪▒ ┘╛╪º█î╪º┘å ╪¬╪▒┘à ╪»┘çΓÇî┘ç╪º ╪»╪▒╪│ ╪▒╪º ╪¿╪º█î╪» ╪¡╪░┘ü ┌⌐┘å╪» ┘ê
- * ╪¬┌⌐ΓÇî╪¬┌⌐ ╪▓╪»┘å ┘ç┘à ┌⌐┘å╪» ╪º╪│╪¬ ┘ê ┘ç┘à ╪º╪¡╪¬┘à╪º┘ä ╪¼╪º╪º┘ü╪¬╪º╪»┘å/╪º╪┤╪¬╪¿╪º┘ç ╪»╪º╪▒╪». ┘ç╪▒ ╪▒╪»█î┘ü ┘ä╪º┌» ┘à┘à█î╪▓█î
- * ┘à╪│╪¬┘é┘ä ┘à█îΓÇî┌»█î╪▒╪» ┘ê ╪▒╪»█î┘üΓÇî┘ç╪º█î ╪»╪º╪▒╪º█î ┘å┘à╪▒┘ç┘ö ╪½╪¿╪¬ΓÇî╪┤╪»┘ç **╪¡╪░┘ü ┘å┘à█îΓÇî╪┤┘ê┘å╪»** (┘ü┘é╪╖ ┌»╪▓╪º╪▒╪┤
- * ┘à█îΓÇî╪┤┘ê┘å╪») ╪¬╪º ┘å┘à╪▒┘ç┘ö ╪▒╪│┘à█î ╪¿█îΓÇî╪│╪▒┘ê╪╡╪»╪º ┘╛╪º┌⌐ ┘å╪┤┘ê╪».
+ * چرا جدا از نسخهٔ تک‌درس: کارشناس در پایان ترم ده‌ها درس را باید حذف کند و
+ * تک‌تک زدن هم کند است و هم احتمال جاافتادن/اشتباه دارد. هر ردیف لاگ ممیزی
+ * مستقل می‌گیرد و ردیف‌های دارای نمرهٔ ثبت‌شده **حذف نمی‌شوند** (فقط گزارش
+ * می‌شوند) تا نمرهٔ رسمی بی‌سروصدا پاک نشود.
  */
 export async function adminBulkEducationalDropAction(input: {
   studentId: number;
@@ -1438,18 +1438,18 @@ export async function adminBulkEducationalDropAction(input: {
     if (!user.roles.includes('ADMIN') && !user.roles.includes('GRADUATEAFFAIRS')) {
       const { expertCanEditGrades } = await import('@/lib/expert-scope');
       if (!(await expertCanEditGrades(user.id))) {
-        return { ok: false, error: '╪┤┘à╪º ┘à╪¼┘ê╪▓ ╪¡╪░┘ü ╪»╪▒╪│ ╪▒╪º ┘å╪»╪º╪▒█î╪».' };
+        return { ok: false, error: 'شما مجوز حذف درس را ندارید.' };
       }
     }
     const studentId = Number(input.studentId);
     const reason = String(input.reason ?? '').trim();
     const ids = [...new Set((input.enrollmentIds ?? []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
-    if (!Number.isInteger(studentId) || ids.length === 0) return { ok: false, error: '╪┤┘å╪º╪│┘ç ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
-    if (ids.length > 60) return { ok: false, error: '╪¡╪»╪º┌⌐╪½╪▒ █╢█░ ╪»╪▒╪│ ╪»╪▒ ┘ç╪▒ ╪¿╪º╪▒ ┘é╪º╪¿┘ä ╪¡╪░┘ü ╪º╪│╪¬.' };
-    if (reason.length < 3) return { ok: false, error: '╪»┘ä█î┘ä ╪¡╪░┘ü ╪º┘ä╪▓╪º┘à█î ╪º╪│╪¬.' };
+    if (!Number.isInteger(studentId) || ids.length === 0) return { ok: false, error: 'شناسه نامعتبر است.' };
+    if (ids.length > 60) return { ok: false, error: 'حداکثر ۶۰ درس در هر بار قابل حذف است.' };
+    if (reason.length < 3) return { ok: false, error: 'دلیل حذف الزامی است.' };
 
     const uniGate = await requireStudentUniversity(studentId);
-    if (!uniGate.ok) return { ok: false, error: '╪»╪│╪¬╪▒╪│█î ╪«╪º╪▒╪¼ ╪º╪▓ ╪»╪º┘å╪┤┌»╪º┘ç ┘à╪¼╪º╪▓ ┘å█î╪│╪¬.' };
+    if (!uniGate.ok) return { ok: false, error: 'دسترسی خارج از دانشگاه مجاز نیست.' };
 
     const rows = await db
       .select({
@@ -1463,16 +1463,16 @@ export async function adminBulkEducationalDropAction(input: {
 
     const found = new Set(rows.map(r => r.id));
     const skipped: { id: number; why: string }[] = [];
-    for (const id of ids) if (!found.has(id)) skipped.push({ id, why: '╪½╪¿╪¬ΓÇî┘å╪º┘à █î╪º┘ü╪¬ ┘å╪┤╪».' });
+    for (const id of ids) if (!found.has(id)) skipped.push({ id, why: 'ثبت‌نام یافت نشد.' });
 
     const droppable = rows.filter(r => {
       const hasGrade = r.gradeValue !== null && String(r.gradeValue).trim() !== '';
-      if (hasGrade) { skipped.push({ id: r.id, why: '┘å┘à╪▒┘ç┘ö ╪½╪¿╪¬ΓÇî╪┤╪»┘ç ╪»╪º╪▒╪»╪¢ ╪º┘ê┘ä ┘å┘à╪▒┘ç ╪▒╪º ┘╛╪º┌⌐ ┌⌐┘å█î╪».' }); return false; }
+      if (hasGrade) { skipped.push({ id: r.id, why: 'نمرهٔ ثبت‌شده دارد؛ اول نمره را پاک کنید.' }); return false; }
       return true;
     });
 
     if (droppable.length === 0) {
-      return { ok: false, error: '┘ç█î┌å ╪»╪▒╪│█î ┘é╪º╪¿┘ä ╪¡╪░┘ü ┘å╪¿┘ê╪».', skipped };
+      return { ok: false, error: 'هیچ درسی قابل حذف نبود.', skipped };
     }
 
     await db.transaction(async (tx) => {
@@ -1494,7 +1494,7 @@ export async function adminBulkEducationalDropAction(input: {
     revalidatePath('/admin/students');
     return { ok: true, dropped: droppable.length, skipped };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪«╪╖╪º ╪»╪▒ ╪¡╪░┘ü ╪ó┘à┘ê╪▓╪┤█î ┌»╪▒┘ê┘ç█î.' };
+    return { ok: false, error: e instanceof Error ? e.message : 'خطا در حذف آموزشی گروهی.' };
   }
 }
 export async function adminDropEnrollmentAction(input: {
@@ -1508,18 +1508,18 @@ export async function adminDropEnrollmentAction(input: {
     if (!user.roles.includes('ADMIN') && !user.roles.includes('GRADUATEAFFAIRS')) {
       const { expertCanEditGrades } = await import('@/lib/expert-scope');
       if (!(await expertCanEditGrades(user.id))) {
-        return { ok: false, error: '╪┤┘à╪º ┘à╪¼┘ê╪▓ ╪½╪¿╪¬ΓÇî┘å┘à╪▒┘ç/╪¡╪░┘ü ╪»╪▒╪│ ╪▒╪º ┘å╪»╪º╪▒█î╪».' };
+        return { ok: false, error: 'شما مجوز ثبت‌نمره/حذف درس را ندارید.' };
       }
     }
     const studentId = Number(input.studentId);
     const enrollmentId = Number(input.enrollmentId);
     const reason = String(input.reason ?? '').trim();
     const mode = input.mode;
-    if (!Number.isInteger(studentId) || !Number.isInteger(enrollmentId)) return { ok: false, error: '╪┤┘å╪º╪│┘ç ┘å╪º┘à╪╣╪¬╪¿╪▒ ╪º╪│╪¬.' };
-    if (reason.length < 3) return { ok: false, error: '╪»┘ä█î┘ä ╪º┘ä╪▓╪º┘à█î ╪º╪│╪¬.' };
+    if (!Number.isInteger(studentId) || !Number.isInteger(enrollmentId)) return { ok: false, error: 'شناسه نامعتبر است.' };
+    if (reason.length < 3) return { ok: false, error: 'دلیل الزامی است.' };
 
     const uniGate = await requireStudentUniversity(studentId);
-    if (!uniGate.ok) return { ok: false, error: '╪»╪│╪¬╪▒╪│█î ╪«╪º╪▒╪¼ ╪º╪▓ ╪»╪º┘å╪┤┌»╪º┘ç ┘à╪¼╪º╪▓ ┘å█î╪│╪¬.' };
+    if (!uniGate.ok) return { ok: false, error: 'دسترسی خارج از دانشگاه مجاز نیست.' };
 
     const [row] = await db
       .select({
@@ -1533,13 +1533,13 @@ export async function adminDropEnrollmentAction(input: {
       .from(enrollments)
       .where(and(eq(enrollments.id, enrollmentId), eq(enrollments.studentId, studentId)))
       .limit(1);
-    if (!row) return { ok: false, error: '╪»╪▒╪│/╪½╪¿╪¬ΓÇî┘å╪º┘à █î╪º┘ü╪¬ ┘å╪┤╪».' };
+    if (!row) return { ok: false, error: 'درس/ثبت‌نام یافت نشد.' };
 
     if (mode === 'delete_no_grade') {
       const hasGrade = row.gradeValue !== null && String(row.gradeValue).trim() !== '';
       const isFinal = String(row.gradeStatus || '').toUpperCase() === 'FINALIZED';
       if (hasGrade || isFinal) {
-        return { ok: false, error: '╪º█î┘å ╪»╪▒╪│ ┘é╪¿┘ä╪º┘ï ┘å┘à╪▒┘ç/┘ê╪╢╪╣█î╪¬ ┘å┘ç╪º█î█î ╪»╪º╪▒╪»╪¢ ╪º╪¿╪¬╪»╪º ┘å┘à╪▒┘ç ╪▒╪º ┘╛╪º┌⌐ ┌⌐┘å█î╪» ╪│┘╛╪│ ╪¡╪░┘ü ┌⌐┘å█î╪».' };
+        return { ok: false, error: 'این درس قبلاً نمره/وضعیت نهایی دارد؛ ابتدا نمره را پاک کنید سپس حذف کنید.' };
       }
       await db.transaction(async (tx) => {
         await tx.delete(enrollments).where(eq(enrollments.id, enrollmentId));
@@ -1573,6 +1573,6 @@ export async function adminDropEnrollmentAction(input: {
     revalidatePath('/admin/students');
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : '╪«╪╖╪º ╪»╪▒ ╪¡╪░┘ü/╪½╪¿╪¬ ╪¡╪░┘ü ╪ó┘à┘ê╪▓╪┤█î.' };
+    return { ok: false, error: e instanceof Error ? e.message : 'خطا در حذف/ثبت حذف آموزشی.' };
   }
 }
