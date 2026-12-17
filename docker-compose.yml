@@ -116,6 +116,10 @@ x-common-env: &common-env
   #   آزمون‌های STRICT در production با ۴۰۳ و پیام «قفل پیکربندی نشده» بسته می‌شوند
   #   (fail-closed عمدی). تولید: node afagh-next/scripts/lib/secret-policy.mjs --gen 48
   AFAGH_SEB_SECRET: ${AFAGH_SEB_SECRET:-}
+  # 🔐 راز نشست کماختیار پرتال داوطلب و گیت ورود کلاس مجازی (fail-closed در production)
+  #   تولید: node afagh-next/scripts/lib/secret-policy.mjs --gen 48
+  AFAGH_APPLICANT_PORTAL_SECRET: ${AFAGH_APPLICANT_PORTAL_SECRET:?AFAGH_APPLICANT_PORTAL_SECRET تنظیم نشده — راز نشست پرتال داوطلب}
+  AFAGH_VIRTUAL_CLASS_SECRET: ${AFAGH_VIRTUAL_CLASS_SECRET:?AFAGH_VIRTUAL_CLASS_SECRET تنظیم نشده — راز گیت کلاس مجازی}
   # 🔐 رمزنگاری داده‌های هویتی (کد ملی سنجش، کارت دانشجویی…). ۶۴ hex یا عبارت عبور قوی.
   #   بدون این متغیر، `piiKey()` در production خطا می‌دهد و هر مسیر PII fail-closed می‌شود
   #   (قبلاً فقط در .env بود و به کانتینر نمی‌رسید ⇒ صفحهٔ سنجش بنر قرمز می‌داد).
