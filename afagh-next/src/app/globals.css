@@ -1135,7 +1135,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   ۱) در iOS Safari فوکوس روی ورودی با فونت کمتر از ۱۶px صفحه را زوم می‌کند؛
      روی موبایل اندازهٔ ورودی‌ها را به ۱۶px می‌بریم (چیدمان دست‌نخورده می‌ماند).
   ۲) جلوگیری از بزرگ‌نمایی خودکار متن هنگام چرخش دستگاه در iOS. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   input:not([type='checkbox']):not([type='radio']):not([type='submit']):not([type='button']),
   select,
   textarea {
@@ -1505,7 +1505,7 @@ html {
 
   /* ── ۹) موبایل: اندازهٔ لمس و فاصله‌ها ──────────────────────────────────
      هدفِ لمس حداقل ۴۰px برای اکشن‌های اصلیِ نوارها و آیکون‌ها. */
-  @media (max-width: 767px) {
+  @media screen and (max-width: 767px) {
     .ui-btn { height: 2.25rem; }
     .ui-btn-sm { height: 2rem; }
     .ui-section-head { gap: 0.5rem; }
@@ -2130,7 +2130,7 @@ html {
   0%   { transform: translate3d(-60%, 0, 0); }
   55%, 100% { transform: translate3d(60%, 0, 0); }
 }
-@media (max-width: 640px) {
+@media screen and (max-width: 640px) {
   .login-orb-a { width: 300px; height: 300px; right: -90px; top: -90px; }
   .login-orb-b { width: 360px; height: 360px; left: -120px; bottom: -130px; }
   .login-orb-c { display: none; }
