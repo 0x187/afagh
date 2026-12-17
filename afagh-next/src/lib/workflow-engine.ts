@@ -19,6 +19,7 @@ import { dispatchWorkflowEvent, fireWorkflowEvent, type WorkflowEventCode } from
 import { notifyUserMultichannel } from '@/lib/messaging';
 import { createLogger } from '@/lib/logger';
 import { ledgerBalance } from '@/lib/ledger-balance';
+import { assertRequestPolicyForSubmit, extractMessageLength, extractRequestedUnits } from '@/lib/request-policy';
 // import با اثر جانبی عمدی: بارگذاری این فایل، هندلر‌های رویداد را رجیستر می‌کند
 import '@/lib/workflow-handlers';
 
@@ -229,6 +230,22 @@ export async function submitStudentRequest(params: {
     .where(eq(process_definitions.code, params.processCode))
     .limit(1);
   if (!proc) throw new Error('فرآیند مورد نظر یافت نشد.');
+
+  // ── P0-02: اعمال سروری سیاست ثبت درخواست (زمان‌بندی، سقف تعداد/واحد/نیمسال، تکراری، پیش‌نیاز) ──
+  const [policyStudent] = await db
+    .select({ universityId: students.universityId })
+    .from(students)
+    .where(eq(students.id, params.studentId))
+    .limit(1);
+  const policyCheck = await assertRequestPolicyForSubmit({
+    universityId: policyStudent?.universityId ?? null,
+    processId: proc.id,
+    processCode: proc.code,
+    studentId: params.studentId,
+    requestedUnits: extractRequestedUnits(params.formData),
+    messageLength: extractMessageLength(params.formData),
+  });
+  if (!policyCheck.ok) throw new Error(policyCheck.error);
 
   const steps = await db
     .select()
