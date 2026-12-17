@@ -133,6 +133,7 @@ export default async function StudentAccessPage() {
             </p>
           </div>
           <Link
+            prefetch={false}
             href="/student/requests"
             className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-100"
           >
