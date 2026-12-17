@@ -54,11 +54,13 @@ export default async function AdminAuditPage() {
   const actorIds = Array.from(new Set(rows.map(r => r.actorUserId).filter((x): x is number => typeof x === 'number')));
   const actors = actorIds.length
     ? await db
-        .select({ id: users.id, name: users.name })
+        .select({ id: users.id, firstName: users.firstName, lastName: users.lastName })
         .from(users)
         .where(inArray(users.id, actorIds))
     : [];
-  const actorMap = new Map(actors.map(a => [a.id, a.name]));
+  const actorMap = new Map(
+    actors.map(a => [a.id, `${a.firstName ?? ''} ${a.lastName ?? ''}`.trim() || `کاربر #${a.id}`])
+  );
 
   return (
     <div className="space-y-4">
