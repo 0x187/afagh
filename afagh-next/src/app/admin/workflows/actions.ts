@@ -17,6 +17,7 @@ import { buildDocVars } from '@/lib/doc-template-server';
 import { renderDocTemplate } from '@/lib/doc-template';
 import { request_policies } from '@/db/schema';
 import { listRequestPoliciesForUniversity, validateRequestPolicyInput } from '@/lib/request-policy';
+import { writeAuditEntry } from '@/lib/audit-writer';
 
 /** درخواست باید متعلق به دانشگاه فعال باشد */
 async function assertWorkflowRequestInUni(requestId: number): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -279,7 +280,7 @@ export type RequestPolicyPayload = {
 };
 
 export async function adminSaveRequestPolicyAction(input: RequestPolicyPayload) {
-  await requireRole(['ADMIN']);
+  const actor = await requireRole(['ADMIN']);
   const uni = await getCurrentUniversity().catch(() => null);
   if (!uni) return { ok: false as const, error: 'دانشگاه فعال نامشخص است.' };
 
@@ -327,14 +328,45 @@ export async function adminSaveRequestPolicyAction(input: RequestPolicyPayload) 
     .where(and(eq(request_policies.universityId, uni.id), eq(request_policies.processId, processId)))
     .limit(1);
 
-  if (existing) {
-    await db.update(request_policies).set(values).where(eq(request_policies.id, existing.id));
-  } else {
-    await db.insert(request_policies).values({ ...values, createdAt: now });
-  }
+  await db.transaction(async tx => {
+    let policyId = existing?.id ?? 0;
+    if (existing) {
+      await tx.update(request_policies).set(values).where(eq(request_policies.id, existing.id));
+    } else {
+      const [inserted] = await tx
+        .insert(request_policies)
+        .values({ ...values, createdAt: now })
+        .returning({ id: request_policies.id });
+      policyId = inserted?.id ?? 0;
+    }
+    await writeAuditEntry(tx, {
+      actorUserId: actor.id,
+      action: existing ? 'REQUEST_POLICY_UPDATE' : 'REQUEST_POLICY_CREATE',
+      entityType: 'request_policy',
+      entityId: policyId,
+      details: JSON.stringify({
+        universityId: uni.id,
+        processId,
+        processCode: proc.code,
+        policy: {
+          windowStartAt: validated.value.windowStartAt?.toISOString() ?? null,
+          windowEndAt: validated.value.windowEndAt?.toISOString() ?? null,
+          maxCountPerTerm: validated.value.maxCountPerTerm,
+          maxUnits: validated.value.maxUnits,
+          firstTermFee: validated.value.firstTermFee,
+          maxSemesters: validated.value.maxSemesters,
+          smsMaxLength: validated.value.smsMaxLength,
+          preventDuplicateOpen: validated.value.preventDuplicateOpen,
+          prereqProcessCode: validated.value.prereqProcessCode,
+          isActive: validated.value.isActive,
+        },
+      }),
+    });
+  });
 
   revalidatePath('/admin/workflows');
   revalidatePath('/student/requests');
+  revalidatePath('/student/access');
   return { ok: true as const };
 }
 

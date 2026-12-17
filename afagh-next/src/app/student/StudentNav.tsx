@@ -17,6 +17,7 @@ export const NAV_ITEMS = [
   { href: '/student/schedule', label: 'برنامه هفتگی و آزمون', icon: '📅', exact: false },
   { href: '/student/chart', label: 'چارت مصوب سرفصل', icon: '🗺️', exact: false },
   { href: '/student/requests', label: 'میز خدمات و کمیسیون', icon: '📋', exact: false },
+  { href: '/student/access', label: 'دسترسی‌ها و قواعد من', icon: '🔐', exact: false },
   { href: '/student/documents', label: 'مدارک و بایگانی', icon: '📁', exact: false },
   { href: '/student/graduation', label: 'فارغ‌التحصیلی من', icon: '🎓', exact: false },
   { href: '/student/thesis-supervisor', label: 'انتخاب استاد راهنما', icon: '📋', exact: false },
