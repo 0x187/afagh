@@ -25,6 +25,7 @@ import {
   integrityScore, normalizeEventType, resolveRunPolicy, severityFor, type RunPolicy,
 } from '@/lib/online-exam-integrity';
 import { auditChain } from '@/lib/audit-chain';
+import { isExamAcceptingAttempts } from '@/lib/online-exam-status';
 import { createLogger } from '@/lib/logger';
 import type { LevelResult, QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
 
@@ -78,7 +79,7 @@ export async function startAttempt(
 
     const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, examId)).limit(1);
     if (!exam) return { ok: false, error: 'آزمون پیدا نشد.' };
-    if (exam.status !== 'PUBLISHED' && exam.status !== 'RUNNING') return { ok: false, error: 'این آزمون در دسترس نیست.' };
+    if (!isExamAcceptingAttempts(exam.status)) return { ok: false, error: 'این آزمون در دسترس نیست.' };
 
     const now = new Date();
     if (exam.startAt && now.getTime() < exam.startAt.getTime()) return { ok: false, error: 'زمان شروع آزمون نرسیده است.' };

@@ -13,6 +13,7 @@ import { getStaffByUser, requireRole } from '@/lib/auth';
 import { ALLOWED, PRIVILEGED, examContentLockedForPrivileged, isPrivileged, loadExamForUser, offeringOfProfessor, resolveExamUniversityId } from '@/lib/online-exam-access';
 import { canActOnUniversity, getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { auditChain } from '@/lib/audit-chain';
+import { canTransitionExamStatus, isExamEditableStatus } from '@/lib/online-exam-status';
 import { copyTargetError, remapPoolGroupId, remapSectionId } from '@/lib/online-exam-copy-core';
 import { normalizeBankQuestion, type BankQuestionInput } from '@/lib/question-bank-core';
 import {
@@ -30,7 +31,7 @@ const fail = (e: unknown): { ok: false; error: string } => ({
 });
 
 const assertEditable = (status: string) => {
-  if (status === 'PUBLISHED' || status === 'RUNNING' || status === 'CLOSED' || status === 'ARCHIVED') {
+  if (!isExamEditableStatus(status)) {
     throw new Error('آزمون منتشرشده قابل ویرایش نیست؛ ابتدا انتشار را لغو کنید.');
   }
 };
@@ -469,7 +470,7 @@ export async function publishExamAction(examId: number): Promise<Result<{ questi
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
-    if (exam.status === 'PUBLISHED' || exam.status === 'RUNNING') return { ok: false, error: 'این آزمون قبلاً منتشر شده است.' };
+    if (!isExamEditableStatus(exam.status)) return { ok: false, error: 'این آزمون قبلاً منتشر شده است.' };
     assertEditable(exam.status);
     const examUniversityId = await resolveExamUniversityId(exam);
 
@@ -601,7 +602,8 @@ export async function unpublishExamAction(examId: number): Promise<Result> {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
     if (exam.status === 'RUNNING') return { ok: false, error: 'آزمون در حال اجراست؛ ابتدا آن را ببندید.' };
-    if (exam.status !== 'PUBLISHED' && exam.status !== 'PENDING_APPROVAL') {
+    // UNPUBLISH = گذار PUBLISHED/PENDING_APPROVAL → DRAFT (ماشین حالت)
+    if (!canTransitionExamStatus(exam.status, 'DRAFT')) {
       return { ok: false, error: 'این آزمون منتشر نشده است.' };
     }
     await db.transaction(async (tx) => {
@@ -622,7 +624,10 @@ export async function approveExamAction(examId: number): Promise<Result> {
   try {
     const user = await requireRole(PRIVILEGED);
     const exam = await loadExamForUser(user, examId);
-    if (exam.status !== 'PENDING_APPROVAL') return { ok: false, error: 'این آزمون در انتظار تأیید نیست.' };
+    // فقط PENDING_APPROVAL → PUBLISHED؛ DRAFT → PUBLISHED مسیر «انتشار مستقیم» است.
+    if (exam.status !== 'PENDING_APPROVAL' || !canTransitionExamStatus(exam.status, 'PUBLISHED')) {
+      return { ok: false, error: 'این آزمون در انتظار تأیید نیست.' };
+    }
     await db.transaction(async (tx) => {
       await tx.update(online_exam_defs).set({
         status: 'PUBLISHED', publishedAt: new Date(), publishedByUserId: user.id, updatedAt: new Date(),
@@ -641,7 +646,9 @@ export async function closeExamAction(examId: number): Promise<Result> {
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
-    if (exam.status !== 'PUBLISHED' && exam.status !== 'RUNNING') return { ok: false, error: 'فقط آزمون منتشرشده بسته می‌شود.' };
+    if (!canTransitionExamStatus(exam.status, 'CLOSED')) {
+      return { ok: false, error: 'فقط آزمون منتشرشده بسته می‌شود.' };
+    }
     await db.transaction(async (tx) => {
       await tx.update(online_exam_defs).set({ status: 'CLOSED', closedAt: new Date(), updatedAt: new Date() })
         .where(eq(online_exam_defs.id, examId));

@@ -8,6 +8,7 @@ import {
 import { getSessionUser, getStudentByUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { ensureBucket, presignGet, putArchiveObject } from '@/lib/objectStore';
+import { auditChain } from '@/lib/audit-chain';
 import { checkRunAccess } from '@/lib/online-exam-proctor';
 
 export const runtime = 'nodejs';
@@ -108,6 +109,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const key = `exam-answers/${attemptId}/${aq.id}/${randomUUID()}.${ext}`;
     await putArchiveObject(key, buf, mime);
     const url = await presignGet(key, 600);
+
+    // ممیزی آپلود پاسخ (بدون نام فایل/کلید/دادهٔ شخصی؛ فقط فرادادهٔ کمینه).
+    // خطای ممیزی نباید آپلودِ موفق را باطل کند؛ فقط لاگ می‌شود.
+    try {
+      await db.transaction((tx) =>
+        auditChain(tx, user.id, 'ONLINE_EXAM_ANSWER_UPLOAD', 'online_exam_attempts', attemptId, {
+          examId: attempt.examId, attemptQuestionId: aq.id, size: buf.length, mime,
+        }));
+    } catch (auditErr) {
+      console.error('[online-exam] upload audit failed:', auditErr instanceof Error ? auditErr.message : auditErr);
+    }
 
     return NextResponse.json({ ok: true, fileId: key, url, size: buf.length, mime });
   } catch (e) {

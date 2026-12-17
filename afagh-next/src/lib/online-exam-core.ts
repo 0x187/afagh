@@ -323,7 +323,8 @@ export function pickAttemptScore(
 
 const TRANSITIONS: Readonly<Record<AttemptStatus, readonly AttemptStatus[]>> = {
   CREATED: ['IN_PROGRESS', 'VOIDED'],
-  IN_PROGRESS: ['SUBMITTING', 'SUBMITTED', 'VOIDED'],
+  // ارسالِ خودکارِ بدون سؤال دستی مستقیماً IN_PROGRESS → GRADED می‌رود (submitCore).
+  IN_PROGRESS: ['SUBMITTING', 'SUBMITTED', 'GRADED', 'VOIDED'],
   SUBMITTING: ['SUBMITTED', 'IN_PROGRESS', 'VOIDED'],
   SUBMITTED: ['GRADING', 'GRADED', 'VOIDED'],
   GRADING: ['GRADED', 'VOIDED'],
