@@ -109,25 +109,31 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
     const target = evaluatingCourse;
     setSavingEval(true);
     startTransition(async () => {
-      const res = await submitCourseEvaluationAction(target.enrollmentId, {
-        profMastery: evalForm.profMastery,
-        profTeachingSkill: evalForm.profTeachingSkill,
-        profDiscipline: evalForm.profDiscipline,
-        profRespect: evalForm.profRespect,
-        roomProjector: evalForm.roomProjector,
-        roomAirCondition: evalForm.roomAirCondition,
-        roomLighting: evalForm.roomLighting,
-        roomCleanliness: evalForm.roomCleanliness,
-        comment: evalForm.anonymousFeedback,
-      });
-      setSavingEval(false);
-      if (!res.ok) {
-        showToast(`⚠️ ${res.error ?? 'ثبت ارزشیابی انجام نشد. لطفاً دوباره تلاش کنید.'}`);
-        return;
+      try {
+        const res = await submitCourseEvaluationAction(target.enrollmentId, {
+          profMastery: evalForm.profMastery,
+          profTeachingSkill: evalForm.profTeachingSkill,
+          profDiscipline: evalForm.profDiscipline,
+          profRespect: evalForm.profRespect,
+          roomProjector: evalForm.roomProjector,
+          roomAirCondition: evalForm.roomAirCondition,
+          roomLighting: evalForm.roomLighting,
+          roomCleanliness: evalForm.roomCleanliness,
+          comment: evalForm.anonymousFeedback,
+        });
+        if (!res.ok) {
+          const next = (res as any).nextStep ? ` ${(res as any).nextStep}` : ' لطفاً دوباره تلاش کنید.';
+          showToast(`⚠️ ${(res.error ?? 'ثبت ارزشیابی انجام نشد.') + next}`);
+          return;
+        }
+        setCourses(prev => prev.map(c => (c.enrollmentId === target.enrollmentId ? { ...c, hasEvaluated: true } : c)));
+        setEvaluatingCourse(null);
+        showToast(`✓ فرم ارزشیابی درس «${target.courseTitle}» در پایگاه داده ثبت شد (شناسهٔ پاسخ: ${res.responseId}).`);
+      } catch {
+        showToast('⚠️ ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
+      } finally {
+        setSavingEval(false);
       }
-      setCourses(prev => prev.map(c => (c.enrollmentId === target.enrollmentId ? { ...c, hasEvaluated: true } : c)));
-      setEvaluatingCourse(null);
-      showToast(`✓ فرم ارزشیابی درس «${target.courseTitle}» در پایگاه داده ثبت شد (شناسهٔ پاسخ: ${res.responseId}).`);
     });
   };
 

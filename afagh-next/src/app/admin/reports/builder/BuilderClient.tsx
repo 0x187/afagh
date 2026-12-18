@@ -172,7 +172,7 @@ export default function BuilderClient({
     const res = await previewReportAction(sourceKey, buildConfig(), page);
     setBusy(false);
     if (!res.ok) {
-      setMsg({ kind: 'err', text: res.error });
+      setMsg({ kind: 'err', text: (((res.error) || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
       setPreview(null);
       return;
     }
@@ -200,7 +200,7 @@ export default function BuilderClient({
     });
     setBusy(false);
     if (!res.ok) {
-      setMsg({ kind: 'err', text: res.error });
+      setMsg({ kind: 'err', text: (((res.error) || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
       return;
     }
     setMsg({ kind: 'ok', text: 'گزارش ذخیره شد. از «گزارش‌های ذخیره‌شده» می‌توانید اجرایش کنید.' });

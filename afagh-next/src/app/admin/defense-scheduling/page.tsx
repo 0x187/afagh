@@ -10,7 +10,7 @@ export default async function AdminDefenseSchedulingPage() {
  await requireRole(['ADMIN', 'EDU_EXPERT', 'GRADUATION_EXPERT', 'DEP_HEAD', 'PROFESSOR']);
 
  const res = await boardAction();
- if (!res.ok) return <div className="card p-6 text-center text-rose-700 font-bold">{res.error}</div>;
+ if (!res.ok) return <div className="card p-6 text-center text-rose-700 font-bold">{res.error}{(res as any).nextStep ? <span className="block mt-1 text-xs opacity-90">{(res as any).nextStep}</span> : null}</div>;
 
  return (
  <div className="space-y-4">

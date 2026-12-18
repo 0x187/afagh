@@ -71,7 +71,7 @@ export default function EquivalenceMapperClient({ requests, ourCourses }: { requ
     setMsg(null);
     const res = await submitEquivalenceMappingAction(selected.id, items, 'تأیید علمی مدیر گروه');
     setBusy(false);
-    setMsg(res.ok ? { ok: true, text: 'نگاشت معادل‌سازی تأیید و به گام بعد (مدیرکل آموزش) ارسال شد.' } : { ok: false, text: res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+    setMsg(res.ok ? { ok: true, text: 'نگاشت معادل‌سازی تأیید و به گام بعد (مدیرکل آموزش) ارسال شد.' } : { ok: false, text: ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
   };
 
   return (

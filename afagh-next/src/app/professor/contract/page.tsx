@@ -65,7 +65,7 @@ export default async function ProfessorContractPage() {
       <div className="space-y-3">
         <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
         <div className="card text-center p-8">
-          <p className="text-rose-700 font-bold">{res.error}</p>
+          <p className="text-rose-700 font-bold">{res.error}{(res as any).nextStep ? <span className="block mt-1 text-xs opacity-90">{(res as any).nextStep}</span> : null}</p>
         </div>
       </div>
     );

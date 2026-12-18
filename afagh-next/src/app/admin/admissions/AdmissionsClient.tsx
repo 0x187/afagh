@@ -250,7 +250,7 @@ export default function AdmissionsClient({
  const res = await setStagingDecisionAction(stagingId, decision);
  setDecisionBusy(null);
  if (!res.ok) {
- setFeedback({ text: res.error || 'ثبت تصمیم انجام نشد.', type: 'error' });
+ setFeedback({ text: ((res.error || 'ثبت تصمیم انجام نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  return;
  }
  await loadExisting();
@@ -263,7 +263,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertImportedToResolvedAction(ids);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleRevertNumberAssigned = async (ids: number[]) => {
@@ -271,7 +271,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertNumberAssignedToResolvedAction(ids);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  // کنسل/حذف بعد از ثبت نهایی: دانشجوی ایجادشده حذف یا غیرفعال می‌شود
@@ -285,7 +285,7 @@ export default function AdmissionsClient({
  const res = await cancelAdmissionAction(ids, mode);
  setReverting(false);
  const extra = res.ok && (res as any).failures?.length ? ` — ${(res as any).failures.length} ردیف ناموفق` : '';
- setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  /**
@@ -300,7 +300,7 @@ export default function AdmissionsClient({
  const res = await revokeAssignedNumbersAction(ids);
  setReverting(false);
  const extra = res.ok && (res as any).failures?.length ? ` — ${(res as any).failures.length} ردیف ناموفق` : '';
- setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleRevertResolved = async (ids: number[]) => {
@@ -308,7 +308,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertResolvedToPendingAction(ids);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleRevertStaged = async (fileId: number) => {
@@ -316,7 +316,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertStagedToFieldsReadyAction(fileId);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleDeleteFile = async (fileId: number) => {
@@ -324,7 +324,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await deleteSanjeshFileAction(fileId);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : ((res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
 
@@ -370,7 +370,7 @@ export default function AdmissionsClient({
  const res = await saveSanjeshMappingAction(sanjeshCode, majorId);
  setMappingBusy(null);
  if (!res.ok) {
- setFeedback({ text: res.error || 'خطا در ذخیرهٔ نگاشت.', type: 'error' });
+ setFeedback({ text: ((res.error || 'خطا در ذخیرهٔ نگاشت.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  return;
  }
  // بازخورد فوری + همگام‌سازی با دادهٔ سرور
@@ -425,7 +425,7 @@ export default function AdmissionsClient({
  const res = await saveFormulaModelAction(modelTitle, modelFormula.trim() || formulaPattern, modelNote);
  setModelBusy(false);
  if (!res.ok) {
- setFeedback({ text: res.error || 'ذخیرهٔ مدل انجام نشد.', type: 'error' });
+ setFeedback({ text: ((res.error || 'ذخیرهٔ مدل انجام نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  return;
  }
  setModelTitle('');
@@ -440,7 +440,7 @@ export default function AdmissionsClient({
  if (!(await askConfirm({ title: 'تأیید عملیات', body: `مدل «${title}» حذف شود؟\n(فرمول فعالِ مقاطع دست‌نخورده می‌ماند)`, confirmText: 'تأیید', cancelText: 'انصراف', danger: true }))) return;
  const res = await deleteFormulaModelAction(id);
  if (!res.ok) {
- setFeedback({ text: res.error || 'حذف انجام نشد.', type: 'error' });
+ setFeedback({ text: ((res.error || 'حذف انجام نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  return;
  }
  setModels(prev => prev.filter(m => m.id !== id));
@@ -490,7 +490,7 @@ export default function AdmissionsClient({
  setFeedback({ text: `${res.count} رکورد از فایل سازمان سنجش با موفقیت استخراج و در صف بررسی قرار گرفت.`, type: 'success' });
  setTimeout(() => setFeedback(null), 5000);
  } else {
- setFeedback({ text: res.error || 'خطا در پردازش', type: 'error' });
+ setFeedback({ text: ((res.error || 'خطا در پردازش') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  }
  };
 
@@ -539,7 +539,7 @@ export default function AdmissionsClient({
  await loadExisting();
  router.refresh();
  } else {
- setFeedback({ text: res.error || 'خطا در صدور شماره', type: 'error' });
+ setFeedback({ text: ((res.error || 'خطا در صدور شماره') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  }
  };
 
@@ -561,7 +561,7 @@ export default function AdmissionsClient({
  await loadExisting();
  router.refresh();
  } else {
- setFeedback({ text: res.error || 'خطا در ثبت قطعی', type: 'error' });
+ setFeedback({ text: ((res.error || 'خطا در ثبت قطعی') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  }
  };
 
@@ -616,7 +616,7 @@ export default function AdmissionsClient({
  setFeedback({ text: 'الگوی فرمول شماره دانشجویی با موفقیت ذخیره گردید.', type: 'success' });
  setTimeout(() => setFeedback(null), 4000);
  } else {
- setFeedback({ text: res.error || 'ذخیرهٔ فرمول انجام نشد.', type: 'error' });
+ setFeedback({ text: ((res.error || 'ذخیرهٔ فرمول انجام نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  }
  };
 
@@ -645,7 +645,7 @@ export default function AdmissionsClient({
  const res = await saveStudentIdFormulaAction(degreeLevelId, f);
  setFormulaBusy(null);
  if (!res.ok) {
- setFeedback({ text: res.error || 'ذخیرهٔ فرمول انجام نشد.', type: 'error' });
+ setFeedback({ text: ((res.error || 'ذخیرهٔ فرمول انجام نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  return;
  }
  setFeedback({ text: 'فرمول این مقطع ذخیره شد؛ صدور شمارهٔ بعدی از همین الگو استفاده می‌کند.', type: 'success' });
@@ -673,7 +673,7 @@ export default function AdmissionsClient({
  });
  setTimeout(() => setFeedback(null), 5000);
  } else {
- setFeedback({ text: res.error || 'خطا در ثبت‌نام', type: 'error' });
+ setFeedback({ text: ((res.error || 'خطا در ثبت‌نام') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), type: 'error' });
  }
  };
 

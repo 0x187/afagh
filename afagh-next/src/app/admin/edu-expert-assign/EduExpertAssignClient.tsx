@@ -112,7 +112,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setRoomOverrides((p) => new Map(p).set(r.roomId, [...roomExpertIds(r), userId]));
  setMsg({ ok: true, text: 'کارشناس به اتاق اضافه شد.' });
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function removeFromRoom(r: Room, userId: number) {
@@ -122,7 +122,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setRoomOverrides((p) => new Map(p).set(r.roomId, res.userIds ?? roomExpertIds(r).filter((x) => x !== userId)));
  setMsg({ ok: true, text: 'کارشناس از اتاق حذف شد.' });
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function bulkAddToRooms() {
@@ -144,7 +144,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setMsg({ ok: true, text: `${nameOf.get(bulkExpert) ?? ''} به ${res.updated ?? 0} اتاق اضافه شد.` });
  setSelectedRooms(new Set());
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function clearRooms() {
@@ -154,7 +154,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setRoomOverrides(new Map(init.rooms.map((r) => [r.roomId, []])));
  setMsg({ ok: true, text: `${res.updated ?? 0} تخصیصِ اتاق آزاد شد.` });
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  /* ── عملیاتِ استثنا ── */
@@ -166,7 +166,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setOffOverrides((p) => new Map(p).set(r.offeringId, [...offExpertIds(r), userId]));
  setMsg({ ok: true, text: 'استثنا ثبت شد.' });
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function removeFromOffering(r: Row, userId: number) {
@@ -176,7 +176,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setOffOverrides((p) => new Map(p).set(r.offeringId, res.userIds ?? offExpertIds(r).filter((x) => x !== userId)));
  setMsg({ ok: true, text: 'استثنا حذف شد.' });
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function doBulkOffering(mode: 'replace' | 'add') {
@@ -192,7 +192,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setMsg({ ok: true, text: `${res.updated ?? 0} درس به فهرست اضافه شد.` });
  setSelected(new Set());
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  return;
  }
  const res = await bulkSetOfferingEduExpertAction(ids, bulkExpert);
@@ -200,7 +200,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setMsg({ ok: true, text: `${res.updated ?? 0} درس بازنویسی شد.` });
  setSelected(new Set());
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function clearTerm() {
@@ -211,7 +211,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  setOffOverrides(new Map(init.rows.map((r) => [r.offeringId, []])));
  setMsg({ ok: true, text: `${res.updated ?? 0} استثنا آزاد شد.` });
  router.refresh();
- } else setMsg({ ok: false, text: res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' });
+ } else setMsg({ ok: false, text: ((res.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  /* ── شمارنده‌ها ── */

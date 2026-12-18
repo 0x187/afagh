@@ -46,7 +46,7 @@ export default function CodeMapTab({ domains, sourceCode }: { domains: DomainDef
  async function onSelect(row: MapRow, targetCode: string) {
  setMaps(m => m.map(x => x.id === row.id ? { ...x, targetCode: targetCode || null, status: targetCode ? 'CONFIRMED' : 'UNMAPPED' } : x));
  const res = await saveMapAction({ id: row.id, targetCode: targetCode || null });
- if (!res.ok) { setMsg({ kind: 'err', text: res.error ?? 'ذخیره نشد.' }); }
+ if (!res.ok) { setMsg({ kind: 'err', text: ((res.error ?? 'ذخیره نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) }); }
  load();
  }
 
@@ -54,7 +54,7 @@ export default function CodeMapTab({ domains, sourceCode }: { domains: DomainDef
  async function onRewrite(row: MapRow, value: string) {
  if ((value.trim() || null) === (row.targetCode ?? null)) return; // بدون تغییر
  const res = await setNewCodeAction({ id: row.id, newCode: value });
- if (!res.ok) setMsg({ kind: 'err', text: res.error ?? 'ذخیره نشد.' });
+ if (!res.ok) setMsg({ kind: 'err', text: ((res.error ?? 'ذخیره نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  else setMsg({ kind: 'ok', text: value.trim() ? `کد «${row.legacyCode}» هنگام انتقال با «${value.trim()}» جایگزین می‌شود.` : `جایگزینی کد «${row.legacyCode}» لغو شد.` });
  load();
  }

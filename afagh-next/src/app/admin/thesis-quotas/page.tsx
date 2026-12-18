@@ -14,7 +14,7 @@ export default async function AdminThesisQuotasPage() {
 
   const res = await loadBoardAction();
   if (!res.ok) {
-    return <div className="card p-6 text-center text-rose-700 font-bold">{res.error}</div>;
+    return <div className="card p-6 text-center text-rose-700 font-bold">{res.error}{(res as any).nextStep ? <span className="block mt-1 text-xs opacity-90">{(res as any).nextStep}</span> : null}</div>;
   }
 
   return (

@@ -29,7 +29,7 @@ export default async function ProfVirtualClassRecordingsPage() {
       {res.ok ? (
         <VirtualRecordingsList rows={res.rows} />
       ) : (
-        <div className="card p-4 text-rose-700 font-bold text-sm">{res.error}</div>
+        <div className="card p-4 text-rose-700 font-bold text-sm">{res.error}{(res as any).nextStep ? <span className="block mt-1 text-xs opacity-90">{(res as any).nextStep}</span> : null}</div>
       )}
     </div>
   );

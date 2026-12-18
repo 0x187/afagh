@@ -16,7 +16,7 @@ export default async function ProfessorThesisRequestsPage() {
         </p>
       </div>
       {!res.ok ? (
-        <div className="card p-6 text-center text-rose-700 font-bold">{res.error}</div>
+        <div className="card p-6 text-center text-rose-700 font-bold">{res.error}{(res as any).nextStep ? <span className="block mt-1 text-xs opacity-90">{(res as any).nextStep}</span> : null}</div>
       ) : (
         <ThesisRequestsClient
           initialRows={res.rows}

@@ -62,7 +62,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
     try {
       const res = await requestContractOtpAction();
       if (!res.ok) {
-        showToast(res.error || 'دریافت کد تأیید ناموفق بود.', true);
+        showToast(((res.error || 'دریافت کد تأیید ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), true);
         setShowSignModal(false);
         return;
       }

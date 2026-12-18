@@ -87,7 +87,7 @@ export default function AnnouncementsClient({ items }: { items: AnnouncementDto[
         isActive: form.isActive,
       });
       if (!res.ok) {
-        setError(res.error);
+        setError(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       setMessage(form.id ? 'اعلان ویرایش شد.' : 'اعلان ثبت شد.');
@@ -102,7 +102,7 @@ export default function AnnouncementsClient({ items }: { items: AnnouncementDto[
     startTransition(async () => {
       const res = await adminDeleteAnnouncementAction(id);
       if (!res.ok) {
-        setError(res.error || 'حذف انجام نشد.');
+        setError(((res.error || 'حذف انجام نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       setMessage('اعلان حذف شد.');

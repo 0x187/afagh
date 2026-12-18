@@ -63,7 +63,7 @@ export default function TariffClient({
  const res = await saveTariffGroupAction({ year, uPriceCode: g.uPriceCode, rates });
  setMsg(res.ok
  ? { kind: 'ok', text: `گروه ${g.uPriceCode} ذخیره شد (${fa(res.updated ?? 0)} ردیف).` }
- : { kind: 'err', text: res.error ?? 'خطا در ذخیره.' });
+ : { kind: 'err', text: ((res.error ?? 'خطا در ذخیره.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  if (res.ok) {
  setEdits((prev) => {
  const next = { ...prev };
@@ -80,7 +80,7 @@ export default function TariffClient({
  const res = await copyTariffYearAction({ fromYear, toYear, overwrite });
  setMsg(res.ok
  ? { kind: 'ok', text: `تعرفهٔ سال ${faId(toYear)} از ${faId(fromYear)} ساخته شد (${fa(res.inserted ?? 0)} ردیف). حالا نرخ‌ها را بازبینی/ویرایش کنید.` }
- : { kind: 'err', text: res.error ?? 'خطا در کپی.' });
+ : { kind: 'err', text: ((res.error ?? 'خطا در کپی.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  if (res.ok) router.push(`/admin/tuition/tariff?year=${toYear}`);
  });
  };

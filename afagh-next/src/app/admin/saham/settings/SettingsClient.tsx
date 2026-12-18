@@ -69,7 +69,7 @@ export default function SettingsClient({ universities, faculties, initialCodes, 
  const res = await saveInstituteCode({ ...form, universityId: uniId });
  setBusy(false);
  if (!res.ok) {
- setMsg({ kind: 'err', text: res.error });
+ setMsg({ kind: 'err', text: (((res.error) || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  return;
  }
  setMsg({ kind: 'ok', text: '✅ ذخیره شد.' });
@@ -84,7 +84,7 @@ export default function SettingsClient({ universities, faculties, initialCodes, 
  if (!ok) return;
  const res = await deleteInstituteCode(id);
  if (!res.ok) {
- setMsg({ kind: 'err', text: res.error });
+ setMsg({ kind: 'err', text: (((res.error) || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  return;
  }
  setCodes(cs => cs.filter(c => c.id !== id));

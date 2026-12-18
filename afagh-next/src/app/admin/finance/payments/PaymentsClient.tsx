@@ -62,7 +62,7 @@ export default function PaymentsClient({ rows, gateways }: { rows: Row[]; gatewa
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
     start(async () => {
       const res = await fn().catch(() => ({ ok: false, error: 'اقدام ممکن نشد.' }));
-      notify(res.ok ? done : (res.error || 'اقدام ممکن نشد.'), res.ok ? 'success' : 'error');
+      notify((res.ok ? done : ((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''))), res.ok ? 'success' : 'error');
     });
   };
 

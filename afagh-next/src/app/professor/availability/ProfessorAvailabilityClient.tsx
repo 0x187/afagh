@@ -155,7 +155,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
     try {
       const res = await saveAvailabilityAction(selectedTermId, cells, notes);
       if (!res.ok) {
-        toast(res.error || 'خطا در ذخیرهٔ ماتریس.', 'error');
+        toast(((res.error || 'خطا در ذخیرهٔ ماتریس.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
         return;
       }
       setIsSubmitted(true);

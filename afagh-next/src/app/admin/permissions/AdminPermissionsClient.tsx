@@ -184,7 +184,7 @@ export default function AdminPermissionsClient({ initial }: { initial: Permissio
  e.preventDefault();
  startTransition(async () => {
  const res = await createRoleAction({ code: newRoleCode, title: newRoleTitle });
- if (!res.ok) return showToast('err', res.error);
+ if (!res.ok) return showToast('err', ((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  setNewRoleTitle('');
  setNewRoleCode('');
  setIsCreatingRole(false);
@@ -197,7 +197,7 @@ export default function AdminPermissionsClient({ initial }: { initial: Permissio
  if (!(await askConfirm({ title: 'تأیید عملیات', body: `نقش «${title}» حذف شود؟ این کار برگشت‌پذیر نیست.`, confirmText: 'تأیید', cancelText: 'انصراف', danger: true }))) return;
  startTransition(async () => {
  const res = await deleteRoleAction({ roleId });
- if (!res.ok) return showToast('err', res.error);
+ if (!res.ok) return showToast('err', ((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  showToast('ok', `نقش «${title}» حذف شد.`);
  router.refresh();
  });

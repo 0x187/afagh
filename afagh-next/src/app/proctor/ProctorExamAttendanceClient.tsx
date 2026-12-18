@@ -121,7 +121,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       if (typeof res === 'object' && res !== null && 'ok' in res && res.ok) {
         showMsg('✅ حضور و غیاب سالن با موفقیت در سامانه ثبت شد.');
       } else {
-        showMsg('خطا در ثبت حضور: ' + (typeof res === 'object' && res !== null && 'error' in res ? String(res.error) : 'نامشخص'), true);
+        showMsg('خطا در ثبت حضور: ' + (typeof res === 'object' && res !== null && 'error' in res ? (String(res.error) + (((res as any).nextStep) ? ' — ' + (res as any).nextStep : '')) : 'نامشخص — اتصال یا پاسخ سرور را بررسی کنید.'), true);
       }
     } catch {
       showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);

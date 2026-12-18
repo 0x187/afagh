@@ -78,7 +78,7 @@ export default function ThesisRequestsClient({
     }
     const res = await onDecide({ requestId: row.id, decision, note: n || undefined });
     if (!res.ok) {
-      toast(res.error, 'error');
+      toast(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
       return;
     }
     setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: res.status, supervisorDecisionNote: n || r.supervisorDecisionNote } : r));
@@ -93,7 +93,7 @@ export default function ThesisRequestsClient({
     }
     const res = await onReturn({ requestId: row.id, note: n });
     if (!res.ok) {
-      toast(res.error, 'error');
+      toast(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
       return;
     }
     setRows(prev => prev.map(r => r.id === row.id ? { ...r, status: 'RETURNED', supervisorDecisionNote: n } : r));
@@ -108,7 +108,7 @@ export default function ThesisRequestsClient({
     }
     const res = await onEditTitle({ requestId: row.id, titleFa: t });
     if (!res.ok) {
-      toast(res.error, 'error');
+      toast(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
       return;
     }
     setRows(prev => prev.map(r => r.id === row.id ? { ...r, titleFa: res.titleFa } : r));

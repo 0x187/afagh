@@ -151,7 +151,7 @@ export default function LessonPlanEditor({
         weights: weights.map(w => ({ title: w.title, percent: Number(w.percent) })),
       });
       if (!res.ok) {
-        setServerError(res.error || 'خطا در ذخیره طرح درس.');
+        setServerError(((res.error || 'خطا در ذخیره طرح درس.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       setSavedOk(target === 'SUBMITTED' ? 'طرح درس با موفقیت ثبت نهایی شد.' : 'پیش‌نویس طرح درس ذخیره شد.');

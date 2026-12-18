@@ -73,7 +73,7 @@ export default function ManualAttendanceClient({
  setHeldMap(prev => ({ ...prev, [r.sessionId]: held }));
  setMsg({ ok: true, text: held ? `تشکیل کلاس جلسهٔ ${faNum(r.sessionNo)} ثبت شد.` : `تیک تشکیل جلسهٔ ${faNum(r.sessionNo)} لغو شد.` });
  } else {
- setMsg({ ok: false, text: res.error ?? 'ثبت تشکیل کلاس ممکن نشد.' });
+ setMsg({ ok: false, text: ((res.error ?? 'ثبت تشکیل کلاس ممکن نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
  });
  };
@@ -96,7 +96,7 @@ export default function ManualAttendanceClient({
  setDone(prev => ({ ...prev, [r.sessionId]: { present } }));
  setMsg({ ok: true, text: present ? `حضور ${r.professorName} برای جلسهٔ ${faNum(r.sessionNo)} تأیید شد.` : `تأیید حضور جلسهٔ ${faNum(r.sessionNo)} لغو شد.` });
  } else {
- setMsg({ ok: false, text: res.error ?? 'ثبت ممکن نشد.' });
+ setMsg({ ok: false, text: ((res.error ?? 'ثبت ممکن نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
  });
  };

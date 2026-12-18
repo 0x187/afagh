@@ -121,7 +121,7 @@ export default function RegulationsClient(props: {
  if (res.ok) {
  setMsg({ type: 'success', text: res.message || 'عملیات با موفقیت انجام شد.' });
  } else {
- setMsg({ type: 'error', text: res.error || 'خطا در ذخیره‌سازی' });
+ setMsg({ type: 'error', text: ((res.error || 'خطا در ذخیره‌سازی') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
  } catch (err: any) {
  setMsg({ type: 'error', text: err.message || 'خطای غیرمنتظره' });

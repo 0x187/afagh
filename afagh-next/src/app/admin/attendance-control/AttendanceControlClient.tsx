@@ -126,7 +126,7 @@ export default function AttendanceControlClient({
  setNote(`این کلاس ${mergeBadgeText(r.memberCount)} بود؛ حضور روی همهٔ ${faNum(res.recordedCount ?? r.memberCount)} جلسه ثبت شد.`);
  }
  } else {
- setErr(ERR_FA[res.error ?? ''] ?? 'ثبت حضور ممکن نشد.');
+ setErr((ERR_FA[res.error ?? ''] ?? (res.error || 'ثبت حضور ممکن نشد.')) + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''));
  }
  });
  }

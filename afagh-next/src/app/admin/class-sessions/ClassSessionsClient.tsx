@@ -88,7 +88,7 @@ export default function ClassSessionsClient({
  const label = k === 'isHoliday' ? 'تعطیل' : k === 'isExtraSession' ? 'فوق‌برنامه' : 'فعال';
  setMsg({ ok: true, text: `جلسهٔ ${faNum(s.sessionNo)} — «${label}» ${res.value === 1 ? 'فعال' : 'غیرفعال'} شد.` });
  } else {
- setMsg({ ok: false, text: res.error ?? 'تغییر پرچم ممکن نشد.' });
+ setMsg({ ok: false, text: ((res.error ?? 'تغییر پرچم ممکن نشد.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
  });
  };

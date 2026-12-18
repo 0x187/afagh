@@ -436,7 +436,7 @@ export default function ProfessorAttendanceClient({
     try {
       const res = await generateOfferingSessionsAction(currentOffering.id);
       if (!res.ok) {
-        setGenerateResult(sanitizeGenerateError(res.error));
+        setGenerateResult(sanitizeGenerateError(res.error) + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''));
         setGenerateConflicts((res.conflicts ?? []).map(c => ({ message: c.message })));
         return;
       }
@@ -629,7 +629,7 @@ export default function ProfessorAttendanceClient({
       }));
       const res = await saveSessionAttendanceAction(currentSession.id, entries);
       if (!res.ok) {
-        showToast(res.error || 'خطا در ذخیرهٔ حضور و غیاب.', 0, 'error');
+        showToast(((res.error || 'خطا در ذخیرهٔ حضور و غیاب.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 0, 'error');
         return;
       }
       setOfferings(prev =>
@@ -754,7 +754,7 @@ export default function ProfessorAttendanceClient({
         absenceReason: makeupForm.reason,
       });
       if (!res.ok) {
-        showToast(res.error || 'ثبت جلسهٔ جبرانی ناموفق بود.', 0, 'error');
+        showToast(((res.error || 'ثبت جلسهٔ جبرانی ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 0, 'error');
         return;
       }
       setMakeupHistory(prev => [{ ...record, id: res.sessionId ?? record.id }, ...prev]);

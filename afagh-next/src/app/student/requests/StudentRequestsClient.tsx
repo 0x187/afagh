@@ -14,6 +14,7 @@ import {
 import VerifyQrBlock from '@/components/VerifyQrBlock';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { STUDENT_REQUEST_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/request-status';
+import ErrorNotice from '@/components/ui/ErrorNotice';
 
 type Attachment = { key: string; name: string; size: number; mimeType: string };
 
@@ -196,7 +197,7 @@ export default function StudentRequestsClient({
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<{ message: string; nextStep?: string } | null>(null);
 
   // دیالوگ مشاهده گواهی رسمی
   const [viewingCertificate, setViewingCertificate] = useState<RequestItem | null>(null);
@@ -209,7 +210,7 @@ export default function StudentRequestsClient({
   // رمز تایید (QR) کارنامهٔ معتبر — پس از تأیید درخواست
   const [validTranscriptQr, setValidTranscriptQr] = useState<{ requestId: number; url: string; qr: string; expiresAt: string | null } | null>(null);
   const [qrLoading, setQrLoading] = useState(false);
-  const [qrError, setQrError] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<{ message: string; nextStep?: string } | null>(null);
   const [certQr, setCertQr] = useState<{ requestId: number; url: string; qr: string; code?: string } | null>(null);
   const [certQrLoading, setCertQrLoading] = useState(false);
   // قالب تعریف‌شدهٔ «تعاریف اسناد» — اگر قالب HTML باشد، همان رندر می‌شود
@@ -377,14 +378,19 @@ export default function StudentRequestsClient({
     if (!file) return;
     setUploadingKey(fieldKey);
     setSubmitError(null);
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await uploadRequestAttachmentAction(fd);
-    setUploadingKey(null);
-    if (res.ok && res.attachment) {
-      handleInputChange(fieldKey, res.attachment);
-    } else {
-      setSubmitError((res.error || 'بارگذاری پیوست انجام نشد.') + ((res as any).nextStep ? `\n${(res as any).nextStep}` : ''));
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await uploadRequestAttachmentAction(fd);
+      if (res.ok && res.attachment) {
+        handleInputChange(fieldKey, res.attachment);
+      } else {
+        setSubmitError({ message: res.error || 'آپلود فایل انجام نشد.', nextStep: (res as any).nextStep || 'فایل را بررسی کنید (حجم/فرمت) و دوباره تلاش کنید.' });
+      }
+    } catch {
+      setSubmitError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره برای آپلود تلاش کنید.' });
+    } finally {
+      setUploadingKey(null);
     }
   };
 
@@ -405,39 +411,52 @@ export default function StudentRequestsClient({
 
     for (const f of effectiveSchema) {
       if (f.type === 'file' && f.required && !formData[f.key]) {
-        setSubmitError(`پیوست «${f.label}» الزامی است.`);
+        setSubmitError({ message: `فایل «${f.label}» الزامی است.`, nextStep: 'فایل خواسته‌شده را انتخاب و آپلود کنید، سپس دوباره ثبت کنید.' });
         setIsSubmitting(false);
         return;
       }
-      // فیلد پویا هنوز گزینه نگرفته ⇒ ارسال نباید رد شود (وگرنه رکورد ناقص ثبت می‌شود)
+      // فیلد پویا: گزینه هنوز لود نشده → ارسال نباید رد شود (وگرنه مقدار خالی ثبت می‌شود)
       if (f.required && usesRemoteOptions(f) && (dynOptions[f.key]?.status ?? 'loading') !== 'ready') {
-        setSubmitError(
-          `گزینه‌های فیلد «${f.label}» هنوز آماده نیست. چند لحظه صبر کنید یا دکمهٔ «تلاش دوباره» را بزنید.`,
-        );
+        setSubmitError({
+          message: `گزینه‌های فیلد «${f.label}» هنوز آماده نیست.`,
+          nextStep: 'چند لحظه صبر کنید یا دکمه «تلاش دوباره» کنار فیلد را بزنید، سپس ثبت کنید.',
+        });
         setIsSubmitting(false);
         return;
       }
     }
 
-    const res = await submitStudentRequestAction(selectedProcess.code, formData);
-    setIsSubmitting(false);
-
-    if (res.ok) {
-      setFormData({});
-      setActiveTab('MY_REQUESTS');
-      setFeedbackSuccess(`درخواست شما با کد رهگیری ${res.trackingCode} با موفقیت ثبت شد.`);
-      setTimeout(() => setFeedbackSuccess(null), 6000);
-    } else {
-      setSubmitError((res.error || 'ارسال درخواست انجام نشد.') + ((res as any).nextStep ? `\n${(res as any).nextStep}` : ''));
+    try {
+      const res = await submitStudentRequestAction(selectedProcess.code, formData);
+      if (res.ok) {
+        setFormData({});
+        setActiveTab('MY_REQUESTS');
+        setFeedbackSuccess(`درخواست شما با کد رهگیری ${res.trackingCode} با موفقیت ثبت شد.`);
+        setTimeout(() => setFeedbackSuccess(null), 6000);
+      } else {
+        setSubmitError({ message: res.error || 'ارسال درخواست انجام نشد.', nextStep: (res as any).nextStep || 'اطلاعات فرم را بررسی کنید و دوباره تلاش کنید.' });
+      }
+    } catch {
+      setSubmitError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره برای ثبت درخواست تلاش کنید.' });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleRatingSubmit = async () => {
     if (!ratingRequestId) return;
-    await submitSatisfactionRatingAction(ratingRequestId, ratingScore, ratingFeedback);
-    setRatingRequestId(null);
-    setFeedbackSuccess('نظر و امتیاز شما با موفقیت ثبت گردید. با تشکر!');
-    setTimeout(() => setFeedbackSuccess(null), 5000);
+    try {
+      const res = await submitSatisfactionRatingAction(ratingRequestId, ratingScore, ratingFeedback);
+      if (res && (res as any).ok === false) {
+        setSubmitError({ message: (res as any).error || 'ثبت نظر انجام نشد.', nextStep: (res as any).nextStep || 'لحظاتی بعد دوباره تلاش کنید.' });
+        return;
+      }
+      setRatingRequestId(null);
+      setFeedbackSuccess('نظر و امتیاز شما با موفقیت ثبت گردید. با تشکر!');
+      setTimeout(() => setFeedbackSuccess(null), 5000);
+    } catch {
+      setSubmitError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره برای ثبت نظر تلاش کنید.' });
+    }
   };
 
   const pendingCount = initialRequests.filter(r => r.status === 'SUBMITTED' || r.status === 'IN_REVIEW').length;
@@ -587,9 +606,7 @@ export default function StudentRequestsClient({
               </div>
 
               {submitError && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs font-bold whitespace-pre-line">
-                  ⚠️ {submitError}
-                </div>
+                <ErrorNotice message={submitError.message} nextStep={submitError.nextStep} />
               )}
 
               {/* فیلد‌های پویا */}
@@ -821,12 +838,17 @@ export default function StudentRequestsClient({
                           onClick={async () => {
                             setQrLoading(true);
                             setQrError(null);
-                            const res = await issueApprovedTranscriptTokenAction(req.id);
-                            setQrLoading(false);
-                            if (res.ok && res.url && res.qr) {
-                              setValidTranscriptQr({ requestId: req.id, url: res.url, qr: res.qr, expiresAt: res.expiresAt ?? null });
-                            } else {
-                              setQrError((res.error || 'صدور رمز تأیید انجام نشد.') + ((res as any).nextStep ? `\n${(res as any).nextStep}` : ''));
+                            try {
+                              const res = await issueApprovedTranscriptTokenAction(req.id);
+                              if (res.ok && res.url && res.qr) {
+                                setValidTranscriptQr({ requestId: req.id, url: res.url, qr: res.qr, expiresAt: res.expiresAt ?? null });
+                              } else {
+                                setQrError({ message: res.error || 'صدور رمز تایید انجام نشد.', nextStep: (res as any).nextStep || 'لحظاتی بعد دوباره تلاش کنید. اگر درخواست تایید نشده، وضعیت آن را بررسی کنید.' });
+                              }
+                            } catch {
+                              setQrError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
+                            } finally {
+                              setQrLoading(false);
                             }
                           }}
                           disabled={qrLoading}
@@ -911,7 +933,7 @@ export default function StudentRequestsClient({
                   {req.processCode === 'VALID_TRANSCRIPT' && (
                     <div className="pt-2">
                       {qrError && (
-                        <p className="text-2xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2 mb-2">{qrError}</p>
+                        <ErrorNotice message={qrError.message} nextStep={qrError.nextStep} className="mb-2 p-2 text-2xs" />
                       )}
                       {validTranscriptQr?.requestId === req.id && (
                         <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3">

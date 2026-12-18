@@ -407,7 +407,7 @@ export default function StudentsManagerClient(props: {
        setTranscriptLoading(true);
        getTranscript(currentStudent.id).then(r => setTranscript(r)).catch(() => setTranscript([])).finally(() => setTranscriptLoading(false));
      } else {
-       showToast(res.error || 'حذف گروهی ناموفق بود.');
+       showToast(((res.error || 'حذف گروهی ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
      }
    } finally { setBulkDropSaving(false); }
  };
@@ -422,7 +422,7 @@ export default function StudentsManagerClient(props: {
       if (!termCode) { showToast('نیمسال را انتخاب کنید.'); setTermStatusSaving(false); return; }
       const res = await setStudentTermStateAction({ studentId: currentStudent.id, termCode, statusCode: code, reason: termStatusReason.trim() });
       if (res.ok) { showToast(`وضعیت نیمسال به «${res.title || '—'}» تغییر کرد.`); setTermStatusModal(null); setTranscriptLoading(true); getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(() => setTranscript([])).finally(() => setTranscriptLoading(false)); }
-      else { showToast(res.error || 'خطا در تغییر وضعیت نیمسال.'); }
+      else { showToast(((res.error || 'خطا در تغییر وضعیت نیمسال.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''))); }
     } finally { setTermStatusSaving(false); }
   };
   const handleDropEnrollment = async (mode: 'educational_drop' | 'delete_no_grade') => {
@@ -435,7 +435,7 @@ export default function StudentsManagerClient(props: {
     try {
       const res = await adminDropEnrollmentAction({ studentId: currentStudent.id, enrollmentId: gradeEditTarget.enrollmentId, reason, mode });
       if (res.ok) { showToast(mode === 'educational_drop' ? 'حذف آموزشی ثبت شد.' : 'درس بدون نمره حذف شد.'); setGradeEditModalOpen(false); setTranscriptLoading(true); getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(() => setTranscript([])).finally(() => setTranscriptLoading(false)); }
-      else { showToast(res.error || 'خطا در انجام عملیات.'); }
+      else { showToast(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''))); }
     } finally { setGradeSaving(false); }
   };
 
@@ -487,7 +487,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  setGradeNeedsStepUp(true);
  showToast('🔐 برای ثبت نمره، ابتدا رمز عبور خود را تأیید کنید.');
  } else {
- showToast(res.error || 'خطا در ثبت نمره.');
+ showToast(((res.error || 'خطا در ثبت نمره.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  }
  } catch (err: any) {
  showToast(err?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');

@@ -114,24 +114,30 @@ export default function DocumentRequestUploader({ requests }: { requests: Studen
     if (!file) { setErrors(e => ({ ...e, [requestId]: 'ابتدا فایل مدرک را انتخاب کنید.' })); return; }
     setBusyId(requestId);
     setErrors(e => ({ ...e, [requestId]: '' }));
-    const fd = new FormData();
-    fd.append('requestId', String(requestId));
-    fd.append('file', file);
-    const m = metrics[requestId];
-    if (m) fd.append('clientQuality', JSON.stringify(m));
-    const r = await fetch('/api/student/document-requests/upload', { method: 'POST', body: fd });
-    const j = await r.json().catch(() => ({}));
-    setBusyId(null);
-    if (r.ok) {
-      const q = j.quality;
-      setOkMsg(msg => ({
-        ...msg,
-        [requestId]: '✅ مدرک بارگذاری شد' + (q ? ` — بررسی خودکار کیفیت: ${QUALITY_STATUS_FA[q.status] ?? q.status} (امتیاز ${q.score})` : '') + '؛ در انتظار تأیید کارشناس بایگانی.',
-      }));
-      router.refresh();
-    } else {
-      const issues = j.quality?.issues?.length ? ` (${j.quality.issues.join(' | ')})` : '';
-      setErrors(e => ({ ...e, [requestId]: (j.error ?? 'بارگذاری فایل انجام نشد. لطفاً دوباره تلاش کنید.') + issues }));
+    try {
+      const fd = new FormData();
+      fd.append('requestId', String(requestId));
+      fd.append('file', file);
+      const m = metrics[requestId];
+      if (m) fd.append('clientQuality', JSON.stringify(m));
+      const r = await fetch('/api/student/document-requests/upload', { method: 'POST', body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const q = j.quality;
+        setOkMsg(msg => ({
+          ...msg,
+          [requestId]: '✓ مدرک بارگذاری شد' + (q ? ` — بررسی خودکار کیفیت: ${QUALITY_STATUS_FA[q.status] ?? q.status} (امتیاز ${q.score})` : '') + '؛ در انتظار بررسی کارشناس بایگانی.',
+        }));
+        router.refresh();
+      } else {
+        const issues = j.quality?.issues?.length ? ` (${j.quality.issues.join(' | ')})` : '';
+        const next = j.nextStep ? ` ${j.nextStep}` : ' لطفاً دوباره تلاش کنید. اگر مشکل ادامه داشت با کارشناس آموزش تماس بگیرید.';
+        setErrors(e => ({ ...e, [requestId]: ((j.error ?? 'بارگذاری فایل انجام نشد.') + issues + next) }));
+      }
+    } catch {
+      setErrors(e => ({ ...e, [requestId]: 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره برای بارگذاری تلاش کنید.' }));
+    } finally {
+      setBusyId(null);
     }
   }
 

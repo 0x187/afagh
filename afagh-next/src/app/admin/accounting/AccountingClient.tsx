@@ -435,7 +435,7 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  isPostable,
  });
  if (!res.ok) {
- setError(res.error || 'ثبتِ حساب ناموفق بود.');
+ setError(((res.error || 'ثبتِ حساب ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'ثبتِ حساب ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
@@ -457,7 +457,7 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  const res = await setAccountFlagAction({ id: row.id, field, value });
  setBusy(null);
  if (!res.ok) {
- setError(res.error || 'تغییرِ وضعیت ناموفق بود.');
+ setError(((res.error || 'تغییرِ وضعیت ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'تغییرِ وضعیت ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
@@ -693,7 +693,7 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  });
  setSavingKey(null);
  if (!res.ok) {
- setError(res.error || 'ذخیرهٔ قاعده ناموفق بود.');
+ setError(((res.error || 'ذخیرهٔ قاعده ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'ذخیرهٔ قاعده ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
@@ -842,7 +842,7 @@ function PeriodsTab({ periods, canReopen }: { periods: PeriodRow[]; canReopen: b
  ? await closePeriodAction({ periodId, reason })
  : await reopenPeriodAction({ periodId, reason });
  if (!res.ok) {
- setError(res.error || 'عملیات ناموفق بود.');
+ setError(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
@@ -1019,7 +1019,7 @@ function VouchersTab({
  start(async () => {
  const res = await postManualVoucherAction({ date: date.slice(0, 10), description, lines: payload });
  if (!res.ok) {
- setError(res.error || 'ثبتِ سند ناموفق بود.');
+ setError(((res.error || 'ثبتِ سند ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'ثبتِ سند ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
@@ -1040,7 +1040,7 @@ function VouchersTab({
  start(async () => {
  const res = await reverseVoucherAction({ voucherId, reason });
  if (!res.ok) {
- setError(res.error || 'برگشتِ سند ناموفق بود.');
+ setError(((res.error || 'برگشتِ سند ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'برگشتِ سند ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
@@ -1291,7 +1291,7 @@ function OpeningTab({
  lines: payload,
  });
  if (!res.ok) {
- setError(res.error || 'ثبتِ ماندهٔ افتتاحیه ناموفق بود.');
+ setError(((res.error || 'ثبتِ ماندهٔ افتتاحیه ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'ثبتِ ماندهٔ افتتاحیه ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
@@ -1406,7 +1406,7 @@ function RebuildTab({
  maxRows: parseAmount(maxRows) || 2000,
  });
  if (!res.ok) {
- setError(res.error || 'اجرای بازسازی ناموفق بود.');
+ setError(((res.error || 'اجرای بازسازی ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  notify(((res.error || 'اجرای بازسازی ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }

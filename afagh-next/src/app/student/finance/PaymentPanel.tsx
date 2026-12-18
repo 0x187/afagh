@@ -145,8 +145,9 @@ export default function PaymentPanel({
       )}
 
       {state?.error && (
-        <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">
-          {state.error}
+        <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1">
+          <p className="font-bold">{state.error}</p>
+          <p className="text-xs text-amber-800">اگر این پیام را واضح نمی‌دانید، صفحه را تازه‌سازی کنید یا با امور مالی/آموزش تماس بگیرید.</p>
         </div>
       )}
 

@@ -46,7 +46,7 @@ export default function GradeObjectionsClient(props: {
  start(async () => {
  const res = await actions.reviewAction(id, decision, note);
  if (!res.ok) {
- setMsg(res.error ?? 'خطا در ثبت بررسی.');
+ setMsg(((res.error ?? 'خطا در ثبت بررسی.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  return;
  }
  setOpen(os => os.filter(o => o.id !== id));

@@ -160,7 +160,7 @@ export default function ThesisProposalClient({
     fd.append('categoryId', String(cat.categoryId));
     const resp = await fetch('/api/admin/archive/upload', { method: 'POST', body: fd });
     const j = (await resp.json()) as { ok?: boolean; docId?: number; error?: string };
-    if (!j.ok || !j.docId) return { error: j.error || 'بارگذاری فایل ناموفق بود.' };
+    if (!j.ok || !j.docId) return { error: (j.error || 'بارگذاری فایل ناموفق بود.') + ((j as any).nextStep ? ` ${(j as any).nextStep}` : ' لطفاً دوباره تلاش کنید.') };
     return { docId: j.docId };
   };
 

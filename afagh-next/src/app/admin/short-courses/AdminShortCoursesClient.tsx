@@ -209,7 +209,7 @@ export default function AdminShortCoursesClient({
  maxUsage: 100,
  });
  if (!res.ok) {
- showToast(res.error || 'ساخت کد تخفیف ناموفق بود.');
+ showToast(((res.error || 'ساخت کد تخفیف ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  return;
  }
  setNewDiscountCode('');
@@ -226,7 +226,7 @@ export default function AdminShortCoursesClient({
 
  const handleToggleDiscount = async (id: number, active: boolean) => {
  const res = await toggleDiscountCodeAction(id, active);
- if (!res.ok) { showToast(res.error || 'خطا.'); return; }
+ if (!res.ok) { showToast(((res.error || 'خطا.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''))); return; }
  await reloadDiscounts();
  showToast(active ? 'کد تخفیف فعال شد.' : 'کد تخفیف غیرفعال شد.');
  };
@@ -238,7 +238,7 @@ export default function AdminShortCoursesClient({
  const amount = window.prompt(`مبلغ واریزشده (تومان) — مبلغ دوره: ${expected.toLocaleString('fa-IR')}`, String(expected));
  if (amount === null) return;
  const res = await confirmPaymentAction({ registrationId, paymentRefId: refId, amountPaid: Number(amount) || 0 });
- if (!res.ok) { showToast(res.error || 'خطا در تأیید واریز.'); return; }
+ if (!res.ok) { showToast(((res.error || 'خطا در تأیید واریز.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''))); return; }
  router.refresh();
  showToast(`واریز ثبت شد (کد رهگیری: ${res.data.trackingCode}).`);
  };

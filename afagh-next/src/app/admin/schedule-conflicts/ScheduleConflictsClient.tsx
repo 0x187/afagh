@@ -67,7 +67,7 @@ export default function ScheduleConflictsClient({ terms }: { terms: Term[] }) {
  const res = await loadConflictsAction(tid);
  setLoading(false);
  if (res.ok) setReport(res.report);
- else setError(res.error);
+ else setError(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
  });
  }, []);
 

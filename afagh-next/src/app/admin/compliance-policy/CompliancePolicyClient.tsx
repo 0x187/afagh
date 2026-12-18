@@ -80,7 +80,7 @@ export default function CompliancePolicyClient({ rows, groups, context, override
  setBusy(null);
  setMsg(res.ok
  ? { ok: true, text: `«${row.label}» ذخیره شد. تغییر با دلیل ثبت گردید و بلافاصله در موتور‌ها اعمال میشود.` }
- : { ok: false, text: res.error ?? 'خطا در ذخیره.' });
+ : { ok: false, text: ((res.error ?? 'خطا در ذخیره.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function reset(row: PolicyRow) {
@@ -90,7 +90,7 @@ export default function CompliancePolicyClient({ rows, groups, context, override
  setBusy(null);
  setMsg(res.ok
  ? { ok: true, text: `اورراید «${row.label}» حذف شد → بازگشت به پیش‌فرض قانونی.` }
- : { ok: false, text: res.error ?? 'خطا در حذف.' });
+ : { ok: false, text: ((res.error ?? 'خطا در حذف.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  async function seed() {
@@ -99,7 +99,7 @@ export default function CompliancePolicyClient({ rows, groups, context, override
  setBusy(null);
  setMsg(res.ok
  ? { ok: true, text: `ردیف‌های ۱۴۰۲ تحصیلات تکمیلی: ${res.created.length} ایجاد، ${res.skipped.length} از پیش موجود.${res.created.length ? ' (' + res.created.join('، ') + ')' : ''}` }
- : { ok: false, text: res.error ?? 'خطا در ایجاد ردیف‌ها.' });
+ : { ok: false, text: ((res.error ?? 'خطا در ایجاد ردیف‌ها.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')) });
  }
 
  const changed = (r: PolicyRow) => (draft[r.key] ?? '') !== toText(r.kind, r.value);

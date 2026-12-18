@@ -108,7 +108,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
           const s = m[offering.id]?.status ?? offering.memberOfferingIds?.map(id => m[id]?.status).find(Boolean);
           if (s) setUnfinalizeStatus(s);
         }
-        toast(res.error || 'ثبت درخواست ناموفق بود.', 'error');
+        toast(((res.error || 'ثبت درخواست ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
         return;
       }
       setUnfinalizeStatus('PENDING');
@@ -148,11 +148,11 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
       );
       const text = res.ok
         ? (res.message ?? 'نمرهٔ نهایی از اجزا محاسبه شد.')
-        : (res.error ?? 'محاسبهٔ نمرهٔ نهایی ناموفق بود.');
+        : ((res.error ?? 'محاسبهٔ نمرهٔ نهایی ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''));
       setComputeResult(prev => ({ ...prev, [st.studentId]: { ok: res.ok, text } }));
       toast(text, res.ok ? 'success' : 'error');
     } catch {
-      const text = 'محاسبهٔ نمرهٔ نهایی ناموفق بود.';
+      const text = 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.';
       setComputeResult(prev => ({ ...prev, [st.studentId]: { ok: false, text } }));
       toast(text, 'error');
     } finally {
@@ -397,7 +397,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
               try {
                 const res = await onRequestFinalizeOtp();
                 if (res.ok && res.demoOtp) setDemoOtp(res.demoOtp);
-                if (!res.ok && res.error) toast(res.error, 'error');
+                if (!res.ok && res.error) toast(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
               } finally {
                 setOtpBusy(false);
               }
@@ -688,7 +688,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
                       memberOfferingIds: offering.memberOfferingIds,
                     });
                     if (!res.ok) {
-                      toast(res.error || 'تأیید ناموفق بود.', 'error');
+                      toast(((res.error || 'تأیید ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
                       return;
                     }
                     dispatch({ type: 'SIGN_OFFERING' });

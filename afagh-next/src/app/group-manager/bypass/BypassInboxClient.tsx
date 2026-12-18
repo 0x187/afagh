@@ -41,7 +41,7 @@ export default function BypassInboxClient({ rows }: { rows: BypassRequestRow[] }
       const res = await fn();
       setBusyId(null);
       if (!res.ok) {
-        setError(res.error || 'عملیات ناموفق بود.');
+        setError(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       after?.();

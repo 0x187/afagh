@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { submitProvisionalObjectionAction, submitSheetReviewAction } from './objection-actions';
+import ErrorNotice from '@/components/ui/ErrorNotice';
 
 export type ObjectionRequestState = {
   id: number;
@@ -78,7 +79,7 @@ export default function GradeObjectionPanel({
   const [text, setText] = useState('');
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; nextStep?: string } | null>(null);
   const [done, setDone] = useState<{ enrollmentId: number; mode: 'OBJECTION' | 'REVIEW' } | null>(null);
 
   const openRow = open ? terms.flatMap(t => t.rows).find(r => r.enrollmentId === open.enrollmentId) ?? null : null;
@@ -88,38 +89,43 @@ export default function GradeObjectionPanel({
     if (!open) return;
     setBusy(true);
     setError(null);
-    const res = open.mode === 'OBJECTION'
-      ? await submitProvisionalObjectionAction(open.enrollmentId, text)
-      : await submitSheetReviewAction(open.enrollmentId, text);
-    setBusy(false);
-    if (res.ok) {
-      const optimistic: ObjectionRequestState = {
-        id: 0,
-        kind: open.mode,
-        status: open.mode === 'OBJECTION' ? 'OBJECTION_PENDING' : 'PENDING_HEAD',
-        reasonText: text.trim(),
-        professorReply: null,
-        proposedTotal: null,
-        regradeNote: null,
-        councilDecision: null,
-        councilNote: null,
-        createdAt: new Date().toISOString(),
-      };
-      setLocal(prev => {
-        const cur = prev[open.enrollmentId] ?? {};
-        return {
-          ...prev,
-          [open.enrollmentId]: open.mode === 'OBJECTION'
-            ? { ...cur, objection: optimistic }
-            : { ...cur, review: optimistic },
+    try {
+      const res = open.mode === 'OBJECTION'
+        ? await submitProvisionalObjectionAction(open.enrollmentId, text)
+        : await submitSheetReviewAction(open.enrollmentId, text);
+      if (res.ok) {
+        const optimistic: ObjectionRequestState = {
+          id: 0,
+          kind: open.mode,
+          status: open.mode === 'OBJECTION' ? 'OBJECTION_PENDING' : 'PENDING_HEAD',
+          reasonText: text.trim(),
+          professorReply: null,
+          proposedTotal: null,
+          regradeNote: null,
+          councilDecision: null,
+          councilNote: null,
+          createdAt: new Date().toISOString(),
         };
-      });
-      setDone({ enrollmentId: open.enrollmentId, mode: open.mode });
-      setOpen(null);
-      setText('');
-      setAck(false);
-    } else {
-      setError(res.error || 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.');
+        setLocal(prev => {
+          const cur = prev[open.enrollmentId] ?? {};
+          return {
+            ...prev,
+            [open.enrollmentId]: open.mode === 'OBJECTION'
+              ? { ...cur, objection: optimistic }
+              : { ...cur, review: optimistic },
+          };
+        });
+        setDone({ enrollmentId: open.enrollmentId, mode: open.mode });
+        setOpen(null);
+        setText('');
+        setAck(false);
+      } else {
+        setError({ message: res.error || 'ثبت درخواست انجام نشد.', nextStep: (res as any).nextStep || 'دوباره تلاش کنید. اگر مشکل ادامه داشت با آموزش تماس بگیرید.' });
+      }
+    } catch {
+      setError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -312,7 +318,7 @@ export default function GradeObjectionPanel({
                 : 'دلیل درخواست بازبینی برگه را دقیق بنویسید (حداقل ۱۰ کاراکتر)...'}
               className="w-full border border-slate-300 rounded-xl p-2 text-xs"
             />
-            {error && <p className="text-2xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">{error}</p>}
+            {error && <ErrorNotice message={error.message} nextStep={error.nextStep} className="p-2 text-2xs" />}
             <div className="flex items-center justify-end gap-2">
               <button onClick={() => setOpen(null)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">انصراف</button>
               <button

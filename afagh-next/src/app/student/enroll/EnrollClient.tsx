@@ -22,6 +22,7 @@ import { isSafeLinkUrl } from '@/lib/safe-url';
 import { useToast } from '@/components/ui/Toast';
 import { BYPASS_KIND_LABEL, BYPASS_STATUS_LABEL, type BypassRequestRow } from '@/lib/bypass-labels';
 import { askConfirm } from '@/lib/ui-feedback';
+import { presentError } from '@/lib/error-engine';
 
 export type ClassScheduleItem = {
   dayOfWeek: number;
@@ -494,8 +495,9 @@ export default function EnrollClient(props: {
 
   // عملیاتِ سبد: نتیجهٔ سرور (از جمله گیتِ پنجرهٔ انتخاب واحد) باید دیده شود —
   // پیش از این پیام موفقیت بی‌قید چاپ می‌شد، حتی وقتی سرور خطا برگردانده بود.
-  function failMsg(e: unknown) {
-    return `⛔ ${e instanceof Error && e.message ? e.message : 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.'}`;
+    function failMsg(e: unknown) {
+    const p = presentError(e, { code: 'NETWORK', message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید. اگر مشکل ادامه داشت، صفحه را تازه‌سازی کنید.' });
+    return `✖ ${p.message} ${p.nextStep}`;
   }
 
   /** جایگزینی سبد با عکس فوریِ برگشتی از اکشن — بدون refresh صفحه. */
@@ -544,38 +546,52 @@ export default function EnrollClient(props: {
   }
 
   async function requestBypass(id: number, kind: 'PREREQ' | 'EXAM_CONFLICT') {
-    if (!windowOpen) { setMsg(`⛔ ${windowClosedMessage}`); return; }
+    if (!windowOpen) { setMsg(`✖ ${windowClosedMessage}`); return; }
     setBusy(true);
     setMsg('در حال ثبت درخواست…');
-    const res = await requestBypassAction(id, kind);
-    setBusy(false);
-    setMsg(res.ok
-      ? '✅ درخواست ثبت شد؛ صندلی درس تا تصمیم مدیر گروه / کارشناس آموزش برای شما رزرو می‌ماند.'
-      : `⛔ ${res.error || 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.'}`);
-    // این جریان فهرست «درخواست‌های در انتظار تصمیم» را تغییر می‌دهد که در عکس فوری سبد نیست
-    router.refresh();
+    try {
+      const res = await requestBypassAction(id, kind);
+      setMsg(res.ok
+        ? '✓ درخواست ثبت شد؛ نتیجه پس از بررسی مدیر گروه / کارشناس آموزش برای شما مشخص می‌ماند.'
+        : `✖ ${(res.error || 'ثبت درخواست انجام نشد.') + ((res as any).nextStep ? ` ${(res as any).nextStep}` : ' لطفاً دوباره تلاش کنید.')}`);
+      router.refresh();
+    } catch (e) {
+      setMsg(failMsg(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function requestHigherTerm(id: number) {
-    if (!windowOpen) { setMsg(`⛔ ${windowClosedMessage}`); return; }
+    if (!windowOpen) { setMsg(`✖ ${windowClosedMessage}`); return; }
     setBusy(true);
     setMsg('در حال ثبت درخواست اخذ از ترم بالاتر…');
-    const res = await requestHigherTermAction(id);
-    setBusy(false);
-    setMsg(res.ok
-      ? '✅ درخواست اخذ از ترم بالاتر ثبت شد؛ صندلی درس تا تصمیم مدیر گروه / کارشناس آموزش برای شما رزرو می‌ماند.'
-      : `⛔ ${res.error || 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.'}`);
-    router.refresh();
+    try {
+      const res = await requestHigherTermAction(id);
+      setMsg(res.ok
+        ? '✓ درخواست اخذ از ترم بالاتر ثبت شد؛ نتیجه پس از بررسی مدیر گروه / کارشناس آموزش برای شما مشخص می‌ماند.'
+        : `✖ ${(res.error || 'ثبت درخواست انجام نشد.') + ((res as any).nextStep ? ` ${(res as any).nextStep}` : ' لطفاً دوباره تلاش کنید.')}`);
+      router.refresh();
+    } catch (e) {
+      setMsg(failMsg(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function cancelBypass(id: number) {
     if (!(await askConfirm({ title: 'تأیید عملیات', body: 'درخواست لغو شود؟ صندلی رزروشده آزاد می‌شود.', confirmText: 'تأیید', cancelText: 'انصراف', danger: false }))) return;
     setBusy(true);
     setMsg('');
-    const res = await cancelBypassAction(id);
-    setBusy(false);
-    setMsg(res.ok ? 'درخواست لغو شد.' : `⛔ ${(res.error || 'لغو درخواست انجام نشد.') + ((res as any).nextStep ? ` ${ (res as any).nextStep}` : '')}`);
-    router.refresh();
+    try {
+      const res = await cancelBypassAction(id);
+      setMsg(res.ok ? 'درخواست لغو شد.' : `✖ ${(res.error || 'لغو درخواست انجام نشد.') + ((res as any).nextStep ? ` ${(res as any).nextStep}` : ' دوباره تلاش کنید.')}`);
+      router.refresh();
+    } catch (e) {
+      setMsg(failMsg(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function switchGroup(newOfferingId: number) {

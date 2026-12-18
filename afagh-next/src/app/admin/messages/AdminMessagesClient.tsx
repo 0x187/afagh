@@ -46,7 +46,7 @@ export default function AdminMessagesClient({ data }: { data: AdminMessagesPage 
         targetUserId: audience === 'USER' ? targetUserId : undefined,
       });
       if (!res.ok) {
-        setError(res.error);
+        setError(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       setMessage(`پیام با موفقیت برای ${res.recipientCount.toLocaleString('fa-IR')} گیرنده ارسال شد.`);

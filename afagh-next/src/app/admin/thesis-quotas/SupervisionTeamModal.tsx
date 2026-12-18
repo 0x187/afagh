@@ -108,7 +108,7 @@ export default function SupervisionTeamModal({
       .then((res) => {
         if (cancelled) return;
         if (!res.ok) {
-          setError(res.error);
+          setError(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
           setSlots(emptySlots());
           return;
         }
@@ -211,7 +211,7 @@ export default function SupervisionTeamModal({
         })),
       });
       if (!res.ok) {
-        setError(res.error);
+        setError(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       onClose();
