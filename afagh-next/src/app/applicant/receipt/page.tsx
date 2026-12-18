@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { loadApplicantReceipt, readApplicantSession } from '@/lib/applicant-portal-server';
+import { PRINT_FORM_KIND_META, PRINT_FORM_KINDS } from '@/lib/print-forms-core';
 import PrintButton from '../PrintButton';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,40 @@ export default async function ApplicantReceiptPage() {
             بازگشت به پرتال داوطلب
           </Link>
         </div>
+
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm print:hidden">
+          <h2 className="text-xs font-black text-slate-800">چاپ فرم‌های ثبت‌نام، تعهد و تأییدیه</h2>
+          <p className="mt-1 text-2xs leading-6 text-slate-500">
+            این فرم‌ها بر اساس اطلاعات همین پروندهٔ داوطلب و بدون شمارهٔ دانشجویی صادر می‌شوند.
+            نسخهٔ رسمی مقادیر کامل دارد؛ نسخهٔ غیررسمی فیلدهای حساس را ماسک می‌کند.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {PRINT_FORM_KINDS.map((kind) => (
+              <Link
+                key={kind}
+                prefetch={false}
+                href={`/applicant/receipt/print-forms?kind=${kind}&copy=OFFICIAL`}
+                className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-2xs font-bold text-indigo-900 hover:bg-indigo-100"
+              >
+                {PRINT_FORM_KIND_META[kind].title}
+                <span className="mt-0.5 block text-3xs font-semibold text-indigo-700">نسخهٔ رسمی</span>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-3xs text-slate-500">
+            <span className="font-bold">نسخهٔ غیررسمی (ماسک‌شده):</span>
+            {PRINT_FORM_KINDS.map((kind) => (
+              <Link
+                key={`${kind}-unofficial`}
+                prefetch={false}
+                href={`/applicant/receipt/print-forms?kind=${kind}&copy=UNOFFICIAL`}
+                className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-bold text-slate-700 hover:bg-slate-100"
+              >
+                {PRINT_FORM_KIND_META[kind].title}
+              </Link>
+            ))}
+          </div>
+        </section>
 
         <article className="rounded-3xl border border-slate-300 bg-white p-8 shadow-sm print:rounded-none print:border-0 print:shadow-none">
           <header className="border-b-2 border-slate-800 pb-4 text-center">

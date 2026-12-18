@@ -5,7 +5,9 @@ import {
  getTermOfferings,
  listBroadcastHistory,
  previewBroadcastCount,
+ previewBulkSmsAction,
  sendBroadcast,
+ sendBulkSmsAction,
  type BroadcastAudience,
  type BroadcastFilters,
  type BroadcastRecord,
@@ -13,6 +15,7 @@ import {
  type TermOffering,
 } from './actions';
 import type { Channel } from '@/lib/messaging';
+import { getSmsBulkTemplate, SMS_BULK_TEMPLATES, type SmsBulkPreviewResult, type SmsBulkSendResult } from '@/lib/sms-bulk-core';
 import { askConfirm } from '@/lib/ui-feedback';
 
 const CHANNELS: { key: Channel; label: string }[] = [
@@ -65,6 +68,10 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  const [result, setResult] = useState<string | null>(null);
  const [history, setHistory] = useState<BroadcastRecord[]>([]);
  const [historyOpen, setHistoryOpen] = useState(false);
+ const [smsTemplateId, setSmsTemplateId] = useState(() => String(SMS_BULK_TEMPLATES[0]?.id ?? 1));
+ const [smsBusy, setSmsBusy] = useState(false);
+ const [smsPreview, setSmsPreview] = useState<SmsBulkPreviewResult | null>(null);
+ const [smsResult, setSmsResult] = useState<SmsBulkSendResult | null>(null);
 
  const departments = useMemo(
  () => filters.departments.filter(d => !facultyId || d.facultyId === Number(facultyId)),
@@ -159,6 +166,47 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  if (r.ok) setHistory(r.records);
  } catch {
  /* تاریخچه اختیاری است — خطایش مزاحم ارسال نمی‌شود */
+ }
+ };
+
+ const previewBulkSms = async () => {
+ setSmsBusy(true);
+ setSmsResult(null);
+ try {
+ const r = await previewBulkSmsAction(audience(), Number(smsTemplateId));
+ setSmsPreview(r);
+ } catch {
+ setSmsPreview({
+ ok: false, status: 'SKIPPED', enabled: false, count: 0, validCount: 0, invalidCount: 0,
+ maskedSample: [], error: 'خطا در ارتباط با سرور.', reason: 'NETWORK',
+ });
+ } finally {
+ setSmsBusy(false);
+ }
+ };
+
+ const sendBulkSms = async () => {
+ const template = getSmsBulkTemplate(Number(smsTemplateId));
+ const ok = await askConfirm({
+ title: 'پیامک گروهی ارسال شود؟',
+ body: `قالب «${template?.title ?? ''}» برای ${smsPreview?.ok ? smsPreview.validCount.toLocaleString('fa-IR') + ' گیرندهٔ دارای شمارهٔ معتبر' : 'مخاطبان فیلترشده'} ارسال می‌شود. این عمل قابل بازگشت نیست.`,
+ confirmText: 'ارسال پیامک',
+ danger: true,
+ });
+ if (!ok) return;
+ setSmsBusy(true);
+ setSmsResult(null);
+ try {
+ const r = await sendBulkSmsAction(audience(), Number(smsTemplateId));
+ setSmsResult(r);
+ if (r.ok || r.sent > 0) refreshHistory();
+ } catch {
+ setSmsResult({
+ ok: false, status: 'FAILED', sent: 0, failed: 0, skipped: 0, maskedSample: [],
+ error: 'خطا در ارتباط با سرور.', reason: 'NETWORK',
+ });
+ } finally {
+ setSmsBusy(false);
  }
  };
 
@@ -362,6 +410,87 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  {busy ? 'در حال ارسال…' : '🚀 ارسال همگانی'}
  </button>
  </div>
+ </div>
+
+ {/* ── پیامک گروهی محدود ── */}
+ <div className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
+ <div>
+ <h3 className="font-black text-sm text-slate-900">۳️⃣ پیامک گروهی (محدود)</h3>
+ <p className="mt-1 text-2xs leading-6 text-slate-600">
+ این بخش به‌صورت پیش‌فرض غیرفعال است و فقط با فعال‌شدن صریح فلگ و تنظیم سرویس‌دهنده کار می‌کند.
+ فقط قالب‌های مجاز و مخاطبان همین دانشگاه با سقف تعداد مجاز ارسال می‌شوند؛ شماره‌ها فقط به‌صورت ماسک‌شده نمایش داده می‌شوند.
+ </p>
+ </div>
+ <label className="block text-xs font-bold text-slate-600">
+ قالب پیامک مجاز
+ <select
+ value={smsTemplateId}
+ onChange={e => { setSmsTemplateId(e.target.value); setSmsPreview(null); setSmsResult(null); }}
+ className={sel + ' mt-1'}
+ >
+ {SMS_BULK_TEMPLATES.map(t => (
+ <option key={t.id} value={t.id}>{t.title}</option>
+ ))}
+ </select>
+ </label>
+ <div className="flex flex-wrap items-center gap-2">
+ <button
+ onClick={previewBulkSms}
+ disabled={smsBusy}
+ className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-900 disabled:opacity-60"
+ >
+ {smsBusy ? '…' : '🔍 پیش‌نمایش پیامک'}
+ </button>
+ <button
+ onClick={sendBulkSms}
+ disabled={smsBusy}
+ className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-black text-white hover:bg-amber-800 disabled:opacity-60"
+ >
+ {smsBusy ? 'در حال بررسی…' : '📲 ارسال پیامک گروهی'}
+ </button>
+ </div>
+ {smsPreview && (
+ smsPreview.ok ? (
+ <div className="rounded-xl border border-emerald-200 bg-white/70 p-3 text-2xs leading-6 text-slate-700">
+ <p className="font-black text-emerald-900">
+ {smsPreview.validCount.toLocaleString('fa-IR')} گیرندهٔ دارای شمارهٔ معتبر
+ {smsPreview.invalidCount > 0 ? ` · ${smsPreview.invalidCount.toLocaleString('fa-IR')} بدون شمارهٔ معتبر` : ''}
+ </p>
+ {smsPreview.maskedSample.length > 0 && (
+ <div className="mt-1 flex flex-wrap gap-1.5" dir="ltr">
+ {smsPreview.maskedSample.map((m, i) => (
+ <span key={`${m}-${i}`} className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-2xs text-slate-700">{m}</span>
+ ))}
+ </div>
+ )}
+ </div>
+ ) : (
+ <div className="rounded-xl border border-slate-200 bg-white/70 p-3 text-xs font-black text-slate-800">
+ ⛔ {smsPreview.error ?? 'پیش‌نمایش ممکن نیست.'}
+ </div>
+ )
+ )}
+ {smsResult && (
+ <div className="rounded-xl border border-slate-200 bg-white/70 p-3 text-xs leading-6 text-slate-800">
+ <p className="font-black">
+ {smsResult.status === 'SENT' ? '✅ ارسال پیامک گروهی انجام شد.' :
+ smsResult.status === 'DISABLED' ? '⏸️ ارسال پیامک غیرفعال است.' :
+ smsResult.status === 'PARTIAL' ? '⚠️ بخشی از ارسال انجام شد.' :
+ smsResult.status === 'SKIPPED' ? '⏭️ ارسال انجام نشد.' : '⛔ ارسال ناموفق بود.'}
+ </p>
+ <p className="text-2xs text-slate-600">
+ ارسال‌شده: {smsResult.sent.toLocaleString('fa-IR')} · ناموفق: {smsResult.failed.toLocaleString('fa-IR')} · ردشده: {smsResult.skipped.toLocaleString('fa-IR')}
+ </p>
+ {smsResult.error && <p className="mt-1 text-2xs font-bold text-red-700">{smsResult.error}</p>}
+ {smsResult.maskedSample.length > 0 && (
+ <div className="mt-1 flex flex-wrap gap-1.5" dir="ltr">
+ {smsResult.maskedSample.map((m, i) => (
+ <span key={`${m}-${i}`} className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-2xs text-slate-700">{m}</span>
+ ))}
+ </div>
+ )}
+ </div>
+ )}
  </div>
 
  {report && (

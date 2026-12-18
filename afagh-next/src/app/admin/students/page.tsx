@@ -8,6 +8,7 @@ import { currentExpertFilters, scopedMajorIds } from '@/lib/expert-scope';
 import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/university-scope';
 import { escapeLikeChars, fullNameCond, normalizeFa, normCol, toEnDigits } from '@/lib/persian-search';
 import { getSetting } from '@/lib/settings';
+import { PRINT_FORM_ROLES } from '@/lib/print-forms-core';
 import StudentsManagerClient from './StudentsManagerClient';
 import ReportPanel from './ReportPanel';
 import {
@@ -70,6 +71,7 @@ export default async function AdminStudentsPage({
  const canViewFinance = user.roles.some(r => r === 'ADMIN' || r === 'FINANCE_EXPERT' || r === 'FINANCE');
  // تغییر وضعیت نیمسال (مرخصی/حذف ترم) و ساخت ترم — کارشناس آموزش، مدیر، فارغ‌التحصیلی
  const canEditTermStatus = user.roles.some(r => r === 'ADMIN' || r === 'EDU_EXPERT' || r === 'GRADUATEAFFAIRS');
+  const canPrintForms = user.roles.some(r => PRINT_FORM_ROLES.includes(r));
  // صادرکنندهٔ کارنامه: نام کاربر جاری + نقش اداری‌اش (نه نقش دانشجو)
  const roleLabels = (await import('@/lib/panel-links')).ROLE_LABELS;
  const issuerRole = user.roles
@@ -570,6 +572,7 @@ const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).l
  staffList={undefined}
  canEditGrades={canEditGrades}
  canEditProfile={user.roles.includes('ADMIN')}
+  canPrintForms={canPrintForms}
  canEditTermStatus={canEditTermStatus}
  issuerName={user.name}
  issuerRole={issuerRole}

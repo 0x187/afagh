@@ -19,6 +19,15 @@ import {
   submitApplicant,
   verifyApplicantAccess,
 } from '@/lib/applicant-portal-server';
+import {
+  buildPrintFormMeta,
+  buildPrintFormRows,
+  validatePrintFormInput,
+} from '@/lib/print-forms-core';
+import {
+  loadApplicantPrintFormStudent,
+  recordApplicantPrintFormGenerated,
+} from '@/lib/print-forms-server';
 
 const FLASH_ERROR = 'applicant_flash_error';
 const FLASH_NOTICE = 'applicant_flash_notice';
@@ -145,4 +154,54 @@ export async function logoutApplicantAction(): Promise<void> {
   await clearApplicantSessionCookie();
   await flash('notice', 'از پرتال داوطلب خارج شدید.');
   redirect('/applicant');
+}
+
+/**
+ * تولید فرم چاپی ثبت‌نام/تعهد/تأییدیه برای خودِ داوطلب (P2-02).
+ * فقط از نشست معتبر داوطلب استفاده می‌کند؛ هیچ شناسهٔ داوطلب/پرونده از
+ * ورودی پذیرفته نمی‌شود و خروجی به همان پروندهٔ نشست محدود است.
+ */
+export async function generateApplicantPrintFormAction(input: {
+  kind?: unknown;
+  copy?: unknown;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  meta?: ReturnType<typeof buildPrintFormMeta>;
+  rows?: ReturnType<typeof buildPrintFormRows>;
+}> {
+  try {
+    const ctx = await readApplicantSession();
+    if (!ctx) return { ok: false, error: 'نشست داوطلب معتبر نیست. دوباره وارد شوید.' };
+
+    const student = await loadApplicantPrintFormStudent({
+      submissionId: ctx.submission.id,
+      universityId: ctx.session.universityId,
+    });
+    if (!student) return { ok: false, error: 'اطلاعات ثبت‌نام داوطلب یافت نشد.' };
+
+    const validation = validatePrintFormInput({ kind: input.kind, copy: input.copy, student });
+    if (!validation.ok || !validation.kind || !validation.copy) {
+      return { ok: false, error: validation.errors.join(' ') || 'ورودی فرم نامعتبر است.' };
+    }
+
+    const record = await recordApplicantPrintFormGenerated({
+      universityId: ctx.session.universityId,
+      submissionId: student.applicantSubmissionId,
+      kind: validation.kind,
+      copy: validation.copy,
+    });
+
+    const meta = buildPrintFormMeta({
+      kind: validation.kind,
+      copy: validation.copy,
+      generatedAt: record.generatedAtIso,
+      version: record.version,
+    });
+    const rows = buildPrintFormRows({ kind: validation.kind, copy: validation.copy, student });
+
+    return { ok: true, meta, rows };
+  } catch {
+    return { ok: false, error: 'خطا در تولید فرم چاپی.' };
+  }
 }

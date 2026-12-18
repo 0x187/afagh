@@ -128,6 +128,7 @@ export default function StudentsManagerClient(props: {
  /** EDU_EXPERT / ADMIN / GRADUATEAFFAIRS — تغییر وضعیت نیمسال و ساخت ترم مرخصی */
  canEditTermStatus?: boolean;
  /** فقط ADMIN — ویرایش/ذخیرهٔ پروندهٔ دانشجو و استاد (سمت سرور هم همین است) */
+ canPrintForms?: boolean;
  canEditProfile?: boolean;
  /** ADMIN / EDU_EXPERT / GRADUATEAFFAIRS — اکشن تغییر آیین‌نامهٔ دانشجو */
  canEditRegulation?: boolean;
@@ -976,6 +977,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  onField={pf}
  editing={studentEditing}
  canEditProfile={canEditProfile}
+ canPrintForms={props.canPrintForms ?? false}
  canEditRegulation={canEditRegulation}
  saving={profileSaving}
  dirty={profileDirty}

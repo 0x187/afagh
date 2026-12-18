@@ -148,6 +148,7 @@ export type StudentProfilePanelProps = {
  onField: (key: string, value: string | number) => void;
  editing: boolean;
  /** فقط ADMIN — ذخیرهٔ پروندهٔ دانشجو سمت سرور هم فقط ADMIN است */
+ canPrintForms?: boolean;
  canEditProfile: boolean;
  /** ADMIN / EDU_EXPERT / GRADUATEAFFAIRS — اکشن تغییر آیین‌نامه */
  canEditRegulation: boolean;
@@ -182,6 +183,7 @@ export default function StudentProfilePanel({
  profile,
  onField,
  editing,
+ canPrintForms,
  canEditProfile,
  canEditRegulation,
  saving,
@@ -325,7 +327,19 @@ export default function StudentProfilePanel({
  onEdit={onEdit}
  onSave={onSave}
  onCancel={onCancel}
- extraActions={canEditProfile && !editing && onDelete ? (
+ extraActions={canPrintForms || (canEditProfile && !editing && onDelete) ? (
+ <>
+ {canPrintForms && (
+ <Link
+ prefetch={false}
+ href={`/admin/students/print-forms?studentId=${student.id}&kind=REGISTRATION&copy=OFFICIAL`}
+ className="rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100"
+ title="فرم‌های چاپی ثبت‌نام، تعهد و تأییدیه"
+ >
+ 🖨️ فرم‌های چاپی
+ </Link>
+ )}
+ {canEditProfile && !editing && onDelete && (
  <button
  type="button"
  onClick={onDelete}
@@ -334,6 +348,8 @@ export default function StudentProfilePanel({
  >
  🗑️ حذف کامل
  </button>
+ )}
+ </>
  ) : undefined}
  />
 

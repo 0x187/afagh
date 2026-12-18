@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { listMyVirtualOfferings } from './actions';
 import ProfVirtualClassesClient from './ProfVirtualClassesClient';
@@ -16,6 +17,13 @@ export default async function ProfVirtualClassesPage() {
           تعریف کنید تا دانشجویان آن را در داشبورد خود ببینند و با یک کلیک وارد شوند. «شروع جلسه» اتاق مدیریت
           جلسه را برای شما باز می‌کند.
         </p>
+        <Link
+          href="/professor/virtual-classes/recordings"
+          prefetch={false}
+          className="inline-block mt-2 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-900 font-bold text-2xs"
+        >
+          🎬 آرشیو ضبط‌های کلاس‌های من
+        </Link>
       </div>
       {res.ok ? (
         <ProfVirtualClassesClient rows={res.rows} />

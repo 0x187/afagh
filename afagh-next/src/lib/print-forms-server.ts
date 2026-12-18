@@ -5,12 +5,16 @@ import 'server-only';
  * بارگذاری دانشجو فقط در دانشگاه فعال (fail-closed) و ثبت ممیزی تولید فرم.
  * منطق خالص (ماسک، متادیتا، جزئیات ممیزی) در print-forms-core.ts است.
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { academic_terms, degree_level_configs, majors, students, users } from '@/db/schema';
+import { academic_terms, admissions_staging, applicant_submissions, audit_logs, degree_level_configs, majors, students, users } from '@/db/schema';
 import { writeAuditEntry } from '@/lib/audit-writer';
+import { formatJalaliDateTime } from '@/lib/calendar';
+import { decryptPii } from '@/lib/pii';
 import { isRealUniversityId } from '@/lib/university-scope';
 import {
+  PRINT_FORM_APPLICANT_ENTITY_TYPE,
+  PRINT_FORM_ENTITY_TYPE,
   PRINT_FORM_GENERATED_ACTION,
   PRINT_FORM_VERSION,
   buildPrintFormAuditDetails,
@@ -163,4 +167,270 @@ export async function recordPrintFormGenerated(input: {
   });
 
   return { generatedAtIso, version: PRINT_FORM_VERSION };
+}
+
+function positiveId(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+function safeDecryptPii(value: string | null | undefined): string {
+  try {
+    return decryptPii(value) || '';
+  } catch {
+    return '';
+  }
+}
+
+export type LoadedApplicantPrintFormStudent = LoadedPrintFormStudent & {
+  applicantSubmissionId: number;
+  trackingCode: string;
+};
+
+/**
+ * خواندن داوطلب از پروندهٔ خودش برای فرم‌های چاپی (فقط نشست معتبر داوطلب).
+ * شمارهٔ دانشجویی هنوز صادر نشده؛ کد رهگیری به‌عنوان شناسهٔ نمایشی مبنا است
+ * و در صفحهٔ داوطلب با برچسب «کد رهگیری» نشان داده می‌شود. بدون دانشگاه
+ * معتبر یا کد رهگیری، null برمی‌گردد (fail-closed).
+ */
+export async function loadApplicantPrintFormStudent(input: {
+  submissionId: number | null | undefined;
+  universityId: number | null | undefined;
+}): Promise<LoadedApplicantPrintFormStudent | null> {
+  if (!isRealUniversityId(input.universityId)) return null;
+  const universityId = input.universityId;
+  const submissionId = positiveId(input.submissionId);
+  if (!submissionId) return null;
+
+  const [sub] = await db
+    .select({
+      id: applicant_submissions.id,
+      universityId: applicant_submissions.universityId,
+      stagingId: applicant_submissions.stagingId,
+      trackingCode: applicant_submissions.trackingCode,
+      status: applicant_submissions.status,
+      nationalCodeEnc: applicant_submissions.nationalCodeEnc,
+      mobileEnc: applicant_submissions.mobileEnc,
+      fullName: applicant_submissions.fullName,
+      formJson: applicant_submissions.formJson,
+    })
+    .from(applicant_submissions)
+    .where(and(
+      eq(applicant_submissions.id, submissionId),
+      eq(applicant_submissions.universityId, universityId),
+    ))
+    .limit(1);
+  if (!sub || sub.universityId !== universityId) return null;
+  const trackingCode = String(sub.trackingCode ?? '').trim();
+  if (!trackingCode) return null;
+
+  let staging:
+    | {
+        fullName: string | null;
+        nationalCode: string | null;
+        nationalCodeEnc: string | null;
+        mobile: string | null;
+        mappedMajorId: number | null;
+        degreeLevelId: number | null;
+        entryYear: number | null;
+      }
+    | undefined;
+  if (sub.stagingId) {
+    [staging] = await db
+      .select({
+        fullName: admissions_staging.fullName,
+        nationalCode: admissions_staging.nationalCode,
+        nationalCodeEnc: admissions_staging.nationalCodeEnc,
+        mobile: admissions_staging.mobile,
+        mappedMajorId: admissions_staging.mappedMajorId,
+        degreeLevelId: admissions_staging.degreeLevelId,
+        entryYear: admissions_staging.entryYear,
+      })
+      .from(admissions_staging)
+      .where(and(
+        eq(admissions_staging.id, sub.stagingId),
+        eq(admissions_staging.universityId, universityId),
+      ))
+      .limit(1);
+  }
+
+  const snapshot = (
+    sub.formJson && typeof sub.formJson === 'object' ? sub.formJson : {}
+  ) as Record<string, unknown>;
+
+  const nationalCode =
+    safeDecryptPii(sub.nationalCodeEnc) ||
+    safeDecryptPii(staging?.nationalCodeEnc) ||
+    String(staging?.nationalCode ?? snapshot.nationalCode ?? '').trim();
+  const fullName = String(staging?.fullName ?? sub.fullName ?? snapshot.fullName ?? '').trim();
+  const mobile =
+    safeDecryptPii(sub.mobileEnc) ||
+    String(staging?.mobile ?? snapshot.mobile ?? '').trim();
+
+  const majorId = positiveId(staging?.mappedMajorId) ?? positiveId(snapshot.majorId);
+  const degreeLevelId = positiveId(staging?.degreeLevelId) ?? positiveId(snapshot.degreeLevelId);
+  const entryYear = positiveId(staging?.entryYear) ?? positiveId(snapshot.entryYear);
+
+  let majorName: string | null = null;
+  if (majorId) {
+    const [m] = await db
+      .select({ name: majors.name })
+      .from(majors)
+      .where(eq(majors.id, majorId))
+      .limit(1);
+    majorName = m?.name ?? null;
+  }
+
+  let degreeTitle: string | null = null;
+  if (degreeLevelId) {
+    const [d] = await db
+      .select({ title: degree_level_configs.title })
+      .from(degree_level_configs)
+      .where(eq(degree_level_configs.id, degreeLevelId))
+      .limit(1);
+    degreeTitle = d?.title ?? null;
+  }
+
+  return {
+    id: sub.id,
+    universityId,
+    applicantSubmissionId: sub.id,
+    trackingCode,
+    fullName,
+    fatherName: null,
+    nationalCode: nationalCode || null,
+    birthCertNo: null,
+    birthCertSeries: null,
+    mobile: mobile || null,
+    email: null,
+    address: null,
+    postalCode: null,
+    studentCode: trackingCode,
+    major: majorName,
+    degree: degreeTitle,
+    entryYear,
+    termTitle: null,
+    statusTitle: sub.status === 'SUBMITTED' ? 'ثبت نهایی شده' : 'در حال تکمیل',
+  };
+}
+
+/** ثبت ممیزی تولید فرم چاپی توسط خود داوطلب (بدون PII و با دامنهٔ دانشگاه/پرونده). */
+export async function recordApplicantPrintFormGenerated(input: {
+  universityId: number;
+  submissionId: number;
+  kind: PrintFormKind;
+  copy: PrintCopyKind;
+  generatedAtIso?: string;
+}): Promise<RecordPrintFormGeneratedResult> {
+  if (!isRealUniversityId(input.universityId)) {
+    throw new Error('دانشگاه فعال مشخص نیست.');
+  }
+  const submissionId = positiveId(input.submissionId);
+  if (!submissionId) throw new Error('پروندهٔ داوطلب مشخص نیست.');
+
+  const parsed = input.generatedAtIso ? new Date(input.generatedAtIso) : null;
+  const generatedAtIso =
+    parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : new Date().toISOString();
+
+  const details = {
+    ...buildPrintFormAuditDetails({
+      universityId: input.universityId,
+      kind: input.kind,
+      copy: input.copy,
+      studentId: null,
+      version: PRINT_FORM_VERSION,
+      generatedAtIso,
+    }),
+    applicantSubmissionId: submissionId,
+  };
+
+  await db.transaction(async (tx) => {
+    await writeAuditEntry(tx, {
+      actorUserId: null,
+      action: PRINT_FORM_GENERATED_ACTION,
+      entityType: PRINT_FORM_APPLICANT_ENTITY_TYPE,
+      entityId: submissionId,
+      details: JSON.stringify(details),
+    });
+  });
+
+  return { generatedAtIso, version: PRINT_FORM_VERSION };
+}
+
+export type PrintFormGenerationHistoryItem = {
+  id: number;
+  kind: string;
+  copy: string;
+  version: string;
+  generatedAtIso: string;
+  generatedAtJalali: string;
+};
+
+function unwrapAuditDetails(raw: string | null): Record<string, unknown> | null {
+  if (!raw) return null;
+  try {
+    const outer = JSON.parse(raw) as Record<string, unknown>;
+    let inner: unknown = outer;
+    if (outer && typeof outer === 'object' && outer.auditFormat === 'afagh-audit-v2') {
+      inner = typeof outer.data === 'string' ? JSON.parse(outer.data) : outer.data;
+    }
+    return inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * شمارش و فهرست کوتاه تولید فرم‌های چاپی دانشجو از روی audit_logs
+ * (`PRINT_FORM_GENERATED`) — فقط دامنهٔ دانشگاه/دانشجو و دادهٔ غیرحساس.
+ */
+export async function loadPrintFormGenerationHistory(input: {
+  universityId: number | null | undefined;
+  studentId: number | null | undefined;
+  limit?: number;
+}): Promise<{ total: number; recent: PrintFormGenerationHistoryItem[] }> {
+  if (!isRealUniversityId(input.universityId)) return { total: 0, recent: [] };
+  const universityId = input.universityId;
+  const studentId = positiveId(input.studentId);
+  if (!studentId) return { total: 0, recent: [] };
+
+  const where = and(
+    eq(audit_logs.action, PRINT_FORM_GENERATED_ACTION),
+    eq(audit_logs.entityType, PRINT_FORM_ENTITY_TYPE),
+    eq(audit_logs.entityId, studentId),
+  );
+  const limit = Math.min(Math.max(Math.trunc(Number(input.limit) || 10), 1), 50);
+  const [countRow, rows] = await Promise.all([
+    db.select({ n: count() }).from(audit_logs).where(where),
+    db
+      .select({ id: audit_logs.id, details: audit_logs.details, createdAt: audit_logs.createdAt })
+      .from(audit_logs)
+      .where(where)
+      .orderBy(desc(audit_logs.id))
+      .limit(limit),
+  ]);
+
+  const recent: PrintFormGenerationHistoryItem[] = [];
+  for (const row of rows) {
+    const d = unwrapAuditDetails(row.details);
+    if (!d) continue;
+    if (Number(d.universityId) !== universityId) continue;
+    if (d.studentId != null && Number(d.studentId) !== studentId) continue;
+    const kind = String(d.kind ?? '').trim() || 'REGISTRATION';
+    const copy = String(d.copy ?? '').trim() === 'UNOFFICIAL' ? 'UNOFFICIAL' : 'OFFICIAL';
+    const version = String(d.version ?? '').trim() || PRINT_FORM_VERSION;
+    const generatedAtIso = String(d.generatedAtIso ?? '').trim();
+    const parsed = generatedAtIso ? new Date(generatedAtIso) : (row.createdAt ? new Date(row.createdAt) : null);
+    const when = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+    recent.push({
+      id: row.id,
+      kind,
+      copy,
+      version,
+      generatedAtIso: when ? when.toISOString() : '',
+      generatedAtJalali: when ? formatJalaliDateTime(when) : '—',
+    });
+  }
+
+  return { total: Number(countRow[0]?.n ?? 0), recent };
 }

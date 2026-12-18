@@ -14,6 +14,7 @@ import { maskBirthCert, maskMobile, maskNationalCode } from './pii-mask';
 export const PRINT_FORM_VERSION = '1.0';
 export const PRINT_FORM_GENERATED_ACTION = 'PRINT_FORM_GENERATED';
 export const PRINT_FORM_ENTITY_TYPE = 'print_form';
+export const PRINT_FORM_APPLICANT_ENTITY_TYPE = 'applicant_print_form';
 
 /** نقش‌های مجاز برای تولید فرم چاپی (گیت صفحه و اکشن سرور یکی است). */
 export const PRINT_FORM_ROLES: readonly string[] = ['ADMIN', 'EDU_EXPERT', 'GRADUATEAFFAIRS'];

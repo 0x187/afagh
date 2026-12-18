@@ -19,7 +19,10 @@ import {
 } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { notifyUserMultichannel, type Channel } from '@/lib/messaging';
-import { getCurrentUniversity, universityEq } from '@/lib/university-scope';
+import { previewSmsBulk, sendSmsBulk } from '@/lib/sms-bulk-server';
+import { canRoleSendSms } from '@/lib/sms-core';
+import type { SmsBulkPreviewResult, SmsBulkSendResult } from '@/lib/sms-bulk-core';
+import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/university-scope';
 
 const EDU = ['ADMIN', 'EDU_EXPERT'];
 
@@ -142,15 +145,26 @@ async function audienceUserIds(a: BroadcastAudience): Promise<{ ids: number[]; c
   if (a.role === 'student' || a.role === 'both') {
     // ── حالت کلاس: فقط ثبت‌نام‌شدگانِ همان ارائه (سریع و دقیق) ──
     if (a.offeringId) {
-      const conds = [eq(enrollments.offeringId, a.offeringId), eq(users.isActive, 1)];
-      if (a.activeOnly) conds.push(eq(students.status, 'ACTIVE'));
-      const stu = (await db.select({ id: users.id }).from(enrollments)
-        .innerJoin(students, eq(students.id, enrollments.studentId))
-        .innerJoin(users, eq(users.id, students.userId))
-        .where(and(...conds)).limit(CAP)) as { id: number }[];
-      for (const r of stu) {
-        if (out.size >= CAP) break;
-        out.add(r.id);
+      const [off] = await db
+        .select({ id: course_offerings.id })
+        .from(course_offerings)
+        .where(and(eq(course_offerings.id, a.offeringId), universityEq(course_offerings.universityId, u)))
+        .limit(1);
+      if (off) {
+        const conds = [
+          eq(enrollments.offeringId, a.offeringId),
+          eq(users.isActive, 1),
+          universityEq(students.universityId, u),
+        ];
+        if (a.activeOnly) conds.push(eq(students.status, 'ACTIVE'));
+        const stu = (await db.select({ id: users.id }).from(enrollments)
+          .innerJoin(students, eq(students.id, enrollments.studentId))
+          .innerJoin(users, eq(users.id, students.userId))
+          .where(and(...conds)).limit(CAP)) as { id: number }[];
+        for (const r of stu) {
+          if (out.size >= CAP) break;
+          out.add(r.id);
+        }
       }
     } else {
       const conds = [eq(users.isActive, 1)];
@@ -206,11 +220,15 @@ async function audienceUserIds(a: BroadcastAudience): Promise<{ ids: number[]; c
       const [off] = await db
         .select({ professorId: course_offerings.professorId })
         .from(course_offerings)
-        .where(eq(course_offerings.id, a.offeringId))
+        .where(and(eq(course_offerings.id, a.offeringId), universityEq(course_offerings.universityId, u)))
         .limit(1);
       const sids = [...new Set([...opStaffIds, ...(off?.professorId ? [off.professorId] : [])])];
-      if (sids.length) {
-        const conds = [inArray(staff.id, sids.slice(0, 100)), eq(users.isActive, 1)];
+      if (off && sids.length) {
+        const conds = [
+          inArray(staff.id, sids.slice(0, 100)),
+          eq(users.isActive, 1),
+          universityEq(staff.universityId, u),
+        ];
         if (a.activeOnly) conds.push(eq(staff.isActive, 1));
         const rows = (await db.select({ id: users.id }).from(staff)
           .innerJoin(users, eq(users.id, staff.userId))
@@ -469,4 +487,151 @@ export async function sendBroadcast(
     }
   }
   return { ok: true, report: { total: ids.length, inbox, failedRequests, channels: [...stats.values()] } };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ارسال پیامک گروهی محدود (P2-03) — گیت نقش/دانشگاه/فلگ/سقف/قالب
+// ═══════════════════════════════════════════════════════════════
+
+type SmsActorResult =
+  | { ok: true; actorUserId: number; role: string; universityId: number; universityTitle: string }
+  | { ok: false; error: string };
+
+async function resolveSmsActor(): Promise<SmsActorResult> {
+  try {
+    const user = await requireRole(['ADMIN', 'EDU_EXPERT']);
+    const role = user.roles.find((r) => canRoleSendSms(r));
+    if (!role) return { ok: false, error: 'اجازهٔ این عملیات را ندارید.' };
+    const uni = await getCurrentUniversity().catch(() => null);
+    if (!uni || !isRealUniversityId(uni.id)) {
+      return { ok: false, error: 'دانشگاه فعال مشخص نیست.' };
+    }
+    return {
+      ok: true,
+      actorUserId: user.id,
+      role,
+      universityId: uni.id,
+      universityTitle: uni.title ?? '',
+    };
+  } catch {
+    return { ok: false, error: 'دسترسی ندارید.' };
+  }
+}
+
+function sanitizeSmsAudience(raw: unknown): BroadcastAudience | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+  const role = rec.role;
+  if (role !== 'student' && role !== 'staff' && role !== 'both') return null;
+
+  const parseId = (v: unknown): number | null | undefined => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = typeof v === 'number'
+      ? v
+      : typeof v === 'string' && /^\d+$/.test(v.trim())
+        ? Number(v.trim())
+        : NaN;
+    return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+  };
+
+  const facultyId = parseId(rec.facultyId);
+  const departmentId = parseId(rec.departmentId);
+  const majorId = parseId(rec.majorId);
+  const entryYear = parseId(rec.entryYear);
+  const termId = parseId(rec.termId);
+  const offeringId = parseId(rec.offeringId);
+  if (
+    facultyId === undefined || departmentId === undefined || majorId === undefined ||
+    entryYear === undefined || termId === undefined || offeringId === undefined
+  ) {
+    return null;
+  }
+
+  return {
+    role,
+    facultyId,
+    departmentId,
+    majorId,
+    entryYear,
+    termId,
+    offeringId,
+    activeOnly: rec.activeOnly !== false,
+  };
+}
+
+/** پیش‌نمایش مخاطبان پیامک گروهی — فقط شماره‌های ماسک‌شده برمی‌گردد. */
+export async function previewBulkSmsAction(
+  audienceInput: BroadcastAudience,
+  templateId: unknown,
+): Promise<SmsBulkPreviewResult> {
+  const auth = await resolveSmsActor();
+  if (!auth.ok) {
+    return {
+      ok: false, status: 'SKIPPED', enabled: false,
+      count: 0, validCount: 0, invalidCount: 0, maskedSample: [],
+      error: auth.error, reason: 'UNAUTHORIZED',
+    };
+  }
+  const audience = sanitizeSmsAudience(audienceInput);
+  if (!audience) {
+    return {
+      ok: false, status: 'SKIPPED', enabled: false,
+      count: 0, validCount: 0, invalidCount: 0, maskedSample: [],
+      error: 'فیلتر مخاطبان نامعتبر است.', reason: 'INVALID_AUDIENCE',
+    };
+  }
+  let ids: number[];
+  try {
+    ({ ids } = await audienceUserIds(audience));
+  } catch {
+    return {
+      ok: false, status: 'SKIPPED', enabled: false,
+      count: 0, validCount: 0, invalidCount: 0, maskedSample: [],
+      error: 'خطا در محاسبهٔ مخاطبان.', reason: 'AUDIENCE_ERROR',
+    };
+  }
+  return previewSmsBulk({
+    universityId: auth.universityId,
+    universityTitle: auth.universityTitle,
+    userIds: ids,
+    templateId,
+  });
+}
+
+/** ارسال پیامک گروهی محدود — خروجی هرگز شمارهٔ کامل یا متن PII ندارد. */
+export async function sendBulkSmsAction(
+  audienceInput: BroadcastAudience,
+  templateId: unknown,
+): Promise<SmsBulkSendResult> {
+  const auth = await resolveSmsActor();
+  if (!auth.ok) {
+    return {
+      ok: false, status: 'SKIPPED', sent: 0, failed: 0, skipped: 0, maskedSample: [],
+      reason: 'UNAUTHORIZED', error: auth.error,
+    };
+  }
+  const audience = sanitizeSmsAudience(audienceInput);
+  if (!audience) {
+    return {
+      ok: false, status: 'SKIPPED', sent: 0, failed: 0, skipped: 0, maskedSample: [],
+      reason: 'INVALID_AUDIENCE', error: 'فیلتر مخاطبان نامعتبر است.',
+    };
+  }
+  let ids: number[];
+  try {
+    ({ ids } = await audienceUserIds(audience));
+  } catch {
+    return {
+      ok: false, status: 'SKIPPED', sent: 0, failed: 0, skipped: 0, maskedSample: [],
+      reason: 'AUDIENCE_ERROR', error: 'خطا در محاسبهٔ مخاطبان.',
+    };
+  }
+  return sendSmsBulk({
+    actorUserId: auth.actorUserId,
+    role: auth.role,
+    universityId: auth.universityId,
+    universityTitle: auth.universityTitle,
+    userIds: ids,
+    templateId,
+  });
 }

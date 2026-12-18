@@ -40,6 +40,10 @@ const ACTION_LABELS: Record<string, string> = {
   REPORT_EXPORT: 'خروجی گرفتن از گزارش',
   MESSAGE_CENTER_SEND: 'ارسال پیام از مرکز پیام',
   MESSAGE_CENTER_READ: 'خواندن پیام مرکز پیام',
+  SMS_BULK_SEND: 'ارسال گروهی پیامک',
+  VIRTUAL_CLASS_JOIN: 'ورود به کلاس مجازی',
+  VIRTUAL_CLASS_RECORDING_VIEW: 'مشاهدهٔ ضبط کلاس مجازی',
+  PRINT_FORM_GENERATED: 'تولید فرم چاپی دانشجو یا داوطلب',
 };
 
 function formatFa(iso: Date | null): string {
