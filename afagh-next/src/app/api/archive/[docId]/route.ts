@@ -35,11 +35,11 @@ async function supervisorOwnsAttachedDocument(userId: number, docId: number): Pr
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ docId: string }> }) {
   try {
     const user = await getSessionUser();
-    if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'برای دسترسی به این فایل باید وارد سامانه شوید.', nextStep: 'دوباره وارد شوید و سپس فایل را باز کنید.', errorCode: 'AUTH_REQUIRED' }, { status: 401 });
     const { docId } = await params;
     const id = Number(docId);
     const [doc] = await db.select().from(student_documents).where(eq(student_documents.id, id)).limit(1);
-    if (!doc) return NextResponse.json({ error: 'not found' }, { status: 404 });
+    if (!doc) return NextResponse.json({ error: 'فایل موردنظر پیدا نشد.', nextStep: 'صفحه را تازه‌سازی کنید. اگر فایل حذف شده باشد با پشتیبانی تماس بگیرید.', errorCode: 'NOT_FOUND' }, { status: 404 });
 
     // مالک مدرک یا کارشناس بایگانی/ادمین
     const privileged = user.roles.includes('ADMIN') || user.roles.includes('ARCHIVE_EXPERT');
@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ doc
     let supervisorAccess = false;
     if (!privileged && doc.personUserId !== user.id) {
       supervisorAccess = await supervisorOwnsAttachedDocument(user.id, id);
-      if (!supervisorAccess) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      if (!supervisorAccess) return NextResponse.json({ error: 'شما دسترسی لازم برای مشاهدهٔ این فایل را ندارید.', nextStep: 'در صورت نیاز با آموزش/مدیر سامانه هماهنگ کنید.', errorCode: 'FORBIDDEN' }, { status: 403 });
     }
     // کارشناس دانشگاه دیگر با شناسهٔ مستقیم به سند دسترسی ندارد
     if (privileged && doc.personUserId !== user.id) {
@@ -168,6 +168,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ doc
   } catch (err: any) {
     // 🔒 پیام خام (مسیر فایل/جزئیات S3) به کلاینت برنمی‌گردد — فقط لاگ سرور.
     console.error('[api] archive/[docId] failed:', err?.message ?? err);
-    return NextResponse.json({ error: 'خطای سرور' }, { status: 500 });
+    return NextResponse.json({ error: 'دریافت فایل در حال حاضر ممکن نیست.', nextStep: 'چند لحظه بعد دوباره تلاش کنید. اگر مشکل ادامه داشت با پشتیبانی تماس بگیرید.', errorCode: 'INTERNAL' }, { status: 500 });
   }
 }

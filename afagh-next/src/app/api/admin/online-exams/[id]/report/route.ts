@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { presentError } from '@/lib/error-engine';
 import { getSessionUser } from '@/lib/auth';
 import { ALLOWED } from '@/lib/online-exam-access';
 import { getExamMonitorReport } from '@/lib/online-exam-monitor-report-server';
@@ -15,9 +16,9 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
+  if (!user) return NextResponse.json({ ok: false, error: "برای ادامه باید وارد سامانه شوید.", nextStep: "دوباره وارد شوید و سپس این عملیات را повтор کنید.", errorCode: "AUTH_REQUIRED" }, { status: 401 });
   if (!ALLOWED.some(r => user.roles.includes(r))) {
-    return NextResponse.json({ ok: false, error: 'دسترسی مجاز نیست.' }, { status: 403 });
+    return NextResponse.json({ ok: false, error: "شما دسترسی لازم برای این عملیات را ندارید.", nextStep: "در صورت نیاز با مدیر سامانه دربارهٔ سطح دسترسی هماهنگ کنید.", errorCode: "FORBIDDEN" }, { status: 403 });
   }
 
   try {
