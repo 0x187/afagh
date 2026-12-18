@@ -119,7 +119,7 @@ export default function GradeObjectionPanel({
       setText('');
       setAck(false);
     } else {
-      setError(res.error || 'خطا در ثبت درخواست.');
+      setError(res.error || 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.');
     }
   }
 

@@ -1,12 +1,13 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { createResearchArea, deactivateResearchArea, updateResearchArea } from '@/lib/thesis/research-areas';
 
 const PATH = '/professor/thesis-research-areas';
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای نامشخص' });
+const fail = (e: unknown) => actionFail(e, { message: 'خطای نامشخص' });
 
 async function ctx() {
   const user = await requireRole(['PROFESSOR', 'DEP_HEAD']);

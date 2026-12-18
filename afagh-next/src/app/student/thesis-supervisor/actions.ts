@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getSelectedTerm } from '@/lib/term-scope';
@@ -16,14 +17,15 @@ import { document_categories } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
 const PATH = '/student/thesis-supervisor';
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای نامشخص' });
+
+const fail = (e: unknown) => actionFail(e, { message: 'در ثبت درخواست استاد راهنما مشکلی پیش آمد. لطفاً دوباره تلاش کنید.' });
 
 async function ctx() {
   const user = await requireRole(['STUDENT']);
   const me = await getStudentByUser(user.id);
-  if (!me) throw new Error('پروندهٔ دانشجویی یافت نشد.');
+  if (!me) throw new Error('پروندهٔ دانشجویی شما پیدا نشد. لطفاً دوباره وارد شوید یا با آموزش تماس بگیرید.');
   const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni || !isRealUniversityId(uni.id)) throw new Error('دانشگاه فعال نامشخص است.');
+  if (!uni || !isRealUniversityId(uni.id)) throw new Error('دانشگاه فعال مشخص نیست. لطفاً دوباره وارد شوید و دانشگاه خود را انتخاب کنید.');
   const term = await getSelectedTerm(uni.id);
   return { user, me, uni, term };
 }

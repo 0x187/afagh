@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { examError } from '../../../_lib';
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
@@ -28,18 +29,18 @@ const MIME_EXT: Record<string, string> = {
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
+  if (!user) return examError('AUTH_REQUIRED', { message: 'برای ادامه باید وارد سامانه شوید.', nextStep: 'دوباره وارد شوید و صفحهٔ آزمون را تازه‌سازی کنید.', code: 'AUTH_REQUIRED', status: 401 });
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
 
   try {
     const student = await getStudentByUser(user.id);
-    if (!student) return NextResponse.json({ ok: false, error: 'پروندهٔ دانشجو پیدا نشد.' }, { status: 401 });
+    if (!student) return examError('AUTH_REQUIRED', { message: "پروندهٔ دانشجو پیدا نشد.", nextStep: 'دوباره وارد شوید.', code: 'AUTH_REQUIRED', status: 401 });
 
     const { id } = await ctx.params;
     const attemptId = Number(id);
     if (!Number.isFinite(attemptId) || attemptId <= 0) {
-      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+      return examError('VALIDATION', { message: 'شناسهٔ تلاش نامعتبر است.', nextStep: 'صفحهٔ آزمون را تازه‌سازی کنید و دوباره تلاش کنید.', code: 'VALIDATION', status: 400 });
     }
 
     // آپلود فایل تشریحی هم کانال اجراست ⇒ همان گارد SEB.
@@ -53,15 +54,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const [attempt] = await db.select().from(online_exam_attempts)
       .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
       .limit(1);
-    if (!attempt) return NextResponse.json({ ok: false, error: 'تلاش پیدا نشد.' }, { status: 404 });
+    if (!attempt) return examError('NOT_FOUND', { message: "تلاش پیدا نشد.", nextStep: 'صفحه را تازه‌سازی کنید.', code: 'NOT_FOUND', status: 404 });
     if (attempt.status !== 'IN_PROGRESS') {
-      return NextResponse.json({ ok: false, error: 'این تلاش بسته شده است.' }, { status: 400 });
+      return examError("این تلاش بسته شده است.", { message: "این تلاش بسته شده است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
     const [exam] = await db.select({ graceSeconds: online_exam_defs.graceSeconds })
       .from(online_exam_defs).where(eq(online_exam_defs.id, attempt.examId)).limit(1);
     const graceEnds = attempt.expiresAt.getTime() + (exam?.graceSeconds ?? 0) * 1000;
     if (Date.now() > graceEnds) {
-      return NextResponse.json({ ok: false, error: 'زمان پاسخ‌دهی تمام شده است.' }, { status: 400 });
+      return examError("زمان پاسخ‌دهی تمام شده است.", { message: "زمان پاسخ‌دهی تمام شده است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
 
     const form = await new Response(raw, {
@@ -70,10 +71,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const file = form.get('file');
     const aqId = Number(form.get('attemptQuestionId'));
     if (!(file instanceof File)) {
-      return NextResponse.json({ ok: false, error: 'فایلی ارسال نشده است.' }, { status: 400 });
+      return examError("فایلی ارسال نشده است.", { message: "فایلی ارسال نشده است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
     if (!Number.isFinite(aqId) || aqId <= 0) {
-      return NextResponse.json({ ok: false, error: 'شناسهٔ سؤال نامعتبر است.' }, { status: 400 });
+      return examError("شناسهٔ سؤال نامعتبر است.", { message: "شناسهٔ سؤال نامعتبر است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
 
     const [aq] = await db.select().from(online_exam_attempt_questions)
@@ -81,15 +82,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         eq(online_exam_attempt_questions.id, aqId),
         eq(online_exam_attempt_questions.attemptId, attemptId),
       )).limit(1);
-    if (!aq) return NextResponse.json({ ok: false, error: 'سؤال تلاش پیدا نشد.' }, { status: 404 });
+    if (!aq) return examError('NOT_FOUND', { message: "سؤال تلاش پیدا نشد.", nextStep: 'صفحه را تازه‌سازی کنید.', code: 'NOT_FOUND', status: 404 });
 
     const snapshot = aq.snapshotJson as { type?: string };
     if (snapshot?.type !== 'ESSAY') {
-      return NextResponse.json({ ok: false, error: 'آپلود فایل فقط برای سؤال تشریحی مجاز است.' }, { status: 400 });
+      return examError("آپلود فایل فقط برای سؤال تشریحی مجاز است.", { message: "آپلود فایل فقط برای سؤال تشریحی مجاز است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
 
     if (file.size > MAX_BYTES) {
-      return NextResponse.json({ ok: false, error: 'حجم فایل بیش از ۴ مگابایت است.' }, { status: 400 });
+      return examError("حجم فایل بیش از ۴ مگابایت است.", { message: "حجم فایل بیش از ۴ مگابایت است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
     const mime = file.type || 'application/octet-stream';
     const ext = MIME_EXT[mime];
@@ -102,7 +103,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
     const buf = Buffer.from(await file.arrayBuffer());
     if (buf.length === 0) {
-      return NextResponse.json({ ok: false, error: 'فایل خالی است.' }, { status: 400 });
+      return examError("فایل خالی است.", { message: "فایل خالی است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
 
     await ensureBucket();

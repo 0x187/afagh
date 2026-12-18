@@ -298,7 +298,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  showToast(`خطا: ${data.error}`);
  }
  } catch {
- showToast('خطا در ارتباط با سرور');
+ showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setSaving(null);
  }
@@ -339,7 +339,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  return false;
  }
  } catch {
- showToast('خطا در ارتباط با سرور');
+ showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  loadData();
  return false;
  } finally {
@@ -410,7 +410,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  showToast(`خطا: ${data.error}`);
  }
  } catch {
- showToast('خطا در ارتباط با سرور');
+ showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  }
  };
 
@@ -460,7 +460,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  showToast(`خطا: ${data.error}`);
  }
  } catch {
- showToast('خطا در ارتباط با سرور');
+ showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setSaving(null);
  }

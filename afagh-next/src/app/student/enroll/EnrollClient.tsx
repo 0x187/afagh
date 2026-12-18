@@ -512,7 +512,7 @@ export default function EnrollClient(props: {
     try {
       const r = await addToCartAction(id);
       if (!r.ok) {
-        setMsg(`⛔ ${r.error || 'افزودن به سبد ناموفق بود.'}`);
+        setMsg(`⛔ ${(r.error || 'افزودن به سبد انجام نشد.') + ((r as any).nextStep ? ` ${ (r as any).nextStep}` : '')}`);
       } else {
         applyCartSnapshot(r);
         // سرور با هر افزودن، مهلت ۱۵ دقیقه‌ای سبد را تمدید می‌کند
@@ -532,7 +532,7 @@ export default function EnrollClient(props: {
     try {
       const r = await removeFromCartAction(id);
       if (!r.ok) {
-        setMsg(`⛔ ${r.error || 'حذف از سبد ناموفق بود.'}`);
+        setMsg(`⛔ ${(r.error || 'حذف از سبد انجام نشد.') + ((r as any).nextStep ? ` ${ (r as any).nextStep}` : '')}`);
       } else {
         applyCartSnapshot(r);
         toast(`🗑️ «${title}» از سبد حذف شد.`, 'success');
@@ -551,7 +551,7 @@ export default function EnrollClient(props: {
     setBusy(false);
     setMsg(res.ok
       ? '✅ درخواست ثبت شد؛ صندلی درس تا تصمیم مدیر گروه / کارشناس آموزش برای شما رزرو می‌ماند.'
-      : `⛔ ${res.error || 'ثبت درخواست ناموفق بود.'}`);
+      : `⛔ ${res.error || 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.'}`);
     // این جریان فهرست «درخواست‌های در انتظار تصمیم» را تغییر می‌دهد که در عکس فوری سبد نیست
     router.refresh();
   }
@@ -564,7 +564,7 @@ export default function EnrollClient(props: {
     setBusy(false);
     setMsg(res.ok
       ? '✅ درخواست اخذ از ترم بالاتر ثبت شد؛ صندلی درس تا تصمیم مدیر گروه / کارشناس آموزش برای شما رزرو می‌ماند.'
-      : `⛔ ${res.error || 'ثبت درخواست ناموفق بود.'}`);
+      : `⛔ ${res.error || 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.'}`);
     router.refresh();
   }
 
@@ -574,7 +574,7 @@ export default function EnrollClient(props: {
     setMsg('');
     const res = await cancelBypassAction(id);
     setBusy(false);
-    setMsg(res.ok ? 'درخواست لغو شد.' : `⛔ ${res.error || 'لغو درخواست ناموفق بود.'}`);
+    setMsg(res.ok ? 'درخواست لغو شد.' : `⛔ ${(res.error || 'لغو درخواست انجام نشد.') + ((res as any).nextStep ? ` ${ (res as any).nextStep}` : '')}`);
     router.refresh();
   }
 
@@ -586,7 +586,7 @@ export default function EnrollClient(props: {
     try {
       const r = await addToCartAction(newOfferingId);
       if (!r.ok) {
-        setMsg(`⛔ ${r.error || 'جابجایی به گروه دیگر ناموفق بود.'}`);
+        setMsg(`⛔ ${(r.error || 'جابجایی به گروه دیگر انجام نشد.') + ((r as any).nextStep ? ` ${ (r as any).nextStep}` : '')}`);
       } else {
         applyCartSnapshot(r);
         setCartStartedAt(Date.now());
@@ -606,7 +606,7 @@ export default function EnrollClient(props: {
     try {
       const r = await clearCartAction();
       if (!r.ok) {
-        setMsg(`⛔ ${r.error || 'خالی کردن سبد ناموفق بود.'}`);
+        setMsg(`⛔ ${(r.error || 'خالی کردن سبد انجام نشد.') + ((r as any).nextStep ? ` ${ (r as any).nextStep}` : '')}`);
       } else {
         applyCartSnapshot(r);
         setMsg('سبد انتخاب واحد کاملاً خالی گردید.');
@@ -667,7 +667,7 @@ export default function EnrollClient(props: {
       return;
     }
     if (!res.queued) {
-      setMsg('ورود به صف ناموفق بود.');
+      setMsg('ورود به صف انجام نشد. لطفاً دوباره تلاش کنید.');
       return;
     }
     setQueuePos(res.position); // پاسخ فوری §۱۰۱۶
@@ -690,14 +690,14 @@ export default function EnrollClient(props: {
     if (res.error) { setMsg(`⛔ ${res.error}`); return; }
     if (res.limited) { setMsg('سرعت درخواست‌ها بیش از حد مجاز است — چند لحظه صبر کنید (سپر نرخ).'); return; }
     if (res.direct && res.result) { setResult(res.result); router.refresh(); return; }
-    if (!res.queued) { setMsg('ورود به صف ناموفق بود.'); return; }
+    if (!res.queued) { setMsg('ورود به صف انجام نشد. لطفاً دوباره تلاش کنید.'); return; }
     setQueuePos(res.position);
   }
 
   async function refer(id: number, reason?: string) {
     setBusy(true);
     const res = await referCouncilAction(id, reason);
-    setMsg(res.ok ? 'ارجاع به کمیسیون ثبت شد؛ نتیجه از کارتابل پیگیری می‌شود.' : res.error || 'خطا');
+    setMsg(res.ok ? 'ارجاع به کمیسیون ثبت شد؛ نتیجه از کارتابل پیگیری می‌شود.' : res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
     setBusy(false);
     router.refresh();
   }

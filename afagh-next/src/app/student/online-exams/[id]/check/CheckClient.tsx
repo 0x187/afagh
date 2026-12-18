@@ -134,9 +134,9 @@ export default function CheckClient({
         router.push(`/student/online-exams/attempt/${d.attemptId}`);
         return;
       }
-      setToast(d.error ?? 'شروع آزمون ناموفق بود.');
+      setToast((d.error ?? 'شروع آزمون انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); 
     } catch {
-      setToast('خطا در ارتباط با سرور.');
+      setToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setStarting(false);
     }

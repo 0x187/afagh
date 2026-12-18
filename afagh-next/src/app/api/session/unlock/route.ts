@@ -23,6 +23,6 @@ export async function POST(req: NextRequest) {
 
   if (!password) return NextResponse.json({ ok: false, error: 'رمز عبور را وارد کنید.' }, { status: 400 });
 
-  const r = await verifyOwnPasswordCore(password).catch(() => ({ ok: false, error: 'خطا در ارتباط با سرور.' }));
+  const r = await verifyOwnPasswordCore(password).catch(() => ({ ok: false, error: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' }));
   return NextResponse.json(r, { status: r.ok ? 200 : 401 });
 }

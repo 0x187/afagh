@@ -436,7 +436,7 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  });
  if (!res.ok) {
  setError(res.error || 'ثبتِ حساب ناموفق بود.');
- notify(res.error || 'ثبتِ حساب ناموفق بود.', 'error');
+ notify(((res.error || 'ثبتِ حساب ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  notify('حساب جدید به کدینگ افزوده شد.', 'success');
@@ -458,7 +458,7 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  setBusy(null);
  if (!res.ok) {
  setError(res.error || 'تغییرِ وضعیت ناموفق بود.');
- notify(res.error || 'تغییرِ وضعیت ناموفق بود.', 'error');
+ notify(((res.error || 'تغییرِ وضعیت ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  notify(field === 'isActive' ? 'وضعیتِ فعال بودنِ حساب تغییر کرد.' : 'وضعیتِ قابل‌سند بودنِ حساب تغییر کرد.', 'success');
@@ -694,7 +694,7 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  setSavingKey(null);
  if (!res.ok) {
  setError(res.error || 'ذخیرهٔ قاعده ناموفق بود.');
- notify(res.error || 'ذخیرهٔ قاعده ناموفق بود.', 'error');
+ notify(((res.error || 'ذخیرهٔ قاعده ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  setEdits((all) => {
@@ -843,7 +843,7 @@ function PeriodsTab({ periods, canReopen }: { periods: PeriodRow[]; canReopen: b
  : await reopenPeriodAction({ periodId, reason });
  if (!res.ok) {
  setError(res.error || 'عملیات ناموفق بود.');
- notify(res.error || 'عملیات ناموفق بود.', 'error');
+ notify(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  notify(mode === 'close' ? 'دوره بسته شد.' : 'دوره بازگشایی شد.', 'success');
@@ -1020,7 +1020,7 @@ function VouchersTab({
  const res = await postManualVoucherAction({ date: date.slice(0, 10), description, lines: payload });
  if (!res.ok) {
  setError(res.error || 'ثبتِ سند ناموفق بود.');
- notify(res.error || 'ثبتِ سند ناموفق بود.', 'error');
+ notify(((res.error || 'ثبتِ سند ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  notify(`سند دستی شمارهٔ ${faNum(res.voucherNo ?? 0)} ثبت شد.`, 'success');
@@ -1041,7 +1041,7 @@ function VouchersTab({
  const res = await reverseVoucherAction({ voucherId, reason });
  if (!res.ok) {
  setError(res.error || 'برگشتِ سند ناموفق بود.');
- notify(res.error || 'برگشتِ سند ناموفق بود.', 'error');
+ notify(((res.error || 'برگشتِ سند ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  notify(`سند برگشتی شمارهٔ ${faNum(res.voucherNo ?? 0)} ثبت شد.`, 'success');
@@ -1292,7 +1292,7 @@ function OpeningTab({
  });
  if (!res.ok) {
  setError(res.error || 'ثبتِ ماندهٔ افتتاحیه ناموفق بود.');
- notify(res.error || 'ثبتِ ماندهٔ افتتاحیه ناموفق بود.', 'error');
+ notify(((res.error || 'ثبتِ ماندهٔ افتتاحیه ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  notify(`سند افتتاحیه شمارهٔ ${faNum(res.voucherNo ?? 0)} ثبت شد.`, 'success');
@@ -1407,7 +1407,7 @@ function RebuildTab({
  });
  if (!res.ok) {
  setError(res.error || 'اجرای بازسازی ناموفق بود.');
- notify(res.error || 'اجرای بازسازی ناموفق بود.', 'error');
+ notify(((res.error || 'اجرای بازسازی ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  if (nextDryRun) {

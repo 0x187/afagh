@@ -123,7 +123,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  const url = `/api/admin/saham/students?${qs(target === 'all' ? params({ all: true }) : params({ id: target }))}`;
  const res = await fetch(url);
  if (!res.ok) {
- const body = await res.json().catch(() => ({ error: 'خطای نامشخص' }));
+ const body = await res.json().catch(() => ({ error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  throw new Error(body.error || 'ساخت فایل ناموفق بود.');
  }
  if (res.headers.get('x-has-more') === '1') {

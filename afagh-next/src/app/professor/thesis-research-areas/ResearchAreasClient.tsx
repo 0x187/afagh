@@ -29,7 +29,7 @@ export default function ResearchAreasClient({ quotas, areas, onCreate, onUpdate,
     if (!quotaId) return notify('سهمیهٔ تأییدشده را انتخاب کنید.', 'error');
     if (title.trim().length < 3) return notify('عنوان حداقل ۳ نویسه باشد.', 'error');
     const res = await onCreate({ quotaId: Number(quotaId), title, description: description || undefined, keywords: keywords || undefined });
-    if (!res.ok) return notify(res.error, 'error');
+    if (!res.ok) return notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
     notify('حوزهٔ پژوهشی ثبت شد.', 'success');
     setTitle(''); setDescription(''); setKeywords('');
     router.refresh();
@@ -37,7 +37,7 @@ export default function ResearchAreasClient({ quotas, areas, onCreate, onUpdate,
 
   const toggle = (a: Area) => start(async () => {
     const res = await onUpdate({ id: a.id, isActive: !a.isActive });
-    if (!res.ok) return notify(res.error, 'error');
+    if (!res.ok) return notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
     notify(a.isActive ? 'غیرفعال شد.' : 'فعال شد.', 'success');
     router.refresh();
   });
@@ -46,7 +46,7 @@ export default function ResearchAreasClient({ quotas, areas, onCreate, onUpdate,
     const ok = await askConfirm({ title: `حوزهٔ «${a.title}» غیرفعال شود؟` });
     if (!ok) return;
     const res = await onDeactivate({ id: a.id });
-    if (!res.ok) return notify(res.error, 'error');
+    if (!res.ok) return notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
     notify('حوزه غیرفعال شد.', 'success');
     router.refresh();
   });

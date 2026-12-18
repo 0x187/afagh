@@ -41,7 +41,7 @@ export default function GradingClient({ examId }: { examId: number }) {
       const d = await res.json();
       if (d.ok) setRows(d.rows);
       else setErr(d.error);
-    } catch { setErr('خطا در ارتباط با سرور.'); }
+    } catch { setErr('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'); }
   }, [examId]);
 
   useEffect(() => { void loadList(); }, [loadList]);

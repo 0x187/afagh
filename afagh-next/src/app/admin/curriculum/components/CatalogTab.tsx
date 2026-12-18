@@ -99,7 +99,7 @@ export default function CatalogTab() {
    const next = v.planningMode === 'COURSE_LIST' ? 'TERM_MAPPED' : 'COURSE_LIST';
    const res = await setCurriculumPlanningModeAction(v.id, next);
    if ((res as any)?.ok) { showToast?.((res as any).message, 'success'); reloadOverview?.(); }
-   else showToast?.((res as any)?.error || 'خطا', 'warning');
+   else showToast?.((res as any)?.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.', 'warning');
  }}
  title="تغییر بین چارت ترم‌به‌ترم و فهرست دروس بدون ترم‌بندی"
  className="px-3 py-1.5 rounded-lg font-extrabold text-2xs transition bg-sky-100 text-sky-900 hover:bg-sky-200"

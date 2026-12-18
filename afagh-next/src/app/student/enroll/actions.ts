@@ -51,7 +51,7 @@ import { toShamsi } from '@/lib/shamsi';
 async function ctx() {
   const user = await requireRole(['STUDENT']);
   const me = await getStudentByUser(user.id);
-  if (!me) throw new Error('پروندهٔ دانشجویی یافت نشد');
+  if (!me) throw new Error('پروندهٔ دانشجویی شما پیدا نشد. لطفاً دوباره وارد شوید یا با آموزش تماس بگیرید.');
   const myUni = me.universityId ?? null;
   // بدون دانشگاه = نامشخص؛ deny (fail-closed) — نه «همهٔ دانشگاه‌ها»
   const uniCond = myUni == null ? sql`1 = 0` : eq(academic_terms.universityId, myUni);

@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -46,7 +47,7 @@ export async function loadConflictsAction(termId: number): Promise<LoadResult> {
     const report = await loadScheduleConflicts(id, universityId);
     return { ok: true, report };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگذاری گزارش.' };
+    return actionFail(e, { message: 'خطا در بارگذاری گزارش.' });
   }
 }
 
@@ -114,7 +115,7 @@ export async function markConflictReviewedAction(input: MarkReviewedInput): Prom
     revalidatePath(PATH);
     return { ok: true, message: 'بررسی شد.' };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ثبت بررسی.' };
+    return actionFail(e, { message: 'خطا در ثبت بررسی.' });
   }
 }
 
@@ -193,7 +194,7 @@ export async function markConflictGroupReviewedAction(input: {
     revalidatePath(PATH);
     return { ok: true, message: `${items.length} جفت تداخل پذیرفته شد.` };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ثبت بررسی.' };
+    return actionFail(e, { message: 'خطا در ثبت بررسی.' });
   }
 }
 
@@ -219,7 +220,7 @@ export async function undoConflictGroupAction(termId: number, fingerprints: stri
     revalidatePath(PATH);
     return { ok: true, message: `${fps.length} جفت به فهرستِ باز برگشت.` };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بازگردانی.' };
+    return actionFail(e, { message: 'خطا در بازگردانی.' });
   }
 }
 
@@ -245,7 +246,7 @@ export async function undoConflictReviewAction(termId: number, fingerprint: stri
     revalidatePath(PATH);
     return { ok: true, message: 'به فهرستِ باز برگشت.' };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بازگردانی.' };
+    return actionFail(e, { message: 'خطا در بازگردانی.' });
   }
 }
 
@@ -307,7 +308,7 @@ export async function markOfferingsMergedBulkAction(
     revalidatePath('/admin/course-merge');
     return { ok: true, message: `${cleaned.length} مسئله (${allIds.length} کلاس) ادغام شد.` };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ادغامِ گروهی.' };
+    return actionFail(e, { message: 'خطا در ادغامِ گروهی.' });
   }
 }
 
@@ -357,6 +358,6 @@ export async function markOfferingsMergedAction(termId: number, offeringIds: num
     revalidatePath('/admin/course-merge');
     return { ok: true, message: `${ids.length} کلاس با کلید «${key}» ادغام شد.` };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ادغام.' };
+    return actionFail(e, { message: 'خطا در ادغام.' });
   }
 }

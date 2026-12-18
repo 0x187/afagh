@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { and, desc, eq, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db, withUserRls } from '@/db';
@@ -21,7 +22,7 @@ import {
 // هیچ‌جا auditId از کلاینت گرفته نمی‌شود: پرونده از خودِ نشست استخراج می‌شود.
 
 const PATH = '/student/thesis-proposal';
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای نامشخص' });
+const fail = (e: unknown) => actionFail(e, { message: '?? ??? ??????? ?????????? ????? ??? ???. ????? ?????? ???? ????.' });
 
 /**
  * پروندهٔ فارغ‌التحصیلی خودِ کاربر جاری — از نشست و RLS استخراج می‌شود،
@@ -30,14 +31,14 @@ const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? 
 async function ownAudit() {
   const user = await requireRole(['STUDENT']);
   const me = await getStudentByUser(user.id);
-  if (!me) throw new Error('پروندهٔ دانشجویی یافت نشد.');
+  if (!me) throw new Error('پروندهٔ دانشجویی شما پیدا نشد. لطفاً دوباره وارد شوید یا با آموزش تماس بگیرید.');
   const [row] = await withUserRls(user.id, tx =>
     tx
       .select({ id: graduation_audits.id, workflowStatus: graduation_audits.workflowStatus })
       .from(graduation_audits)
       .where(eq(graduation_audits.studentId, me.id))
       .limit(1));
-  if (!row) throw new Error('پروندهٔ فارغ‌التحصیلی شما هنوز باز نشده است.');
+  if (!row) throw new Error('پروندهٔ فارغ‌التحصیلی شما هنوز تشکیل نشده است. برای پیگیری با آموزش تماس بگیرید.');
   return { userId: user.id, studentId: me.id, auditId: row.id, workflowStatus: row.workflowStatus };
 }
 
@@ -48,7 +49,7 @@ async function ownDocument(userId: number, docId: number, label: string) {
     .from(student_documents)
     .where(and(eq(student_documents.id, docId), eq(student_documents.personUserId, userId)))
     .limit(1);
-  if (!doc) throw new Error(`${label} یافت نشد؛ فایل را دوباره بارگذاری کنید.`);
+  if (!doc) throw new Error(`${label} پیدا نشد. لطفاً فایل را دوباره بارگذاری کنید.`);
   return doc.id;
 }
 

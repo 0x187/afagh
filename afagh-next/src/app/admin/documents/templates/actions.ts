@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
@@ -9,7 +10,7 @@ import { isDocKind } from '@/lib/doc-template';
 // ═══ کنش‌های «قالب اسناد» (ADMIN و GRADUATEAFFAIRS) ═══
 // جدا از میز فارغ‌التحصیلی: مرز دسترسیِ ویرایش قالب رسمی باید مستقل بماند.
 
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای نامشخص' });
+const fail = (e: unknown) => actionFail(e, { message: 'خطای نامشخص' });
 
 async function guard() {
   return requireRole(['ADMIN', 'GRADUATEAFFAIRS']);

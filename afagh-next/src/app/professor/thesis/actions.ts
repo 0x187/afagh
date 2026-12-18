@@ -1,5 +1,6 @@
 'use server';
 
+import { friendlyErrorMessage } from '@/lib/user-error';
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
@@ -94,7 +95,7 @@ export async function approveDefenseRequestAction(input: {
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : 'خطای نامشخص رخ داد؛ دوباره تلاش کنید.',
+      error: friendlyErrorMessage(e, 'خطای نامشخص رخ داد؛ دوباره تلاش کنید.'),
     };
   }
 }

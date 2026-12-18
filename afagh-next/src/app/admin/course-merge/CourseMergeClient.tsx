@@ -34,7 +34,7 @@ const SOURCE_BADGE: Record<Group['source'], { label: string; cls: string }> = {
 async function api(path: string, init?: RequestInit) {
  const res = await fetch(path, init);
  const data = await res.json().catch(() => ({}));
- if (!res.ok) throw new Error(data.error ?? 'خطا');
+ if (!res.ok) throw new Error(data.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  return data;
 }
 

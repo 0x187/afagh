@@ -261,7 +261,7 @@ export default function StudentsManagerClient(props: {
  danger: !next,
  });
  if (!ok) return;
- const r = await setUserActiveAction(userId, next).catch(() => ({ ok: false, error: 'خطا در ارتباط با سرور.' }));
+ const r = await setUserActiveAction(userId, next).catch(() => ({ ok: false, error: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' }));
  showToast(r.ok ? (next ? '✅ حساب کامل فعال شد.' : '⛔ حساب کامل غیرفعال شد (ورود/کارتابل/برنامه‌ریزی/نشست‌ها قطع شدند).') : (r.error || 'انجام نشد.'));
  if (r.ok) router.refresh();
  };
@@ -284,7 +284,7 @@ export default function StudentsManagerClient(props: {
  router.refresh();
  }
  } catch {
- showToast('خطا در ارتباط با سرور.');
+ showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setStaffSaving(false);
  }
@@ -321,7 +321,7 @@ export default function StudentsManagerClient(props: {
  let extra = '';
  if (bulkBackfill) {
  const b = await backfillRolesAction();
- extra = b.ok ? ` | نقش‌ها: +${(b.inserted ?? 0).toLocaleString('fa-IR')}` : ` | نقش‌ها: ${b.error || 'خطا'}`;
+ extra = b.ok ? ` | نقش‌ها: +${(b.inserted ?? 0).toLocaleString('fa-IR')}` : ` | نقش‌ها: ${b.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`;
  }
  const modeLabel = 'رمز';
  showToast(`✅ رمز ${modeLabel} ${(r.count ?? 0).toLocaleString('fa-IR')} حساب ${bulkScope === 'student' ? 'دانشجویی' : 'استادی'} بازنشانی شد (ورود اول اجباری به تغییر).${extra}`);
@@ -329,7 +329,7 @@ export default function StudentsManagerClient(props: {
  setBulkPass('');
  router.refresh();
  } catch (err: any) {
- showToast(err?.message || 'خطا در ارتباط با سرور.');
+ showToast(err?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setBulkSaving(false);
  }
@@ -348,7 +348,7 @@ export default function StudentsManagerClient(props: {
  showToast(`نقش‌های «${roleModalFor.name}» ذخیره شد.`);
  router.refresh();
  } catch (err: any) {
- setRoleMsg(`⚠ ${err?.message || 'خطا در ارتباط با سرور.'}`);
+ setRoleMsg(`⚠ ${err?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'}`);
  } finally {
  setRoleSaving(false);
  }
@@ -372,7 +372,7 @@ export default function StudentsManagerClient(props: {
  setCreateStaffOpen(false);
  router.refresh();
  } catch (err: any) {
- setCreateStaffMsg(`⚠ ${err?.message || 'خطا در ارتباط با سرور.'}`);
+ setCreateStaffMsg(`⚠ ${err?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'}`);
  } finally {
  setCreateStaffBusy(false);
  }
@@ -490,7 +490,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  showToast(res.error || 'خطا در ثبت نمره.');
  }
  } catch (err: any) {
- showToast(err?.message || 'خطا در ارتباط با سرور.');
+ showToast(err?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setGradeSaving(false);
  }
@@ -501,7 +501,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  if (!gradeStepUpPw) { showToast('رمز عبور را وارد کنید.'); return; }
  setGradeStepUpBusy(true);
  try {
- const r = await requestStepUpAction('grades:edit', gradeStepUpPw).catch(() => ({ ok: false as const, error: 'خطا در ارتباط با سرور.' }));
+ const r = await requestStepUpAction('grades:edit', gradeStepUpPw).catch(() => ({ ok: false as const, error: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' }));
  if (!r.ok) { showToast(r.error || 'تأیید نشد.'); return; }
  setGradeNeedsStepUp(false);
  setGradeStepUpPw('');
@@ -702,7 +702,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  router.refresh();
  }
  } catch (err: any) {
- showToast(err?.message || 'خطا در ارتباط با سرور.');
+ showToast(err?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setProfileSaving(false);
  }

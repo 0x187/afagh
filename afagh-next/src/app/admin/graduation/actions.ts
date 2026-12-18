@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
@@ -30,7 +31,7 @@ async function guardDossier(auditId: number) {
   return user;
 }
 
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای نامشخص' });
+const fail = (e: unknown) => actionFail(e, { message: 'خطای نامشخص' });
 
 export async function scanAction(force?: boolean) {
   await guard();

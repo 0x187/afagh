@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 // ════════════════════════════════════════════════════════════════════════
 // فاز ۸ (گام ۵ نقشهٔ ۱۰ گامی) — Server Actions صفحهٔ اداری امتحانات
 // ────────────────────────────────────────────────────────────────────────
@@ -322,7 +323,7 @@ export async function getExamWorkspaceAction(termId?: number, universityId?: num
       },
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگذاری کارتابل امتحانات.' };
+    return actionFail(e, { message: 'خطا در بارگذاری کارتابل امتحانات.' });
   }
 }
 
@@ -335,7 +336,7 @@ export async function issueExamAttendanceAction(sessionId: number) {
     revalidatePath('/admin/exams');
     return { ok: true, issued: Number((out as any).issued ?? 0), skipped: Number((out as any).skipped ?? 0) };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در صدور حضور و غیاب.' };
+    return actionFail(e, { message: 'خطا در صدور حضور و غیاب.' });
   }
 }
 
@@ -354,7 +355,7 @@ export async function signExamMinutesAction(px: {
     revalidatePath('/admin/exams');
     return { ok: true, ...(out as object) };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در امضای صورت‌جلسه.' };
+    return actionFail(e, { message: 'خطا در امضای صورت‌جلسه.' });
   }
 }
 
@@ -367,7 +368,7 @@ export async function deliverToInstructorAction(px: { offeringId: number; instru
     revalidatePath('/admin/exams');
     return { ok: true, ...(out as object) };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در تحویل به استاد.' };
+    return actionFail(e, { message: 'خطا در تحویل به استاد.' });
   }
 }
 
@@ -414,7 +415,7 @@ export async function getExamPlanningAction(termId: number, universityId?: numbe
       },
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگیری کارتابل برنامه‌ریزی امتحانات.' };
+    return actionFail(e, { message: 'خطا در بارگیری کارتابل برنامه‌ریزی امتحانات.' });
   }
 }
 
@@ -431,9 +432,9 @@ export async function upsertExamZoningAction(termId: number, zoning: {
     const uid = serverUni?.id ?? universityId;
     const out = await planning.saveExamZoning(user.id, termId, zoning, uid);
     revalidatePath('/admin/exams');
-    return out.ok ? { ok: true, message: 'بازه‌های تقویم امتحانات ذخیره شد.' } : { ok: false, error: out.error ?? 'خطا' };
+    return out.ok ? { ok: true, message: 'بازه‌های تقویم امتحانات ذخیره شد.' } : { ok: false, error: out.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ذخیرهٔ تقویم امتحانات.' };
+    return actionFail(e, { message: 'خطا در ذخیرهٔ تقویم امتحانات.' });
   }
 }
 
@@ -451,7 +452,7 @@ export async function scheduleExamSlotAction(px: {
     revalidatePath('/admin/exams');
     return out;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در رزرو شیفت امتحان.' };
+    return actionFail(e, { message: 'خطا در رزرو شیفت امتحان.' });
   }
 }
 
@@ -467,7 +468,7 @@ export async function scheduleUnifiedClusterAction(px: {
     revalidatePath('/admin/exams');
     return out;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ثبت امتحان تجمیعی.' };
+    return actionFail(e, { message: 'خطا در ثبت امتحان تجمیعی.' });
   }
 }
 
@@ -480,7 +481,7 @@ export async function suggestExamSlotsAction(termId: number, offeringId: number,
     const suggestions = await planning.suggestExamSlots(termId, offeringId, serverUni?.id ?? universityId);
     return { ok: true, data: suggestions };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در محاسبهٔ پیشنهادهای زمان امتحان.' };
+    return actionFail(e, { message: 'خطا در محاسبهٔ پیشنهادهای زمان امتحان.' });
   }
 }
 
@@ -499,6 +500,6 @@ export async function generateSeatAllocationsAction(termId: number, universityId
       data: out,
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در تخصیص صندلی.' };
+    return actionFail(e, { message: 'خطا در تخصیص صندلی.' });
   }
 }

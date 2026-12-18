@@ -84,10 +84,10 @@ export default function DeptRoomsTab() {
  setMsg(okMsg);
  reloadRoomGrants();
  } else {
- setMsg(`⚠️ ${res?.error ?? 'خطا'}`);
+ setMsg(`⚠️ ${res?.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  }
  } catch (e: any) {
- setMsg(`⚠️ ${e?.message ?? 'خطا'}`);
+ setMsg(`⚠️ ${e?.message ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } finally {
  setBusyKey(null);
  }
@@ -138,9 +138,9 @@ export default function DeptRoomsTab() {
  if (res?.ok) {
  setMsg(`✅ ${faNum(res.grants ?? 0)} سهمیهٔ سالن تخصیص یافت.`);
  reloadRoomGrants();
- } else setMsg(`⚠️ ${res?.error ?? 'خطا'}`);
+ } else setMsg(`⚠️ ${res?.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } catch (e: any) {
- setMsg(`⚠️ ${e?.message ?? 'خطا'}`);
+ setMsg(`⚠️ ${e?.message ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } finally {
  setAllocating(false);
  }
@@ -164,7 +164,7 @@ export default function DeptRoomsTab() {
  for (const g of allocated) {
  const res = await releaseRoomShiftAction({ termId: selectedTermId, departmentId: g.ownerDepartmentId, classroomId: g.classroomId, shift: g.shift as 'MORNING' | 'EVENING' });
  if (res?.ok) okCount++;
- else { firstErr = res?.error ?? 'خطا'; break; }
+ else { firstErr = res?.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'; break; }
  }
  // پیام خطا نباید با پیام موفقیت بازنویسی شود؛ هر دو را با هم نشان می‌دهیم.
  setMsg(firstErr
@@ -172,7 +172,7 @@ export default function DeptRoomsTab() {
  : `✅ ${faNum(okCount)} سهمیه لغو شد.`);
  reloadRoomGrants();
  } catch (e: any) {
- setMsg(`⚠️ ${e?.message ?? 'خطا'}`);
+ setMsg(`⚠️ ${e?.message ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } finally {
  setAllocating(false);
  }
@@ -192,9 +192,9 @@ export default function DeptRoomsTab() {
  if (res?.ok) {
  setMsg(`✅ ${faNum(res.copied ?? 0)} سهمیه از ترم قبل منتقل شد.`);
  reloadRoomGrants();
- } else setMsg(`⚠️ ${res?.error ?? 'خطا'}`);
+ } else setMsg(`⚠️ ${res?.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } catch (e: any) {
- setMsg(`⚠️ ${e?.message ?? 'خطا'}`);
+ setMsg(`⚠️ ${e?.message ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } finally {
  setAllocating(false);
  }

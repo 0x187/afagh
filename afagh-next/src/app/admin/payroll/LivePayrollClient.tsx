@@ -158,7 +158,7 @@ export default function LivePayrollClient({
  body: JSON.stringify({ op, statementId, note }),
  });
  const r = await res.json();
- if (!r.ok) return say(r.error || 'خطا');
+ if (!r.ok) return say(r.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  say(r.info ?? 'تأیید ثبت شد.');
  await runComputeSilent();
  });
@@ -570,7 +570,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  onToast(`خطا: ${data.error}`);
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setSaving(null);
  }
@@ -601,7 +601,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  loadData();
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  loadData();
  } finally {
  setSaving(null);
@@ -628,7 +628,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  onToast(`خطا: ${data.error}`);
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  }
  };
 
@@ -666,7 +666,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  onToast(`خطا: ${data.error}`);
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setSaving(null);
  }
@@ -705,7 +705,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  onToast(`خطا: ${data.error}`);
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setTermRateBusy(false);
  }
@@ -736,7 +736,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  onToast(`خطا: ${data.error}`);
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setProfileBusy(false);
  }
@@ -755,7 +755,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  onToast(`خطا: ${data.error}`);
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setProfileBusy(false);
  }
@@ -774,7 +774,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  onToast(`خطا: ${data.error}`);
  }
  } catch {
- onToast('خطا در ارتباط با سرور');
+ onToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setTermRateBusy(false);
  }

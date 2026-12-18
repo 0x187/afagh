@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { actionFail } from '@/lib/error-engine';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { document_categories, graduation_audits, users } from '@/db/schema';
@@ -15,7 +16,7 @@ async function me() {
   const user = await requireRole(['STUDENT']);
   // getStudentByUser خودترمیم دارد: برای حساب دمو بدون رکورد، پرونده همان‌جا ساخته می‌شود
   const s = await getStudentByUser(user.id);
-  if (!s) throw new Error('پروندهٔ دانشجویی یافت نشد.');
+  if (!s) throw new Error('پروندهٔ دانشجویی شما پیدا نشد. لطفاً دوباره وارد شوید یا با آموزش تماس بگیرید.');
   // شمارهٔ موبایلِ ثبت‌شده در پروندهٔ کاربر — پیش‌فرضِ کانال پیامک
   const [profile] = await db
     .select({ mobile: users.mobile })
@@ -30,7 +31,7 @@ async function ownAudit(studentId: number, auditId: number) {
     .where(eq(graduation_audits.id, auditId)).limit(1);
   const [own] = await db.select({ id: graduation_audits.id }).from(graduation_audits)
     .where(eq(graduation_audits.studentId, studentId)).limit(1);
-  if (!a || !own || a.id !== own.id) throw new Error('دسترسی به این پرونده مجاز نیست.');
+  if (!a || !own || a.id !== own.id) throw new Error('دسترسی به این پرونده مجاز نیست. اگر فکر می‌کنید این یک اشتباه است، با آموزش تماس بگیرید.');
 }
 
 /** شناسهٔ دستهٔ «عکس پرسنلی» برای بارگذاری در بایگانی الکترونیکی */
@@ -62,7 +63,7 @@ export async function saveChannelAction(channel: string, address: string) {
     revalidatePath('/student/graduation');
     const rows = await listUserChannels(user.id);
     return { ok: true as const, mine: rows.map(r => ({ channel: r.channel, address: r.address })) };
-  } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : 'خطا' }; }
+  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
 }
 
 export async function testChannelAction(channel: string) {
@@ -70,7 +71,7 @@ export async function testChannelAction(channel: string) {
   try {
     const r = await sendTestMessage(user.id, channel as Channel);
     return { ok: true as const, status: r.status, error: 'error' in r ? r.error : undefined };
-  } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : 'خطا' }; }
+  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
 }
 
 export async function trackerAction() {
@@ -85,7 +86,7 @@ export async function attachPhotoAction(auditId: number, documentId: number) {
     await setFinalPhoto(auditId, documentId);
     revalidatePath('/student/graduation');
     return { ok: true as const, tracker: await getStudentTracker(studentId) };
-  } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : 'خطا' }; }
+  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
 }
 
 /** ثبت کد رهگیری درخواست «کد صحت» که دانشجو در سامانهٔ سجاد گرفته است */
@@ -96,7 +97,7 @@ export async function submitSajjadAction(auditId: number, code: string) {
     await submitSajjadRequest(auditId, code);
     revalidatePath('/student/graduation');
     return { ok: true as const, tracker: await getStudentTracker(studentId) };
-  } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : 'خطا' }; }
+  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
 }
 
 /**
@@ -116,5 +117,5 @@ export async function payStampAction(auditId: number) {
       ok: false as const,
       error: 'پرداخت هزینهٔ تمبر باید از طریق واحد مالی (یا درگاه بانکی) انجام و تأیید شود. لطفاً به واحد مالی مراجعه کنید.',
     };
-  } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : 'خطا' }; }
+  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
 }

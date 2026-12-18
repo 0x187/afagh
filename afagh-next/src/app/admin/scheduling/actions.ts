@@ -1,5 +1,7 @@
 'use server';
 
+import { friendlyErrorMessage } from '@/lib/user-error';
+import { actionFail } from '@/lib/error-engine';
 // ════════════════════════════════════════════════════════════════════════
 // فاز ۶ — Server Actions صفحهٔ برنامه‌ریزی درسی (Scheduling)
 // ────────────────────────────────────────────────────────────────────────
@@ -862,7 +864,7 @@ export async function getSchedulingWorkspaceLightAction(): Promise<SchedulingWor
       makeupSessions: [],
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگذاری کارتابل برنامه‌ریزی درسی.' };
+    return actionFail(e, { message: 'خطا در بارگذاری کارتابل برنامه‌ریزی درسی.' });
   }
 }
 
@@ -1116,7 +1118,7 @@ export async function getSchedulingWorkspaceAction(termId?: number, _universityI
       roomGrants,
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگذاری دادهٔ صفحه.' };
+    return actionFail(e, { message: 'خطا در بارگذاری دادهٔ صفحه.' });
   }
 }
 
@@ -1187,7 +1189,7 @@ export async function getCurriculumDemandsAction(
       requestedEntryYear: entryYear ?? null,
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگذاری دروس چارت درسی.' };
+    return actionFail(e, { message: 'خطا در بارگذاری دروس چارت درسی.' });
   }
 }
 
@@ -1226,7 +1228,7 @@ export async function generateClassSessionsAction(px: {
       termStart: result.termStart,
     };
   } catch (e: any) {
-    return { ok: false, generated: 0, error: e?.message ?? 'خطا در تولید جلسات.' };
+    return { ok: false, generated: 0, error: friendlyErrorMessage(e, 'خطا در تولید جلسات.') };
   }
 }
 
@@ -1252,7 +1254,7 @@ export async function transitionSchedulingPhaseAction(termId: number, to: 'ALLOC
     revalidatePath('/admin/scheduling');
     return { ok: true as const, phase: result.phase as 'ALLOCATION' | 'REVIEW' | 'PUBLISHED', from: state.phase };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'گذار فاز ناموفق بود.' };
+    return actionFail(e, { message: 'گذار فاز ناموفق بود.' });
   }
 }
 
@@ -1327,7 +1329,7 @@ export async function getSchedulingDashboardAction(termId?: number) {
     };
   } catch (err: any) {
     console.error('getSchedulingDashboardAction:', err);
-    return { ok: false, error: err.message || 'خطا در بارگیری دادهٔ زمان‌بندی' };
+    return actionFail(err, { message: 'خطا در بارگیری دادهٔ زمان‌بندی' });
   }
 }
 
@@ -1388,7 +1390,7 @@ export async function checkScheduleConflictsAction(termId: number) {
     return { ok: true, data: { conflicts, hasConflicts: conflicts.length > 0 } };
   } catch (err: any) {
     console.error('checkScheduleConflictsAction:', err);
-    return { ok: false, error: err.message || 'خطا در بررسی تداخل‌ها' };
+    return actionFail(err, { message: 'خطا در بررسی تداخل‌ها' });
   }
 }
 
@@ -1437,7 +1439,7 @@ export async function supplyGroupDraftsAction(px: {
     revalidatePath('/student/enroll');
     return { ok: true, created: res.created, offeringIds: res.offeringIds };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در تأمین گروه درسی.' };
+    return actionFail(e, { message: 'خطا در تأمین گروه درسی.' });
   }
 }
 
@@ -1449,7 +1451,7 @@ export async function allocateSectionsAction(px: { termId: number; departmentId:
     revalidatePath('/admin/scheduling');
     return res;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در تخصیص کلاس‌های مشترک.' };
+    return actionFail(e, { message: 'خطا در تخصیص کلاس‌های مشترک.' });
   }
 }
 
@@ -1461,7 +1463,7 @@ export async function allocateRoomQuotasAction(termId: number): Promise<{ ok: tr
     revalidatePath('/admin/scheduling');
     return res;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در سهمیه‌بندی سالن‌ها.' };
+    return actionFail(e, { message: 'خطا در سهمیه‌بندی سالن‌ها.' });
   }
 }
 
@@ -1512,7 +1514,7 @@ export async function copyRoomQuotasFromPreviousTermAction(termId: number): Prom
     revalidatePath('/admin/scheduling');
     return { ok: true, copied };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در انتقال سهمیه از ترم قبل.' };
+    return actionFail(e, { message: 'خطا در انتقال سهمیه از ترم قبل.' });
   }
 }
 
@@ -1531,7 +1533,7 @@ export async function getRoomGrantsAction(termId: number) {
     ]);
     return { ok: true as const, roomGrants, allocatedRoomIds };
   } catch (e: any) {
-    return { ok: false as const, error: e?.message ?? 'خطا در بازخوانی سهمیه‌های سالن.' };
+    return actionFail(e, { message: 'خطا در بازخوانی سهمیه‌های سالن.' });
   }
 }
 
@@ -1541,7 +1543,7 @@ export async function releaseRoomShiftAction(px: { termId: number; departmentId:
     const res = await releaseRoomShift(user.id, { termId: px.termId, departmentId: px.departmentId, classroomId: px.classroomId, shift: px.shift });
     return res;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در لغو سهمیهٔ سالن.' };
+    return actionFail(e, { message: 'خطا در لغو سهمیهٔ سالن.' });
   }
 }
 
@@ -1551,7 +1553,7 @@ export async function borrowReleasedShiftAction(px: { termId: number; classroomI
     const res = await borrowReleasedShift(user.id, { termId: px.termId, classroomId: px.classroomId, shift: px.shift, departmentId: px.departmentId });
     return res;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در واگذاری سهمیهٔ سالن.' };
+    return actionFail(e, { message: 'خطا در واگذاری سهمیهٔ سالن.' });
   }
 }
 
@@ -1584,7 +1586,7 @@ export async function upsertRoomGrantAction(px: { termId: number; classroomId: n
     revalidatePath('/admin/scheduling');
     return { ok: true };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در تخصیص سالن.' };
+    return actionFail(e, { message: 'خطا در تخصیص سالن.' });
   }
 }
 
@@ -1639,7 +1641,7 @@ export async function setOfferingCohortMergeAction(px: {
     revalidatePath('/group-manager/scheduling');
     return { ok: true as const, entryYearStart: from, entryYearEnd: to };
   } catch (e: any) {
-    return { ok: false as const, error: e?.message ?? 'ثبت ادغام نیمسال ورود ناموفق بود.' };
+    return actionFail(e, { message: 'ثبت ادغام نیمسال ورود ناموفق بود.' });
   }
 }
 
@@ -1654,7 +1656,7 @@ export async function getSmartSuggestionsAction(px: {
     const rows = await getSmartSuggestions(px);
     return { ok: true, suggestions: rows };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در محاسبهٔ پیشنهادها.' };
+    return actionFail(e, { message: 'خطا در محاسبهٔ پیشنهادها.' });
   }
 }
 
@@ -1736,7 +1738,7 @@ export async function previewScheduleModelsAction(input: {
     const models = await previewScheduleModels({ termId: Number(input.termId), demands });
     return { ok: true, models };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در پیش‌نمایش مدل‌های چیدمان.' };
+    return actionFail(e, { message: 'خطا در پیش‌نمایش مدل‌های چیدمان.' });
   }
 }
 
@@ -1843,7 +1845,7 @@ export async function applyScheduleModelAction(input: {
     }
     return { ok: true, applied, skipped, errors };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'اعمال مدل چیدمان ناموفق بود.' };
+    return actionFail(e, { message: 'اعمال مدل چیدمان ناموفق بود.' });
   }
 }
 
@@ -1856,7 +1858,7 @@ export async function getSchedulingHealthAction(termId: number): Promise<{ ok: t
     const health = await runSchedulingHealthCheck(termId);
     return { ok: true, health };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در عارضه‌یابی برنامه.' };
+    return actionFail(e, { message: 'خطا در عارضه‌یابی برنامه.' });
   }
 }
 

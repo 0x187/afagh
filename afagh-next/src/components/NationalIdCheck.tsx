@@ -38,7 +38,7 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
         setResult({ ok: false, message: 'بررسی ممکن نشد؛ لینک را دوباره باز کنید.' });
       }
     } catch {
-      setResult({ ok: false, message: 'خطا در ارتباط با سرور.' });
+      setResult({ ok: false, message: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
     } finally {
       setBusy(false);
     }

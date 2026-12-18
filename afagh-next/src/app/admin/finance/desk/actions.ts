@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { and, desc, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { degree_level_configs, financial_clearances, majors, students, users } from '@/db/schema';
@@ -84,7 +85,7 @@ export async function findFinanceStudentsAction(
       })),
     };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در جستجوی دانشجو' };
+    return actionFail(e, { message: 'خطا در جستجوی دانشجو' });
   }
 }
 
@@ -133,6 +134,6 @@ export async function setTermClearanceAction(input: {
     });
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در ثبت تسویهٔ نیمسال' };
+    return actionFail(e, { message: 'خطا در ثبت تسویهٔ نیمسال' });
   }
 }

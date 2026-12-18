@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
@@ -13,7 +14,7 @@ import { listQuotas } from '@/lib/thesis/quota-engine';
 import { getSelectedTerm } from '@/lib/term-scope';
 
 const PATH = '/professor/thesis-requests';
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای غیرمنتظره' });
+const fail = (e: unknown) => actionFail(e, { message: 'خطای غیرمنتظره' });
 
 async function ctx() {
   const user = await requireRole(['PROFESSOR', 'DEP_HEAD', 'ADMIN']);

@@ -106,7 +106,7 @@ export default function OpenCoursesClient({
         discountCode: discountCode.trim() || undefined,
       });
       if (!res.ok) {
-        notify(res.error || 'ثبت‌نام ناموفق بود.', 'error');
+        notify(((res.error || 'ثبت‌نام ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
         return;
       }
       setPaymentSuccessData({
@@ -122,7 +122,7 @@ export default function OpenCoursesClient({
       setDiscountAmount(0);
       setDiscountAppliedCode('');
     } catch {
-      notify('خطا در ارتباط با سرور.', 'error');
+      notify('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'error');
     } finally {
       setIsProcessingPayment(false);
     }

@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth';
 import {
@@ -437,6 +438,6 @@ export async function renderWorkflowDocAction(requestId: number): Promise<{
     if (!html?.trim()) return { ok: true, kind: 'FALLBACK' };
     return { ok: true, kind: 'HTML', html };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در رندر گواهی.' };
+    return actionFail(err, { message: 'خطا در رندر گواهی.' });
   }
 }

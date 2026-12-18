@@ -130,7 +130,7 @@ export default function LessonPlansClient({
  }
  setMsg('تنظیمات الزام طرح درس ذخیره شد.');
  } catch {
- setErr('خطا در ارتباط با سرور.');
+ setErr('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  } finally {
  setSaving(false);
  }

@@ -156,7 +156,7 @@ export default function LessonPlanEditor({
       }
       setSavedOk(target === 'SUBMITTED' ? 'طرح درس با موفقیت ثبت نهایی شد.' : 'پیش‌نویس طرح درس ذخیره شد.');
     } catch {
-      setServerError('خطا در ارتباط با سرور.');
+      setServerError('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setSaving(null);
     }

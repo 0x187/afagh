@@ -87,7 +87,7 @@ export default function StaffTable({
  setCf({ nc: '', fn: '', ln: '', father: '', bcn: '', gender: '', mobile: '', email: '', staffCode: '', dept: '' });
  router.refresh();
  } catch (err: any) {
- setCmsg(`⚠ ${err?.message || 'خطا در ارتباط با سرور.'}`);
+ setCmsg(`⚠ ${err?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'}`);
  } finally {
  setCreating(false);
  }
@@ -115,7 +115,7 @@ export default function StaffTable({
  setRoleModalFor(null);
  router.refresh();
  } catch (e: any) {
- setMsg(`⚠ ${e?.message || 'خطا در ارتباط با سرور.'}`);
+ setMsg(`⚠ ${e?.message || 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'}`);
  } finally {
  setSaving(false);
  }

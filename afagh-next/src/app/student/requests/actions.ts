@@ -2,6 +2,7 @@
 
 import { and, eq, inArray } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { actionFail } from '@/lib/error-engine';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import {
   courses,
@@ -55,7 +56,7 @@ export async function uploadRequestAttachmentAction(formData: FormData): Promise
   try {
     await putArchiveObject(key, buf, check.mime);
   } catch (e: any) {
-    return { ok: false, error: 'خطا در ذخیرهٔ پیوست (Object Storage در دسترس نیست): ' + (e?.message || '') };
+    return actionFail(e, { message: '?????? ???? ????? ????? ???. ????? ?????? ???? ???? ?? ?? ???????? ???? ??????.' });
   }
   return { ok: true, attachment: { key, name: file.name, size: file.size, mimeType: check.mime } };
 }
@@ -113,7 +114,7 @@ export async function submitStudentRequestAction(processCode: string, formData: 
     revalidatePath('/admin/workflows');
     return { ok: true, trackingCode: created.trackingCode, status: created.status };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت درخواست.' };
+    return actionFail(err, { message: 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.' });
   }
 }
 
@@ -136,7 +137,7 @@ export async function submitSatisfactionRatingAction(requestId: number, score: n
     revalidatePath('/admin/workflows');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت امتیاز نظرسنجی.' };
+    return actionFail(err, { message: 'خطا در ثبت امتیاز نظرسنجی.' });
   }
 }
 
@@ -197,7 +198,7 @@ export async function issueApprovedTranscriptTokenAction(requestId: number): Pro
     const qr = await qrSvg(url, { errorCorrectionLevel: 'Q', size: 160, margin: 4 });
     return { ok: true, url, qr, expiresAt: issued.expiresAt };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در صدور رمز تایید.' };
+    return actionFail(err, { message: 'صدور رمز تأیید انجام نشد. لطفاً دوباره تلاش کنید.' });
   }
 }
 
@@ -246,7 +247,7 @@ export async function issueEnrollmentCertificateQrAction(requestId: number): Pro
     const qr = await qrSvg(url, { errorCorrectionLevel: 'Q', size: 160, margin: 4 });
     return { ok: true, url, qr, code };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در صدور QR گواهی.' };
+    return actionFail(err, { message: 'خطا در صدور QR گواهی.' });
   }
 }
 
@@ -323,7 +324,7 @@ export async function renderRequestDocAction(requestId: number): Promise<{
     if (!html?.trim()) return { ok: true, kind: 'FALLBACK' };
     return { ok: true, kind: 'HTML', html };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در رندر گواهی.' };
+    return actionFail(err, { message: 'خطا در رندر گواهی.' });
   }
 }
 export async function submitGradeObjectionAction(
@@ -426,6 +427,6 @@ export async function submitGradeObjectionAction(
     revalidatePath('/student/transcript');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت اعتراض.' };
+    return actionFail(err, { message: 'خطا در ثبت اعتراض.' });
   }
 }

@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { course_offerings, enrollments, notifications, student_requests, students } from '@/db/schema';
@@ -160,7 +161,7 @@ export async function approveRequestAction(requestId: number) {
     }
     return outcome;
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در تأیید درخواست' };
+    return actionFail(err, { message: 'خطا در تأیید درخواست' });
   }
 }
 
@@ -235,6 +236,6 @@ export async function rejectRequestAction(requestId: number, reason?: string) {
     }
     return outcome;
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در رد درخواست' };
+    return actionFail(err, { message: 'خطا در رد درخواست' });
   }
 }

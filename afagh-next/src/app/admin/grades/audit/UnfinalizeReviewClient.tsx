@@ -31,7 +31,7 @@ export default function UnfinalizeReviewClient({ requestId, currentStage, canFin
  return;
  }
  if (!res.ok) {
- notify(res.error || 'عملیات ناموفق بود.', 'error');
+ notify(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
  return;
  }
  setDone(res.message || 'انجام شد.');

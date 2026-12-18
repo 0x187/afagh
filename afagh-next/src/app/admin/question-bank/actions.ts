@@ -1,5 +1,6 @@
 'use server';
 
+import { friendlyErrorMessage } from '@/lib/user-error';
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -16,7 +17,7 @@ type Result = { ok: true; id: number } | { ok: false; error: string };
 
 const fail = (e: unknown): Result => ({
   ok: false,
-  error: e instanceof Error ? e.message : 'ذخیرهٔ سؤال ناموفق بود.',
+  error: friendlyErrorMessage(e, 'ذخیرهٔ سؤال ناموفق بود.'),
 });
 
 const normalizeInput = (input: BankQuestionInput): NormalizedBankQuestion => normalizeBankQuestion(input);

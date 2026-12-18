@@ -50,9 +50,9 @@ export default function ProgramScopeTab() {
  if (res?.ok) {
  setMsg(`✅ ${faNum(res.grants ?? 0)} سهمیهٔ سالن تخصیص یافت.`);
  reloadRoomGrants();
- } else setMsg(`⚠️ ${res?.error ?? 'خطا'}`);
+ } else setMsg(`⚠️ ${res?.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } catch (e: any) {
- setMsg(`⚠️ ${e?.message ?? 'خطا'}`);
+ setMsg(`⚠️ ${e?.message ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`);
  } finally {
  setAllocating(false);
  }

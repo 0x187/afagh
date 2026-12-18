@@ -94,7 +94,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       const res = await examProctorClockInAction(session.id);
       showMsg(typeof res === 'object' && res !== null && 'ok' in res && res.ok ? '✅ ورود شما ثبت شد.' : 'خطا در ثبت ورود — از مدیر امتحانات پیگیری کنید.', !(typeof res === 'object' && res !== null && 'ok' in res && res.ok));
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
     }
@@ -124,7 +124,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
         showMsg('خطا در ثبت حضور: ' + (typeof res === 'object' && res !== null && 'error' in res ? String(res.error) : 'نامشخص'), true);
       }
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
     }
@@ -150,7 +150,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
         showMsg('⛔ ' + err, true);
       }
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
       setScanValue('');
@@ -167,7 +167,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       if (d?.qr) { setHandoverQr(d); showMsg('QR تحویل ساخته شد — آن را به انباردار نشان دهید تا اسکن کند.'); }
       else showMsg('ساخت QR تحویل ممکن نشد.', true);
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
     }

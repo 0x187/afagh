@@ -99,7 +99,7 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  }
  : null,
  overrideReason: reason,
- }).catch(() => ({ ok: false as const, error: 'خطا' }));
+ }).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  if (r.ok) { setMsg({ kind: 'ok', text: '✅ ذخیره شد.' }); await load(); setOpen(null); }
  else setMsg({ kind: 'err', text: r.error ?? '' });
  setBusy(false);
@@ -109,14 +109,14 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  * یک کلاس می‌تواند چند کارشناس داشته باشد، پس «افزودن» و «حذف» جدا هستند. */
  const addExpert = async (offeringId: number, userId: number) => {
  setBusy(true); setMsg(null);
- const r = await addEduExpertToOfferingAction(offeringId, userId).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await addEduExpertToOfferingAction(offeringId, userId).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  if (r.ok) { setMsg({ kind: 'ok', text: '✅ کارشناس اضافه شد.' }); await load(); }
  else setMsg({ kind: 'err', text: r.error ?? '' });
  setBusy(false);
  };
  const removeExpert = async (offeringId: number, userId: number) => {
  setBusy(true); setMsg(null);
- const r = await removeEduExpertFromOfferingAction(offeringId, userId).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await removeEduExpertFromOfferingAction(offeringId, userId).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  if (r.ok) { setMsg({ kind: 'ok', text: '✅ کارشناس حذف شد.' }); await load(); }
  else setMsg({ kind: 'err', text: r.error ?? '' });
  setBusy(false);

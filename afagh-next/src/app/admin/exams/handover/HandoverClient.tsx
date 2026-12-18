@@ -56,7 +56,7 @@ export default function HandoverClient({
  if (d?.qr) setQr({ url: d.url, qr: d.qr, expiresAt: d.expiresAt, label });
  else setMsg({ ok: false, text: 'ساخت QR تحویل ممکن نشد.' });
  } catch {
- setMsg({ ok: false, text: 'خطا در ارتباط با سرور.' });
+ setMsg({ ok: false, text: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
  }
  };
 

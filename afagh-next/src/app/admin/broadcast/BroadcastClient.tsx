@@ -178,7 +178,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  } catch {
  setSmsPreview({
  ok: false, status: 'SKIPPED', enabled: false, count: 0, validCount: 0, invalidCount: 0,
- maskedSample: [], error: 'خطا در ارتباط با سرور.', reason: 'NETWORK',
+ maskedSample: [], error: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', reason: 'NETWORK',
  });
  } finally {
  setSmsBusy(false);
@@ -203,7 +203,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  } catch {
  setSmsResult({
  ok: false, status: 'FAILED', sent: 0, failed: 0, skipped: 0, maskedSample: [],
- error: 'خطا در ارتباط با سرور.', reason: 'NETWORK',
+ error: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', reason: 'NETWORK',
  });
  } finally {
  setSmsBusy(false);

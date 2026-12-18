@@ -1,5 +1,7 @@
 'use server';
 
+import { friendlyErrorMessage } from '@/lib/user-error';
+import { actionFail } from '@/lib/error-engine';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
@@ -110,7 +112,7 @@ export async function activateTermAction(termId: number): Promise<TermActivation
     };
   } catch (err: any) {
     console.error('activateTermAction:', err);
-    return { ok: false, error: err?.message || 'خطا در فعال‌سازی نیمسال', activated: 0, cleared: 0, missing: [] };
+    return { ok: false, error: friendlyErrorMessage(err, 'خطا در فعال‌سازی نیمسال'), activated: 0, cleared: 0, missing: [] };
   }
 }
 
@@ -172,7 +174,7 @@ export async function bulkActivateTermsAction(
     };
   } catch (err: any) {
     console.error('bulkActivateTermsAction:', err);
-    return { ok: false, error: err?.message || 'خطا در فعال‌سازی گروهی', activated: 0, cleared: 0, missing: [] };
+    return { ok: false, error: friendlyErrorMessage(err, 'خطا در فعال‌سازی گروهی'), activated: 0, cleared: 0, missing: [] };
   }
 }
 
@@ -248,7 +250,7 @@ export async function syncTermsWithDateAction(): Promise<SyncResult> {
     return { ok: true, message, activated, unchanged, noContaining, cleared };
   } catch (err: any) {
     console.error('syncTermsWithDateAction:', err);
-    return { ok: false, error: err?.message || 'خطا در همگام‌سازی با تاریخ' };
+    return actionFail(err, { message: 'خطا در همگام‌سازی با تاریخ' });
   }
 }
 

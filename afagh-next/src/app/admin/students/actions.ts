@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
@@ -142,7 +143,7 @@ export async function setStudentRegulationAction(
       or(eq(students.universityId, uni.id), isNull(students.universityId)),
     ));
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   const actorRole = user.roles.includes('ADMIN')
     ? 'ADMIN' as const
@@ -484,7 +485,7 @@ export async function setUserActiveAction(
       }
     });
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
@@ -531,7 +532,7 @@ export async function resetUserPasswordAction(
     });
     await ensureAccountRoles(userId);
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
@@ -593,7 +594,7 @@ export async function bulkResetPasswordsAction(
     `);
     return { ok: true, count };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
+    return actionFail(e, { message: 'انجام نشد.' });
   } finally {
     revalidatePath('/admin/students');
   }
@@ -635,7 +636,7 @@ export async function bulkForcePasswordChangeAction(
     const count = execRowCount(upd);
     return { ok: true, count };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
+    return actionFail(e, { message: 'انجام نشد.' });
   } finally {
     revalidatePath('/admin/students');
   }
@@ -663,7 +664,7 @@ export async function backfillRolesAction(): Promise<{ ok: boolean; error?: stri
     }
     return { ok: true, inserted };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
+    return actionFail(e, { message: 'انجام نشد.' });
   } finally {
     revalidatePath('/admin/students');
   }
@@ -750,7 +751,7 @@ export async function createStaffExpertAction(input: {
     revalidatePath('/admin/staff');
     return { ok: true, userId, reused };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
 }
 
@@ -911,7 +912,7 @@ export async function setStudentTermStateAction(input: {
     revalidatePath('/admin/students');
     return { ok: true, title: t.title };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در تغییر وضعیت ترم.' };
+    return actionFail(e, { message: 'خطا در تغییر وضعیت ترم.' });
   }
 }
 
@@ -1259,7 +1260,7 @@ export async function updateStudentProfileAction(
       ));
     }
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
@@ -1382,7 +1383,7 @@ export async function updateStaffProfileAction(
       ));
     }
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
@@ -1419,7 +1420,7 @@ export async function loadStaffListAction(q?: string): Promise<{
     });
     return { ok: true, staffList, userRoleIds, total };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'فهرست استادان بارگذاری نشد.' };
+    return actionFail(e, { message: 'فهرست استادان بارگذاری نشد.' });
   }
 }
 
@@ -1504,7 +1505,7 @@ export async function adminBulkEducationalDropAction(input: {
     revalidatePath('/admin/students');
     return { ok: true, dropped: droppable.length, skipped };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در حذف آموزشی گروهی.' };
+    return actionFail(e, { message: 'خطا در حذف آموزشی گروهی.' });
   }
 }
 export async function adminDropEnrollmentAction(input: {
@@ -1583,7 +1584,7 @@ export async function adminDropEnrollmentAction(input: {
     revalidatePath('/admin/students');
     return { ok: true };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در حذف/ثبت حذف آموزشی.' };
+    return actionFail(e, { message: 'خطا در حذف/ثبت حذف آموزشی.' });
   }
 }
 
@@ -1636,6 +1637,6 @@ export async function generateStudentPrintFormAction(input: {
 
     return { ok: true, meta, rows };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در تولید فرم چاپی.' };
+    return actionFail(e, { message: 'خطا در تولید فرم چاپی.' });
   }
 }

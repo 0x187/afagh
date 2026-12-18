@@ -119,7 +119,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
       await refresh();
       return d;
     } catch {
-      setToast('خطا در ارتباط با سرور.');
+      setToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
       return null;
     } finally {
       setBusy(false);

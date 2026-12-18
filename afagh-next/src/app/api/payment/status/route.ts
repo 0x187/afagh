@@ -7,19 +7,6 @@ import { fail, isNextRedirect, paymentLog } from '../_lib/core';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * ══════════════════════════════════════════════════════════════════════
- *  GET /api/payment/status?ref=<id> — وضعیتِ تراکنشِ پرداخت
- * ══════════════════════════════════════════════════════════════════════
- *
- *  خروجی: { ok: true, status, amount, gatewayStatus, createdAt }
- *           یا { ok: false, error: '<پیام فارسی>' }
- *
- *  🔒 فقط صاحبِ تراکنش: ردیف با `studentId` خودِ کاربر خوانده می‌شود، پس
- *     شمارهٔ تراکنشِ دیگری قابل استعلام نیست.
- */
-
-/** گاردِ نشستِ دانشجو — فقط دانشجوی واردشده. */
 async function guardStudent(): Promise<SessionUser | null> {
   const session = await getSessionUser();
   if (!session) return null;
@@ -38,14 +25,14 @@ export async function GET(req: NextRequest) {
   if (!user) {
     const session = await getSessionUser();
     return session
-      ? fail('این بخش فقط برای دانشجویان در دسترس است.', 403)
-      : fail('برای مشاهدهٔ وضعیت پرداخت باید وارد سامانه شوید.', 401);
+      ? fail('شما دسترسی لازم برای مشاهدهٔ این تراکنش را ندارید.', { status: 403, code: 'FORBIDDEN' })
+      : fail('برای مشاهدهٔ وضعیت پرداخت باید وارد حساب کاربری شوید.', { status: 401, code: 'AUTH_REQUIRED' });
   }
 
   const url = new URL(req.url);
   const ref = Number(url.searchParams.get('ref') ?? 0);
   if (!Number.isSafeInteger(ref) || ref <= 0) {
-    return fail('شناسهٔ تراکنش نامعتبر است.', 400);
+    return fail('شناسهٔ تراکنش نامعتبر است.', { status: 400, code: 'VALIDATION', nextStep: 'از صفحهٔ مالی دوباره وارد شوید و وضعیت پرداخت را بررسی کنید.' });
   }
 
   let myStudentIds: number[] = [];
@@ -57,10 +44,10 @@ export async function GET(req: NextRequest) {
     myStudentIds = rows.map((r) => r.id);
   } catch (e) {
     paymentLog.error('payment_status_student_lookup_failed', { error: String((e as Error)?.message ?? e) });
-    return fail('خواندن پروندهٔ دانشجویی ممکن نشد؛ لطفاً کمی بعد دوباره تلاش کنید.', 500);
+    return fail('بررسی وضعیت پرداخت در حال حاضر ممکن نیست.', { status: 500, code: 'INTERNAL', nextStep: 'چند لحظه بعد دوباره تلاش کنید. اگر مشکل ادامه داشت با امور مالی تماس بگیرید.' });
   }
   if (!myStudentIds.length) {
-    return fail('پروندهٔ دانشجویی برای این حساب یافت نشد.', 404);
+    return fail('پروندهٔ دانشجویی شما پیدا نشد.', { status: 404, code: 'NOT_FOUND', nextStep: 'دوباره وارد شوید یا با آموزش تماس بگیرید.' });
   }
 
   try {
@@ -73,15 +60,10 @@ export async function GET(req: NextRequest) {
         createdAt: payment_transactions.createdAt,
       })
       .from(payment_transactions)
-      .where(
-        and(
-          eq(payment_transactions.id, ref),
-          inArray(payment_transactions.studentId, myStudentIds),
-        ),
-      )
+      .where(and(eq(payment_transactions.id, ref), inArray(payment_transactions.studentId, myStudentIds)))
       .limit(1);
 
-    if (!row) return fail('تراکنش یافت نشد.', 404);
+    if (!row) return fail('تراکنش موردنظر پیدا نشد.', { status: 404, code: 'NOT_FOUND', nextStep: 'صفحهٔ مالی را تازه‌سازی کنید و دوباره بررسی کنید.' });
 
     return NextResponse.json({
       ok: true,
@@ -92,6 +74,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     paymentLog.error('payment_status_failed', { ref, error: String((e as Error)?.message ?? e) });
-    return fail('خواندن وضعیت تراکنش ممکن نشد؛ لطفاً کمی بعد دوباره تلاش کنید.', 500);
+    return fail('بررسی وضعیت پرداخت در حال حاضر ممکن نیست.', { status: 500, code: 'INTERNAL', nextStep: 'چند لحظه بعد دوباره تلاش کنید. اگر مشکل ادامه داشت با امور مالی تماس بگیرید.' });
   }
 }

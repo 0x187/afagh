@@ -3,13 +3,14 @@ import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { checkRunAccess } from '@/lib/online-exam-proctor';
 import { submitAttempt } from '@/lib/online-exam-attempt-engine';
+import { examError } from '../../../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
+  if (!user) return examError('AUTH_REQUIRED', { message: 'برای ارسال آزمون باید وارد سامانه شوید.', nextStep: 'دوباره وارد شوید و وضعیت آزمون را بررسی کنید.', code: 'AUTH_REQUIRED', status: 401 });
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
 
@@ -17,25 +18,26 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const { id } = await ctx.params;
     const attemptId = Number(id);
     if (!Number.isFinite(attemptId) || attemptId <= 0) {
-      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+      return examError('VALIDATION', { message: 'شناسهٔ تلاش نامعتبر است.', nextStep: 'صفحهٔ آزمون را تازه‌سازی کنید.', code: 'VALIDATION', status: 400 });
     }
 
-    // ارسال هم از همان کانال: در STRICT، مرورگر عادی نمی‌تواند آزمون را ببندد.
-    // اگر SEB دانشجو از کار بیفتد، مراقب از داشبورد «ارسال اجباری» می‌زند.
     const raw = await req.text();
     const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
-      return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
+      return examError(access.error, { message: access.error || 'دسترسی به ارسال این آزمون مجاز نیست.', nextStep: 'شرایط دسترسی آزمون را بررسی کنید یا با مراقب/استاد تماس بگیرید.', status: access.status }, { reason: (access as any).reason });
     }
 
     let reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK' = 'MANUAL';
     try {
       const body = raw ? JSON.parse(raw) : {};
       if (['TIMEOUT', 'FORCED', 'PROCTOR', 'NETWORK'].includes(body?.reason)) reason = body.reason;
-    } catch { /* بدنهٔ خالی مجاز است */ }
+    } catch { /* empty body is ok */ }
     const r = await submitAttempt(user.id, attemptId, reason);
-    return NextResponse.json(r, { status: r.ok ? 200 : 400 });
-  } catch {
-    return NextResponse.json({ ok: false, error: 'ارسال آزمون ناموفق بود.' }, { status: 400 });
+    if (!r.ok) {
+      return NextResponse.json({ ...r, error: (r as any).error || 'ارسال آزمون انجام نشد.', nextStep: (r as any).nextStep || 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.' }, { status: 400 });
+    }
+    return NextResponse.json(r, { status: 200 });
+  } catch (e) {
+    return examError(e, { message: 'ارسال آزمون انجام نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', code: 'INTERNAL', status: 400 });
   }
 }

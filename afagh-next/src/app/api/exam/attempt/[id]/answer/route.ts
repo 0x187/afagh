@@ -3,13 +3,14 @@ import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { checkRunAccess } from '@/lib/online-exam-proctor';
 import { saveAnswer } from '@/lib/online-exam-attempt-engine';
+import { examError } from '../../../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
+  if (!user) return examError('AUTH_REQUIRED', { message: 'برای ذخیرهٔ پاسخ باید وارد سامانه شوید.', nextStep: 'دوباره وارد شوید و آزمون را ادامه دهید.', code: 'AUTH_REQUIRED', status: 401 });
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
 
@@ -17,21 +18,19 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const { id } = await ctx.params;
     const attemptId = Number(id);
     if (!Number.isFinite(attemptId) || attemptId <= 0) {
-      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+      return examError('VALIDATION', { message: 'شناسهٔ تلاش نامعتبر است.', nextStep: 'صفحهٔ آزمون را تازه‌سازی کنید.', code: 'VALIDATION', status: 400 });
     }
 
-    // در STRICT بدون هدر SEB هیچ پاسخی ذخیره نمی‌شود (سند §۳٫۱۰).
-    // بدنهٔ خام هم به گارد داده می‌شود: هش درخواست SEB روی «URL + بدنه» است.
     const raw = await req.text();
     const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
-      return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
+      return examError(access.error, { message: access.error || 'دسترسی به این آزمون مجاز نیست.', nextStep: 'شرایط دسترسی آزمون را بررسی کنید یا با مراقب/استاد تماس بگیرید.', status: access.status }, { reason: (access as any).reason });
     }
 
     const body = raw ? JSON.parse(raw) : {};
     const attemptQuestionId = Number(body?.attemptQuestionId);
     if (!Number.isFinite(attemptQuestionId)) {
-      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+      return examError('VALIDATION', { message: 'شناسهٔ سؤال نامعتبر است.', nextStep: 'صفحه را تازه‌سازی کنید و دوباره تلاش کنید.', code: 'VALIDATION', status: 400 });
     }
     const r = await saveAnswer(
       user.id, attemptId, attemptQuestionId, body?.answer,
@@ -39,8 +38,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         ? { studentId: access.studentId, examId: access.examId, expiresAt: access.attemptExpiresAt }
         : undefined,
     );
-    return NextResponse.json(r, { status: r.ok ? 200 : 400 });
-  } catch {
-    return NextResponse.json({ ok: false, error: 'ذخیرهٔ پاسخ ناموفق بود.' }, { status: 400 });
+    if (!r.ok) {
+      return NextResponse.json({ ...r, error: (r as any).error || 'ذخیرهٔ پاسخ انجام نشد.', nextStep: (r as any).nextStep || 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.' }, { status: 400 });
+    }
+    return NextResponse.json(r, { status: 200 });
+  } catch (e) {
+    return examError(e, { message: 'ذخیرهٔ پاسخ انجام نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', code: 'INTERNAL', status: 400 });
   }
 }

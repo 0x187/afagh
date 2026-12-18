@@ -1,5 +1,7 @@
 'use server';
 
+import { friendlyErrorMessage } from '@/lib/user-error';
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { requireRole } from '@/lib/auth';
 import {
@@ -58,7 +60,7 @@ export async function stageSanjeshDataAction(rawText: string, entryYear = 1405) 
     revalidatePath('/admin/students');
     return { ok: true, count: staged.length, items: staged };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در پردازش فایل سنجش.' };
+    return actionFail(err, { message: 'خطا در پردازش فایل سنجش.' });
   }
 }
 
@@ -69,7 +71,7 @@ export async function listExistingForStagingAction() {
     const items = await findExistingRecordsForStaging(uni?.id ?? null);
     return { ok: true, items };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در بارگذاری پرونده‌های موجود.', items: [] };
+    return { ok: false, error: friendlyErrorMessage(err, 'خطا در بارگذاری پرونده‌های موجود.'), items: [] };
   }
 }
 
@@ -101,7 +103,7 @@ export async function setStagingDecisionAction(
     revalidatePath('/admin/admissions');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'ثبت تصمیم انجام نشد.' };
+    return actionFail(err, { message: 'ثبت تصمیم انجام نشد.' });
   }
 }
 
@@ -126,7 +128,7 @@ export async function assignStudentNumbersAction(
       failures: result.failures,
     };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در صدور شماره دانشجویی.' };
+    return actionFail(err, { message: 'خطا در صدور شماره دانشجویی.' });
   }
 }
 
@@ -146,7 +148,7 @@ export async function finalRegisterStudentsAction(stagingIds: number[]) {
       failures: result.failures,
     };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت قطعی.' };
+    return actionFail(err, { message: 'خطا در ثبت قطعی.' });
   }
 }
 
@@ -217,7 +219,7 @@ export async function saveSanjeshMappingAction(sanjeshCode: string, internalMajo
     revalidatePath('/admin/admissions');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ذخیره نگاشت.' };
+    return actionFail(err, { message: 'خطا در ذخیره نگاشت.' });
   }
 }
 
@@ -260,7 +262,7 @@ export async function saveStudentIdFormulaAction(degreeLevelId: number, formula:
     revalidatePath('/admin/admissions');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ذخیره فرمول شماره دانشجویی.' };
+    return actionFail(err, { message: 'خطا در ذخیره فرمول شماره دانشجویی.' });
   }
 }
 
@@ -301,7 +303,7 @@ export async function saveFormulaModelAction(title: string, formula: string, not
     revalidatePath('/admin/admissions');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ذخیرهٔ مدل فرمول.' };
+    return actionFail(err, { message: 'خطا در ذخیرهٔ مدل فرمول.' });
   }
 }
 
@@ -322,7 +324,7 @@ export async function deleteFormulaModelAction(id: number) {
     revalidatePath('/admin/admissions');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در حذف مدل فرمول.' };
+    return actionFail(err, { message: 'خطا در حذف مدل فرمول.' });
   }
 }
 
@@ -350,7 +352,7 @@ export async function registerManualStudentAction(data: {
     revalidatePath('/admin/students');
     return { ok: true, student: res };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت‌نام دستی دانشجو.' };
+    return actionFail(err, { message: 'خطا در ثبت‌نام دستی دانشجو.' });
   }
 }
 
@@ -368,6 +370,6 @@ export async function testIrandocCheckAction(params: {
     revalidatePath('/admin/workflows');
     return { ok: true, result: res };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در استعلام ایرانداک.' };
+    return actionFail(err, { message: 'خطا در استعلام ایرانداک.' });
   }
 }

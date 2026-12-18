@@ -221,7 +221,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  <p className="mb-1 text-xs font-bold text-slate-600">سطر‌های خطادار دستهٔ {openBatch} ({fmt(rows.length)})</p>
  {rows.length === 0 ? <p className="p-2 text-2xs text-slate-400">سطر خطاداری نمانده.</p> : (
  <table className="w-full text-right text-2xs rt rt--scroll">
- <thead><tr className="text-slate-500"><th scope="col" className="p-1">خط</th><th scope="col" className="p-1">خطا</th><th scope="col" className="p-1">دادهٔ خام</th></tr></thead>
+ <thead><tr className="text-slate-500"><th scope="col" className="p-1">خط</th><th scope="col" className="p-1">مشکلی پیش آمد</th><th scope="col" className="p-1">دادهٔ خام</th></tr></thead>
  <tbody>
  {rows.slice(0, 100).map(r => (
  <tr key={r.id} className="border-t border-slate-100">

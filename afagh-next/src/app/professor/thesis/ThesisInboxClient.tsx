@@ -143,7 +143,7 @@ export default function ThesisInboxClient({
     try {
       const res = await approveAction({ auditId: row.auditId, ...input });
       if (!res.ok) {
-        notify(res.error, 'error');
+        notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
         return;
       }
       notify(res.message, 'success');

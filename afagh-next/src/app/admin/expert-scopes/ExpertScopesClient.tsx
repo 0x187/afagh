@@ -29,7 +29,7 @@ export default function ExpertScopesClient({ select, initialCandidates }: {
  const save = async () => {
  if (editingId == null) return;
  setBusy(true); setMsg(null);
- const r = await saveExpertScopes(editingId, scopes, gradeFlag).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await saveExpertScopes(editingId, scopes, gradeFlag).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  setMsg(r.ok ? '✅ ذخیره شد.' : `⛔ ${r.error ?? ''}`);
  setBusy(false);
  };

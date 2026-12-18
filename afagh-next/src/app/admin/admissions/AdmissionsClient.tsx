@@ -263,7 +263,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertImportedToResolvedAction(ids);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'خطا'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleRevertNumberAssigned = async (ids: number[]) => {
@@ -271,7 +271,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertNumberAssignedToResolvedAction(ids);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'خطا'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  // کنسل/حذف بعد از ثبت نهایی: دانشجوی ایجادشده حذف یا غیرفعال می‌شود
@@ -285,7 +285,7 @@ export default function AdmissionsClient({
  const res = await cancelAdmissionAction(ids, mode);
  setReverting(false);
  const extra = res.ok && (res as any).failures?.length ? ` — ${(res as any).failures.length} ردیف ناموفق` : '';
- setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : (res.error || 'خطا'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  /**
@@ -300,7 +300,7 @@ export default function AdmissionsClient({
  const res = await revokeAssignedNumbersAction(ids);
  setReverting(false);
  const extra = res.ok && (res as any).failures?.length ? ` — ${(res as any).failures.length} ردیف ناموفق` : '';
- setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : (res.error || 'خطا'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? `${(res as any).message || 'انجام شد'}${extra}` : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleRevertResolved = async (ids: number[]) => {
@@ -308,7 +308,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertResolvedToPendingAction(ids);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'خطا'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleRevertStaged = async (fileId: number) => {
@@ -316,7 +316,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await revertStagedToFieldsReadyAction(fileId);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'خطا'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
  const handleDeleteFile = async (fileId: number) => {
@@ -324,7 +324,7 @@ export default function AdmissionsClient({
  setReverting(true);
  const res = await deleteSanjeshFileAction(fileId);
  setReverting(false);
- setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'خطا'), type: res.ok ? 'success' : 'error' });
+ setFeedback({ text: res.ok ? (res.message || 'انجام شد') : (res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), type: res.ok ? 'success' : 'error' });
  if (res.ok) { await loadExisting(); router.refresh(); }
  };
 

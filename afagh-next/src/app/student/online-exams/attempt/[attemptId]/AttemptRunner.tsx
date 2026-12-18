@@ -108,7 +108,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         });
         const d = await res.json();
         if (d.ok) { dirtyRef.current.delete(id); setSavedAt(d.savedAt); }
-        else { okAll = false; setToast(d.error ?? 'ذخیرهٔ پاسخ ناموفق بود.'); }
+        else { okAll = false; setToast((d.error ?? 'ذخیرهٔ پاسخ انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); }
       } catch { okAll = false; }
     }
     setSaving(false);
@@ -146,7 +146,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         setAnswers(ans);
         setDirtyCount(dirty.size);
       } catch {
-        setLoadErr('خطا در ارتباط با سرور.');
+        setLoadErr('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
       }
     };
     void load();
@@ -230,10 +230,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         setDone(d);
         try { localStorage.removeItem(lsKey); } catch { /* ignore */ }
       } else {
-        setToast(d.error ?? 'ارسال ناموفق بود.');
+        setToast((d.error ?? 'ارسال انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); 
       }
     } catch {
-      setToast('خطا در ارسال.');
+      setToast('ارسال پاسخ‌ها انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setSubmitting(false);
       submittingRef.current = false;
@@ -257,10 +257,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         body: '{}',
       });
       const d = await res.json();
-      if (!d.ok) { setToast(d.error ?? 'ثبت رضایت ناموفق بود.'); return; }
+      if (!d.ok) { setToast((d.error ?? 'ثبت رضایت انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); return; }
       setData(prev => (prev ? { ...prev, lockdown: { ...prev.lockdown, webcamConsent: true } } : prev));
     } catch {
-      setToast('خطا در ثبت رضایت.');
+      setToast('ثبت رضایت انجام نشد. لطفاً دوباره تلاش کنید.');
     } finally {
       setConsentBusy(false);
     }
@@ -422,7 +422,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       fd.append('attemptQuestionId', String(q.id));
       const res = await fetch(`/api/exam/attempt/${attemptId}/upload`, { method: 'POST', body: fd });
       const d = await res.json();
-      if (!d.ok) { setToast(d.error ?? 'آپلود ناموفق بود.'); return; }
+      if (!d.ok) { setToast((d.error ?? 'بارگذاری انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); return; }
       const prev = ans?.kind === 'FILE' ? ans : { files: [] as { id: string; name: string }[], text: ans?.kind === 'TEXT' ? ans.text : '' };
       const files = [...(prev.files ?? []), { id: d.fileId as string, name: cf.name }].slice(0, 5);
       const text = (prev.text ?? '') as string;
@@ -430,7 +430,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       setPreviewUrls(p => ({ ...p, [d.fileId as string]: d.url as string }));
       setToast('فایل بارگذاری شد.');
     } catch {
-      setToast('خطا در آپلود.');
+      setToast('بارگذاری فایل انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setUploading(false);
     }

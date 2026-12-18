@@ -83,7 +83,7 @@ const [scopeFilter, setScopeFilter] = useState<'mine' | 'chart' | 'common' | 'ot
 
  const search = async () => {
  if (!q.trim()) return;
- const r = await searchStudentsForManualEnroll(q.trim()).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await searchStudentsForManualEnroll(q.trim()).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  if (r.ok) {
  setResults(r.items ?? []);
  setSearched(true);
@@ -116,7 +116,7 @@ const [scopeFilter, setScopeFilter] = useState<'mine' | 'chart' | 'common' | 'ot
  const dropEnrolled = async (e: StudentTermEnrollment) => {
  if (!(await askConfirm({ title: `حذف «${e.code} ${e.title} (گ${e.groupNumber})» از ثبت‌نام ${selStudent?.name ?? ''}؟`, danger: true }))) return;
  setBusy(true); setMsg(null);
- const r = await dropEnrollAction(e.enrollmentId, 'حذف توسط کارشناس از صفحهٔ ثبت‌نام تکی').catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await dropEnrollAction(e.enrollmentId, 'حذف توسط کارشناس از صفحهٔ ثبت‌نام تکی').catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  setMsg(r.ok ? { kind: 'ok', text: `✅ «${e.code}» حذف شد.` } : { kind: 'err', text: (r as any).error ?? 'ناموفق' });
  setBusy(false);
  if (selStudent) await loadCatalog(selStudent.studentId);
@@ -126,7 +126,7 @@ const [scopeFilter, setScopeFilter] = useState<'mine' | 'chart' | 'common' | 'ot
  const doSingle = async () => {
  if (!selStudent || !selOffering) { setMsg({ kind: 'err', text: 'دانشجو و کلاس را انتخاب کنید.' }); return; }
  setBusy(true); setMsg(null);
- const r = await manualEnrollAction({ studentId: selStudent.studentId, offeringId: Number(selOffering), override, reason }).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await manualEnrollAction({ studentId: selStudent.studentId, offeringId: Number(selOffering), override, reason }).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  setMsg(r.ok ? { kind: 'ok', text: `✅ ثبت شد برای ${selStudent.name} (اختصاص ثبت: شما)` } : { kind: 'err', text: r.error ?? 'ناموفق' });
  setBusy(false); refresh();
  };
@@ -136,7 +136,7 @@ const [scopeFilter, setScopeFilter] = useState<'mine' | 'chart' | 'common' | 'ot
  if (!(await askConfirm({ title: `ثبت ${cart.length} درس از کاتالوگ برای ${selStudent.name}؟` }))) return;
  setBusy(true); setMsg(null); let okN = 0, errN: string[] = [];
  for (const o of cart) {
- const r = await manualEnrollAction({ studentId: selStudent.studentId, offeringId: o.offeringId, override, reason }).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await manualEnrollAction({ studentId: selStudent.studentId, offeringId: o.offeringId, override, reason }).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  if (r.ok) okN++; else errN.push(`${o.code}: ${r.error ?? ''}`);
  }
  setMsg({ kind: okN > 0 ? 'ok' : 'err', text: okN > 0 ? `✅ ${okN} درس ثبت شد${errN.length ? `؛ ردشدهها: ${errN.join(' | ')}` : ''}` : `⛔ ${errN.join(' | ')}` });
@@ -190,7 +190,7 @@ const filteredCatalog = useMemo(() => {
 
  const countBulk = async (filter: BulkFilter = bulkFilter()) => {
  setBusy(true); setMsg(null);
- const r = await countBulkStudents(filter).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await countBulkStudents(filter).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  if (r.ok) setBulkCount(r.count ?? 0); else setMsg({ kind: 'err', text: r.error ?? '' });
  setBusy(false);
  };
@@ -202,8 +202,8 @@ const filteredCatalog = useMemo(() => {
  if (!(await askConfirm({ title: `${title} برای ${n} دانشجو در ${chosen.length} کلاس؟ از جمله بیشنور.`, danger: op === 'drop' }))) return;
  setBusy(true); setMsg(null);
  const r = op === 'enroll'
- ? await bulkEnrollAction(bulkFilter(), chosen, override, reason).catch(() => ({ ok: false as const, error: 'خطا' }))
- : await bulkDropAction(bulkFilter(), chosen, reason).catch(() => ({ ok: false as const, error: 'خطا' }));
+ ? await bulkEnrollAction(bulkFilter(), chosen, override, reason).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }))
+ : await bulkDropAction(bulkFilter(), chosen, reason).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  setMsg(r.ok
  ? { kind: 'ok', text: `✅ ${title}: ${op === 'enroll' ? `ثبت ${(r as any).inserted ?? 0} / رد ${(r as any).skipped ?? 0}` : `حذف ${(r as any).dropped ?? 0}`}` }
  : { kind: 'err', text: r.error ?? 'ناموفق' });
@@ -214,7 +214,7 @@ const filteredCatalog = useMemo(() => {
 
  const searchBulkStudents = async () => {
  if (!bulkStudentQ.trim()) return;
- const r = await searchStudentsForManualEnroll(bulkStudentQ.trim()).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await searchStudentsForManualEnroll(bulkStudentQ.trim()).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  setBulkStudentHits(r.ok ? (r.items ?? []) : []);
  };
  const addBulkStudent = (s: { studentId: number; studentCode: string; name: string }) => {
@@ -550,7 +550,7 @@ const filteredCatalog = useMemo(() => {
  onClick={async () => {
  if (!(await askConfirm({ title: `فعال‌سازی ${bulkCount ?? '?'} دانشجو در ترم؟` }))) return;
  setBusy(true); setMsg(null);
- const a = activateTermForFilter(activateFilter(), true).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const a = activateTermForFilter(activateFilter(), true).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  const r = await a;
  setMsg(r.ok ? { kind: 'ok', text: `✅ فعال‌سازی ترم: ${r.updated} دانشجو` } : { kind: 'err', text: r.error ?? '' });
  setBusy(false);
@@ -559,7 +559,7 @@ const filteredCatalog = useMemo(() => {
  onClick={async () => {
  if (!(await askConfirm({ title: `غیرفعال‌سازی ${bulkCount ?? '?'} دانشجو در ترم؟` }))) return;
  setBusy(true); setMsg(null);
- const r = await activateTermForFilter(activateFilter(), false).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await activateTermForFilter(activateFilter(), false).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  setMsg(r.ok ? { kind: 'ok', text: `✅ غیرفعال‌سازی: ${r.updated} دانشجو` } : { kind: 'err', text: r.error ?? '' });
  setBusy(false);
  }}>➖ غیرفعال‌سازی در ترم</button>

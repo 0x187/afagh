@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
@@ -35,7 +36,7 @@ import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope
 // ابزار‌های کارشناسی (استخر داوران و …) به آن‌ها داده نمی‌شود.
 
 const PATH = '/admin/defense-scheduling';
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای نامشخص' });
+const fail = (e: unknown) => actionFail(e, { message: 'خطای نامشخص' });
 
 /** پروندهٔ فارغ‌التحصیلی باید متعلق به دانشگاه فعال باشد */
 async function assertAuditInUni(auditId: number): Promise<{ ok: true } | { ok: false; error: string }> {

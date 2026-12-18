@@ -122,7 +122,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
       });
       setSavingEval(false);
       if (!res.ok) {
-        showToast(`⚠️ ${res.error ?? 'ثبت ارزشیابی ناموفق بود.'}`);
+        showToast(`⚠️ ${res.error ?? 'ثبت ارزشیابی انجام نشد. لطفاً دوباره تلاش کنید.'}`);
         return;
       }
       setCourses(prev => prev.map(c => (c.enrollmentId === target.enrollmentId ? { ...c, hasEvaluated: true } : c)));

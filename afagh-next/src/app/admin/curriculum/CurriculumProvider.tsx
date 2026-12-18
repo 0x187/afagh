@@ -121,7 +121,7 @@ function useCurriculumWorkspace(
  const r = await getCurriculumVersionDetailAction(versionId);
  if (!r.ok) {
  setDetailError(r.error);
- showToast(r.error, 'error');
+ showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error');
  return;
  }
  setDetail(r.data as unknown as VersionDetail);
@@ -140,7 +140,7 @@ function useCurriculumWorkspace(
  setTransfersLoading(true);
  try {
  const r = await listUndoableTransfersAction();
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error'); return; }
  setTransfers(r.data);
  } finally {
  setTransfersLoading(false);
@@ -210,7 +210,7 @@ function useCurriculumWorkspace(
  if (!alive) return;
  setBankLoading(false);
  if (r.ok) { setBank(r.data); setBankTotal(r.total); }
- else showToast(r.error, 'error');
+ else showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error');
  }).catch(() => { if (alive) setBankLoading(false); });
  }, bankQuery ? 350 : 0);
  return () => { alive = false; clearTimeout(t); };
@@ -226,7 +226,7 @@ function useCurriculumWorkspace(
  listDepartmentsAction().then(r => {
  setDeptsLoading(false);
  if (r.ok) setDepts(r.data);
- else showToast(r.error, 'error');
+ else showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error');
  });
  }, [modal, depts.length, deptsLoading, showToast]);
 
@@ -235,7 +235,7 @@ function useCurriculumWorkspace(
  setBusy(true);
  try {
  const res = await fn();
- if (!res.ok) { showToast(res.error ?? 'عملیات ناموفق بود.', 'error'); return false; }
+ if (!res.ok) { showToast(((res.error ?? 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error'); return false; }
  showToast(okText ?? res.message ?? 'انجام شد.', 'success');
  return true;
  } finally {
@@ -289,7 +289,7 @@ function useCurriculumWorkspace(
  setCourseBusy(courseId, true);
  try {
  const r = await action();
- if (!r.ok) { showToast(r.error, 'error'); return false; }
+ if (!r.ok) { showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error'); return false; }
  apply();
  if (r.message) showToast(r.message, 'success');
  return true;
@@ -308,7 +308,7 @@ function useCurriculumWorkspace(
  setBusy(true);
  try {
  const r = await validateCurriculumAction(selectedVersionId);
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error'); return; }
  showToast(`اعتبارسنجی کامل شد: ${r.data.checks.length} یافته (${r.data.checks.filter(c => c.severity === 'ERROR').length} مانع جدی).`, 'success');
  } finally {
  setBusy(false);
@@ -365,7 +365,7 @@ function useCurriculumWorkspace(
  setBusy(true);
  try {
  const r = await deleteCurriculumVersionAction(v.id);
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error'); return; }
  showToast(r.message, 'success');
  // اگر همان نسخه باز/در حال ویرایش بود، انتخاب و مودال پاک شود
  if (selectedVersionId === v.id) { setSelectedVersionId(null); setDetail(null); }
@@ -394,7 +394,7 @@ function useCurriculumWorkspace(
  setBusy(true);
  try {
  const r = await deleteCurriculumVersionAction(t.id);
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error'); return; }
  showToast(`انتقال لغو شد: ${r.message}`, 'success');
  if (selectedVersionId === t.id) { setSelectedVersionId(null); setDetail(null); }
  if (editVersionId === t.id) { setEditVersionId(null); setModal(null); }
@@ -518,7 +518,7 @@ function useCurriculumWorkspace(
  maxUnitsPerTerm: detail?.version.maxUnitsPerTerm ?? 20,
  cloneFromId: src.id,
  });
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error'); return; }
  await reloadOverview();
  await reloadTransfers();
  // پرش به رشته و نسخهٔ مقصد (تب دروس) تا کاربر فوراً دروس کپی‌شده را ببیند
@@ -613,7 +613,7 @@ function useCurriculumWorkspace(
  affectsGpa: f.gpa ? 1 : 0,
  departmentId: f.departmentId ? Number(f.departmentId) : null,
  });
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast(((r.error || 'عملیات انجام نشد.') + ((r as any).nextStep ? ' ' + (r as any).nextStep : '')), 'error'); return; }
  showToast(r.message, 'success');
  const newId = r.data.id;
  const entry = { id: newId, code: f.code.trim(), title: f.title.trim(), units: String(theo + prac), courseType: f.courseType };

@@ -249,7 +249,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
         router.refresh();
       }
     } catch {
-      setPreview({ ok: false, error: 'خطا در ارتباط با سرور.' });
+      setPreview({ ok: false, error: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
     } finally {
       setImportBusy(false);
     }
@@ -680,7 +680,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                         <th className="p-2">نوع</th>
                         <th className="p-2">صورت سؤال</th>
                         <th className="p-2">وضعیت</th>
-                        <th className="p-2">خطا</th>
+                        <th className="p-2">مشکلی پیش آمد</th>
                       </tr>
                     </thead>
                     <tbody>

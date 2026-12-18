@@ -14,7 +14,7 @@ export default function DropButton({ enrollmentId }: { enrollmentId: number }) {
     setBusy(true); setNote('');
     const res = await dropCourseAction(enrollmentId);
     setBusy(false);
-    setNote(res.ok ? (res.promotedTo ? 'حذف شد ✓ (نفر بعدی لیست انتظار ارتقا یافت)' : 'حذف شد ✓') : res.error || 'خطا');
+    setNote(res.ok ? (res.promotedTo ? 'حذف شد ✓ (نفر بعدی لیست انتظار ارتقا یافت)' : 'حذف شد ✓') : res.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
     if (res.ok) router.refresh();
   }
 

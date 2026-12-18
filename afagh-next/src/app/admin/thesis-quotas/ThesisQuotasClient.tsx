@@ -167,7 +167,7 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
 
   const loadBoard = async (year = selectedYear) => {
     const res = await onRefresh({ academicYear: year });
-    if (res.ok) setBoard(res.board); else notify(res.error, 'error');
+    if (res.ok) setBoard(res.board); else notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
   };
 
   const refresh = (year = selectedYear) => start(async () => {
@@ -294,7 +294,7 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
       markInflight(`propose:${majorId}:${supervisorStaffId}`);
       const res = await onPropose({ majorId: Number(majorId), supervisorStaffId: Number(supervisorStaffId), proposedCapacity: cap, note: note || undefined, academicYear: selectedYear });
       clearInflight();
-      if (!res.ok) return notify(res.error, 'error');
+      if (!res.ok) return notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
       notify('سهمیه ثبت شد.', 'success');
       setNote('');
       await loadBoard();
@@ -324,7 +324,7 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
       markInflight(`review:${t.decision}:${t.q.id}`);
       const res = await onReview({ quotaId: t.q.id, decision: t.decision, approvedCapacity, note: reviewNote.trim() || undefined });
       clearInflight();
-      if (!res.ok) return notify(res.error, 'error');
+      if (!res.ok) return notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
       setReviewTarget(null);
       notify(t.decision === 'APPROVE' ? 'سهمیه تأیید شد.' : 'سهمیه رد شد.', 'success');
       await loadBoard();
@@ -351,7 +351,7 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
       markInflight(`adjust:${q.id}`);
       const res = await onAdjustCapacity({ quotaId: q.id, approvedCapacity: Math.trunc(nextCap), note: adjustNote.trim() });
       clearInflight();
-      if (!res.ok) return notify(res.error, 'error');
+      if (!res.ok) return notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
       setAdjustTarget(null);
       notify('ظرفیت سهمیه اصلاح شد.', 'success');
       await loadBoard();
@@ -374,7 +374,7 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
       markInflight(`confirm:${r.id}`);
       const res = await onConfirmRequest({ requestId: r.id, note: confirmNote.trim() || undefined });
       clearInflight();
-      if (!res.ok) return notify(res.error, 'error');
+      if (!res.ok) return notify(((res.error || 'عملیات انجام نشد.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
       setConfirmTarget(null);
       notify('درخواست نهایی شد.', 'success');
       await loadBoard();

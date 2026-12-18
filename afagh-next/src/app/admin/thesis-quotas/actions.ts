@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { and, eq, inArray } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
@@ -19,7 +20,7 @@ import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope
 
 const PATH = '/admin/thesis-quotas';
 const ROLES = ['ADMIN', 'DEP_HEAD', 'VICE_EDU', 'EDU_EXPERT'];
-const fail = (e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'خطای نامشخص' });
+const fail = (e: unknown) => actionFail(e, { message: 'خطای نامشخص' });
 
 /** لاگ ساخت‌یافته برای عیب‌یابی «صفحهٔ سفید» — در `docker logs` دیده می‌شود. */
 function logAction(action: string, phase: 'start' | 'done', data: Record<string, unknown>) {

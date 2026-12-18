@@ -216,7 +216,7 @@ export default function GradeCodesClient({
  setToast('آستانه‌ها ذخیره شد');
  setTimeout(() => setToast(''), 2000);
  } else {
- setToast(d.error || 'خطا');
+ setToast(d.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  setTimeout(() => setToast(''), 3000);
  }
  } catch {
@@ -285,7 +285,7 @@ export default function GradeCodesClient({
  setBankMsg(d.error || 'خطا در ذخیره');
  }
  } catch {
- setBankMsg('خطا در ارتباط با سرور');
+ setBankMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  }
  setBankSaving(false);
  setTimeout(() => setBankMsg(''), 3000);
@@ -314,7 +314,7 @@ export default function GradeCodesClient({
  setTimeout(() => setToast(''), 3000);
  }
  } catch {
- setToast('خطا در ارتباط با سرور');
+ setToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
  setTimeout(() => setToast(''), 3000);
  }
  setSaving(null);

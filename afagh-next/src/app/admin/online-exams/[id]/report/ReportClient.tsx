@@ -29,7 +29,7 @@ export default function ReportClient({ examId }: { examId: number }) {
       const d = await res.json();
       if (d.ok) setData(d);
       else setErr(d.error);
-    } catch { setErr('خطا در ارتباط با سرور.'); }
+    } catch { setErr('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'); }
   }, [examId]);
 
   useEffect(() => { void load(); }, [load]);

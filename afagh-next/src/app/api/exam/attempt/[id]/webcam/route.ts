@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { examError } from '../../../_lib';
 import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { clientIp, guardedRateLimit } from '@/lib/rateLimit';
@@ -18,7 +19,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ ok: false, error: 'ابتدا وارد شوید.' }, { status: 401 });
+  if (!user) return examError('AUTH_REQUIRED', { message: 'برای ادامه باید وارد سامانه شوید.', nextStep: 'دوباره وارد شوید و صفحهٔ آزمون را تازه‌سازی کنید.', code: 'AUTH_REQUIRED', status: 401 });
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
 
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const { id } = await ctx.params;
     const attemptId = Number(id);
     if (!Number.isFinite(attemptId) || attemptId <= 0) {
-      return NextResponse.json({ ok: false, error: 'شناسه نامعتبر است.' }, { status: 400 });
+      return examError('VALIDATION', { message: 'شناسهٔ تلاش نامعتبر است.', nextStep: 'صفحهٔ آزمون را تازه‌سازی کنید و دوباره تلاش کنید.', code: 'VALIDATION', status: 400 });
     }
 
     const raw = Buffer.from(await req.arrayBuffer());
@@ -46,15 +47,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const trigger = triggerRaw === 'EVENT' || triggerRaw === 'MANUAL' ? triggerRaw : 'PERIODIC';
 
     if (!(file instanceof File)) {
-      return NextResponse.json({ ok: false, error: 'تصویری ارسال نشده است.' }, { status: 400 });
+      return examError("تصویری ارسال نشده است.", { message: "تصویری ارسال نشده است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
     const mime = file.type || 'image/jpeg';
     const buf = Buffer.from(await file.arrayBuffer());
-    if (buf.length === 0) return NextResponse.json({ ok: false, error: 'تصویر خالی است.' }, { status: 400 });
+    if (buf.length === 0) return examError("تصویر خالی است.", { message: "تصویر خالی است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
 
     const r = await saveWebcamShot(user.id, attemptId, { buffer: buf, mime }, trigger);
     return NextResponse.json(r, { status: r.ok ? 200 : 400 });
   } catch {
-    return NextResponse.json({ ok: false, error: 'ثبت تصویر ناموفق بود.' }, { status: 400 });
+    return examError("ثبت تصویر ناموفق بود.", { message: "ثبت تصویر ناموفق بود.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
   }
 }

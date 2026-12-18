@@ -1,5 +1,7 @@
 'use server';
 
+import { friendlyErrorMessage } from '@/lib/user-error';
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
@@ -27,7 +29,7 @@ type Result<T = Record<string, unknown>> = Ok<T> | { ok: false; error: string };
 
 const fail = (e: unknown): { ok: false; error: string } => ({
   ok: false,
-  error: e instanceof Error ? e.message : 'عملیات ناموفق بود.',
+  error: friendlyErrorMessage(e, 'عملیات ناموفق بود.'),
 });
 
 const assertEditable = (status: string) => {
@@ -697,7 +699,7 @@ export async function listOfferingsForExam(): Promise<{
       .map(r => ({ id: Number(r.id), title: r.title, term: r.term, groupNumber: Number(r.groupNumber), mergeKey: r.mergeKey ?? null }));
     return { ok: true, offerings };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در فهرست ارائه‌ها.' };
+    return actionFail(e, { message: 'خطا در فهرست ارائه‌ها.' });
   }
 }
 
@@ -766,7 +768,7 @@ export async function listLinkTargetOfferings(examId: number): Promise<{
       .map(r => ({ id: Number(r.id), title: String(r.title), groupNumber: Number(r.groupNumber), mergeKey: r.mergeKey ?? null }));
     return { ok: true, offerings };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'خطا در فهرست گروه‌های قابل اتصال.' };
+    return actionFail(e, { message: 'خطا در فهرست گروه‌های قابل اتصال.' });
   }
 }
 

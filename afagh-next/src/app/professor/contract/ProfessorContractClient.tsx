@@ -85,7 +85,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
     try {
       const res = await signContractAction(otpCode.trim());
       if (!res.ok) {
-        notify(res.error || 'امضا ناموفق بود.', 'error');
+        notify(((res.error || 'امضا ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
         return;
       }
       if (res.contract) {
@@ -95,7 +95,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
         showToast('✅ قرارداد تدریس شما با موفقیت امضای دیجیتال گردید و نسخهٔ الکترونیک در دبیرخانه ثبت شد.');
       }
     } catch {
-      notify('خطا در ارتباط با سرور.', 'error');
+      notify('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'error');
     } finally {
       setSigning(false);
     }

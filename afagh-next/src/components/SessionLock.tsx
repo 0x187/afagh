@@ -106,7 +106,7 @@ export default function SessionLock({ name, timeoutMin = 15, initialLocked = fal
         }
       } catch { /* مسیر HTTP در دسترس نبود → Server Action */ }
       if (!res) {
-        res = await verifyOwnPasswordAction(pw).catch(() => ({ ok: false as const, error: 'خطا در ارتباط با سرور.' }));
+        res = await verifyOwnPasswordAction(pw).catch(() => ({ ok: false as const, error: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' }));
       }
       if (res.ok) {
         setLocked(false);

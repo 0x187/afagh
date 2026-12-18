@@ -62,7 +62,7 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
 
  const loadCourses = async (tid: number) => {
  if (!tid) { setCourses([]); return; }
- const r = await getTransferTargetsAction(tid).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await getTransferTargetsAction(tid).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  if (r.ok) setCourses(r.courses ?? []);
  else setMsg({ kind: 'err', text: r.error ?? 'خطا در بارگذاری دروس.' });
  };
@@ -94,10 +94,10 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  const loadRoster = async (oid: number) => {
  setBusy(true); setMsg(null);
  const [r1, r2] = await Promise.all([
- getGroupRosterAction(termId, oid).catch(() => ({ ok: false as const, error: 'خطا' })),
- getTransferTargetGroupsAction(termId, oid).catch(() => ({ ok: false as const, error: 'خطا' })),
+ getGroupRosterAction(termId, oid).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' })),
+ getTransferTargetGroupsAction(termId, oid).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' })),
  ]);
- if (!r1.ok) { setMsg({ kind: 'err', text: r1.error ?? 'خطا' }); setBusy(false); return; }
+ if (!r1.ok) { setMsg({ kind: 'err', text: r1.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }); setBusy(false); return; }
  setOffer(r1.offer ?? null);
  setRoster(r1.roster ?? []);
  setSelected([]); setResults([]); setReasonBy({});
@@ -127,7 +127,7 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  const out: ResultItem[] = [];
  for (const eid of eids) {
  const row = roster.find(r => r.enrollmentId === eid);
- const r = await transferStudentAction({ enrollmentId: eid, toOfferingId, overrideReason }).catch(() => ({ ok: false as const, error: 'خطا' }));
+ const r = await transferStudentAction({ enrollmentId: eid, toOfferingId, overrideReason }).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  out.push({
  enrollmentId: eid,
  name: row ? `${row.firstName} ${row.lastName}`.trim() : `کد ${eid}`,

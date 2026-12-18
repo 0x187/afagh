@@ -131,7 +131,7 @@ export default function DocumentRequestUploader({ requests }: { requests: Studen
       router.refresh();
     } else {
       const issues = j.quality?.issues?.length ? ` (${j.quality.issues.join(' | ')})` : '';
-      setErrors(e => ({ ...e, [requestId]: (j.error ?? 'خطا در بارگذاری') + issues }));
+      setErrors(e => ({ ...e, [requestId]: (j.error ?? 'بارگذاری فایل انجام نشد. لطفاً دوباره تلاش کنید.') + issues }));
     }
   }
 

@@ -235,7 +235,7 @@ export async function createSupervisionRequest(input: {
       return { ok: true as const, requestId: created.id };
     });
   } catch (e) {
-    return fail(e instanceof Error ? e.message : 'خطا در ثبت درخواست.');
+    return fail(e instanceof Error ? e.message : 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.');
   }
 }
 

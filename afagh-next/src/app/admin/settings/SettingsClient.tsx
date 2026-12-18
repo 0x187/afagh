@@ -29,7 +29,7 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  startTransition(async () => {
  const r = await getBackupStatsAction();
  if (r.ok && r.stats) setStats(r.stats);
- else flash(false, r.error || 'خطا');
+ else flash(false, r.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  });
  };
 
@@ -47,11 +47,11 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  if (!confirmed) return;
  }
  const started = await startDatabaseBackupJobAction(includeSecrets);
- if (!started.ok) return flash(false, started.error || 'خطا');
+ if (!started.ok) return flash(false, started.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  for (let i = 0; i < 450; i++) { // حداکثر ~۱۵ دقیقه
  await new Promise(r => setTimeout(r, 2000));
  const r = await getDatabaseBackupJobAction(started.jobId!);
- if (!r.ok) return flash(false, r.error || 'خطا');
+ if (!r.ok) return flash(false, r.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  if (r.status === 'done') {
  window.location.href = `/api/admin/backup/download?key=${encodeURIComponent(r.key!)}`;
  return flash(true, `پشتیبان دیتابیس آماده شد (${r.tables} جدول) دانلود آغاز میشود.`);
@@ -65,7 +65,7 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  const handleBackupMinio = () => {
  startTransition(async () => {
  const r = await startMinioBackupAction();
- if (!r.ok) return flash(false, r.error || 'خطا');
+ if (!r.ok) return flash(false, r.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  window.location.href = `/api/admin/backup/download?key=${encodeURIComponent(r.key!)}`;
  flash(true, `بکاپ فایل‌ها آماده شد (${r.objects} فایل) — دانلود آغاز می‌شود.`);
  });
@@ -75,14 +75,14 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  startTransition(async () => {
  const r = await listMinioObjectsAction();
  if (r.ok) setMinioList(r.objects || []);
- else flash(false, r.error || 'خطا');
+ else flash(false, r.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  });
  };
 
  const handleDownloadMinioFile = (key: string) => {
  startTransition(async () => {
  const r = await downloadMinioObjectAction(key);
- if (!r.ok) return flash(false, r.error || 'خطا');
+ if (!r.ok) return flash(false, r.error || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.');
  const binary = atob(r.data || '');
  const bytes = new Uint8Array(binary.length);
  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);

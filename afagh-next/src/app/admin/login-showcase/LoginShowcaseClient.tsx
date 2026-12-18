@@ -34,7 +34,7 @@ export default function LoginShowcaseClient({ universities, notices, slides }: {
  async function run(fn: () => Promise<unknown>, ok: string) {
  setBusy(true); setMsg('');
  try { await fn(); setMsg(`✅ ${ok}`); setEditN(null); setEditS(null); router.refresh(); }
- catch (e: any) { setMsg(`⛔ ${e?.message || 'خطا'}`); }
+ catch (e: any) { setMsg(`⛔ ${e?.message || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`); }
  finally { setBusy(false); }
  }
 
@@ -45,7 +45,7 @@ export default function LoginShowcaseClient({ universities, notices, slides }: {
  try {
  const { url } = await uploadSlideImageAction(fd);
  apply(url); setMsg('✅ تصویر بارگذاری شد.');
- } catch (e: any) { setMsg(`⛔ ${e?.message || 'خطا'}`); }
+ } catch (e: any) { setMsg(`⛔ ${e?.message || 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'}`); }
  finally { setBusy(false); }
  }
 

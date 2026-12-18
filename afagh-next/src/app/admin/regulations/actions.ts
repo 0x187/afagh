@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
@@ -70,7 +71,7 @@ export async function saveRegulationAction(data: {
     return { ok: true, message: 'آیین‌نامه با موفقیت ذخیره گردید.' };
   } catch (err: any) {
     console.error('Error saving regulation:', err);
-    return { ok: false, error: err.message || 'خطا در ذخیره آیین‌نامه' };
+    return actionFail(err, { message: 'خطا در ذخیره آیین‌نامه' });
   }
 }
 
@@ -94,6 +95,6 @@ export async function deleteRegulationAction(id: number) {
     return { ok: true, message: 'آیین‌نامه حذف شد.' };
   } catch (err: any) {
     console.error('Error deleting regulation:', err);
-    return { ok: false, error: err.message || 'خطا در حذف آیین‌نامه' };
+    return actionFail(err, { message: 'خطا در حذف آیین‌نامه' });
   }
 }

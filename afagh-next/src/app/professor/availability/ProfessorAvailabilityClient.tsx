@@ -163,7 +163,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
       setToastMessage('✅ ماتریس ساعات حضور شما در پایگاه داده ثبت شد و مبنای زمان‌بندی گروه است.');
       setTimeout(() => setToastMessage(null), 6000);
     } catch {
-      toast('خطا در ارتباط با سرور.', 'error');
+      toast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'error');
     } finally {
       setSaving(false);
     }

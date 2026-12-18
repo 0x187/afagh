@@ -370,7 +370,7 @@ function useDepartmentPlanning(initial: SchedulingWorkspace, initialTab?: string
  showToast(`✅ گروه ${faNum(groupNumber)} درس «${d.title}» عرضه و در schedules ثبت شد (شناسهٔ ارائه: ${faNum(res.offeringIds[0] ?? 0)}).`, 'success');
  reloadWorkspace();
  } catch {
- showToast('خطا در ارتباط با سرور.', 'warning');
+ showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'warning');
  } finally {
  setSupplying(false);
  }
@@ -470,7 +470,7 @@ function useDepartmentPlanning(initial: SchedulingWorkspace, initialTab?: string
  showToast(merge ? '✅ این ارائه برای هر دو نیمسال ورود (مهر و بهمن) اعلام شد.' : 'ارائه به حالت تک‌نیمسال برگشت.', 'success');
  reloadWorkspace();
  } catch {
- showToast('خطا در ارتباط با سرور.', 'warning');
+ showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'warning');
  }
  };
 

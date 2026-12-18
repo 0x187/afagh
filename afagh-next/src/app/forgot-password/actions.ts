@@ -2,25 +2,26 @@
 
 import { assertServerActionOrigin } from '@/lib/security';
 import { confirmPasswordReset, requestPasswordReset } from '@/lib/password-reset';
+import { actionFail } from '@/lib/error-engine';
 
-/** مرحلهٔ ۱ — درخواست ارسال کد بازیابی رمز */
+/** مرحله ۱ - درخواست کد بازیابی رمز */
 export async function requestPasswordResetAction(identifier: string) {
   const og = await assertServerActionOrigin();
-  if (!og.ok) return { ok: false, error: og.error };
+  if (!og.ok) return actionFail(og.error, { message: og.error, nextStep: 'صفحه را تازه‌سازی کنید و دوباره تلاش کنید.' });
   try {
     return await requestPasswordReset(String(identifier ?? ''));
-  } catch {
-    return { ok: false, error: 'خطا در ارسال کد بازیابی. لطفاً دوباره تلاش کنید.' };
+  } catch (e) {
+    return actionFail(e, { message: 'ارسال کد بازیابی انجام نشد.', nextStep: 'چند لحظه بعد دوباره تلاش کنید. اگر مشکل ادامه داشت با پشتیبانی تماس بگیرید.' });
   }
 }
 
-/** مرحلهٔ ۲ — تأیید کد و تعیین رمز جدید */
+/** مرحله ۲ - تأیید کد و تنظیم رمز جدید */
 export async function confirmPasswordResetAction(identifier: string, otp: string, newPassword: string) {
   const og = await assertServerActionOrigin();
-  if (!og.ok) return { ok: false, error: og.error };
+  if (!og.ok) return actionFail(og.error, { message: og.error, nextStep: 'صفحه را تازه‌سازی کنید و دوباره تلاش کنید.' });
   try {
     return await confirmPasswordReset(String(identifier ?? ''), String(otp ?? ''), String(newPassword ?? ''));
-  } catch {
-    return { ok: false, error: 'خطا در تغییر رمز. لطفاً دوباره تلاش کنید.' };
+  } catch (e) {
+    return actionFail(e, { message: 'تغییر رمز انجام نشد.', nextStep: 'کد تأیید و اطلاعات واردشده را بررسی کنید و دوباره تلاش کنید.' });
   }
 }

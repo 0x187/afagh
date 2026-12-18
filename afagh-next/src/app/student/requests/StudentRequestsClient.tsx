@@ -384,7 +384,7 @@ export default function StudentRequestsClient({
     if (res.ok && res.attachment) {
       handleInputChange(fieldKey, res.attachment);
     } else {
-      setSubmitError(res.error || 'خطا در آپلود پیوست');
+      setSubmitError((res.error || 'بارگذاری پیوست انجام نشد.') + ((res as any).nextStep ? `\n${(res as any).nextStep}` : ''));
     }
   };
 
@@ -428,7 +428,7 @@ export default function StudentRequestsClient({
       setFeedbackSuccess(`درخواست شما با کد رهگیری ${res.trackingCode} با موفقیت ثبت شد.`);
       setTimeout(() => setFeedbackSuccess(null), 6000);
     } else {
-      setSubmitError(res.error || 'خطا در ارسال درخواست');
+      setSubmitError((res.error || 'ارسال درخواست انجام نشد.') + ((res as any).nextStep ? `\n${(res as any).nextStep}` : ''));
     }
   };
 
@@ -587,7 +587,7 @@ export default function StudentRequestsClient({
               </div>
 
               {submitError && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs font-bold">
+                <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs font-bold whitespace-pre-line">
                   ⚠️ {submitError}
                 </div>
               )}
@@ -826,7 +826,7 @@ export default function StudentRequestsClient({
                             if (res.ok && res.url && res.qr) {
                               setValidTranscriptQr({ requestId: req.id, url: res.url, qr: res.qr, expiresAt: res.expiresAt ?? null });
                             } else {
-                              setQrError(res.error || 'خطا در صدور رمز تایید.');
+                              setQrError((res.error || 'صدور رمز تأیید انجام نشد.') + ((res as any).nextStep ? `\n${(res as any).nextStep}` : ''));
                             }
                           }}
                           disabled={qrLoading}

@@ -646,7 +646,7 @@ export default function ProfessorAttendanceClient({
       );
       showToast(`حضور و غیاب جلسه ${sessionNoLabel} (مورخ ${sessionDateLabel}) در پایگاه داده ثبت شد (${faNum(res.savedCount ?? entries.length)} ردیف).`, 6000);
     } catch {
-      showToast('خطا در ارتباط با سرور.', 0, 'error');
+      showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 0, 'error');
     } finally {
       setSavingSession(false);
     }
@@ -765,7 +765,7 @@ export default function ProfessorAttendanceClient({
         showToast(`📩 درخواست جلسه جبرانی ثبت شد و در انتظار تأیید/تخصیص کلاس توسط ادارهٔ آموزش است.`, 8000);
       }
     } catch {
-      showToast('خطا در ارتباط با سرور.', 0, 'error');
+      showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 0, 'error');
     } finally {
       setSavingMakeup(false);
     }

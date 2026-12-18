@@ -48,7 +48,7 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
       if (r.ok) setCount(r.count);
       else setError(r.error);
     } catch {
-      setError('خطا در ارتباط با سرور.');
+      setError('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setBusy(false);
     }
@@ -77,7 +77,7 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
         setError(r.error);
       }
     } catch {
-      setError('خطا در ارتباط با سرور.');
+      setError('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setBusy(false);
     }

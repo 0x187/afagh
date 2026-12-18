@@ -199,7 +199,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  setBusySessionId(sessionId);
  try {
  const r = await issueExamAttendanceAction(sessionId);
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast((r as any).error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.', 'error'); return; }
  showToast(`حضور و غیاب سشن ${faNum(sessionId)} صادر شد (${faNum(r.issued)} نفر).`, 'success');
  reload(selectedTermId);
  } finally {
@@ -227,14 +227,14 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  specializedStart: isoToJalali(zoneForm.specializedStart), specializedEnd: isoToJalali(zoneForm.specializedEnd),
  };
  const r = await upsertExamZoningAction(selectedTermId, zJalali, universityId);
- showToast(r.ok ? r.message : r.error ?? 'خطا', r.ok ? 'success' : 'error');
+ showToast(r.ok ? ((r as any).message ?? 'انجام شد.') : ((r as any).error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.'), r.ok ? 'success' : 'error');
  if (r.ok) reloadPlanning(selectedTermId);
  } finally { setBusyPlanning(false); }
  };
 
  const handleSuggestSlots = async (offeringId: number) => {
  const r = await suggestExamSlotsAction(selectedTermId, offeringId, universityId);
- if (!r.ok) { showToast(r.error, 'error'); return; }
+ if (!r.ok) { showToast((r as any).error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.', 'error'); return; }
  setSuggestions(prev => ({ ...prev, [offeringId]: r.data }));
  };
 
@@ -270,20 +270,20 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  setBusyPlanning(true);
  try {
  const r = await generateSeatAllocationsAction(selectedTermId, universityId);
- showToast(r.ok ? r.message : r.error ?? 'خطا', r.ok ? 'success' : 'error');
+ showToast(r.ok ? r.message : r.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.', r.ok ? 'success' : 'error');
  if (r.ok) reload(selectedTermId);
  } finally { setBusyPlanning(false); }
  };
 
  const handleProctorClockIn = async (sessionId: number) => {
  const r = await examProctorClockInAction(sessionId);
- showToast(r.ok ? 'مراقبین سشن وارد شدند.' : r.error ?? 'خطا', r.ok ? 'success' : 'error');
+ showToast(r.ok ? 'مراقبین سشن وارد شدند.' : r.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.', r.ok ? 'success' : 'error');
  if (r.ok) reload(selectedTermId);
  };
 
  const handleChainOverview = async (sessionId: number) => {
  const r = await examChainOverviewAction({ sessionId });
- if (!r.ok) { showToast(r.error ?? 'خطا', 'error'); return; }
+ if (!r.ok) { showToast((r as any).error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.', 'error'); return; }
  // نتیجهٔ کامل زنجیره (حضور/صورت‌جلسه/بسته‌ها/تحویل/اعتراض) — بدون کلید اضافی
  showToast('زنجیرهٔ تحویل: ' + JSON.stringify(r), 'success');
  };
