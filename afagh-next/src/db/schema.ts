@@ -447,6 +447,8 @@ export const admissions_staging = pgTable('admissions_staging', {
   rowNo: integer('rowNo'),
   assignedStudentCode: varchar('assignedStudentCode', { length: 14 }),
   matchedAt: timestamp('matchedAt'),
+  targetMajorId: integer('targetMajorId').references(() => majors.id),
+  academicProgramType: varchar('academicProgramType', { length: 20 }),
 }, (t) => [
   index('idx_adm_stg_nc_blind').on(t.nationalCodeBlindIndex),
   index('idx_adm_stg_file').on(t.fileId, t.rowNo),
@@ -1737,6 +1739,11 @@ export const student_requests = pgTable('student_requests', {
   createdAt: timestamp('createdAt').defaultNow(),
   updatedAt: timestamp('updatedAt').defaultNow(),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  targetMajorId: integer('targetMajorId').references(() => majors.id),
+  targetDegreeLevel: varchar('targetDegreeLevel', { length: 50 }),
+  targetField: varchar('targetField', { length: 100 }),
+  targetGroup: varchar('targetGroup', { length: 100 }),
+  targetAcademicStatus: varchar('targetAcademicStatus', { length: 50 }),
 });
 
 // ── اعتراض به نمره (دانشجو → کارشناس آموزش) ──

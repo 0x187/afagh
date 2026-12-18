@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { WORKFLOW_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/request-status';
 import RequestActionButtons from './RequestActionButtons';
+import RequestTargetAssigner from './RequestTargetAssigner';
 
 type InboxRow = {
   id: number;
@@ -118,7 +119,10 @@ export default function InboxTableClient({
                     {r.created ? new Date(r.created).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                   </td>
                   <td className="p-2.5 text-left">
-                    <RequestActionButtons requestId={r.id} status={r.status} />
+                    <div className="flex items-center gap-1.5">
+                      <RequestTargetAssigner requestId={r.id} />
+                      <RequestActionButtons requestId={r.id} status={r.status} />
+                    </div>
                   </td>
                 </tr>
               );

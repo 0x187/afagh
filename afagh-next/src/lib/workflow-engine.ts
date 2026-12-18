@@ -221,6 +221,11 @@ export async function submitStudentRequest(params: {
   userId: number;
   processCode: string;
   formData: Record<string, any>;
+  targetMajorId?: number;
+  targetDegreeLevel?: string;
+  targetField?: string;
+  targetGroup?: string;
+  targetAcademicStatus?: string;
 }): Promise<SubmitResultRow> {
   await ensureDefaultProcesses();
 
@@ -353,6 +358,11 @@ export async function submitStudentRequest(params: {
           formData: JSON.stringify(params.formData),
           status: 'IN_REVIEW',
           updatedAt: now,
+          targetMajorId: params.targetMajorId ?? null,
+          targetDegreeLevel: params.targetDegreeLevel ?? null,
+          targetField: params.targetField ?? null,
+          targetGroup: params.targetGroup ?? null,
+          targetAcademicStatus: params.targetAcademicStatus ?? null,
         })
         .returning();
 
@@ -394,6 +404,11 @@ export async function submitStudentRequest(params: {
         formData: JSON.stringify(params.formData),
         status: 'SUBMITTED',
         updatedAt: now,
+        targetMajorId: params.targetMajorId ?? null,
+        targetDegreeLevel: params.targetDegreeLevel ?? null,
+        targetField: params.targetField ?? null,
+        targetGroup: params.targetGroup ?? null,
+        targetAcademicStatus: params.targetAcademicStatus ?? null,
       })
       .returning();
 

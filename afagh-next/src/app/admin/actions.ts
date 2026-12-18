@@ -239,3 +239,47 @@ export async function rejectRequestAction(requestId: number, reason?: string) {
     return actionFail(err, { message: 'خطا در رد درخواست' });
   }
 }
+
+/**
+ * تخصیص هدف (رشته/مقطع/گروه/دوره/وضعیت تحصیلی) به یک درخواست.
+ * برای فیلتر و مسیریابی درخواست‌ها بر اساس معیارهای دانشگاهی.
+ */
+export async function assignRequestTargetAction(
+  requestId: number,
+  targets: {
+    targetMajorId?: number | null;
+    targetDegreeLevel?: string | null;
+    targetField?: string | null;
+    targetGroup?: string | null;
+    targetAcademicStatus?: string | null;
+  },
+) {
+  const og = await assertServerActionOrigin();
+  if (!og.ok) return { ok: false, error: og.error };
+  const user = await requireRole(['ADMIN', 'EDU_EXPERT']);
+  const scope = await assertRequestInUni(requestId);
+  if (!scope.ok) return scope;
+
+  try {
+    const updated = await db
+      .update(student_requests)
+      .set({
+        targetMajorId: targets.targetMajorId ?? null,
+        targetDegreeLevel: targets.targetDegreeLevel ?? null,
+        targetField: targets.targetField ?? null,
+        targetGroup: targets.targetGroup ?? null,
+        targetAcademicStatus: targets.targetAcademicStatus ?? null,
+        updatedAt: new Date(),
+      })
+      .where(eq(student_requests.id, requestId))
+      .returning({ id: student_requests.id });
+
+    if (!updated.length) return { ok: false, error: 'درخواست یافت نشد.' };
+
+    revalidatePath('/admin');
+    revalidatePath('/admin/requests');
+    return { ok: true, message: 'هدف درخواست با موفقیت تخصیص یافت.' };
+  } catch (err: any) {
+    return actionFail(err, { message: 'تخصیص هدف درخواست انجام نشد.' });
+  }
+}
