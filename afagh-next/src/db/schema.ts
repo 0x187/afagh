@@ -469,6 +469,12 @@ export const applicant_submissions = pgTable('applicant_submissions', {
   formJson: jsonb('formJson').$type<Record<string, unknown>>().default({}),
   completedSteps: jsonb('completedSteps').$type<string[]>().default([]),
   status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
+  reviewStatus: varchar('reviewStatus', { length: 20 }).notNull().default('NOT_SUBMITTED'),
+  reviewedByUserId: integer('reviewedByUserId').references((): AnyPgColumn => users.id),
+  reviewedAt: timestamp('reviewedAt'),
+  reviewNote: varchar('reviewNote', { length: 500 }),
+  dpiaVersion: varchar('dpiaVersion', { length: 60 }),
+  privacyConsentAt: timestamp('privacyConsentAt'),
   submittedAt: timestamp('submittedAt'),
   createdAt: timestamp('createdAt').defaultNow(),
   updatedAt: timestamp('updatedAt').defaultNow(),
@@ -476,6 +482,7 @@ export const applicant_submissions = pgTable('applicant_submissions', {
   index('idx_applicant_submissions_uni_status').on(t.universityId, t.status),
   index('idx_applicant_submissions_nc_blind').on(t.nationalCodeBlindIndex),
   index('idx_applicant_submissions_tracking').on(t.trackingCode),
+  index('idx_applicant_submissions_uni_review').on(t.universityId, t.reviewStatus),
 ]);
 
 export const student_id_formulas = pgTable('student_id_formulas', {

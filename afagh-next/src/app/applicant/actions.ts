@@ -4,6 +4,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
   APPLICANT_CONSENT_VERSION,
+  APPLICANT_DPIA_VERSION,
+  APPLICANT_PRIVACY_VERSION,
   APPLICANT_STEPS,
   normalizeApplicantNationalCode,
   type ApplicantStep,
@@ -112,11 +114,33 @@ export async function saveApplicantStepAction(formData: FormData): Promise<void>
       entryYear: expected.entryYear ?? 0,
       degreeLevelId: expected.degreeLevelId ?? 0,
     };
+  } else if (step === 'SUPPLEMENTARY') {
+    payload = {
+      address: str(formData, 'address'),
+      postalCode: str(formData, 'postalCode'),
+      fatherName: str(formData, 'fatherName'),
+      motherName: str(formData, 'motherName'),
+      emergencyContactName: str(formData, 'emergencyContactName'),
+      emergencyContactPhone: str(formData, 'emergencyContactPhone'),
+      emergencyContactRelation: str(formData, 'emergencyContactRelation'),
+      isForeignNational: formData.get('isForeignNational') === 'on',
+    };
+  } else if (step === 'FOREIGN') {
+    payload = {
+      nationality: str(formData, 'nationality'),
+      passportNo: str(formData, 'passportNo'),
+      permitNo: str(formData, 'permitNo'),
+      residenceCountry: str(formData, 'residenceCountry'),
+    };
   } else {
     payload = {
       accepted: formData.get('accepted') === 'on',
       ackLock: formData.get('ackLock') === 'on',
       consentVersion: APPLICANT_CONSENT_VERSION,
+      dpiaAccepted: formData.get('dpiaAccepted') === 'on',
+      privacyAccepted: formData.get('privacyAccepted') === 'on',
+      dpiaVersion: APPLICANT_DPIA_VERSION,
+      privacyVersion: APPLICANT_PRIVACY_VERSION,
     };
   }
 

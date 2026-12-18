@@ -111,3 +111,67 @@ export function formDefByTarget(target: EvaluationFormTarget): EvaluationFormDef
 export function isEvaluationPayloadObject(payload: unknown): payload is EvaluationPayloadLike {
   return !!payload && typeof payload === 'object' && !Array.isArray(payload);
 }
+
+// ── بازسازی ردیف‌های قدیمی ارزشیابی (`textAnswer` بدون ستون‌های ساختاریافته) ──
+//
+// پیش از G1/N-3، پاسخ‌ها فقط به شکل `profMastery=4` یا `comment=متن` در
+// `textAnswer` ذخیره می‌شدند. این توابع خالص فقط همان قالب دقیق را می‌پذیرند
+// و هیچ ورودی ناشناخته یا آزادی را حدس نمی‌زنند.
+
+export type LegacyEvaluationParsed =
+  | { kind: 'SCORE'; key: EvaluationDimensionKey; score: number }
+  | { kind: 'COMMENT'; comment: string };
+
+const DIMENSION_KEY_SET: ReadonlySet<string> = new Set(
+  EVALUATION_DIMENSIONS.map((d) => d.key),
+);
+
+export function isEvaluationDimensionKey(value: unknown): value is EvaluationDimensionKey {
+  return typeof value === 'string' && DIMENSION_KEY_SET.has(value);
+}
+
+export function evaluationDimensionByKey(key: EvaluationDimensionKey): EvaluationDimensionDef {
+  const def = EVALUATION_DIMENSIONS.find((d) => d.key === key);
+  if (!def) throw new Error(`Unknown evaluation dimension: ${key}`);
+  return def;
+}
+
+/**
+ * تحلیل `textAnswer` ردیف قدیمی:
+ *   • `key=value` برای یکی از ۸ بُعد → امتیاز نرمال‌شده (clamp 1..5)
+ *   • `comment=...` → متن نظر خام (بدون پیشوند)
+ *   • هر چیز دیگر → null (باید دست‌نخورده بماند و در گزارش «نامشخص» شمرده شود)
+ */
+export function parseLegacyEvaluationTextAnswer(raw: unknown): LegacyEvaluationParsed | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text) return null;
+  const eqIndex = text.indexOf('=');
+  if (eqIndex <= 0) return null;
+  const key = text.slice(0, eqIndex).trim();
+  const value = text.slice(eqIndex + 1);
+
+  if (key === 'comment') {
+    const comment = value.trim().slice(0, 2000);
+    return comment ? { kind: 'COMMENT', comment } : null;
+  }
+  if (!isEvaluationDimensionKey(key)) return null;
+
+  const rawScore = value.trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(rawScore)) return null;
+  const n = Number(rawScore);
+  if (!Number.isFinite(n)) return null;
+  return { kind: 'SCORE', key, score: clampEvaluationScore(n) };
+}
+
+/**
+ * ردیف قدیمی کاندید بازسازی است اگر هیچ‌یک از پیوندهای ساختاریافته را نداشته باشد.
+ * ردیف‌های ساختاریافتهٔ فعلی `questionId` (و `periodId`) دارند و هرگز لمس نمی‌شوند.
+ */
+export function isLegacyEvaluationResponseRow(row: {
+  questionId?: number | null;
+  periodId?: number | null;
+  selectedOptionId?: number | null;
+}): boolean {
+  return row.questionId == null && row.periodId == null && row.selectedOptionId == null;
+}

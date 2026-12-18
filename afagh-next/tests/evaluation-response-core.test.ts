@@ -4,10 +4,14 @@ import {
   EVALUATION_DIMENSIONS,
   EVALUATION_FORM_DEFS,
   EVALUATION_OPTION_LABELS,
+  evaluationDimensionByKey,
   formDefByTarget,
+  isEvaluationDimensionKey,
   isEvaluationPayloadObject,
+  isLegacyEvaluationResponseRow,
   normalizeEvaluationPayload,
   optionLabelsForScale,
+  parseLegacyEvaluationTextAnswer,
 } from '../src/lib/evaluation-response-core';
 
 let pass = 0;
@@ -82,6 +86,33 @@ ok('null نامعتبر است', !isEvaluationPayloadObject(null));
 ok('آرایه نامعتبر است', !isEvaluationPayloadObject([]));
 ok('عدد نامعتبر است', !isEvaluationPayloadObject(12));
 ok('رشته نامعتبر است', !isEvaluationPayloadObject('payload'));
+
+// ── بازسازی ردیف‌های قدیمی (textAnswer) ──
+eq('کلید بُعد شناخته‌شده معتبر است', isEvaluationDimensionKey('profMastery'), true);
+eq('کلید ناشناخته بُعد نیست', isEvaluationDimensionKey('evilKey'), false);
+eq('بُعد با کلید بازیابی می‌شود', evaluationDimensionByKey('roomLighting').targetType, 'CLASSROOM');
+
+eq('امتیاز سادهٔ قدیمی', parseLegacyEvaluationTextAnswer('profMastery=4'), { kind: 'SCORE', key: 'profMastery', score: 4 });
+eq('امتیاز با فاصله trim می‌شود', parseLegacyEvaluationTextAnswer('  profRespect = 5  '), { kind: 'SCORE', key: 'profRespect', score: 5 });
+eq('امتیاز خارج از بازه clamp می‌شود (بالا)', parseLegacyEvaluationTextAnswer('roomProjector=99'), { kind: 'SCORE', key: 'roomProjector', score: 5 });
+eq('امتیاز خارج از بازه clamp می‌شود (پایین)', parseLegacyEvaluationTextAnswer('roomProjector=-3'), { kind: 'SCORE', key: 'roomProjector', score: 1 });
+eq('امتیاز اعشاری گرد می‌شود', parseLegacyEvaluationTextAnswer('profDiscipline=4.6'), { kind: 'SCORE', key: 'profDiscipline', score: 5 });
+
+eq('نظر خام پس از comment= حفظ می‌شود', parseLegacyEvaluationTextAnswer('comment=استاد عالی بود'), { kind: 'COMMENT', comment: 'استاد عالی بود' });
+eq('نظر دارای = بریده نمی‌شود', parseLegacyEvaluationTextAnswer('comment=a=b=c'), { kind: 'COMMENT', comment: 'a=b=c' });
+eq('نظر خالی نامعتبر است', parseLegacyEvaluationTextAnswer('comment=   '), null);
+
+eq('کلید ناشناخته پذیرفته نمی‌شود', parseLegacyEvaluationTextAnswer('otherKey=4'), null);
+eq('امتیاز غیرعددی پذیرفته نمی‌شود', parseLegacyEvaluationTextAnswer('profMastery=abc'), null);
+eq('رشتهٔ بدون = پذیرفته نمی‌شود', parseLegacyEvaluationTextAnswer('profMastery'), null);
+eq('رشتهٔ خالی نامعتبر است', parseLegacyEvaluationTextAnswer(''), null);
+eq('null نامعتبر است', parseLegacyEvaluationTextAnswer(null), null);
+eq('عدد نامعتبر است', parseLegacyEvaluationTextAnswer(12), null);
+
+eq('ردیف بدون پیوند ساختاریافته قدیمی است', isLegacyEvaluationResponseRow({ questionId: null, periodId: null, selectedOptionId: null }), true);
+eq('ردیف دارای questionId قدیمی نیست', isLegacyEvaluationResponseRow({ questionId: 3, periodId: null, selectedOptionId: null }), false);
+eq('ردیف دارای periodId قدیمی نیست', isLegacyEvaluationResponseRow({ questionId: null, periodId: 2, selectedOptionId: null }), false);
+eq('ردیف دارای selectedOptionId قدیمی نیست', isLegacyEvaluationResponseRow({ questionId: null, periodId: null, selectedOptionId: 5 }), false);
 
 console.log(`\nنتیجه: ${pass} موفق، ${fail} ناموفق`);
 if (fail > 0) process.exit(1);

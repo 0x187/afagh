@@ -10,15 +10,18 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export const APPLICANT_PORTAL_VERSION = '1.0';
+export const APPLICANT_PORTAL_VERSION = '1.1';
 export const APPLICANT_CONSENT_VERSION = 'applicant-registration-v1';
+export const APPLICANT_DPIA_VERSION = 'applicant-dpia-v1';
+export const APPLICANT_PRIVACY_VERSION = 'applicant-privacy-v1';
 export const APPLICANT_OTP_TARGET = 'APPLICANT_PORTAL_LOGIN';
 export const APPLICANT_COOKIE_NAME = 'afagh_applicant_session';
 export const APPLICANT_TRACK_PREFIX = 'APF';
 
 export type ApplicantStatus = 'DRAFT' | 'SUBMITTED';
+export type ApplicantReviewStatus = 'NOT_SUBMITTED' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 
-export const APPLICANT_STEPS = ['IDENTITY', 'EDUCATION', 'CONFIRM'] as const;
+export const APPLICANT_STEPS = ['IDENTITY', 'EDUCATION', 'SUPPLEMENTARY', 'FOREIGN', 'CONFIRM'] as const;
 export type ApplicantStep = (typeof APPLICANT_STEPS)[number];
 
 export type ApplicantSessionPayload = {
@@ -131,13 +134,70 @@ export function isApplicantSubmissionLocked(status: string | null | undefined): 
   return !canEditApplicantSubmission(status);
 }
 
-export function nextApplicantStep(completed: readonly string[]): ApplicantStep | null {
-  const done = new Set(completed.map((s) => normalizeText(s, 20).toUpperCase()));
-  return APPLICANT_STEPS.find((s) => !done.has(s)) ?? null;
+export function normalizeApplicantReviewStatus(raw: unknown): ApplicantReviewStatus {
+  const key = normalizeText(raw, 30).toUpperCase();
+  if (key === 'NOT_SUBMITTED' || key === 'PENDING_REVIEW' || key === 'APPROVED' || key === 'REJECTED') {
+    return key;
+  }
+  return 'NOT_SUBMITTED';
 }
 
-export function allApplicantStepsCompleted(completed: readonly string[]): boolean {
-  return nextApplicantStep(completed) === null;
+/** فقط پروندهٔ ثبت‌نهایی‌شده و تأییدشده توسط آموزش اجازهٔ صدور شمارهٔ دانشجویی دارد. */
+export function canAssignStudentNumberForApplicant(reviewStatus: unknown): boolean {
+  return normalizeApplicantReviewStatus(reviewStatus) === 'APPROVED';
+}
+
+export function isForeignApplicantSnapshot(snapshot: Record<string, unknown> | null | undefined): boolean {
+  return snapshot?.isForeignNational === true;
+}
+
+/** FOREIGN تنها برای داوطلبان غیرایرانی الزامی است. */
+export function requiredApplicantSteps(snapshot?: Record<string, unknown> | null): ApplicantStep[] {
+  const steps = [...APPLICANT_STEPS] as ApplicantStep[];
+  if (!isForeignApplicantSnapshot(snapshot)) return steps.filter((s) => s !== 'FOREIGN');
+  return steps;
+}
+
+export function nextApplicantStep(
+  completed: readonly string[],
+  snapshot?: Record<string, unknown> | null,
+): ApplicantStep | null {
+  const done = new Set(completed.map((s) => normalizeText(s, 20).toUpperCase()));
+  return requiredApplicantSteps(snapshot).find((s) => !done.has(s)) ?? null;
+}
+
+export function allApplicantStepsCompleted(
+  completed: readonly string[],
+  snapshot?: Record<string, unknown> | null,
+): boolean {
+  return nextApplicantStep(completed, snapshot) === null;
+}
+
+export function mapApplicantReviewStatusToPublicStage(reviewStatus: unknown) {
+  const key = normalizeApplicantReviewStatus(reviewStatus);
+  const map: Record<ApplicantReviewStatus, { label: string; description: string; canAssignStudentNumber: boolean }> = {
+    NOT_SUBMITTED: {
+      label: 'پیش از ثبت نهایی',
+      description: 'پرونده هنوز ثبت نهایی نشده است.',
+      canAssignStudentNumber: false,
+    },
+    PENDING_REVIEW: {
+      label: 'در انتظار تأیید آموزش',
+      description: 'اطلاعات ثبت نهایی شده و در صف بازبینی آموزش است؛ شمارهٔ دانشجویی تنها پس از تأیید آموزش صادر می‌شود.',
+      canAssignStudentNumber: false,
+    },
+    APPROVED: {
+      label: 'تأییدشده توسط آموزش',
+      description: 'بازبینی آموزش انجام شده و پرونده آمادهٔ صدور شمارهٔ دانشجویی است.',
+      canAssignStudentNumber: true,
+    },
+    REJECTED: {
+      label: 'ردشده در بازبینی آموزش',
+      description: 'درخواست در بازبینی آموزش رد شده است؛ برای پیگیری با آموزش تماس بگیرید.',
+      canAssignStudentNumber: false,
+    },
+  };
+  return map[key];
 }
 
 const STAGE_LABELS: Record<ApplicantStatus, { label: string; step: number; description: string }> = {
@@ -148,7 +208,7 @@ const STAGE_LABELS: Record<ApplicantStatus, { label: string; step: number; descr
   },
   SUBMITTED: {
     label: 'ثبت نهایی شده',
-    step: 4,
+    step: 5,
     description: 'اطلاعات قفل شده و کد رهگیری صادر شده است.',
   },
 };
@@ -156,7 +216,7 @@ const STAGE_LABELS: Record<ApplicantStatus, { label: string; step: number; descr
 export function mapApplicantStatusToPublicStage(status: string | null | undefined) {
   const key = normalizeText(status, 20).toUpperCase() as ApplicantStatus;
   const stage = STAGE_LABELS[key] ?? STAGE_LABELS.DRAFT;
-  return { ...stage, totalSteps: 4 };
+  return { ...stage, totalSteps: 5 };
 }
 
 /** اعتبارسنجی مرحلهٔ هویتی — فیلدهای قفلشده حتماً با دادهٔ سنجش برابرند. */
@@ -203,12 +263,54 @@ function validateEducation(payload: Record<string, unknown>, expected: Applicant
   return { ok: errors.length === 0, errors };
 }
 
+function asBool(raw: unknown): boolean {
+  return raw === true || raw === 'true' || raw === 'on' || raw === 1 || raw === '1';
+}
+
+/** اطلاعات تکمیلی و تماس اضطراری — ورودی خود داوطلب و قابل ویرایش تا پیش از ثبت نهایی. */
+function validateSupplementary(payload: Record<string, unknown>): ApplicantStepValidation {
+  const errors: string[] = [];
+  if (normalizeText(payload.address, 300).length < 5) errors.push('نشانی محل سکونت را کامل وارد کنید.');
+  const postalCode = digitsOnly(payload.postalCode);
+  if (!/^\d{10}$/.test(postalCode)) errors.push('کد پستی باید ۱۰ رقم باشد.');
+  if (normalizeText(payload.fatherName, 100).length < 2) errors.push('نام پدر را وارد کنید.');
+  if (normalizeText(payload.motherName, 100).length < 2) errors.push('نام مادر را وارد کنید.');
+  if (normalizeText(payload.emergencyContactName, 100).length < 2) errors.push('نام تماس اضطراری را وارد کنید.');
+  const emergencyPhone = normalizeApplicantMobile(payload.emergencyContactPhone);
+  if (!/^09\d{9}$/.test(emergencyPhone)) errors.push('شمارهٔ موبایل تماس اضطراری معتبر نیست.');
+  return { ok: errors.length === 0, errors };
+}
+
+/** اطلاعات اتباع خارجی فقط برای داوطلبان غیرایرانی الزامی است. */
+function validateForeign(
+  payload: Record<string, unknown>,
+  snapshot: Record<string, unknown>,
+): ApplicantStepValidation {
+  if (!isForeignApplicantSnapshot(snapshot)) return { ok: true, errors: [] };
+  const errors: string[] = [];
+  if (normalizeText(payload.nationality, 60).length < 2) errors.push('تابعیت را وارد کنید.');
+  const passportNo = cleanUpper(payload.passportNo, 30);
+  if (passportNo.length < 5) errors.push('شمارهٔ پاسپورت معتبر نیست.');
+  const permitNo = cleanUpper(payload.permitNo, 30);
+  if (permitNo.length < 3) errors.push('شمارهٔ مجوز اقامت/تحصیل معتبر نیست.');
+  if (normalizeText(payload.residenceCountry, 60).length < 2) errors.push('کشور محل اقامت را وارد کنید.');
+  return { ok: errors.length === 0, errors };
+}
+
 function validateConfirm(payload: Record<string, unknown>): ApplicantStepValidation {
   const errors: string[] = [];
   if (payload.accepted !== true) errors.push('تأیید صحت اطلاعات الزامی است.');
   if (payload.ackLock !== true) errors.push('باید قفل شدن اطلاعات پس از ثبت نهایی را بپذیرید.');
   if (normalizeText(payload.consentVersion, 80) !== APPLICANT_CONSENT_VERSION) {
     errors.push('نسخهٔ رضایت نامعتبر است.');
+  }
+  if (payload.dpiaAccepted !== true) errors.push('مطالعه و پذیرش ارزیابی اثر حفاظت داده (DPIA) الزامی است.');
+  if (payload.privacyAccepted !== true) errors.push('پذیرش سیاست حفظ حریم خصوصی الزامی است.');
+  if (normalizeText(payload.dpiaVersion, 60) !== APPLICANT_DPIA_VERSION) {
+    errors.push('نسخهٔ DPIA نامعتبر است.');
+  }
+  if (normalizeText(payload.privacyVersion, 60) !== APPLICANT_PRIVACY_VERSION) {
+    errors.push('نسخهٔ سیاست حریم خصوصی نامعتبر است.');
   }
   return { ok: errors.length === 0, errors };
 }
@@ -217,10 +319,13 @@ export function validateApplicantStep(
   step: string | null | undefined,
   payload: Record<string, unknown>,
   expected: ApplicantExpectedFields = {},
+  snapshot: Record<string, unknown> = {},
 ): ApplicantStepValidation {
   const key = normalizeText(step, 20).toUpperCase();
   if (key === 'IDENTITY') return validateIdentity(payload, expected);
   if (key === 'EDUCATION') return validateEducation(payload, expected);
+  if (key === 'SUPPLEMENTARY') return validateSupplementary(payload);
+  if (key === 'FOREIGN') return validateForeign(payload, snapshot);
   if (key === 'CONFIRM') return validateConfirm(payload);
   return { ok: false, errors: ['مرحلۀ نامعتبر است.'] };
 }
@@ -241,10 +346,30 @@ export function mergeApplicantSnapshot(
     next.majorId = asPositiveInt(payload.majorId ?? expected.majorId);
     next.entryYear = asPositiveInt(payload.entryYear ?? expected.entryYear);
     next.degreeLevelId = asPositiveInt(payload.degreeLevelId ?? expected.degreeLevelId);
+  } else if (step === 'SUPPLEMENTARY') {
+    next.address = normalizeText(payload.address, 300);
+    next.postalCode = digitsOnly(payload.postalCode).slice(0, 10);
+    next.fatherName = normalizeText(payload.fatherName, 100);
+    next.motherName = normalizeText(payload.motherName, 100);
+    next.emergencyContactName = normalizeText(payload.emergencyContactName, 100);
+    next.emergencyContactPhone = normalizeApplicantMobile(payload.emergencyContactPhone);
+    next.emergencyContactRelation = normalizeText(payload.emergencyContactRelation, 50);
+    next.isForeignNational = asBool(payload.isForeignNational);
+  } else if (step === 'FOREIGN') {
+    if (isForeignApplicantSnapshot(next)) {
+      next.nationality = normalizeText(payload.nationality, 60);
+      next.passportNo = cleanUpper(payload.passportNo, 30);
+      next.permitNo = cleanUpper(payload.permitNo, 30);
+      next.residenceCountry = normalizeText(payload.residenceCountry, 60);
+    }
   } else if (step === 'CONFIRM') {
     next.accepted = payload.accepted === true;
     next.ackLock = payload.ackLock === true;
     next.consentVersion = normalizeText(payload.consentVersion, 80);
+    next.dpiaAccepted = payload.dpiaAccepted === true;
+    next.privacyAccepted = payload.privacyAccepted === true;
+    next.dpiaVersion = normalizeText(payload.dpiaVersion, 60);
+    next.privacyVersion = normalizeText(payload.privacyVersion, 60);
   }
   return next;
 }
@@ -256,12 +381,18 @@ export function canSubmitApplicant(input: {
 }): ApplicantStepValidation {
   const errors: string[] = [];
   if (!canEditApplicantSubmission(input.status)) errors.push('اطلاعات قبلاً ثبت نهایی شده و قفل است.');
-  if (!allApplicantStepsCompleted(input.completedSteps)) errors.push('همۀ مراحل فرم باید تکمیل شوند.');
+  if (!allApplicantStepsCompleted(input.completedSteps, input.snapshot)) errors.push('همۀ مراحل فرم باید تکمیل شوند.');
   if (input.snapshot.accepted !== true || input.snapshot.ackLock !== true) {
     errors.push('تأیید نهایی و پذیرش قفل اطلاعات الزامی است.');
   }
   if (normalizeText(input.snapshot.consentVersion, 80) !== APPLICANT_CONSENT_VERSION) {
     errors.push('نسخۀ رضایت معتبر نیست.');
+  }
+  if (input.snapshot.dpiaAccepted !== true || normalizeText(input.snapshot.dpiaVersion, 60) !== APPLICANT_DPIA_VERSION) {
+    errors.push('پذیرش DPIA با نسخهٔ معتبر الزامی است.');
+  }
+  if (input.snapshot.privacyAccepted !== true || normalizeText(input.snapshot.privacyVersion, 60) !== APPLICANT_PRIVACY_VERSION) {
+    errors.push('پذیرش سیاست حریم خصوصی با نسخهٔ معتبر الزامی است.');
   }
   return { ok: errors.length === 0, errors };
 }
@@ -278,6 +409,64 @@ export function maskApplicantMobile(raw: unknown): string {
   return `${m.slice(0, 4)}****${m.slice(-3)}`;
 }
 
+/** نام داوطلب برای نمایش اداری — فقط آغاز هر واژه دیده می‌شود. */
+export function maskApplicantName(raw: unknown): string {
+  const name = normalizeText(raw, 150);
+  if (!name) return '—';
+  return name
+    .split(' ')
+    .map((word) => (word.length <= 1 ? '***' : `${word[0]}***`))
+    .join(' ');
+}
+
+/** متن حساس (نشانی، کد پستی، پاسپورت و…) — فقط دو نویسهٔ آغازین دیده می‌شود. */
+export function maskApplicantSensitiveText(raw: unknown): string {
+  const text = normalizeText(raw, 300);
+  if (!text) return '—';
+  if (text.length <= 2) return '***';
+  return `${text.slice(0, 2)}****`;
+}
+
+/** خلاصهٔ ماسک‌شدهٔ PII داوطلب برای صفحهٔ بازبینی آموزش — هیچ مقدار خامی برنمی‌گردد. */
+export function buildApplicantMaskedReviewFields(input: {
+  fullName?: unknown;
+  nationalCode?: unknown;
+  mobile?: unknown;
+  formJson?: Record<string, unknown> | null;
+}): Array<{ key: string; label: string; value: string }> {
+  const form = input.formJson ?? {};
+  const fields: Array<{ key: string; label: string; value: string }> = [
+    { key: 'fullName', label: 'نام و نام خانوادگی', value: maskApplicantName(input.fullName ?? form.fullName) },
+    { key: 'nationalCode', label: 'کد ملی', value: maskApplicantNationalCode(input.nationalCode ?? form.nationalCode) },
+    { key: 'mobile', label: 'موبایل', value: maskApplicantMobile(input.mobile ?? form.mobile) },
+  ];
+  const push = (key: string, label: string, value: unknown, masker: (v: unknown) => string = maskApplicantSensitiveText) => {
+    if (value === undefined || value === null || String(value).trim() === '') return;
+    fields.push({ key, label, value: masker(value) });
+  };
+  push('address', 'نشانی', form.address);
+  push('postalCode', 'کد پستی', form.postalCode);
+  push('fatherName', 'نام پدر', form.fatherName);
+  push('motherName', 'نام مادر', form.motherName);
+  push('emergencyContactName', 'نام تماس اضطراری', form.emergencyContactName);
+  push('emergencyContactPhone', 'موبایل تماس اضطراری', form.emergencyContactPhone, maskApplicantMobile);
+  push('emergencyContactRelation', 'نسبت تماس اضطراری', form.emergencyContactRelation);
+  if (form.isForeignNational === true || form.isForeignNational === false) {
+    fields.push({
+      key: 'isForeignNational',
+      label: 'تابعیت غیرایرانی',
+      value: form.isForeignNational === true ? 'بله' : 'خیر',
+    });
+  }
+  if (isForeignApplicantSnapshot(form)) {
+    push('nationality', 'تابعیت', form.nationality);
+    push('passportNo', 'شمارهٔ پاسپورت', form.passportNo);
+    push('permitNo', 'شمارهٔ مجوز اقامت/تحصیل', form.permitNo);
+    push('residenceCountry', 'کشور محل اقامت', form.residenceCountry);
+  }
+  return fields;
+}
+
 /** جزئیات audit بدون نام، کد ملی، موبایل یا شمارهٔ دانشجویی. */
 export function buildApplicantAuditDetails(input: {
   submissionId?: number | null;
@@ -286,6 +475,7 @@ export function buildApplicantAuditDetails(input: {
   status?: string | null;
   step?: string | null;
   trackingCode?: string | null;
+  result?: string | null;
 }): string {
   const safeInt = (v: number | null | undefined): number | null =>
     Number.isInteger(v) && Number(v) > 0 ? Number(v) : null;
@@ -298,6 +488,7 @@ export function buildApplicantAuditDetails(input: {
     status: normalizeText(input.status, 20).toUpperCase() || null,
     step: normalizeText(input.step, 20).toUpperCase() || null,
     trackingCode: normalizeText(input.trackingCode, 30).toUpperCase() || null,
+    result: normalizeText(input.result, 20).toUpperCase() || null,
   });
 }
 

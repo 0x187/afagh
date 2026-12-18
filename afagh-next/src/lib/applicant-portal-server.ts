@@ -18,6 +18,7 @@ import { blindIndex, decryptPii, encryptPii } from '@/lib/pii';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 import {
   APPLICANT_COOKIE_NAME,
+  APPLICANT_DPIA_VERSION,
   APPLICANT_OTP_TARGET,
   APPLICANT_STEPS,
   buildApplicantAuditDetails,
@@ -28,8 +29,10 @@ import {
   canEditApplicantSubmission,
   canSubmitApplicant,
   isApplicantSubmissionLocked,
+  isForeignApplicantSnapshot,
   isValidApplicantNationalCodeShape,
   isValidApplicantPortalCodeShape,
+  mapApplicantReviewStatusToPublicStage,
   mapApplicantStatusToPublicStage,
 
   maskApplicantMobile,
@@ -39,6 +42,8 @@ import {
   normalizeApplicantNationalCode,
   normalizeApplicantOtp,
   normalizeApplicantPortalCode,
+  normalizeApplicantReviewStatus,
+  requiredApplicantSteps,
   validateApplicantStep,
   verifyApplicantSessionToken,
   type ApplicantExpectedFields,
@@ -107,6 +112,31 @@ async function rateLimited(prefix: string, value: string | null, limit: number):
   return !idRl.ok;
 }
 
+/** ممیزی پیش/پس از ارسال OTP — فقط متادیتای غیرPII؛ متن کد و شمارهٔ موبایل هرگز ثبت نمی‌شود. */
+async function appendApplicantOtpDispatchAudit(input: {
+  submissionId: number;
+  universityId: number;
+  status: string;
+  action: 'APPLICANT_OTP_DISPATCH_STARTED' | 'APPLICANT_OTP_DISPATCH_FINISHED';
+  result: string;
+}): Promise<void> {
+  await db.transaction(async (tx) => {
+    await appendAudit(tx, {
+      actorUserId: null,
+      action: input.action,
+      entityType: 'applicant_submission',
+      entityId: input.submissionId,
+      details: buildApplicantAuditDetails({
+        submissionId: input.submissionId,
+        universityId: input.universityId,
+        action: input.action,
+        status: input.status,
+        result: input.result,
+      }),
+    });
+  });
+}
+
 type AccessResult =
   | { ok: true; message: string }
   | { ok: false; error: string };
@@ -169,10 +199,6 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
     .orderBy(desc(applicant_submissions.id))
     .limit(1);
 
-  if (existing && isApplicantSubmissionLocked(existing.status)) {
-    return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
-  }
-
   const portalCode = existing?.portalCode ?? buildApplicantPortalCode(randomBytes(8).toString('hex'));
   const submissionId = existing?.id ?? null;
   const otp = newOtpCode();
@@ -220,7 +246,7 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
         submissionId: id,
         universityId: staging.universityId,
         action: 'ACCESS_REQUESTED',
-        status: 'DRAFT',
+        status: existing?.status ?? 'DRAFT',
       }),
     });
 
@@ -251,7 +277,31 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
     success: true,
   });
 
+  const submissionStatus = existing?.status ?? 'DRAFT';
+  try {
+    await appendApplicantOtpDispatchAudit({
+      submissionId: savedId,
+      universityId: staging.universityId,
+      status: submissionStatus,
+      action: 'APPLICANT_OTP_DISPATCH_STARTED',
+      result: 'STARTED',
+    });
+  } catch {
+    log.warn('access_otp_audit_pre_failed', { submissionId: savedId });
+    return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
+  }
+
   const delivery = await sendSms(recipient, rendered.body).catch(() => null);
+  const deliveryResult = delivery?.status ?? 'ERROR';
+  await appendApplicantOtpDispatchAudit({
+    submissionId: savedId,
+    universityId: staging.universityId,
+    status: submissionStatus,
+    action: 'APPLICANT_OTP_DISPATCH_FINISHED',
+    result: deliveryResult,
+  }).catch(() => {
+    log.warn('access_otp_audit_post_failed', { submissionId: savedId, status: deliveryResult });
+  });
   if (!delivery || delivery.status !== 'SENT') {
     log.warn('access_otp_not_delivered', {
       submissionId: savedId,
@@ -372,16 +422,33 @@ export async function getApplicantExpectedFields(
 
 export async function loadApplicantSessionView(ctx: ApplicantSessionContext) {
   const expected = await expectedFieldsFor(ctx.submission);
+  const snapshot = ctx.submission.formJson ?? {};
   const completed = (ctx.submission.completedSteps ?? []).map((s) => String(s).toUpperCase());
   return {
     maskedNationalCode: maskApplicantNationalCode(expected.nationalCode),
     maskedMobile: maskApplicantMobile(expected.mobile),
     fullName: expected.fullName ?? '',
     stage: mapApplicantStatusToPublicStage(ctx.submission.status),
-    next: nextApplicantStep(completed),
+    reviewStatus: normalizeApplicantReviewStatus(ctx.submission.reviewStatus),
+    reviewStage: mapApplicantReviewStatusToPublicStage(ctx.submission.reviewStatus),
+    next: nextApplicantStep(completed, snapshot),
     completed,
     isLocked: isApplicantSubmissionLocked(ctx.submission.status),
     trackingCode: ctx.submission.trackingCode ?? null,
+    form: {
+      address: String(snapshot.address ?? ''),
+      postalCode: String(snapshot.postalCode ?? ''),
+      fatherName: String(snapshot.fatherName ?? ''),
+      motherName: String(snapshot.motherName ?? ''),
+      emergencyContactName: String(snapshot.emergencyContactName ?? ''),
+      emergencyContactPhone: String(snapshot.emergencyContactPhone ?? ''),
+      emergencyContactRelation: String(snapshot.emergencyContactRelation ?? ''),
+      isForeignNational: snapshot.isForeignNational === true,
+      nationality: String(snapshot.nationality ?? ''),
+      passportNo: String(snapshot.passportNo ?? ''),
+      permitNo: String(snapshot.permitNo ?? ''),
+      residenceCountry: String(snapshot.residenceCountry ?? ''),
+    },
   };
 }
 
@@ -431,19 +498,31 @@ export async function saveApplicantStep(
   }
 
   const expected = await expectedFieldsFor(ctx.submission);
-  const validation = validateApplicantStep(step, payload, expected);
+  const currentSnapshot = ctx.submission.formJson ?? {};
+  // FOREIGN فقط برای پرونده‌ای که خود را غیرایرانی اعلام کرده معنا دارد؛
+  // جلوگیری از ثبت کورکورانهٔ این مرحله پیش از روشن‌شدن پرچم در SUPPLEMENTARY.
+  if (step === 'FOREIGN' && !isForeignApplicantSnapshot(currentSnapshot)) {
+    return { ok: false, errors: ['مرحلهٔ اطلاعات اتباع خارجی برای این پرونده کاربرد ندارد.'] };
+  }
+  const validation = validateApplicantStep(step, payload, expected, currentSnapshot);
   if (!validation.ok) return { ok: false, errors: validation.errors };
 
-  const snapshot = mergeApplicantSnapshot(ctx.submission.formJson ?? {}, step, payload, expected);
+  const snapshot = mergeApplicantSnapshot(currentSnapshot, step, payload, expected);
   const completed = Array.from(new Set([
     ...(ctx.submission.completedSteps ?? []).map((s) => String(s).toUpperCase()),
     step,
   ]));
+  const confirmSet = step === 'CONFIRM'
+    ? {
+        dpiaVersion: String(snapshot.dpiaVersion ?? APPLICANT_DPIA_VERSION),
+        privacyConsentAt: new Date(),
+      }
+    : {};
 
   try {
     await db.transaction(async (tx) => {
       const updated = await tx.update(applicant_submissions)
-        .set({ formJson: snapshot, completedSteps: completed, updatedAt: new Date() })
+        .set({ formJson: snapshot, completedSteps: completed, ...confirmSet, updatedAt: new Date() })
         .where(and(
           eq(applicant_submissions.id, ctx.submission.id),
           eq(applicant_submissions.universityId, ctx.session.universityId),
@@ -471,7 +550,7 @@ export async function saveApplicantStep(
     throw e;
   }
 
-  return { ok: true, next: nextApplicantStep(completed) };
+  return { ok: true, next: nextApplicantStep(completed, snapshot) };
 }
 
 type SubmitResult =
@@ -520,7 +599,14 @@ export async function submitApplicant(ctx: ApplicantSessionContext): Promise<Sub
   try {
     await db.transaction(async (tx) => {
       const updated = await tx.update(applicant_submissions)
-        .set({ status: 'SUBMITTED', trackingCode, submittedAt: new Date(), updatedAt: new Date() })
+        .set({
+          status: 'SUBMITTED',
+          reviewStatus: 'PENDING_REVIEW',
+          trackingCode,
+          submittedAt: new Date(),
+          privacyConsentAt: ctx.submission.privacyConsentAt ?? new Date(),
+          updatedAt: new Date(),
+        })
         .where(and(
           eq(applicant_submissions.id, ctx.submission.id),
           eq(applicant_submissions.universityId, ctx.session.universityId),
@@ -540,6 +626,7 @@ export async function submitApplicant(ctx: ApplicantSessionContext): Promise<Sub
           action: 'SUBMITTED',
           status: 'SUBMITTED',
           trackingCode,
+          result: 'PENDING_REVIEW',
         }),
       });
     });
@@ -557,7 +644,9 @@ export type ApplicantReceiptView = {
   maskedMobile: string;
   fullName: string;
   stage: ReturnType<typeof mapApplicantStatusToPublicStage>;
-  steps: Array<{ key: string; done: boolean }>;
+  reviewStatus: ReturnType<typeof normalizeApplicantReviewStatus>;
+  reviewStage: ReturnType<typeof mapApplicantReviewStatusToPublicStage>;
+  steps: Array<{ key: string; done: boolean; applicable: boolean }>;
 };
 
 export async function loadApplicantReceipt(
@@ -570,7 +659,9 @@ export async function loadApplicantReceipt(
     .where(eq(universities.id, ctx.session.universityId))
     .limit(1);
   const expected = await expectedFieldsFor(ctx.submission);
+  const snapshot = ctx.submission.formJson ?? {};
   const done = new Set((ctx.submission.completedSteps ?? []).map((s) => String(s).toUpperCase()));
+  const applicable = new Set<string>(requiredApplicantSteps(snapshot));
   const nowMs = (ctx.submission.submittedAt ?? new Date()).getTime();
 
   return {
@@ -583,7 +674,9 @@ export async function loadApplicantReceipt(
     maskedMobile: maskApplicantMobile(expected.mobile),
     fullName: expected.fullName ?? '',
     stage: mapApplicantStatusToPublicStage(ctx.submission.status),
-    steps: APPLICANT_STEPS.map((s) => ({ key: s, done: done.has(s) })),
+    reviewStatus: normalizeApplicantReviewStatus(ctx.submission.reviewStatus),
+    reviewStage: mapApplicantReviewStatusToPublicStage(ctx.submission.reviewStatus),
+    steps: APPLICANT_STEPS.map((s) => ({ key: s, done: done.has(s), applicable: applicable.has(s) })),
   };
 }
 

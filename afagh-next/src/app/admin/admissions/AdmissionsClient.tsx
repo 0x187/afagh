@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ENTRY_METHODS } from '@/lib/entry-methods';
 import { bestSuggestion } from '@/lib/sanjesh/major-suggest';
@@ -766,6 +767,13 @@ export default function AdmissionsClient({
  >
  🔍 استعلام همانندجویی ایرانداک
  </button>
+ <Link
+ prefetch={false}
+ href="/admin/admissions/applicants"
+ className="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all shadow bg-white/10 hover:bg-white/20 text-white border border-white/20"
+ >
+  📝 بازبینی پرونده‌های داوطلبان
+ </Link>
  </div>
  </div>
 

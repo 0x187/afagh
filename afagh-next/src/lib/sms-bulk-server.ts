@@ -10,7 +10,8 @@ import 'server-only';
  *   • allowlisted templates only
  *   • batch + daily volume caps via smsVolumeAllowed
  *   • recipients are normalized server-side and only masked values leave here
- *   • one non-PII audit entry via writeAuditEntry in a READ COMMITTED transaction
+ *   • delivery rows are queued as PENDING (with a non-PII audit entry) before
+ *     any provider call; they are finalized afterwards in a second transaction
  */
 import { and, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -32,8 +33,13 @@ import {
   SMS_BULK_ACTION,
   SMS_BULK_DEFAULT_MAX_PER_BATCH,
   SMS_BULK_DEFAULT_MAX_PER_DAY,
+  SMS_BULK_PENDING_STATUS,
+  SMS_BULK_QUEUED_ACTION,
   buildSmsBulkTemplateVars,
   getSmsBulkTemplate,
+  normalizeSmsBulkAttemptStatus,
+  summarizeSmsBulkAttempts,
+  type SmsBulkAttemptStatus,
   type SmsBulkPreviewResult,
   type SmsBulkSendResult,
   type SmsBulkStatus,
@@ -387,27 +393,80 @@ export async function sendSmsBulk(input: {
     return empty('SKIPPED', 'VOLUME_LIMIT', 'سقف روزانهٔ ارسال پیامک تکمیل شده یا تعداد از سقف مجاز بیشتر است.');
   }
 
-  type Attempt = { userId: number; masked: string; status: 'SENT' | 'FAILED' | 'SKIPPED' };
+  type Attempt = { deliveryId: number; masked: string; status: SmsBulkAttemptStatus; error: string | null };
+
+  // صف ارسال پیش از هر فراخوانی سرویس‌دهنده: اگر ثبت صف/ممیزی شکست بخورد،
+  // هیچ پیامکی ارسال نمی‌شود (fail-closed). مقصد فقط ماسک‌شده ذخیره می‌شود.
+  const eventCode = `SMS_BULK_${input.actorUserId}_${Date.now()}`;
+  let queued: Array<{ deliveryId: number; to: string; masked: string }> = [];
+  try {
+    queued = await db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(notification_deliveries)
+        .values(valid.map((recipient) => ({
+          userId: recipient.userId,
+          eventCode,
+          channel: 'SMS',
+          target: maskSmsRecipient(recipient.to),
+          status: SMS_BULK_PENDING_STATUS,
+          error: null,
+          body: rendered.body.slice(0, 1000),
+          universityId: input.universityId,
+        })))
+        .returning({ id: notification_deliveries.id, userId: notification_deliveries.userId });
+
+      await writeAuditEntry(tx, {
+        actorUserId: input.actorUserId,
+        action: SMS_BULK_QUEUED_ACTION,
+        entityType: 'sms_bulk',
+        entityId: null,
+        details: JSON.stringify(buildSmsAuditDetails({
+          universityId: input.universityId,
+          actorUserId: input.actorUserId,
+          role: input.role,
+          providerId: config.providerId,
+          templateId: template.id,
+          recipientCount: valid.length,
+          reason: 'QUEUED',
+        })),
+      });
+
+      const idByUser = new Map(inserted.map((row) => [row.userId, row.id]));
+      return valid.map((recipient) => ({
+        deliveryId: idByUser.get(recipient.userId) ?? 0,
+        to: recipient.to,
+        masked: maskSmsRecipient(recipient.to),
+      }));
+    }, { isolationLevel: 'read committed' });
+  } catch {
+    log.error('sms_bulk_queue_failed', {
+      templateId: template.id,
+      providerId: config.providerId,
+      universityId: input.universityId,
+      actorUserId: input.actorUserId,
+    });
+    return empty('FAILED', 'QUEUE_WRITE_FAILED', 'ثبت صف ارسال پیامک ناموفق بود؛ هیچ پیامکی ارسال نشد.');
+  }
+
   const attempts: Attempt[] = [];
-  for (const recipient of valid) {
-    const masked = maskSmsRecipient(recipient.to);
-    let status: Attempt['status'] = 'FAILED';
+  for (const recipient of queued) {
+    let status: SmsBulkAttemptStatus = 'FAILED';
     try {
       const delivery = await sendSms(recipient.to, rendered.body);
-      status = delivery.status;
+      status = normalizeSmsBulkAttemptStatus(delivery.status);
     } catch {
       status = 'FAILED';
     }
-    attempts.push({ userId: recipient.userId, masked, status });
+    attempts.push({
+      deliveryId: recipient.deliveryId,
+      masked: recipient.masked,
+      status,
+      error: status === 'FAILED' ? 'SEND_FAILED' : null,
+    });
   }
 
-  const sent = attempts.filter((a) => a.status === 'SENT').length;
-  const failed = attempts.filter((a) => a.status === 'FAILED').length;
-  const skipped = attempts.filter((a) => a.status === 'SKIPPED').length;
-  const status: SmsBulkStatus =
-    sent === valid.length ? 'SENT' :
-    sent > 0 ? 'PARTIAL' :
-    skipped === valid.length ? 'SKIPPED' : 'FAILED';
+  const summary = summarizeSmsBulkAttempts(attempts.map((a) => a.status));
+  const { sent, failed, skipped, status } = summary;
 
   const details = buildSmsAuditDetails({
     universityId: input.universityId,
@@ -420,26 +479,34 @@ export async function sendSmsBulk(input: {
     reason: status === 'SENT' ? null : status,
   });
 
-  const eventCode = `SMS_BULK_${input.actorUserId}_${Date.now()}`;
-  await db.transaction(async (tx) => {
-    await tx.insert(notification_deliveries).values(attempts.map((a) => ({
-      userId: a.userId,
-      eventCode,
-      channel: 'SMS',
-      target: a.masked,
-      status: a.status,
-      error: a.status === 'FAILED' ? 'SEND_FAILED' : null,
-      body: rendered.body.slice(0, 1000),
+  try {
+    await db.transaction(async (tx) => {
+      for (const attempt of attempts) {
+        if (!attempt.deliveryId) continue;
+        await tx
+          .update(notification_deliveries)
+          .set({ status: attempt.status, error: attempt.error })
+          .where(eq(notification_deliveries.id, attempt.deliveryId));
+      }
+      await writeAuditEntry(tx, {
+        actorUserId: input.actorUserId,
+        action: SMS_BULK_ACTION,
+        entityType: 'sms_bulk',
+        entityId: null,
+        details: JSON.stringify(details),
+      });
+    }, { isolationLevel: 'read committed' });
+  } catch {
+    // پیام‌ها ارسال شده‌اند؛ شکست نهایی‌سازی نباید نتیجه را پنهان کند، ولی
+    // ردیف‌های PENDING و نبود ممیزی نهایی باید در لاگ قابل پیگیری باشند.
+    log.error('sms_bulk_finalize_failed', {
+      status,
+      templateId: template.id,
+      providerId: config.providerId,
       universityId: input.universityId,
-    })));
-    await writeAuditEntry(tx, {
       actorUserId: input.actorUserId,
-      action: SMS_BULK_ACTION,
-      entityType: 'sms_bulk',
-      entityId: null,
-      details: JSON.stringify(details),
     });
-  }, { isolationLevel: 'read committed' });
+  }
 
   log.info('sms_bulk_result', {
     status,

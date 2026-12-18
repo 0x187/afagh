@@ -17,6 +17,7 @@ import { resolveRegulationIdForAdmission } from '@/lib/compliance-policy-server'
 import { globalCompliance } from '@/lib/compliance-integrations';
 import {
   admissions_staging,
+  applicant_submissions,
   degree_level_configs,
   educational_regulations,
   majors,
@@ -28,6 +29,7 @@ import {
   user_roles,
   users,
 } from '@/db/schema';
+import { canAssignStudentNumberForApplicant } from '@/lib/applicant-portal-core';
 
 // خطا‌های خام Postgres می‌توانند مقدار نقض‌شده (کد ملی) را در پیام داشته باشند؛
 // پس همهٔ خطا‌ها از لاگر ماسک‌دار عبور می‌کنند.
@@ -702,6 +704,28 @@ export async function assignStudentNumbers(
     .from(admissions_staging)
     .where(inArray(admissions_staging.id, stagingIds));
 
+  // پروندهٔ خودخدمت داوطلب: فقط پس از تأیید بازبینی آموزش اجازهٔ شماره‌دهی دارد.
+  const applicantRows = stagingIds.length
+    ? await db
+        .select({
+          stagingId: applicant_submissions.stagingId,
+          status: applicant_submissions.status,
+          reviewStatus: applicant_submissions.reviewStatus,
+        })
+        .from(applicant_submissions)
+        .where(inArray(applicant_submissions.stagingId, stagingIds))
+        .orderBy(desc(applicant_submissions.id))
+    : [];
+  const applicantByStaging = new Map<number, { status: string; reviewStatus: string }>();
+  for (const applicant of applicantRows) {
+    if (applicant.stagingId && !applicantByStaging.has(applicant.stagingId)) {
+      applicantByStaging.set(applicant.stagingId, {
+        status: applicant.status,
+        reviewStatus: applicant.reviewStatus,
+      });
+    }
+  }
+
   const [defaultReg] = await db.select().from(educational_regulations).limit(1);
   const importedResults: any[] = [];
   const failures: { stagingId: number; error: string }[] = [];
@@ -720,6 +744,19 @@ export async function assignStudentNumbers(
     const quotaType = row.quotaType || 'NORMAL';
     const nationalCode = row.nationalCode;
     const universityId = row.universityId ?? 0;
+
+    // دروازهٔ بازبینی آموزش: پروندهٔ ثبت‌نهایی‌شدهٔ داوطلب تا تأیید آموزش
+    // شمارهٔ دانشجویی نمی‌گیرد (ردشده و در‌انتظار هر دو مسدودند).
+    const applicant = applicantByStaging.get(row.id);
+    if (applicant?.status === 'SUBMITTED' && !canAssignStudentNumberForApplicant(applicant.reviewStatus)) {
+      failures.push({
+        stagingId: row.id,
+        error: applicant.reviewStatus === 'REJECTED'
+          ? 'پروندهٔ داوطلب در بازبینی آموزش رد شده است؛ صدور شمارهٔ دانشجویی مجاز نیست.'
+          : 'پروندهٔ داوطلب هنوز در بازبینی آموزش تأیید نشده است؛ صدور شمارهٔ دانشجویی مجاز نیست.',
+      });
+      continue;
+    }
 
     let parsed: any = {};
     try {

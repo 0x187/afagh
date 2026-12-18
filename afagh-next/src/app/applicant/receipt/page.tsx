@@ -14,7 +14,9 @@ export const metadata = {
 const STEP_FA: Record<string, string> = {
   IDENTITY: 'اطلاعات هویتی',
   EDUCATION: 'اطلاعات آموزشی',
-  CONFIRM: 'تأیید نهایی',
+  SUPPLEMENTARY: 'اطلاعات تکمیلی و تماس اضطراری',
+  FOREIGN: 'اطلاعات اتباع خارجی',
+  CONFIRM: 'تأیید نهایی و پذیرشها',
 };
 
 export default async function ApplicantReceiptPage() {
@@ -96,11 +98,20 @@ export default async function ApplicantReceiptPage() {
               <dt className="font-bold text-slate-600">تاریخ صدور</dt>
               <dd className="font-bold text-slate-900">{receipt.meta.jalali}</dd>
             </div>
-            <div className="flex items-center justify-between gap-4">
-              <dt className="font-bold text-slate-600">وضعیت</dt>
+            <div className="flex items-center justify-between gap-4 border-b border-dashed border-slate-200 pb-2">
+              <dt className="font-bold text-slate-600">وضعیت ثبت</dt>
               <dd className="font-black text-emerald-800">{receipt.stage.label}</dd>
             </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="font-bold text-slate-600">وضعیت بازبینی آموزش</dt>
+              <dd className={`font-black ${receipt.reviewStatus === 'REJECTED' ? 'text-rose-800' : receipt.reviewStatus === 'APPROVED' ? 'text-emerald-800' : 'text-amber-800'}`}>
+                {receipt.reviewStage.label}
+              </dd>
+            </div>
           </dl>
+          <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-2xs leading-6 text-slate-600">
+            {receipt.reviewStage.description}
+          </p>
 
           <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-4">
             <h3 className="mb-2 text-2xs font-black text-slate-700">مراحل تکمیلشده</h3>
@@ -108,8 +119,8 @@ export default async function ApplicantReceiptPage() {
               {receipt.steps.map((s) => (
                 <li key={s.key} className="flex items-center justify-between">
                   <span>{STEP_FA[s.key] ?? s.key}</span>
-                  <span className={s.done ? 'font-black text-emerald-700' : 'font-bold text-slate-400'}>
-                    {s.done ? 'تکمیل شد' : '—'}
+                  <span className={!s.applicable ? 'font-bold text-slate-400' : s.done ? 'font-black text-emerald-700' : 'font-bold text-slate-400'}>
+                    {!s.applicable ? 'غیرمرتبط' : s.done ? 'تکمیل شد' : '—'}
                   </span>
                 </li>
               ))}

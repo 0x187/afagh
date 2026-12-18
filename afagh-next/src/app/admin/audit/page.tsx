@@ -41,9 +41,18 @@ const ACTION_LABELS: Record<string, string> = {
   MESSAGE_CENTER_SEND: 'ارسال پیام از مرکز پیام',
   MESSAGE_CENTER_READ: 'خواندن پیام مرکز پیام',
   SMS_BULK_SEND: 'ارسال گروهی پیامک',
+  SMS_BULK_QUEUED: 'ثبت صف ارسال گروهی پیامک',
   VIRTUAL_CLASS_JOIN: 'ورود به کلاس مجازی',
   VIRTUAL_CLASS_RECORDING_VIEW: 'مشاهدهٔ ضبط کلاس مجازی',
   PRINT_FORM_GENERATED: 'تولید فرم چاپی دانشجو یا داوطلب',
+  APPLICANT_ACCESS_REQUESTED: 'درخواست کد دسترسی داوطلب',
+  APPLICANT_ACCESS_VERIFIED: 'تأیید ورود داوطلب با کد یک‌بارمصرف',
+  APPLICANT_STEP_SAVED: 'ذخیرهٔ مرحلهٔ پروندهٔ داوطلب',
+  APPLICANT_SUBMITTED: 'ثبت نهایی پروندهٔ داوطلب',
+  APPLICANT_OTP_DISPATCH_STARTED: 'شروع ارسال کد تأیید داوطلب',
+  APPLICANT_OTP_DISPATCH_FINISHED: 'پایان ارسال کد تأیید داوطلب',
+  APPLICANT_REVIEW_APPROVED: 'تأیید پروندهٔ داوطلب توسط آموزش',
+  APPLICANT_REVIEW_REJECTED: 'رد پروندهٔ داوطلب توسط آموزش',
 };
 
 function formatFa(iso: Date | null): string {

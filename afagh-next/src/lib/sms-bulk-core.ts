@@ -4,6 +4,9 @@
  */
 
 export const SMS_BULK_ACTION = 'SMS_BULK_SEND';
+/** Pre-send audit: delivery rows are queued before any provider call. */
+export const SMS_BULK_QUEUED_ACTION = 'SMS_BULK_QUEUED';
+export const SMS_BULK_PENDING_STATUS = 'PENDING';
 export const SMS_BULK_DEFAULT_MAX_PER_BATCH = 100;
 export const SMS_BULK_DEFAULT_MAX_PER_DAY = 1000;
 
@@ -73,4 +76,43 @@ export interface SmsBulkSendResult {
   maskedSample: string[];
   error?: string;
   reason?: string;
+}
+
+export type SmsBulkAttemptStatus = 'SENT' | 'FAILED' | 'SKIPPED';
+
+/** Provider statuses are mapped onto the three persisted delivery states. */
+export function normalizeSmsBulkAttemptStatus(raw: unknown): SmsBulkAttemptStatus {
+  const key = String(raw ?? '').trim().toUpperCase();
+  return key === 'SENT' || key === 'SKIPPED' ? key : 'FAILED';
+}
+
+export interface SmsBulkAttemptSummary {
+  total: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+  status: SmsBulkStatus;
+}
+
+/**
+ * Pure aggregation for a batch result. An empty batch is treated as FAILED so
+ * callers never report a vacuous success.
+ */
+export function summarizeSmsBulkAttempts(
+  statuses: readonly SmsBulkAttemptStatus[],
+): SmsBulkAttemptSummary {
+  const total = statuses.length;
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const status of statuses) {
+    if (status === 'SENT') sent++;
+    else if (status === 'SKIPPED') skipped++;
+    else failed++;
+  }
+  const status: SmsBulkStatus =
+    total > 0 && sent === total ? 'SENT' :
+    sent > 0 ? 'PARTIAL' :
+    total > 0 && skipped === total ? 'SKIPPED' : 'FAILED';
+  return { total, sent, failed, skipped, status };
 }
