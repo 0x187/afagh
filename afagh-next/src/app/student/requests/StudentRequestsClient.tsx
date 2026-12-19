@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { FormFieldSchema } from '@/lib/workflow-engine';
 import {
+  cancelStudentRequestAction,
   issueApprovedTranscriptTokenAction,
   issueEnrollmentCertificateQrAction,
   renderRequestDocAction,
@@ -170,6 +172,9 @@ const statusBadge: Record<string, string> = {
   EXPIRED: 'bg-slate-100 text-slate-600 border-slate-300',
 };
 
+/** وضعیت‌هایی که دانشجو می‌تواند درخواستشان را لغو کند (همسان با گارد سرور) */
+const CANCELABLE_STATUSES = ['SUBMITTED', 'IN_REVIEW', 'RETURNED'];
+
 const roleFa: Record<string, string> = {
   SUPERVISOR: 'استاد راهنما',
   DEPARTMENT_HEAD: 'مدیر گروه آموزشی',
@@ -209,6 +214,7 @@ export default function StudentRequestsClient({
       : (processes[0]?.code || 'ENROLLMENT_CERT'),
   );
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const router = useRouter();
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -279,6 +285,29 @@ export default function StudentRequestsClient({
 
   /** schema فرآیندِ یک درخواستِ ثبت‌شده — برای برچسب فارسی کلیدها و گزینه‌های فرم */
   const schemaOf = (code: string) => processes.find(p => p.code === code)?.formSchema ?? null;
+
+  /** در حال لغو شدن (برای غیرفعال‌کردن دکمه) و خطای احتمالیِ لغو */
+  const [cancelingId, setCancelingId] = useState<number | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  /** لغو درخواست توسط خودِ دانشجو — فقط تا پیش از مختومه (گارد سمت سرور) */
+  const handleCancelRequest = (req: RequestItem) => {
+    if (cancelingId) return;
+    if (!window.confirm('آیا از لغو این درخواست مطمئن هستید؟ پس از لغو، پرونده دیگر در گردش بررسی نخواهد بود.')) return;
+    setCancelingId(req.id);
+    setCancelError(null);
+    void (async () => {
+      try {
+        const res = await cancelStudentRequestAction(req.id);
+        if (!res.ok) setCancelError(res.error || 'لغو انجام نشد.');
+      } catch {
+        setCancelError('لغو انجام نشد. لطفاً دوباره تلاش کنید.');
+      } finally {
+        setCancelingId(null);
+        router.refresh();
+      }
+    })();
+  };
 
   /* درخواست‌های ردشده/لغوشده/منقضی از کارتابل فعال جدا می‌شوند. */
   const { active: activeMyRequests, archived: archivedMyRequests } = useMemo(
@@ -793,6 +822,11 @@ export default function StudentRequestsClient({
                     : 'درخواست‌های ردشده، لغوشده یا منقضی — فقط برای پیگیری و سابقه.'}
                 </span>
               </div>
+              {cancelError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+                  {cancelError}
+                </div>
+              )}
               {visibleMyRequests.length === 0 && (
                 <div className="card p-8 text-center text-sm text-slate-500">
                   {requestView === 'active' ? 'درخواست فعالی در کارتابل شما نیست.' : 'درخواست ردشده/لغوشده‌ای در کارتابل شما نیست.'}
@@ -828,6 +862,18 @@ export default function StudentRequestsClient({
                       <span className={`text-xs px-3 py-1 rounded-full border ${statusBadge[req.status] || 'bg-slate-100 text-slate-700'}`}>
                         {statusFa[req.status] ?? req.status}
                       </span>
+
+                      {/* لغو درخواست: فقط تا پیش از مختومه (گارد نهایی سمت سرور است) */}
+                      {CANCELABLE_STATUSES.includes(req.status) && (
+                        <button
+                          onClick={() => handleCancelRequest(req)}
+                          disabled={cancelingId !== null}
+                          className="px-3 py-1 rounded-xl bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-extrabold shadow-sm flex items-center gap-1 transition disabled:opacity-50"
+                        >
+                          <span>🗑️</span>
+                          <span>{cancelingId === req.id ? 'در حال لغو...' : 'لغو درخواست'}</span>
+                        </button>
+                      )}
 
                       {/* گواهی اشتغال به تحصیل: تنها فرایندی که پیش‌نمایش/چاپ سند رسمی دارد */}
                       {isApproved && req.processCode === 'ENROLLMENT_CERT' && (

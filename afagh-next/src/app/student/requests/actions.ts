@@ -11,6 +11,8 @@ import {
   enrollments,
   grade_objections,
   process_definitions,
+  process_steps,
+  request_step_logs,
   student_requests,
 } from '@/db/schema';
 import { db } from '@/db';
@@ -56,7 +58,7 @@ export async function uploadRequestAttachmentAction(formData: FormData): Promise
   try {
     await putArchiveObject(key, buf, check.mime);
   } catch (e: any) {
-    return actionFail(e, { message: '?????? ???? ????? ????? ???. ????? ?????? ???? ???? ?? ?? ???????? ???? ??????.' });
+    return actionFail(e, { message: 'آپلود پیوست انجام نشد. لطفاً دوباره تلاش کنید و از حجم و قالب فایل مطمئن شوید.' });
   }
   return { ok: true, attachment: { key, name: file.name, size: file.size, mimeType: check.mime } };
 }
@@ -115,6 +117,87 @@ export async function submitStudentRequestAction(processCode: string, formData: 
     return { ok: true, trackingCode: created.trackingCode, status: created.status };
   } catch (err: any) {
     return actionFail(err, { message: 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.' });
+  }
+}
+
+/**
+ * لغو درخواست توسط خودِ دانشجو — فقط تا پیش از مختومه.
+ *
+ * قرارداد: دانشجو می‌تواند پروندهٔ در جریان (`SUBMITTED`/`IN_REVIEW`/`RETURNED`)
+ * را لغو کند؛ پس از تأیید/رد/لغو/انقضا پرونده مختومه است و دست‌نخورده می‌ماند.
+ * مالکیت با `studentId` قفل می‌شود (فراخوانی مستقیم اکشن روی درخواست دیگری
+ * بی‌اثر است) و لغو در تایم‌لاین با اقدام `CANCEL` و در audit با
+ * `STUDENT_REQUEST_CANCELLED` ثبت می‌شود.
+ */
+export async function cancelStudentRequestAction(requestId: number): Promise<{ ok: boolean; error?: string }> {
+  const user = await requireRole(['STUDENT']);
+  const me = await getStudentByUser(user.id);
+  if (!me) return { ok: false, error: 'پرونده دانشجویی یافت نشد.' };
+
+  const OPEN_STATUSES = ['SUBMITTED', 'IN_REVIEW', 'RETURNED'];
+  try {
+    const [req] = await db
+      .select({
+        id: student_requests.id,
+        status: student_requests.status,
+        processId: student_requests.processId,
+        currentStepId: student_requests.currentStepId,
+        trackingCode: student_requests.trackingCode,
+      })
+      .from(student_requests)
+      .where(and(eq(student_requests.id, requestId), eq(student_requests.studentId, me.id)))
+      .limit(1);
+    if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
+    if (!OPEN_STATUSES.includes(req.status)) {
+      return { ok: false, error: 'این درخواست مختومه است و دیگر قابل لغو نیست.' };
+    }
+
+    const now = new Date();
+    // `stepId` در لاگ مراحل NOT NULL است؛ بدون مرحلهٔ جاری، اولین مرحلهٔ فرآیند ملاک می‌شود.
+    const fallbackStep = req.currentStepId
+      ? null
+      : await db
+        .select({ id: process_steps.id })
+        .from(process_steps)
+        .where(eq(process_steps.processId, req.processId))
+        .orderBy(process_steps.stepOrder)
+        .limit(1)
+        .then((rows) => rows[0]?.id ?? null);
+    const stepId = req.currentStepId ?? fallbackStep;
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(student_requests)
+        .set({ status: 'CANCELLED', updatedAt: now })
+        .where(and(eq(student_requests.id, req.id), eq(student_requests.studentId, me.id)));
+
+      if (stepId) {
+        await tx.insert(request_step_logs).values({
+          requestId: req.id,
+          stepId,
+          assignedAt: now,
+          completedAt: now,
+          actorRole: 'STUDENT',
+          action: 'CANCEL',
+          note: 'درخواست توسط دانشجو لغو شد.',
+        });
+      }
+
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: 'STUDENT_REQUEST_CANCELLED',
+        entityType: 'student_request',
+        entityId: req.id,
+        details: JSON.stringify({ trackingCode: req.trackingCode, from: req.status, to: 'CANCELLED' }),
+      });
+    });
+
+    revalidatePath('/student/requests');
+    revalidatePath('/admin/workflows');
+    revalidatePath('/track-request');
+    return { ok: true };
+  } catch (err: any) {
+    return actionFail(err, { message: 'لغو درخواست انجام نشد. لطفاً دوباره تلاش کنید.' });
   }
 }
 

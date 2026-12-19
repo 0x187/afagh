@@ -15,6 +15,7 @@ export const STEP_ACTION_LABEL: Record<string, string> = {
   RETURN_FOR_REVISION: 'بازگشت جهت اصلاح',
   ESCALATE: 'ارجاع به مرحلهٔ بالاتر',
   ASSIGN: 'واگذاری مرحله',
+  CANCEL: 'لغو توسط دانشجو',
   AUTO_APPROVE: 'تأیید خودکار (مهلت سپری‌شده)',
   AUTO_REJECT: 'رد خودکار (مهلت سپری‌شده)',
 };
