@@ -1275,6 +1275,13 @@
       "when": 1799000000000,
       "tag": "0175_current_term_null_university_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1799100000000,
+      "tag": "0176_public_polls",
+      "breakpoints": true
     }
   ]
 }

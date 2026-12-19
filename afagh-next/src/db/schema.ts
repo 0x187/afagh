@@ -5335,3 +5335,51 @@ export const message_center_recipients = pgTable('message_center_recipients', {
   index('idx_msgcenter_recipients_user').on(t.universityId, t.userId, t.isRead),
   index('idx_msgcenter_recipients_message').on(t.messageId),
 ]);
+
+// ── P3-02: نظرسنجی عمومی/انتخابات ─────────────────────────────────────────
+// سه جدول با مالکیتِ دانشگاه؛ رأی یک‌باره با یکتاییِ (pollId, userId, optionId).
+// شناسهٔ رأی‌دهنده فقط برای جلوگیری از رأیِ تکراری نگهداری می‌شود و در هیچ
+// خروجی/گزارشی نمایش داده نمی‌شود (ناشناسی در سطح نمایش).
+export const polls = pgTable('polls', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  kind: varchar('kind', { length: 20 }).notNull().default('POLL'), // POLL | ELECTION
+  title: varchar('title', { length: 200 }).notNull(),
+  description: text('description'),
+  audience: varchar('audience', { length: 20 }).notNull().default('STUDENT'), // STUDENT | PROFESSOR | ALL
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'), // DRAFT | OPEN | CLOSED
+  maxChoices: integer('maxChoices').notNull().default(1),
+  showResults: varchar('showResults', { length: 20 }).notNull().default('AFTER_CLOSE'), // LIVE | AFTER_CLOSE | NEVER
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt').notNull(),
+  createdBy: integer('createdBy').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_polls_uni_status').on(t.universityId, t.status),
+  index('idx_polls_window').on(t.startsAt, t.endsAt),
+]);
+
+export const poll_options = pgTable('poll_options', {
+  id: serial('id').primaryKey(),
+  pollId: integer('pollId').notNull().references((): AnyPgColumn => polls.id, { onDelete: 'cascade' }),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  sortOrder: integer('sortOrder').notNull().default(0),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_poll_options_poll').on(t.pollId),
+]);
+
+export const poll_votes = pgTable('poll_votes', {
+  id: serial('id').primaryKey(),
+  pollId: integer('pollId').notNull().references((): AnyPgColumn => polls.id, { onDelete: 'cascade' }),
+  optionId: integer('optionId').notNull().references((): AnyPgColumn => poll_options.id, { onDelete: 'cascade' }),
+  userId: integer('userId').notNull().references((): AnyPgColumn => users.id),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_poll_votes_user_choice').on(t.pollId, t.userId, t.optionId),
+  index('idx_poll_votes_poll').on(t.pollId),
+  index('idx_poll_votes_user').on(t.pollId, t.userId),
+]);

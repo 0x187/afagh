@@ -511,6 +511,18 @@ export const ADMIN_MODULES: AdminModule[] = [
     inGrid: true,
   },
   {
+    href: '/admin/polls',
+    icon: <Icon emoji="🗳️" />,
+    title: 'نظرسنجی و انتخابات',
+    desc: 'رأی‌گیری با پنجرهٔ زمانی، مخاطب و سقف انتخاب؛ نتایج تجمیعی و ناشناس',
+    group: 'settings',
+    roles: ['ADMIN'],
+    accent: 'from-fuchsia-950 to-pink-950 border-fuchsia-700/50',
+    iconBg: 'bg-fuchsia-700/80 border-fuchsia-500/50',
+    inNav: true,
+    inGrid: true,
+  },
+  {
     href: '/admin/messages',
     icon: <Icon emoji="✉️" />,
     title: 'مرکز پیام یکپارچه',

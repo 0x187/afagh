@@ -73,6 +73,8 @@ export const PROFESSOR_GROUPS: NavGroup[] = [
       /* مهاجرت ۰۱۶۴: پاسخ به اعتراض دانشجو + بازبینی تخصیصیِ مدیرگروه
          (صف، بر اساس نقش فیلتر میشود: استاد = اعتراضها + مصحح دوم). */
       { href: '/admin/exam-reviews', label: 'اعتراض و بازبینی', icon: '⚖️' },
+      /* P3-02: نظرسنجی/انتخاباتِ مخاطبِ «اساتید» یا «همه» */
+      { href: '/professor/polls', label: 'نظرسنجی و انتخابات', icon: '🗳️' },
     ],
   },
   {
@@ -182,6 +184,7 @@ export const STUDENT_GROUPS: NavGroup[] = [
     items: [
       { href: '/student/messages', label: 'پیام‌های من', icon: '✉️' },
       { href: '/student/requests', label: 'میز خدمات و کمیسیون', icon: '📋' },
+      { href: '/student/polls', label: 'نظرسنجی و انتخابات', icon: '🗳️' },
       { href: '/student/documents', label: 'مدارک و بایگانی', icon: '📁' },
       { href: '/student/virtual-classes', label: 'کلاس آنلاین و LMS', icon: '💻' },
       { href: '/student/chart', label: 'چارت مصوب سرفصل', icon: '🗺️' },
