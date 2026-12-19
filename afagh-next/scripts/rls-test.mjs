@@ -78,8 +78,13 @@ try {
   const [sB] = (await q(owner, `INSERT INTO students ("userId","studentCode","degreeLevelId","regulationId","entryYear","status")
     VALUES ($1,$2,$3,$4,1404,'ACTIVE') RETURNING id`, [uB.id, `T${tag}B`, deg.id, reg.id])).rows;
 
+  // «ترم جاری» نباید باشد: این ردیف فقط برای اثبات جداسازیِ سطری (RLS) ساخته
+  // می‌شود و `isCurrent=1` آن — چون "universityId" خالی است — در ایندکسِ یکتاییِ
+  // تِرم‌های فعال شمرده نمی‌شد و از کوئری‌هایِ `WHERE "isCurrent" = 1 LIMIT 1`
+  // بدون فیلترِ دانشگاه، تِرمِ اشتباه برمی‌گشت (پیامِ غلطِ «بدون انتخاب واحد
+  // در ترم جاری» برای دانشجویِ دارایِ ثبت‌نام). پس فعال نمی‌شود.
   const [term] = (await q(owner, `INSERT INTO academic_terms ("termCode","title","isCurrent")
-    VALUES ($1,'ترم تست RLS',1) RETURNING id`, [`R${tag}`])).rows;
+    VALUES ($1,'ترم تست RLS',0) RETURNING id`, [`R${tag}`])).rows;
   const [course] = (await q(owner, `INSERT INTO courses (code,title,units) VALUES ($1,'درس تست RLS',3) RETURNING id`, [`C${tag}`])).rows;
   const [off] = (await q(owner, `INSERT INTO course_offerings ("termId","courseId","capacity","enrolledCount","isActive")
     VALUES ($1,$2,30,0,1) RETURNING id`, [term.id, course.id])).rows;

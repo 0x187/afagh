@@ -20,6 +20,7 @@ import { notifyUserMultichannel } from '@/lib/messaging';
 import { createLogger } from '@/lib/logger';
 import { ledgerBalance } from '@/lib/ledger-balance';
 import { assertRequestPolicyForSubmit, extractMessageLength, extractRequestedUnits } from '@/lib/request-policy';
+import { currentTermFor } from '@/lib/terms';
 // import با اثر جانبی عمدی: بارگذاری این فایل، هندلر‌های رویداد را رجیستر می‌کند
 import '@/lib/workflow-handlers';
 
@@ -68,6 +69,24 @@ export async function studentLedgerBalance(tx: DbTx | undefined, studentId: numb
     .where(eq(student_ledger.studentId, studentId));
   return ledgerBalance(rows);
 }
+
+/*
+ * انتخابِ «ترم جاری» از ماژول کانونیِ `@/lib/terms` گرفته می‌شود — همان که
+ * پنجرهٔ نیمسالِ سربرگ و صفحهٔ ثبت‌نام هم از آن استفاده می‌کنند و
+ * `tests/term-scope-current.test.ts` منطقش را می‌سنجد.
+ *
+ * چرا اینجا حیاتی است؟ پیش‌ز این، هر دو مسیرِ این فایل عبارت
+ * `WHERE "isCurrent" = 1 LIMIT 1` بدون فیلترِ دانشگاه و بدون `ORDER BY` بود:
+ * با دو ترمِ همزمانِ فعال (مثلاً یک ترم آزمایشیِ `universityId` خالی که
+ * اسکریپتِ تست RLS به‌جای می‌گذاشت)، PostgreSQL هر کدام را بدهد همان انتخاب
+ * می‌شد و احرازِ خودکارِ گواهی، دانشجویِ دارایِ ثبت‌نام را با پیامِ
+ * «بدون انتخاب واحد در ترم جاری» به بررسی دستی می‌فرستاد.
+ *
+ * `currentTermFor` تاریخ‌محور است (ترمِ شاملِ امروز، سپس پشتیبانِ `isCurrent`)
+ * و بدون دانشگاهِ معتبر هیچ ترمی برنمی‌گرداند. اگر ترمی پیدا نشد `null`
+ * برمی‌گردد تا فراخوان بتواند دلیل را صادقانه بگوید — و نه اینکه
+ * «بدون انتخاب واحد» را به حسابِ دانشجو بنویسد.
+ */
 
 /**
  * کد رهگیری یکتا.
@@ -268,7 +287,8 @@ export async function submitStudentRequest(params: {
 
     // ── گواهی اشتغال به تحصیل: احراز خودکار (ثبت‌نام ترم جاری + تراز مالی صفر/مثبت) ──
     if (params.processCode === 'ENROLLMENT_CERT') {
-      const [currentTerm] = await tx.select({ id: academic_terms.id }).from(academic_terms).where(eq(academic_terms.isCurrent, 1)).limit(1);
+      // ترم جاریِ دانشگاهِ همین دانشجو — نه اولین ترمِ فعالِ کل پایگاه‌داده.
+      const currentTerm = await currentTermFor(policyStudent?.universityId ?? null);
 
       let hasEnrollment = false;
       if (currentTerm) {
@@ -322,7 +342,10 @@ export async function submitStudentRequest(params: {
         action: autoApprove ? 'APPROVE' : 'SUBMIT',
         note: autoApprove
           ? `احراز صلاحیت خودکار: ثبت‌نام ترم جاری و تراز مالی (${balance.toLocaleString('fa-IR')} ریال) تأیید و گواهی صادر شد.`
-          : `عدم احراز شرایط خودکار (${hasEnrollment ? 'ثبت‌نام ترم جاری دارد' : 'بدون انتخاب واحد در ترم جاری'}؛ تراز مالی ${balance.toLocaleString('fa-IR')} ریال) — در انتظار بررسی کارشناس آموزش.`,
+          : !currentTerm
+            // نبودِ ترم جاری، «نبودِ ثبت‌نامِ دانشجو» نیست — نباید به دانشجو نسبت داده شود.
+            ? `احراز خودکار انجام نشد (ترم جاری برای این دانشگاه تعریف نشده است) — در انتظار بررسی کارشناس آموزش.`
+            : `عدم احراز شرایط خودکار (${hasEnrollment ? 'ثبت‌نام ترم جاری دارد' : 'بدون انتخاب واحد در ترم جاری'}؛ تراز مالی ${balance.toLocaleString('fa-IR')} ریال) — در انتظار بررسی کارشناس آموزش.`,
         slaStatus: 'ON_TIME',
       });
 
@@ -425,7 +448,7 @@ export async function submitStudentRequest(params: {
     // هزینهٔ فرایند (در صورت تعریف) در همان تراکنش به دفتر مالی می‌نشیند
     const fee = Number(proc.feeAmount ?? 0);
     if (fee > 0) {
-      const [currentTerm] = await tx.select({ id: academic_terms.id }).from(academic_terms).where(eq(academic_terms.isCurrent, 1)).limit(1);
+      const currentTerm = await currentTermFor(policyStudent?.universityId ?? null);
       await tx.insert(student_ledger).values({
         studentId: params.studentId,
         termId: currentTerm?.id ?? null,
