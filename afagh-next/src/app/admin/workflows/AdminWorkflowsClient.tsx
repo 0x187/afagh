@@ -15,6 +15,8 @@ import {
 import Modal from '@/components/ui/Modal';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { WORKFLOW_TERMINAL_STATUSES, isTerminalStatus, splitActiveArchived } from '@/lib/request-status';
+import { presentError } from '@/lib/error-engine';
+import RequestTargetAssigner from '../RequestTargetAssigner';
 
 interface ProcessStepDef {
  id?: number;
@@ -61,6 +63,14 @@ interface RequestInboxItem {
  satisfactionScore?: number | null;
  certificateNumber?: string | null;
  digitalStampHash?: string | null;
+ /** هدف تخصیص‌یافتهٔ درخواست (رشته/مقطع/گروه/وضعیت تحصیلی) */
+ targets?: {
+  targetMajorId?: number | null;
+  targetDegreeLevel?: string | null;
+  targetField?: string | null;
+  targetGroup?: string | null;
+  targetAcademicStatus?: string | null;
+ } | null;
  checkpoints: {
  id: number;
  departmentCode: string;
@@ -162,6 +172,8 @@ interface RequestPolicyItem {
 interface AdminWorkflowsClientProps {
  processes: ProcessItem[];
  inbox: RequestInboxItem[];
+ /** فهرست رشته‌ها برای دراپ‌داون «تخصیص هدف» */
+ majors?: Array<{ id: number; name: string; majorCode?: string }>;
  policies?: RequestPolicyItem[];
  analytics: AnalyticsData;
 }
@@ -233,11 +245,16 @@ const roleLabel = (code?: string | null, fallback = '—'): string => {
 export default function AdminWorkflowsClient({
  processes: initialProcesses,
  inbox: initialInbox,
+ majors = [],
  policies: initialPolicies = [],
  analytics,
 }: AdminWorkflowsClientProps) {
  const [activeTab, setActiveTab] = useState<'INBOX' | 'DESIGNER' | 'ANALYTICS'>('INBOX');
  const [inboxList, setInboxList] = useState<RequestInboxItem[]>(initialInbox);
+ // همگام‌سازی با دادهٔ تازهٔ سرور پس از revalidate (نتیجهٔ اقدام باید در ردیف دیده شود)
+ useEffect(() => {
+  setInboxList(initialInbox);
+ }, [initialInbox]);
  const [inboxView, setInboxView] = useState<RequestListView>('active');
  /* پرونده‌های مختومه (تأیید/رد/لغو) از کارتابل فعال جدا می‌شوند. */
  const { active: activeInbox, archived: archivedInbox } = useMemo(
@@ -338,9 +355,14 @@ export default function AdminWorkflowsClient({
  actionType: 'APPROVE' | 'REJECT' | 'RETURN' | 'ESCALATE';
  note: string;
  } | null>(null);
+ // خطای اقدام (پیام + گام بعدی) داخل مودال تصمیم نمایش داده می‌شود
+ const [decisionError, setDecisionError] = useState<string | null>(null);
 
  // مرجع ثابت: Modal اثر فوکوس را با تغییر onClose دوباره اجرا می‌کند و فوکوس را می‌رباید
- const closeDecisionModal = useCallback(() => setDecisionModal(null), []);
+ const closeDecisionModal = useCallback(() => {
+  setDecisionModal(null);
+  setDecisionError(null);
+ }, []);
 
  // اجرای موتور بررسی SLA
  const handleRunSlaChecker = async () => {
@@ -356,25 +378,53 @@ export default function AdminWorkflowsClient({
  }
  };
 
- // ثبت اقدام روی درخواست
+ // ثبت اقدام روی درخواست — نتیجهٔ سرور خوانده می‌شود تا خطا/گام بعدی نادیده گرفته نشود
  const handleDecisionSubmit = async () => {
- if (!decisionModal) return;
- setIsProcessing(true);
+  if (!decisionModal) return;
+  setIsProcessing(true);
+  setDecisionError(null);
 
- if (decisionModal.actionType === 'APPROVE') {
- await adminApproveWorkflowStepAction(decisionModal.requestId, decisionModal.note);
- } else if (decisionModal.actionType === 'REJECT') {
- await adminRejectWorkflowStepAction(decisionModal.requestId, decisionModal.note);
- } else if (decisionModal.actionType === 'RETURN') {
- await adminReturnWorkflowStepAction(decisionModal.requestId, decisionModal.note);
- } else if (decisionModal.actionType === 'ESCALATE') {
- await adminEscalateWorkflowStepAction(decisionModal.requestId, decisionModal.note);
- }
+  const { requestId, note, actionType } = decisionModal;
+  const showFailure = (message: string) => {
+    setDecisionError(message);
+    setFeedbackMsg({ text: message, type: 'error' });
+    setTimeout(() => setFeedbackMsg(null), 8000);
+  };
 
- setIsProcessing(false);
- setDecisionModal(null);
- setFeedbackMsg({ text: 'اقدام مورد نظر با موفقیت در گردش کار ثبت گردید.', type: 'success' });
- setTimeout(() => setFeedbackMsg(null), 5000);
+  try {
+    const res: any =
+      actionType === 'APPROVE'
+        ? await adminApproveWorkflowStepAction(requestId, note)
+        : actionType === 'REJECT'
+          ? await adminRejectWorkflowStepAction(requestId, note)
+          : actionType === 'RETURN'
+            ? await adminReturnWorkflowStepAction(requestId, note)
+            : await adminEscalateWorkflowStepAction(requestId, note);
+
+    if (!res || res.ok === false) {
+      // گیت/خطای سرور: مودال باز می‌ماند تا پیام خطا و گام بعدی دیده شود
+      showFailure((res?.error || 'اقدام روی درخواست انجام نشد.') + (res?.nextStep ? ` — ${res.nextStep}` : ''));
+      return;
+    }
+
+    closeDecisionModal();
+    setFeedbackMsg({
+      text:
+        res.res?.status === 'ALREADY_FINAL'
+          ? 'این درخواست پیش‌تر پردازش شده بود؛ تغییری ثبت نشد.'
+          : 'اقدام مورد نظر با موفقیت در گردش کار ثبت گردید.',
+      type: 'success',
+    });
+    setTimeout(() => setFeedbackMsg(null), 5000);
+  } catch (e) {
+    const p = presentError(e, {
+      message: 'اقدام روی درخواست انجام نشد.',
+      nextStep: 'صفحه را تازه‌سازی کنید و دوباره تلاش کنید؛ اگر پرونده پیش‌تر پردازش شده باشد در بخش «مختومه» بررسی کنید.',
+    });
+    showFailure(`${p.message}${p.nextStep ? ` — ${p.nextStep}` : ''}`);
+  } finally {
+    setIsProcessing(false);
+  }
  };
 
  // تایید تسویه موازی
@@ -788,6 +838,11 @@ export default function AdminWorkflowsClient({
  ) : (
  <span className="text-slate-400 font-bold text-2xs">مختومه</span>
  )}
+ <RequestTargetAssigner
+ requestId={req.id}
+ majors={majors}
+ currentTargets={req.targets ?? undefined}
+ />
  </div>
 
  {/* اگر چک‌پوینت موازی دارد */}
@@ -1686,6 +1741,12 @@ export default function AdminWorkflowsClient({
  <p className="text-xs text-slate-500">
  کد رهگیری: <b className="font-mono text-slate-800" dir="ltr">{decisionModal.trackingCode}</b> · دانشجو: {decisionModal.studentName}
  </p>
+
+ {decisionError && (
+ <div className="text-xs font-bold p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+ ✗ {decisionError}
+ </div>
+ )}
 
  <div className="space-y-1">
  <label className="block text-xs font-bold text-slate-700">توضیحات و دلیل تصمیم:</label>

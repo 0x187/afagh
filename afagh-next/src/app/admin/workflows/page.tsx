@@ -5,6 +5,7 @@ import {
  process_steps,
  request_parallel_checkpoints,
  request_step_logs,
+ majors,
  student_requests,
  students,
  users,
@@ -91,6 +92,14 @@ export default async function AdminWorkflowsPage() {
  };
  });
 
+ // فهرست رشته‌ها برای دراپ‌داون «تخصیص هدف» (دامنهٔ دانشگاه جاری)
+ const majorRows = await db
+  .select({ id: majors.id, name: majors.name, majorCode: majors.majorCode })
+  .from(majors)
+  .where(scopeOf(majors.universityId))
+  .orderBy(majors.id);
+ const majorOptions = majorRows.map(m => ({ id: m.id, name: m.name, majorCode: m.majorCode ?? undefined }));
+
  // دریافت تمام درخواست‌ها برای کارتابل
  const rawRequests = await db
  .select({
@@ -103,6 +112,12 @@ export default async function AdminWorkflowsPage() {
  satisfactionScore: student_requests.satisfactionScore,
  certificateNumber: student_requests.certificateNumber,
  digitalStampHash: student_requests.digitalStampHash,
+ // هدف تخصیص‌یافتهٔ درخواست (دکمهٔ 🎯 تخصیص هدف)
+ targetMajorId: student_requests.targetMajorId,
+ targetDegreeLevel: student_requests.targetDegreeLevel,
+ targetField: student_requests.targetField,
+ targetGroup: student_requests.targetGroup,
+ targetAcademicStatus: student_requests.targetAcademicStatus,
  // برای میان‌بر «مشاهدهٔ پروندهٔ مالی» در کارتابل (درخواست FINANCE_STATEMENT)
  studentId: student_requests.studentId,
  studentCode: students.studentCode,
@@ -195,6 +210,13 @@ export default async function AdminWorkflowsPage() {
  satisfactionScore: r.satisfactionScore,
  certificateNumber: r.certificateNumber || null,
  digitalStampHash: r.digitalStampHash || null,
+ targets: {
+  targetMajorId: r.targetMajorId ?? null,
+  targetDegreeLevel: r.targetDegreeLevel ?? null,
+  targetField: r.targetField ?? null,
+  targetGroup: r.targetGroup ?? null,
+  targetAcademicStatus: r.targetAcademicStatus ?? null,
+ },
  checkpoints: reqCheckpoints,
  logs: reqLogs,
  };
@@ -224,6 +246,7 @@ export default async function AdminWorkflowsPage() {
  <AdminWorkflowsClient
  processes={processesFormatted}
  inbox={inboxFormatted}
+ majors={majorOptions}
 			policies={policies}
  analytics={{
  ...analytics,
