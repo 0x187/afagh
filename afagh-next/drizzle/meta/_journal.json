@@ -1247,6 +1247,13 @@
       "when": 1798840000000,
       "tag": "0173_applicant_phase2",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1798880000000,
+      "tag": "0174_request_major_assignment",
+      "breakpoints": true
     }
   ]
 }
