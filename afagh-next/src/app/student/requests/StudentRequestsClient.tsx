@@ -16,6 +16,7 @@ import RequestArchiveTabs, { type RequestListView } from '@/components/RequestAr
 import { STUDENT_REQUEST_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/request-status';
 import ErrorNotice from '@/components/ui/ErrorNotice';
 import { formatJalaliDate, formatJalaliTime } from '@/lib/calendar';
+import { formDataLabel, formDataValueLabel, stepActionLabel } from '@/lib/workflow-labels';
 
 type Attachment = { key: string; name: string; size: number; mimeType: string };
 
@@ -146,19 +147,27 @@ function usesRemoteOptions(f: DynField): boolean {
 }
 
 const statusFa: Record<string, string> = {
+  DRAFT: 'پیش‌نویس',
   SUBMITTED: 'ثبت‌شده و در صف بررسی',
   IN_REVIEW: 'در دست بررسی کارشناس',
   APPROVED: 'تأیید نهایی شده ✓',
   REJECTED: 'ردشده ✗',
   RETURNED: 'نیازمند بازبینی و اصلاح',
+  READY_TO_PRINT: 'آمادهٔ چاپ',
+  CANCELLED: 'لغوشده',
+  EXPIRED: 'منقضی شده',
 };
 
 const statusBadge: Record<string, string> = {
+  DRAFT: 'bg-slate-100 text-slate-600 border-slate-300',
   SUBMITTED: 'bg-amber-100 text-amber-900 border-amber-300',
   IN_REVIEW: 'bg-sky-100 text-sky-900 border-sky-300',
   APPROVED: 'bg-emerald-100 text-emerald-900 border-emerald-300 font-bold',
   REJECTED: 'bg-red-100 text-red-800 border-red-300',
   RETURNED: 'bg-purple-100 text-purple-900 border-purple-300',
+  READY_TO_PRINT: 'bg-teal-100 text-teal-800 border-teal-300',
+  CANCELLED: 'bg-slate-100 text-slate-500 border-slate-300',
+  EXPIRED: 'bg-slate-100 text-slate-600 border-slate-300',
 };
 
 const roleFa: Record<string, string> = {
@@ -174,6 +183,12 @@ const roleFa: Record<string, string> = {
   MULTI_CHECKPOINT: 'تسویه چندگانه',
   SYSTEM_BOT: 'سامانه خودکار آفاق',
   PROFESSOR: 'استاد درس',
+  STUDENT: 'دانشجو',
+  ADMIN: 'مدیر سامانه',
+  GROUP_MANAGER: 'مدیر گروه',
+  SYSTEM_SLA_ENGINE: 'سامانه خودکار (مهلت پاسخگویی)',
+  FINANCE: 'کارشناس امور مالی',
+  CASHIER: 'صندوق‌دار',
 };
 
 export default function StudentRequestsClient({
@@ -261,6 +276,9 @@ export default function StudentRequestsClient({
   }, [viewingCertificate]);
 
   const selectedProcess = processes.find(p => p.code === selectedProcessCode) || processes[0];
+
+  /** schema فرآیندِ یک درخواستِ ثبت‌شده — برای برچسب فارسی کلیدها و گزینه‌های فرم */
+  const schemaOf = (code: string) => processes.find(p => p.code === code)?.formSchema ?? null;
 
   /* درخواست‌های ردشده/لغوشده/منقضی از کارتابل فعال جدا می‌شوند. */
   const { active: activeMyRequests, archived: archivedMyRequests } = useMemo(
@@ -865,12 +883,15 @@ export default function StudentRequestsClient({
                   {/* ردیف میانی: داده‌های فرم ارسال‌شده */}
                   {req.formData && (
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs text-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {Object.entries(req.formData).map(([k, v]) => (
-                        <div key={k} className="truncate">
-                          <span className="text-slate-400">{k}: </span>
-                          <span className="font-semibold">{String(v)}</span>
-                        </div>
-                      ))}
+                      {Object.entries(req.formData).map(([k, v]) => {
+                        const schema = schemaOf(req.processCode);
+                        return (
+                          <div key={k} className="truncate">
+                            <span className="text-slate-400">{formDataLabel(schema, k)}: </span>
+                            <span className="font-semibold">{formDataValueLabel(schema, k, v)}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -915,7 +936,7 @@ export default function StudentRequestsClient({
                           <div className="flex-1">
                             <div className="flex items-center justify-between">
                               <span className="font-bold text-slate-800">
-                                {roleFa[lg.actorRole || ''] || lg.actorRole || 'کارشناس'} ({lg.action || 'اقدام'})
+                                {roleFa[lg.actorRole || ''] || 'مسئول مرحله'} ({stepActionLabel(lg.action)})
                               </span>
                               <span className="text-2xs text-slate-400 font-mono">
                                 {lg.completedAt

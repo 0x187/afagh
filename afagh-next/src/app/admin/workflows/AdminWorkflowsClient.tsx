@@ -18,6 +18,7 @@ import { WORKFLOW_TERMINAL_STATUSES, isTerminalStatus, splitActiveArchived } fro
 import { presentError } from '@/lib/error-engine';
 import RequestTargetAssigner from '../RequestTargetAssigner';
 import { formatJalaliDate, formatJalaliDateTime } from '@/lib/calendar';
+import { formDataLabel, formDataValueLabel, stepActionLabel } from '@/lib/workflow-labels';
 
 interface ProcessStepDef {
  id?: number;
@@ -185,6 +186,10 @@ const statusFa: Record<string, string> = {
  APPROVED: 'تأیید نهایی شده ✓',
  REJECTED: 'ردشده ✗',
  RETURNED: 'بازگشت جهت اصلاح',
+ DRAFT: 'پیش‌نویس',
+ READY_TO_PRINT: 'آمادهٔ چاپ',
+ CANCELLED: 'لغوشده',
+ EXPIRED: 'منقضی شده',
 };
 
 const statusBadge: Record<string, string> = {
@@ -193,6 +198,10 @@ const statusBadge: Record<string, string> = {
  APPROVED: 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
  REJECTED: 'bg-red-100 text-red-900 border-red-300 dark:border-red-800 dark:bg-red-950 dark:text-red-200',
  RETURNED: 'bg-purple-100 text-purple-900 border-purple-300 dark:border-purple-800 dark:bg-purple-950 dark:text-purple-200',
+ DRAFT: 'bg-slate-100 text-slate-600 border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300',
+ READY_TO_PRINT: 'bg-teal-100 text-teal-900 border-teal-300 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-200',
+ CANCELLED: 'bg-slate-100 text-slate-500 border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400',
+ EXPIRED: 'bg-slate-100 text-slate-600 border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400',
 };
 
 const roleFa: Record<string, string> = {
@@ -819,7 +828,7 @@ export default function AdminWorkflowsClient({
  }
  className="min-h-9 px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition"
  >
- اصلاح
+ ارجاع جهت اصلاح
  </button>
  <button
  onClick={() =>
@@ -1607,12 +1616,15 @@ export default function AdminWorkflowsClient({
  <div className="rounded-xl border border-slate-200 overflow-x-auto">
  <table className="w-full min-w-[320px] text-right">
  <tbody>
- {Object.entries(detailReq.formData).map(([k, v]) => (
+ {Object.entries(detailReq.formData).map(([k, v]) => {
+ const schema = processesList.find(p => p.code === detailReq.processCode)?.formSchema ?? null;
+ return (
  <tr key={k} className="border-b border-slate-100 last:border-0">
- <td className="p-2 font-bold text-slate-600 bg-slate-50 w-40">{k}</td>
- <td className="p-2 text-slate-800 whitespace-pre-wrap break-words">{typeof v === 'object' ? JSON.stringify(v) : String(v ?? '—')}</td>
+ <td className="p-2 font-bold text-slate-600 bg-slate-50 w-40">{formDataLabel(schema, k)}</td>
+ <td className="p-2 text-slate-800 whitespace-pre-wrap break-words">{formDataValueLabel(schema, k, v)}</td>
  </tr>
- ))}
+ );
+ })}
  </tbody>
  </table>
  </div>
@@ -1628,12 +1640,12 @@ export default function AdminWorkflowsClient({
  <div className="flex flex-wrap items-center gap-2">
  <b className="text-slate-800">{l.stepTitle}</b>
  <span className="text-2xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{roleLabel(l.actorRole)}</span>
- <span className="text-2xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">{l.action || '—'}</span>
+ <span className="text-2xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">{l.action ? stepActionLabel(l.action) : '—'}</span>
  </div>
  {l.notes && <p className="mt-1 text-slate-600 whitespace-pre-wrap">{l.notes}</p>}
- <p className="mt-1 text-3xs text-slate-400 font-mono" dir="ltr">
- {l.assignedAt ? `assign: ${formatJalaliDateTime(l.assignedAt)}` : ''}
- {l.completedAt ? ` · done: ${formatJalaliDateTime(l.completedAt)}` : ''}
+ <p className="mt-1 text-3xs text-slate-400">
+ {l.assignedAt ? `واگذاری: ${formatJalaliDateTime(l.assignedAt)}` : ''}
+ {l.completedAt ? ` · تکمیل: ${formatJalaliDateTime(l.completedAt)}` : ''}
  </p>
  </div>
  ))}
