@@ -472,6 +472,30 @@ export default async function TranscriptView({
         </div>
       </div>
 
+      {/* راهنمای چاپ — جلوگیری از دامهای رایجِ پنجرهٔ چاپ مرورگر */}
+      <details className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 print:hidden">
+        <summary className="cursor-pointer font-bold">
+          ⚠️ چاپ یا ذخیرهٔ PDF درست انجام نمیشود؟ (راهنما)
+        </summary>
+        <ul className="mt-2 list-inside list-disc space-y-1 leading-6">
+          <li>
+            در پنجرهٔ چاپ، در بخش «مقصد» حتماً <b>«ذخیره به‌صورت PDF»</b> (Save as PDF) را انتخاب کنید.
+            چاپگرِ <b>«Microsoft Print to PDF»</b> اندازهٔ کاغذ را نادیده میگیرد و خروجی
+            <b> Letter عمودیِ چرخیده</b> میدهد.
+          </li>
+          <li>
+            اگر مجبور به استفاده از آن چاپگر هستید، اول Paper Size را <b>A4</b> و Orientation را
+            <b> Landscape (افقی)</b> بگذارید.
+          </li>
+          <li>
+            ابعاد درست: <b>A4 افقی</b>؛ حاشیهها توسط سامانه تنظیم میشود — آنها را دستی تغییر ندهید.
+          </li>
+          <li>
+            اگر ستونها بریده شدند، مقیاس (Scale) را روی <b>پیش‌فرض / ۱۰۰٪</b> بگذارید.
+          </li>
+        </ul>
+      </details>
+
       {/* سند رسمی کارنامه (کاغذ رسمی کارنامه دانشگاهی) */}
       <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 print:overflow-visible print:mx-0 print:px-0">
       <div className="transcript-print-area relative bg-white text-slate-900 border-2 border-slate-800 p-4 sm:p-8 shadow-xl print-area print:shadow-none print:border print:m-0 print:p-4 text-xs font-sans min-w-0 print:min-w-0">
