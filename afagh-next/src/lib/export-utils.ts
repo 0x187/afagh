@@ -15,6 +15,7 @@
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType } from 'docx';
 import { saveAs } from 'file-saver';
 import { csvQuote } from './csv-injection';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 // سازگاری عقب‌رو: مصرف‌کنندگان قبلی از همین ماژول import می‌کردند.
 export { csvFormulaPrefix } from './csv-injection';
@@ -77,7 +78,7 @@ export async function generateDOCX(data: ExportData): Promise<Blob> {
       children: [
         ...(title ? [new Paragraph({ children: [new TextRun({ text: title, bold: true, size: 32, color: '1F2937' })], alignment: AlignmentType.CENTER })] : []),
         ...(subtitle ? [new Paragraph({ children: [new TextRun({ text: subtitle, size: 20, color: '6B7280' })], alignment: AlignmentType.CENTER })] : []),
-        new Paragraph({ children: [new TextRun({ text: `تاریخ تولید: ${new Date().toLocaleString('fa-IR')}`, size: 18, color: '9CA3AF' })], alignment: AlignmentType.CENTER }),
+        new Paragraph({ children: [new TextRun({ text: `تاریخ تولید: ${formatJalaliDateTime(new Date())}`, size: 18, color: '9CA3AF' })], alignment: AlignmentType.CENTER }),
         new Paragraph({ text: '' }), // spacer
         new Table({ rows: tableRows, width: { size: 100, type: WidthType.PERCENTAGE } }),
         ...(summary ? [new Paragraph({ text: '' }), new Paragraph({ children: [new TextRun({ text: summary, size: 20, italics: true })] })] : []),
@@ -102,7 +103,7 @@ export function generateText(data: ExportData): string {
   let out = '';
   if (title) out += title + '\n';
   if (subtitle) out += subtitle + '\n';
-  out += `Generated: ${new Date().toLocaleString('fa-IR')}\n\n`;
+  out += `Generated: ${formatJalaliDateTime(new Date())}\n\n`;
   out += header + '\n' + separator + '\n' + body + '\n';
   if (summary) out += '\n' + summary;
   return out;

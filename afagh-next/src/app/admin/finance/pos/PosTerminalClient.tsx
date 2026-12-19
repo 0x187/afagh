@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { recordPosSale, voidPosTransaction, getPosTransactions } from '@/lib/pos-actions';
 import { POS_ENTRY_MODE_FA, POS_TXN_STATUS_FA, POS_TXN_TYPE_FA, posLabel } from '@/lib/pos-labels';
+import { formatJalaliDateTime, formatJalaliTime } from '@/lib/calendar';
 
 type Terminal = {
   id: number;
@@ -132,7 +133,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
       <div className="flex items-center justify-between text-xs text-slate-500">
         <span className="font-medium text-slate-700">{terminal.title}</span>
         <span className={terminal.lastHeartbeatAt ? 'text-emerald-600' : 'text-rose-600'}>
-          {terminal.lastHeartbeatAt ? `🟢 آنلاین (${new Date(terminal.lastHeartbeatAt).toLocaleString('fa-IR')})` : '🔴 آفلاین'}
+          {terminal.lastHeartbeatAt ? `🟢 آنلاین (${formatJalaliDateTime(terminal.lastHeartbeatAt)})` : '🔴 آفلاین'}
         </span>
       </div>
       <p className="text-2xs text-slate-500">مکان: {terminal.location ?? 'تعیین نشده'} | TID: {terminal.terminalId} | MID: {terminal.merchantId}</p>
@@ -260,7 +261,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
                         }`}>{posLabel(POS_TXN_STATUS_FA, tx.status)}</span>
                       </td>
                       <td className="py-1 text-slate-600">{tx.studentCode}</td>
-                      <td className="py-1 text-slate-500">{new Date(tx.createdAt).toLocaleTimeString('fa-IR')}</td>
+                      <td className="py-1 text-slate-500">{formatJalaliTime(tx.createdAt)}</td>
                     </tr>
                   ))}
                 </tbody>

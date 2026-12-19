@@ -1,5 +1,6 @@
-﻿import { Fragment, type ReactNode } from 'react';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
+import { Fragment, type ReactNode } from 'react';
+import { toJalaliDisplay } from '@/lib/shamsi';
+import { faDigits } from '@/lib/calendar';
 import { normalizeTermCode } from '@/lib/scheduling-core';
 import { PAY_TYPE_LABELS, type DiscountBreakdownItem } from '@/lib/finance-rules/statement';
 import { buildTermSummary, visibleSummaryRows } from '@/lib/finance-rules/term-summary';
@@ -52,14 +53,8 @@ const faYear = (n: number | null | undefined): string =>
  * دوباره میلادی تفسیر شود؛ وگرنه سال سه‌رقمی (۷۷۹) چاپ می‌شود.
  */
 function jdate(d: string | Date | null | undefined): string {
-  if (!d) return '—';
-  if (typeof d === 'string' && /^1[34]\d{2}[\/-]/.test(d.trim())) {
-    return faDigits(d.trim().replace(/-/g, '/'));
-  }
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+  // گارد شمسی: برچسب ذخیرهشده («1405-10-22») را سالِ میلادی تفسیر نکن.
+  return toJalaliDisplay(d);
 }
 
 export interface TranscriptEventView {

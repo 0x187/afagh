@@ -1,3 +1,4 @@
+import { toJalaliDisplay } from '@/lib/shamsi';
 import { desc, eq, and } from 'drizzle-orm';
 import { db } from '@/db';
 import { degree_level_configs, notifications, payment_transactions, students, universities } from '@/db/schema';
@@ -14,7 +15,7 @@ import { getPublicBaseUrl, getSetting } from '@/lib/settings';
 import { issueFinanceStatementToken } from '@/lib/verification';
 import { qrSvg } from '@/lib/qr';
 import { issueShortCode } from '@/lib/verify-short-code';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
+import { faDigits } from '@/lib/calendar';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
 import { DemoFinance } from '../demo-sections';
@@ -28,11 +29,8 @@ const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
 /** تاریخ شمسی خوانا؛ تهی → خط تیره */
 function jdate(d: string | Date | null | undefined): string {
-  if (!d) return '—';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+  // گارد شمسی: برچسب ذخیرهشده («1405-10-22») را سالِ میلادی تفسیر نکن.
+  return toJalaliDisplay(d);
 }
 
 /**

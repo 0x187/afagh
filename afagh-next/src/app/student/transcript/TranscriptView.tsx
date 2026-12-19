@@ -18,6 +18,7 @@ import GradeObjectionPanel, { type ObjectionRequestState } from './GradeObjectio
 import { isSheetReviewWindowOpen, type ReviewWindowInfo } from '@/lib/review-window';
 import { listSupervisionTeam } from '@/lib/thesis/team-engine';
 import { teamPrintLines } from '@/lib/thesis/supervision-team';
+import { formatJalaliDate } from '@/lib/calendar';
 
 const statusFa: Record<string, string> = {
   REGISTERED: 'ثبت قطعی',
@@ -273,7 +274,7 @@ export default async function TranscriptView({
   const docSubtitle = isTermView
     ? `ریزنمرات نیمسال ${activeBucket!.title}`
     : 'ریزنمرات قطعی دوره‌های آموزشی';
-  const todayFa = new Date().toLocaleDateString('fa-IR');
+  const todayFa = formatJalaliDate(new Date());
 
   // ── درخواست‌های «کارنامه معتبر» دانشجو + بلوک رسمیت (فقط پس از تأیید) ──
   const transcriptReqRows = await db

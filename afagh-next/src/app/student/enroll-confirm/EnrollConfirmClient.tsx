@@ -1,6 +1,7 @@
 'use client';
 
 import { verifyEntry, refCodeOf } from '@/lib/verify-url';
+import { formatJalaliDate, formatJalaliDateTime } from '@/lib/calendar';
 
 // (تایپ محلی — عمداً از @/lib/verification ایمپورت نمی‌شود چون آن ماژول server-only است)
 interface EnrollConfirmData {
@@ -112,7 +113,7 @@ export default function EnrollConfirmClient(props: {
       {/* نوار عملیات — در چاپ نمی‌آید */}
       <div className="print:hidden flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-xs text-slate-600">
-          تأییدیهٔ انتخاب واحد <b>{termTitle}</b> — معتبر تا {expiresAt ? new Date(expiresAt).toLocaleDateString('fa-IR') : '—'}
+          تأییدیهٔ انتخاب واحد <b>{termTitle}</b> — معتبر تا {expiresAt ? formatJalaliDate(expiresAt) : '—'}
         </div>
         <button
           onClick={() => window.print()}
@@ -250,7 +251,7 @@ export default function EnrollConfirmClient(props: {
               <div className="break-all font-mono" dir="ltr">{verifyEntry(verifyUrl)}</div>
               {verifyUrl ? <>کد استعلام: <span className="font-mono tracking-widest" dir="ltr">{verifyCode || refCodeOf(verifyUrl)}</span></> : null}
               <br />
-              صدور: {new Date(data.checkedAt).toLocaleString('fa-IR')}
+              صدور: {formatJalaliDateTime(data.checkedAt)}
             </div>
           </div>
           <div className="shrink-0 text-center">

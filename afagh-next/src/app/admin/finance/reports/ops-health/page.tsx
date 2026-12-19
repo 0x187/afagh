@@ -7,6 +7,7 @@ import {
   type OpsHealthSection,
 } from '@/lib/finance-reports/ops-health-data';
 import type { FindingSeverity, OpsCategory, OpsFinding } from '@/lib/finance-reports/ops-health';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -222,7 +223,7 @@ export default async function FinanceOpsHealthPage(props: {
       <div className="text-xs text-slate-500 dark:text-slate-400">
         اسکن‌شده: چک {fa(s.scanned.cheques)} | تراکنش پرداخت {fa(s.scanned.paymentTransactions)} | ردیف پرداخت دفتر {fa(s.scanned.ledgerPayments)} | قواعد شهریه {fa(s.scanned.tuitionRules)} (فعال {fa(s.scanned.activeTuitionRules)})
         {s.scanLimited && <span className="ms-2 font-bold text-amber-700 dark:text-amber-300">— سقف اسکن پر شد؛ گزارش ممکن است ناقص باشد.</span>}
-        <span className="ms-2">تولید: {report.generatedAt}</span>
+        <span className="ms-2">تولید: {formatJalaliDateTime(report.generatedAt)}</span>
       </div>
 
       {report.findings.length === 0 ? (

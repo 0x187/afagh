@@ -13,6 +13,7 @@ import { requireRole } from '@/lib/auth';
 import { requireDepHead } from '@/lib/group-manager';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import EquivalenceMapperClient from './EquivalenceMapperClient';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +67,7 @@ export default async function GroupManagerEquivalencePage() {
     return {
       id: r.id,
       trackingCode: r.trackingCode,
-      createdAt: r.createdAt ? new Date(r.createdAt).toLocaleDateString('fa-IR') : '—',
+      createdAt: r.createdAt ? formatJalaliDate(r.createdAt) : '—',
       studentName: `${r.studentName || ''} ${r.studentFamily || ''}`.trim(),
       studentCode: r.studentCode,
       previousUniversity: fd.previousUniversity || '',

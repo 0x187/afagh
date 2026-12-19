@@ -1,4 +1,4 @@
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
+import { toJalaliDisplay } from '@/lib/shamsi';
 import QrSvg from '@/components/QrSvg';
 import { verifyEntry, refCodeOf } from '@/lib/verify-url';
 
@@ -20,11 +20,8 @@ type Props = {
 };
 
 function jdate(d: string | Date | null | undefined): string {
-  if (!d) return '\u2014';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '\u2014';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(jy + '/' + String(jm).padStart(2, '0') + '/' + String(jd).padStart(2, '0'));
+  // گارد شمسی: برچسب ذخیرهشده («1405-10-22») را سالِ میلادی تفسیر نکن.
+  return toJalaliDisplay(d);
 }
 
 /**

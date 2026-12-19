@@ -4,6 +4,7 @@ import { short_term_certificates, short_term_courses, short_term_discounts, shor
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import AdminShortCoursesClient, { AdminCourseItem } from './AdminShortCoursesClient';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,7 +76,7 @@ export default async function AdminShortCoursesPage() {
  isPassed: r.isPassed === 1,
  certificateNumber: r.certificateNumber ?? undefined,
  certificateIssued: r.certificateIssued === 1 || !!r.certificateNumber,
- registeredAt: r.createdAt ? new Date(r.createdAt).toLocaleDateString('fa-IR') : '—',
+ registeredAt: r.createdAt ? formatJalaliDate(r.createdAt) : '—',
  });
  byCourse.set(r.courseId, list);
  }

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { verifyExamTicket } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -146,7 +147,7 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
         </div>
 
         <div className="text-center font-mono text-3xs text-slate-500">
-          استعلام زنده در {new Date(res.checkedAt).toLocaleString('fa-IR')}
+          استعلام زنده در {formatJalaliDateTime(res.checkedAt)}
         </div>
 
         <Link prefetch={false}

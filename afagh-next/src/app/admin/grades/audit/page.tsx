@@ -6,6 +6,7 @@ import { grade_change_log, grade_unfinalize_requests, course_offerings, courses,
 import { desc, eq, or, sql } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import UnfinalizeReviewClient from './UnfinalizeReviewClient';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -129,7 +130,7 @@ export default async function GradeAuditPage({ searchParams }: { searchParams: P
  <td className="p-2 font-mono">{r.termCode ?? '—'}</td>
  <td className="p-2 font-bold">{r.requesterFirstName || r.requesterLastName ? `${r.requesterFirstName ?? ''} ${r.requesterLastName ?? ''}`.trim() : '—'}</td>
  <td className="p-2 max-w-xs truncate" title={r.reason}>{r.reason}</td>
- <td className="p-2 font-mono" dir="ltr">{r.createdAt ? new Date(r.createdAt as unknown as string).toLocaleString('fa-IR') : '—'}</td>
+ <td className="p-2 font-mono" dir="ltr">{r.createdAt ? formatJalaliDateTime(r.createdAt as unknown as string) : '—'}</td>
  <td className="p-2">{r.status === 'PENDING' ? <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-bold text-3xs">مرحلهٔ ۱ ⏳</span> : <span className="px-2 py-0.5 rounded bg-indigo-200 text-indigo-900 font-bold text-3xs">در انتظار معاون آموزشی</span>}</td>
  <td className="p-2"><UnfinalizeReviewClient requestId={r.id} currentStage={r.status as 'PENDING' | 'REVIEWED'} canFinalApprove={canFinalApprove} /></td>
  </tr>
@@ -165,7 +166,7 @@ export default async function GradeAuditPage({ searchParams }: { searchParams: P
  ) : filtered.map((r, i) => (
  <tr key={r.id} className="border-b border-slate-200 hover:bg-slate-50">
  <td className="p-2 font-mono text-slate-500">{offset + i + 1}</td>
- <td className="p-2 font-mono" dir="ltr">{r.createdAt ? new Date(r.createdAt as unknown as string).toLocaleString('fa-IR') : '—'}</td>
+ <td className="p-2 font-mono" dir="ltr">{r.createdAt ? formatJalaliDateTime(r.createdAt as unknown as string) : '—'}</td>
  <td className="p-2 font-mono">{r.studentCode ?? `#${r.studentId}`}</td>
  <td className="p-2"><span className="font-mono font-bold">{r.courseCode ?? '—'}</span><span className="block text-3xs text-slate-600 truncate max-w-[180px]">{r.courseTitle ?? '—'}</span></td>
  <td className="p-2 font-mono">{r.termCode ?? '—'}</td>

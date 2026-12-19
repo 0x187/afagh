@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { isAnswerEmpty } from '@/lib/online-exam-attempt';
 import type { StudentAnswer } from '@/lib/online-exam-types';
 import ExamGuard from './ExamGuard';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Q = {
   id: number; order: number; type: string; stem: string; stemFormat?: string; score: number;
@@ -301,7 +302,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           )}
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3 text-2xs text-slate-600">
-          کد تلاش: #{attemptId} · تاریخ: {new Date().toLocaleString('fa-IR')}
+          کد تلاش: #{attemptId} · تاریخ: {formatJalaliDateTime(new Date())}
         </div>
         <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
           بازگشت به آزمون‌ها

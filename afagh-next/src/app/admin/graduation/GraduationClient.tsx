@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useTransition } from 'react';
+import { formatJalaliDateTime } from '@/lib/calendar';
 import {
  advanceAction, alumniRequestsAction, autoClearanceAction, deleteDepartmentAction, deliverAction,
  dossierAction, headApproveAction, holdAction, irandocAction, issueAction, ministryCodeAction,
@@ -40,7 +41,7 @@ type Dossier = NonNullable<Extract<DossierActionResult, { ok: true }>['dossier']
 const faNum = (v: number | string | null | undefined) =>
  v === null || v === undefined || v === '' ? '—' : String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const money = (n: number) => faNum(Number(n || 0).toLocaleString('en-US')) + ' ریال';
-const dt = (s: string | null) => (s ? faNum(new Date(s).toLocaleDateString('fa-IR')) : '—');
+const dt = (s: string | null) => (s ? formatJalaliDateTime(s) : '—');
 
 const STATUS_STYLE: Record<string, string> = {
  CATALOG_REVIEW: 'bg-slate-100 text-slate-700 border-slate-300',

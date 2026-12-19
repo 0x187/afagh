@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { formatJalaliDate } from '@/lib/calendar';
 
 type Msg = { text: string; kind: 'ok' | 'error' } | null;
 
@@ -137,7 +138,7 @@ export default function EnrollConfirmAdminClient() {
 
  {result && (
  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2 text-sm">
- <div className="text-emerald-800 font-bold">تأییدیه صادر شد (معتبر تا {new Date(result.expiresAt).toLocaleDateString('fa-IR')})</div>
+ <div className="text-emerald-800 font-bold">تأییدیه صادر شد (معتبر تا {formatJalaliDate(result.expiresAt)})</div>
  <a
  href={result.verifyUrl}
  target="_blank"

@@ -3,6 +3,7 @@ import { getPosTerminals, getPosTransactions } from '@/lib/pos-actions';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { POS_ENTRY_MODE_FA, POS_TXN_STATUS_FA, POS_TXN_TYPE_FA, posLabel } from '@/lib/pos-labels';
 import PosTerminalClient from './PosTerminalClient';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 const POS_ROLES = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE', 'CASHIER'] as never[];
 
@@ -84,7 +85,7 @@ export default async function PosPage() {
                   </td>
                   <td className="py-2 text-slate-600">{tx.terminalTitle} ({tx.terminalCode})</td>
                   <td className="py-2 text-slate-600">{tx.studentCode} - {tx.studentName}</td>
-                  <td className="py-2 text-2xs text-slate-500">{new Date(tx.createdAt ?? 0).toLocaleString('fa-IR')}</td>
+                  <td className="py-2 text-2xs text-slate-500">{formatJalaliDateTime(tx.createdAt ?? 0)}</td>
                 </tr>
               ))}
             </tbody>

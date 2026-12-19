@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { THESIS_REQUEST_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/request-status';
 import { askConfirm, notify } from '@/lib/ui-feedback';
+import { formatJalaliDate } from '@/lib/calendar';
 
 type Supervisor = { id: number; supervisorName: string | null; majorName: string | null; remaining: number; areas: { id: number; title: string }[] };
 type Attachment = { documentId: number; label: string | null; fileName: string };
@@ -139,7 +140,7 @@ export default function ThesisSupervisorClient({ studentUserId, quotaEnabled, el
     window.location.reload();
   });
 
-  const fmtDate = (v: string | null) => v ? new Date(v).toLocaleDateString('fa-IR') : '—';
+  const fmtDate = (v: string | null) => v ? formatJalaliDate(v) : '—';
   const canSubmit = quotaEnabled && eligibility.ok && !requests.some((r) => ['SUBMITTED', 'SUPERVISOR_APPROVED', 'CONFIRMED', 'RETURNED'].includes(r.status));
 
   /* درخواست‌های ردشده/لغوشده/منقضی از فهرست اصلی جدا می‌شوند. */

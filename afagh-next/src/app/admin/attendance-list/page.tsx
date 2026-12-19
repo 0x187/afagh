@@ -44,8 +44,12 @@ const sessionDedupKey = (s: { sessionDate: string; startTime: string; endTime: s
  `${s.sessionDate}|${s.startTime}|${s.endTime}|${s.replacedSessionId ?? 0}|${s.isMakeUpSession ?? 0}`;
 
 const jalaliShort = (s: string) => {
- const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec((s || '').trim());
- return m ? `${m[2]}/${m[3]}` : (s || '');
+  // هر دو جداکننده و ارقام فارسی — قبلاً فقط `YYYY/MM/DD` با اسلش را میشناخت
+  // و برچسبِ `1405-10-27` را دست‌نخورده (با سالِ کامل) نشان میداد.
+  const m = /^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/.exec(
+    (s || '').trim().replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))),
+  );
+  return m ? `${m[2].padStart(2, '0')}/${m[3].padStart(2, '0')}` : (s || '');
 };
 
 type ClassGroup = {

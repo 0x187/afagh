@@ -8,6 +8,7 @@ import {
   setChequeStatusAction, setDiscountStatusAction, setLoanStatusAction,
   setSponsorshipStatusAction,
 } from '../../actions';
+import { toJalaliDisplay } from '@/lib/shamsi';
 
 type DiscountType = {
   id: number; title: string; kind: string;
@@ -413,7 +414,8 @@ export default function FinanceStudentClient(props: {
                       <td className="p-2 text-slate-800">{c.chequeNo || '—'}</td>
                       <td className="p-2 text-slate-600">{c.bankName || '—'}</td>
                       <td className="p-2">{fa(c.amount)}</td>
-                      <td className="p-2">{c.dueDate || '—'}</td>
+                      {/* dueDate میلادی ISO می‌آید (`2027-01-18`) — نمایش همیشه شمسی */}
+                      <td className="p-2">{toJalaliDisplay(c.dueDate)}</td>
                       <td className="p-2">
                         <span className={`rounded px-1.5 py-0.5 text-3xs ${
                           c.status === 'CLEARED' ? 'bg-emerald-50 text-emerald-700' :

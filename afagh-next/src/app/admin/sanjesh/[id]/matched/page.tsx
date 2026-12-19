@@ -9,6 +9,7 @@ import { getScopedFile } from '@/lib/sanjesh/access';
 import { fileCounters } from '@/lib/sanjesh/ingest';
 import { stageMatchedAction } from '../../actions';
 import { Counter, Flash, SanjeshSteps } from '../../_ui';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -129,7 +130,7 @@ export default async function SanjeshMatchedPage({
  )}
  </td>
  <td className="p-2 text-3xs text-slate-400">
- {r.matchedAt ? new Date(r.matchedAt).toLocaleString('fa-IR') : '—'}
+ {r.matchedAt ? formatJalaliDateTime(r.matchedAt) : '—'}
  </td>
  </tr>
  ))

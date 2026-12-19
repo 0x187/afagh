@@ -17,6 +17,7 @@ import RequestArchiveTabs, { type RequestListView } from '@/components/RequestAr
 import { WORKFLOW_TERMINAL_STATUSES, isTerminalStatus, splitActiveArchived } from '@/lib/request-status';
 import { presentError } from '@/lib/error-engine';
 import RequestTargetAssigner from '../RequestTargetAssigner';
+import { formatJalaliDate, formatJalaliDateTime } from '@/lib/calendar';
 
 interface ProcessStepDef {
  id?: number;
@@ -1299,7 +1300,7 @@ export default function AdminWorkflowsClient({
       {processesList.map((proc) => {
        const p = policyFor(proc.id);
        const hasAny = p.windowStartAt || p.windowEndAt || p.maxCountPerTerm != null || p.maxUnits != null || p.firstTermFee != null || p.maxSemesters != null || p.smsMaxLength != null || p.preventDuplicateOpen || p.prereqProcessCode;
-       const fmt = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('fa-IR') : '';
+       const fmt = (iso: string | null) => iso ? formatJalaliDate(iso) : '';
        return (
         <tr key={proc.id} className={`border-b ${selectedProcessId===proc.id ? 'bg-indigo-50/60' : ''}`}>
          <td className="p-2 font-bold text-slate-800 whitespace-nowrap">{proc.title}</td>
@@ -1631,8 +1632,8 @@ export default function AdminWorkflowsClient({
  </div>
  {l.notes && <p className="mt-1 text-slate-600 whitespace-pre-wrap">{l.notes}</p>}
  <p className="mt-1 text-3xs text-slate-400 font-mono" dir="ltr">
- {l.assignedAt ? `assign: ${new Date(l.assignedAt).toLocaleString('fa-IR')}` : ''}
- {l.completedAt ? ` · done: ${new Date(l.completedAt).toLocaleString('fa-IR')}` : ''}
+ {l.assignedAt ? `assign: ${formatJalaliDateTime(l.assignedAt)}` : ''}
+ {l.completedAt ? ` · done: ${formatJalaliDateTime(l.completedAt)}` : ''}
  </p>
  </div>
  ))}

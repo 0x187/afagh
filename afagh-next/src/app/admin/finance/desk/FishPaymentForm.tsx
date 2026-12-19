@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { recordLedgerAction } from '../actions';
+import { toJalaliDisplay } from '@/lib/shamsi';
 
 const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
@@ -115,7 +116,8 @@ export default function FishPaymentForm(props: {
     });
   }
 
-  const jalaliToday = new Date().toLocaleDateString('fa-IR');
+  // input[type=date] باید میلادی ISO بدهد (درست) — ولی نمایش همیشه شمسی:
+  const jalaliToday = toJalaliDisplay(new Date());
 
   return (
     <>
@@ -135,7 +137,7 @@ export default function FishPaymentForm(props: {
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">نوع پرداخت</td><td className="py-1">{receipt.transactionTypeLabel}</td></tr>
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">نوع واریز</td><td className="py-1">{receipt.depositTypeLabel}</td></tr>
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">نیمسال</td><td className="py-1">{receipt.termTitle}</td></tr>
-                <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">تاریخ واریز</td><td className="py-1">{receipt.depositDate}</td></tr>
+                <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">تاریخ واریز</td><td className="py-1">{toJalaliDisplay(receipt.depositDate)}</td></tr>
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">شمارهٔ فیش</td><td className="py-1">{receipt.receiptNo || '—'}</td></tr>
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">شمارهٔ سند</td><td className="py-1">{receipt.voucherNo || '—'}</td></tr>
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">پرداخت‌کننده</td><td className="py-1">{receipt.payerName || '—'}</td></tr>

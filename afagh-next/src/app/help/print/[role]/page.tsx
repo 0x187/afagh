@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { HELP_TABS, getHelpTab, isTabKey } from '../../content';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export async function generateMetadata(props: { params: Promise<{ role: string }> }) {
   const { role } = await props.params;
@@ -16,7 +17,7 @@ export default async function HelpPrintPage(props: { params: Promise<{ role: str
   const { role } = await props.params;
   if (!isTabKey(role)) notFound();
   const tab = getHelpTab(role);
-  const date = new Date().toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' });
+  const date = formatJalaliDate(new Date());
 
   return (
     <div dir="rtl" className="print-guide">

@@ -7,6 +7,7 @@ import {
 } from './actions';
 import { Msg, Stat, fmt } from './ui';
 import { askConfirm } from '@/lib/ui-feedback';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 // ═══ ناحیهٔ موقت و واگرد ═══
 // هر فایل آپلودشده یک «دسته» است؛ سطر‌های خام نگه داشته می‌شوند تا:
@@ -177,7 +178,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  </span>
  </td>
  <td className="p-2 text-amber-600">{fmt(b.auditOpen)}<span className="text-slate-400"> / {fmt(b.auditTotal)}</span></td>
- <td className="p-2 text-slate-500" dir="ltr">{b.createdAt ? new Date(b.createdAt).toLocaleString('fa-IR') : ''}</td>
+ <td className="p-2 text-slate-500" dir="ltr">{b.createdAt ? formatJalaliDateTime(b.createdAt) : ''}</td>
  <td className="p-2">
  <div className="flex flex-wrap gap-1">
  <button className="text-indigo-600 hover:underline" disabled={!!busy} onClick={() => showRows(b.id)}>
@@ -254,7 +255,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  <td className="p-2 font-mono">{g.batchId ?? '—'}</td>
  <td className="p-2">{fmt(g.count)}</td>
  <td className={'p-2 ' + (g.revertable ? 'text-amber-600' : 'text-slate-400')}>{fmt(g.revertable)}</td>
- <td className="p-2 text-slate-500" dir="ltr">{g.at ? new Date(g.at).toLocaleString('fa-IR') : ''}</td>
+ <td className="p-2 text-slate-500" dir="ltr">{g.at ? formatJalaliDateTime(g.at) : ''}</td>
  <td className="p-2">
  {g.revertable > 0 && (
  <button className="font-bold text-red-600 hover:underline" disabled={!!busy}

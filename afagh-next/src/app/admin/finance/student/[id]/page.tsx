@@ -1,11 +1,11 @@
 ﻿import Link from 'next/link';
+import { toJalaliDisplay } from '@/lib/shamsi';
 import ExportWordButton from '@/components/ExportWordButton';
 import { notFound } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
 import { getStudentFinance, computeFormulaTuition } from '@/lib/finance-engine';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { buildTranscriptCourses } from '@/lib/transcript-courses';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import FinancialTranscript from '@/components/FinancialTranscript';
 import FinancialTranscriptFlat from '@/components/FinancialTranscriptFlat';
@@ -29,11 +29,8 @@ const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
 /** تاریخ شمسی خوانا؛ تهی → خط تیره */
 function jdate(d: string | Date | null | undefined): string {
-  if (!d) return '—';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+  // گارد شمسی: برچسب ذخیرهشده («1405-10-22») را سالِ میلادی تفسیر نکن.
+  return toJalaliDisplay(d);
 }
 
 export default async function StudentFinancePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ format?: string }> }) {

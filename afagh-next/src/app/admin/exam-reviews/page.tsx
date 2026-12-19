@@ -4,6 +4,7 @@ import { getSessionUser, getStaffByUser } from '@/lib/auth';
 import { listProfessorsForAssignment, listReviewQueue, REVIEW_STATUS_LABELS } from '@/lib/online-exam-review';
 import { answerObjectionAction, assignGraderAction, openReviewWindowAction, rejectReviewAction, revokeReviewWindowAction } from './actions';
 import { listReviewWindowGrants } from '@/lib/review-window';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,7 @@ export default async function ExamReviewsPage({ searchParams }: {
     ? await listReviewWindowGrants().catch(() => [])
     : [];
   const faDate = (d: Date | string | null) =>
-    d ? new Date(d).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }) : '—';
+    d ? formatJalaliDate(d) : '—';
 
   return (
     <div className="space-y-4 p-4" dir="rtl">

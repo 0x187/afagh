@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { QUALITY_STATUS_FA, type ClientQualityMetrics } from '@/lib/document-quality';
+import { toJalaliDisplay } from '@/lib/shamsi';
 
 export type StudentRequestRow = {
   id: number;
@@ -88,9 +89,8 @@ async function analyzeImageClient(file: File): Promise<ClientQualityMetrics | nu
 }
 
 function faDate(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('fa-IR');
+  // گارد شمسی + مستقل از منطقهٔ زمانی مرورگر (برچسب میلادی/شمسی هر دو).
+  return toJalaliDisplay(iso);
 }
 
 export default function DocumentRequestUploader({ requests }: { requests: StudentRequestRow[] }) {

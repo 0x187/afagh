@@ -1,20 +1,14 @@
+import { toJalaliDisplay } from '@/lib/shamsi';
 import { verifyTranscript } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
 const faNum = (n: unknown) =>
   n === null || n === undefined || n === '' ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
-const jdate = (d: string | Date | null | undefined) => {
-  if (!d) return '—';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
-};
+const jdate = (d: string | Date | null | undefined) => toJalaliDisplay(d);
 
 /**
  * استعلام برخط کارنامهٔ تحصیلی — بدون نیاز به ورود؛ مقصد QR روی کارنامهٔ چاپی.

@@ -10,6 +10,7 @@ import {
   thesis_progress, thesis_progress_reports, defense_jury_pools, defense_sessions, irandoc_logs, staff, classrooms,
 } from '@/db/schema';
 import { getBool, getNumber, getSetting, isThesisDegreeCode, SETTING_BY_KEY } from '@/lib/settings';
+import { examDateColumnValue } from '@/lib/shamsi';
 import { effectiveDocTemplate } from '@/lib/doc-template-server';
 import { degreeTypeToKind } from '@/lib/doc-template';
 import { ledgerBalance } from '@/lib/ledger-balance';
@@ -1833,7 +1834,12 @@ export async function recordDefenseResult(input: {
   const requestStatus = input.result === 'PASSED'
     ? 'PASSED'
     : input.result === 'CONDITIONAL' ? 'CONDUCTED' : 'FAILED';
-  const defenseDate = input.conductedAt.toISOString().slice(0, 10);
+  /**
+   * ⚠ `defenseDate` ستونی با برچسب **شمسی** است (`schema.ts`)؛ تا پیش از این
+   * `toISOString().slice(0,10)` یعنی تاریخ میلادی خام (`2027-01-18`) که در
+   * گزارشهای رعایت و نمایش، روزِ اشتباه نشان میداد.
+   */
+  const defenseDate = examDateColumnValue(input.conductedAt);
 
   const updated = await db.transaction(async tx => {
     const [row] = await tx.update(thesis_progress)

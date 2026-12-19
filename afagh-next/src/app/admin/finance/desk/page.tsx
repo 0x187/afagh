@@ -1,3 +1,5 @@
+import { toJalaliDisplay } from '@/lib/shamsi';
+import { formatJalaliDateTime } from '@/lib/calendar';
 import Link from 'next/link';
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { requireRole } from '@/lib/auth';
@@ -5,7 +7,7 @@ import { getStudentFinance, computeFormulaTuition } from '@/lib/finance-engine';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
+import { faDigits } from '@/lib/calendar';
 import { db } from '@/db';
 import { degree_level_configs, financial_clearances, majors, student_ledger, students, users } from '@/db/schema';
 import { welfare_funds } from '@/db/schema-welfare';
@@ -22,11 +24,8 @@ const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
 /** تاریخ شمسی خوانا؛ تهی → خط تیره */
 function jdate(d: string | Date | null | undefined): string {
-  if (!d) return '—';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+  // گارد شمسی: برچسب ذخیرهشده («1405-10-22») را سالِ میلادی تفسیر نکن.
+  return toJalaliDisplay(d);
 }
 
 /** برچسب فارسی انواع تراکنش دفتر مالی (همراستا با ledger-balance.ts) */
@@ -466,7 +465,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
           studentId: r.studentId,
           termId: r.termId,
           transactionType: String(r.transactionType),
-          createdAt: jdate(r.createdAt),
+          createdAt: formatJalaliDateTime(r.createdAt),
           depositDate: jdate(r.depositDate),
           typeFa: TXN_FA[String(r.transactionType)] || String(r.transactionType),
           depositFa: r.depositType ? (DEPOSIT_FA[r.depositType] || r.depositType) : null,

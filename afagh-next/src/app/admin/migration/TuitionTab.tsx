@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { acceptLegacyBalanceAction, applyFormulasAction, compareTuitionAction } from './actions';
 import { ImportReport, Msg, ReportBox, Stat, Uploader, fmt } from './ui';
 import { askConfirm } from '@/lib/ui-feedback';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Formula = {
  id: number; formulaCode: string; title: string | null; termCode: string | null; degreeCode: string | null;
@@ -241,7 +242,7 @@ export default function TuitionTab({ sourceCode, formulas, runs, financialCount 
  <td className="p-2 text-red-600">{fmt(r.mismatched ?? 0)}</td>
  <td className="p-2 text-amber-600">{fmt(r.unresolved ?? 0)}</td>
  <td className="p-2 font-bold">{fmt(r.sumDiff ?? 0)}</td>
- <td className="p-2 text-slate-500" dir="ltr">{r.createdAt ? new Date(r.createdAt).toLocaleString('fa-IR') : ''}</td>
+ <td className="p-2 text-slate-500" dir="ltr">{r.createdAt ? formatJalaliDateTime(r.createdAt) : ''}</td>
  <td className="p-2"><a className="text-indigo-600 hover:underline" href={`/api/admin/migration/export?kind=tuition-compare&runId=${r.id}`}>اکسل</a></td>
  </tr>
  ))}

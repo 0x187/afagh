@@ -5,6 +5,7 @@ import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope } from '@/lib/term-scope';
 import { QUALITY_STATUS_FA } from '@/lib/document-quality';
 import DocumentRequestUploader from './DocumentRequestUploader';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +71,7 @@ export default async function MyDocuments() {
           <div key={d.id} className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="font-medium break-words">{d.type ?? d.category ?? 'مدرک'}</p>
-              <p className="text-xs text-slate-500">{d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString('fa-IR') : ''}</p>
+              <p className="text-xs text-slate-500">{d.uploadedAt ? formatJalaliDate(d.uploadedAt) : ''}</p>
               {d.qualityStatus && (
                 <p className="mt-0.5 text-3xs">
                   <span className={'inline-block rounded px-1.5 py-0.5 font-bold ' + (qColor[d.qualityStatus] ?? 'bg-slate-100 text-slate-600')}>

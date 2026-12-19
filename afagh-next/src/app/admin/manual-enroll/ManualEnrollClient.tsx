@@ -7,6 +7,7 @@ import {
  listOfferingsForManualEnroll, manualEnrollAction, manualEnrollHistory,
  searchStudentsForManualEnroll, type BulkFilter, type ManualEnrollOffering, type CatalogOffering, type StudentTermEnrollment, type StudentWarning,
 } from './actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export interface EnrollFilters {
  terms: { id: number; title: string; isCurrent: boolean }[];
@@ -583,7 +584,7 @@ const filteredCatalog = useMemo(() => {
  <td className="p-2">{h.courseCode} {h.courseTitle} (گ{h.groupNumber})</td>
  <td className="p-2">{h.termTitle}</td>
  <td className="p-2">{h.who}</td>
- <td className="p-2">{h.when ? new Date(h.when).toLocaleString('fa-IR') : '—'}</td>
+ <td className="p-2">{h.when ? formatJalaliDateTime(h.when) : '—'}</td>
  <td className="p-2 text-center">{h.override ? <span className="px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 font-black text-3xs">بله</span> : '—'}</td>
  <td className="p-2 text-slate-600">{h.reason || '—'}</td>
  </tr>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   eventLabel, RISK_LABELS, riskBand, type RiskBand,
 } from '@/lib/online-exam-integrity';
+import { formatJalaliDateTime, formatJalaliTime } from '@/lib/calendar';
 
 type Row = {
   attemptId: number | null; studentId: number; studentName: string; studentCode: string; attemptNo: number; status: string;
@@ -231,7 +232,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
           </div>
           <h1 className="mt-1 text-xl font-black text-slate-900">پایش زنده — {data.exam.title}</h1>
           <p className="text-2xs text-slate-500">
-            {data.exam.courseTitle} · تازه‌سازی هر ۵ ثانیه · آخرین دریافت {new Date(now).toLocaleTimeString('fa-IR')} · «آنلاین» یعنی ضربان کمتر از ۴۵ ثانیه
+            {data.exam.courseTitle} · تازه‌سازی هر ۵ ثانیه · آخرین دریافت {formatJalaliTime(now)} · «آنلاین» یعنی ضربان کمتر از ۴۵ ثانیه
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -372,7 +373,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                     {hasAttempt && r.lastEventType ? (
                       <>
                         <div>{eventLabel(r.lastEventType)}</div>
-                        <div className="text-slate-500">{r.lastEventAt ? new Date(r.lastEventAt).toLocaleTimeString('fa-IR') : ''}</div>
+                        <div className="text-slate-500">{r.lastEventAt ? formatJalaliTime(r.lastEventAt) : ''}</div>
                       </>
                     ) : <span className="text-slate-400">—</span>}
                   </td>
@@ -432,7 +433,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={s.url} alt={`snapshot ${s.id}`} className="h-24 w-full object-cover" />
                     <div className="bg-slate-50 px-1 py-0.5 text-xs text-slate-600">
-                      {new Date(s.at).toLocaleTimeString('fa-IR')} · {s.trigger}
+                      {formatJalaliTime(s.at)} · {s.trigger}
                     </div>
                   </a>
                 ))}
@@ -458,7 +459,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                       {INCIDENT_LABELS[i.type] ?? eventLabel(i.type)} · {i.studentName} · تلاش #{i.attemptId}
                     </div>
                     <div className="text-slate-600">
-                      {new Date(i.createdAt).toLocaleString('fa-IR')} · وضعیت: {i.status}
+                      {formatJalaliDateTime(i.createdAt)} · وضعیت: {i.status}
                       {i.description ? ` · ${i.description}` : ''}
                       {i.resolution ? ` · نتیجه: ${i.resolution}` : ''}
                     </div>

@@ -32,6 +32,7 @@ import {
 } from './profile/profile-draft';
 
 import { doPrintTranscript } from '@/components/print-transcript';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export { doPrintTranscript };
 
@@ -1862,7 +1863,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <tr key={log.id || idx} className="border-b border-slate-200 hover:bg-slate-50">
  <td className="p-2 font-mono text-slate-500">{idx + 1}</td>
  <td className="p-2 font-mono text-slate-700" dir="ltr">
- {log.createdAt ? new Date(log.createdAt).toLocaleString('fa-IR') : '—'}
+ {log.createdAt ? formatJalaliDateTime(log.createdAt) : '—'}
  </td>
  <td className="p-2">
  <span className="font-bold">{log.actorFirstName || log.actorLastName ? `${log.actorFirstName ?? ''} ${log.actorLastName ?? ''}`.trim() : `کاربر #${log.actorUserId ?? 'سیستم'}`}</span>

@@ -5,6 +5,7 @@ import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
 import { verifyCertificateAction } from './actions';
 import type { CertificateVerification } from '@/lib/verification';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 const faNum = (n: unknown) =>
   n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
@@ -271,7 +272,7 @@ export default function VerifyCertificateClient({
 
             <div className="flex items-center justify-between border-t border-slate-100 pt-3 font-mono text-2xs text-slate-500">
               <span>تاریخ صدور: {faNum(cert.issueDate)}</span>
-              <span>استعلام برخط در: {new Date().toLocaleString('fa-IR')}</span>
+              <span>استعلام برخط در: {formatJalaliDateTime(new Date())}</span>
             </div>
           </div>
         )}

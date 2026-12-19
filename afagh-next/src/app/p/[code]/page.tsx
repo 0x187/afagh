@@ -10,7 +10,7 @@ import {
   universities,
 } from '@/db/schema';
 import { getSessionUser, getStaffByUser } from '@/lib/auth';
-import { faDigits } from '@/lib/calendar';
+import { faDigits, formatJalaliTime } from '@/lib/calendar';
 import { currentTermFor } from '@/lib/terms';
 import {
   checkinState,
@@ -662,7 +662,7 @@ export default async function RoomCheckinPage({
                 <div className="text-xs font-black text-emerald-800">حضور شما ثبت شده است</div>
                 {focus.recorded.recordedAt ? (
                   <div className="text-3xs font-bold text-emerald-700">
-                    زمان ثبت: {faDigits(new Date(focus.recorded.recordedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}
+                    زمان ثبت: {formatJalaliTime(focus.recorded.recordedAt)}
                   </div>
                 ) : null}
               </div>

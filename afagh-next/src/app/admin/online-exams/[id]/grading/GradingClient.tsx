@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type QueueRow = {
   attemptId: number; studentName: string; studentCode: string; attemptNo: number;
@@ -100,7 +101,7 @@ export default function GradingClient({ examId }: { examId: number }) {
           <div>
             <Link prefetch={false} href={`/admin/online-exams/${examId}/grading`} onClick={() => setOpenId(null)} className="text-2xs text-slate-500 hover:underline">← بازگشت به صف</Link>
             <h1 className="text-lg font-black text-slate-900">{a.studentName} <span className="text-2xs text-slate-500">({a.studentCode})</span></h1>
-            <p className="text-2xs text-slate-500">تلاش #{a.attemptNo} · {STATUS_FA[a.status] ?? a.status} · ثبت: {a.submittedAt ? new Date(a.submittedAt).toLocaleString('fa-IR') : '—'}</p>
+            <p className="text-2xs text-slate-500">تلاش #{a.attemptNo} · {STATUS_FA[a.status] ?? a.status} · ثبت: {a.submittedAt ? formatJalaliDateTime(a.submittedAt) : '—'}</p>
             {a.level && <span className="mt-1 inline-block rounded bg-violet-100 px-2 py-0.5 text-2xs font-bold text-violet-800">سطح: {a.level}</span>}
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-center">

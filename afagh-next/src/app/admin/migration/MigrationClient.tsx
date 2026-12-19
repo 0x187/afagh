@@ -7,6 +7,7 @@ import GradesTab from './GradesTab';
 import PhotosTab from './PhotosTab';
 import TuitionTab from './TuitionTab';
 import { ImportReport, Msg, ReportBox, Uploader, fmt } from './ui';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Entity = { id: string; title: string; sample: string };
 type DomainDef = { id: string; title: string; hint: string };
@@ -210,7 +211,7 @@ function HistoryTab() {
  <td className="p-2 font-bold text-emerald-700">{fmt(r.inserted)}</td>
  <td className="p-2 text-slate-400">{fmt(r.existing)}</td>
  <td className="p-2 text-red-600">{fmt(r.invalid)}</td>
- <td className="p-2 text-slate-500" dir="ltr">{r.at ? new Date(r.at).toLocaleString('fa-IR') : ''}</td>
+ <td className="p-2 text-slate-500" dir="ltr">{r.at ? formatJalaliDateTime(r.at) : ''}</td>
  </tr>
  ))}
  </tbody>

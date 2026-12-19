@@ -15,6 +15,7 @@ import VerifyQrBlock from '@/components/VerifyQrBlock';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { STUDENT_REQUEST_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/request-status';
 import ErrorNotice from '@/components/ui/ErrorNotice';
+import { formatJalaliDate, formatJalaliTime } from '@/lib/calendar';
 
 type Attachment = { key: string; name: string; size: number; mimeType: string };
 
@@ -801,7 +802,7 @@ export default function StudentRequestsClient({
                         </span>
                       </div>
                       <p className="text-xs text-slate-400 break-words">
-                        کد رهگیری: <b className="font-mono text-slate-700" dir="ltr">{req.trackingCode}</b> · تاریخ ثبت: {req.created ? new Date(req.created).toLocaleDateString('fa-IR') : '—'}
+                        کد رهگیری: <b className="font-mono text-slate-700" dir="ltr">{req.trackingCode}</b> · تاریخ ثبت: {req.created ? formatJalaliDate(req.created) : '—'}
                       </p>
                     </div>
 
@@ -918,7 +919,7 @@ export default function StudentRequestsClient({
                               </span>
                               <span className="text-2xs text-slate-400 font-mono">
                                 {lg.completedAt
-                                  ? new Date(lg.completedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+                                  ? formatJalaliTime(lg.completedAt)
                                   : 'در جریان'}
                               </span>
                             </div>
@@ -1076,7 +1077,7 @@ export default function StudentRequestsClient({
                 </div>
                 <div className="text-left font-mono text-2xs space-y-1">
                   <p>شماره سند: <b>{viewingCertificate.certificateNumber || viewingCertificate.trackingCode}</b></p>
-                  <p>تاریخ صدور: <b>{new Date().toLocaleDateString('fa-IR')}</b></p>
+                  <p>تاریخ صدور: <b>{formatJalaliDate(new Date())}</b></p>
                   <p>اعتبار: <b>رسمی و دارای اصالت دیجیتال</b></p>
                 </div>
               </div>

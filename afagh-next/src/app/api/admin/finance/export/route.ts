@@ -24,6 +24,7 @@ import {
   buildCsv, buildPlainText, buildWordDocHtml, makeExportFilename,
   type ExportDocInput,
 } from '@/lib/export-doc';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -185,7 +186,7 @@ export async function GET(request: Request) {
     .limit(5000);
 
   const rows = pays.map((p) => ({
-    date: p.createdAt ? new Date(p.createdAt).toLocaleString('fa-IR') : '—',
+    date: p.createdAt ? formatJalaliDateTime(p.createdAt) : '—',
     studentCode: p.studentCode ?? '',
     studentName: `${p.studentName ?? ''} ${p.studentLastName ?? ''}`.trim() || '—',
     termCode: p.termCode ?? '—',

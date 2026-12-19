@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { db } from '@/db';
 import { degree_level_configs, majors, student_cards, students, users } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
+import { formatJalaliDate } from '@/lib/calendar';
 import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
 import { getNumber, getSetting } from '@/lib/settings';
 import { getCardDesigns } from '@/lib/student-card-designs';
@@ -209,8 +210,8 @@ export default async function AdminStudentCardsPage({
  token: r.secureToken ?? '',
  printStatus: r.printStatus ?? 'PENDING',
  rfidSerialNumber: r.rfidSerialNumber,
- issuedAt: r.issuedAt ? new Date(r.issuedAt).toLocaleDateString('fa-IR') : null,
- expiresAt: r.expiresAt ? new Date(r.expiresAt).toLocaleDateString('fa-IR') : null,
+ issuedAt: r.issuedAt ? formatJalaliDate(r.issuedAt) : null,
+ expiresAt: r.expiresAt ? formatJalaliDate(r.expiresAt) : null,
  expired: !!r.expiresAt && new Date(r.expiresAt).getTime() < Date.now(),
  }
  : null,

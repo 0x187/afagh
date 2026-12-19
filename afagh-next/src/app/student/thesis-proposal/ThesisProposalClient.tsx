@@ -10,6 +10,7 @@ import {
   submitTitleAndSupervisorAction,
   thesisProgressAction,
 } from './actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Progress = Extract<Awaited<ReturnType<typeof thesisProgressAction>>, { ok: true }>['progress'];
 type Log = {
@@ -25,7 +26,7 @@ type StaffOption = { id: number; name: string; rank: string };
 const faNum = (v: number | string | null | undefined) =>
   v === null || v === undefined || v === '' ? '—' : String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const faDate = (v: Date | string | null | undefined) =>
-  !v ? '—' : new Date(v).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+  !v ? '—' : formatJalaliDateTime(v);
 
 const PROPOSAL_FA: Record<string, string> = {
   NOT_STARTED: 'شروع نشده',

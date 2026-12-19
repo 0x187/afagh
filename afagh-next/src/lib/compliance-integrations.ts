@@ -34,6 +34,7 @@ import {
   type EquivalencyVerdict,
 } from './compliance-equivalency';
 import { toJalaliFromDate } from './calendar';
+import { normalizeExamDate } from './shamsi';
 
 /** تاریخ امروز شمسی «YYYY/MM/DD» — تزریقپذیر نیست، ولی قاعدۀ خالص تستپذیر است. */
 export function todayJalaliString(): string {
@@ -216,7 +217,10 @@ export async function graduationDateFor(
       defenseDate: defense_sessions.defenseDate,
       scheduledAt: defense_sessions.scheduledAt,
     }).from(defense_sessions).where(eq(defense_sessions.studentId, studentId)).limit(1);
-    const auto = row?.defenseDate ?? (row?.scheduledAt ? String(row.scheduledAt).slice(0, 10) : null);
+    // هر دو منبع باید برچسب **شمسی** بدهند: `defenseDate` ممکن است در دادههای
+    // قدیمی میلادی باشد (normalizeExamDate هر دو قالب را میفهمد) و `scheduledAt`
+    // یک timestamp میلادی است که تا پیش از این با slice(0,10) خام نشان داده میشد.
+    const auto = normalizeExamDate(row?.defenseDate ?? row?.scheduledAt);
     return graduationDateOf(v, auto, manualDate);
   } catch {
     return manualDate;

@@ -1,10 +1,12 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { class_sessions, course_offerings, courses, professor_class_attendance, staff, users } from '@/db/schema';
+import { class_sessions, course_offerings, courses, physical_access_logs, professor_class_attendance, staff, users } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { currentTermFor, termsFor } from '@/lib/terms';
 import { mergeBadgeText } from '@/lib/merged-class-core';
+import { normalizeExamDate } from '@/lib/shamsi';
+import { toGregorian } from '@/lib/calendar';
 import ManualAttendanceClient, { type ManualRow } from './ManualAttendanceClient';
 
 export const dynamic = 'force-dynamic';
@@ -53,7 +55,6 @@ export default async function ManualAttendancePage({
  recordedMethod: professor_class_attendance.verificationMethod,
  recordedStatus: professor_class_attendance.status,
  recordedNote: professor_class_attendance.note,
- punches: sql<number>`(select count(*) from physical_access_logs pal where pal."staffId" = ${course_offerings.professorId} and pal."punchTime"::date = ${class_sessions.sessionDate}::date)::int`,
  })
  .from(class_sessions)
  .innerJoin(course_offerings, eq(course_offerings.id, class_sessions.offeringId))
@@ -86,10 +87,23 @@ export default async function ManualAttendancePage({
  method: r.recordedMethod ?? null,
  status: r.recordedStatus ?? null,
  note: r.recordedNote ?? null,
- punches: Number(r.punches ?? 0),
+ punches: 0,
  sharedScheduleGroupKey: r.sharedScheduleGroupKey ?? null,
  }))
  : [];
+
+ /* ── شمارش پانچ دستگاه (دفعات ثبت حضور استاد) ──────────────────────────
+ ⚠ باگ پیشین: مقایسهٔ SQL ی `pal."punchTime"::date = ${sessionDate}::date`
+ `sessionDate` یک **برچسب شمسی** (`1405-10-27`) است که در تقویم میلادی سالِ
+ ۱۴۰۵ را میسازد؛ پس این همبستگی **همیشه صفر** بود. اینجا تاریخِ شمسیِ هر
+ جلسه به میلادیِ خالص تبدیل و پانچها در همان روز شمارش میشوند. (پانچهای
+ کلاسی همیشه در ساعات اداریاند، پس روزِ میلادی مستقل از اینکه `punchTime`
+ به UTC یا وقت تهران ذخیره شده باشد یکی است.) */
+ const punchCount = await countPunches(rows);
+ for (const r of rows) {
+ const day = r.staffId != null ? jalaliDayKey(r.sessionDate) : null;
+ r.punches = day ? punchCount.get(`${r.staffId}|${day}`) ?? 0 : 0;
+ }
 
  /* ── کلاس‌های ادغامیِ دستی → یک ردیف ───────────────────────────────────
  اگر کارشناس چند عرضه را «ادغام» کرده باشد (یک استاد، یک اتاق، یک ساعت)،
@@ -128,4 +142,64 @@ export default async function ManualAttendancePage({
  rows={mergedRows}
  />
  );
+}
+
+/**
+ * برچسب تاریخ شمسیِ جلسه (`1405-10-27` / `۱۴۰۵/۱۰/۲۷`) → کلید روزِ میلادی
+ * `'YYYY-MM-DD'` برای تطبیق با `punchTime::date`. تبدیل خالص ریاضی است
+ * (بدون `new Date` و بدون وابستگی به منطقهٔ زمانی).
+ */
+function jalaliDayKey(label: string): string | null {
+ const j = normalizeExamDate(label);
+ if (!j) return null;
+ const [jy, jm, jd] = j.split('/').map(Number);
+ const { gy, gm, gd } = toGregorian(jy, jm, jd);
+ return `${String(gy).padStart(4, '0')}-${String(gm).padStart(2, '0')}-${String(gd).padStart(2, '0')}`;
+}
+
+/**
+ * شمارش پانچهای دستگاه برای (استاد، روز) — با یک کوئری تجمعی به‌جای
+ * زیرکوئری per-row با مقایسهٔ نامعتبر شمسی/میلادی.
+ *
+ * ⚠ روزِ پانچ با `punchTime::date` گرفته میشود: پانچهای کلاسی همیشه ساعات
+ * اداری‌اند، پس روزِ میلادی یکی است چه `punchTime` UTC ذخیره شده باشد چه وقتِ
+ * تهران. (بازهٔ کوئری هم به روزهای میلادیِ همان جلسات محدود است.)
+ */
+async function countPunches(rows: { staffId: number | null; sessionDate: string }[]): Promise<Map<string, number>> {
+ const out = new Map<string, number>();
+ const staffIds = [...new Set(rows.map(r => r.staffId).filter((v): v is number => v != null))];
+ if (staffIds.length === 0) return out;
+
+ const needed = new Set<string>();
+ const days: string[] = [];
+ for (const r of rows) {
+   if (r.staffId == null) continue;
+   const k = jalaliDayKey(r.sessionDate);
+   if (!k) continue;
+   needed.add(`${r.staffId}|${k}`);
+   days.push(k);
+ }
+ if (needed.size === 0) return out;
+ const minDay = days.reduce((a, b) => (a < b ? a : b));
+ const maxDay = days.reduce((a, b) => (a > b ? a : b));
+
+ const res = await db
+   .select({
+     staffId: physical_access_logs.staffId,
+     day: sql<string>`to_char(${physical_access_logs.punchTime}::date, 'YYYY-MM-DD')`,
+     n: sql<number>`count(*)::int`,
+   })
+   .from(physical_access_logs)
+   .where(and(
+     inArray(physical_access_logs.staffId, staffIds),
+     sql`${physical_access_logs.punchTime}::date >= ${minDay}::date`,
+     sql`${physical_access_logs.punchTime}::date <= ${maxDay}::date`,
+   ))
+   .groupBy(physical_access_logs.staffId, sql`${physical_access_logs.punchTime}::date`);
+
+ for (const r of res) {
+   const k = `${r.staffId}|${r.day}`;
+   if (needed.has(k)) out.set(k, Number(r.n ?? 0));
+ }
+ return out;
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { toJalaliDisplay } from '@/lib/shamsi';
 import { toggleSessionFlagAction } from './actions';
 
 import MobileCardList, { type CardColumn } from '@/components/MobileCardList';
@@ -37,12 +38,7 @@ export interface SessionRow {
 const faNum = (v: unknown) =>
  v === null || v === undefined || v === '' ? '—' : String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
-const jdate = (iso: string | null) => {
- if (!iso) return '—';
- const d = new Date(iso);
- if (Number.isNaN(d.getTime())) return '—';
- return faNum(d.toLocaleDateString('fa-IR'));
-};
+const jdate = (iso: string | null) => toJalaliDisplay(iso);
 
 const STATUS_FA: Record<string, string> = {
  SCHEDULED: 'برنامه‌ریزی‌شده',

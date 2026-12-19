@@ -15,6 +15,7 @@
 // ══════════════════════════════════════════════════════════════════════
 
 import { csvQuote } from './csv-injection';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 /** مای‌تایپ فایل Word (HTML قدیمی) */
 export const DOC_CONTENT_TYPE = 'application/msword';
@@ -51,7 +52,7 @@ export function faMoney(n: number | string | null | undefined): string {
 
 /** تاریخ/ساعت شمسی برای سربرگ گزارش‌ها */
 export function faNow(): string {
-  return new Date().toLocaleString('fa-IR');
+  return formatJalaliDateTime(new Date());
 }
 
 /** escaping امن برای درون‌سازی متن خام در HTML (مانع XSS/شکستن جدول) */

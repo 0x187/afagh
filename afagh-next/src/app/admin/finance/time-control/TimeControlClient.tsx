@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LockState } from '@/lib/finance-time-control';
 import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500';
@@ -12,7 +13,7 @@ const btnCls =
   'rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50';
 
 const fa = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString('fa-IR') : '—';
+  iso ? formatJalaliDateTime(iso) : '—';
 
 /** Date → مقدار محلیِ input[type=datetime-local] (بدون منطقهٔ زمانی) */
 function toLocalInput(iso: string | null | undefined): string {

@@ -168,7 +168,14 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** اگر ورودی فقط تاریخ میلادی «YYYY-MM-DD» باشد، بدون جابه‌جایی منطقهٔ زمانی */
+/**
+ * اگر ورودی فقط تاریخ میلادی «YYYY-MM-DD» باشد، بدون جابه‌جایی منطقهٔ زمانی.
+ *
+ * ⚠ سالِ کمتر از ۱۶۰۰ **تاریخ میلادی نیست** — برچسبِ شمسیِ ذخیرهشده در
+ * `schedules.examDate` / `students.entryDate` است. اگر اینجا میلادی فرض شود
+ * `toJalali(1405,10,22)` ≈ `1484/07/30` برمیگردد؛ یعنی سالِ اشتباه، **بدون هیچ خطا**.
+ * پس در آن حالت `null` برمیگردد تا فراخوان مسیرِ برچسبِ شمسی را برود.
+ */
 function parseDateOnly(input: string): { gy: number; gm: number; gd: number } | null {
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(input.trim());
   if (!m) return null;
@@ -176,7 +183,19 @@ function parseDateOnly(input: string): { gy: number; gm: number; gd: number } | 
   const gm = Number(m[2]);
   const gd = Number(m[3]);
   if (gm < 1 || gm > 12 || gd < 1 || gd > 31) return null;
+  if (gy >= 1300 && gy < 1600) return null; // برچسب شمسی، نه میلادی
   return { gy, gm, gd };
+}
+
+/** آیا رشته یک برچسب تاریخ شمسی است؟ (۱۳۰۰–۱۵۹۹ با جداکنندهٔ `-` یا `/`) */
+function parseJalaliLabel(input: string): { jy: number; jm: number; jd: number } | null {
+  const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(input.trim());
+  if (!m) return null;
+  const jy = Number(m[1]);
+  const jm = Number(m[2]);
+  const jd = Number(m[3]);
+  if (jy < 1300 || jy >= 1600 || jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+  return { jy, jm, jd };
 }
 
 function tehranDate(input: Date | string | number): Date | null {
@@ -204,6 +223,12 @@ export function formatJalaliDate(
   const { persianDigits = true } = options;
 
   if (typeof input === 'string') {
+    // برچسب شمسیِ ذخیرهشده («1405-10-22» / «۱۴۰۵/۱۰/۲۲») — همان است که هست.
+    const lbl = parseJalaliLabel(input.replace(/[۰-۹]/g, d => String(FA_DIGITS.indexOf(d))));
+    if (lbl) {
+      const s = `${lbl.jy}/${pad2(lbl.jm)}/${pad2(lbl.jd)}`;
+      return persianDigits ? faDigits(s) : s;
+    }
     const dateOnly = parseDateOnly(input);
     if (dateOnly) {
       const j = toJalali(dateOnly.gy, dateOnly.gm, dateOnly.gd);
@@ -240,7 +265,9 @@ export function formatJalaliDateTime(
 ): string {
   if (input === null || input === undefined || input === '') return '—';
   // ورودی تاریخ‌تنها ساعت ندارد؛ فقط تاریخ را برگردان.
-  if (typeof input === 'string' && parseDateOnly(input)) {
+  // (شامل برچسبِ شمسیِ ذخیرهشده هم میشود — آن رشته اصلاً ساعت ندارد و
+  //  `new Date('1405-10-22')` یعنی سالِ میلادیِ ۱۴۰۵ ⇒ ساعتِ بیمعنا.)
+  if (typeof input === 'string' && (parseDateOnly(input) || parseJalaliLabel(input))) {
     return formatJalaliDate(input, { persianDigits: options.persianDigits });
   }
   const datePart = formatJalaliDate(input, { persianDigits: options.persianDigits });

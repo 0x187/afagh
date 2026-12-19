@@ -7,6 +7,7 @@ import { getSetting } from '@/lib/settings';
 import { ARCHIVE_BUCKET, S3 } from '@/lib/objectStore';
 import fs from 'fs';
 import path from 'path';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -152,7 +153,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ doc
   <text x="350" y="330" font-family="sans-serif" font-size="13" font-weight="bold" fill="#047857" text-anchor="middle">وضعیت تأیید: ${doc.verificationStatus === 'VERIFIED' ? 'تأییدشده ✓' : 'در انتظار بررسی'}</text>
   
   <line x1="60" y1="365" x2="640" y2="365" stroke="#e2e8f0" stroke-dasharray="6 4"/>
-  <text x="350" y="395" font-family="sans-serif" font-size="11" fill="#dc2626" text-anchor="middle">🔒 واترمارک امنیتی: بازبینی‌شده توسط کارشناس (${xmlEscape(user?.name ?? '')}) در تاریخ ${new Date().toLocaleDateString('fa-IR')}</text>
+  <text x="350" y="395" font-family="sans-serif" font-size="11" fill="#dc2626" text-anchor="middle">🔒 واترمارک امنیتی: بازبینی‌شده توسط کارشناس (${xmlEscape(user?.name ?? '')}) در تاریخ ${formatJalaliDate(new Date())}</text>
   <text x="350" y="415" font-family="sans-serif" font-size="10" fill="#94a3b8" text-anchor="middle">سامانه جامع بایگانی الکترونیک دانشگاه — سند معتبر دیجیتال</text>
 </svg>`;
 

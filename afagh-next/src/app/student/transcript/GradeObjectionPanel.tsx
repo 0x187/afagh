@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { submitProvisionalObjectionAction, submitSheetReviewAction } from './objection-actions';
 import ErrorNotice from '@/components/ui/ErrorNotice';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export type ObjectionRequestState = {
   id: number;
@@ -263,7 +264,7 @@ export default function GradeObjectionPanel({
                         )}
                         {win?.granted && r.hasGrade && r.isFinalized && !st.review && (
                           <p className="text-3xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5 font-bold leading-4">
-                            🔓 پنجرهٔ بازبینی توسط آموزش تا {win.grantUntil ? new Date(win.grantUntil).toLocaleDateString('fa-IR') : '—'} باز شده است.
+                            🔓 پنجرهٔ بازبینی توسط آموزش تا {win.grantUntil ? formatJalaliDate(win.grantUntil) : '—'} باز شده است.
                           </p>
                         )}
                         {!r.hasGrade && (

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { academic_terms } from '@/db/schema';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 // ═══ پنجرهٔ زمانی انتخاب واحد ═══
 // باز بودن = پرچم مدیر + بودن در بازهٔ [شروع، پایان] — هر سه شرط با هم.
@@ -9,7 +10,7 @@ export type WindowState = 'OPEN' | 'BEFORE' | 'AFTER' | 'CLOSED' | 'NO_TERM';
 export type WindowStatus = { open: boolean; state: WindowState; label: string; start: Date | null; end: Date | null };
 
 const faDt = (d: Date | null | undefined) =>
-  d ? new Date(d).toLocaleString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  d ? formatJalaliDateTime(d) : '—';
 
 export function windowStatus(term: Term | null | undefined, now: Date = new Date()): WindowStatus {
   if (!term) return { open: false, state: 'NO_TERM', label: 'ترم جاری تعریف نشده است.', start: null, end: null };

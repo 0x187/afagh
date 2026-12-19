@@ -17,6 +17,7 @@ import {
 import type { Channel } from '@/lib/messaging';
 import { getSmsBulkTemplate, SMS_BULK_TEMPLATES, type SmsBulkPreviewResult, type SmsBulkSendResult } from '@/lib/sms-bulk-core';
 import { askConfirm } from '@/lib/ui-feedback';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 const CHANNELS: { key: Channel; label: string }[] = [
  { key: 'INAPP', label: '📥 داخل پورتال' },
@@ -539,7 +540,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  <div key={h.eventCode} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs leading-6">
  <p className="font-bold text-slate-800">{h.body || '—'}</p>
  <p className="mt-1 text-2xs text-slate-500">
- 👤 {h.sender} · 🕐 {h.sentAt ? new Date(h.sentAt).toLocaleString('fa-IR') : '—'} · 👥 {h.total.toLocaleString('fa-IR')} نفر · 📥 صندوق: {h.inbox.toLocaleString('fa-IR')}
+ 👤 {h.sender} · 🕐 {h.sentAt ? formatJalaliDateTime(h.sentAt) : '—'} · 👥 {h.total.toLocaleString('fa-IR')} نفر · 📥 صندوق: {h.inbox.toLocaleString('fa-IR')}
  </p>
  {h.channels.length > 0 && (
  <p className="text-2xs text-slate-600">

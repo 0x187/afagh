@@ -13,6 +13,7 @@ import RequestActionButtons from './RequestActionButtons';
 import InboxTableClient from './InboxTableClient';
 import AdminMakeupRequestsCard from './AdminMakeupRequestsCard';
 import PanelHero, { HeroStatsRow, HeroStatsSkeleton } from '@/components/PanelHero';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 async function warmupAction() {
  'use server';
@@ -318,7 +319,7 @@ async function GradeLiveSection({ roles }: { roles: string[] }) {
  <span className="text-slate-600">{g.course}</span>
  <span>→ <b className="font-mono">{g.grade ?? '—'}</b></span>
  <span className="text-slate-400 mr-auto">
- {g.at ? new Date(g.at).toLocaleString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : ''}
+ {g.at ? formatJalaliDateTime(g.at) : ''}
  </span>
  </li>
  ))}

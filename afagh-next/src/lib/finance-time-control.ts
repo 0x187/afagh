@@ -20,6 +20,7 @@ import 'server-only';
 import { desc } from 'drizzle-orm';
 import { db } from '@/db';
 import { accounting_periods, type AccountingPeriodRow } from '@/db/schema-timecontrol';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 /** طول عمر کش در میلی‌ثانیه (کوتاه عمداً: قفل باید ظرف چند ثانیه اثر کند) */
 const CACHE_TTL_MS = 10_000;
@@ -106,8 +107,8 @@ export async function assertEntryAllowed(
   const row = await loadActiveRow();
   if (!row) return { ok: true };
 
-  const when = date.toLocaleString('fa-IR');
-  const win = `${row.opensAt.toLocaleString('fa-IR')} تا ${row.closesAt.toLocaleString('fa-IR')}`;
+  const when = formatJalaliDateTime(date);
+  const win = `${formatJalaliDateTime(row.opensAt)} تا ${formatJalaliDateTime(row.closesAt)}`;
   const name = row.periodName?.trim() || `#${row.id}`;
 
   if (row.isLocked) {

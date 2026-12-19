@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import { payRequestAction, saveProfileAction, submitRequestAction } from './actions';
 import { isSafeLinkUrl } from '@/lib/safe-url';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 // ═══ پورتال دانش‌آموختگان: خدمات آنلاین پس از فراغت ═══
 
@@ -24,7 +25,7 @@ type Profile = {
 const faNum = (v: number | string | null | undefined) =>
   v === null || v === undefined || v === '' ? '—' : String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const money = (n: number) => faNum(Number(n || 0).toLocaleString('en-US')) + ' ریال';
-const dt = (s: string | null) => (s ? faNum(new Date(s).toLocaleDateString('fa-IR')) : '—');
+const dt = (s: string | null) => (s ? formatJalaliDateTime(s) : '—');
 
 const STATUS_LABEL: Record<string, string> = {
   AWAITING_PAYMENT: 'در انتظار پرداخت', PAID: 'پرداخت‌شده', IN_REVIEW: 'در حال بررسی',

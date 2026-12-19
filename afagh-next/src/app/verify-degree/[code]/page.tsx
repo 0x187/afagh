@@ -1,4 +1,5 @@
 import { generateSvgQrCode } from '@/lib/certificate-engine';
+import { formatJalaliDate } from '@/lib/calendar';
 import { getPublicBaseUrl } from '@/lib/settings';
 import { verifyDegree } from '@/lib/graduation-engine';
 import QrSvg from '@/components/QrSvg';
@@ -57,7 +58,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
                 ['واحد گذرانده', faNum((r.snapshot as Record<string, unknown>).passedUnits)],
                 ['شمارهٔ سریال', r.serialNo],
                 ['کد صحت وزارت علوم', r.ministryVerificationCode ?? '—'],
-                ['تاریخ صدور', faNum(new Date(r.issuedAt).toLocaleDateString('fa-IR'))],
+                ['تاریخ صدور', formatJalaliDate(r.issuedAt)],
               ] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="bg-slate-50 border border-slate-200 rounded-lg p-2">
                   <dt className="text-3xs text-slate-500 font-bold">{k}</dt>

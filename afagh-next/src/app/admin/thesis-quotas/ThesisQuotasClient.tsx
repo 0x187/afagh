@@ -18,6 +18,7 @@ import {
   type CohortStudent,
   type CohortSummary,
 } from '@/lib/thesis/cohort-stats';
+import { formatJalaliDate } from '@/lib/calendar';
 
 type Quota = {
   id: number; academicYear: number; majorId: number; majorName: string | null;
@@ -385,7 +386,7 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
     }
   });
 
-  const fmtDate = (v: string | null) => v ? new Date(v).toLocaleDateString('fa-IR') : '—';
+  const fmtDate = (v: string | null) => v ? formatJalaliDate(v) : '—';
 
   /** بارگذاری فهرست دانشجویانِ یک cohort (رشته × سال ورودی) برای فهرست‌های تفکیکی. */
   const openCohort = (c: { majorId: number; entryYear: number }) => {

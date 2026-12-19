@@ -3,8 +3,9 @@ import { useState, useTransition } from 'react';
 import { faNum } from '@/app/admin/curriculum/curriculum-core';
 import { listVirtualClassroomsAdminAction, syncVirtualClassStatusAction, syncBbbRecordingsAction } from './actions';
 import type { AdminVirtualRow } from '@/app/professor/virtual-classes/actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
-const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleString('fa-IR') : '—');
+const fmtDate = (s: string | null) => (s ? formatJalaliDateTime(s) : '—');
 
 function statusLabel(r: AdminVirtualRow) {
  if (r.isRunning) return { text: '● در حال برگزاری', cls: 'bg-rose-100 text-rose-800 border-rose-300' };

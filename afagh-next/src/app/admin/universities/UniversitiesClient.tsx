@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { upsertUniversity, saveSaminConnection, deleteUniversity, uploadUniversityLogoAction, deleteUniversityLogoAction, saveUniversityBrandAction } from './actions';
 import { UNI_THEMES, type UniTheme } from '@/lib/university-theme';
+import { formatJalaliDate } from '@/lib/calendar';
 
 type Uni = { id: number; code: string; title: string; kind: string; status: string; saminCode: string | null; province: string | null; dissolvedAt: string | null; isActive: number; logoUrl: string | null; brand: UniTheme };
 type Conn = { universityId: number; apiBaseUrl: string; authBaseUrl: string; clientId: string | null; username: string | null; isEnabled: number; lastSyncAt: string | null; hasSecret: boolean };
@@ -66,7 +67,7 @@ export default function UniversitiesClient({ universities, connections }: { univ
  <td className="px-2 py-2">
  {c ? (
  <span className={c.hasSecret ? 'text-emerald-600' : 'text-amber-600'}>
- {c.hasSecret ? '✓ متصل' : 'ناقص'}{c.lastSyncAt ? ` · ${new Date(c.lastSyncAt).toLocaleDateString('fa-IR')}` : ''}
+ {c.hasSecret ? '✓ متصل' : 'ناقص'}{c.lastSyncAt ? ` · ${formatJalaliDate(c.lastSyncAt)}` : ''}
  </span>
  ) : (
  <span className="text-slate-400">—</span>

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getSessionUser, getStaffByUser } from '@/lib/auth';
 import { loadReviewCase, REVIEW_STATUS_LABELS, COUNCIL_DECISION_LABELS } from '@/lib/online-exam-review';
 import { councilDecisionAction, submitRegradeAction } from '../actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,7 @@ export default async function ReviewCasePage({ params }: {
           {REVIEW_STATUS_LABELS[d.request.status] ?? d.request.status}
         </span>
         <span className="text-2xs text-slate-500">
-          {d.request.source === 'ONLINE' ? 'آزمون آنلاین' : 'امتحان کاغذی'} · ثبت {new Date(d.request.createdAt).toLocaleString('fa-IR')}
+          {d.request.source === 'ONLINE' ? 'آزمون آنلاین' : 'امتحان کاغذی'} · ثبت {formatJalaliDateTime(d.request.createdAt)}
         </span>
       </div>
 

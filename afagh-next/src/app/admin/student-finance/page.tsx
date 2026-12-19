@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { DEBT_LEDGER_TYPES, CREDIT_LEDGER_TYPES, ledgerTypesCsv } from '@/lib/ledger-balance';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -446,7 +447,7 @@ export default async function StudentFinancePage({
  {recent.map((t, i) => (
  <tr key={i} className="border-t border-slate-100">
  <td className="p-2 text-xs text-slate-500">
- {t.createdAt ? new Date(t.createdAt).toLocaleDateString('fa-IR') : '—'}
+ {t.createdAt ? formatJalaliDate(t.createdAt) : '—'}
  </td>
  <td className="p-2 text-slate-800">
  {t.firstName} {t.lastName}
@@ -455,7 +456,7 @@ export default async function StudentFinancePage({
  <td className="p-2 text-xs">{txFa(t.transactionType)}</td>
  <td className="p-2 text-xs text-slate-600">{t.depositType ?? '—'}</td>
  <td className="p-2 text-xs text-slate-500">
- {t.depositDate ? new Date(t.depositDate).toLocaleDateString('fa-IR') : '—'}
+ {t.depositDate ? formatJalaliDate(t.depositDate) : '—'}
  </td>
  <td className="p-2 font-bold text-slate-700">{fa(t.amount)}</td>
  <td className="p-2 text-xs text-slate-500 truncate max-w-[220px]">{t.description ?? '—'}</td>

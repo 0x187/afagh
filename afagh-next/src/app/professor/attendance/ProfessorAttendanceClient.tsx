@@ -105,6 +105,28 @@ interface Props {
 
 const faNum = (n: any) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
 
+/**
+ * کلیدِ مقایسه/مرتب‌سازیِ تاریخ شمسی: ارقام فارسی/عربی → لاتین، جداکننده
+ * (`-`/`.`) → `/` و صفرزنی ماه/روز — خروجی همیشه `'YYYY/MM/DD'`.
+ *
+ * چرا لازم است (سه باگ قبلی):
+ *  ① سرور تاریخها را با `faDigits` میفرستاد و `Number('۱۴۰۵')` برابر `NaN`
+ *     بود ⇒ مرتب‌سازیِ ترتیب روزها بی‌اثر میشد؛
+ *  ② مقایسهٔ خامِ ورودی کاربر با `todayJalali` وقتی ارقام فارسی بود نتیجهٔ
+ *     غلط میداد (ثبت جلسهٔ جبرانی در گذشته ممکن بود)؛
+ *  ③ جداکنندهٔ `-` نرمال نمیشد و رکورد با `eq(sessionDate,'YYYY/MM/DD')`
+ *     در `room-session-lookup`/`attendance-control`/`moodle-bbb` پیدا نمیشد.
+ */
+export function jalaliKey(d: string | null | undefined): string {
+  const s = String(d ?? '')
+    .replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)))
+    .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
+    .trim();
+  const p = s.split(/[/\-.]/);
+  if (p.length !== 3 || p.some(x => !/^\d{1,4}$/.test(x))) return s;
+  return `${p[0].padStart(4, '0')}/${p[1].padStart(2, '0')}/${p[2].padStart(2, '0')}`;
+}
+
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'LATE';
 export type RosterStatusFilter = 'ALL' | AttendanceStatus | 'UNMARKED';
 export type RosterSortKey = 'ROW' | 'NAME' | 'CODE' | 'STATUS';
@@ -236,7 +258,7 @@ export default function ProfessorAttendanceClient({
 
   const [offerings, setOfferings] = useState<AttendanceCourseOffering[]>(initialOfferings);
   const pickDefaultAttendance = () => {
-    const normFa = (d: string) => (d || '').replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch))).trim();
+    const normFa = (d: string) => jalaliKey(d);
     if (demo) {
       return {
         offeringId: initialOfferings[0]?.id || DEMO_ATTENDANCE_DEFAULT_OFFERING_ID,
@@ -315,8 +337,9 @@ export default function ProfessorAttendanceClient({
         });
       }
     }
-    // مرتب‌سازی عددی بر اساس YYYY/MM/DD شمسی
-    const num = (d: string) => { const p = d.split('/').map(Number); return (p[0] ?? 0) * 10000 + (p[1] ?? 0) * 100 + (p[2] ?? 0); };
+    // مرتب‌سازی عددی بر اساس YYYY/MM/DD شمسی — با jalaliKey تا ارقام فارسی
+    // و جداکنندهٔ `-` هم مرتب‌سازی را خراب نکند (قبلاً Number('۱۴۰۵')=NaN بود).
+    const num = (d: string) => { const p = jalaliKey(d).split('/').map(Number); return (p[0] ?? 0) * 10000 + (p[1] ?? 0) * 100 + (p[2] ?? 0); };
     items.sort((a, b) => num(a.sessionDate) - num(b.sessionDate) || a.offeringId - b.offeringId || a.sessionNo - b.sessionNo);
     return items;
   }, [offerings]);
@@ -662,8 +685,10 @@ export default function ProfessorAttendanceClient({
       notify('سرفصل جلسهٔ جبرانی را وارد کنید.', 'error');
       return;
     }
-    if (makeupForm.sessionDate < todayJalali) {
-      notify(`خطا: تاریخ جلسه جبرانی نمی‌تواند قبل از تاریخ جاری سامانه (${todayJalali}) باشد.`, 'error');
+    // مقایسه با کلید نرمال — ورودی کاربر ممکن است ارقام فارسی یا `-` باشد؛
+    // مقایسهٔ خام قبلی اجازهٔ ثبت جلسهٔ جبرانی در گذشته را میداد.
+    if (jalaliKey(makeupForm.sessionDate) < jalaliKey(todayJalali)) {
+      notify(`خطا: تاریخ جلسه جبرانی نمی‌تواند قبل از تاریخ جاری سامانه (${faNum(todayJalali)}) باشد.`, 'error');
       return;
     }
 
@@ -745,7 +770,10 @@ export default function ProfessorAttendanceClient({
       const res = await scheduleMakeupSessionAction({
         offeringId: selectedOfferingId,
         replacedSessionId: replacedSession?.id,
-        sessionDate: toAscii(makeupForm.sessionDate),
+        // jalaliKey: هم ارقام فارسی و هم جداکننده (`-`) را نرمال میکند —
+        // قبلاً فقط ارقام تبدیل میشد و رکورد با `eq(sessionDate, 'YYYY/MM/DD')`
+        // در room-session-lookup/attendance-control/moodle-bbb پیدا نمیشد.
+        sessionDate: jalaliKey(makeupForm.sessionDate),
         startTime,
         endTime,
         roomName: isDirect ? roomName : '',

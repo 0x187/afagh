@@ -1,6 +1,6 @@
 import { requireRoleOrPermission } from '@/lib/permissions-enforcer';
 import { getCurrentUniversity } from '@/lib/university-scope';
-import { faDigits } from '@/lib/calendar';
+import { faDigits, formatJalaliTime } from '@/lib/calendar';
 import { checkinState, checkinWindowLabel, tehranNow, iranDowFromJalali } from '@/lib/room-checkin';
 import { listControlledRooms, listMergedTodaySessionsForRooms } from '@/lib/attendance-control';
 import { mergeBadgeText, mergeMemberTitles } from '@/lib/merged-class-core';
@@ -87,7 +87,7 @@ export default async function AttendanceControlPage({ searchParams }: { searchPa
  windowTo: win ? fa(win.to) : '',
  recorded: r.recordedAt != null,
  recordedAtLabel: r.recordedAt
- ? new Date(r.recordedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+ ? formatJalaliTime(r.recordedAt)
  : null,
  recordedBy: r.recordedBy,
  recordedMethod: r.recordedMethod,

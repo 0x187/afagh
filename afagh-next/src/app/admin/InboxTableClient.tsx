@@ -5,6 +5,7 @@ import RequestArchiveTabs, { type RequestListView } from '@/components/RequestAr
 import { WORKFLOW_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/request-status';
 import RequestActionButtons from './RequestActionButtons';
 import RequestTargetAssigner from './RequestTargetAssigner';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type InboxRow = {
   id: number;
@@ -116,7 +117,7 @@ export default function InboxTableClient({
                     </span>
                   </td>
                   <td className="p-2.5 text-xs text-slate-500">
-                    {r.created ? new Date(r.created).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                    {r.created ? formatJalaliDateTime(r.created) : '—'}
                   </td>
                   <td className="p-2.5 text-left">
                     <div className="flex items-center gap-1.5">

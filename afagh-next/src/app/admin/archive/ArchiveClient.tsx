@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { notify, askConfirm } from '@/lib/ui-feedback';
 import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 import { QUALITY_STATUS_FA } from '@/lib/document-quality';
+import { toJalaliDisplay } from '@/lib/shamsi';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Row = {
  id: number; fileName: string; status: string; reason: string | null; uploadedAt: string | null;
@@ -174,7 +176,7 @@ export default function ArchiveClient(props: {
                  <span className="font-bold">{rq.title}</span>
                  {rq.note && <span className="block text-3xs text-slate-500">{rq.note}</span>}
                </td>
-               <td className="p-2 text-3xs text-slate-500">{rq.dueDate ? new Date(rq.dueDate).toLocaleDateString('fa-IR') : '—'}</td>
+               <td className="p-2 text-3xs text-slate-500">{toJalaliDisplay(rq.dueDate)}</td>
                <td className="p-2">
                  <span className={'badge ' + (REQ_STATUS_CLS[rq.status] ?? '')}>{REQ_STATUS_FA[rq.status] ?? rq.status}</span>
                </td>
@@ -275,7 +277,7 @@ export default function ArchiveClient(props: {
  <a className="text-indigo-700 underline" href={'/api/archive/' + r.id} target="_blank" rel="noreferrer">{r.fileName}</a>
  </td>
  <td className="p-2 text-2xs"><QualityBadge status={r.qualityStatus} score={r.qualityScore} notes={r.qualityNotes} /></td>
- <td className="p-2 text-xs text-slate-500">{r.uploadedAt ? new Date(r.uploadedAt).toLocaleString('fa-IR') : '—'}</td>
+ <td className="p-2 text-xs text-slate-500">{r.uploadedAt ? formatJalaliDateTime(r.uploadedAt) : '—'}</td>
  <td className="p-2">
  <span className={'badge ' + (props.stColor[r.status] ?? '')}>{props.stFa[r.status] ?? r.status}</span>
  {r.status === 'REJECTED' && r.reason && <span className="block text-3xs text-red-600">{r.reason}</span>}

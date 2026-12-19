@@ -23,6 +23,7 @@ import { useToast } from '@/components/ui/Toast';
 import { BYPASS_KIND_LABEL, BYPASS_STATUS_LABEL, type BypassRequestRow } from '@/lib/bypass-labels';
 import { askConfirm } from '@/lib/ui-feedback';
 import { presentError } from '@/lib/error-engine';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export type ClassScheduleItem = {
   dayOfWeek: number;
@@ -895,7 +896,7 @@ export default function EnrollClient(props: {
                     {BYPASS_STATUS_LABEL[r.status]}
                   </span>
                   <span className="text-slate-500">
-                    مهلت: {new Date(r.managerDeadlineAt).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })}
+                    مهلت: {formatJalaliDateTime(r.managerDeadlineAt)}
                   </span>
                 </div>
                 <button

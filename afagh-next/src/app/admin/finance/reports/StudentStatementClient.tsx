@@ -6,6 +6,7 @@ import { saveAs } from 'file-saver';
 import FinancialTranscript from '@/components/FinancialTranscript';
 import { doPrintTranscript } from '@/components/print-transcript';
 import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, LineElement, PointElement);
 
@@ -93,7 +94,7 @@ function generateCSV(data: StatementRow[], studentName: string, studentCode: str
     fa(d.subjectAdditive), fa(d.subjectDeductive), fa(d.sponsorship), fa(d.payments), fa(d.posPayments), fa(d.loans), fa(d.balance)
   ]);
   const titleRow = [`صورت حساب مالی - ${studentName} (${studentCode})`, '', '', '', '', '', '', '', '', '', '', '', ''];
-  const dateRow = [`تاریخ: ${new Date().toLocaleString('fa-IR')}`, '', '', '', '', '', '', '', '', '', '', '', ''];
+  const dateRow = [`تاریخ: ${formatJalaliDateTime(new Date())}`, '', '', '', '', '', '', '', '', '', '', '', ''];
   return [titleRow, dateRow, headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
 }
 
@@ -107,7 +108,7 @@ function generateText(data: StatementRow[], studentName: string, studentCode: st
     .map((v, i) => pad(v, colWidths[i])).join(' | ')).join('\n');
   const totals = ['جمع کل', '', fa(data.reduce((s, d) => s + d.tuitionFixed, 0)), fa(data.reduce((s, d) => s + d.tuitionVariable, 0)), fa(data.reduce((s, d) => s + d.discountFixed, 0)), fa(data.reduce((s, d) => s + d.discountVariable, 0)), fa(data.reduce((s, d) => s + d.subjectAdditive, 0)), fa(data.reduce((s, d) => s + d.subjectDeductive, 0)), fa(data.reduce((s, d) => s + d.sponsorship, 0)), fa(data.reduce((s, d) => s + d.payments, 0)), fa(data.reduce((s, d) => s + d.posPayments, 0)), fa(data.reduce((s, d) => s + d.loans, 0)), fa(data.reduce((s, d) => s + d.balance, 0))]
     .map((v, i) => pad(v, colWidths[i])).join(' | ');
-  return `صورت حساب مالی - ${studentName} (${studentCode})\nتاریخ: ${new Date().toLocaleString('fa-IR')}\n\n${headerLine}\n${sepLine}\n${body}\n${sepLine}\n${totals}`;
+  return `صورت حساب مالی - ${studentName} (${studentCode})\nتاریخ: ${formatJalaliDateTime(new Date())}\n\n${headerLine}\n${sepLine}\n${body}\n${sepLine}\n${totals}`;
 }
 
 /** کارت خلاصهٔ عددی بالای صورت‌حساب */

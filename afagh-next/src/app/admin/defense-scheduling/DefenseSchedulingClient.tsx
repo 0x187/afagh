@@ -19,6 +19,7 @@ import {
  supervisorApproveDefenseAction,
  toggleJuryPoolAction,
 } from './actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Board = Extract<Awaited<ReturnType<typeof boardAction>>, { ok: true }>['board'];
 type BoardRow = Board['groups'][number]['rows'][number];
@@ -28,7 +29,7 @@ type ActionResult = { ok: true; board: Board } | { ok: false; error: string };
 const faNum = (v: number | string | null | undefined) =>
  v === null || v === undefined || v === '' ? '—' : String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const faDate = (v: string | Date | null | undefined) =>
- !v ? '—' : new Date(v).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+ !v ? '—' : formatJalaliDateTime(v);
 
 const toLocalInput = (iso: string | null) => {
  if (!iso) return '';

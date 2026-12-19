@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { verifyStudentCard } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
+import { toJalaliDisplay } from '@/lib/shamsi';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,9 +11,9 @@ const faNum = (n: unknown) =>
   n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
 const jalali = (iso: string | null) => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('fa-IR');
+  // گارد شمسی: `expiresAt` میلادی ISO می‌آید؛ `new Date(...).toLocaleDateString`
+  // بدون timeZone به منطقهٔ سرور/مرورگر وابسته بود.
+  return toJalaliDisplay(iso);
 };
 
 /**
@@ -144,7 +146,7 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
             )}
 
             <div className="pt-1 text-center font-mono text-3xs text-slate-500">
-              استعلام زنده از پایگاه دادهٔ مرکزی · {new Date(res.checkedAt).toLocaleString('fa-IR')}
+              استعلام زنده از پایگاه دادهٔ مرکزی · {formatJalaliDateTime(res.checkedAt)}
             </div>
           </div>
         </div>

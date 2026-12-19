@@ -11,15 +11,14 @@ import {
  type BypassStatus,
 } from '@/lib/bypass-labels';
 import { faNum } from '@/lib/report-format';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type ManualReason = 'LOW_GPA_PREV_TERM' | 'GROUP_COUNCIL_DISAGREE' | 'UNRESOLVABLE_EXAM_CONFLICT' | 'OTHER';
 const MANUAL_REASONS: ManualReason[] = ['LOW_GPA_PREV_TERM', 'GROUP_COUNCIL_DISAGREE', 'UNRESOLVABLE_EXAM_CONFLICT', 'OTHER'];
 
+/** ثبت/مهلت (timestamp) → تاریخ‌وساعت شمسی به وقت تهران؛ نامعتبر ⇒ «—» */
 function faDateTime(v: string | Date | null): string {
- if (!v) return '—';
- const d = new Date(v);
- if (Number.isNaN(d.getTime())) return '—';
- return d.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
+ return v ? formatJalaliDateTime(v) : '—';
 }
 
 const STATUS_STYLE: Record<string, string> = {
