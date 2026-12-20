@@ -208,3 +208,23 @@
 - کد: `C:/git/afagh/afagh-next` @ `677fe303` (branch `FINAL`) — خواندن ایستا، بدون اجرای تست/ساخت.
 - زمینه: `afagh-upgrade-research-report.md`, `گزارش-بازبینی-UI-UX.md` (خط-base `f06edaa`)، `afagh-edu-finance-research-report.md` (فقط خوانده شد؛ مالکیت آن با عضو دیگری است).
 - وضعیت تک تک آیتمهای بکلاگ در سند همراه: `docs/afagh-backlog-status-2026-12-17.md`.
+
+---
+
+## ۱۰) بهروزرسانی ۲۰ دسامبر ۲۰۲۶ (HEAD `3e82c317`)
+
+بخشهای ۷–۹ وضعیت的历史ی مهر ۱۴۰۵ / ۱۷ دسامبر را ثبت کردهاند. موارد زیر پس از آن اجرا شدند:
+
+| مورد | وضعیت فعلی | شاهد |
+|---|---|---|
+| ناهمخوانی مسیر دادهٔ ارزشیابی (بخش ۷) | **پوشش داده شد** | ذخیرهٔ ساختاریافته، CLI backfill، بانک سؤال و تثلیث منابع؛ اجرای نهایی backfill منوط به ایجاد دورههای ارزشیابی است. |
+| P2-01 فاز ۲ پرتال داوطلب | اجرا شد | `db965083`: مراحل شرطی، DPIA/رضایت نسخهدار، گیت بازبینی ادمین. |
+| P2-02 / P2-03 / P2-04 | سیمبند شدند | چاپ فرمها، صف SMS، توکن JOIN و آرشیو ضبطها. |
+| P3-01 | config-gated | `ministry-adapter-core` و `/admin/ministry-status`. |
+| P3-02 | اجرا شد | `0176`, `/admin/polls`, `/student/polls`, `/professor/polls`. |
+| P3-03 | اجرا شد | `0181`, `/student/welfare`, `/admin/welfare-requests`. |
+| Backlog B | اجرا شد | `0177`–`0182`: ارزشیابی، پستOrganisation، پنجرههای ترم، بازبینی استاد راهنما، رتبه، رفاه، اعتبار نقش. |
+| استقرار | موفق | `migrator exit=0`, app healthy, `/login` و `/applicant` = 200. |
+
+جزئیات کامل: [`afagh-implementation-status-2026-12-20.md`](./afagh-implementation-status-2026-12-20.md).
+
