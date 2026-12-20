@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import type { StudentExamRow } from '@/lib/online-exam-attempt-engine';
 import { formatJalaliDateTime } from '@/lib/calendar';
 import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
+import { askConfirm } from '@/lib/ui-feedback';
 import { createObjectionAction, createReviewRequestAction } from './actions';
 import { reviewStatusLabel } from '@/lib/grade-objection-core';
 
@@ -19,7 +20,12 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
   const listed = useMemo(() => rows, [rows]);
 
   const startExam = async (examId: number) => {
-    if (!(await window.confirm('آزمون شروع شود؟ پس از شروع، زمان باقی‌مانده از لحظهٔ شروع محاسبه می‌شود.'))) return;
+    const ok = await askConfirm({
+      title: 'شروع آزمون',
+      body: 'پس از شروع، زمان باقیمانده از لحظهٔ شروع محاسبه میشود.',
+      confirmText: 'شروع آزمون',
+    });
+    if (!ok) return;
     setStarting(examId);
     try {
       const res = await fetch('/api/exam/start', {

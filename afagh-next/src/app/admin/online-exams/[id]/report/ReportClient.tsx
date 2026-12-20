@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { askConfirm } from '@/lib/ui-feedback';
 
 type ItemStat = {
   questionId: number; answered: number; correctCount: number; pValue: number | null;
@@ -35,7 +36,13 @@ export default function ReportClient({ examId }: { examId: number }) {
   useEffect(() => { void load(); }, [load]);
 
   const publish = async () => {
-    if (!window.confirm('نتیجهٔ همهٔ تلاش‌های نمره‌دار برای دانشجوها منتشر شود؟')) return;
+    const ok = await askConfirm({
+      title: 'انتشار نتایج',
+      body: 'نتیجهٔ همهٔ تلاشهای نمرهدار برای دانشجوها منتشر میشود.',
+      confirmText: 'انتشار',
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/online-exams/${examId}/publish-results`, { method: 'POST' });

@@ -17,6 +17,7 @@ import StudentCardView, {
  type CardSignature,
 } from '@/components/StudentCardView';
 import type { SavedCardDesign } from '@/lib/student-card-designs';
+import { askConfirm } from '@/lib/ui-feedback';
 import {
  deleteCardDesignAction,
  saveCardDesignAction,
@@ -222,18 +223,24 @@ export default function CardDesignerClient({
 
  const notify = (ok: boolean, text: string) => setMsg({ ok, text });
 
- const loadDesign = (id: string) => {
+ const loadDesign = async (id: string) => {
  const d = designs.find(x => x.id === id);
  if (!d) return;
- if (dirty && !window.confirm('تغییرات ذخیره‌نشده از دست می‌رود. ادامه می‌دهید؟')) return;
+ if (dirty) {
+  const ok = await askConfirm({ title: 'بارگذاری طراحی', body: 'تغییرات ذخیره‌نشده از دست می‌رود. ادامه می‌دهید؟', confirmText: 'بارگذاری', danger: true });
+  if (!ok) return;
+ }
  setDraft(clone(d));
  setMakeDefault(false);
  setSide('front');
  setMsg(null);
  };
 
- const createNew = () => {
- if (dirty && !window.confirm('تغییرات ذخیره‌نشده از دست می‌رود. طراحی جدید ساخته شود؟')) return;
+ const createNew = async () => {
+ if (dirty) {
+  const ok = await askConfirm({ title: 'طراحی جدید', body: 'تغییرات ذخیره‌نشده از دست می‌رود. طراحی جدید ساخته شود؟', confirmText: 'ساخت طراحی', danger: true });
+  if (!ok) return;
+ }
  setDraft({
  id: newId(),
  title: 'طراحی جدید',
@@ -270,13 +277,14 @@ export default function CardDesignerClient({
  });
  };
 
- const removeDesign = () => {
+ const removeDesign = async () => {
  if (!saved) {
  const target = designs[0];
  if (target) setDraft(clone(target));
  return;
  }
- if (!window.confirm(`طراحی «${draft.title}» حذف شود؟`)) return;
+ const ok = await askConfirm({ title: 'حذف طراحی', body: `طراحی «${draft.title}» حذف شود؟`, confirmText: 'حذف', danger: true });
+ if (!ok) return;
  startTransition(async () => {
  const res = await deleteCardDesignAction(draft.id);
  notify(res.ok, res.message);

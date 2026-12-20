@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { academic_terms, course_offerings, courses, degree_level_configs, educational_regulations, enrollments, majors, online_exam_review_requests, process_definitions, staff, student_requests, students, universities, users } from '@/db/schema';
 import { db, withUserRls } from '@/db';
 import { getStudentByUser, requireRole } from '@/lib/auth';
-import { calculateOfficialGPA, getRegulationConfig } from '@/lib/regulations-engine';
+import { calculateOfficialGpaBreakdown, getRegulationConfig } from '@/lib/regulations-engine';
 import { maskNationalCode, issueTranscriptToken, issuerUserIdOfRequest } from '@/lib/verification';
 import { getPublicBaseUrl, getSetting, getBool } from '@/lib/settings';
 import { THESIS_SETTING_KEYS } from '@/lib/thesis/types';
@@ -214,10 +214,21 @@ export default async function TranscriptView({
     ...groupedYears.filter(g => g.academicYear !== EQUIVALENCE_GROUP_YEAR).reverse(),
   ];
 
-  // محاسبه رسمی معدل کل بر اساس موتور آیین‌نامه‌ها
-  let officialGpaData = { gpa: 0, totalUnits: 0, passedUnits: 0, excludedCount: 0, policy: 'EXCLUDE_IF_PASSED' };
+  // محاسبه رسمی معدل کل/ترم‌به‌ترم بر اساس موتور آیین‌نامه‌ها (منبع یکتا)
+  let officialGpaData = { gpa: 0, totalUnits: 0, passedUnits: 0, excludedCount: 0, policy: 'EXCLUDE_IF_PASSED' as string };
+  let officialTermMap = new Map<string, { gpa: number | null; units: number; passedUnits: number; isProbation: boolean }>();
   try {
-    officialGpaData = await calculateOfficialGPA(me.id);
+    const breakdown = await calculateOfficialGpaBreakdown(me.id);
+    officialGpaData = {
+      gpa: breakdown.gpa,
+      totalUnits: breakdown.totalUnits,
+      passedUnits: breakdown.passedUnits,
+      excludedCount: breakdown.excludedCount,
+      policy: breakdown.policy,
+    };
+    for (const t of breakdown.terms) {
+      if (t.termCode) officialTermMap.set(String(t.termCode), { gpa: t.gpa, units: t.units, passedUnits: t.passedUnits, isProbation: t.isProbation });
+    }
   } catch (err) {
     console.warn('Error calculating official GPA:', err);
   }
@@ -234,41 +245,41 @@ export default async function TranscriptView({
       totalEnrolledUnits += u;
     }
     const isDescriptive = r.gradingType === 'DESCRIPTIVE' || Number(r.grade) === 1 || r.affectsGpa === 0;
+    const _cm = r.courseMinMark != null ? Number(r.courseMinMark) : NaN;
+    const passMark = Number.isFinite(_cm) && _cm >= 0 && _cm <= 20 ? _cm : 10;
     if (isDescriptive) {
       if (r.grade != null && Number(r.grade) === 0) failedUnits += u;
     } else {
-      if (r.grade != null && Number(r.grade) < 10) failedUnits += u;
+      if (r.grade != null && Number(r.grade) < passMark) failedUnits += u;
     }
   }
 
   const totalCumulativeGpa = officialGpaData.totalUnits > 0 ? officialGpaData.gpa.toFixed(2) : '—';
 
   // ── خلاصهٔ همان نیمسال (نمای «کارنامهٔ نیمسال») ──
-  // معدل نیمسال فقط از دروسِ عددیِ همان ترم ساخته می‌شود؛ آوردن معدل کل روی
-  // سندِ یک نیمسال، سند را گمراه‌کننده می‌کرد. نام‌ها با پیشوند `scope` تا با
-  // متغیر‌های محلیِ حلقهٔ ترم (termGpa/termGradedUnits) قاطی نشوند.
+  // معدل/واحد مؤثر از موتور رسمی آیین‌نامه خوانده می‌شود (نه محاسبهٔ دستی).
   let scopeEnrolledUnits = 0;
   let scopePassedUnits = 0;
-  let scopeGradedUnits = 0;
-  let scopeWeightedScore = 0;
   let scopeFailedUnits = 0;
   for (const r of scopedRows) {
     const u = Number(r.units || 0);
     const isDescriptive = r.gradingType === 'DESCRIPTIVE' || Number(r.grade) === 1 || r.affectsGpa === 0;
+    const _cm = r.courseMinMark != null ? Number(r.courseMinMark) : NaN;
+    const passMark = Number.isFinite(_cm) && _cm >= 0 && _cm <= 20 ? _cm : 10;
     if (r.status === 'REGISTERED' || r.status === 'PENDING_COUNCIL') scopeEnrolledUnits += u;
     if (isDescriptive) {
-      if (r.grade != null && Number(r.grade) === 1) scopePassedUnits += u;
+      if (Number(r.grade) === 1 || (r.grade != null && Number(r.grade) >= passMark)) scopePassedUnits += u;
       if (r.grade != null && Number(r.grade) === 0) scopeFailedUnits += u;
     } else {
-      if (r.grade != null && Number(r.grade) >= 10) scopePassedUnits += u;
-      if (r.grade != null && Number(r.grade) < 10) scopeFailedUnits += u;
-      if (r.grade != null && Number(r.grade) >= 0 && Number(r.grade) <= 20) {
-        scopeGradedUnits += u;
-        scopeWeightedScore += Number(r.grade) * u;
-      }
+      if (r.grade != null && Number(r.grade) >= passMark) scopePassedUnits += u;
+      if (r.grade != null && Number(r.grade) < passMark) scopeFailedUnits += u;
     }
   }
-  const scopeGpa = scopeGradedUnits > 0 ? (scopeWeightedScore / scopeGradedUnits).toFixed(2) : '—';
+  const scopeOfficial = activeBucket ? officialTermMap.get(String(activeBucket.termCode ?? '')) : undefined;
+  const scopeGradedUnits = scopeOfficial?.units ?? 0;
+  const scopeGpa = scopeOfficial && scopeOfficial.units > 0 && scopeOfficial.gpa != null
+    ? scopeOfficial.gpa.toFixed(2)
+    : '—';
   const isTermView = view === 'term' && !!activeBucket;
   const docTitle = isTermView ? 'کارنامهٔ نیمسال' : 'کارنامهٔ کل تحصیلی دانشجو';
   const docSubtitle = isTermView
@@ -642,33 +653,32 @@ export default async function TranscriptView({
               {yearGroup.terms.map((termItem, idx) => {
                 let termUnits = 0;
                 let termPassed = 0;
-                let termGradedUnits = 0;
-                let termWeightedScore = 0;
 
                 for (const r of termItem.rows) {
                   const u = Number(r.units || 0);
                   termUnits += u;
 
                   const isDescriptive = r.gradingType === 'DESCRIPTIVE' || Number(r.grade) === 1 || r.affectsGpa === 0;
+                  const _cm = r.courseMinMark != null ? Number(r.courseMinMark) : NaN;
+                  const passMark = Number.isFinite(_cm) && _cm >= 0 && _cm <= 20 ? _cm : 10;
 
                   if (isDescriptive) {
-                    if (Number(r.grade) === 1 || (r.grade != null && Number(r.grade) >= 10)) {
+                    if (Number(r.grade) === 1 || (r.grade != null && Number(r.grade) >= passMark)) {
                       termPassed += u;
                     }
                   } else {
-                    if (r.grade != null && Number(r.grade) >= 10) {
+                    if (r.grade != null && Number(r.grade) >= passMark) {
                       termPassed += u;
-                    }
-                    if (r.grade != null && Number(r.grade) >= 0 && Number(r.grade) <= 20) {
-                      termGradedUnits += u;
-                      termWeightedScore += Number(r.grade) * u;
                     }
                   }
                 }
 
-                const termGpa = termGradedUnits > 0 ? (termWeightedScore / termGradedUnits).toFixed(2) : '—';
-                const isA = termGradedUnits > 0 && Number(termGpa) >= 17;
-                const isProbation = termGradedUnits > 0 && Number(termGpa) < 12;
+                // معدل/واحد مؤثر نیمسال از موتور رسمی آیین‌نامه (یکسان با استعلام برخط/معدل کل)
+                const termOfficial = officialTermMap.get(String(termItem.termCode ?? ''));
+                const termGpa = termOfficial && termOfficial.units > 0 && termOfficial.gpa != null
+                  ? termOfficial.gpa.toFixed(2)
+                  : '—';
+                const termEffectiveUnits = termOfficial?.units ?? 0;
 
                 // نمایش عنوان ترم: برای معادل‌سازی عنوان ثبت‌شده در دیتابیس
                 // (مثل «سوابق پایه ۱۳۹۶»)، برای نرمال نیمسال
@@ -791,7 +801,8 @@ export default async function TranscriptView({
                     <span>اخذ: <b className="font-mono">{termUnits}</b></span>
                     <span>گذرانده: <b className="text-emerald-800 font-mono">{termPassed}</b></span>
                   </div>
-                  <div>
+                  <div className="flex gap-2">
+                    <span>مؤثر: <b className="font-mono">{termEffectiveUnits}</b></span>
                     <span>معدل: <b className="text-slate-950 font-mono">{termGpa}</b></span>
                   </div>
                 </div>

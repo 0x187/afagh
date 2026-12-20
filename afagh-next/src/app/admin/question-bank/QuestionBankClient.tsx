@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { QuestionType } from '@/lib/online-exam-types';
+import { askConfirm } from '@/lib/ui-feedback';
 import {
   deleteQuestionAction, saveQuestionAction, setQuestionStatusAction,
   type BankQuestionInput,
@@ -214,8 +215,14 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
     });
   };
 
-  const remove = (id: number) => {
-    if (!window.confirm('این سؤال حذف شود؟ اگر در آزمونی استفاده شده باشد، فقط بازنشسته می‌شود.')) return;
+  const remove = async (id: number) => {
+    const ok = await askConfirm({
+      title: 'حذف سؤال',
+      body: 'اگر در آزمونی استفاده شده باشد، فقط بازنشسته میشود.',
+      confirmText: 'حذف',
+      danger: true,
+    });
+    if (!ok) return;
     start(async () => {
       const r = await deleteQuestionAction(id);
       if (!r.ok) { setToast(r.error); return; }

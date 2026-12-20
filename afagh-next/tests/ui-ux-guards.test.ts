@@ -121,7 +121,7 @@ for (const f of tsxFiles) {
   // پلِ بازخورد (fallback) و ConfirmProvider مجازند
   if (f.endsWith(path.join('lib', 'ui-feedback.ts'))) continue;
   if (f.includes(path.join('components', 'ui'))) continue;
-  nativeConfirm += (body.match(/(^|[^.\w])confirm\(/g) ?? []).length;
+  nativeConfirm += (body.match(/(^|[^.\w])confirm\(|window\.confirm\(/g) ?? []).length;
 }
 ok(nativeAlert === 0, `هیچ alert() بومی در کد نمانده است (یافت‌شده: ${nativeAlert})`);
 ok(nativeConfirm === 0, `هیچ confirm() بومی در کد نمانده است (یافت‌شده: ${nativeConfirm})`);

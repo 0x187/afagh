@@ -6,6 +6,7 @@ import { isAnswerEmpty } from '@/lib/online-exam-attempt';
 import type { StudentAnswer } from '@/lib/online-exam-types';
 import ExamGuard from './ExamGuard';
 import { formatJalaliDateTime } from '@/lib/calendar';
+import { askConfirm } from '@/lib/ui-feedback';
 
 type Q = {
   id: number; order: number; type: string; stem: string; stemFormat?: string; score: number;
@@ -635,8 +636,16 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           </button>
         ) : <span />}
         <button
-          onClick={() => {
-            if (emptyCount > 0 && !window.confirm(`${emptyCount} سؤال بی‌پاسخ است؛ ارسال شود؟`)) return;
+          onClick={async () => {
+            if (emptyCount > 0) {
+              const ok = await askConfirm({
+                title: 'ارسال آزمون',
+                body: `${emptyCount} سؤال بی‌پاسخ است؛ ارسال شود؟`,
+                confirmText: 'ارسال آزمون',
+                danger: true,
+              });
+              if (!ok) return;
+            }
             void doSubmit('MANUAL');
           }}
           disabled={submitting}

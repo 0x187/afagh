@@ -70,13 +70,19 @@ export function regThresholds(cfg: RegulationConfig | null | undefined): RegThre
 }
 
 /** درس‌هایی که دست‌کم یک بار با حد نصاب لازم قبول شده‌اند (برای سیاست حذف مردودی از معدل کل) */
+function rowPassMark(r: Pick<TranscriptRow, 'courseMinMark'>, fallback: number): number {
+  const m = r.courseMinMark != null ? Number(r.courseMinMark) : NaN;
+  return Number.isFinite(m) && m >= 0 && m <= 20 ? m : fallback;
+}
+
 export function passedCourseSet(rows: TranscriptRow[], minGrade: number): Set<string> {
   const set = new Set<string>();
   for (const r of rows) {
     const g = numOrNull(r.gradeValue);
+    const bar = rowPassMark(r, minGrade);
     if (r.gradeStatus === 'EXEMPT' || r.gradeStatus === 'PASSED_NO_GRADE') set.add(r.courseCode);
     else if (isPassedStatusCode(r.gradeStatusCode)) set.add(r.courseCode);
-    else if (g !== null && g >= minGrade && r.gradeStatus === 'FINALIZED') set.add(r.courseCode);
+    else if (g !== null && g >= bar && r.gradeStatus === 'FINALIZED') set.add(r.courseCode);
   }
   return set;
 }
@@ -107,10 +113,11 @@ export function summarizeTerm(rows: TranscriptRow[], pass = 10): { taken: number
     // اخذشده‌ی خالص: نه گذرانده، نه مردودی، نه معدل (نمرهٔ آن در هیچ معدلی اثر ندارد)
     if (takenOnly) continue;
 
+    const bar = rowPassMark(r, pass);
     const isPassed = r.gradeStatus === 'EXEMPT' ||
                      r.gradeStatus === 'PASSED_NO_GRADE' ||
                      isPassedStatusCode(code) ||
-                     (g !== null && g >= pass);
+                     (g !== null && g >= bar);
 
     if (isPassed) {
       passed += u;
@@ -155,7 +162,8 @@ export function summarizeTotal(rows: TranscriptRow[], th: RegThresholds): { wsum
     // dedupeRepeatedCourses: اگر این تلاش بهترین نمرهٔ همین درس نیست، از معدل کل کنار گذاشته می‌شود
     if (bestRow && bestRow.get(r.courseCode) !== r) continue;
     // EXCLUDE_IF_PASSED: مردودی درسی که بعداً قبول شده از معدل کل حذف می‌شود
-    if (passedSet && g < th.pass && passedSet.has(r.courseCode)) continue;
+    const bar = rowPassMark(r, th.pass);
+    if (passedSet && g < bar && passedSet.has(r.courseCode)) continue;
     wsum += g * u;
     wunits += u;
   }
@@ -211,7 +219,8 @@ export function groupTranscript(rows: TranscriptRow[], cfg?: RegulationConfig | 
           const code = (r.gradeStatusCode || '').trim();
           if (code && REGULATION_FROZEN_CODES.has(code)) return r;
           const g = numOrNull(r.gradeValue);
-          if (g !== null && g < th.pass && passedSet.has(r.courseCode) && r.gradeStatus === 'FINALIZED') {
+          const bar = rowPassMark(r, th.pass);
+          if (g !== null && g < bar && passedSet.has(r.courseCode) && r.gradeStatus === 'FINALIZED') {
             return { ...r, _excludedByRegulation: th.regulationLabel || 'آیین‌نامه ۱۳۹۱' };
           }
           return r;
@@ -250,7 +259,8 @@ export function groupTranscript(rows: TranscriptRow[], cfg?: RegulationConfig | 
       const g = numOrNull(r.gradeValue);
       if (g === null || r.gradeStatus !== 'FINALIZED') continue;
       if (isNonGpaRow(r) || isDroppedStatusCode(r.gradeStatusCode)) continue;
-      if (passedSet && g < th.pass && passedSet.has(r.courseCode)) continue;
+        const bar = rowPassMark(r, th.pass);
+      if (passedSet && g < bar && passedSet.has(r.courseCode)) continue;
       cw += g * u; cwu += u;
     }
     t.cumTaken = ct; t.cumPassed = cp; t.cumFailed = cf;

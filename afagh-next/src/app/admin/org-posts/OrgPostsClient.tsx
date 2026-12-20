@@ -10,6 +10,7 @@ import {
   searchOrgPostUsersAction,
   type UserSearchItem,
 } from './actions';
+import { askConfirm } from '@/lib/ui-feedback';
 
 export type OrgPostRow = {
   id: number;
@@ -110,8 +111,14 @@ export default function OrgPostsClient({
     setPostForm({ id: p.id, code: p.code, title: p.title, description: p.description, isActive: p.isActive });
   };
 
-  const removePost = (id: number) => {
-    if (!window.confirm('این پست حذف شود؟ تخصیص‌های آن نیز حذف می‌شوند.')) return;
+  const removePost = async (id: number) => {
+    const ok = await askConfirm({
+      title: 'حذف پستOrganisation',
+      body: 'تخصیصهای آن نیز حذف میشوند.',
+      confirmText: 'حذف',
+      danger: true,
+    });
+    if (!ok) return;
     setError(null);
     setMessage(null);
     startTransition(async () => {

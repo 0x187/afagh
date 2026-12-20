@@ -6,6 +6,7 @@ import {
   eventLabel, RISK_LABELS, riskBand, type RiskBand,
 } from '@/lib/online-exam-integrity';
 import { formatJalaliDateTime, formatJalaliTime } from '@/lib/calendar';
+import { askConfirm } from '@/lib/ui-feedback';
 
 type Row = {
   attemptId: number | null; studentId: number; studentName: string; studentCode: string; attemptNo: number; status: string;
@@ -136,11 +137,17 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     return list;
   }, [data.rows, onlyIssues, filter]);
 
-  const onExtendAll = () => {
+  const onExtendAll = async () => {
     const raw = window.prompt('چند دقیقه به کل آزمون اضافه شود؟ (۱ تا ۱۲۰)\nهمهٔ تلاشهای در جریان و پنجرهٔ آزمون تمدید میشود.', '10');
     const minutes = Number(raw);
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 120) return;
-    if (!window.confirm(`تمدید ${minutes} دقیقه‌ای برای همهٔ تلاشهای در جریان؟`)) return;
+    const ok = await askConfirm({
+      title: 'تمدید همگانی',
+      body: `تمدید ${minutes} دقیقه‌ای برای همهٔ تلاشهای در جریان؟`,
+      confirmText: 'تمدید',
+      danger: true,
+    });
+    if (!ok) return;
     void act({ action: 'EXTEND_ALL', minutes }, `${minutes} دقیقه به کل آزمون اضافه شد.`);
   };
 
@@ -157,27 +164,45 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     } catch { setToast('خواندن تصاویر ناموفق بود.'); }
   };
 
-  const onVoid = (row: Row) => {
+  const onVoid = async (row: Row) => {
     if (row.attemptId == null) return;
     const reason = window.prompt(`دلیل ابطال تلاش «${row.studentName}»؟\n(در گزارش و ممیزی ثبت می‌شود.)`);
     if (!reason || reason.trim().length < 3) return;
-    if (!window.confirm(`ابطال تلاش «${row.studentName}» قطعی است و نتیجهٔ آزمون او باطل می‌شود. ادامه می‌دهید؟`)) return;
+    const ok = await askConfirm({
+      title: 'ابطال تلاش',
+      body: `ابطال تلاش «${row.studentName}» قطعی است و نتیجهٔ آزمون او باطل می‌شود. ادامه می‌دهید؟`,
+      confirmText: 'ابطال',
+      danger: true,
+    });
+    if (!ok) return;
     void act({ action: 'VOID', attemptId: row.attemptId, reason: reason.trim() }, 'تلاش ابطال شد.');
   };
 
-  const onExtend = (row: Row, minutes: number) => {
+  const onExtend = async (row: Row, minutes: number) => {
     if (row.attemptId == null) return;
-    if (!window.confirm(`${minutes} دقیقه به زمان آزمون «${row.studentName}» اضافه شود؟`)) return;
+    const ok = await askConfirm({
+      title: 'تمدید زمان آزمون',
+      body: `${minutes} دقیقه به زمان آزمون «${row.studentName}» اضافه شود؟`,
+      confirmText: 'تمدید',
+      danger: false,
+    });
+    if (!ok) return;
     void act({ action: 'EXTEND', attemptId: row.attemptId, minutes }, `${minutes} دقیقه اضافه شد.`);
   };
 
-  const onForceSubmit = (row: Row) => {
+  const onForceSubmit = async (row: Row) => {
     if (row.attemptId == null) return;
-    if (!window.confirm(`ارسال اجباری آزمون «${row.studentName}»؟ پاسخ‌های ذخیره‌شده تصحیح می‌شوند و دانشجو دیگر نمی‌تواند ادامه دهد.`)) return;
+    const ok = await askConfirm({
+      title: 'ارسال اجباری',
+      body: `ارسال اجباری آزمون «${row.studentName}»؟ پاسخ‌های ذخیره‌شده تصحیح می‌شوند و دانشجو دیگر نمی‌تواند ادامه دهد.`,
+      confirmText: 'ارسال اجباری',
+      danger: true,
+    });
+    if (!ok) return;
     void act({ action: 'FORCE_SUBMIT', attemptId: row.attemptId }, 'ارسال اجباری انجام شد.');
   };
 
-  const onIncident = (row: Row) => {
+  const onIncident = async (row: Row) => {
     if (row.attemptId == null) return;
     const type = window.prompt(
       'نوع تخلف را وارد کنید:\nSEB_MISMATCH | DEVICE_CHANGE | EXTENDED_DISPLAY | WEBCAM_DENIED | TAB_SWITCH | IDENTITY_DOUBT | MULTI_SESSION | OTHER',
@@ -185,22 +210,40 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     );
     if (!type) return;
     const description = window.prompt('توضیح کوتاه (اختیاری):') ?? '';
-    if (!window.confirm(`ثبت گزارش تخلف «${type.trim()}» برای «${row.studentName}»؟`)) return;
+    const ok = await askConfirm({
+      title: 'ثبت تخلف',
+      body: `ثبت گزارش تخلف «${type.trim()}» برای «${row.studentName}»؟`,
+      confirmText: 'ثبت',
+      danger: true,
+    });
+    if (!ok) return;
     void act({ action: 'INCIDENT', attemptId: row.attemptId, type: type.trim(), description }, 'گزارش تخلف ثبت شد.');
   };
 
   const onRotate = async (row: Row) => {
     if (row.attemptId == null) return;
-    if (!window.confirm(`گذرواژهٔ خروج قبلی «${row.studentName}» باطل و گذرواژهٔ تازه‌ای ساخته شود؟`)) return;
+    const ok = await askConfirm({
+      title: 'چرخش گذرواژه خروج',
+      body: `گذرواژهٔ خروج قبلی «${row.studentName}» باطل و گذرواژهٔ تازه‌ای ساخته شود؟`,
+      confirmText: 'چرخش',
+      danger: true,
+    });
+    if (!ok) return;
     const attemptId: number = row.attemptId;
     const d = await act({ action: 'ROTATE_QUIT', attemptId }, 'گذرواژهٔ خروج تازه ساخته شد.');
     if (d?.quitPassword) setQuitPassword({ attemptId, value: d.quitPassword });
   };
 
-  const onResolve = (inc: Incident, status: 'RESOLVED' | 'DISMISSED') => {
+  const onResolve = async (inc: Incident, status: 'RESOLVED' | 'DISMISSED') => {
     const resolution = window.prompt('نتیجهٔ بررسی را بنویسید:', status === 'RESOLVED' ? 'بررسی شد؛ موردی نبود.' : 'رد شد.');
     if (!resolution || resolution.trim().length < 3) return;
-    if (!window.confirm(`بستن گزارش تخلف به‌صورت «${status === 'RESOLVED' ? 'بررسی‌شده' : 'ردشده'}»؟`)) return;
+    const ok = await askConfirm({
+      title: 'بستن گزارش تخلف',
+      body: `بستن گزارش تخلف به‌صورت «${status === 'RESOLVED' ? 'بررسی‌شده' : 'ردشده'}»؟`,
+      confirmText: 'بستن',
+      danger: false,
+    });
+    if (!ok) return;
     void act({ action: 'RESOLVE_INCIDENT', incidentId: inc.id, status, resolution: resolution.trim() }, 'گزارش بسته شد.');
   };
 

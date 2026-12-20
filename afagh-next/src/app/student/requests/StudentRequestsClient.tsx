@@ -19,6 +19,7 @@ import { STUDENT_REQUEST_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/re
 import ErrorNotice from '@/components/ui/ErrorNotice';
 import { formatJalaliDate, formatJalaliTime } from '@/lib/calendar';
 import { formDataLabel, formDataValueLabel, stepActionLabel } from '@/lib/workflow-labels';
+import { askConfirm } from '@/lib/ui-feedback';
 
 type Attachment = { key: string; name: string; size: number; mimeType: string };
 
@@ -291,9 +292,15 @@ export default function StudentRequestsClient({
   const [cancelError, setCancelError] = useState<string | null>(null);
 
   /** لغو درخواست توسط خودِ دانشجو — فقط تا پیش از مختومه (گارد سمت سرور) */
-  const handleCancelRequest = (req: RequestItem) => {
+  const handleCancelRequest = async (req: RequestItem) => {
     if (cancelingId) return;
-    if (!window.confirm('آیا از لغو این درخواست مطمئن هستید؟ پس از لغو، پرونده دیگر در گردش بررسی نخواهد بود.')) return;
+    const ok = await askConfirm({
+      title: 'لغو درخواست',
+      body: 'پس از لغو، پرونده دیگر در گردش بررسی نخواهد بود.',
+      confirmText: 'لغو درخواست',
+      danger: true,
+    });
+    if (!ok) return;
     setCancelingId(req.id);
     setCancelError(null);
     void (async () => {

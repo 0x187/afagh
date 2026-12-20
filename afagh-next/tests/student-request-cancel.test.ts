@@ -90,7 +90,7 @@ console.log('\n▶ اتصال UI: دکمه فقط برای پروندهٔ در �
   ok(!list.includes('APPROVED') && !list.includes('REJECTED'),
     'دکمه روی پروندهٔ تأیید/ردشده نمایش داده نمی‌شود');
   ok(uiSrc.includes('cancelStudentRequestAction('), 'UI به اکشن لغو وصل است');
-  ok(uiSrc.includes('window.confirm('), 'پیش از لغو تأیید کاربر گرفته می‌شود');
+  ok(uiSrc.includes('askConfirm('), 'پیش از لغو تأیید کاربر گرفته می‌شود');
   ok(uiSrc.includes('cancelError'), 'خطای لغو به کاربر نمایش داده می‌شود');
   ok(/statusFa\[req\.status\] \?\? req\.status/.test(uiSrc), 'وضعیت لغوشده برچسب فارسی دارد');
 }

@@ -431,7 +431,13 @@ export default function StudentsManagerClient(props: {
     const reason = gradeReasonInput.trim();
     if (reason.length < 3) { showToast('برای حذف/حذف آموزشی، دلیل را در کادر «دلیل تغییر» وارد کنید.'); return; }
     const label = mode === 'educational_drop' ? 'ثبت حذف آموزشی (کد ۴۰۰)' : 'حذف درس بدون نمره';
-    if (!window.confirm(`${label} برای این درس انجام شود؟`)) return;
+    const ok = await askConfirm({
+      title: 'تأیید تغییر ثبتنام',
+      body: `${label} برای این درس انجام شود؟`,
+      confirmText: 'انجام',
+      danger: true,
+    });
+    if (!ok) return;
     setGradeSaving(true);
     try {
       const res = await adminDropEnrollmentAction({ studentId: currentStudent.id, enrollmentId: gradeEditTarget.enrollmentId, reason, mode });

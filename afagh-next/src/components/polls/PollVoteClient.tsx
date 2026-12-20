@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { votePollAction } from '@/app/student/polls/actions';
 import { formatJalaliDateTime } from '@/lib/calendar';
 import { POLL_AUDIENCES, POLL_RESULTS_VISIBILITIES } from '@/lib/polls-core';
+import { askConfirm } from '@/lib/ui-feedback';
 import type { PollDto } from '@/lib/polls';
 
 /**
@@ -54,13 +55,18 @@ export default function PollVoteClient({ items, surface }: { items: PollDto[]; s
     });
   };
 
-  const submit = (poll: PollDto) => {
+  const submit = async (poll: PollDto) => {
     const ids = selected[poll.id] ?? [];
     if (ids.length === 0) {
       setError('دست‌کم یک گزینه را انتخاب کنید.');
       return;
     }
-    if (!window.confirm('رأی شما ثبت و قابل تغییر نیست. آیا مطمئن هستید؟')) return;
+    const ok = await askConfirm({
+      title: 'تأیید رأی',
+      body: 'رأی شما ثبت و قابل تغییر نیست. آیا مطمئن هستید؟',
+      confirmText: 'ثبت رأی',
+    });
+    if (!ok) return;
     setError(null);
     setMessage(null);
     setPendingId(poll.id);

@@ -223,6 +223,8 @@ export type TranscriptRow = {
   courseTitle: string;
   units: string | null;
   courseType: string | null;
+  /** ?????? ????? ??? (minPassedMark) ???? ?????????? ?? ????? ???? */
+  courseMinMark?: number | null;
   gradeValue: string | null;
   gradeStatus: string;
   /** عین عنوان ستون «عنوان» فایل وضع نمره (از میز تطبیق GRADE_STATUS) */
@@ -315,6 +317,7 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
       courseTitle: courses.title,
       units: courses.units,
       courseType: courses.courseType,
+      courseMinMark: sql<string | null>`${courses.minPassedMark}`,
       gradeValue: enrollments.gradeValue,
       gradeStatus: enrollments.gradeStatus,
       offeringType: course_offerings.offeringType,
@@ -350,6 +353,9 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
         courseTitle: r.courseTitle,
         units: r.units ? String(r.units) : null,
         courseType: r.courseType,
+        courseMinMark: r.courseMinMark == null || Number.isNaN(Number(r.courseMinMark))
+          ? null
+          : Number(r.courseMinMark),
         gradeValue: r.gradeValue ? String(r.gradeValue) : null,
         gradeStatus: r.gradeStatus,
         gradeStatusTitle: exactTitle(code),
@@ -395,6 +401,7 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
           courseTitle: l.courseTitle || `درس ${l.courseCode}`,
           units: l.units ? String(l.units) : null,
           courseType: null,
+          courseMinMark: null,
           gradeValue: l.gradeValue ? String(l.gradeValue) : null,
           gradeStatus: l.gradeStatus,
           gradeStatusTitle: exactTitle(code),
