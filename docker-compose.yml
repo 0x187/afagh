@@ -168,6 +168,9 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     pids_limit: 512
+    # گاردریل حافظه (بک‌لاگ بهینه‌سازی): سقف ۱ گیگ — فراتر از آن OOM-kill
+    # کنترل‌شدهٔ همین کانتینر، نه کل میزبان.
+    mem_limit: 1g
     volumes:
       - afagh_pg:/var/lib/postgresql/data
     ports: ['127.0.0.1:${PG_HOST_PORT:-5432}:5432']
@@ -193,6 +196,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 256
+    # گاردریل حافظه: مصرف فعلی redis حدود ۲ مگ است؛ سقف ۲۵۶ مگ.
+    mem_limit: 256m
     volumes: [afagh_redis:/data]
     ports: ['127.0.0.1:${REDIS_HOST_PORT:-6379}:6379']
     healthcheck:
@@ -283,6 +288,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 512
+    # گاردریل حافظه (بک‌لاگ بهینه‌سازی): سقف ۳ گیگ — مصرف فعلی ~۱.۲ گیگ
+    # به‌علاوهٔ سقف هیپ Node (NODE_MAX_OLD_SPACE، پیش‌فرض ۲۰۴۸ مگ).
+    mem_limit: 3g
     volumes:
       - afagh_uploads:/app/public/uploads
     # فاز ۲: به‌طور پیش‌فرض فقط روی 127.0.0.1 منتشر می‌شود (پشت Caddy/پروکسی).
