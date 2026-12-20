@@ -11,7 +11,7 @@ export default async function AdminOrgPostsPage() {
   await requireRole(['ADMIN', 'EDU_EXPERT']);
   const uni = await getCurrentUniversity().catch(() => null);
   if (!uni || !uni.id) {
-    return <p className="card p-6 text-center text-slate-500">دانشگاه فعال نامشخص است.</p>;
+    return <p className="card p-6 text-center text-slate-500">دانشگاه فعال نامعتبر است.</p>;
   }
 
   const posts = await db

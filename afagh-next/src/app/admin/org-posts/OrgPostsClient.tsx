@@ -40,7 +40,7 @@ function toLocalInput(iso: string | null): string {
 }
 
 function formatFa(iso: string | null): string {
-  if (!iso) return 'â€”';
+  if (!iso) return '—';
   try {
     return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
   } catch {
@@ -75,12 +75,12 @@ export default function OrgPostsClient({
 
   const now = Date.now();
   const assignmentStatus = (a: OrgPostAssignmentRow) => {
-    if (!a.isActive) return { label: 'ØºÛŒØ±ÙØ¹Ø§Ù„', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+    if (!a.isActive) return { label: 'غیرفعال', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
     const start = a.startsAt ? new Date(a.startsAt).getTime() : NaN;
     const end = a.endsAt ? new Date(a.endsAt).getTime() : null;
-    if (Number.isFinite(start) && now < start) return { label: 'Ø²Ù…Ø§Ù†â€ŒØ¨Ù†Ø¯ÛŒâ€ŒØ´Ø¯Ù‡', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
-    if (end !== null && Number.isFinite(end) && now >= end) return { label: 'Ù…Ù†Ù‚Ø¶ÛŒ', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
-    return { label: 'ÙØ¹Ø§Ù„', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+    if (Number.isFinite(start) && now < start) return { label: 'زمان‌بندی‌شده', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+    if (end !== null && Number.isFinite(end) && now >= end) return { label: 'منقضی', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+    return { label: 'فعال', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
   };
 
   const submitPost = () => {
@@ -98,7 +98,7 @@ export default function OrgPostsClient({
         setError(res.error);
         return;
       }
-      setMessage(res.message ?? 'Ø°Ø®ÛŒØ±Ù‡ Ø´Ø¯.');
+      setMessage(res.message ?? 'ذخیره شد.');
       setPostForm(EMPTY_POST);
       router.refresh();
     });
@@ -111,7 +111,7 @@ export default function OrgPostsClient({
   };
 
   const removePost = (id: number) => {
-    if (!window.confirm('Ø§ÛŒÙ† Ù¾Ø³Øª Ø­Ø°Ù Ø´ÙˆØ¯ØŸ ØªØ®ØµÛŒØµâ€ŒÙ‡Ø§ÛŒ Ø¢Ù† Ù†ÛŒØ² Ø­Ø°Ù Ù…ÛŒâ€ŒØ´ÙˆÙ†Ø¯.')) return;
+    if (!window.confirm('این پست حذف شود؟ تخصیص‌های آن نیز حذف می‌شوند.')) return;
     setError(null);
     setMessage(null);
     startTransition(async () => {
@@ -120,7 +120,7 @@ export default function OrgPostsClient({
         setError(res.error);
         return;
       }
-      setMessage(res.message ?? 'Ø­Ø°Ù Ø´Ø¯.');
+      setMessage(res.message ?? 'حذف شد.');
       if (postForm.id === id) setPostForm(EMPTY_POST);
       router.refresh();
     });
@@ -149,11 +149,11 @@ export default function OrgPostsClient({
     setError(null);
     setMessage(null);
     if (!assignForm.postId) {
-      setError('Ù¾Ø³Øª Ø±Ø§ Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ù†ÛŒØ¯.');
+      setError('پست را انتخاب کنید.');
       return;
     }
     if (!assignForm.userId) {
-      setError('Ú©Ø§Ø±Ø¨Ø± Ø±Ø§ Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ù†ÛŒØ¯.');
+      setError('کاربر را انتخاب کنید.');
       return;
     }
     startTransition(async () => {
@@ -168,7 +168,7 @@ export default function OrgPostsClient({
         setError(res.error);
         return;
       }
-      setMessage(res.message ?? 'ØªØ®ØµÛŒØµ Ø«Ø¨Øª Ø´Ø¯.');
+      setMessage(res.message ?? 'تخصیص ثبت شد.');
       setAssignForm((f) => ({ ...EMPTY_ASSIGN, postId: f.postId }));
       router.refresh();
     });
@@ -183,7 +183,7 @@ export default function OrgPostsClient({
         setError(res.error);
         return;
       }
-      setMessage(res.message ?? 'ØªØ®ØµÛŒØµ ØºÛŒØ±ÙØ¹Ø§Ù„ Ø´Ø¯.');
+      setMessage(res.message ?? 'تخصیص غیرفعال شد.');
       router.refresh();
     });
   };
@@ -191,9 +191,9 @@ export default function OrgPostsClient({
   return (
     <div className="space-y-4">
       <div className="card p-4 sm:p-5">
-        <h1 className="text-lg font-extrabold text-slate-900">Ù¾Ø³Øªâ€ŒÙ‡Ø§ÛŒ Ø³Ø§Ø²Ù…Ø§Ù†ÛŒ</h1>
+        <h1 className="text-lg font-extrabold text-slate-900">پست‌های سازمانی</h1>
         <p className="mt-1 text-sm text-slate-600">
-          ØªØ¹Ø±ÛŒÙ Ù¾Ø³Øªâ€ŒÙ‡Ø§ÛŒ Ø³Ø§Ø²Ù…Ø§Ù†ÛŒ Ùˆ ØªØ®ØµÛŒØµ Ø¢Ù†â€ŒÙ‡Ø§ Ø¨Ù‡ Ú©Ø§Ø±Ø¨Ø±Ø§Ù†. Ø¨Ø§ Ø«Ø¨Øª ØªØ®ØµÛŒØµ Ø¬Ø¯ÛŒØ¯ Ø¨Ø±Ø§ÛŒ ÛŒÚ© Ú©Ø§Ø±Ø¨Ø±ØŒ ØªØ®ØµÛŒØµ ÙØ¹Ø§Ù„ Ù‚Ø¨Ù„ÛŒ Ù‡Ù…Ø§Ù† Ú©Ø§Ø±Ø¨Ø± ØºÛŒØ±ÙØ¹Ø§Ù„ Ù…ÛŒâ€ŒØ´ÙˆØ¯.
+          تعریف پست‌های سازمانی و تخصیص آن‌ها به کاربران. با ثبت تخصیص جدید برای یک کاربر، تخصیص فعال قبلی همان کاربر غیرفعال می‌شود.
         </p>
       </div>
 
@@ -205,31 +205,31 @@ export default function OrgPostsClient({
       ) : null}
 
       <div className="card p-4 sm:p-5 space-y-3">
-        <h2 className="font-extrabold text-slate-900">{postForm.id ? 'ÙˆÛŒØ±Ø§ÛŒØ´ Ù¾Ø³Øª' : 'Ù¾Ø³Øª Ø¬Ø¯ÛŒØ¯'}</h2>
+        <h2 className="font-extrabold text-slate-900">{postForm.id ? 'ویرایش پست' : 'پست جدید'}</h2>
         <div className="grid gap-3 md:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-slate-600">Ú©Ø¯ Ù¾Ø³Øª</span>
+            <span className="mb-1 block text-xs font-bold text-slate-600">کد پست</span>
             <input
               value={postForm.code}
               onChange={(e) => setPostForm((f) => ({ ...f, code: e.target.value }))}
               className={inputCls}
-              placeholder="Ù†Ù…ÙˆÙ†Ù‡: EDU_HEAD"
+              placeholder="نمونه: EDU_HEAD"
               dir="ltr"
               maxLength={30}
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-slate-600">Ø¹Ù†ÙˆØ§Ù† Ù¾Ø³Øª</span>
+            <span className="mb-1 block text-xs font-bold text-slate-600">عنوان پست</span>
             <input
               value={postForm.title}
               onChange={(e) => setPostForm((f) => ({ ...f, title: e.target.value }))}
               className={inputCls}
-              placeholder="Ù†Ù…ÙˆÙ†Ù‡: Ù…Ø³Ø¦ÙˆÙ„ Ø¢Ù…ÙˆØ²Ø´"
+              placeholder="نمونه: مسئول آموزش"
               maxLength={150}
             />
           </label>
           <label className="block md:col-span-2">
-            <span className="mb-1 block text-xs font-bold text-slate-600">ØªÙˆØ¶ÛŒØ­ (Ø§Ø®ØªÛŒØ§Ø±ÛŒ)</span>
+            <span className="mb-1 block text-xs font-bold text-slate-600">توضیح (اختیاری)</span>
             <textarea
               value={postForm.description}
               onChange={(e) => setPostForm((f) => ({ ...f, description: e.target.value }))}
@@ -245,7 +245,7 @@ export default function OrgPostsClient({
               onChange={(e) => setPostForm((f) => ({ ...f, isActive: e.target.checked }))}
               className="h-4 w-4"
             />
-            <span className="text-sm font-bold text-slate-700">ÙØ¹Ø§Ù„ Ø¨Ø§Ø´Ø¯</span>
+            <span className="text-sm font-bold text-slate-700">فعال باشد</span>
           </label>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -255,7 +255,7 @@ export default function OrgPostsClient({
             onClick={submitPost}
             className="rounded-xl bg-indigo-900 px-4 py-2 text-sm font-black text-white hover:bg-indigo-950 disabled:opacity-50"
           >
-            {pending ? 'Ø¯Ø± Ø­Ø§Ù„ Ø°Ø®ÛŒØ±Ù‡...' : postForm.id ? 'Ø°Ø®ÛŒØ±Ù‡Ù” ØªØºÛŒÛŒØ±Ø§Øª' : 'Ø«Ø¨Øª Ù¾Ø³Øª'}
+            {pending ? 'در حال ذخیره...' : postForm.id ? 'ذخیرهٔ تغییرات' : 'ثبت پست'}
           </button>
           {postForm.id ? (
             <button
@@ -264,16 +264,16 @@ export default function OrgPostsClient({
               onClick={() => setPostForm(EMPTY_POST)}
               className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
             >
-              Ø§Ù†ØµØ±Ø§Ù Ø§Ø² ÙˆÛŒØ±Ø§ÛŒØ´
+              انصراف از ویرایش
             </button>
           ) : null}
         </div>
       </div>
 
       <div className="card p-4 sm:p-5">
-        <h2 className="mb-3 font-extrabold text-slate-900">ÙÙ‡Ø±Ø³Øª Ù¾Ø³Øªâ€ŒÙ‡Ø§</h2>
+        <h2 className="mb-3 font-extrabold text-slate-900">فهرست پست‌ها</h2>
         {posts.length === 0 ? (
-          <p className="text-sm text-slate-500">Ù‡Ù†ÙˆØ² Ù¾Ø³ØªÛŒ Ø«Ø¨Øª Ù†Ø´Ø¯Ù‡ Ø§Ø³Øª.</p>
+          <p className="text-sm text-slate-500">هنوز پستی ثبت نشده است.</p>
         ) : (
           <ul className="space-y-2">
             {posts.map((p) => (
@@ -288,13 +288,13 @@ export default function OrgPostsClient({
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className={`rounded-lg border px-2 py-1 text-xs font-extrabold ${p.isActive ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
-                      {p.isActive ? 'ÙØ¹Ø§Ù„' : 'ØºÛŒØ±ÙØ¹Ø§Ù„'}
+                      {p.isActive ? 'فعال' : 'غیرفعال'}
                     </span>
                     <button type="button" disabled={pending} onClick={() => editPost(p)} className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 hover:bg-indigo-100">
-                      ÙˆÛŒØ±Ø§ÛŒØ´
+                      ویرایش
                     </button>
                     <button type="button" disabled={pending} onClick={() => removePost(p.id)} className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
-                      Ø­Ø°Ù
+                      حذف
                     </button>
                   </div>
                 </div>
@@ -305,16 +305,16 @@ export default function OrgPostsClient({
       </div>
 
       <div className="card p-4 sm:p-5 space-y-3">
-        <h2 className="font-extrabold text-slate-900">ØªØ®ØµÛŒØµ Ù¾Ø³Øª Ø¨Ù‡ Ú©Ø§Ø±Ø¨Ø±</h2>
+        <h2 className="font-extrabold text-slate-900">تخصیص پست به کاربر</h2>
         <div className="grid gap-3 md:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-slate-600">Ù¾Ø³Øª</span>
+            <span className="mb-1 block text-xs font-bold text-slate-600">پست</span>
             <select
               value={assignForm.postId}
               onChange={(e) => setAssignForm((f) => ({ ...f, postId: e.target.value }))}
               className={inputCls}
             >
-              <option value="">Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ù†ÛŒØ¯...</option>
+              <option value="">انتخاب کنید...</option>
               {posts.filter((p) => p.isActive).map((p) => (
                 <option key={p.id} value={String(p.id)}>{p.title} ({p.code})</option>
               ))}
@@ -322,20 +322,20 @@ export default function OrgPostsClient({
           </label>
 
           <div className="block">
-            <span className="mb-1 block text-xs font-bold text-slate-600">Ú©Ø§Ø±Ø¨Ø±</span>
+            <span className="mb-1 block text-xs font-bold text-slate-600">کاربر</span>
             <div className="flex gap-2">
               <input
                 value={userQuery}
                 onChange={(e) => setUserQuery(e.target.value)}
                 className={inputCls}
-                placeholder="Ù†Ø§Ù… Ú©Ø§Ø±Ø¨Ø± Ø±Ø§ Ø¬Ø³ØªØ¬Ùˆ Ú©Ù†ÛŒØ¯"
+                placeholder="نام کاربر را جستجو کنید"
               />
               <button type="button" disabled={pending} onClick={runUserSearch} className="shrink-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
-                Ø¬Ø³ØªØ¬Ùˆ
+                جستجو
               </button>
             </div>
             {assignForm.userId ? (
-              <p className="mt-1 text-xs font-bold text-emerald-700">Ú©Ø§Ø±Ø¨Ø± Ø§Ù†ØªØ®Ø§Ø¨â€ŒØ´Ø¯Ù‡: {assignForm.userLabel}</p>
+              <p className="mt-1 text-xs font-bold text-emerald-700">کاربر انتخاب‌شده: {assignForm.userLabel}</p>
             ) : null}
             {userResults.length > 0 ? (
               <ul className="mt-2 max-h-40 overflow-auto rounded-xl border border-slate-200 bg-white">
@@ -343,7 +343,7 @@ export default function OrgPostsClient({
                   <li key={u.id}>
                     <button type="button" onClick={() => pickUser(u)} className="flex w-full items-center justify-between px-3 py-2 text-right text-xs hover:bg-slate-50">
                       <span className="font-bold text-slate-800">{u.name}</span>
-                      <span className="text-slate-500">Ø´Ù†Ø§Ø³Ù‡: {u.id}</span>
+                      <span className="text-slate-500">شناسه: {u.id}</span>
                     </button>
                   </li>
                 ))}
@@ -352,30 +352,30 @@ export default function OrgPostsClient({
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-slate-600">Ø²Ù…Ø§Ù† Ø´Ø±ÙˆØ¹</span>
+            <span className="mb-1 block text-xs font-bold text-slate-600">زمان شروع</span>
             <input type="datetime-local" dir="ltr" value={assignForm.startsAt} onChange={(e) => setAssignForm((f) => ({ ...f, startsAt: e.target.value }))} className={inputCls} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-bold text-slate-600">Ø²Ù…Ø§Ù† Ù¾Ø§ÛŒØ§Ù† (Ø§Ø®ØªÛŒØ§Ø±ÛŒ)</span>
+            <span className="mb-1 block text-xs font-bold text-slate-600">زمان پایان (اختیاری)</span>
             <input type="datetime-local" dir="ltr" value={assignForm.endsAt} onChange={(e) => setAssignForm((f) => ({ ...f, endsAt: e.target.value }))} className={inputCls} />
           </label>
 
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={assignForm.isActive} onChange={(e) => setAssignForm((f) => ({ ...f, isActive: e.target.checked }))} className="h-4 w-4" />
-            <span className="text-sm font-bold text-slate-700">ØªØ®ØµÛŒØµ ÙØ¹Ø§Ù„ Ø¨Ø§Ø´Ø¯</span>
+            <span className="text-sm font-bold text-slate-700">تخصیص فعال باشد</span>
           </label>
         </div>
         <div>
           <button type="button" disabled={pending} onClick={submitAssignment} className="rounded-xl bg-indigo-900 px-4 py-2 text-sm font-black text-white hover:bg-indigo-950 disabled:opacity-50">
-            {pending ? 'Ø¯Ø± Ø­Ø§Ù„ Ø«Ø¨Øª...' : 'Ø«Ø¨Øª ØªØ®ØµÛŒØµ'}
+            {pending ? 'در حال ثبت...' : 'ثبت تخصیص'}
           </button>
         </div>
       </div>
 
       <div className="card p-4 sm:p-5">
-        <h2 className="mb-3 font-extrabold text-slate-900">ØªØ®ØµÛŒØµâ€ŒÙ‡Ø§ÛŒ Ø§Ø®ÛŒØ±</h2>
+        <h2 className="mb-3 font-extrabold text-slate-900">تخصیص‌های اخیر</h2>
         {assignments.length === 0 ? (
-          <p className="text-sm text-slate-500">Ù‡Ù†ÙˆØ² ØªØ®ØµÛŒØµÛŒ Ø«Ø¨Øª Ù†Ø´Ø¯Ù‡ Ø§Ø³Øª.</p>
+          <p className="text-sm text-slate-500">هنوز تخصیصی ثبت نشده است.</p>
         ) : (
           <ul className="space-y-2">
             {assignments.map((a) => {
@@ -386,17 +386,17 @@ export default function OrgPostsClient({
                     <div className="min-w-0">
                       <p className="font-extrabold text-slate-900">{a.userName}</p>
                       <p className="mt-1 text-xs text-slate-600">
-                        Ù¾Ø³Øª: {a.postTitle} <span className="text-slate-400" dir="ltr">({a.postCode})</span>
+                        پست: {a.postTitle} <span className="text-slate-400" dir="ltr">({a.postCode})</span>
                       </p>
                       <p className="mt-1 text-xs font-bold text-slate-500">
-                        Ø§Ø² {formatFa(a.startsAt)} ØªØ§ {a.endsAt ? formatFa(a.endsAt) : 'Ø¨Ø¯ÙˆÙ† Ù¾Ø§ÛŒØ§Ù†'}
+                        از {formatFa(a.startsAt)} تا {a.endsAt ? formatFa(a.endsAt) : 'بدون پایان'}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className={`rounded-lg border px-2 py-1 text-xs font-extrabold ${st.cls}`}>{st.label}</span>
                       {a.isActive ? (
                         <button type="button" disabled={pending} onClick={() => deactivateAssignment(a.id)} className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
-                          ØºÛŒØ±ÙØ¹Ø§Ù„â€ŒØ³Ø§Ø²ÛŒ
+                          غیرفعال‌سازی
                         </button>
                       ) : null}
                     </div>
@@ -410,4 +410,3 @@ export default function OrgPostsClient({
     </div>
   );
 }
-

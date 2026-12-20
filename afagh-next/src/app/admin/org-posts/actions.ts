@@ -26,7 +26,7 @@ async function guardOrgPostsAdmin() {
     return { ok: false as const, error: 'دسترسی مجاز نیست.' };
   }
   const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni || !uni.id) return { ok: false as const, error: 'دانشگاه فعال نامشخص است.' };
+  if (!uni || !uni.id) return { ok: false as const, error: 'دانشگاه فعال نامعتبر است.' };
   return { ok: true as const, actor, uni };
 }
 
