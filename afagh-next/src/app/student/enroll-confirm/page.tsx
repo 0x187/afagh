@@ -6,6 +6,8 @@ import { issueEnrollConfirmToken, verifyEnrollConfirm } from '@/lib/verification
 import { qrDataUrl } from '@/lib/qr';
 import { issueShortCode } from '@/lib/verify-short-code';
 import EnrollConfirmClient from './EnrollConfirmClient';
+import { getSupervisorReviewSummaryForStudentTerm } from '@/lib/supervisor-review-server';
+import { statusLabel } from '@/lib/supervisor-review-core';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +58,7 @@ export default async function StudentEnrollConfirmPage() {
   }
 
   const data = token ? await verifyEnrollConfirm(token) : null;
+  const supervisorReview = me && selectedTerm ? await getSupervisorReviewSummaryForStudentTerm(me.id, selectedTerm.id).catch(() => null) : null;
 
   let qr = '';
   if (token) {
@@ -75,6 +78,7 @@ export default async function StudentEnrollConfirmPage() {
 
   return (
     <div className="space-y-3">
+      {supervisorReview?.latestStatus && <p className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">وضعیت بازبینی استاد راهنما/مدیر گروه: <b>{statusLabel(supervisorReview.latestStatus)}</b>{supervisorReview.latestComment ? ` — ${supervisorReview.latestComment}` : ''}</p>}
       <EnrollConfirmClient
         termTitle={selectedTerm.title}
         universityTitle={university?.title || 'دانشگاه'}

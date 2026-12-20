@@ -5,6 +5,7 @@ import { academic_terms, departments, staff, users } from '@/db/schema';
 import { getNumber, getSetting } from '@/lib/settings';
 import { managementOverview, type TrendPoint } from '@/lib/bi-engine';
 import { currentTermFor } from '@/lib/terms';
+import { getTriangulatedScoreForStaffInTerm } from '@/lib/evaluation-triangulation-server';
 
 // ══════════════════════════════════════════════════════════════════════
 //  کارنامهٔ عملکرد استاد (Professor Performance) — دادهٔ زنده
@@ -244,7 +245,19 @@ export async function getProfessorPerformance(staffId: number): Promise<Professo
     ? sortedByMttr.findIndex(r => Number(r.staffId) === staffId) + 1
     : null;
 
-  const evalScore = myEval?.score ?? null;
+  // نمرهٔ ترکیبی مثلثی‌سازی (G7-ب): در صورت موجود بودن جایگزین میانگین ساده می‌شود.
+  // اگر دادهٔ ترکیبی موجود نبود → رفتار پیشین حفظ شود؛ هیچ‌وقت نمره null نشود.
+  let evalScore = myEval?.score ?? null;
+  let evalRespondents = myEval?.respondents ?? 0;
+  try {
+    const triangulated = await getTriangulatedScoreForStaffInTerm(staffId, term.id, me.universityId ?? null);
+    if (triangulated?.finalScore != null) {
+      evalScore = Math.round(triangulated.finalScore * 100) / 100;
+      if (triangulated.respondents > 0) evalRespondents = triangulated.respondents;
+    }
+  } catch {
+    // fallback به رفتار پیشین (میانگین ساده از BI)
+  }
   const slaOnTimePercent = mine ? slaOf(mine) : null;
   const mttrHours = mine ? round1(mttrOf(mine)) : null;
   const heldRate = held + absent > 0 ? pct(held, held + absent) : null;
@@ -311,7 +324,7 @@ export async function getProfessorPerformance(staffId: number): Promise<Professo
     },
     evaluation: {
       score: evalScore,
-      respondents: myEval?.respondents ?? 0,
+      respondents: evalRespondents,
       deptAvg: deptRow?.dept == null ? null : Math.round(Number(deptRow.dept) * 100) / 100,
       trend: myEval?.trend ?? [],
       evalTarget,

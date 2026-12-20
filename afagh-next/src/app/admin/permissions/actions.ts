@@ -14,9 +14,9 @@
  * ══════════════════════════════════════════════════════════════════
  */
 
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
-import { permissions, role_permissions, roles, user_roles } from '@/db/schema';
+import { permissions, role_permissions, roles, user_roles, users } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { requirePlatformAdmin } from '@/lib/platform-admin';
 import { assertServerActionOrigin } from '@/lib/security';
@@ -24,6 +24,8 @@ import { auditChain } from '@/lib/audit-chain';
 import { clearPermissionCache, invalidatePermissionCacheFor } from '@/lib/permissions-enforcer';
 import { createLogger } from '@/lib/logger';
 import { PERMISSION_CATALOG } from '@/lib/permissions-catalog';
+import { isRoleActive, roleExpiryInfo } from '@/lib/role-validity-core';
+import { examDateToGregorian, normalizeExamDate, toLatinDigits, toShamsi } from '@/lib/shamsi';
 
 const log = createLogger({ mod: 'permissions' });
 
@@ -261,4 +263,201 @@ export async function deleteRoleAction(input: { roleId: number }) {
   const holders = await db.select({ userId: user_roles.userId }).from(user_roles).where(eq(user_roles.roleId, roleId));
   await invalidatePermissionCacheFor(holders.map((h) => h.userId));
   return ok({ roleId });
+}
+
+
+
+export interface UserRoleValidityRole {
+  roleId: number;
+  roleCode: string;
+  roleTitle: string;
+  validFrom: string | null;
+  validUntil: string | null;
+  validFromJalali: string;
+  validUntilJalali: string;
+  active: boolean;
+  statusLabel: string;
+}
+
+export interface UserRoleValidityUser {
+  userId: number;
+  name: string;
+  nationalCode: string;
+  roles: UserRoleValidityRole[];
+}
+
+function parseJalaliDateInput(value: unknown): { ok: true; date: Date | null } | { ok: false; error: string } {
+  if (value === null || value === undefined) return { ok: true, date: null };
+  const raw = String(value).trim();
+  if (!raw) return { ok: true, date: null };
+  const normalized = normalizeExamDate(raw);
+  if (!normalized) return { ok: false, error: 'تاریخ نامعتبر است. نمونهٔ درست: ۱۴۰۵/۰۱/۱۵' };
+  try {
+    const d = examDateToGregorian(normalized);
+    if (Number.isNaN(d.getTime())) return { ok: false, error: 'تاریخ نامعتبر است.' };
+    return { ok: true, date: d };
+  } catch {
+    return { ok: false, error: 'تاریخ نامعتبر است. نمونهٔ درست: ۱۴۰۵/۰۱/۱۵' };
+  }
+}
+
+function endOfDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(23, 59, 59, 999);
+  return x;
+}
+
+function startOfDay(d: Date): Date {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+/** فهرست کاربران دارای نقش + وضعیت اعتبار زمانی هر نقش (برای بخش اعتبار نقش‌ها). */
+export async function listUserRoleAssignmentsAction(input?: { search?: string; limit?: number }) {
+  try {
+    await requireRole(['ADMIN']);
+    const rawSearch = String(input?.search ?? '').trim();
+    const limit = Math.min(Math.max(Number(input?.limit ?? 50) || 50, 1), 200);
+
+    const whereParts: SQL[] = [];
+    if (rawSearch) {
+      const s = `%${rawSearch}%`;
+      const latin = toLatinDigits(rawSearch);
+      const sLatin = `%${latin}%`;
+      whereParts.push(
+        or(
+          ilike(users.firstName, s),
+          ilike(users.lastName, s),
+          ilike(users.nationalCode, sLatin),
+          ilike(users.nationalCode, s),
+        )!,
+      );
+    }
+
+    const rows = await db
+      .select({
+        userId: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        nationalCode: users.nationalCode,
+        roleId: roles.id,
+        roleCode: roles.code,
+        roleTitle: roles.title,
+        validFrom: user_roles.validFrom,
+        validUntil: user_roles.validUntil,
+      })
+      .from(user_roles)
+      .innerJoin(users, eq(users.id, user_roles.userId))
+      .innerJoin(roles, eq(roles.id, user_roles.roleId))
+      .where(whereParts.length ? and(...whereParts) : undefined)
+      .orderBy(asc(users.lastName), asc(users.firstName), asc(roles.id))
+      .limit(500);
+
+    const now = new Date();
+    const byUser = new Map<number, UserRoleValidityUser>();
+    for (const r of rows) {
+      let u = byUser.get(r.userId);
+      if (!u) {
+        u = {
+          userId: r.userId,
+          name: `${r.firstName ?? ''} ${r.lastName ?? ''}`.trim() || r.nationalCode,
+          nationalCode: r.nationalCode,
+          roles: [],
+        };
+        byUser.set(r.userId, u);
+      }
+      const role = { validFrom: r.validFrom, validUntil: r.validUntil };
+      u.roles.push({
+        roleId: r.roleId,
+        roleCode: r.roleCode,
+        roleTitle: r.roleTitle,
+        validFrom: r.validFrom ? r.validFrom.toISOString() : null,
+        validUntil: r.validUntil ? r.validUntil.toISOString() : null,
+        validFromJalali: r.validFrom ? toShamsi(r.validFrom.toISOString()) : '—',
+        validUntilJalali: r.validUntil ? toShamsi(r.validUntil.toISOString()) : '—',
+        active: isRoleActive(role, now),
+        statusLabel: roleExpiryInfo(role, now),
+      });
+    }
+
+    return ok({ users: Array.from(byUser.values()).slice(0, limit), now: now.toISOString() });
+  } catch (err: any) {
+    log.error('list_user_role_assignments_failed', { error: String(err?.message ?? err) });
+    return fail('بارگذاری فهرست نقش‌های کاربران ناموفق بود.');
+  }
+}
+
+/**
+ * ثبت/ویرایش بازهٔ اعتبار یک نقش برای کاربر.
+ * - validFrom/validUntil: تاریخ شمسی (YYYY/MM/DD) یا رشتهٔ خالی برای حذف محدودیت.
+ * - validFrom شروع روز، validUntil پایان روز در نظر گرفته می‌شود.
+ */
+export async function updateUserRoleValidityAction(input: {
+  userId: number;
+  roleId: number;
+  validFrom: string | null;
+  validUntil: string | null;
+}) {
+  const og = await assertServerActionOrigin();
+  if (!og.ok) return fail(og.error);
+  const actor = await requireRole(['ADMIN']);
+
+  const userId = Number(input?.userId);
+  const roleId = Number(input?.roleId);
+  if (!Number.isInteger(userId) || userId <= 0) return fail('شناسهٔ کاربر نامعتبر است.');
+  if (!Number.isInteger(roleId) || roleId <= 0) return fail('شناسهٔ نقش نامعتبر است.');
+
+  const parsedFrom = parseJalaliDateInput(input?.validFrom);
+  if (!parsedFrom.ok) return fail(parsedFrom.error);
+  const parsedUntil = parseJalaliDateInput(input?.validUntil);
+  if (!parsedUntil.ok) return fail(parsedUntil.error);
+
+  const validFrom = parsedFrom.date ? startOfDay(parsedFrom.date) : null;
+  const validUntil = parsedUntil.date ? endOfDay(parsedUntil.date) : null;
+
+  if (validFrom && validUntil && validUntil.getTime() <= validFrom.getTime()) {
+    return fail('بازهٔ اعتبار نادرست است: تاریخ پایان باید بعد از تاریخ شروع باشد.');
+  }
+
+  const [existing] = await db
+    .select({ userId: user_roles.userId, roleId: user_roles.roleId, validFrom: user_roles.validFrom, validUntil: user_roles.validUntil })
+    .from(user_roles)
+    .where(and(eq(user_roles.userId, userId), eq(user_roles.roleId, roleId)))
+    .limit(1);
+  if (!existing) return fail('این نقش برای کاربر یافت نشد.');
+
+  try {
+    await db.transaction(async (tx) => {
+      await tx
+        .update(user_roles)
+        .set({ validFrom, validUntil })
+        .where(and(eq(user_roles.userId, userId), eq(user_roles.roleId, roleId)));
+      await auditChain(tx, actor.id, 'USER_ROLE_VALIDITY_UPDATED', 'user_roles', userId, {
+        roleId,
+        before: {
+          validFrom: existing.validFrom ? existing.validFrom.toISOString() : null,
+          validUntil: existing.validUntil ? existing.validUntil.toISOString() : null,
+        },
+        after: {
+          validFrom: validFrom ? validFrom.toISOString() : null,
+          validUntil: validUntil ? validUntil.toISOString() : null,
+        },
+      });
+    });
+  } catch (err: any) {
+    log.error('update_user_role_validity_failed', { userId, roleId, error: String(err?.message ?? err) });
+    return fail('ذخیرهٔ بازهٔ اعتبار ناموفق بود.');
+  }
+
+  clearPermissionCache();
+  await invalidatePermissionCacheFor([userId]);
+
+  log.info('user_role_validity_updated', { userId, roleId, by: actor.id });
+  return ok({
+    userId,
+    roleId,
+    validFrom: validFrom ? validFrom.toISOString() : null,
+    validUntil: validUntil ? validUntil.toISOString() : null,
+  });
 }

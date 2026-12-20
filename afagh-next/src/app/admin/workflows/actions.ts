@@ -44,6 +44,7 @@ export async function adminApproveWorkflowStepAction(requestId: number, note?: s
   const res = await advanceWorkflowStep({
     requestId,
     actorStaffId: undefined,
+    actorUserId: user.id,
     actorRole: user.roles[0] || 'ADMIN',
     action: 'APPROVE',
     note: note || 'تأیید شد.',
@@ -63,6 +64,7 @@ export async function adminRejectWorkflowStepAction(requestId: number, reason: s
   const res = await advanceWorkflowStep({
     requestId,
     actorStaffId: undefined,
+    actorUserId: user.id,
     actorRole: user.roles[0] || 'ADMIN',
     action: 'REJECT',
     note: reason,
@@ -82,6 +84,7 @@ export async function adminReturnWorkflowStepAction(requestId: number, note: str
   const res = await advanceWorkflowStep({
     requestId,
     actorStaffId: undefined,
+    actorUserId: user.id,
     actorRole: user.roles[0] || 'ADMIN',
     action: 'RETURN_FOR_REVISION',
     note,
@@ -101,6 +104,7 @@ export async function adminEscalateWorkflowStepAction(requestId: number, note?: 
   const res = await advanceWorkflowStep({
     requestId,
     actorStaffId: undefined,
+    actorUserId: user.id,
     actorRole: user.roles[0] || 'ADMIN',
     action: 'ESCALATE',
     note: note || 'ارجاع مدیریتی به مقام بالاتر',

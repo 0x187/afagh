@@ -19,6 +19,8 @@ export const NAV_ITEMS = [
   { href: '/student/messages', label: 'پیام‌های من', icon: '✉️', exact: false },
   { href: '/student/requests', label: 'میز خدمات و کمیسیون', icon: '📋', exact: false },
   { href: '/student/polls', label: 'نظرسنجی و انتخابات', icon: '🗳️', exact: false },
+  { href: '/student/rank', label: 'رتبه و مقایسهٔ معدل', icon: '🏆', exact: false },
+  { href: '/student/welfare', label: 'خدمات رفاهی', icon: '🤝', exact: false },
   { href: '/student/access', label: 'دسترسی‌ها و قواعد من', icon: '🔐', exact: false },
   { href: '/student/documents', label: 'مدارک و بایگانی', icon: '📁', exact: false },
   { href: '/student/graduation', label: 'فارغ‌التحصیلی من', icon: '🎓', exact: false },

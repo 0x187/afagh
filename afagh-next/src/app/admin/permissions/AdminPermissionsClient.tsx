@@ -5,8 +5,12 @@ import { useRouter } from 'next/navigation';
 import {
  createRoleAction,
  deleteRoleAction,
+ listUserRoleAssignmentsAction,
  saveRolePermissionsAction,
+ updateUserRoleValidityAction,
  type PermissionsWorkspace,
+ type UserRoleValidityRole,
+ type UserRoleValidityUser,
 } from './actions';
 import { askConfirm } from '@/lib/ui-feedback';
 
@@ -16,9 +20,23 @@ const faNum = (n: any) =>
 /** مجوزی که هرگز نباید از مدیر ارشد گرفته شود (هم‌راستا با گارد سمت سرور) */
 const ADMIN_LOCKED_CODE = 'system:manage_roles';
 
+/** رنگ برچسب وضعیت اعتبار نقش (برچسب‌ها از هستهٔ role-validity-core می‌آیند) */
+const statusTone: Record<string, string> = {
+ 'بدون محدودیت': 'bg-slate-100 text-slate-700',
+ فعال: 'bg-emerald-100 text-emerald-800',
+ منقضی: 'bg-rose-100 text-rose-800',
+ 'شروع‌نشده': 'bg-amber-100 text-amber-900',
+};
+
 type Draft = Record<number, string[]>;
 
-export default function AdminPermissionsClient({ initial }: { initial: PermissionsWorkspace }) {
+export default function AdminPermissionsClient({
+ initial,
+ initialAssignments = [],
+}: {
+ initial: PermissionsWorkspace;
+ initialAssignments?: UserRoleValidityUser[];
+}) {
  const router = useRouter();
  const [pending, startTransition] = useTransition();
 
@@ -37,6 +55,66 @@ export default function AdminPermissionsClient({ initial }: { initial: Permissio
  const [isCreatingRole, setIsCreatingRole] = useState(false);
  const [newRoleTitle, setNewRoleTitle] = useState('');
  const [newRoleCode, setNewRoleCode] = useState('');
+
+ // ── بخش «اعتبار زمانی نقش‌ها» (validFrom / validUntil) ──
+ const [assignments, setAssignments] = useState<UserRoleValidityUser[]>(initialAssignments);
+ const [assignSearch, setAssignSearch] = useState('');
+ const [validityDraft, setValidityDraft] = useState<Record<string, { from: string; until: string }>>({});
+ const [savingKey, setSavingKey] = useState<string | null>(null);
+
+ const validityKey = (userId: number, roleId: number) => `${userId}:${roleId}`;
+
+ useEffect(() => setAssignments(initialAssignments), [initialAssignments]);
+
+ const validityOf = (u: UserRoleValidityUser, r: UserRoleValidityRole) => {
+   const key = validityKey(u.userId, r.roleId);
+   return (
+     validityDraft[key] ?? {
+       from: r.validFromJalali === '—' ? '' : r.validFromJalali,
+       until: r.validUntilJalali === '—' ? '' : r.validUntilJalali,
+     }
+   );
+ };
+
+ const setValidityField = (userId: number, roleId: number, field: 'from' | 'until', value: string) => {
+   const key = validityKey(userId, roleId);
+   const cur = validityDraft[key] ?? { from: '', until: '' };
+   setValidityDraft(prev => ({ ...prev, [key]: { ...cur, [field]: value } }));
+ };
+
+ const refreshAssignments = async (search: string) => {
+   const res = await listUserRoleAssignmentsAction({ search, limit: 200 });
+   if (!res.ok) {
+     showToast('err', res.error);
+     return;
+   }
+   setAssignments(res.data.users);
+   setValidityDraft({});
+ };
+
+ const handleLoadAssignments = () => {
+   startTransition(async () => {
+     await refreshAssignments(assignSearch.trim());
+   });
+ };
+
+ const handleSaveValidity = (u: UserRoleValidityUser, r: UserRoleValidityRole) => {
+   const key = validityKey(u.userId, r.roleId);
+   const draftValue = validityOf(u, r);
+   startTransition(async () => {
+     setSavingKey(key);
+     const res = await updateUserRoleValidityAction({
+       userId: u.userId,
+       roleId: r.roleId,
+       validFrom: draftValue.from.trim() || null,
+       validUntil: draftValue.until.trim() || null,
+     });
+     setSavingKey(null);
+     if (!res.ok) return showToast('err', res.error);
+     showToast('ok', `بازهٔ اعتبار نقش «${r.roleTitle}» برای «${u.name}» ذخیره شد.`);
+     await refreshAssignments(assignSearch.trim());
+   });
+ };
 
  // هر بار داده از سرور تازه شد (router.refresh)، پیش‌نویس هم هم‌تراز می‌شود
  useEffect(() => setDraft(baseline), [baseline]);
@@ -555,6 +633,137 @@ export default function AdminPermissionsClient({ initial }: { initial: Permissio
  <span className="font-bold text-indigo-900">
  نمایش {faNum(filteredPermissions.length)} از {faNum(permissions.length)} مجوز
  </span>
+ </div>
+ </div>
+
+ {/* ── اعتبار زمانی نقش‌ها (validFrom / validUntil) ── */}
+ <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4">
+ <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-slate-100">
+ <div>
+ <h2 className="font-black text-slate-900 text-sm">اعتبار زمانی نقش کاربران</h2>
+ <p className="text-2xs text-slate-500 mt-1 leading-5">
+ هر نقش می‌تواند بازهٔ شروع و پایان داشته باشد (تاریخ شمسی). خالی گذاشتن هر دو خانه یعنی
+ «بدون محدودیت زمانی»؛ نقشِ پایان‌رسیده غیرفعال و نقشِ آینده هنوز فعال نمی‌شود.
+ </p>
+ </div>
+
+ <div className="flex items-center gap-2">
+ <input
+ type="text"
+ value={assignSearch}
+ onChange={e => setAssignSearch(e.target.value)}
+ onKeyDown={e => {
+ if (e.key === 'Enter') handleLoadAssignments();
+ }}
+ placeholder="جست‌وجوی نام یا کد ملی…"
+ className="border border-slate-300 rounded-xl p-2.5 text-xs text-slate-900 focus:ring-2 focus:ring-indigo-500 min-w-[200px]"
+ />
+ <button
+ onClick={handleLoadAssignments}
+ disabled={pending}
+ className="px-4 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-xs disabled:opacity-40"
+ >
+ 🔍 جست‌وجو
+ </button>
+ </div>
+ </div>
+
+ <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
+ <table className="w-full min-w-[760px] text-right text-xs border-collapse">
+ <thead>
+ <tr className="bg-slate-900 text-white">
+ <th scope="col" className="sticky top-0 bg-slate-900 p-3">کاربر</th>
+ <th scope="col" className="sticky top-0 bg-slate-900 p-3">نقش</th>
+ <th scope="col" className="sticky top-0 bg-slate-900 p-3">وضعیت</th>
+ <th scope="col" className="sticky top-0 bg-slate-900 p-3">از (شمسی)</th>
+ <th scope="col" className="sticky top-0 bg-slate-900 p-3">تا (شمسی)</th>
+ <th scope="col" className="sticky top-0 bg-slate-900 p-3 text-center">ثبت</th>
+ </tr>
+ </thead>
+ <tbody>
+ {assignments.flatMap(u =>
+ u.roles.map(r => {
+ const key = validityKey(u.userId, r.roleId);
+ const cur = validityOf(u, r);
+ const origFrom = r.validFromJalali === '—' ? '' : r.validFromJalali;
+ const origUntil = r.validUntilJalali === '—' ? '' : r.validUntilJalali;
+ const dirty = cur.from !== origFrom || cur.until !== origUntil;
+ const busy = savingKey === key || pending;
+
+ return (
+ <tr key={key} className={`border-b border-slate-100 ${dirty ? 'bg-amber-50' : 'odd:bg-white even:bg-slate-50'}`}>
+ <td className="p-3 align-top">
+ <div className="font-black text-slate-900">{u.name}</div>
+ <div className="text-3xs text-slate-500" dir="ltr">
+ {u.nationalCode}
+ </div>
+ </td>
+ <td className="p-3 align-top">
+ <div className="font-black text-slate-900">{r.roleTitle}</div>
+ <div className="text-3xs text-slate-500 font-mono" dir="ltr">
+ {r.roleCode}
+ </div>
+ </td>
+ <td className="p-3 align-top">
+ <span
+ className={`px-2 py-1 rounded-lg text-3xs font-black whitespace-nowrap ${
+ statusTone[r.statusLabel] ?? 'bg-slate-100 text-slate-700'
+ }`}
+ >
+ {r.statusLabel}
+ </span>
+ </td>
+ <td className="p-3 align-top">
+ <input
+ type="text"
+ dir="ltr"
+ value={cur.from}
+ onChange={e => setValidityField(u.userId, r.roleId, 'from', e.target.value)}
+ placeholder="۱۴۰۵/۰۱/۱۵"
+ disabled={busy}
+ className="w-28 border border-slate-300 rounded-lg p-2 text-xs text-slate-900 focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+ />
+ </td>
+ <td className="p-3 align-top">
+ <input
+ type="text"
+ dir="ltr"
+ value={cur.until}
+ onChange={e => setValidityField(u.userId, r.roleId, 'until', e.target.value)}
+ placeholder="۱۴۰۵/۱۲/۲۹"
+ disabled={busy}
+ className="w-28 border border-slate-300 rounded-lg p-2 text-xs text-slate-900 focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+ />
+ </td>
+ <td className="p-3 align-top text-center">
+ <button
+ onClick={() => handleSaveValidity(u, r)}
+ disabled={!dirty || busy}
+ title="ذخیرهٔ بازهٔ اعتبار این نقش"
+ className="px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-black text-3xs shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
+ >
+ {savingKey === key ? '⏳ در حال ثبت…' : 'ذخیره'}
+ </button>
+ </td>
+ </tr>
+ );
+ }),
+ )}
+
+ {assignments.length === 0 && (
+ <tr>
+ <td colSpan={6} className="p-8 text-center text-slate-500 font-bold">
+ کاربری با نقش ثبت‌شده یافت نشد.
+ </td>
+ </tr>
+ )}
+ </tbody>
+ </table>
+ </div>
+
+ <div className="text-2xs text-slate-500 pt-2 border-t border-slate-100">
+ خانه‌های زرد = بازهٔ ذخیره‌نشده. تاریخ‌ها با فرمت شمسی «۱۴۰۵/۰۱/۱۵» وارد شوند؛ تاریخ شروع
+ از ابتدای روز و تاریخ پایان تا پایان روزِ همان تاریخ منظور می‌شود. هر ذخیره در سیاههٔ ممیزی ثبت می‌شود.
  </div>
  </div>
  </div>

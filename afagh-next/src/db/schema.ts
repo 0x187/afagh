@@ -162,6 +162,9 @@ export const users = pgTable('users', {
 export const user_roles = pgTable('user_roles', {
   userId: integer('userId').notNull().references(() => users.id),
   roleId: integer('roleId').notNull().references(() => roles.id),
+  // اعتبار زمانی نقش (بخش B — ردیف ۱۳): تهی = بدون محدودیت زمانی (رفتار پیشین)
+  validFrom: timestamp('validFrom'),
+  validUntil: timestamp('validUntil'),
 }, (t) => ({ pk: primaryKey({ columns: [t.userId, t.roleId] }) }));
 
 export const sessions = pgTable('sessions', {
@@ -1614,7 +1617,15 @@ export const evaluation_responses = pgTable('evaluation_responses', {
   selectedOptionId: integer('selectedOptionId').references(() => question_options.id),
   textAnswer: text('textAnswer'),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
-});
+  // منبع پاسخ (بخش B — ردیف ۹): STUDENT | VICE_EDU | DEP_HEAD
+  source: varchar('source', { length: 20 }).notNull().default('STUDENT'),
+  // هویت پاسخ‌دهنده فقط برای جلوگیری از پاسخ تکراری نگهداری می‌شود؛ هرگز نمایش داده نمی‌شود
+  respondentUserId: integer('respondentUserId').references((): AnyPgColumn => users.id),
+}, (t) => [
+  // پاسخ یک‌بارهٔ هر پاسخ‌دهندهٔ غیردانشجو روی هر سؤال/ارائه/دوره
+  unique('uq_eval_staff_response').on(t.periodId, t.offeringId, t.questionId, t.source, t.respondentUserId),
+  index('idx_eval_resp_source').on(t.periodId, t.offeringId, t.source),
+]);
 
 export const integrations_config = pgTable('integrations_config', {
   id: serial('id').primaryKey(),
@@ -1680,6 +1691,8 @@ export const process_steps = pgTable('process_steps', {
   integrationId: integer('integrationId').references(() => integrations_config.id),
   apiConfig: text('apiConfig'),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  // پست سازمانیِ الزامیِ گام (بخش B — ردیف ۱۰): تهی = رفتار پیشین (نقش ثابت roleCode)
+  requiredPostId: integer('requiredPostId').references((): AnyPgColumn => org_posts.id),
 });
 
 export const process_transitions = pgTable('process_transitions', {
@@ -5382,4 +5395,108 @@ export const poll_votes = pgTable('poll_votes', {
   unique('uq_poll_votes_user_choice').on(t.pollId, t.userId, t.optionId),
   index('idx_poll_votes_poll').on(t.pollId),
   index('idx_poll_votes_user').on(t.pollId, t.userId),
+]);
+
+// ── بخش B — ردیف ۹ (G7): منابع و ضرایب ارزشیابی چندمنبعی (مثلثی‌سازی) ──────
+// چهار منبع با وزن قابل تنظیم در سطح دانشگاه (یا دورهٔ خاص):
+//   STUDENT      — دانشجوی عادیِ همان کلاس
+//   STUDENT_TOP20 — ۲۰٪ بالای کلاس بر پایهٔ نمرهٔ نهایی (وزنِ بالاتر)
+//   VICE_EDU     — معاون آموزش
+//   DEP_HEAD     — مدیر گروه
+export const evaluation_source_weights = pgTable('evaluation_source_weights', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  // تهی = اعمال سراسریِ دانشگاه؛ مقداردار = مخصوص همان دورهٔ ارزشیابی
+  periodId: integer('periodId').references((): AnyPgColumn => evaluation_periods.id),
+  source: varchar('source', { length: 20 }).notNull(),
+  weight: numeric('weight', { precision: 5, scale: 2 }).notNull().default('1.00'),
+  isActive: integer('isActive').notNull().default(1),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_eval_src_weights_uni').on(t.universityId, t.periodId),
+]);
+
+// ── بخش B — ردیف ۱۰ (G8-الف): پست سازمانی با اعتبار زمانی ──────────────────
+export const org_posts = pgTable('org_posts', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  code: varchar('code', { length: 30 }).notNull(),
+  title: varchar('title', { length: 150 }).notNull(),
+  description: text('description'),
+  isActive: integer('isActive').notNull().default(1),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  unique('uq_org_posts_uni_code').on(t.universityId, t.code),
+]);
+
+export const org_post_assignments = pgTable('org_post_assignments', {
+  id: serial('id').primaryKey(),
+  userId: integer('userId').notNull().references((): AnyPgColumn => users.id),
+  postId: integer('postId').notNull().references((): AnyPgColumn => org_posts.id, { onDelete: 'cascade' }),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt'),
+  isActive: integer('isActive').notNull().default(1),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_org_post_assign_post').on(t.postId),
+  index('idx_org_post_assign_user').on(t.universityId, t.userId, t.isActive),
+]);
+
+// ── بخش B — ردیف ۱۰ (G8-ب): پنجره‌های تقویم آموزشی (گارد زمانی) ─────────────
+export const term_windows = pgTable('term_windows', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  termId: integer('termId').notNull().references((): AnyPgColumn => academic_terms.id),
+  // ENROLL | LATE_ENROLL | DROP_ADD | EMERGENCY_DROP | EXAMS | THESIS_REVIEW
+  kind: varchar('kind', { length: 30 }).notNull(),
+  title: varchar('title', { length: 150 }).notNull(),
+  audience: varchar('audience', { length: 20 }).notNull().default('STUDENT'), // STUDENT | STAFF | ALL
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt').notNull(),
+  allowAdminOverride: integer('allowAdminOverride').notNull().default(1),
+  isActive: integer('isActive').notNull().default(1),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_term_windows_scope').on(t.universityId, t.termId, t.kind),
+]);
+
+// ── بخش B — ردیف ۱۰ (G8-ج): بازبینی دروس توسط استاد راهنما ──────────────────
+export const enrollment_supervisor_reviews = pgTable('enrollment_supervisor_reviews', {
+  id: serial('id').primaryKey(),
+  enrollmentId: integer('enrollmentId').notNull().references((): AnyPgColumn => enrollments.id, { onDelete: 'cascade' }),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  // کاربرِ بررسی‌کننده (استاد راهنما/مدیر گروه)
+  reviewerUserId: integer('reviewerUserId').notNull().references((): AnyPgColumn => users.id),
+  // SUBMITTED | IN_REVIEW | APPROVED | CHANGED | REJECTED
+  status: varchar('status', { length: 20 }).notNull().default('SUBMITTED'),
+  comment: text('comment'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  unique('uq_supervisor_review_enrollment').on(t.enrollmentId),
+  index('idx_supervisor_review_uni').on(t.universityId, t.reviewerUserId),
+]);
+
+// ── بخش B — ردیف ۱۲ (P3-03): درخواست خدمات رفاهی/سلفسرویس دانشجو ────────────
+export const welfare_requests = pgTable('welfare_requests', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  studentId: integer('studentId').notNull().references((): AnyPgColumn => students.id),
+  // وام | کمک‌هزینه | خوابگاه | سبد غذا | سایر
+  kind: varchar('kind', { length: 50 }).notNull(),
+  title: varchar('title', { length: 200 }).notNull(),
+  details: text('details'),
+  // SUBMITTED | UNDER_REVIEW | ACCEPTED | REJECTED | DONE
+  status: varchar('status', { length: 20 }).notNull().default('SUBMITTED'),
+  decisionComment: text('decisionComment'),
+  handledBy: integer('handledBy').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+  closedAt: timestamp('closedAt'),
+}, (t) => [
+  index('idx_welfare_uni_status').on(t.universityId, t.status),
+  index('idx_welfare_student').on(t.studentId),
 ]);

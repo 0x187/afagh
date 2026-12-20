@@ -12,6 +12,7 @@ import { clearPermissionCache } from '@/lib/permissions-enforcer';
 import { getRateLimitCount, progressiveDelay, rateLimit, releaseRateLimit } from '@/lib/rateLimit';
 import { requestClientIp } from '@/lib/request-context';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STAFF, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
+import { filterActiveRoles } from '@/lib/role-validity-core';
 import {
   degree_level_configs,
   educational_regulations,
@@ -250,6 +251,9 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
       id: users.id, firstName: users.firstName, lastName: users.lastName, role: roles.code,
       mustChangePassword: users.mustChangePassword, isActive: users.isActive, universityId: users.universityId,
       rememberDevice: sessions.rememberDevice,
+      // اعتبار زمانی نقش (بخش B — ردیف ۱۳): تهی = بدون محدودیت
+      roleValidFrom: user_roles.validFrom,
+      roleValidUntil: user_roles.validUntil,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -267,7 +271,19 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
   //    (برای دانشجویان، مدیر می‌تواند این اجبار را از تنظیمات خاموش کند.)
   // یک نقش ممکن است چند سطر user_roles داشته باشد — تکراری‌ها را حذف می‌کنیم
   // تا نشان‌های نقش در هدر دو بار نمایش داده نشوند.
-  const activeRoles = [...new Set(rows.map(r => r.role).filter(Boolean))] as string[];
+  // 🔐 اعتبار زمانی نقش (بخش B — ردیف ۱۳): نقش‌های منقضی/شروع‌نشده اینجا حذف
+  //    می‌شوند و به هیچ گاردی نمی‌رسند. رفتار پیشین برای ردیف‌های بدون بازه حفظ است.
+  //    هر سطر همانا یک ردیف user_roles است (role + بازهٔ اعتبار همان سطر).
+  const activeRoles = [
+    ...new Set(
+      filterActiveRoles(
+        rows.map(r => ({ role: r.role, validFrom: r.roleValidFrom, validUntil: r.roleValidUntil })),
+        new Date(),
+      )
+        .map(r => r.role)
+        .filter(Boolean),
+    ),
+  ] as string[];
   const mustChange = rows[0].mustChangePassword === 1
     ? await mustChangeEnforced(activeRoles)
     : false;

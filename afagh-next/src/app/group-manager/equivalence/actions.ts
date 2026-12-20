@@ -115,13 +115,18 @@ export async function submitEquivalenceMappingAction(
   await db.update(student_requests).set({ formData: JSON.stringify(formData) }).where(eq(student_requests.id, args.requestId));
 
   try {
-    await advanceWorkflowStep({
+    const advanced = await advanceWorkflowStep({
       requestId: args.requestId,
       actorRole: 'DEPARTMENT_HEAD',
+      actorUserId: user.id,
       actorStaffId: (await getStaffByUser(user.id))?.id ?? undefined,
       action: 'APPROVE',
       note: args.note || 'تأیید علمی و انطباق سرفصل توسط مدیر گروه',
     });
+    // 🔐 گیت پست سازمانی: گامِ دارای پستِ الزامی بدون پست فعال اجرا نشد
+    if (advanced.status === 'POST_REQUIRED') {
+      return { ok: false, error: 'این گام نیازمند پست سازمانی فعال است؛ شما در لحظهٔ اقدام آن پست را ندارید.' };
+    }
   } catch (e: any) {
     return { ok: false, error: 'خطا در تأیید گام: ' + (e?.message || '') };
   }

@@ -198,6 +198,7 @@ export async function allStaffPeriodScores(): Promise<StaffPeriodScore[]> {
         join ownership ow on ow.offering_id = r."offeringId"
         join question_options qo on qo.id = r."selectedOptionId"
        where r."selectedOptionId" is not null
+         and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
        group by r."periodId", ow.staff_id, r."questionId"
     )
     select resp.staff_id as "staffId", resp.period_id as "periodId",
@@ -227,6 +228,7 @@ async function respondentsByStaff(periodId: number, termId: number) {
       join evaluation_forms f on f.id = q."formId"
      where r."periodId" = ${periodId} and o."termId" = ${termId}
        and f."targetType" = 'PROFESSOR' and q."questionType" = 'SINGLE_CHOICE'
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
      group by ow.staff_id
   `);
   const map = new Map<number, number>();
@@ -385,6 +387,7 @@ export async function facilitiesReport(opts: { force?: boolean } = {}): Promise<
        and (${period ? sql`r."periodId" = ${period.id}` : sql`true`})
        and q."axisLabel" is not null
        and r."selectedOptionId" is not null
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
      group by cr.id, cr.name, cr."buildingName", cr."roomType", q."axisLabel"
   `);
 
@@ -491,6 +494,7 @@ export async function wordCloud(staffId: number, opts: { force?: boolean } = {})
          and f."targetType" = 'PROFESSOR'
          and q."questionType" = 'TEXT'
          and coalesce(r."textAnswer", '') <> ''
+         and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
     ),
     tokens as (
       select response_id,
@@ -519,6 +523,7 @@ export async function wordCloud(staffId: number, opts: { force?: boolean } = {})
       join evaluation_forms f on f.id = q."formId"
      where ow.staff_id = ${staffId} and f."targetType" = 'PROFESSOR'
        and q."questionType" = 'TEXT' and coalesce(r."textAnswer", '') <> ''
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
   `);
   const comments = Number((((cntRes.rows ?? []) as { n: number | string }[])[0]?.n) ?? 0);
 
@@ -579,6 +584,7 @@ export async function professorPanel(staffId: number): Promise<ProfessorPanel> {
        and (${period ? sql`r."periodId" = ${period.id}` : sql`true`})
        and f."targetType" = 'PROFESSOR'
        and q."questionType" = 'SINGLE_CHOICE'
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
        and q."axisLabel" is not null
        and r."selectedOptionId" is not null
      group by q."axisLabel"

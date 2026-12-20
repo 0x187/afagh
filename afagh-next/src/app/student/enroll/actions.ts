@@ -36,6 +36,7 @@ import { listTermsForUniversity, termOrdinalForEntry } from '@/lib/term-scope';
 import { createBypassRequest, cancelBypassRequest } from '@/lib/bypass-requests';
 import { loadHigherTermState, checkHigherTermOffering, loadSchedulesForOfferings } from '@/lib/higher-term';
 import { assertEnrollmentWrite } from '@/lib/enrollment-window';
+import { assertWindowOpen } from '@/lib/term-windows';
 import { assertFinancialClearance } from '@/lib/enrollment-financial-gate';
 import { appendAudit } from '@/lib/audit';
 import { toShamsi } from '@/lib/shamsi';
@@ -257,6 +258,8 @@ export async function addToCartAction(offeringId: number): Promise<CartActionRes
   // ⏳ گیت سروری پنجرهٔ انتخاب واحد — UI تنها مرجع نیست
   const gate = await assertEnrollmentWrite(term.id, 'ADD');
   if (!gate.ok) return { ok: false, error: gate.error };
+  const tw = await assertWindowOpen({ universityId: myUni, termId: term.id, kind: 'ENROLL', audience: 'STUDENT' });
+  if (!tw.ok) return { ok: false, error: tw.error };
 
   // 🔒 ارائه باید متعلق به دانشگاه و ترمِ خودِ دانشجو باشد
   const targetOff = await offeringInMyScope(myUni, term.id, offeringId);

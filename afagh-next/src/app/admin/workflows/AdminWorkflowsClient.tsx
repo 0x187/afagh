@@ -417,6 +417,12 @@ export default function AdminWorkflowsClient({
       return;
     }
 
+    // 🔐 گیت پست سازمانی: گامِ دارای پستِ الزامی بدون پست فعالِ اقدام‌کننده اجرا نشد
+    if (res.res?.status === 'POST_REQUIRED') {
+      showFailure('این گام نیازمند پست سازمانی فعال است؛ شما در لحظهٔ اقدام آن پست را ندارید.');
+      return;
+    }
+
     closeDecisionModal();
     setFeedbackMsg({
       text:

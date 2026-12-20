@@ -1282,6 +1282,48 @@
       "when": 1799100000000,
       "tag": "0176_public_polls",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1799200000000,
+      "tag": "0177_evaluation_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1799300000000,
+      "tag": "0178_org_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1799400000000,
+      "tag": "0179_term_windows",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1799500000000,
+      "tag": "0180_supervisor_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1799600000000,
+      "tag": "0181_welfare_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1799700000000,
+      "tag": "0182_role_validity",
+      "breakpoints": true
     }
   ]
 }

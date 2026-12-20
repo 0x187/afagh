@@ -13,6 +13,7 @@ import {
   student_ledger,
   student_requests,
   students,
+  users,
 } from '@/db/schema';
 import { getFiscalYear, getSetting } from '@/lib/settings';
 import { dispatchWorkflowEvent, fireWorkflowEvent, type WorkflowEventCode } from '@/lib/workflow-events';
@@ -21,6 +22,7 @@ import { createLogger } from '@/lib/logger';
 import { ledgerBalance } from '@/lib/ledger-balance';
 import { assertRequestPolicyForSubmit, extractMessageLength, extractRequestedUnits } from '@/lib/request-policy';
 import { currentTermFor } from '@/lib/terms';
+import { hasActivePost } from '@/lib/org-posts-gate';
 // import با اثر جانبی عمدی: بارگذاری این فایل، هندلر‌های رویداد را رجیستر می‌کند
 import '@/lib/workflow-handlers';
 
@@ -907,16 +909,26 @@ export type AdvanceResult = {
     | 'MOVED_TO_NEXT_STEP'
     | 'APPROVED_FINAL'
     | 'ALREADY_FINAL'
-    | 'UNCHANGED';
+    | 'UNCHANGED'
+    /** گامِ دارای پستِ سازمانیِ الزامی، بدون پست فعالِ اقدام‌کننده اجرا نشد */
+    | 'POST_REQUIRED';
   nextStepTitle?: string;
   targetRole?: string;
   certificateNumber?: string;
+  /** پستِ سازمانیِ الزامیِ گام که برآورده نشد (فقط status=POST_REQUIRED) */
+  requiredPostId?: number;
   events?: { processed: number; failed: number; skipped: number };
 };
 
 export async function advanceWorkflowStep(params: {
   requestId: number;
   actorStaffId?: number;
+  /**
+   * شناسهٔ کاربرِ اقدام‌کننده (users.id) برای گیت پست سازمانی الزامی
+   * (`process_steps.requiredPostId`). اگر گام پستِ الزامی نداشته باشد یا
+   * شناسه تهی باشد، همان رفتار پیشین حفظ می‌شود (fail-open برای سازگاری).
+   */
+  actorUserId?: number;
   actorRole: string;
   action: 'APPROVE' | 'REJECT' | 'RETURN_FOR_REVISION' | 'ESCALATE';
   note?: string;
@@ -942,6 +954,32 @@ export async function advanceWorkflowStep(params: {
     const [currentStep] = req.currentStepId
       ? await tx.select().from(process_steps).where(eq(process_steps.id, req.currentStepId)).limit(1)
       : [undefined];
+
+    // ── گیت پست سازمانی الزامی (بخش B — G8): گامِ دارای requiredPostId فقط
+    //    برای کاربری قابل اجراست که در همان لحظه آن پست را فعال داشته باشد.
+    //    بدون actorUserId یا بدون requiredPostId → رفتار پیشین (fail-open برای سازگاری).
+    if (currentStep?.requiredPostId && params.actorUserId) {
+      const [actor] = await tx
+        .select({ universityId: users.universityId })
+        .from(users)
+        .where(eq(users.id, params.actorUserId))
+        .limit(1);
+      const allowed = await hasActivePost(
+        params.actorUserId,
+        actor?.universityId ?? 0,
+        currentStep.requiredPostId,
+        now,
+      );
+      if (!allowed) {
+        return {
+          result: {
+            status: 'POST_REQUIRED' as const,
+            requiredPostId: currentStep.requiredPostId,
+          } as AdvanceResult,
+          dispatch: null,
+        };
+      }
+    }
 
     const allSteps = await tx
       .select()
