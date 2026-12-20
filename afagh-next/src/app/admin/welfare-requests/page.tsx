@@ -106,7 +106,7 @@ export default async function AdminWelfareRequestsPage({
           </label>
           <button type="submit" className="btn btn-secondary">اعمال فیلتر</button>
           {(statusFilter || kindFilter) && (
-            <Link href="/admin/welfare-requests" className="btn">حذف فیلتر</Link>
+            <Link prefetch={false} href="/admin/welfare-requests" className="btn">حذف فیلتر</Link>
           )}
         </form>
       </section>

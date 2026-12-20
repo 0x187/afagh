@@ -82,7 +82,7 @@ export default async function SupervisorReviewsPage({
             <input name="student" defaultValue={student} placeholder="Ù†Ø§Ù… ÛŒØ§ Ø´Ù…Ø§Ø±Ù‡ Ø¯Ø§Ù†Ø´Ø¬ÙˆÛŒÛŒ..." className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
           </label>
           <button type="submit" className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white">Ø§Ø¹Ù…Ø§Ù„ ÙÛŒÙ„ØªØ±</button>
-          <Link href="/admin/supervisor-reviews" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 text-center">Ù¾Ø§Ú© Ú©Ø±Ø¯Ù†</Link>
+          <Link prefetch={false} href="/admin/supervisor-reviews" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 text-center">Ù¾Ø§Ú© Ú©Ø±Ø¯Ù†</Link>
         </form>
       </section>
 
