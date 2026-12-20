@@ -99,21 +99,21 @@ export async function listReviews(filters: ListSupervisorReviewsFilters = {}): P
       enrollmentId: enrollment_supervisor_reviews.enrollmentId,
       universityId: enrollment_supervisor_reviews.universityId,
       reviewerUserId: enrollment_supervisor_reviews.reviewerUserId,
-      reviewerFirstName: sql<string | null>`ru_person."firstName"`,
-      reviewerLastName: sql<string | null>`ru_person."lastName"`,
+      reviewerFirstName: sql<string | null>`ru."firstName"`,
+      reviewerLastName: sql<string | null>`ru."lastName"`,
       status: enrollment_supervisor_reviews.status,
       comment: enrollment_supervisor_reviews.comment,
       createdAt: enrollment_supervisor_reviews.createdAt,
       updatedAt: enrollment_supervisor_reviews.updatedAt,
       studentId: students.id,
       studentCode: students.studentCode,
-      studentFirstName: sql<string | null>`stu_person."firstName"`,
-      studentLastName: sql<string | null>`stu_person."lastName"`,
+      studentFirstName: sql<string | null>`"users"."firstName"`,
+      studentLastName: sql<string | null>`"users"."lastName"`,
       courseTitle: courses.title,
       courseCode: courses.code,
       groupNumber: course_offerings.groupNumber,
-      professorFirstName: sql<string | null>`prof_person."firstName"`,
-      professorLastName: sql<string | null>`prof_person."lastName"`,
+      professorFirstName: sql<string | null>`prof_u."firstName"`,
+      professorLastName: sql<string | null>`prof_u."lastName"`,
       termId: course_offerings.termId,
     })
     .from(enrollment_supervisor_reviews)
@@ -122,21 +122,18 @@ export async function listReviews(filters: ListSupervisorReviewsFilters = {}): P
     .innerJoin(users, eq(users.id, students.userId))
     .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
     .innerJoin(courses, eq(courses.id, course_offerings.courseId))
-    .leftJoin(sql`persons as stu_person`, sql`stu_person.id = ${users.personId}`)
-    .leftJoin(sql`users as ru`, sql`ru.id = ${enrollment_supervisor_reviews.reviewerUserId}`)
-    .leftJoin(sql`persons as ru_person`, sql`ru_person.id = ru."personId"`)
-    .leftJoin(staff, eq(staff.id, course_offerings.professorId))
+        .leftJoin(sql`users as ru`, sql`ru.id = ${enrollment_supervisor_reviews.reviewerUserId}`)
+        .leftJoin(staff, eq(staff.id, course_offerings.professorId))
     .leftJoin(sql`users as prof_u`, sql`prof_u.id = ${staff.userId}`)
-    .leftJoin(sql`persons as prof_person`, sql`prof_person.id = prof_u."personId"`)
-    .where(
+        .where(
       and(
         ...conditions,
         profQ
-          ? sql`concat_ws(' ', prof_person."firstName", prof_person."lastName") ilike ${'%' + profQ + '%'}`
+          ? sql`concat_ws(' ', prof_u."firstName", prof_u."lastName") ilike ${'%' + profQ + '%'}`
           : undefined,
         studentQ
           ? or(
-              sql`concat_ws(' ', stu_person."firstName", stu_person."lastName") ilike ${'%' + studentQ + '%'}`,
+              sql`concat_ws(' ', "users"."firstName", "users"."lastName") ilike ${'%' + studentQ + '%'}`,
               ilike(students.studentCode, `%${studentQ}%`),
             )
           : undefined,
