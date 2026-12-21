@@ -93,6 +93,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const deadlineRef = useRef<number>(0);
   const submittingRef = useRef(false);
   const statusRef = useRef<string>('');
+  // P2-E4 (منع): بافر محلی پاسخ‌ها فقط برای آزمون‌های بدون نظارت (level=NONE)
+  // مجاز است؛ در آزمون‌های BASIC/STRICT پاسخ فقط با ذخیرهٔ سرور معتبر است
+  // و هیچ نسخهٔ محلیِ قابل‌بازیابی نگه داشته نمی‌شود.
+  const localBufferAllowedRef = useRef(false);
 
   const emptyCount = useMemo(() => {
     if (!data) return 0;
@@ -100,6 +104,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   }, [data, answers]);
 
   const persistLocal = useCallback(() => {
+    if (!localBufferAllowedRef.current) return;
     try {
       localStorage.setItem(lsKey, JSON.stringify({
         answers: answersRef.current,
@@ -156,6 +161,12 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         setRemaining(d.remainingMs);
         // P1-E2: انحراف ساعت کلاینت نسبت به سرور — زمان اقدام با ساعت سرور ثبت میشود
         skewRef.current = new Date(d.serverNow).getTime() - Date.now();
+        // P2-E4: فقط آزمون بدون نظارت بافر محلی دارد؛ بافرِ کهنهٔ آزمون
+        // نظارت‌شده (اگر از تلاشِ قبلی مانده) پاک می‌شود و بازیابی نمی‌گردد.
+        localBufferAllowedRef.current = d.lockdown?.policy?.level === 'NONE';
+        if (!localBufferAllowedRef.current) {
+          try { localStorage.removeItem(lsKey); } catch { /* ignore */ }
+        }
 
         const ans: Record<number, StudentAnswer> = { ...d.answers };
         const dirty = new Set<number>();
@@ -165,7 +176,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             seqs?: Record<number, number>;
             ats?: Record<number, string>;
           } | null;
-          if (local?.answers) {
+          if (localBufferAllowedRef.current && local?.answers) {
             for (const q of d.questions) {
               const server = d.answers[q.id];
               const loc = local.answers[q.id];
@@ -539,7 +550,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">
           <div className="font-black">ارسال آزمون ناموفق بود (تلاش شمارهٔ {submitFail.attempts})</div>
           <p className="mt-1 leading-6">
-            {submitFail.message} پاسخ‌های شما در حافظهٔ محلی دستگاه ذخیره مانده‌اند؛ صفحه را نبندید و دوباره تلاش کنید.
+            {submitFail.message}
+            {data?.lockdown.policy.level === 'NONE'
+              ? ' پاسخ‌های شما در حافظهٔ محلی دستگاه ذخیره مانده‌اند؛ صفحه را نبندید و دوباره تلاش کنید.'
+              : ' در این آزمون پاسخ‌ها فقط پس از ذخیره در سامانه معتبرند؛ صفحه را نبندید تا ارسال انجام شود.'}
             {dirtyCount > 0 && <b> ({dirtyCount} پاسخ در صف ارسال است.)</b>}
           </p>
           <button onClick={() => void doSubmit('MANUAL')} disabled={submitting}
