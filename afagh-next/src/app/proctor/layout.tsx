@@ -5,6 +5,8 @@ import { getSiblingAccounts } from '@/lib/account-switch';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
 import PanelSwitcher from '@/components/PanelSwitcher';
+import PortalNav from '@/components/portal/PortalNav';
+import { PROCTOR_GROUPS, type NavGroup } from '@/lib/portal-nav';
 import SessionLock from '@/components/SessionLock';
 import { logoutAction } from '../login/actions';
 
@@ -31,9 +33,17 @@ export default async function ProctorLayout({ children }: { children: React.Reac
   const [siblings, curUni, globalLogo] = await Promise.all([getSiblingAccounts().catch(() => []), getCurrentUniversity().catch(() => null), getSetting('UNIVERSITY_LOGO').catch(() => '')]);
   const uniLogoUrl = curUni?.logoUrl || globalLogo || null;
   const hasAdminRole = user.roles.some(r => ['ADMIN', 'EDU_EXPERT', 'VAULT_MANAGER'].includes(r));
+  /* سایدبار دسکتاپ (P0-5): مقصدِ «مدیریت امتحانات» فقط برای نقش‌های ستادی
+     می‌آید — دقیقاً همان گاردی که پیش‌تر لینکِ سربرگ داشت. */
+  const proctorGroups: NavGroup[] = hasAdminRole
+    ? PROCTOR_GROUPS.map(g => ({
+        ...g,
+        items: [...g.items, { href: '/admin/exams', label: 'مدیریت امتحانات', icon: '🧪' }],
+      }))
+    : PROCTOR_GROUPS;
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="app-page min-h-screen bg-slate-100">
       <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md print:hidden">
         <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 p-3.5 px-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -77,13 +87,20 @@ export default async function ProctorLayout({ children }: { children: React.Reac
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium">
+        {/* نوار مقصد در موبایل/تبلت می‌ماند؛ در `lg+` سایدبارِ مشترک
+            (`PortalNav`) همین مقصد را نشان می‌دهد (P0-5). */}
+        <nav className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium lg:hidden">
           <Link prefetch={false} href="/proctor" className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-800/80 text-white border border-indigo-600/50 transition-colors whitespace-nowrap">
             <span aria-hidden>📷</span> حضور و غیاب آزمون با QR-Code
           </Link>
         </nav>
       </header>
-      <main id="main" className="mx-auto max-w-[var(--portal-shell-max)] p-3 sm:p-5 pb-16">{children}</main>
+      {/* بدنهٔ دوستونه در دسکتاپ: سایدبارِ مشترک + محتوا (همان الگوی
+          سه کارتابلِ دیگر)؛ در موبایل سایدبار پنهان است. */}
+      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-16 sm:p-5 lg:gap-6">
+        <PortalNav groups={proctorGroups} surface="proctor" />
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-[var(--app-header-h)]">{children}</main>
+      </div>
       <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
     </div>
   );

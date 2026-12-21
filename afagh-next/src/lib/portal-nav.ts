@@ -1,10 +1,12 @@
 /**
- * دادهٔ ناوبریِ مشترکِ سه کارتابل (استاد / مدیر گروه / دانشجو).
+ * دادهٔ ناوبریِ مشترکِ پنج کارتابل (استاد / مدیر گروه / دانشجو / مراقب /
+ * دانش‌آموخته) — مدیریت سایدبار اختصاصی خودش را دارد (`AdminNav`).
  *
  * چرا: پیش‌تر هر کارتابل ناوبریِ خودش را داشت — استاد در دسکتاپ هیچ منویی
  * نداشت (نوار پایینش `md:hidden` بود)، مدیر گروه یک نوار قرصیِ افقیِ بریده با
  * اسکرول‌بارِ پنهان داشت و سایدبار دانشجو با `sticky top-0` زیر سربرگِ ۱۱۰px
- * می‌رفت. این ماژول فقط **داده** است (بدون React) تا هم لایهٔ سرور بتواند
+ * می‌رفت؛ مراقب یک نوار خطی در سربرگ داشت و دانش‌آموخته هیچ ناوبری داخلی.
+ * این ماژول فقط **داده** است (بدون React) تا هم لایهٔ سرور بتواند
  * گروه‌ها را به `PortalNav` بدهد و هم فهرستِ موبایل هر کارتابل دست‌نخورده بماند.
  *
  * هیچ کلاسِ تیلویندی این‌جا «ساخته» نمی‌شود؛ همهٔ رشته‌ها ثابت‌اند تا اسکنرِ
@@ -21,7 +23,7 @@ export type NavItem = {
 };
 export type NavGroup = { key: string; title: string; items: NavItem[] };
 
-export type PortalSurface = 'professor' | 'group-manager' | 'student';
+export type PortalSurface = 'professor' | 'group-manager' | 'student' | 'proctor' | 'alumni';
 
 export type PortalTheme = {
   /** عنوانِ نوارِ بالای سایدبار (و نامِ گفت‌وگوی موبایل). */
@@ -203,6 +205,29 @@ export const STUDENT_GROUPS: NavGroup[] = [
   },
 ];
 
+/* ── مراقب: یک مقصدِ اصلی؛ مقصدِ مدیریت امتحانات را خودِ layout فقط برای
+   نقش‌های ستادی می‌افزاید (گارد نقش، نقشهٔ دسکتاپ P0-5) ─────────────────── */
+export const PROCTOR_GROUPS: NavGroup[] = [
+  {
+    key: 'exam',
+    title: 'آزمون',
+    items: [
+      { href: '/proctor', label: 'حضور و غیاب آزمون با QR-Code', icon: '📷', exact: true },
+    ],
+  },
+];
+
+/* ── دانش‌آموخته: تک‌صفحه‌ای (درخواست خدمات + مدارک + پروفایل) ───────────── */
+export const ALUMNI_GROUPS: NavGroup[] = [
+  {
+    key: 'portal',
+    title: 'پورتال دانش‌آموختگان',
+    items: [
+      { href: '/alumni', label: 'صفحهٔ اصلی دانش‌آموختگان', icon: '🎓', exact: true },
+    ],
+  },
+];
+
 /* رنگِ هر کارتابل همان لهجهٔ فعلیِ خودش است: استاد نیلی، مدیر گروه فیروزه‌ای،
    دانشجو زمردی. رنگِ حلقه/کاشی/نوار هم هم‌خانوادهٔ همان لهجه است تا سایدبار
    شبیهِ هدرِ همان کارتابل بماند. */
@@ -254,5 +279,37 @@ export const PORTAL_THEME: Record<PortalSurface, PortalTheme> = {
     tileActive: 'bg-white text-emerald-700 ring-emerald-200 dark:bg-emerald-900/60 dark:text-emerald-200 dark:ring-emerald-700/70',
     focus:
       'focus-visible:ring-emerald-500/70 focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900',
+  },
+  proctor: {
+    sheetTitle: 'منوی مراقب',
+    navLabel: 'ناوبری کارتابل مراقب',
+    panel: 'bg-slate-900 text-white',
+    border: 'border-slate-200 dark:border-slate-700',
+    hover:
+      'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800/70 dark:hover:text-white',
+    active:
+      'bg-slate-100 font-extrabold text-slate-900 ring-slate-300 dark:bg-slate-800 dark:text-white dark:ring-slate-600',
+    muted: 'text-slate-500 dark:text-slate-400',
+    accent: 'bg-indigo-600 dark:bg-indigo-400',
+    tile: 'bg-slate-100 text-slate-500 ring-slate-200/80 group-hover:bg-white dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+    tileActive: 'bg-white text-indigo-700 ring-slate-300 dark:bg-indigo-950 dark:text-indigo-200 dark:ring-indigo-800',
+    focus:
+      'focus-visible:ring-slate-700/70 focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900',
+  },
+  alumni: {
+    sheetTitle: 'منوی دانش‌آموخته',
+    navLabel: 'ناوبری کارتابل دانش‌آموخته',
+    panel: 'bg-indigo-900 text-white',
+    border: 'border-slate-200 dark:border-slate-700',
+    hover:
+      'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800/70 dark:hover:text-white',
+    active:
+      'bg-indigo-50 font-extrabold text-indigo-900 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-100 dark:ring-indigo-800/70',
+    muted: 'text-slate-500 dark:text-slate-400',
+    accent: 'bg-indigo-700 dark:bg-indigo-400',
+    tile: 'bg-slate-100 text-slate-500 ring-slate-200/80 group-hover:bg-white dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+    tileActive: 'bg-white text-indigo-800 ring-indigo-200 dark:bg-indigo-900/60 dark:text-indigo-100 dark:ring-indigo-800/70',
+    focus:
+      'focus-visible:ring-indigo-700/70 focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-900',
   },
 };

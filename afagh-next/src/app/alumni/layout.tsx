@@ -4,6 +4,8 @@ import { alumniOf } from '@/lib/alumni';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
 import MessengerOnboardBanner from '@/components/MessengerOnboardBanner';
+import PortalNav from '@/components/portal/PortalNav';
+import { ALUMNI_GROUPS } from '@/lib/portal-nav';
 import { logoutAction } from '../login/actions';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +18,7 @@ export default async function AlumniLayout({ children }: { children: React.React
   if (!me) redirect('/student');
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col" dir="rtl">
+    <div className="app-page min-h-screen bg-slate-100 flex flex-col" dir="rtl">
       <header className="bg-indigo-900 text-white shadow-md sticky top-0 z-40 print:hidden">
         <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-wrap items-center justify-between gap-2 p-3.5 px-4">
           <div className="flex items-center gap-3">
@@ -53,7 +55,13 @@ export default async function AlumniLayout({ children }: { children: React.React
       <div className="mx-auto w-full max-w-[var(--portal-shell-max)] px-4 pt-3 print:hidden">
         <MessengerOnboardBanner />
       </div>
-      <main id="main" className="flex-1 max-w-[var(--portal-shell-max)] w-full mx-auto p-4">{children}</main>
+      {/* بدنهٔ دوستونه در دسکتاپ: سایدبارِ مشترکِ پورتال‌ها + محتوا
+          (نقشهٔ دسکتاپ P0-5 — پیش‌ازاین دانش‌آموخته هیچ ناوبری داخلی
+          نداشت و فقط «خروج» در سربرگ بود). */}
+      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] flex-1 items-start gap-4 p-4 lg:gap-6">
+        <PortalNav groups={ALUMNI_GROUPS} surface="alumni" />
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-[var(--app-header-h)]">{children}</main>
+      </div>
       <footer className="text-center text-2xs text-slate-400 py-4">
         ارتباط شما با دانشگاه پس از فراغت از تحصیل قطع نمی‌شود.
       </footer>
