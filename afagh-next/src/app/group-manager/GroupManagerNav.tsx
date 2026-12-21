@@ -39,7 +39,9 @@ export default function GroupManagerNav() {
         style={{ WebkitOverflowScrolling: 'touch' }}
       >
         {ITEMS.map(it => {
-          const active = it.exact ? pathname === it.href : pathname.startsWith(it.href);
+          const active = it.exact
+            ? pathname === it.href
+            : pathname === it.href || pathname.startsWith(it.href + '/');
           return (
             <li key={it.href} className="shrink-0">
               <Link prefetch={false}

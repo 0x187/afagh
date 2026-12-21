@@ -65,7 +65,11 @@ export default function ProfessorNav({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const isActive = (n: (typeof PROFESSOR_NAV)[number]) =>
-    n.exact ? pathname === n.href : pathname.startsWith(n.href);
+    // guard «/» مثل AdminNav: وگرنه `/professor/thesis-research-areas` و
+    // `/professor/thesis-requests` هر دو «پایان‌نامه‌های من» را هم روشن می‌کردند.
+    n.exact
+      ? pathname === n.href
+      : pathname === n.href || pathname.startsWith(n.href + '/');
 
   return (
     <>
@@ -120,41 +124,16 @@ export default function ProfessorNav({
           <aside className="absolute bottom-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
             {/* دستگیرهٔ کشیدن — نشانهٔ بصریِ «شیت» و کمک به درکِ بستن */}
             <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
-            <div className="flex items-center justify-between p-4 border-b border-slate-100 sticky top-0 bg-white">
-              <p className="font-extrabold text-slate-900">منوی استاد</p>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="بستن منو"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100"
-              >
-                ×
-              </button>
-            </div>
-            {/* ابزارهای سربرگ در موبایل به اینجا منتقل شدند (نیمسال/نقش/تم/خروج).
-                هر کدام در یک والد `relative` قرار می‌گیرند تا پنل بازشویشان
-                نسبت به همین ردیف باز شود، نسبت به کل شیت. */}
-            <div className="p-2 space-y-1.5 border-b border-slate-100 dark:border-slate-800">
-              <div className="relative">
-                <TermSwitcher terms={terms} selectedId={selectedId} />
-              </div>
-              <div className="relative">
-                <PanelSwitcher
-                  roles={roles}
-                  current="professor"
-                  permissionCount={permissionCount}
-                  groupTitle={groupTitle}
-                  siblings={siblings}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">حالت شب/روز</span>
-                <ThemeToggle />
-              </div>
-              {/* خروج — دکمهٔ آیکونیِ کوچک (بازخورد: دکمهٔ تمام‌عرض خیلی بزرگ بود).
-                  هدف لمسی ۴۴px حفظ می‌شود ولی فقط یک مربع کوچک با آیکون در می‌آید؛
-                  نام دسترس‌پذیر از طریق `aria-label`/`title` می‌ماند. */}
-              <div className="flex justify-end">
+            {/* ردیف بالا — بازخورد موبایل: عنوان «منوی استاد» کاربردی نداشت و حذف
+                شد؛ حالا همین ردیف فقط دو دکمهٔ آیکونی تم و خروج را دارد و × برای
+                بستن در سمت دیگر است. */}
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
+              <div className="flex items-center gap-1.5">
+                {/* تم روشن/تیره — قاب ۴۴px هم‌اندازهٔ دکمهٔ خروج؛ خودِ دکمهٔ ThemeToggle
+                    با سلکتور فرزند کاملاً داخل قاب کشیده می‌شود تا کل ۴۴px هدف لمسی باشد. */}
+                <div className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-100 transition-colors hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent">
+                  <ThemeToggle />
+                </div>
                 <form action={logoutAction}>
                   <button
                     type="submit"
@@ -170,6 +149,31 @@ export default function ProfessorNav({
                   </button>
                 </form>
               </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="بستن منو"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              >
+                ×
+              </button>
+            </div>
+            {/* نوار ابزار: نیمسال و کارتابل‌ها کنار هم در یک ردیف (بازخورد موبایل:
+                کادر نیمسال کوچک‌تر شد تا سوییچر کارتابل هم کنارش جا شود).
+                زمینهٔ تیره همانند سربرگ دسکتاپ است تا رنگ‌های سفیدِ این دو
+                سوییچر روی شیت سفید خوانا بمانند. خودِ این ردیف `relative` است تا
+                پنل بازشوی هر دو سوییچر در موبایل نسبت به کل عرض شیت باز شود. */}
+            <div className="relative flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="min-w-0 flex-1">
+                <TermSwitcher terms={terms} selectedId={selectedId} />
+              </div>
+              <PanelSwitcher
+                roles={roles}
+                current="professor"
+                permissionCount={permissionCount}
+                groupTitle={groupTitle}
+                siblings={siblings}
+              />
             </div>
             <div className="p-2 space-y-1">
               {PROFESSOR_NAV.map(n => {

@@ -51,7 +51,10 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
     ? NAV_ITEMS
     : NAV_ITEMS.filter(n => n.href !== '/student/thesis-proposal' && n.href !== '/student/thesis-supervisor');
   const isActive = (n: (typeof NAV_ITEMS)[number]) =>
-    n.exact ? pathname === n.href : pathname.startsWith(n.href);
+    // guard «/» مثل AdminNav تا پیشوند مشترک دو مقصد، هر دو را فعال نکند
+    n.exact
+      ? pathname === n.href
+      : pathname === n.href || pathname.startsWith(n.href + '/');
 
   return (
     <>
