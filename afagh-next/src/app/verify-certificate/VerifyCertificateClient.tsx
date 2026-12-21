@@ -17,9 +17,9 @@ function SearchButton() {
     <button
       type="submit"
       disabled={pending}
-      className="flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-500 disabled:opacity-50"
+      className="flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-500 disabled:opacity-50"
     >
-      {pending ? <span className="animate-spin text-sm">⏳</span> : <span>استعلام اصالت</span>}
+      {pending ? <><span className="animate-spin text-sm" aria-hidden>⏳</span> در حال استعلام…</> : <span>استعلام اصالت</span>}
     </button>
   );
 }
@@ -99,7 +99,7 @@ export default function VerifyCertificateClient({
   return (
     <div className="min-h-screen bg-slate-950 font-sans text-slate-100" dir="rtl">
       {/* سربرگ */}
-      <header className="sticky top-0 z-40 border-b border-indigo-900/60 bg-slate-950/90 backdrop-blur-md print:hidden">
+      <header className="sticky top-0 z-40 border-b border-indigo-900/60 bg-slate-950 print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-indigo-600 text-base font-black text-white shadow-lg shadow-indigo-600/30">آ</div>
@@ -108,7 +108,7 @@ export default function VerifyCertificateClient({
               <p className="text-2xs text-indigo-300">AFAGH University Official Certificate Verification Portal</p>
             </div>
           </div>
-          <Link prefetch={false} href="/open-courses" className="rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-bold text-slate-200 transition hover:bg-slate-700">
+          <Link prefetch={false} href="/open-courses" className="inline-flex min-h-[36px] items-center rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-bold text-slate-200 transition hover:bg-slate-700">
             ← کاتالوگ دوره‌های آزاد
           </Link>
         </div>
@@ -118,7 +118,7 @@ export default function VerifyCertificateClient({
         {/* فرم استعلام */}
         <div className="space-y-3 rounded-3xl border border-indigo-900/50 bg-slate-900 p-5 shadow-xl print:hidden">
           <h2 className="flex items-center gap-2 text-base font-black text-white">
-            <span>🔍</span>
+            <span aria-hidden>🔍</span>
             <span>استعلام شمارهٔ سریال گواهینامه:</span>
           </h2>
           <form action={formAction} className="flex flex-col gap-2 sm:flex-row">
@@ -133,7 +133,7 @@ export default function VerifyCertificateClient({
             <SearchButton />
           </form>
           {searchError && (
-            <div className="rounded-2xl border border-rose-800/80 bg-rose-950/60 p-3 text-xs font-bold text-rose-300">⚠️ {searchError}</div>
+            <div className="rounded-2xl border border-rose-800/80 bg-rose-950/60 p-3 text-xs font-bold text-rose-300"><span aria-hidden>⚠️</span> {searchError}</div>
           )}
           <p className="text-2xs text-slate-500">
             نتیجهٔ استعلام مستقیماً از پایگاه دادهٔ آموزش‌های آزاد خوانده می‌شود و اثر انگشت SHA-256 گواهینامه دوباره
@@ -152,6 +152,7 @@ export default function VerifyCertificateClient({
               className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full text-3xl ${
                 rejection.tone === 'amber' ? 'bg-amber-900 text-amber-300' : 'bg-rose-900 text-rose-300'
               }`}
+              aria-hidden
             >
               {rejection.icon}
             </div>
@@ -177,7 +178,7 @@ export default function VerifyCertificateClient({
         {isValid && cert && (
           <div className="flex flex-col items-start justify-between gap-3 rounded-3xl border border-emerald-500/60 bg-emerald-950/80 p-4 text-emerald-100 shadow-xl sm:flex-row sm:items-center print:hidden">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 text-xl font-black text-white">✓</div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 text-xl font-black text-white" aria-hidden>✓</div>
               <div>
                 <h3 className="text-sm font-black text-white">اصالت این گواهینامه رسماً تأیید می‌شود</h3>
                 <p className="text-xs text-emerald-300">{cert.message}</p>
@@ -185,9 +186,9 @@ export default function VerifyCertificateClient({
             </div>
             <button
               onClick={() => window.print()}
-              className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-md transition hover:bg-emerald-500"
+              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-md transition hover:bg-emerald-500"
             >
-              <span>🖨️ چاپ / ذخیرهٔ PDF</span>
+              <span aria-hidden>🖨️</span> چاپ / ذخیرهٔ PDF
             </button>
           </div>
         )}
@@ -253,10 +254,10 @@ export default function VerifyCertificateClient({
 
               <div className="space-y-1 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-center">
                 <span className="block font-mono text-3xs font-black text-indigo-950" dir="ltr">{cert.certificateNumber}</span>
-                <span className="mx-auto block max-w-[200px] truncate break-all font-mono text-[8px] text-slate-500" dir="ltr">
+                <span className="mx-auto block max-w-[200px] truncate break-all font-mono text-xs text-slate-500" dir="ltr">
                   SHA-256: {cert.verificationHash}
                 </span>
-                <span className="block text-[9px] text-emerald-700">✓ اثر انگشت امنیتی تأیید شد</span>
+                <span className="block text-xs text-emerald-700"><span aria-hidden>✓</span> اثر انگشت امنیتی تأیید شد</span>
               </div>
 
               <div className="space-y-1 text-center">

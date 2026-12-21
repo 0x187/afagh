@@ -68,7 +68,7 @@ export default function TermSwitcher({
                     <span className="opacity-60 font-mono" dir="ltr"> ({t.termCode})</span>
                   </span>
                   {t.isEffectiveCurrent && (
-                    <span className="shrink-0 text-[9px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
+                    <span className="shrink-0 text-xs bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
                       نیمسال جاری
                     </span>
                   )}

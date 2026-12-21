@@ -192,7 +192,7 @@ export default function ProfessorNav({
                         : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="text-base">{n.icon}</span>
+                    <span aria-hidden className="text-base">{n.icon}</span>
                     <span>{n.label}</span>
                   </Link>
                 );
@@ -203,7 +203,7 @@ export default function ProfessorNav({
                 className="flex min-h-[44px] items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-slate-600 hover:text-indigo-800 hover:bg-indigo-50 transition"
               >
                 <div className="flex items-center gap-2.5">
-                  <span>📖</span>
+                  <span aria-hidden>📖</span>
                   <span>راهنمای استاد</span>
                 </div>
                 <span className="text-3xs bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">راهنما</span>

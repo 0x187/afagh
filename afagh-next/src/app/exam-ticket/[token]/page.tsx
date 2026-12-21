@@ -92,8 +92,8 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
               <img src={photo} alt="عکس دانشجو" className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center text-slate-500">
-                <span className="text-2xl">👤</span>
-                <span className="mt-1 text-[9px] font-bold">بدون عکس</span>
+                <span className="text-2xl" aria-hidden>👤</span>
+                <span className="mt-1 text-xs font-bold">بدون عکس</span>
               </div>
             )}
           </div>
@@ -121,7 +121,7 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
 
         {/* برنامهٔ امتحانات */}
         <div className="space-y-3 text-xs">
-          <h2 className="font-bold text-slate-300">📋 دروس امتحانی و صندلی‌های تخصیص‌یافته:</h2>
+          <h2 className="font-bold text-slate-300"><span aria-hidden>📋</span> دروس امتحانی و صندلی‌های تخصیص‌یافته:</h2>
           {res.exams.length === 0 ? (
             <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-center text-slate-400">
               برای این دانشجو در ترم جاری امتحانی زمان‌بندی نشده است.
@@ -136,10 +136,10 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-2xs text-slate-400">
-                  <div>📅 تاریخ: {faNum(ex.examDate) || '—'}</div>
-                  <div>⏱️ ساعت: {faNum(ex.examTime)}</div>
-                  <div>🏛️ سالن: {ex.hallName ?? '—'}{ex.buildingName ? ` (${ex.buildingName})` : ''}</div>
-                  <div>👨‍🏫 استاد: {ex.professorName ?? '—'}</div>
+                  <div><span aria-hidden>📅</span> تاریخ: {faNum(ex.examDate) || '—'}</div>
+                  <div><span aria-hidden>⏱️</span> ساعت: {faNum(ex.examTime)}</div>
+                  <div><span aria-hidden>🏛️</span> سالن: {ex.hallName ?? '—'}{ex.buildingName ? ` (${ex.buildingName})` : ''}</div>
+                  <div><span aria-hidden>👨‍🏫</span> استاد: {ex.professorName ?? '—'}</div>
                 </div>
               </div>
             ))

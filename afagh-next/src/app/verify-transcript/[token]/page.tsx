@@ -55,7 +55,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
             )}
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-50 text-sm text-emerald-600">✓</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-50 text-sm text-emerald-600" aria-hidden>✓</span>
                 <h1 className="text-base font-black text-slate-900">کارنامهٔ تحصیلی معتبر است</h1>
               </div>
               <p className="mt-1 text-xs text-slate-500">{brand.title ?? 'دانشگاه غیرانتفاعی آفاق ارومیه'} — استعلام برخط</p>
@@ -66,8 +66,8 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
               <img src={photo} alt="عکس دانشجو" className="h-24 w-20 rounded-xl border-2 border-slate-200 object-cover shadow-sm" />
             ) : (
               <div className="flex h-24 w-20 flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400">
-                <span className="text-2xl">👤</span>
-                <span className="mt-1 text-[9px] font-bold">بدون عکس</span>
+                <span className="text-2xl" aria-hidden>👤</span>
+                <span className="mt-1 text-xs font-bold">بدون عکس</span>
               </div>
             )}
           </div>

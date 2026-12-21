@@ -166,7 +166,7 @@ export default function PanelSwitcher({
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-800">
-                          {s.kind === 'staff' ? '👨‍🏫 کد پرسنلی' : '🎓 شماره دانشجویی'} {s.code}
+                          {s.kind === 'staff' ? <><span aria-hidden>👨‍🏫</span> کد پرسنلی</> : <><span aria-hidden>🎓</span> شماره دانشجویی</>} {s.code}
                         </p>
                         <p className="truncate text-2xs text-slate-500">
                           {s.name}{s.universityTitle ? ` · ${s.universityTitle}` : ''}

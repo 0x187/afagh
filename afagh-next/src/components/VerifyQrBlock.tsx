@@ -67,7 +67,7 @@ export default function VerifyQrBlock({
               </p>
             ) : null}
             {systemPath ? (
-              <p className="break-all font-mono text-[8px] text-slate-500" dir="ltr">{systemPath}</p>
+              <p className="break-all font-mono text-xs text-slate-500" dir="ltr">{systemPath}</p>
             ) : null}
             {expiresAt ? (
               <p>

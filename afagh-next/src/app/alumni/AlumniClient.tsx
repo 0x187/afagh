@@ -77,7 +77,7 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
   return (
     <div className="space-y-4">
       <div className="card p-4 bg-gradient-to-l from-indigo-800 to-violet-900 text-white">
-        <h1 className="text-base sm:text-lg font-black">{me.fullName} عزیز، به جمع دانش‌آموختگان خوش آمدید 🎓</h1>
+        <h1 className="text-base sm:text-lg font-black">{me.fullName} عزیز، به جمع دانش‌آموختگان خوش آمدید <span aria-hidden>🎓</span></h1>
         <p className="text-2xs text-indigo-100 mt-1 leading-6">
           شمارهٔ دانشجویی {faNum(me.studentCode)} — {me.majorName ?? '—'} / {me.degreeTitle ?? '—'}
           {me.entryYear ? ` — ورودی ${faNum(me.entryYear)}` : ''}
@@ -86,7 +86,7 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
 
       {msg && (
         <div className={`card p-3 text-xs font-bold ${msg.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-          {msg.text} <button className="float-left text-slate-400" onClick={() => setMsg(null)}>✕</button>
+          {msg.text} <button type="button" aria-label="بستن پیام" title="بستن پیام" className="float-left inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/60" onClick={() => setMsg(null)}><span aria-hidden>✕</span></button>
         </div>
       )}
 
@@ -100,9 +100,9 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
               <div className="text-xs font-black text-slate-800">{DEGREE_LABEL[g.degreeType] ?? g.degreeType}</div>
               <div className="text-3xs font-mono text-slate-500">سریال: {g.serialNo}</div>
               {g.ministryVerificationCode && <div className="text-3xs font-mono text-slate-500">کد صحت وزارت: {g.ministryVerificationCode}</div>}
-              <div className="text-3xs text-slate-500">تاریخ صدور: {dt(g.issuedAt)} — {g.isDelivered ? 'تحویل شده ✅' : 'در انتظار تحویل'}</div>
+              <div className="text-3xs text-slate-500">تاریخ صدور: {dt(g.issuedAt)} — {g.isDelivered ? <>تحویل شده <span aria-hidden>✅</span></> : 'در انتظار تحویل'}</div>
               <a href={`/verify-degree/${g.verifyCode}`} target="_blank" rel="noreferrer"
-                className="inline-block px-2 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-3xs font-black">صفحهٔ استعلام و QR</a>
+                className="inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-3xs font-black">صفحهٔ استعلام و QR</a>
             </div>
           ))}
         </div>
@@ -171,11 +171,11 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
                       {/* ⛔ ثبت پرداخت از سمت دانش‌آموخته حذف شد — تسویه با تأیید واحد مالی */}
                       <button onClick={() => pay(r.id)} disabled={pending}
                         title="مبلغ را به واحد مالی پرداخت کنید؛ پس از تأیید کارشناس، درخواست به کارتابل اداره آموزش می‌رود."
-                        className="px-2 py-1 rounded-lg bg-slate-600 text-white text-3xs font-black disabled:opacity-50">راهنمای پرداخت</button>
+                        className="inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-lg bg-slate-600 text-white text-3xs font-black disabled:opacity-50">راهنمای پرداخت</button>
                     </>
                   )}
                   {r.resultFileUrl && isSafeLinkUrl(r.resultFileUrl) && (
-                    <a href={r.resultFileUrl} className="px-2 py-1 rounded-lg bg-slate-100 text-3xs font-black">دریافت فایل</a>
+                    <a href={r.resultFileUrl} className="inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-lg bg-slate-100 text-3xs font-black">دریافت فایل</a>
                   )}
                 </td>
               </tr>
@@ -206,8 +206,8 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
             </label>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-xs font-bold">
-          <input type="checkbox" checked={profile.allowContact} onChange={e => setProfile({ ...profile, allowContact: e.target.checked })} />
+        <label className="flex min-h-[44px] items-center gap-2 text-xs font-bold">
+          <input type="checkbox" checked={profile.allowContact} onChange={e => setProfile({ ...profile, allowContact: e.target.checked })} className="h-5 w-5 shrink-0 accent-indigo-700" />
           دانشگاه می‌تواند برای فرصت‌های شغلی و رویداد‌ها با من تماس بگیرد.
         </label>
         <button onClick={saveProf} disabled={pending}

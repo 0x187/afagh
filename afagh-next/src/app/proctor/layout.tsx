@@ -41,7 +41,7 @@ export default async function ProctorLayout({ children }: { children: React.Reac
               // eslint-disable-next-line @next/next/no-img-element
               <img src={uniLogoUrl} alt="نشان دانشگاه" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow-inner shrink-0" />
             ) : (
-              <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'}>
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'} aria-hidden>
                 🏛️
               </div>
             )}
@@ -64,13 +64,13 @@ export default async function ProctorLayout({ children }: { children: React.Reac
             {hasAdminRole && (
               <Link prefetch={false}
                 href="/admin/exams"
-                className="text-xs bg-indigo-900/90 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/60 px-3 py-1.5 rounded-lg transition-colors font-bold"
+                className="inline-flex min-h-[44px] items-center text-xs bg-indigo-900/90 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/60 px-3 py-1.5 rounded-lg transition-colors font-bold"
               >
                 مدیریت امتحانات ←
               </Link>
             )}
             <form action={logoutAction}>
-              <button className="text-xs bg-rose-900/80 hover:bg-rose-900 text-rose-200 border border-rose-700/60 px-3 py-1.5 rounded-lg transition-colors font-medium">
+              <button className="inline-flex min-h-[44px] items-center text-xs bg-rose-900/80 hover:bg-rose-900 text-rose-200 border border-rose-700/60 px-3 py-1.5 rounded-lg transition-colors font-medium">
                 خروج
               </button>
             </form>
@@ -78,8 +78,8 @@ export default async function ProctorLayout({ children }: { children: React.Reac
         </div>
 
         <nav className="mx-auto flex max-w-6xl gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium overflow-x-auto">
-          <Link prefetch={false} href="/proctor" className="px-3 py-1.5 rounded-lg bg-indigo-800/80 text-white border border-indigo-600/50 transition-colors whitespace-nowrap">
-            📷 حضور و غیاب آزمون با QR-Code
+          <Link prefetch={false} href="/proctor" className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-800/80 text-white border border-indigo-600/50 transition-colors whitespace-nowrap">
+            <span aria-hidden>📷</span> حضور و غیاب آزمون با QR-Code
           </Link>
         </nav>
       </header>

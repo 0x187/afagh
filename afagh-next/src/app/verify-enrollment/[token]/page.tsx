@@ -89,8 +89,8 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
               <img src={photo} alt="عکس دانشجو" className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center text-slate-500">
-                <span className="text-2xl">👤</span>
-                <span className="mt-1 text-[9px] font-bold">بدون عکس</span>
+                <span className="text-2xl" aria-hidden>👤</span>
+                <span className="mt-1 text-xs font-bold">بدون عکس</span>
               </div>
             )}
           </div>

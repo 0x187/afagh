@@ -165,7 +165,7 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  onChange={e => setQ(e.target.value)}
  placeholder="جست‌وجوی ماژول…"
  aria-label="جست‌وجوی ماژول"
- className={`w-full min-h-[44px] rounded-lg border py-2 ps-8 pe-2.5 text-xs focus:outline-none sm:min-h-0 sm:py-1.5 ${th.navInput}`}
+ className={`w-full min-h-[44px] rounded-lg border py-2 ps-8 pe-2.5 text-xs focus:outline-none ${th.navInput}`}
  />
  </div>
  </div>

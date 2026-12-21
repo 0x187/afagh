@@ -82,7 +82,7 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
                 }`}
               >
-                <span className="text-base">{n.icon}</span>
+                <span aria-hidden className="text-base">{n.icon}</span>
                 <span className="text-3xs leading-tight line-clamp-2 text-center min-h-[24px] flex items-center">
                   {TAB_LABELS[n.href] ?? n.label}
                 </span>
@@ -95,7 +95,7 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
             aria-label="باز کردن منوی کامل"
             className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all"
           >
-            <span className="text-base leading-none">☰</span>
+            <span aria-hidden className="text-base leading-none">☰</span>
             <span className="text-3xs leading-tight">منو</span>
           </button>
         </div>
@@ -132,12 +132,12 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="text-base">{n.icon}</span>
+                      <span aria-hidden className="text-base">{n.icon}</span>
                       <span>{n.label}</span>
                     </div>
                     {n.badge && (
                       <span
-                        className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-black ${
+                        className={`text-2xs px-1.5 py-0.5 rounded font-mono font-black ${
                           active ? 'bg-emerald-900 text-emerald-100' : 'bg-slate-100 text-slate-600'
                         }`}
                       >
@@ -153,7 +153,7 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
                 className="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 transition"
               >
                 <div className="flex items-center gap-2.5">
-                  <span>📖</span>
+                  <span aria-hidden>📖</span>
                   <span>راهنمای دانشجو</span>
                 </div>
                 <span className="text-3xs bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">راهنما</span>

@@ -47,7 +47,7 @@ export default function GroupManagerNav() {
               <Link prefetch={false}
                 href={it.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ${
+                className={`flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors ${
                   active
                     ? 'bg-white text-teal-900 shadow-sm'
                     : 'text-teal-100/85 hover:bg-white/10 hover:text-white'

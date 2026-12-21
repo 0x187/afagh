@@ -29,14 +29,14 @@ export function HelpTopBar({ role, title }: { role?: string; title?: string }) {
       <span className="flex items-center gap-2">
         <Link prefetch={false}
           href="/help"
-          className="rounded-xl border border-slate-200 px-3 py-1.5 text-2xs font-bold text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+          className="inline-flex min-h-[36px] items-center rounded-xl border border-slate-200 px-3 py-1.5 text-2xs font-bold text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
         >
           مرکز راهنما
         </Link>
         {home && (
           <Link prefetch={false}
             href={home.href}
-            className="rounded-xl bg-emerald-600 px-3 py-1.5 text-2xs font-black text-white hover:bg-emerald-500"
+            className="inline-flex min-h-[36px] items-center rounded-xl bg-emerald-600 px-3 py-1.5 text-2xs font-black text-white hover:bg-emerald-500"
           >
             → بازگشت به {home.label}
           </Link>
@@ -53,7 +53,7 @@ export function HelpBreadcrumbs({ trail }: { trail: Crumb[] }) {
         <span key={i} className="flex items-center gap-1.5">
           {i > 0 && <span className="text-slate-300">‹</span>}
           {c.href ? (
-            <Link prefetch={false} href={c.href} className="rounded px-1 py-0.5 font-bold text-indigo-700 hover:bg-indigo-50 hover:underline">
+            <Link prefetch={false} href={c.href} className="inline-flex min-h-6 items-center rounded-lg px-2 py-0.5 font-bold text-indigo-700 hover:bg-indigo-50 hover:underline">
               {c.label}
             </Link>
           ) : (
@@ -85,7 +85,7 @@ export function HelpPrevNext({ prev, next, listHref, listLabel }: { prev: PrevNe
         href={listHref}
         className="block rounded-2xl border border-slate-200 bg-slate-50 p-3 text-center text-xs font-black text-slate-600 hover:border-slate-400"
       >
-        <span className="block text-lg">📚</span>
+        <span className="block text-lg" aria-hidden>📚</span>
         {listLabel}
       </Link>
       <div>
