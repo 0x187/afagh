@@ -253,5 +253,48 @@ ok(/notifyGradePublished/.test(gradingEngine) && /result\.status === 'GRADED'/.t
 ok(/EXAM_GRADE_PUBLISHED/.test(gradingEngine) && /optedOut/.test(gradingEngine),
   'انتشار گروهی نتایج اعلان درونسامانه‌ای با فیلتر ترجیح کاربر میفرستد');
 
+console.log('\n— موج تکمیلی دسکتاپ/موبایل (P0-3/P0-1/P0-2/P1-4/P2-4/P1-1/P1-5) —');
+ok(existsSync(path.join(SRC, 'components', 'ui', 'useFocusTrap.ts')), 'هوک مشترک دام فوکوس (useFocusTrap) وجود دارد');
+ok(/useFocusTrap\(panelRef, open/.test(adminNavSrc), 'کشوی مدیریت با دام فوکوس و بازگردانی فوکوس بسته می‌شود (P0-3)');
+ok(/searchInputRef/.test(adminNavSrc) && /isCtrlK/.test(adminNavSrc), 'میانبر جست‌وجوی ماژول (/ یا Ctrl+K) در سایدبار مدیریت هست (P2-1)');
+ok(/<DensityToggle \/>/.test(adminNavSrc), 'تاگل تراکم جدول در فوتر سایدبار مدیریت هست (P2-4)');
+ok(existsSync(path.join(SRC, 'components', 'ui', 'DensityToggle.tsx')), 'کامپوننت DensityToggle وجود دارد');
+ok(/data-table-density="compact"/.test(globals), 'قاعدهٔ تراکم فشردهٔ جدول در globals.css هست');
+ok(/--portal-shell-max: 1600px/.test(globals) && /--app-header-h: 6\.5rem/.test(globals),
+  'توکن‌های عرض پوسته و ارتفاع هدر منبع واحد دارند (P0-1/P1-1)');
+ok(/\.dt-head thead th\s*\{/.test(globals), 'سرستون چسبان دسکتاپ (.dt-head) در globals.css تعریف شده است (P0-2)');
+const dataTableSrc = read(path.join(SRC, 'components', 'DataTable.tsx'));
+ok(/export function ServerTh[\s\S]*?aria-sort=/.test(dataTableSrc), 'ServerTh وضعیت مرتب‌سازی را با aria-sort اعلام می‌کند (P0-2)');
+const accountingSrc = read(path.join(SRC, 'app', 'admin', 'accounting', 'AccountingClient.tsx'));
+ok(/dt-head rt rt--scroll/.test(accountingSrc) && /<caption className="sr-only">/.test(accountingSrc)
+  && /<th scope="col"/.test(accountingSrc),
+  'جدول‌های حسابداری سرستون چسبان + caption + scope دارند (P0-2/P2-2)');
+ok(/localBufferAllowedRef/.test(attemptRunner) && /policy\?\.level === 'NONE'/.test(attemptRunner),
+  'بافر محلی پاسخ فقط آزمون بدون نظارت را می‌پذیرد (P2-E4)');
+const accessFormsSrc = read(path.join(SRC, 'app', 'applicant', 'AccessForms.tsx'));
+const applicantPageSrc = read(path.join(SRC, 'app', 'applicant', 'page.tsx'));
+ok(/sharedNcProps/.test(accessFormsSrc) && /<AccessForms /.test(applicantPageSrc),
+  'کد ملی داوطلب در هر دو فرم یکی است و دوبار تایپ نمی‌شود (P1-5)');
+const loginPageSrc = read(path.join(SRC, 'app', 'login', 'page.tsx'));
+ok(!/به دلیل عدم فعالیت/.test(loginPageSrc), 'بنر انقضای نشست در صفحهٔ ورود نمایش داده نمی‌شود');
+const studentNavSrc = read(path.join(SRC, 'app', 'student', 'StudentNav.tsx'));
+const professorNavSrc = read(path.join(SRC, 'app', 'professor', 'ProfessorNav.tsx'));
+ok(/STUDENT_GROUPS/.test(studentNavSrc) && /PROFESSOR_GROUPS/.test(professorNavSrc),
+  'شیت «بیشتر» در موبایل با گروه‌های سایدبار دسکتاپ چیده می‌شود (P1-1)');
+const studentDashSrc = read(path.join(SRC, 'app', 'student', 'page.tsx'));
+ok(/وظیفهٔ بعدی/.test(studentDashSrc) && /listInboxForUser/.test(studentDashSrc),
+  'داشبورد دانشجو وظیفهٔ بعدی و شمارندهٔ خوانده‌نشده دارد (P1-2/P1-4)');
+const proctorLayoutSrc = read(path.join(SRC, 'app', 'proctor', 'layout.tsx'));
+const alumniLayoutSrc = read(path.join(SRC, 'app', 'alumni', 'layout.tsx'));
+ok(/surface="proctor"/.test(proctorLayoutSrc) && /surface="alumni"/.test(alumniLayoutSrc),
+  'سایدبار مشترک به مراقب و دانش‌آموخته هم وصل است (P0-5)');
+const helpNavSrc = read(path.join(SRC, 'components', 'help', 'HelpNav.tsx'));
+ok(!/min-h-\[36px\]/.test(helpNavSrc) && !/min-h-6/.test(helpNavSrc),
+  'اهداف لمسی HelpNav به ۴۴px رسیده‌اند');
+const examTicketSrc = read(path.join(SRC, 'app', 'exam-ticket', '[token]', 'page.tsx'));
+ok(/sticky top-0/.test(examTicketSrc) && !/backdrop-blur/.test(examTicketSrc),
+  'بلیت آزمون هدر چسبان بدون backdrop-blur دارد');
+ok(!/\.app-nav[__\s,{:\[]/.test(mobileTables), 'CSS مردهٔ drawer (.app-nav) از mobile-tables.css حذف شده است');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);
