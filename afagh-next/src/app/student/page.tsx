@@ -164,18 +164,18 @@ export default async function StudentDashboardPage() {
           <span className="text-xs text-slate-500 font-bold">سامانه یکپارچه آفاق</span>
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
+        <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4">
           <Link prefetch={false}
             href="/student/enroll"
-            className="card p-4 bg-white hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🛒" className="h-5 w-5" />
               </div>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-emerald-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-emerald-900 transition">
                 انتخاب واحد
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -184,15 +184,15 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/exam-card"
-            className="card p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 📇
               </div>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
                 کارت آزمون
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -201,15 +201,15 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/enroll-confirm"
-            className="card p-4 bg-white hover:bg-lime-50/50 border border-slate-200 hover:border-lime-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-lime-50/50 border border-slate-200 hover:border-lime-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-lime-100 text-lime-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-lime-100 text-lime-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🖨️" className="h-5 w-5" />
               </div>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-lime-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-lime-900 transition">
                 تأییدیه
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -218,10 +218,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/transcript"
-            className="card p-4 bg-white hover:bg-indigo-50/50 border border-slate-200 hover:border-indigo-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-indigo-50/50 border border-slate-200 hover:border-indigo-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 📜
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">
@@ -229,7 +229,7 @@ export default async function StudentDashboardPage() {
               </span>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-indigo-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-indigo-900 transition">
                 کارنامه
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -238,10 +238,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/virtual-classes"
-            className="card p-4 bg-white hover:bg-sky-50/50 border border-slate-200 hover:border-sky-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-sky-50/50 border border-slate-200 hover:border-sky-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 💻
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-bold animate-pulse">
@@ -249,7 +249,7 @@ export default async function StudentDashboardPage() {
               </span>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-sky-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-sky-900 transition">
                 کلاس آنلاین
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -258,10 +258,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/schedule"
-            className="card p-4 bg-white hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📅" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
@@ -269,7 +269,7 @@ export default async function StudentDashboardPage() {
               </span>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-amber-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-amber-900 transition">
                 برنامه و آزمون
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -278,10 +278,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/requests"
-            className="card p-4 bg-white hover:bg-purple-50/50 border border-slate-200 hover:border-purple-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-purple-50/50 border border-slate-200 hover:border-purple-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📋" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-bold">
@@ -289,7 +289,7 @@ export default async function StudentDashboardPage() {
               </span>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-purple-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-purple-900 transition">
                 میز خدمات
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -298,10 +298,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/chart"
-            className="card p-4 bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-rose-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-rose-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🗺️" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-bold">
@@ -309,7 +309,7 @@ export default async function StudentDashboardPage() {
               </span>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-rose-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-rose-900 transition">
                 چارت درسی
               </h3>
               {/* توضیح در hover از طریق title */}
@@ -320,10 +320,10 @@ export default async function StudentDashboardPage() {
             <>
               <Link prefetch={false}
                 href="/student/thesis-supervisor"
-                className="card p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+                className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-10 h-10 rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                     <Icon emoji="🧑‍🏫" className="h-5 w-5" />
                   </div>
                   <span className="hidden sm:inline-flex text-3xs bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-bold">
@@ -331,7 +331,7 @@ export default async function StudentDashboardPage() {
                   </span>
                 </div>
                 <div className="mt-3">
-                  <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
+                  <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
                     انتخاب استاد راهنما
                   </h3>
                   {/* توضیح در hover از طریق title */}
@@ -340,10 +340,10 @@ export default async function StudentDashboardPage() {
 
               <Link prefetch={false}
                 href="/student/thesis-proposal"
-                className="card p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+                className="card p-2.5 sm:p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
               >
                 <div className="flex items-start justify-between">
-                  <div className="w-10 h-10 rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                     <Icon emoji="🔬" className="h-5 w-5" />
                   </div>
                   <span className="hidden sm:inline-flex text-3xs bg-violet-100 text-violet-800 px-2 py-0.5 rounded-full font-bold">
@@ -351,7 +351,7 @@ export default async function StudentDashboardPage() {
                   </span>
                 </div>
                 <div className="mt-3">
-                  <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-violet-900 transition">
+                  <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-violet-900 transition">
                     پایان‌نامه و پروپوزال
                   </h3>
                   {/* توضیح در hover از طریق title */}
@@ -362,10 +362,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/documents"
-            className="card p-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
             <div className="flex items-start justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📁" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-slate-100 text-slate-800 px-2 py-0.5 rounded-full font-bold">
@@ -373,7 +373,7 @@ export default async function StudentDashboardPage() {
               </span>
             </div>
             <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-2xs sm:text-sm leading-tight group-hover:text-slate-900 transition">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-slate-900 transition">
                 مدارک
               </h3>
               {/* توضیح در hover از طریق title */}

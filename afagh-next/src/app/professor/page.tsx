@@ -201,56 +201,63 @@ export default async function ProfessorHome() {
   ];
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="flex flex-col gap-6" dir="rtl">
 
       {/* اعلان‌های زمان‌بندی‌شدهٔ فعال دانشگاه (P1-06) */}
-      <AnnouncementsBanner items={activeAnnouncements} />
+      <div className="order-1">
+        <AnnouncementsBanner items={activeAnnouncements} />
+      </div>
 
       {/* ویجت کلاس مجازی فقط وقتی رندر می‌شود که در سامانه برای این استاد
           اتاق کلاس آنلاین تعریف شده باشد. اگر Moodle/BBB راه‌اندازی نشده
           باشد، این بلوک به‌کل از داشبورد حذف می‌شود (نه با پیام «خالی»). */}
       {(demo || vcConfigured) && (
-        <VirtualClassroomWidget
-          user={{ id: user.id, name: user.name, role: 'PROFESSOR' }}
-          initialSessions={demo ? DEMO_LIVE_SESSIONS : liveSessions}
-          recordings={demo ? DEMO_RECORDINGS : undefined}
-        />
+        <div className="order-2">
+          <VirtualClassroomWidget
+            user={{ id: user.id, name: user.name, role: 'PROFESSOR' }}
+            initialSessions={demo ? DEMO_LIVE_SESSIONS : liveSessions}
+            recordings={demo ? DEMO_RECORDINGS : undefined}
+          />
+        </div>
       )}
 
       {/* ── ویترینِ صفحهٔ اول ────────────────────────────────────────────────
           پیش‌تر یک نوارِ چهارکاشیِ تخت بود که هم بی‌عنوان شروع می‌شد و هم از
           سربرگ جدا افتاده بود؛ حالا عنوان/نیمسال و همان چهار عدد در یک بلوکِ
           واحد و هم‌تراز با ویترینِ سه کارتابل دیگر. */}
-      <PanelHero
-        tone="indigo"
-        icon="🎓"
-        eyebrow="کارتابل استاد"
-        title="میز کار استاد"
-        subtitle={
-          term?.title
-            ? `نیمسال جاری: ${term.title} — خلاصهٔ تدریس، حضور، قرارداد و مهلت نمرات شما`
-            : 'نیمسال جاری برای شما تعیین نشده است؛ در صورت نیاز با آموزش تماس بگیرید.'
-        }
-        stats={stats.map(s => ({ label: s.label, value: s.value, tone: s.tone, title: s.title }))}
-      />
+      <div className="order-3">
+        <PanelHero
+          tone="indigo"
+          icon="🎓"
+          eyebrow="کارتابل استاد"
+          title="میز کار استاد"
+          subtitle={
+            term?.title
+              ? `نیمسال جاری: ${term.title} — خلاصهٔ تدریس، حضور، قرارداد و مهلت نمرات شما`
+              : 'نیمسال جاری برای شما تعیین نشده است؛ در صورت نیاز با آموزش تماس بگیرید.'
+          }
+          stats={stats.map(s => ({ label: s.label, value: s.value, tone: s.tone, title: s.title }))}
+        />
+      </div>
 
       {/* عنوانِ بخشِ دسترسی سریع — پیش‌تر شبکهٔ کاشی‌ها بدون سرفصل شروع می‌شد
           و در موبایل معلوم نبود این کاشی‌ها «میان‌بر»اند یا محتوای صفحه. */}
+      <section className="print:hidden order-4 space-y-3">
       <div className="print:hidden flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
         <h2 className="text-xs font-extrabold text-slate-900 sm:text-sm">دسترسی سریع</h2>
         <span className="text-3xs font-bold text-slate-400">۱۰ میان‌بر</span>
       </div>
 
-      <div className="print:hidden grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
+      <div className="print:hidden grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4">
         <Link prefetch={false}
           href="/professor/schedule"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="🗓️" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">برنامه هفتگی</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">برنامه هفتگی</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               مشاهده روز‌ها، ساعات تشکیل، شماره کلاس فیزیکی و تواتر زوج/فرد
             </p>
@@ -259,13 +266,13 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/virtual-classes"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📡" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">کلاس آنلاین</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">کلاس آنلاین</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               تعریف جلسهٔ کلاس مجازی (بیگ‌بلوباتن) برای هر کلاس و ورود به اتاق
             </p>
@@ -274,12 +281,12 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/attendance"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-2 group"
-        >          <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
+        >          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📋" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">حضور و غیاب</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">حضور و غیاب</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               ثبت وضعیت هر جلسه، تاخیر، غیبت موجه و هشدار ماده ۳/۱۶
             </p>
@@ -288,13 +295,13 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/grades"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-purple-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-purple-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📝" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">ثبت نمرات</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ثبت نمرات</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               تعیین سهم میان‌ترم و پایان‌ترم (جمع ۲۰)، نمرات مشترک و رسیدگی به اعتراضات
             </p>
@@ -303,13 +310,13 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/thesis"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-rose-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-rose-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="🔬" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">پایان‌نامه‌های من</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پایان‌نامه‌های من</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               تأیید درخواست دفاع، جلسات پیش‌رو، نمرهٔ کیفی در انتظار و بایگانی
             </p>
@@ -318,13 +325,13 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/finance-documents"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-amber-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-amber-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📑" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">قرارداد، مالی و اسناد</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">قرارداد، مالی و اسناد</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               فرم رسمی قرارداد، جزئیات مالی، امضای دیجیتال و اسناد الکترونیک
             </p>
@@ -333,13 +340,13 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/availability"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-teal-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-teal-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="⏰" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">ساعات حضور</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ساعات حضور</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               اعلام بازه‌های زمانی حضور در ترم
             </p>
@@ -348,13 +355,13 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/performance-evaluation"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📊" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">عملکرد و ارزشیابی</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">عملکرد و ارزشیابی</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               کارنامهٔ عملکرد تدریس و نتیجهٔ ارزشیابی دانشجویان
             </p>
@@ -363,13 +370,13 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/professor/broadcast"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📣" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">پیام به کلاس</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پیام به کلاس</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               ارسال پیام به دانشجویان کلاس‌های شما
             </p>
@@ -378,33 +385,36 @@ export default async function ProfessorHome() {
 
         <Link prefetch={false}
           href="/help/professor"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📖" className="h-5 w-5" />
             </div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">راهنما</h3>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">راهنما</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
               راهنمای استفاده و PDF
             </p>
           </div>
         </Link>
       </div>
+      </section>
 
       {!demo && (
-        <ProfessorWeekTable
-          termTitle={termTitle}
-          selectedTermTitle={selectedTerm?.title ?? null}
-          rows={weekTableRows}
-          professorName={user.name}
-          staffCode={me.staffCode}
-          universityTitle={uniRow?.title ?? null}
-          universityLogoUrl={universityLogoUrl}
-        />
+        <div className="order-5">
+          <ProfessorWeekTable
+            termTitle={termTitle}
+            selectedTermTitle={selectedTerm?.title ?? null}
+            rows={weekTableRows}
+            professorName={user.name}
+            staffCode={me.staffCode}
+            universityTitle={uniRow?.title ?? null}
+            universityLogoUrl={universityLogoUrl}
+          />
+        </div>
       )}
 
-      <div className="print:hidden grid gap-6 md:grid-cols-3">
+      <div className="print:hidden grid gap-6 md:grid-cols-3 order-3 lg:order-6">
 
         <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 md:col-span-2 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
@@ -561,7 +571,9 @@ export default async function ProfessorHome() {
 
       {/* بنر اتصال پیام‌رسان — انتهای صفحه (پیش‌تر بالای کارتابل بود و
           محتوای اصلی را پایین می‌راند) */}
-      <MessengerOnboardBanner />
+      <div className="order-7">
+        <MessengerOnboardBanner />
+      </div>
 
     </div>
   );

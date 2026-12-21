@@ -173,5 +173,14 @@ for (const st of ['ACTIVE', 'GRADUATED', 'SUSPENDED', 'WITHDRAWN', 'EXPELLED', '
 ok(reportsClient.includes('value="all"') && reportsClient.includes('value="term"'),
   'انتخاب‌گر دامنه (کل دوره / فقط همین نیمسال) در UI هست');
 
+console.log('\n— تراکم میانبرهای موبایلی استاد/دانشجو —');
+const professorHome = read(path.join(SRC, 'app', 'professor', 'page.tsx'));
+const studentHome = read(path.join(SRC, 'app', 'student', 'page.tsx'));
+ok(/grid-cols-4 sm:grid-cols-4 lg:grid-cols-5/.test(professorHome), 'شبکهٔ میانبر استاد در موبایل چهار ستونه است');
+ok(/p-2\.5 sm:p-4/.test(professorHome), 'کارتهای میانبر استاد در موبایل فشردهاند');
+ok(/order-3 lg:order-6/.test(professorHome), 'فهرست کلاسهای استاد در موبایل قبل از میانبرها میآید');
+ok(/grid-cols-4 sm:grid-cols-4 lg:grid-cols-5/.test(studentHome), 'شبکهٔ میانبر دانشجو در موبایل چهار ستونه است');
+ok(/p-2\.5 sm:p-4/.test(studentHome), 'کارتهای میانبر دانشجو در موبایل فشردهاند');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);
