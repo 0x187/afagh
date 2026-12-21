@@ -114,7 +114,7 @@ export default async function GroupManagerLayout({ children }: { children: React
       {/* بدنهٔ دوستونه در `lg+`: سایدبارِ مشترکِ پورتال + محتوا */}
       <div className="mx-auto flex w-full max-w-[1600px] items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
         <PortalNav groups={GM_GROUPS} surface="group-manager" />
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[6.5rem]">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)]">
           <BackToDashboard href="/group-manager" label="بازگشت به کارتابل مدیر گروه" />
           {children}
         </main>

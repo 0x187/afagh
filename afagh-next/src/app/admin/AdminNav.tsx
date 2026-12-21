@@ -131,7 +131,7 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  <div className="absolute inset-0 bg-slate-950/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden />
  <aside
  className={`absolute top-0 right-0 h-full w-80 max-w-[85vw] flex flex-col overflow-hidden bg-white text-slate-800 shadow-2xl
- lg:static lg:top-auto lg:right-auto lg:min-h-[calc(100dvh-8rem)] lg:max-h-[calc(100dvh-8rem)] lg:w-64 xl:w-72 lg:max-w-none lg:sticky lg:top-[6.5rem]
+ lg:static lg:top-auto lg:right-auto lg:min-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:max-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:w-64 xl:w-72 lg:max-w-none lg:sticky lg:top-[var(--app-header-h)]
  lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-e1 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700`}
  >
  {/* هدر — نوارِ رنگیِ برند (همان توکنِ `navPanel` که مدیرِ دانشگاه تنظیم می‌کند) */}

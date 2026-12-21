@@ -66,7 +66,7 @@ export default function StickyIdentityHeader({
  extraActions?: ReactNode;
 }) {
  return (
- <div className="sticky top-[6.5rem] lg:top-[4.25rem] z-30 bg-white/95 backdrop-blur border-b border-slate-200 dark:bg-slate-900/95 dark:border-slate-700 print:hidden">
+ <div className="sticky top-[var(--app-header-h)] lg:top-[var(--app-header-h-lg)] z-30 bg-white/95 backdrop-blur border-b border-slate-200 dark:bg-slate-900/95 dark:border-slate-700 print:hidden">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-slate-100/90 p-2 sm:p-3 rounded-t-lg dark:bg-slate-800/90">
  <PersonPhoto
  userId={userId}

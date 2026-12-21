@@ -247,7 +247,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  شناور «منو» با کشو کار می‌کند. */}
  <div className="mx-auto flex w-full max-w-[2100px] items-start gap-4 p-3 pb-16 sm:p-5 lg:gap-6">
  <AdminNav roles={user.roles} permissions={permissionCodes} theme={th} />
- <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-4 scroll-mt-[6rem]">
+ <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-4 scroll-mt-[calc(var(--app-header-h)_-_0.5rem)]">
  {/* نوارِ بازگشت — **دوسطحی**: اگر زیرصفحهٔ یک کارتابل باشیم (مثل
  `/admin/finance/pos`) به همان کارتابل (`/admin/finance`) برمی‌گردد،
  نه به داشبورد کل؛ و میان‌بر داشبورد هم کنارش می‌ماند.

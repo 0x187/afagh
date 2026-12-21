@@ -251,7 +251,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
         <main
           id="main"
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[6.5rem] print:!overflow-visible print:!px-0 print:!pb-2"
+          className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)] print:!overflow-visible print:!px-0 print:!pb-2"
         >
           {/* دکمهٔ بازگشت به کارتابل دانشجو — روی همهٔ زیرصفحه‌ها (نه خودِ /student).
               در موبایل مفیدتر است: سایدبار پنهان است و تنها راه قبلی نوار پایین بود. */}

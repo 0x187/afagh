@@ -792,7 +792,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
 
       {/* نوار عملیات چسبان: اجرا / Excel / چاپ — درست بعد از تب‌ها و جستوجو و قبل از فیلتر‌ها */}
       {singleReport && !card?.soon && (
-        <div className="sticky top-[6.5rem] z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-2 shadow-md backdrop-blur print:hidden">
+        <div className="sticky top-[var(--app-header-h)] z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-2 shadow-md backdrop-blur print:hidden">
           <span className="ml-1 hidden max-w-56 truncate text-2xs font-extrabold text-slate-600 sm:inline">
             {card?.title ?? 'گزارش'}
           </span>

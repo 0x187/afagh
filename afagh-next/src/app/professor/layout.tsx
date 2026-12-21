@@ -197,7 +197,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
           surface="professor"
           help={{ href: '/help/professor', label: 'راهنمای استاد' }}
         />
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[6.5rem]">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)]">
           {/* دکمهٔ بازگشت به کارتابل استاد — روی همهٔ زیرصفحه‌ها (نه خودِ /professor)
               رنگ از `lib/back-button.ts` می‌آید تا با بقیهٔ پنل‌ها یکی بماند. */}
           <BackToDashboard href="/professor" label="بازگشت به کارتابل استاد" />

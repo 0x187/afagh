@@ -9,7 +9,7 @@ import { PORTAL_THEME, type NavGroup, type PortalSurface } from '@/lib/portal-na
  *
  * چرا این‌جا: کارتابل استاد در دسکتاپ هیچ ناوبری نداشت، مدیر گروه نوارِ قرصیِ
  * بریده داشت و سایدبار دانشجو زیر سربرگِ چسبان می‌رفت. این پوسته همان الگوی
- * سایدبارِ پنل مدیریت است (`lg:w-64 xl:w-72` + `sticky top-[6.5rem]` + اسکرولِ
+ * سایدبارِ پنل مدیریت است (`lg:w-64 xl:w-72` + `sticky top-[var(--app-header-h)]` + اسکرولِ
  * داخلی) تا هر سه کارتابل یک رفتار داشته باشند.
  *
  * CSS-only و بدون وابستگیِ تازه: نه جست‌وجو، نه جمع‌شدن، نه localStorage. زیر
@@ -50,7 +50,7 @@ export default function PortalNav({
 
   return (
     <aside
-      className={`hidden lg:flex lg:flex-col lg:w-64 xl:w-72 lg:shrink-0 lg:sticky lg:top-[6.5rem] lg:max-h-[calc(100dvh-8rem)] lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-e1 bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100 print:hidden ${th.border}`}
+      className={`hidden lg:flex lg:flex-col lg:w-64 xl:w-72 lg:shrink-0 lg:sticky lg:top-[var(--app-header-h)] lg:max-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-e1 bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100 print:hidden ${th.border}`}
     >
       {/* سربرگ — نوارِ رنگیِ همان لهجهٔ کارتابل (نیلی/فیروزه‌ای/زمردی) */}
       <div className={`flex shrink-0 items-center justify-between gap-2 border-b border-black/10 px-3 py-2.5 dark:border-white/10 ${th.panel}`}>
