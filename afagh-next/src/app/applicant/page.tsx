@@ -18,6 +18,7 @@ import {
   submitApplicantAction,
   verifyAccessAction,
 } from './actions';
+import AccessForms from './AccessForms';
 
 export const dynamic = 'force-dynamic';
 
@@ -288,31 +289,8 @@ export default async function ApplicantPage({
           <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-center text-xs font-bold text-emerald-800">{flash.notice}</p>
         ) : null}
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-sm font-black text-slate-900">دریافت کد دسترسی</h2>
-            <p className="mb-4 text-2xs leading-6 text-slate-500">
-              کد ملی خود را وارد کنید. در صورت وجود در فهرست پذیرفتگان، کد دسترسی و کد تأیید به موبایل ثبتشده ارسال میشود.
-            </p>
-            <form action={requestAccessAction} className="space-y-3">
-              <Input name="nationalCode" inputMode="numeric" maxLength={10} placeholder="کد ملی (۱۰ رقم)" required dir="ltr" />
-              <PrimaryButton>دریافت کد</PrimaryButton>
-            </form>
-          </section>
-
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="mb-1 text-sm font-black text-slate-900">ورود به پرتال</h2>
-            <p className="mb-4 text-2xs leading-6 text-slate-500">
-              کد دسترسی و کد تأیید ارسالشده به همراه کد ملی را وارد کنید.
-            </p>
-            <form action={verifyAccessAction} className="space-y-3">
-              <Input name="nationalCode" inputMode="numeric" maxLength={10} placeholder="کد ملی" required dir="ltr" />
-              <Input name="portalCode" maxLength={20} placeholder="کد دسترسی (مثال AP-12AB34CD)" required dir="ltr" />
-              <Input name="otp" inputMode="numeric" maxLength={6} placeholder="کد تأیید ۶ رقمی" required dir="ltr" />
-              <PrimaryButton>ورود</PrimaryButton>
-            </form>
-          </section>
-        </div>
+        {/* کد ملی یک‌بار وارد می‌شود و در هر دو فرم مشترک است (P1-5). */}
+        <AccessForms requestAction={requestAccessAction} verifyAction={verifyAccessAction} />
 
         <p className="text-center text-2xs text-slate-500">
           <Link prefetch={false} href="/track-request" className="text-indigo-700 hover:underline">پیگیری وضعیت درخواست</Link>
