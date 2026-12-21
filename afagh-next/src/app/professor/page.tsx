@@ -204,7 +204,7 @@ export default async function ProfessorHome() {
     <div className="flex flex-col gap-6" dir="rtl">
 
       {/* اعلان‌های زمان‌بندی‌شدهٔ فعال دانشگاه (P1-06) */}
-      <div className="order-1">
+      <div className="order-6 lg:order-1">
         <AnnouncementsBanner items={activeAnnouncements} />
       </div>
 
@@ -212,7 +212,7 @@ export default async function ProfessorHome() {
           اتاق کلاس آنلاین تعریف شده باشد. اگر Moodle/BBB راه‌اندازی نشده
           باشد، این بلوک به‌کل از داشبورد حذف می‌شود (نه با پیام «خالی»). */}
       {(demo || vcConfigured) && (
-        <div className="order-2">
+        <div className="order-7 lg:order-2">
           <VirtualClassroomWidget
             user={{ id: user.id, name: user.name, role: 'PROFESSOR' }}
             initialSessions={demo ? DEMO_LIVE_SESSIONS : liveSessions}
@@ -242,7 +242,7 @@ export default async function ProfessorHome() {
 
       {/* عنوانِ بخشِ دسترسی سریع — پیش‌تر شبکهٔ کاشی‌ها بدون سرفصل شروع می‌شد
           و در موبایل معلوم نبود این کاشی‌ها «میان‌بر»اند یا محتوای صفحه. */}
-      <section className="print:hidden order-4 space-y-3">
+      <section className="print:hidden order-1 lg:order-4 space-y-3">
       <div className="print:hidden flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
         <h2 className="text-xs font-extrabold text-slate-900 sm:text-sm">دسترسی سریع</h2>
         <span className="text-3xs font-bold text-slate-400">۱۰ میان‌بر</span>
@@ -414,7 +414,7 @@ export default async function ProfessorHome() {
         </div>
       )}
 
-      <div className="print:hidden grid gap-6 md:grid-cols-3 order-3 lg:order-6">
+      <div className="hidden print:hidden md:grid gap-6 lg:order-6">
 
         <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 md:col-span-2 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
@@ -571,7 +571,7 @@ export default async function ProfessorHome() {
 
       {/* بنر اتصال پیام‌رسان — انتهای صفحه (پیش‌تر بالای کارتابل بود و
           محتوای اصلی را پایین می‌راند) */}
-      <div className="order-7">
+      <div className="order-8 lg:order-7">
         <MessengerOnboardBanner />
       </div>
 

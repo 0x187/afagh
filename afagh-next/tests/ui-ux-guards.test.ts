@@ -178,7 +178,9 @@ const professorHome = read(path.join(SRC, 'app', 'professor', 'page.tsx'));
 const studentHome = read(path.join(SRC, 'app', 'student', 'page.tsx'));
 ok(/grid-cols-4 sm:grid-cols-4 lg:grid-cols-5/.test(professorHome), 'شبکهٔ میانبر استاد در موبایل چهار ستونه است');
 ok(/p-2\.5 sm:p-4/.test(professorHome), 'کارتهای میانبر استاد در موبایل فشردهاند');
-ok(/order-3 lg:order-6/.test(professorHome), 'فهرست کلاسهای استاد در موبایل قبل از میانبرها میآید');
+ok(/print:hidden order-1 lg:order-4/.test(professorHome), 'میانبرهای استاد در موبایل اولین بلوک صفحهاند');
+ok(/hidden print:hidden md:grid gap-6/.test(professorHome), 'فهرست کلاسها و قرارداد در موبایل پنهاناند و از میانبرها قابل دسترساند');
+ok(/order-7 lg:order-2/.test(professorHome), 'ویجت کلاس آنلاین در موبایل به انتهای صفحه منتقل شده است');
 ok(/grid-cols-4 sm:grid-cols-4 lg:grid-cols-5/.test(studentHome), 'شبکهٔ میانبر دانشجو در موبایل چهار ستونه است');
 ok(/p-2\.5 sm:p-4/.test(studentHome), 'کارتهای میانبر دانشجو در موبایل فشردهاند');
 
