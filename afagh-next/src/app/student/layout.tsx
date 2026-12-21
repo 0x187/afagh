@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { users, universities, degree_level_configs } from '@/db/schema';
-import { getStudentByUser, requireRole, endCurrentSession } from '@/lib/auth';
+import { getStudentByUser, requireRole, endCurrentSession, healFreshSessionActivity } from '@/lib/auth';
 import { getSetting } from '@/lib/settings';
 import { studentDebtRials } from '@/lib/verification';
 import { alumniOf } from '@/lib/alumni';
@@ -35,7 +35,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
   // و یک‌جا اجرا می‌شوند.
   const hasStaffRole = user.roles.some(r => r !== 'STUDENT');
   const alreadyAdmin = user.roles.some(r => (ADMIN_PANEL_ROLES as readonly string[]).includes(r));
-  const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes } = await import('@/lib/session-lock');
+  const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes, logReauthExpiry } = await import('@/lib/session-lock');
   const { getUserCustomPermissionCodes } = await import('@/lib/permissions-enforcer');
 
   const [
@@ -131,6 +131,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
   // قفل خودکار بیکاری — سرور-محور (مدت به تفکیک نقش؛ ۰ = غیرفعال).
   // منبع حقیقت «زمان آخرین فعالیت» است؛ پس رفرش قفل را دور نمی‌زند و کاربرِ در حال کار بیرون نمی‌افتد.
   // (`lockMin` در همان Promise.all بالا خوانده شد.)
+  // ترمیمِ لمسِ کهنه برای نشستِ تازه، پیش از ارزیابی قفل (باگ انقضای فوری پس از ورود).
+  await healFreshSessionActivity(user.id, lockMin).catch(() => {});
   const lockOn = user.rememberDevice ? false : await evaluateIdleLock(user.id, lockMin).catch(() => false);
   // غیبت طولانی → پایان نشست همین دستگاه و هدایت به صفحهٔ ورود
   // (نشست «به‌خاطرسپرده» = دستگاه شخصی؛ این دو قاعده روی آن اعمال نمی‌شود.)
@@ -138,6 +140,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
     const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
     const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
     if (away != null && away >= reauthMin) {
+      logReauthExpiry('student', away, reauthMin);
       await endCurrentSession().catch(() => {});
       redirect('/login?expired=1');
     }

@@ -296,5 +296,24 @@ ok(/sticky top-0/.test(examTicketSrc) && !/backdrop-blur/.test(examTicketSrc),
   'بلیت آزمون هدر چسبان بدون backdrop-blur دارد');
 ok(!/\.app-nav[__\s,{:\[]/.test(mobileTables), 'CSS مردهٔ drawer (.app-nav) از mobile-tables.css حذف شده است');
 
+console.log('\n— اصلاح ریشه‌ای انقضای فوری پس از ورود (sessseen میان workerها) —');
+const sessionLockSrc = read(path.join(SRC, 'lib', 'session-lock.ts'));
+const authSrc = read(path.join(SRC, 'lib', 'auth.ts'));
+ok(/touchActivityNow/.test(sessionLockSrc) && /forceSet\(KEY\(userId\)/.test(sessionLockSrc),
+  'لمس و پاک‌سازی قفل هنگام ورود با نوشتن اجباری (retry) انجام می‌شود');
+ok(/currentSessionAgeMinutes/.test(authSrc) && /healFreshSessionActivity/.test(authSrc),
+  'عمر نشست از sessions.createdAt خوانده و ترمیم نشست تازه در auth هست');
+ok(/createdAt: timestamp\('createdAt'\)\.notNull\(\)\.defaultNow\(\)/.test(read(path.join(SRC, 'db', 'schema.ts'))),
+  'ستون sessions.createdAt در اسکیما هست');
+ok(existsSync(path.join(ROOT, 'drizzle', '0185_sessions_created_at.sql'))
+  && /0185_sessions_created_at/.test(read(path.join(ROOT, 'drizzle', 'meta', '_journal.json'))),
+  'مهاجرت ۰۱۸۵ و ورودهٔ journal آن موجود است');
+for (const lf of ['admin', 'professor', 'student', 'group-manager', 'proctor']) {
+  ok(/healFreshSessionActivity\(user\.id, lockMin\)/.test(read(path.join(SRC, 'app', lf, 'layout.tsx'))),
+    `layout ${lf} پیش از ارزیابی قفل نشست تازه را ترمیم می‌کند`);
+}
+ok(/logReauthExpiry\('admin'/.test(read(path.join(SRC, 'app', 'admin', 'layout.tsx'))),
+  'انقضای reaauth با لاگ پاک‌سازی‌شده ثبت می‌شود');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

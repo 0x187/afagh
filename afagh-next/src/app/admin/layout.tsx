@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { users } from '@/db/schema';
-import { endCurrentSession, getSessionUser, homeFor } from '@/lib/auth';
+import { endCurrentSession, getSessionUser, healFreshSessionActivity, homeFor } from '@/lib/auth';
 import HeaderActions from '@/components/HeaderActions';
 import { logoutAction } from '../login/actions';
 import AdminNav from './AdminNav';
@@ -67,7 +67,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  // دیتابیس که تأخیرشان جمع می‌شد. هیچ‌کدام به هم وابسته نیستند، پس با هم اجرا
  // می‌شوند؛ فقط مرحلهٔ دوم (تم/نیمسال/قفل) به `curUni` و `lockMin` نیاز دارد.
  const { getUserPermissionCodes, getUserCustomPermissionCodes } = await import('@/lib/permissions-enforcer');
- const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes } = await import('@/lib/session-lock');
+ const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes, logReauthExpiry } = await import('@/lib/session-lock');
 
  const [
  permissionCodes,
@@ -125,6 +125,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  );
  }
  // مرحلهٔ دوم — وابسته به `curUni` و `lockMin`؛ این سه هم با هم می‌روند.
+ // ترمیمِ لمسِ کهنه برای نشستِ تازه، پیش از هر ارزیابی قفل (باگ انقضای فوری پس از ورود).
+ await healFreshSessionActivity(user.id, lockMin).catch(() => {});
  const [th, termScope, lockOn] = await Promise.all([
  uniThemeResolved(curUni.code),
  getTermScope(curUni.id),
@@ -136,6 +138,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
  const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
  if (away != null && away >= reauthMin) {
+ logReauthExpiry('admin', away, reauthMin);
  await endCurrentSession().catch(() => {});
  redirect('/login?expired=1');
  }

@@ -173,7 +173,10 @@ export const sessions = pgTable('sessions', {
   // «این دستگاه را به خاطر بسپار»: ۱ = نشست بلندمدت دستگاه شخصی؛ قفل بیکاری/غیبت
   // روی آن اعمال نمی‌شود و ورود روی دستگاه دیگر آن را باطل نمی‌کند.
   rememberDevice: integer('rememberDevice').notNull().default(0),
-  expiresAt: timestamp('expiresAt').notNull()
+  expiresAt: timestamp('expiresAt').notNull(),
+  // زمان صدور نشست — سیگنال بادوامِ «لاگین تازه» برای گارد انقضای فوری
+  // (مقدار Redisِ فعالیت per-user و میان workerها گم می‌شود؛ این ردیف نه).
+  createdAt: timestamp('createdAt').notNull().defaultNow()
 }, (t) => ({
   // M-4: پاکسازی نشست‌های منقضی (WHERE expiresAt) و چرخش per-user (WHERE userId ORDER BY expiresAt)
   sessionsUserIdIdx: index('sessions_userId_idx').on(t.userId),

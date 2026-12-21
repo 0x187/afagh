@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { requireRole, endCurrentSession } from '@/lib/auth';
+import { requireRole, endCurrentSession, healFreshSessionActivity } from '@/lib/auth';
 import { getSiblingAccounts } from '@/lib/account-switch';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
@@ -15,15 +15,18 @@ export default async function ProctorLayout({ children }: { children: React.Reac
 
   // قفل خودکار بیکاری — سرور-محور (مدت به تفکیک نقش؛ ۰ = غیرفعال).
   // منبع حقیقت «زمان آخرین فعالیت» است؛ پس رفرش قفل را دور نمی‌زند و کاربرِ در حال کار بیرون نمی‌افتد.
-  const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes } = await import('@/lib/session-lock');
+  const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes, logReauthExpiry } = await import('@/lib/session-lock');
   const lockMin = await resolveIdleTimeoutMinutes(user.roles).catch(() => 15);
   // غیبت طولانی (بیش از SESSION_REAUTH_MINUTES) → نشست همین دستگاه بسته شود و
   // کاربر به صفحهٔ ورود برود؛ نه قفل روی صفحهٔ کهنهٔ چند ساعت پیش.
   // (روی نشست «به‌خاطرسپرده» اعمال نمی‌شود — دستگاه شخصی.)
+  // ترمیمِ لمسِ کهنه برای نشستِ تازه، پیش از ارزیابی قفل/reauth (باگ انقضای فوری پس از ورود).
+  await healFreshSessionActivity(user.id, lockMin).catch(() => {});
   if (lockMin > 0 && !user.rememberDevice) {
     const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
     const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
     if (away != null && away >= reauthMin) {
+      logReauthExpiry('proctor', away, reauthMin);
       await endCurrentSession().catch(() => {});
       redirect('/login?expired=1');
     }

@@ -853,6 +853,47 @@ export async function endCurrentSession(): Promise<void> {
   }
 }
 
+/**
+ * عمر نشستِ جاری به دقیقه — از `sessions.createdAt` (ردیف دیتابیس).
+ *
+ * چرا دیتابیس و نه Redis: کلید فعالیت (`sessseen:{userId}`) per-user است و
+ * لمسِ پس از ورود ممکن است در workerِ دیگری گم شود و مقدار کهنهٔ پیش از
+ * لاگین باقی بماند؛ layout با آن مقدارِ کهنه نشستِ تازه را منقضی می‌کرد
+ * («ورود زدم، بلافاصله بیرونم کرد»). ردیف نشست و `createdAt` آن تنها
+ * سیگنالی است که ساختِ همین نشست را بی‌ابهام ثابت می‌کند.
+ */
+export async function currentSessionAgeMinutes(): Promise<number | null> {
+  const cookieStore = await cookies();
+  const token = readSessionToken(cookieStore);
+  if (!token) return null;
+  const [row] = await db
+    .select({ createdAt: sessions.createdAt })
+    .from(sessions)
+    .where(eq(sessions.token, sha256(token)))
+    .limit(1);
+  if (!row?.createdAt) return null;
+  const ms = Date.now() - new Date(row.createdAt).getTime();
+  return Number.isFinite(ms) ? Math.max(0, ms / 60_000) : null;
+}
+
+/**
+ * ترمیم نشستِ تازه پیش از هر ارزیابی قفل — پیش از هر ارزیابی قفل صدا زده می‌شود:
+ * اگر نشست جاری تازه‌تر از سقفِ reauth (و دست‌کم سقفِ قفل بیکاری) است،
+ * یعنی همین حالا با رمز/کد تأیید وارد شده و هر مقدارِ کهنه‌ای در Redis
+ * (هم زمان فعالیت و هم پرچم صریح قفلِ نشست قبلی) «قفل/غیبت» نیست؛ کل قفل
+ * با نوشتن اجباری برداشته می‌شود (`clearSessionLock`) تا ارزیابی‌های بعدی
+ * روی مقدار درست تصمیم بگیرند. نشستِ قدیمی (غیبت واقعی) دست‌نخورده
+ * می‌ماند و مثل قبل منقضی/قفل می‌شود.
+ */
+export async function healFreshSessionActivity(userId: number, lockMin: number): Promise<void> {
+  const age = await currentSessionAgeMinutes().catch(() => null);
+  if (age == null) return;
+  const { resolveReauthMinutes, clearSessionLock } = await import('@/lib/session-lock');
+  const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
+  const threshold = Math.max(reauthMin, lockMin);
+  if (threshold > 0 && age < threshold) await clearSessionLock(userId).catch(() => {});
+}
+
 /** گیت نقش در layout ها — ریدایرکت به پورتال درست (سه داشبورد ایزوله — سند §۲۸۶۵) */
 export async function requireRole(allowed: string[]): Promise<SessionUser> {
   const u = await getSessionUser({ allowPendingPasswordChange: true });

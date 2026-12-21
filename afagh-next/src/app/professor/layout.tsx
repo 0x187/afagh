@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { departments, users, universities } from '@/db/schema';
-import { getStaffByUser, requireRole, endCurrentSession } from '@/lib/auth';
+import { getStaffByUser, requireRole, endCurrentSession, healFreshSessionActivity } from '@/lib/auth';
 import { headedDepartments } from '@/lib/group-manager';
 import { getSiblingAccounts } from '@/lib/account-switch';
 import PanelSwitcher from '@/components/PanelSwitcher';
@@ -35,7 +35,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
   // پس یک‌جا و با هم اجرا می‌شوند.
   const alreadyAdmin = user.roles.some(r => (ADMIN_PANEL_ROLES as readonly string[]).includes(r));
   const universityId = me?.universityId ?? null;
-  const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes } = await import('@/lib/session-lock');
+  const { evaluateIdleLock, resolveIdleTimeoutMinutes, idleMinutes, resolveReauthMinutes, logReauthExpiry } = await import('@/lib/session-lock');
   const { getUserCustomPermissionCodes } = await import('@/lib/permissions-enforcer');
 
   const [
@@ -92,6 +92,8 @@ export default async function ProfessorLayout({ children }: { children: React.Re
         ),
       }))
     : PROFESSOR_GROUPS;
+  // ترمیمِ لمسِ کهنه برای نشستِ تازه، پیش از ارزیابی قفل (باگ انقضای فوری پس از ورود).
+  await healFreshSessionActivity(user.id, lockMin).catch(() => {});
   const lockOn = user.rememberDevice ? false : await evaluateIdleLock(user.id, lockMin).catch(() => false);
   const termScope = { terms: termFilter.terms, selectedId: termFilter.selectedTerm?.id ?? null };
   const universityLogoUrl = uniRow?.[0]?.logoUrl || logoSetting || null;
@@ -103,6 +105,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
     const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
     const away = reauthMin > 0 ? await idleMinutes(user.id).catch(() => null) : null;
     if (away != null && away >= reauthMin) {
+      logReauthExpiry('professor', away, reauthMin);
       await endCurrentSession().catch(() => {});
       redirect('/login?expired=1');
     }
