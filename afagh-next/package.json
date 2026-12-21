@@ -25,6 +25,7 @@
     "db:push": "npx drizzle-kit push",
     "db:migrate": "node scripts/migrate-db.mjs",
     "db:inventory": "node scripts/db-inventory.mjs",
+    "db:index-review": "node scripts/db-index-review.mjs",
     "db:migrate-sqlite": "node scripts/migrate-sqlite-to-pg.mjs",
     "db:hardening": "node scripts/hardening.mjs",
     "db:base": "node scripts/seed-base.mjs",
