@@ -1,6 +1,6 @@
 # حسابرسی تجربهٔ موبایل سامانهٔ ERP آموزشی آفاق: ساختار، چالشها و نقشهٔ اصلاح اولویتبندی‌شده
 
-**تاریخ:** 2026-12-21
+**تاریخ:** 2026-12-21  
 **حالت اجرا:** تحقیق سریع (Workflow B) — بدون داوری همتا توسط نقش draft-reviewer
 
 ---
@@ -26,11 +26,10 @@
 
 ---
 
-<a id="فصل-۱"></a>
-
-## 1. معماری موبایل آفاق و نقاط قوت آن: پرتالهای ایزوله، ناوبری و زیرساخت چهارلایهٔ جداول
+## <a id="فصل-۱"></a>1. معماری موبایل آفاق و نقاط قوت آن: پرتالهای ایزوله، ناوبری و زیرساخت چهارلایهٔ جداول
 
 ### طرح دعوی
+
 تجربهٔ موبایل آفاق برخلاف آنچه در نگاه اول به نظر میرسد، حاصل کار تصادفی یا تکهدوزیهای موردی نیست؛ بلکه نشاندهندهٔ یک معماری عمدی و تکاملپذیر است. سه تصمیم بنیادین — ایزولاسیون نقشمحور پرتالها، ناوبری سازگارشونده (سایدبار مشترک در دسکتاپ / تب و شیت اختصاصی در موبایل)، و زیرساخت چهارلایه برای چرخاندن جداول به کارت — به سامانه اجازه میدهد بدون بازنویسی صدها صفحه، رفتار موبایل را بهطور متمرکز ارتقا دهد. شواهد کد نشان میدهد که تیم حتی هزینهٔ عملکردی لمس و رندر فونت را اندازهگیری و بهینگیزاری کرده است.
 
 ### شواهد
@@ -48,12 +47,16 @@
 **۶. تکامل اخیر: اولویت دادن به میانبرها در استاد.** `src/app/professor/page.tsx` بهترین شاهد تکامل است: بخش «دسترسی سریع» با `order-1 lg:order-4` در موبایل به بالای صفحه منتقل شده و در دسکتاپ به جای چهارم رسیده است (خط ۲۴۵)، بنرها و ویجت Class با `order-6/7` عقب رانده شدهاند (خطوط ۲۰۷–۲۲۱)، و چهار کاشی آمار که پیشتر دو ردیف کامل از هدر استاد را میبلعیدند به ویترین داشبورد منتقل شدند (`src/app/professor/layout.tsx:177-180`، `src/app/professor/page.tsx:153-201`). عنوان «دسترسی سریع» نیز دقیقاً به این دلیل اضافه شد که در موبایل معلوم نبود کاشیها میانبراند یا محتوا (خط ۲۴۳–۲۴۹).
 
 ### تحلیل
+
 نقطهٔ قوت واقعی، «متمرکزسازی» است: تقریباً تمام رفتار موبایل در چهار فایل (`mobile-tables.css`, `MobileTableEnhancer.tsx`, `MobileTabBar.tsx`, `PortalNav.tsx`) تعریف شده، بنابراین اصلاح یکبار در همهٔ پرتالها اثر میگذارد. علاوهبر این، کدها حاوی توجیه تصمیماند (چرا blur حذف شد، چرا `@media screen`, چرا `<details>`) که نشاندهندهٔ فرهنگ یادداشتبندی و اندازهگیری است. بااینهم دو محدودیت در همان شواهد دیده میشود: `MobileCardList` در مسیرهای `src/app/student` و `src/app/professor` فراخوانی نشده (استفادهٔ آن عمدتاً در کلاینتهای `/admin` است)، و `PanelHero` خود `hidden sm:block` است (`src/components/PanelHero.tsx:90`) یعنی نوار آمار مذکور در موبایل کوچک نمایشی ندارد. این موارد نقطهٔ پیوند به فصل دوماند، نه نقض ادعای این فصل.
 
 ### جمع بندی
+
 آفاق از نظر معماری موبایل، یک سامانهٔ بالغ با لایههای جداشده، استانداردهای لمسی فراتر از WCAG، و چرخهٔ بازخورد مستند است. ناوبری/rtl و جدولهای آن را قابل مقایسه با الگوهای جهانی میکند؛ شکاف باقیمانده نه در «نداشتن زیرساخت» بلکه در «تکمیل پوشش آن در صفحات کاربرنهایی» است.
 
+
 ### یافتههای کلیدی
+
 - سایدبار مشترک دسکتاپ و تب/شیت موبایل بر اساس همان الگوی M3 (۳–۵ مقصد) طراحی شدهاند ([M3](https://m3.material.io/components/navigation-bar/overview))؛ مسیر: `src/components/portal/PortalNav.tsx`, `src/app/student/StudentNav.tsx`.
 - حذف `backdrop-blur` و `touch-action: manipulation` با هدف کاهش تأخیر لمس، فراتر از الزام ۲۴px WCAG است ([WCAG](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html))؛ مسیر: `src/components/MobileTabBar.tsx:13-18`.
 - تبدیل جدول به کارت بدون بازنویسی صفحه، با گارد ≤۷۶۸px و idle callback: مسیر `src/components/MobileTableEnhancer.tsx:18-63`.
@@ -61,19 +64,21 @@
 - سنجش میدانی ناشناس LCP/INP/CLS: مسیر `src/lib/rum/collector.ts:1-18`.
 
 ### جدول خلاصهٔ شواهد
-| مؤلفه | شاهد کد | اثر موبایل |
-|---|---|---|
-| RTL و App Router | `src/app/layout.tsx`, `public/manifest.webmanifest` | چیدمان راستچین، standalone portrait |
-| سایدبار مشترک | `src/components/portal/PortalNav.tsx` | `hidden lg:flex`، مقصد فعال با بلندترین پیشوند |
-| تبهای پایین | `src/app/student/StudentNav.tsx`, `src/app/professor/ProfessorNav.tsx` | ۵/۴ تب + bottom sheet |
-| جداول چهارلایه | `src/styles/mobile-tables.css` | کارت، scroll+sticky، action-bar؛ قواعد drawer بلااستفادهاند |
-| تزریق برچسب | `src/components/MobileTableEnhancer.tsx` | فقط ≤۷۶۸px، idle callback |
-| فوکوس/پرش | `src/app/globals.css:480-503` | حلقهٔ فوکوس و skip-link |
-| بارگذاری | `src/components/PageSkeleton.tsx` | `aria-live` هنگام ناوبری |
-| سوییچر بدون JS | `src/components/TermSwitcher.tsx` | `<details>` بومی |
-| تکامل اخیر | `src/app/professor/page.tsx:245` | `order-1 lg:order-4` |
+
+| مؤلفه            | شاهد کد                                                                | اثر موبایل                                                  |
+| ---------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------- |
+| RTL و App Router | `src/app/layout.tsx`, `public/manifest.webmanifest`                    | چیدمان راستچین، standalone portrait                         |
+| سایدبار مشترک    | `src/components/portal/PortalNav.tsx`                                  | `hidden lg:flex`، مقصد فعال با بلندترین پیشوند              |
+| تبهای پایین      | `src/app/student/StudentNav.tsx`, `src/app/professor/ProfessorNav.tsx` | ۵/۴ تب + bottom sheet                                       |
+| جداول چهارلایه   | `src/styles/mobile-tables.css`                                         | کارت، scroll+sticky، action-bar؛ قواعد drawer بلااستفادهاند |
+| تزریق برچسب      | `src/components/MobileTableEnhancer.tsx`                               | فقط ≤۷۶۸px، idle callback                                   |
+| فوکوس/پرش        | `src/app/globals.css:480-503`                                          | حلقهٔ فوکوس و skip-link                                     |
+| بارگذاری         | `src/components/PageSkeleton.tsx`                                      | `aria-live` هنگام ناوبری                                    |
+| سوییچر بدون JS   | `src/components/TermSwitcher.tsx`                                      | `<details>` بومی                                            |
+| تکامل اخیر       | `src/app/professor/page.tsx:245`                                       | `order-1 lg:order-4`                                        |
 
 ### منابع جدید کشفشده
+
 1. `src/app/professor/page.tsx` — شاهد «shortcut-first» با `order-1 lg:order-4` و جابجایی چهار کاشی آمار به ویترین.
 2. `src/lib/rum/collector.ts` — سنجش ناشناس LCP/INP/CLS، پیشفرض خاموش و آستانهٔ ۷۶۸px برای تشخیص موبایل.
 3. `src/components/PanelHero.tsx` — ویترین مشترک چهار کارتابل؛ `HeroStatsRow` با گرید دوتایی موبایل و `hidden sm:block` در پوسته.
@@ -88,9 +93,7 @@
 
 ---
 
-<a id="فصل-۲"></a>
-
-## 2. چالشهای تجربهٔ موبایل در پرتالهای آفاق: تراکم، سلسله مراتب، اسکرول، جداول و دسترسیپذیری
+## <a id="فصل-۲"></a>2. چالشهای تجربهٔ موبایل در پرتالهای آفاق: تراکم، سلسله مراتب، اسکرول، جداول و دسترسیپذیری
 
 ### ۲-۱. استدلال: پوشش عملکردی، کیفیت اجرای نابرابر
 
@@ -132,9 +135,10 @@
 
 تحلیل: «کارت در برابر اسکرول» تصمیمی است که فعلاً در هر صفحه بهصورت جداگانه گرفته میشود. قاعدهٔ واحدی لازم است: ≤۵ ستون → کارت؛ >۵ ستون با نیاز به مقایسهٔ عرضی → `rt--scroll` + ستون چسبان + نوار عملیات.
 
+
 ### ۲-۶. دسترسیپذیری: هدفهای کوچک، ARIA خوب
 
-[WCAG 2.5.8 (AA)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) حداقل ۲۴×۲۴CSS px را الزام میکند (معایب: فاصلهگذاری، معادل، درونخطی، عامل مرورگر، ضروری)؛ [SC 2.5.5 (AAA)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) ۴۴×۴۴px است و [NN/g](https://www.nngroup.com/articles/touch-target-size/) بر اساس مطالعهٔ Parhi و همکاران حد ۱cm×۱cm را توصیه میکند.
+[WCAG 2.5.8 (AA)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) حداقل ۲۴×۲۴CSS px را الزام میکند (معایب: فاصلهگذاری، معادل، درونخطی، عامل مرورگر، ضروری)؛ [SC 2.5.5 (AAA)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) ۴۴×۴۴px است و [NN/g](https://www.nngroup.com/articles/touch-target-size/) بر اساس مطالعهٔ Parhi و همکاران حد ۱cm×۱cm را توصیه میکند.
 
 در مقابل، قرصهای ناوبری مدیر گروه `h-8` (۳۲px)اند (`src/app/group-manager/GroupManagerNav.tsx:48`)، چکباکسهای مراقب ۱۶pxاند، دکمهٔ «✕» بستن پیام در پرتال دانشآموخته بدون اندازه و بدون `aria-label` است (`src/app/alumni/AlumniClient.tsx:89`)، و لینکهای نانوای مسیر راهنما `px-1 py-0.5`اند (`src/components/help/HelpNav.tsx:56`). جستوجوی منوی مدیریت در موبایل `min-h-[44px]` دارد ولی در `sm:` به `min-h-0 py-1.5` تقلیل مییابد (`src/app/admin/AdminNav.tsx:168`).
 
@@ -142,19 +146,20 @@
 
 ### ۲-۷. خلاصه
 
-| چالش | شاهد کدی | اثر موبایل | شدت |
-|---|---|---|---|
-| ریزنویسی ۱۱/۱۲px و مقادیر ۸-۹px | `tailwind.config.ts:45-48`؛ `VerifyCertificateClient.tsx:256,259` | خوانایی پایین | بالا |
-| هدر بدون `flex-wrap` در پرتال مراقب | `proctor/layout.tsx:38-77` | فشردگی/بریدگی عناصر | بالا |
-| فرم ورود زیر اسلایدر | `login/page.tsx:74,94,106` | افزایش گام تا ورود | بالا |
-| اسکرولبار پنهان ۹ مقصد | `GroupManagerNav.tsx:38` | کشفپذیری پایین | متوسط |
-| جدول ۱۱۸۰px و کارت ۱۳فیلدی | `FinanceTable.tsx:71-72,193-221` | تراکم حتی در حالت کارت | متوسط |
-| هدف لمس ۱۶-۳۲px | `ProctorExamAttendanceClient.tsx:327,330`؛ `GroupManagerNav.tsx:48` | خطای لمس | بالا |
-| الگوهای ناهمگون هدر | چهار فایل layout | بار شناختی بین پرتالها | متوسط |
+| چالش                                | شاهد کدی                                                            | اثر موبایل             | شدت   |
+| ----------------------------------- | ------------------------------------------------------------------- | ---------------------- | ----- |
+| ریزنویسی ۱۱/۱۲px و مقادیر ۸-۹px     | `tailwind.config.ts:45-48`؛ `VerifyCertificateClient.tsx:256,259`   | خوانایی پایین          | بالا  |
+| هدر بدون `flex-wrap` در پرتال مراقب | `proctor/layout.tsx:38-77`                                          | فشردگی/بریدگی عناصر    | بالا  |
+| فرم ورود زیر اسلایدر                | `login/page.tsx:74,94,106`                                          | افزایش گام تا ورود     | بالا  |
+| اسکرولبار پنهان ۹ مقصد              | `GroupManagerNav.tsx:38`                                            | کشفپذیری پایین         | متوسط |
+| جدول ۱۱۸۰px و کارت ۱۳فیلدی          | `FinanceTable.tsx:71-72,193-221`                                    | تراکم حتی در حالت کارت | متوسط |
+| هدف لمس ۱۶-۳۲px                     | `ProctorExamAttendanceClient.tsx:327,330`؛ `GroupManagerNav.tsx:48` | خطای لمس               | بالا  |
+| الگوهای ناهمگون هدر                 | چهار فایل layout                                                    | بار شناختی بین پرتالها | متوسط |
 
 نتیجهٔ میانی: چالشهای آفاق در این پرتالها کمتر «نبود قابلیت» و بیشتر «عدم تعمیم الگوی خوب»اند. فصل سوم با مقایسهٔ Canvas، Ellucian و Workday نشان خواهد داد کدامیک از این الگوها باید بهعنوان استاندارد سراسری پذیرفته شود.
 
 ### یافتههای کلیدی
+
 - الگوی موبایل در `/admin` و `/group-manager` پیشرفتهتر از `/proctor` و `/alumni` است؛ شکاف درونسامانهای، نه کمبود طراحی کلی [`admin/layout.tsx:174-243` در برابر `proctor/layout.tsx:38`].
 - صفحهٔ ورود در موبایل فرم را بعد از اسلایدر معرفی قرار میدهد [`login/page.tsx:74,94,106`].
 - چکباکسهای حضور و غیاب امتحان ۱۶pxاند، کمتر از کف ۲۴px طبق WCAG 2.5.8 [`ProctorExamAttendanceClient.tsx:327,330`].
@@ -162,19 +167,21 @@
 - چهار لایهٔ جدول موبایل وجود دارد ولی پذیرش آن در هر صفحه متفاوت است [`mobile-tables.css:19-321`].
 
 ### چکیدهٔ دادهها
-| شاخص | مقدار | منبع |
-|---|---|---|
-| `text-3xs` / `text-2xs` | ۱۱px / ۱۲px | `tailwind.config.ts:45-48` |
-| ارتفاع قرص ناوبری مدیر گروه | ۳۲px (`h-8`) | `group-manager/GroupManagerNav.tsx:48` |
-| اندازه چکباکس مراقب | ۱۶×۱۶px | `proctor/ProctorExamAttendanceClient.tsx:327` |
-| حداقل کف WCAG 2.5.8 / 2.5.5 | ۲۴px / ۴۴px | [W3C](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
-| کف Reflow | ۳۲۰CSS px | [W3C](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) |
-| توصیه NN/g | ۱cm×۱cm | [NN/g](https://www.nngroup.com/articles/touch-target-size/) |
-| عرض جدول مالی دسکتاپ | ۱۱۸۰px | `admin/finance/FinanceTable.tsx:72` |
-| عرض جدول راهنما | ۳۸۴px (`min-w-96`) | `help/[role]/[slug]/page.tsx:80` |
-| تعداد مقصدهای نوار مدیر گروه | ۹ | `group-manager/GroupManagerNav.tsx:17-27` |
+
+| شاخص                         | مقدار              | منبع                                                                        |
+| ---------------------------- | ------------------ | --------------------------------------------------------------------------- |
+| `text-3xs` / `text-2xs`      | ۱۱px / ۱۲px        | `tailwind.config.ts:45-48`                                                  |
+| ارتفاع قرص ناوبری مدیر گروه  | ۳۲px (`h-8`)       | `group-manager/GroupManagerNav.tsx:48`                                      |
+| اندازه چکباکس مراقب          | ۱۶×۱۶px            | `proctor/ProctorExamAttendanceClient.tsx:327`                               |
+| حداقل کف WCAG 2.5.8 / 2.5.5  | ۲۴px / ۴۴px        | [W3C](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
+| کف Reflow                    | ۳۲۰CSS px          | [W3C](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)              |
+| توصیه NN/g                   | ۱cm×۱cm            | [NN/g](https://www.nngroup.com/articles/touch-target-size/)                 |
+| عرض جدول مالی دسکتاپ         | ۱۱۸۰px             | `admin/finance/FinanceTable.tsx:72`                                         |
+| عرض جدول راهنما              | ۳۸۴px (`min-w-96`) | `help/[role]/[slug]/page.tsx:80`                                            |
+| تعداد مقصدهای نوار مدیر گروه | ۹                  | `group-manager/GroupManagerNav.tsx:17-27`                                   |
 
 ### منابع تازهٔ کشفشده
+
 1. [WCAG 2.2 — Understanding SC 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 2. [WCAG 2.2 — Understanding SC 1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
 3. [NN/g — Touch Targets on Touchscreens](https://www.nngroup.com/articles/touch-target-size/)
@@ -217,21 +224,21 @@
 مسیرهای `/exam-ticket/[token]` و `/verify-*` فاقد ناوبری پرتالاند و صرفاً `PrintButton` / `VerifyQrBlock` مشترک دارند. تنها `verify-certificate/VerifyCertificateClient.tsx:102` هدر چسبان با `backdrop-blur-md` دارد — استثنایی بر اصل «حذف backdrop-blur در موبایل» که فصل ۱ ثبت کرد. سایر صفحات استعلام (`verify-finance/[token]`, `exam-ticket/[token]`, `verify/[code]`) هدر چسبان ندارند؛ کاربری که QR را اسکن کرده و اسکرول میکند، نمیداند کجاست. `exam-ticket/[token]/page.tsx:138` اطلاعات ثبتنامی را در شبکهٔ دوستونی فشرده میکند (خط ۹۶: `text-[9px]`).
 
 ### منابع اضافهشده
-27. `src/app/p/[code]/page.tsx:51-710` — صفحهٔ QR حضور استاد، ۱۴ مورد `text-[9px]`، دو استاندارد دکمه در یک صفحه.
-28. `src/app/exam-ticket/[token]/page.tsx:20-161` — گیت امتحان، بدون هدر چسبان، شبکهٔ دوستونی.
-29. `src/styles/mobile-tables.css:240-273` — قواعد drawer بلااستفاده (کد مرده).
+
+1. `src/app/p/[code]/page.tsx:51-710` — صفحهٔ QR حضور استاد، ۱۴ مورد `text-[9px]`، دو استاندارد دکمه در یک صفحه.
+2. `src/app/exam-ticket/[token]/page.tsx:20-161` — گیت امتحان، بدون هدر چسبان، شبکهٔ دوستونی.
+3. `src/styles/mobile-tables.css:240-273` — قواعد drawer بلااستفاده (کد مرده).
 
 ---
 
-<a id="فصل-۳"></a>
-
-## 3. مقایسهٔ آفاق با سامانههای اطلاعات دانشجویی جهانی (Canvas، Ellucian، Workday) و نقشهٔ اصلاح اولویتبندی‌شده
+## <a id="فصل-۳"></a>3. مقایسهٔ آفاق با سامانههای اطلاعات دانشجویی جهانی (Canvas، Ellucian، Workday) و نقشهٔ اصلاح اولویتبندی‌شده
 
 ### ۳٫۱ چارچوب مقایسه و یادداشت روشی
 
 (واقعیت) معیارهای فنی این مقایسه از سه دسته منبع معتبر استخراج شدند: استانداردها — [SC 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) در سطح AA با حداقل ۲۴×۲۴ پیکسل CSS (و ۴۴×۴۴ پیکسل در معیار سختگیرانهٔ 2.5.5)، و [SC 1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) با عرض ۳۲۰ پیکسل CSS معادل زوم ۴۰۰٪؛ الگوی طراحی — [ناوبری پایین Material Design 3](https://m3.material.io/components/navigation-bar/overview) با ۳ تا ۵ مقصد هموزن و ثابت در سراسر صفحات؛ و پژوهش تجربهٔ کاربر — [Nielsen Norman Group](https://www.nngroup.com/articles/touch-target-size/) با حداقل ۱×۱ سانتیمتر و هشدار دربارهٔ «عدم تقارن دید–لمس» (۲۰۱۹).
 
 (واقعیت) یافتههای داخلی آفاق از پروندههای مخزن مندرج در کارت پارامترهای پژوهش (از جمله `src/components/MobileTabBar.tsx`، `src/components/MobileCardList.tsx`، `src/app/student/StudentNav.tsx`) بهدست آمدهاند؛ چون این منابع داخلیاند، در متن با مسیر پرونده مشخص میشوند نه با پیوند HTTP. (استنتاج) بنابراین «شکاف» در این فصل به معنای ناهماهنگی آفاق با الگوهای جهانی است، نه حکم قطعی دربارهٔ کیفیت کلی سامانه.
+
 
 ### ۳٫۲ اپلیکیشن بومی در برابر مرورگر موبایل
 
@@ -267,43 +274,111 @@
 
 ### ۳٫۸ جدول مقایسهٔ خلاصه
 
-| بُعد | الگوی جهانی (منبع) | وضعیت آفاق | ارزیابی |
-|---|---|---|---|
-| بومی در برابر مرورگر | اپلیکیشن توصیه میشود، ولی وظایف حساس در وب ([Rutgers](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/), [Fresno](https://academics.fresnostate.edu/canvas/students/student-app.html)) | وباپلیکیشن PWA | نیاز به برابری عملکردی (استنتاج) |
-| آفلاین/عدالت | دانلود و همگامسازی خودکار، ۸۲٪ مانع دسترسی ([Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)) | PWA، بدون شاهد آفلاین | شکاف استراتژیک (استنتاج) |
-| داشبورد شخصی | نقشمحور + اعلانها ([Ellucian](https://www.ellucian.com/solutions/ellucian-experience), [IU](https://www.iu.edu/mobile-app/index.html)) | پرتالهای ایزوله، ۲۱ مقصد | شکاف ساختاری (استنتاج) |
-| اعلان/مرکز | اعلان فشاری و SMS ([Workday](https://www.workday.com/en-us/products/student/student-experience.html), [UAPB](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/)) | شاهدی در کارت پارامترها نیست | شکاف (استنتاج) |
-| لینک عمیق | پیوند مستقیم به Canvas و One.IU ([Rider](https://www.rider.edu/about/offices-services/technology/mobile-app), [IU](https://www.iu.edu/mobile-app/index.html)) | ناوبری عمدتاً از طریق برگه | شکاف آدرسپذیری (استنتاج) |
-| ثبتنام/نمرات/مالی | یکپارچه ([UAPB](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/), [Workday](https://www.workday.com/en-us/products/student/student-experience.html)) | پرتالهای جدا | قوت ایزولاسیون، ضعف پیوستگی |
-| ۳–۵ مقصد | [M3](https://m3.material.io/components/navigation-bar/overview) | MobileTabBar ۳–۵ مقصد | منطبق (واقعیت) |
-| ۲۴/۴۴ پیکسل | [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), [NN/g](https://www.nngroup.com/articles/touch-target-size/) | ۴۴px در نوار، دکمههای ریز در جداول | ناهمگون (استنتاج) |
-| ۳۲۰ پیکسل | [WCAG Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) | اسکرول تودرتو + جداول پهن | نیاز به آزمون (استنتاج) |
+| بُعد                 | الگوی جهانی (منبع)                                                                                                                                                                                                     | وضعیت آفاق                         | ارزیابی                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------- |
+| بومی در برابر مرورگر | اپلیکیشن توصیه میشود، ولی وظایف حساس در وب ([Rutgers](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/), [Fresno](https://academics.fresnostate.edu/canvas/students/student-app.html))    | وباپلیکیشن PWA                     | نیاز به برابری عملکردی (استنتاج) |
+| آفلاین/عدالت         | دانلود و همگامسازی خودکار، ۸۲٪ مانع دسترسی ([Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access))                        | PWA، بدون شاهد آفلاین              | شکاف استراتژیک (استنتاج)         |
+| داشبورد شخصی         | نقشمحور + اعلانها ([Ellucian](https://www.ellucian.com/solutions/ellucian-experience), [IU](https://www.iu.edu/mobile-app/index.html))                                                                                 | پرتالهای ایزوله، ۲۱ مقصد           | شکاف ساختاری (استنتاج)           |
+| اعلان/مرکز           | اعلان فشاری و SMS ([Workday](https://www.workday.com/en-us/products/student/student-experience.html), [UAPB](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/)) | شاهدی در کارت پارامترها نیست       | شکاف (استنتاج)                   |
+| لینک عمیق            | پیوند مستقیم به Canvas و One.IU ([Rider](https://www.rider.edu/about/offices-services/technology/mobile-app), [IU](https://www.iu.edu/mobile-app/index.html))                                                          | ناوبری عمدتاً از طریق برگه         | شکاف آدرسپذیری (استنتاج)         |
+| ثبتنام/نمرات/مالی    | یکپارچه ([UAPB](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/), [Workday](https://www.workday.com/en-us/products/student/student-experience.html))           | پرتالهای جدا                       | قوت ایزولاسیون، ضعف پیوستگی      |
+| ۳–۵ مقصد             | [M3](https://m3.material.io/components/navigation-bar/overview)                                                                                                                                                        | MobileTabBar ۳–۵ مقصد              | منطبق (واقعیت)                   |
+| ۲۴/۴۴ پیکسل          | [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), [NN/g](https://www.nngroup.com/articles/touch-target-size/)                                                                              | ۴۴px در نوار، دکمههای ریز در جداول | ناهمگون (استنتاج)                |
+| ۳۲۰ پیکسل            | [WCAG Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)                                                                                                                                                 | اسکرول تودرتو + جداول پهن          | نیاز به آزمون (استنتاج)          |
+
 
 ### ۳٫۹ نقشهٔ اصلاح اولویتبندی‌شده
 
 (استنتاج) اولویتبندی براساس «تأثیر بر تکمیل وظیفه و انطباق استاندارد» در برابر «هزینه و ریسک» انجام شد. P0 خطاهاییاند که امروز مانع کار یا نقض انطباقاند؛ P1 ساختار ناوبری و یکپارچگیاند؛ P2 قابلیتهای استراتژیکاند.
 
-| اولویت | اقدام | پیوند به یافتهٔ آفاق | تلاش | ریسک | معیار پذیرش |
-|---|---|---|---|---|---|
-| **P0-1** | رفع باگ `startsWith` در تعیین تب.active → تطابق دقیق مسیر | `StudentNav.tsx`, `ProfessorNav.tsx` | XS | کم | در تمام مسیرها حداکثر یک تب فعال؛ تست ۳۲۰px در ۵ پرتال |
-| **P0-2** | بزرگ کردن هدف لمسی تمام دکمههای جدول و دکمهٔ QR حضور (`p/[code]`) به حداقل ۲۴×۲۴ و ترجیحاً ۴۴×۴۴ CSS px | دکمههای ریز جداول، `p/[code]` | S | کم | اسکریپت اندازهایگیری: ۱۰۰٪ دکمهها ≥۲۴px؛ [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
-| **P0-3** | افزودن `aria-hidden="true"` به ایموجیهای تزئینی و تأمین برچسب متنی | آیکونهای ایموجی | XS | کم | عدم تکرار ایموجی در صفحهخوان؛ تست کیبورد |
-| **P0-4** | فعالسازی `MobileCardList` در نمای رونوشت و حضور–غیاب بهجای جدول پهن | `MobileCardList.tsx` استفاده نشده | M | متوسط | در ۳۲۰px بدون اسکرول افقی خارج از سلول؛ [WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) |
-| **P0-5** | حذف بافتهای اسکرول تودرتو در پوستهٔ پرتالها | several scroll contexts | M | متوسط | اسکرول صفحه تک؛ نوار پایین همیشه قابل دسترس |
-| **P1-1** | جایگزینی برگهٔ ۲۱ مقصدی با ۳–۵ مقصد + «بیشتر» ([M3](https://m3.material.io/components/navigation-bar/overview)) | nav sheet | L | متوسط | حداکثر ۵ مقصد ثابت؛ دسترسی به تمام ۲۱ مقصد حداکثر ۲ کلیک |
-| **P1-2** | ایجاد «داشبورد وظایف» نقشمحور (مانند [Ellucian](https://www.ellucian.com/solutions/ellucian-experience)) | نبود مرکز | L | بالا | نمرات، ثبتنام، مالی و اعلان در یک صفحهٔ آغازین |
-| **P1-3** | آدرسپذیر کردن مقصدها با URL پایدار و میانبر ([IU](https://www.iu.edu/mobile-app/index.html)) | ناوبری برگهای | M | متوسط | هر مقصد قابل bookmark و اشتراکگذاری و ذخیره |
-| **P1-4** | مرکز اعلان درونبرنامهای ([Workday](https://www.workday.com/en-us/products/student/student-experience.html)) | نبود اعلان | M | متوسط | اعلانها قابل علامتگذاری بهعنوان خواندهشده و قابل فیلتر |
-| **P2-1** | همگامسازی آفلاین محتوا ([Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)) | `PwaRegister.tsx` تنها Service Worker سبک است، نه ذخیرهٔ کامل آفلاین | L | بالا | پس از نصب، دروس منتخب بدون اتصال قابل خواندناند؛ تغییرات آفلاین پس از اتصال مجدد همگامسازی میشوند ([Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)) |
-| **P2-2** | ارزیابی اپلیکیشن بومی یا PWA نصبپذیر بهعنوان لایهٔ سبک ([Rutgers](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/)) | وبمحوری | L | بالا | تصمیمنامهٔ مستند براساس تحلیل هزینه–منفعت |
+| اولویت   | اقدام                                                                                                                                                                       | پیوند به یافتهٔ آفاق                                                 | تلاش | ریسک  | معیار پذیرش                                                                                                                                                                                                                                            |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **P0-1** | رفع باگ `startsWith` در تعیین تب.active → تطابق دقیق مسیر                                                                                                                   | `StudentNav.tsx`, `ProfessorNav.tsx`                                 | XS   | کم    | در تمام مسیرها حداکثر یک تب فعال؛ تست ۳۲۰px در ۵ پرتال                                                                                                                                                                                                 |
+| **P0-2** | بزرگ کردن هدف لمسی تمام دکمههای جدول و دکمهٔ QR حضور (`p/[code]`) به حداقل ۲۴×۲۴ و ترجیحاً ۴۴×۴۴ CSS px                                                                     | دکمههای ریز جداول، `p/[code]`                                        | S    | کم    | اسکریپت اندازهایگیری: ۱۰۰٪ دکمهها ≥۲۴px؛ [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)                                                                                                                            |
+| **P0-3** | افزودن `aria-hidden="true"` به ایموجیهای تزئینی و تأمین برچسب متنی                                                                                                          | آیکونهای ایموجی                                                      | XS   | کم    | عدم تکرار ایموجی در صفحهخوان؛ تست کیبورد                                                                                                                                                                                                               |
+| **P0-4** | فعالسازی `MobileCardList` در نمای رونوشت و حضور–غیاب بهجای جدول پهن                                                                                                         | `MobileCardList.tsx` استفاده نشده                                    | M    | متوسط | در ۳۲۰px بدون اسکرول افقی خارج از سلول؛ [WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)                                                                                                                                         |
+| **P0-5** | حذف بافتهای اسکرول تودرتو در پوستهٔ پرتالها                                                                                                                                 | several scroll contexts                                              | M    | متوسط | اسکرول صفحه تک؛ نوار پایین همیشه قابل دسترس                                                                                                                                                                                                            |
+| **P1-1** | جایگزینی برگهٔ ۲۱ مقصدی با ۳–۵ مقصد + «بیشتر» ([M3](https://m3.material.io/components/navigation-bar/overview))                                                             | nav sheet                                                            | L    | متوسط | حداکثر ۵ مقصد ثابت؛ دسترسی به تمام ۲۱ مقصد حداکثر ۲ کلیک                                                                                                                                                                                               |
+| **P1-2** | ایجاد «داشبورد وظایف» نقشمحور (مانند [Ellucian](https://www.ellucian.com/solutions/ellucian-experience))                                                                    | نبود مرکز                                                            | L    | بالا  | نمرات، ثبتنام، مالی و اعلان در یک صفحهٔ آغازین                                                                                                                                                                                                         |
+| **P1-3** | آدرسپذیر کردن مقصدها با URL پایدار و میانبر ([IU](https://www.iu.edu/mobile-app/index.html))                                                                                | ناوبری برگهای                                                        | M    | متوسط | هر مقصد قابل bookmark و اشتراکگذاری و ذخیره                                                                                                                                                                                                            |
+| **P1-4** | مرکز اعلان درونبرنامهای ([Workday](https://www.workday.com/en-us/products/student/student-experience.html))                                                                 | نبود اعلان                                                           | M    | متوسط | اعلانها قابل علامتگذاری بهعنوان خواندهشده و قابل فیلتر                                                                                                                                                                                                 |
+| **P2-1** | همگامسازی آفلاین محتوا ([Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)) | `PwaRegister.tsx` تنها Service Worker سبک است، نه ذخیرهٔ کامل آفلاین | L    | بالا  | پس از نصب، دروس منتخب بدون اتصال قابل خواندناند؛ تغییرات آفلاین پس از اتصال مجدد همگامسازی میشوند ([Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)) |
+| **P2-2** | ارزیابی اپلیکیشن بومی یا PWA نصبپذیر بهعنوان لایهٔ سبک ([Rutgers](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/))                           | وبمحوری                                                              | L    | بالا  | تصمیمنامهٔ مستند براساس تحلیل هزینه–منفعت                                                                                                                                                                                                              |
 
-### ۳٫۱۰ جمعبندی
+### ۳٫۱۰ مقایسهٔ عمیقتر با اپ مودل و سامانههای جهانی یادگیری الکترونیکی — بهویژه جریان آزمون آنلاین
+
+#### ۳٫۱۰٫۱ طرح دعوی
+
+(استنتاج) تا اینجای فصل، آفاق با سامانههای اطلاعات دانشجویی (SIS) مقایسه شدهاست؛ حالآنکه نزدیکترین رقیب مفهومی آن نه Workday است و نه Ellucian، بلکه **اپ مودل** است: هر دو آزمون را جزئی از جریان درس میدانند و هر دو کوشیدهاند آن را در همان بستر موبایل اجرا کنند. دعوی این پیوست آن است که آفاق از نظر «موتور آزمون» — تایمر سمت سرور، ذخیرهٔ خودکار، ضربان حضور، نظارت وبکم — از اپ مودل و همتایان جهانی جلوتر است، ولی از نظر «تعیین صریح مرز قابلیتها» عقبتر است. مودل محدودیتهای خود را کدگذاری و مستند میکند؛ آفاق قابلیتهای خود را پیاده میکند، اما شرطهای اعتبارشان را در رابط کاربری آشکار نمیسازد. بنابراین درس قابلانتقال، «کپی کردن ذخیرهٔ آفلاین پاسخها» نیست، بلکه «کپی کردن انضباط اعلام شرطها و نشان دادن وضعیت» است.
+
+#### ۳٫۱۰٫۲ شواهد و مقایسه
+
+**(واقعیت) خط پایهٔ مودل.** اپ رسمی مودل صریحاً «مرور محتوای دروس حتی هنگام آفلاین بودن»، «دریافت اعلان فوری از پیامها و رویدادها» و «تلاش در آزمونها» را در فهرست قابلیتهای خود میآورد ([Moodle app](https://docs.moodle.org/en/Moodle_app)) و صفحهٔ تفصیلی قابلیتها همانها را تکرار میکند ([Moodle app features](https://docs.moodle.org/en/Moodle_app_features)). زبان فارسی (fa) در فهرست زبانهای اپ حضور دارد ([همان منبع](https://docs.moodle.org/en/Moodle_app_features)) — نکتهای که آفاق را از حیث زبانی در برابر الگوی جهانی قرار میدهد.
+
+**(واقعیت) مرزهایی که مودل خود میگذارد.** همان مستندات مرزی قاطع ترسیم میکنند: آزمونهایی که «مرورگر امن» (safe browser) میطلبند **در اپ پشتیبانی نمیشوند**، سؤالهای تشریحی که نیازمند آپلود فایلاند مستثنااند، و انواع سؤال مربوط به پلاگینها بدون پشتیبانی remote-add-on کار نمیکنند ([Moodle Mobile quiz](https://docs.moodle.org/en/Moodle_Mobile_quiz)). از سوی دیگر، رفتار «سؤالهای مسدودشده» (که مستلزم پاسخ به سؤال قبلاند) نیازمند پشتیبانی صریحاند ([همان](https://docs.moodle.org/en/Moodle_Mobile_quiz)).
+
+**(واقعیت) آفلاین فقط وقتی که معنای نمرهدهی اجازه دهد.** آفلاینشدن آزمون در مودل پیشفرض خاموش است و تنها زمانی مجاز است که (۱) محدودیت زمانی وجود نداشتهباشد، (۲) رفتار سؤال «deferred feedback» (با یا بدون CBM) باشد، (۳) محدودیت آدرس شبکهای نباشد و (۴) از نسخهٔ 4.3.1 ناوبری ترتیبی (sequential) بهکار نرود. علاوهبرآن، «سؤالها دانلود میشوند، ولی پاسخهای معتبر خیر» ([Moodle Mobile quiz offline attempts](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts)). همگامسازی «سؤال به سؤال» است و حل تعارض براساس شمارهٔ توالی و آخرین زمان اقدام ([همان](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts)). مهمتر آنکه مستند آفلاین هشدار میدهد اقدامات انجامشده در آفلاین «با زمان همگامسازی در سامانه ثبت میشوند، نه با زمان وقوعشان» ([Moodle app offline features](https://docs.moodle.org/en/Moodle_app_offline_features)). (استنتاج) یعنی مودل خود آفلاین را برای آزمونهای حساس بهزمان نامناسب میداند — نکتهای که مستقیماً به تصمیم آفاق دربارهٔ بافر محلی مربوط است.
+
+**(واقعیت) موتور آزمون آفاق.** آفاق سه لایهٔ همزمان دارد: تایمر مبتنی بر `remainingMs` دریافتی از سرور با ارسال خودکار در `TIMEOUT`، صفٔ `dirtyRef` با `flush` سهثانهای و بافر `localStorage` تحت کلید `oea:${attemptId}`، و ضربان ۴۰ثانهای حضور (`src/app/student/online-exams/attempt/[attemptId]/AttemptRunner.tsx:99-120,157-190`)؛ دروازهٔ قفل و نظارت از طریق SEB و وبکم در (`src/app/student/online-exams/attempt/[attemptId]/ExamGuard.tsx`) و صفحهٔ پیشپرواز در (`src/app/student/online-exams/[id]/check/CheckClient.tsx:53-96,166-178`) پیاده شدهاند. (واقعیت) در عینحال سطح موبایل همان انضباط پوستهٔ فصل نخست را ندارد: جدول ۷ستونهٔ فهرست آزمونها داخل `overflow-x-auto` (`src/app/student/online-exams/StudentExamsClient.tsx:129-171`)، دکمههای `text-2xs` (۱۲px) و `text-3xs` (۱۱px)، پالت سؤال `h-9 w-9` یعنی **۳۶px** (`AttemptRunner.tsx:469-479`)، نوار ثابت نظارت با `backdrop-blur` (`ExamGuard.tsx:270`) و متن رضایت ۱۱–۱۲px (`CheckClient.tsx:200-220`).
+
+**(واقعیت) همتایان جهانی مرز را کج میگذارند.** Canvas الگوی معکوس دارد: Rutgers اعلام میکند مرورگر موبایل تنها زمانی پشتیبانی میشود که اپ مستقیماً به آن لینک دهد، «مانند زمانی که دانشجو برخی انواع آزمونها را میگذراند» ([Rutgers Canvas](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/))؛ Fresno State صریحتر است: «آزمونها، امتحانات و ارسال تکالیف باید در لپتاپ و از طریق مرورگر Canvas انجام شوند» ([Fresno State](https://academics.fresnostate.edu/canvas/students/student-app.html)). Brightspace Pulse نمای یکپارچهای از تقویم، مطالعه، تکلیف، ارزیابی، نمره و اعلان است ([Tri-C](https://www.tri-c.edu/online-learning/technology-resources/brightspace/pulse-mobile-app.html)) و همان منبع توصیه میکند «برای امتحانات یا آزمونهای حیاتی صرفاً به اپ تکیه نکنید» ([همان](https://www.tri-c.edu/online-learning/technology-resources/brightspace/pulse-mobile-app.html)). Google Classroom آزمون را به Google Forms واگذار میکند و «حالت قفل» تنها بر Chromebookهای تحت مدیریت مدرسه اعمال میشود ([Google Classroom Help](https://support.google.com/edu/classroom/answer/9095575?hl=en))؛ در حالت قفل، ابزارهای دسترسپذیری چون ChromeVox، کنتراست بالا و ذرهبین کماکان کار میکنند ([Google Help](https://support.google.com/edu/classroom/answer/6084551?hl=en-gb)).
+
+**(واقعیت) اعلان، نقشها و یک نقطهٔ مقابل.** مودل اعلانها را دوگانه میکند: رویدادهای تقویم محلی و اعلانهای push برای پیامها، پستها و تکالیف، با تنظیمات ترجیحی درون اپ ([Moodle app notifications](https://docs.moodle.org/en/Mobile_app_notifications))؛ اعلان رمزشده با X25519 است و محدودیتهایی چون عدم پشتیبانی rich push و تأخیر iOS دارد ([همان](https://docs.moodle.org/en/Mobile_app_notifications)). ادمینها میتوانند «استفادهٔ آفلاین»، تک تک ماژولها و حتی منوی داشبورد را غیرفعال کنند ([Moodle app guide for admins](https://docs.moodle.org/en/Moodle_app_guide_for_admins)). (واقعیت) بااینهم، دانشگاه Glasgow از ۱۵ اکتبر ۲۰۲۵ اتصال مودل خود به اپ رسمی را قطع کرد و علت را «محدودیتهای عملکردی و تجربهٔ کاربری» اعلام نمود و ورود از طریق مرورگر و ذخیره به صفحهٔ خانهای دستگاه را توصیه کرد ([University of Glasgow](https://www.gla.ac.uk/myglasgow/moodle/app/)). (استنتاج) این شاهد نقطهٔ تعادلی است: «اپ بومی» فی نفسه برتر نیست و تصمیم آفاق مبنی بر PWA میتواند همان استدلال مستند Glasgow را داشتهباشد.
+
+#### ۳٫۱۰٫۳ تحلیل
+
+(استنتاج) مقایسه سه الگوی متفاوت از «مرز» را آشکار میسازد. مودل مرز را **شرطی** میکند: آزمون فقط وقتی آفلاین میشود که معنای نمرهدهیاش اساساً آفلاینپذیر باشد. Canvas و Brightspace مرز را **دامنهای** میکنند: آزمون حساس به مرورگر کامل یا لپتاپ سپرده میشود. آفاق مرز را **امنیتی** میکند (SEB)، ولی بافر محلی را برای همهٔ سطوح نظارت یکسان ارائه میدهد.
+
+(استنتاج) نکتهٔ قابلتوجه آن است که الگوریتم ادغام آفاق تنها زمانی پاسخ محلی را میپذیرد که پاسخ سرور خالی باشد (`AttemptRunner.tsx:137-145`)؛ این با «شمارهٔ توالی» مودل متفاوت است و در سناریوی تلاش مجدد یا پاسخ اصلاحشده، میتواند پاسخ کهنهای را دوباره زنده کند. (استنتاج) از سوی دیگر، آفاق نباید قید «زمان ثبت» مودل را نادیده بگیرد: چون مودل اقدامات آفلاین را بهزمان همگامسازی ثبت میکند، کپی کردن ذخیرهٔ آفلاین پاسخها برای آزمونهای SEB/وبکم نهتنها سودی ندارد، بلکه زنجیرهٔ اعتبار زمانی رخدادها را میشکند.
+
+(استنتاج) در بُعد لمسی نمیتوان گفت «اپ مودل استانداردتر است»، زیرا مودل سند رسمی اندازهٔ ۴۴px هدف لمسی منتشر نکردهاست؛ آنچه منتشر کرده، رهنمود تراکم است: «تعداد سؤالها در هر صفحه را محدود کنید تا در صفحهای باریک بیش از ۵ سؤال نمایش داده نشود» ([Creating Moodle-app-friendly courses](https://docs.moodle.org/en/Creating_Moodle-app-friendly_courses)). آفاق با ۳۶px در پالت دقیقاً میان کف ۲۴px ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)) و کف ۴۴px ([SC 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)) قرار دارد — نه نقض آشکار، نه پیروی از الگوی پوستهٔ خود. (استنتاج) شفافیت آفاق در `CheckClient.tsx:237-240` («بازدارنده است، نه قفل سیستمی») و شفافیت مودل دربارهٔ نبود تشخیص jailbreak و نبود pinning گواهی ([Moodle app security](https://docs.moodle.org/en/Moodle_app_security)) الگوی قابلتقلیدیاند: اعتماد از طریق صداقت در بیان محدودیت، نه ادعای امنیت مطلق.
+
+#### ۳٫۱۰٫۴ ردیف توصیهٔ بهروزشده برای جریان آزمون آنلاین
+
+(استنتاج) ردیفهای زیر مکمل جدول ۳٫۹اند و فقط به آزمون آنلاین اختصاص دارند.
+
+| اولویت | اقدام | الگوی قابلکپی | نباید کپی شود |
+| ------ | ----- | -------------- | ---------------- |
+| **P0-E1** | پالت سؤال ۳۶→۴۴px، متن ۱۱/۱۲px→≥۱۴px و حذف `backdrop-blur` از نوار نظارت | پوستهٔ خود آفاق + [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) | — |
+| **P0-E2** | جدول ۷ستونهٔ فهرست آزمونها → کارت یا `rt--scroll` با ستون چسبان | چهارلایهٔ جداول (`src/styles/mobile-tables.css`) | — |
+| **P0-E3** | نمایش صادقانهٔ وضعیت ارسال: در قطع اتصال هنگام submit، پیام «ارسالناموفق + شمارهٔ تلاش» و تاریخچهٔ محلی | الگوی شفافیت مودل در [offline features](https://docs.moodle.org/en/Moodle_app_offline_features) | — |
+| **P1-E1** | نشان «شرط اجرا» کنار هر آزمون: بدونمحدودیتزمانی / SEB / وبکم / آفلاینپذیر | شرطهای صریح [Moodle offline attempts](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts) | — |
+| **P1-E2** | افزودن شمارهٔ توالی و `lastActionAt` به `PATCH /answer` و حل تعارض سؤالبهسؤال | [Moodle conflict resolution](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts) | — |
+| **P1-E3** | مرکز اعلان: شروع/پایان/اعلام نمره، با ترجیح کاربر | [Moodle notifications](https://docs.moodle.org/en/Mobile_app_notifications) | — |
+| **P2-E4** (منع) | بافر محلی فقط برای آزمونهای `level=NONE` و آزمونهای تکوینی | — | **ذخیرهٔ آفلاین پاسخ و حالت «پایانیافته ولی ارسالنشده» را به آزمونهای SEB/وبکم تعمیم ندهید**: مرورگر امن اساساً در اپ پشتیبانی نمیشود، و آزمونهای دارای محدودیتزمانی آفلاینپذیر نیستند ([Moodle Mobile quiz](https://docs.moodle.org/en/Moodle_Mobile_quiz), [offline attempts](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts)) و Google حالت قفل را به Chromebook تحت مدیریت محدود میکند ([Google](https://support.google.com/edu/classroom/answer/9095575?hl=en)). |
+
+#### ۳٫۱۰٫۵ جمع بندی
+
+(استنتاج) آفاق نیازی ندارد آزمون آنلاین خود را «مودلوار» کند؛ برعکس، موتور آزمون آن — تایمر سرور، ذخیرهٔ دورهای، ضربان حضور، پیشپرواز SEB و رضایت وبکم — از الگوی «اپ سبک + وب کامل»ی که Canvas و Brightspace برگزیدهاند، یکپارچهتر است. شکاف در جای دیگری است: آفاق مانند مودل **شرطهای اجرای آزمون را بهصورت قابلخواندن برای دانشجو اعلام نمیکند**، و همانگونه که فصل ۱ و ۲ نشان دادند، الگوی موبایل خود را در لحظهٔ بحرانی آزمون بهکار نگرفتهاست. مسئولیت آفاق در این لحظه سنگینتر از مودل است، چون برخلاف مودل نمیتواند مسئولیت را به «صفحهٔ دسکتاپ» منتقل کند ([Rutgers](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/), [Glasgow](https://www.gla.ac.uk/myglasgow/moodle/app/)). سه اقدام کمهزینه — بهبود لمس پالت، تبدیل جدول فهرست به کارت، و نشان شرط اجرا — بیشتر ارزش اصلاحی این بخش را تأمین میکند؛ و یک اقدام باید صریحاً انجام نشود: تعمیم بافر آفلاین پاسخ به آزمونهای نظارتشده.
+
+#### یافتههای کلیدی بخش ۳٫۱۰
+
+- اپ مودل آزمون را درون اپ اجرا میکند، ولی آزمونهای نیازمند safe browser و انواع سؤال پلاگینمحور را صریحاً پشتیبانی نمیکند ([Moodle Mobile quiz](https://docs.moodle.org/en/Moodle_Mobile_quiz)) (واقعیت).
+- آزمون آفلاین مودل پیشفرض خاموش و مشروط به نبود محدودیتزمانی و نبود ناوبری ترتیبی است؛ پاسخها همگامسازی میشوند، ولی اقدامات بهزمان همگامسازی ثبت میگردند ([offline attempts](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts), [offline features](https://docs.moodle.org/en/Moodle_app_offline_features)) (واقعیت).
+- آفاق دارای تایمر سرور + flush سهثانهای + بافر localStorage + ضربان ۴۰ثانهای است، ولی پالت ۳۶px و متن ۱۱–۱۲px دارد (`AttemptRunner.tsx`, `CheckClient.tsx`) (واقعیت).
+- Fresno State و Rutgers آزمونها را به مرورگر لپتاپ/کامل سپارند و Brightspace Pulse توصیه میکند برای آزمون حیاتی به اپ تکیه نشود ([Fresno](https://academics.fresnostate.edu/canvas/students/student-app.html), [Rutgers](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/), [Tri-C](https://www.tri-c.edu/online-learning/technology-resources/brightspace/pulse-mobile-app.html)) (واقعیت).
+- Glasgow از اکتبر ۲۰۲۵ اپ رسمی مودل را کنار گذاشت و مرورگر ذخیرهشده در صفحهٔ خانه را توصیه کرد ([Glasgow](https://www.gla.ac.uk/myglasgow/moodle/app/)) (واقعیت) — استنتاج: PWA آفاق میتواند انتخابی معتبر باشد.
+
+#### چکیدهٔ دادهها — بخش ۳٫۱۰
+
+| شاخص | مقدار | منبع |
+| ---- | ----- | ---- |
+| شرطهای آزمون آفلاین مودل | ۴ شرط + پیشفرض خاموش | [MoodleDocs](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts) |
+| دورهٔ `flush` آفاق | ۳۰۰۰ms | `AttemptRunner.tsx:171-175` |
+| دورهٔ ضربان حضور آفاق | ۴۰۰۰۰ms | `AttemptRunner.tsx:179-190` |
+| اندازهٔ پالت سؤال آفاق | ۳۶×۳۶px (`h-9 w-9`) | `AttemptRunner.tsx:469-479` |
+| کف هدف لمسی AA / پیشرو | ۲۴ / ۴۴px | [WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
+| رهنمود تراکم مودل | ≤۵ سؤال در صفحهٔ باریک | [MoodleDocs](https://docs.moodle.org/en/Creating_Moodle-app-friendly_courses) |
+| تاریخ کنارگذاشتن اپ مودل توسط Glasgow | ۱۵ اکتبر ۲۰۲۵ | [Glasgow](https://www.gla.ac.uk/myglasgow/moodle/app/) |
+| رمزگذاری اعلان push مودل | X25519 | [MoodleDocs](https://docs.moodle.org/en/Mobile_app_notifications) |
+
+### ۳٫۱۱ جمعبندی
 
 (واقعیت) آفاق در سطح «پوسته» — نوار ۳–۵ مقصد، اهداف ۴۴ پیکسلی، safe-area، skip-link، focus ring، reduced motion، preload فونت و PWA — از الگوهای جهانی پیروی میکند و حتی در برخی موارد از حداقل WCAG فراتر میرود ([M3](https://m3.material.io/components/navigation-bar/overview), [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)). (استنتاج) شکاف اصلی در «لایهٔ محتوا و معنا» است: جداولی که در موبایل خوانده نمیشوند، ناوبری ۲۱ مقصدی، و نبود مرکز وظایف و اعلان. الگوی Canvas، Ellucian و Workday نشان میدهد که پاسخ جهانی، ترکیب «داشبورد شخصی + اعلان + لینک عمیق + برابری بومی/وب» است. (استنتاج) نقشهٔ پیشنهادی نشان میدهد که بیش از نیمی از ارزش اصلاحی آفاق، با تلاش XS تا M و ریسک کم تا متوسط قابل تحصیل است و نیازی به بازنویسی معماری چهارلایهٔ جداول ندارد؛ کافی است همان زیرساخت موجود در مسیر موبایل بهدرستی بهکار گرفته شود.
 
 ### یافتههای کلیدی
 
-- **قوت پوسته**: MobileTabBar با ۳–۵ مقصد و ۴۴px با [M3](https://m3.material.io/components/navigation-bar/overview) و [WCAG 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) همخوان است (واقعیت).
+- **قوت پوسته**: MobileTabBar با ۳–۵ مقصد و ۴۴px با [M3](https://m3.material.io/components/navigation-bar/overview) و [WCAG 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) همخوان است (واقعیت).
 - **ناهماهنگی اجرا**: دکمههای ریز جدول و ایموجیهای بدون `aria-hidden`با [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) ناسازگاراند (واقعیت داخلی + استنتاج).
 - **عدالت دسترسی بهعنوان معیار جهانی**: ۸۲٪ از دانشجویان، دسترسی به فناوری را مانع اجتماعی–اقتصادی دانستهاند ([Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)) (واقعیت).
 - **مرکزسازی، الگوی غالب**: [Ellucian](https://www.ellucian.com/solutions/ellucian-experience)، [Workday](https://www.workday.com/en-us/products/student/student-experience.html) و [IU](https://www.iu.edu/mobile-app/index.html) همگی بر یک نقطهٔ ورود شخصیسازیشده تأکید دارند (واقعیت).
@@ -311,43 +386,59 @@
 
 ### خلاصهٔ دادهها
 
-| شاخص | مقدار | منبع |
-|---|---|---|
-| حداقل هدف لمسی (AA) | ۲۴×۲۴ CSS px | [WCAG 2.2 SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
-| هدف لمسی پیشرو (Enhanced) | ۴۴×۴۴ CSS px | [WCAG 2.2 SC 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) |
-| عرض جریان مجدد | ۳۲۰ CSS px = ۱۲۸۰px در ۴۰۰٪ | [WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) |
-| تعداد مقاصد ناوبری پایین | ۳ تا ۵ | [Material Design 3](https://m3.material.io/components/navigation-bar/overview) |
-| حداقل فیزیکی هدف لمسی | ۱×۱ cm (شست ۲٫۵cm) | [NN/g](https://www.nngroup.com/articles/touch-target-size/) |
-| مانع اجتماعی–اقتصادی دسترسی | ۸۲٪ دانشجویان | [Instructure / Hanover Research](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access) |
-| مقاصد برگهٔ ناوبری آفاق | ۲۱ | `src/app/student/StudentNav.tsx` (داخلی) |
-| تاریخ عرضهٔ Canvas Offline | ژوئن ۲۰۲۴ | [Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access) |
+| شاخص                        | مقدار                       | منبع                                                                                                                                                                  |
+| --------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| حداقل هدف لمسی (AA)         | ۲۴×۲۴ CSS px                | [WCAG 2.2 SC 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)                                                                             |
+| هدف لمسی پیشرو (Enhanced)   | ۴۴×۴۴ CSS px                | [WCAG 2.2 SC 2.5.5](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)                                                                            |
+| عرض جریان مجدد              | ۳۲۰ CSS px = ۱۲۸۰px در ۴۰۰٪ | [WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)                                                                                                |
+| تعداد مقاصد ناوبری پایین    | ۳ تا ۵                      | [Material Design 3](https://m3.material.io/components/navigation-bar/overview)                                                                                        |
+| حداقل فیزیکی هدف لمسی       | ۱×۱ cm (شست ۲٫۵cm)          | [NN/g](https://www.nngroup.com/articles/touch-target-size/)                                                                                                           |
+| مانع اجتماعی–اقتصادی دسترسی | ۸۲٪ دانشجویان               | [Instructure / Hanover Research](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access) |
+| مقاصد برگهٔ ناوبری آفاق     | ۲۱                          | `src/app/student/StudentNav.tsx` (داخلی)                                                                                                                              |
+| تاریخ عرضهٔ Canvas Offline  | ژوئن ۲۰۲۴                   | [Instructure](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)                    |
 
-### منابع فصل سوم (۱۵ منبع خارجی)
+### منابع فصل سوم (۲۹ منبع خارجی)
 
-**استانداردها / مراجع معتبر (۴)**
+**استانداردها / مراجع معتبر (۵)**
+
 1. [WCAG 2.2 — Understanding SC 2.5.8 Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
-2. [WCAG 2.2 — Understanding SC 1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
-3. [Material Design 3 — Navigation bar](https://m3.material.io/components/navigation-bar/overview)
-4. [NN/g — Touch Targets on Touchscreens](https://www.nngroup.com/articles/touch-target-size/)
+2. [WCAG 2.2 — Understanding SC 2.5.5 Target Size (Enhanced)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
+3. [WCAG 2.2 — Understanding SC 1.4.10 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+4. [Material Design 3 — Navigation bar](https://m3.material.io/components/navigation-bar/overview)
+5. [NN/g — Touch Targets on Touchscreens](https://www.nngroup.com/articles/touch-target-size/)
 
-**فروشنده / محصول (۴)**
-5. [Instructure — Canvas Student Offline (ژوئن ۲۰۲۴)](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)
-6. [Workday — Student Experience Management](https://www.workday.com/en-us/products/student/student-experience.html)
-7. [Ellucian — Central Workspace](https://www.ellucian.com/solutions/ellucian-experience)
-8. [Griffith University — Mobile / Canvas apps](https://www.griffith.edu.au/mobile)
+**فروشنده / محصول (۱۵)**  
+6\. [Instructure — Canvas Student Offline (ژوئن ۲۰۲۴)](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)  
+7\. [Workday — Student Experience Management](https://www.workday.com/en-us/products/student/student-experience.html)  
+8\. [Ellucian — Central Workspace](https://www.ellucian.com/solutions/ellucian-experience)  
+9\. [Griffith University — Mobile / Canvas apps](https://www.griffith.edu.au/mobile)  
+10\. [MoodleDocs — Moodle app](https://docs.moodle.org/en/Moodle_app)  
+11\. [MoodleDocs — Moodle app features](https://docs.moodle.org/en/Moodle_app_features)  
+12\. [MoodleDocs — Moodle Mobile quiz](https://docs.moodle.org/en/Moodle_Mobile_quiz)  
+13\. [MoodleDocs — Moodle Mobile quiz offline attempts](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts)  
+14\. [MoodleDocs — Moodle app offline features](https://docs.moodle.org/en/Moodle_app_offline_features)  
+15\. [MoodleDocs — Mobile app notifications](https://docs.moodle.org/en/Mobile_app_notifications)  
+16\. [MoodleDocs — Moodle app guide for admins](https://docs.moodle.org/en/Moodle_app_guide_for_admins)  
+17\. [MoodleDocs — Creating Moodle-app-friendly courses](https://docs.moodle.org/en/Creating_Moodle-app-friendly_courses)  
+18\. [MoodleDocs — Moodle app security](https://docs.moodle.org/en/Moodle_app_security)  
+19\. [Google Classroom Help — Locked mode](https://support.google.com/edu/classroom/answer/9095575?hl=en)  
+20\. [Google Help — Accessibility in locked mode](https://support.google.com/edu/classroom/answer/6084551?hl=en-gb)
 
-**دانشگاهی / عملیاتی (۷)**
-9. [Rutgers Canvas — Access Canvas on Mobile Device](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/)
-10. [Fresno State — Canvas Student App](https://academics.fresnostate.edu/canvas/students/student-app.html)
-11. [Southern Connecticut State University — Mobile Apps](https://inside.southernct.edu/apps)
-12. [Rider University — Mobile App](https://www.rider.edu/about/offices-services/technology/mobile-app)
-13. [Indiana University — IU Mobile](https://www.iu.edu/mobile-app/index.html)
-14. [UAPB — Workday Student Information Hub](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/)
-15. [Bentley University — Workday Student Resources for Students](https://www.bentley.edu/offices/workday-student/students)
+**دانشگاهی / عملیاتی (۹)**  
+21\. [Rutgers Canvas — Access Canvas on Mobile Device](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/)  
+22\. [Fresno State — Canvas Student App](https://academics.fresnostate.edu/canvas/students/student-app.html)  
+23\. [Southern Connecticut State University — Mobile Apps](https://inside.southernct.edu/apps)  
+24\. [Rider University — Mobile App](https://www.rider.edu/about/offices-services/technology/mobile-app)  
+25\. [Indiana University — IU Mobile](https://www.iu.edu/mobile-app/index.html)  
+26\. [UAPB — Workday Student Information Hub](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/)  
+27\. [Bentley University — Workday Student Resources for Students](https://www.bentley.edu/offices/workday-student/students)  
+28\. [Tri-C — Brightspace Pulse Mobile App](https://www.tri-c.edu/online-learning/technology-resources/brightspace/pulse-mobile-app.html)  
+29\. [University of Glasgow — Moodle app (اتصال قطعشده از اکتبر ۲۰۲۵)](https://www.gla.ac.uk/myglasgow/moodle/app/)
 
 **یادداشت صحت منابع**: تمام پیوندها توسط WebFetch بررسی شدهاند. دیتاشیت PDF Workday توسط WebFetch قابل خواندن نبود ولی همان پیوند در صفحهٔ رسمی Workday موجود است و در متن از صفحهٔ اصلی استناد شد.
 
 ---
+
 
 ## نتیجهگیری
 
@@ -371,29 +462,49 @@
 4. Understanding SC 1.4.4 Resize Text, n.d., W3C [پیوند](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html)
 5. Understanding SC 1.4.10 Reflow, n.d., W3C [پیوند](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
 6. Understanding SC 2.5.8 Target Size (Minimum), n.d., W3C [پیوند](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+7. Understanding SC 2.5.5 Target Size (Enhanced), n.d., W3C [پیوند](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
+
+**مستندات مودل**
+
+1. Moodle app, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Moodle_app)
+2. Moodle app features, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Moodle_app_features)
+3. Moodle Mobile quiz, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Moodle_Mobile_quiz)
+4. Moodle Mobile quiz offline attempts, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Moodle_Mobile_quiz_offline_attempts)
+5. Moodle app offline features, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Moodle_app_offline_features)
+6. Mobile app notifications, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Mobile_app_notifications)
+7. Moodle app guide for admins, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Moodle_app_guide_for_admins)
+8. Creating Moodle-app-friendly courses, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Creating_Moodle-app-friendly_courses)
+9. Moodle app security, n.d., MoodleDocs [پیوند](https://docs.moodle.org/en/Moodle_app_security)
+
+**سازمانها و منابع عملیاتی مکمل (بخش ۳٫۱۰)**
+
+1. Brightspace Pulse Mobile App, n.d., Cuyahoga Community College (Tri-C) [پیوند](https://www.tri-c.edu/online-learning/technology-resources/brightspace/pulse-mobile-app.html)
+2. Locked mode in Google Classroom, n.d., Google [پیوند](https://support.google.com/edu/classroom/answer/9095575?hl=en)
+3. Accessibility in locked mode, n.d., Google [پیوند](https://support.google.com/edu/classroom/answer/6084551?hl=en-gb)
+4. Moodle app, n.d., University of Glasgow [پیوند](https://www.gla.ac.uk/myglasgow/moodle/app/)
 
 **فروشندگان و محصولات**
 
-7. Central Workspace (Ellucian Experience), n.d., Ellucian [پیوند](https://www.ellucian.com/solutions/ellucian-experience)
-8. Instructure Launches Offline Feature for Canvas Student App, 2024, Instructure [پیوند](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)
-9. Student Experience Management, n.d., Workday [پیوند](https://www.workday.com/en-us/products/student/student-experience.html)
+1. Central Workspace (Ellucian Experience), n.d., Ellucian [پیوند](https://www.ellucian.com/solutions/ellucian-experience)
+2. Instructure Launches Offline Feature for Canvas Student App, 2024, Instructure [پیوند](https://www.instructure.com/en-au/press-release/instructure-launches-offline-feature-canvas-student-app-furthering-equitable-access)
+3. Student Experience Management, n.d., Workday [پیوند](https://www.workday.com/en-us/products/student/student-experience.html)
 
 **دانشگاهها و منابع عملیاتی**
 
-10. Mobile / Canvas apps, n.d., Griffith University [پیوند](https://www.griffith.edu.au/mobile)
-11. Access Canvas on Mobile Device, n.d., Rutgers Canvas [پیوند](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/)
-12. Canvas Student App, n.d., Fresno State [پیوند](https://academics.fresnostate.edu/canvas/students/student-app.html)
-13. IU Mobile, n.d., Indiana University [پیوند](https://www.iu.edu/mobile-app/index.html)
-14. Mobile App, n.d., Rider University [پیوند](https://www.rider.edu/about/offices-services/technology/mobile-app)
-15. Mobile Apps, n.d., Southern Connecticut State University [پیوند](https://inside.southernct.edu/apps)
-16. Workday Student Information Hub, n.d., UAPB [پیوند](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/)
-17. Workday Student Resources for Students, n.d., Bentley University [پیوند](https://www.bentley.edu/offices/workday-student/students)
+1. Mobile / Canvas apps, n.d., Griffith University [پیوند](https://www.griffith.edu.au/mobile)
+2. Access Canvas on Mobile Device, n.d., Rutgers Canvas [پیوند](https://canvas.rutgers.edu/documentation/general/access-canvas-mobile-device/)
+3. Canvas Student App, n.d., Fresno State [پیوند](https://academics.fresnostate.edu/canvas/students/student-app.html)
+4. IU Mobile, n.d., Indiana University [پیوند](https://www.iu.edu/mobile-app/index.html)
+5. Mobile App, n.d., Rider University [پیوند](https://www.rider.edu/about/offices-services/technology/mobile-app)
+6. Mobile Apps, n.d., Southern Connecticut State University [پیوند](https://inside.southernct.edu/apps)
+7. Workday Student Information Hub, n.d., UAPB [پیوند](https://uapb.edu/administration/academic-affairs/center-for-teaching-learning/workday-student-info-hub/)
+8. Workday Student Resources for Students, n.d., Bentley University [پیوند](https://www.bentley.edu/offices/workday-student/students)
 
 ---
 
 ## یادداشت انتشار
 
-- این تحقیق در حالت تحقیق سریع (Workflow B) انجام شد و توسط نقش بازبینی پیشنویس (draft-reviewer) مورد داوری همتا قرار نگرفت.
-- فهرست منابع شامل ۱۷ منبع خارجی است (کمتر از رهنمود کلی ≥۲۰ منبع)، زیرا هیچ پیوندی ساخته و جعل نشدهاست و تنها منابع معتبر تأییدشده فهرست شدهاند.
+- متن اصلی این تحقیق در حالت تحقیق سریع (Workflow B) انجام شد؛ بخش ۳٫۱۰ (مقایسهٔ عمیقتر با اپ مودل و جریان آزمون آنلاین) در مرحلهٔ بعدی با Workflow C تدوین و توسط نقش بازبینی پیشنویس (draft-reviewer) مورد داوری همتا قرار گرفت و با اصلاحات پیشنهادی (اصلاح پیوند SC 2.5.5، حذف واژههای ناخواسته، بازشماری ۳٫۱۱→۳٫۱۰ و افزودن ردیف P0-E3) نهایی شد.
+- فهرست منابع شامل ۳۱ منبع خارجی یکتا است (۱۷ منبع فصول ۱–۳ + ۱۴ منبع بخش ۳٫۱۰: مستندات مودل، Brightspace Pulse، Google Classroom و دانشگاه Glasgow). هیچ پیوندی ساخته و جعل نشدهاست و تنها منابع معتبر تأییدشده فهرست شدهاند.
 - شواهد داخلی مبتنی بر کد، بهجای پیوند HTTP، با مسیر پرونده استناد شدهاند.
 - این سند ابزاری برای پشتیبانی تصمیمگیری است و جایگزین آزمون زندهٔ قابلیت استفاده یا ممیزی دسترسپذیری نیست.
