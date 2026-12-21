@@ -30,6 +30,7 @@ type ApiState = {
   serverNow: string; remainingMs: number; graceEndsMs: number;
   questions: Q[];
   answers: Record<number, StudentAnswer>;
+  answerMeta: Record<number, { updatedAt: string | null }>;
   resultVisible: boolean;
 };
 type DoneResult = { status: string; resultVisible: boolean; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; level: LevelView; needsManual: boolean };
@@ -85,6 +86,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
 
   const answersRef = useRef<Record<number, StudentAnswer>>({});
   const dirtyRef = useRef<Set<number>>(new Set());
+  // P1-E2: شمارهٔ توالی و زمان اقدام هر سؤال + انحراف ساعت سرور برای حل تعارض
+  const seqRef = useRef<Record<number, number>>({});
+  const atsRef = useRef<Record<number, string>>({});
+  const skewRef = useRef(0);
   const deadlineRef = useRef<number>(0);
   const submittingRef = useRef(false);
   const statusRef = useRef<string>('');
@@ -95,7 +100,13 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   }, [data, answers]);
 
   const persistLocal = useCallback(() => {
-    try { localStorage.setItem(lsKey, JSON.stringify({ answers: answersRef.current })); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(lsKey, JSON.stringify({
+        answers: answersRef.current,
+        seqs: seqRef.current,
+        ats: atsRef.current,
+      }));
+    } catch { /* ignore */ }
   }, [lsKey]);
 
   const flush = useCallback(async (): Promise<boolean> => {
@@ -108,10 +119,21 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         const res = await fetch(`/api/exam/attempt/${attemptId}/answer`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ attemptQuestionId: id, answer: answersRef.current[id] ?? { kind: 'NONE' } }),
+          body: JSON.stringify({
+            attemptQuestionId: id,
+            answer: answersRef.current[id] ?? { kind: 'NONE' },
+            // P1-E2: شمارهٔ توالی + زمان اقدام (ساعت سرور) برای حل تعارض سؤالبهسؤال
+            seq: seqRef.current[id] ?? 0,
+            actionAt: atsRef.current[id],
+          }),
         });
         const d = await res.json();
         if (d.ok) { dirtyRef.current.delete(id); setSavedAt(d.savedAt); }
+        else if (d.code === 'STALE_ANSWER') {
+          // نسخهٔ سرور تازهتر است — از صف خارج میشود تا پخش مجدد بازنویسی نکند
+          dirtyRef.current.delete(id);
+          setToast('پاسخ محلی این سؤال کهنه بود؛ نسخهٔ ذخیره‌شدهٔ سرور حفظ شد.');
+        }
         else { okAll = false; setToast((d.error ?? 'ذخیرهٔ پاسخ انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); }
       } catch { okAll = false; }
     }
@@ -132,16 +154,33 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         statusRef.current = d.attempt.status;
         deadlineRef.current = Date.now() + d.remainingMs;
         setRemaining(d.remainingMs);
+        // P1-E2: انحراف ساعت کلاینت نسبت به سرور — زمان اقدام با ساعت سرور ثبت میشود
+        skewRef.current = new Date(d.serverNow).getTime() - Date.now();
 
         const ans: Record<number, StudentAnswer> = { ...d.answers };
         const dirty = new Set<number>();
         try {
-          const local = JSON.parse(localStorage.getItem(lsKey) ?? 'null') as { answers?: Record<number, StudentAnswer> } | null;
+          const local = JSON.parse(localStorage.getItem(lsKey) ?? 'null') as {
+            answers?: Record<number, StudentAnswer>;
+            seqs?: Record<number, number>;
+            ats?: Record<number, string>;
+          } | null;
           if (local?.answers) {
             for (const q of d.questions) {
               const server = d.answers[q.id];
               const loc = local.answers[q.id];
-              if (isAnswerEmpty(server) && !isAnswerEmpty(loc)) { ans[q.id] = loc; dirty.add(q.id); }
+              const serverAt = d.answerMeta?.[q.id]?.updatedAt ?? null;
+              const localAt = local.ats?.[q.id] ?? null;
+              // P1-E2: پاسخ محلی فقط وقتی بر سرور میچربد که سرور خالی باشد
+              // یا زمان اقدام محلی بیش از ۱۰ ثانیه تازهتر از آخرین ذخیرهٔ سرور باشد
+              const localNewer = !isAnswerEmpty(loc) && !!localAt
+                && (!serverAt || new Date(localAt).getTime() > new Date(serverAt).getTime() + 10_000);
+              if ((isAnswerEmpty(server) || localNewer) && !isAnswerEmpty(loc)) {
+                ans[q.id] = loc;
+                dirty.add(q.id);
+                if (local.seqs?.[q.id]) seqRef.current[q.id] = local.seqs[q.id];
+                if (localAt) atsRef.current[q.id] = localAt;
+              }
             }
           }
         } catch { /* ignore */ }
@@ -212,6 +251,8 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const setAnswer = (qid: number, ans: StudentAnswer) => {
     answersRef.current = { ...answersRef.current, [qid]: ans };
     dirtyRef.current.add(qid);
+    seqRef.current[qid] = (seqRef.current[qid] ?? 0) + 1;
+    atsRef.current[qid] = new Date(Date.now() + skewRef.current).toISOString();
     setAnswers(answersRef.current);
     setDirtyCount(dirtyRef.current.size);
     persistLocal();

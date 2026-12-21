@@ -2460,6 +2460,15 @@ export const notifications = pgTable('notifications', {
   createdAt: timestamp('createdAt').defaultNow()
 });
 
+/** ترجیحات اعلان هر کاربر — P1-E3 گزارش UX: مرکز اعلان با ترجیح کاربر. */
+export const user_notification_prefs = pgTable('user_notification_prefs', {
+  id: serial('id').primaryKey(),
+  userId: integer('userId').notNull().unique().references((): AnyPgColumn => users.id, { onDelete: 'cascade' }),
+  /** اعلان رویدادهای آزمون (ثبت/اعلام نمره): ۱ فعال، ۰ خاموش */
+  examEvents: integer('examEvents').notNull().default(1),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+});
+
 export const audit_logs = pgTable('audit_logs', {
   id: serial('id').primaryKey(),
   actorUserId: integer('actorUserId'),

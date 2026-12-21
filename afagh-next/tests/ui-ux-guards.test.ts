@@ -222,5 +222,31 @@ ok(!/text-3xs/.test(qrPage), 'صفحهٔ حضور QR: پلهٔ ۱۱px حذف ش�
 ok(/rounded-lg px-4 py-2\.5 shadow-sm/.test(qrPage), 'دکمههای «ثبت حضور» QR هدف لمسی کافی دارند (~۳۷px)');
 ok(/px-3 py-1 text-base/.test(examGuard), 'دکمهٔ بستن اعلان نظارت هدف لمسی کافی دارد');
 
+console.log('\n— حل تعارض پاسخ و مرکز اعلان آزمون (P1-E2/E3) —');
+ok(/clientMeta\?: \{ seq\?: number; actionAt\?: string \}/.test(engineSrc),
+  'saveAnswer پارامتر clientMeta (seq + actionAt) دارد');
+ok(/code: 'STALE_ANSWER'/.test(engineSrc), 'سرور نوشتن کهنه را با کد STALE_ANSWER رد میکند');
+ok(/answerUpdatedAt.*10 seconds/.test(engineSrc), 'گارد نسخهٔ کهنه با حاشیهٔ ۱۰ ثانیه اعمال میشود');
+ok(/answerMeta: Record<number, \{ updatedAt/.test(engineSrc), 'وضعیت تلاش answerUpdatedAt هر سؤال را میدهد');
+const answerRoute = read(path.join(SRC, 'app', 'api', 'exam', 'attempt', '[id]', 'answer', 'route.ts'));
+ok(/seq: Number\.isFinite\(Number\(body\?\.seq\)\)/.test(answerRoute) && /actionAt: typeof body\?\.actionAt/.test(answerRoute),
+  'مسیر PATCH پاسخ seq/actionAt کلاینت را به saveAnswer میرساند');
+ok(/skewRef/.test(attemptRunner) && /actionAt: atsRef\.current\[id\]/.test(attemptRunner),
+  'کلاینت seq/actionAt (با اصلاح ساعت سرور) در PATCH میفرستد');
+ok(/STALE_ANSWER/.test(attemptRunner), 'کلاینت پاسخ کهنه را از صف حذف و وضعیت را صادقانه اعلام میکند');
+ok(/notifyExamSubmit/.test(engineSrc) && /eventCode: 'EXAM_SUBMITTED'/.test(engineSrc)
+  && /eventCode: 'EXAM_GRADE_PUBLISHED'/.test(engineSrc),
+  'اعلان ثبت آزمون و اعلام نمره در هستهٔ ارسال emit میشود');
+ok(/user_notification_prefs/.test(engineSrc), 'emit اعلان به ترجیح کاربر (examEvents) احترام میگذارد');
+ok(existsSync(path.join(ROOT, 'drizzle', '0184_user_notification_prefs.sql')),
+  'مهاجرت ۰۱۸۴ جدول user_notification_prefs را میسازد');
+ok(existsSync(path.join(SRC, 'app', 'api', 'student', 'notifications', 'route.ts')),
+  'API مرکز اعلان دانشجو (GET/POST) موجود است');
+const bellSrc = read(path.join(SRC, 'app', 'student', 'online-exams', 'NotificationsBell.tsx'));
+ok(/NotificationsBell/.test(studentExams) && /aria-expanded/.test(bellSrc),
+  'زنگ اعلان در صفحهٔ آزمونها نصب و با aria-expanded قابل دسترس است');
+ok(/'pref'/.test(read(path.join(SRC, 'app', 'api', 'student', 'notifications', 'route.ts'))),
+  'تغییر ترجیح اعلان آزمون از سمت کلاینت ذخیره میشود');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

@@ -6,7 +6,7 @@ import { db } from '@/db';
 import {
   online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
   online_exam_events, online_exam_pool_rules, online_exam_questions,
-  question_bank_items, question_bank_options,
+  question_bank_items, question_bank_options, user_notification_prefs,
 } from '@/db/schema';
 import { getStudentByUser } from '@/lib/auth';
 import { resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
@@ -25,6 +25,7 @@ import {
   integrityScore, normalizeEventType, resolveRunPolicy, severityFor, type RunPolicy,
 } from '@/lib/online-exam-integrity';
 import { auditChain } from '@/lib/audit-chain';
+import { notifyUserMultichannel } from '@/lib/messaging';
 import { isExamAcceptingAttempts } from '@/lib/online-exam-status';
 import { createLogger } from '@/lib/logger';
 import type { LevelResult, QuestionSnapshot, StudentAnswer } from '@/lib/online-exam-types';
@@ -319,6 +320,8 @@ export interface AttemptState {
   graceEndsMs: number;
   questions: StudentQuestion[];
   answers: Record<number, StudentAnswer>;
+  /** P1-E2: زمان آخرین ذخیرهٔ سرور برای هر سؤال — کلاینت برای حل تعارض بافر محلی استفاده میکند. */
+  answerMeta: Record<number, { updatedAt: string | null }>;
   resultVisible: boolean;
 }
 
@@ -387,8 +390,10 @@ export async function getAttemptState(
   });
 
   const answers: Record<number, StudentAnswer> = {};
+  const answerMeta: Record<number, { updatedAt: string | null }> = {};
   for (const aq of aqs) {
     if (aq.answerJson) answers[aq.id] = aq.answerJson as StudentAnswer;
+    answerMeta[aq.id] = { updatedAt: aq.answerUpdatedAt ? aq.answerUpdatedAt.toISOString() : null };
   }
 
   const now = new Date();
@@ -440,6 +445,7 @@ export async function getAttemptState(
     graceEndsMs: Math.max(0, graceEnds.getTime() - now.getTime()),
     questions,
     answers,
+    answerMeta,
     resultVisible,
   };
 }
@@ -468,7 +474,15 @@ export async function saveAnswer(
   /** 🚀 فاز ۶: وقتی checkRunAccess تلاش را پیشخوانده (مالکیت+انقضا)، دوباره
    *  select نکن — یک رفت‌وبرگشت کمتر برای پرتقاضاترین مسیر autosave. */
   prefetched?: { studentId: number; examId: number; expiresAt: Date },
-): Promise<{ ok: true; savedAt: string; remainingMs: number } | { ok: false; error: string }> {
+  /** P1-E2 گزارش UX: حل تعارض سؤالبهسؤال — seq افزایشی کلاینت برای هر سؤال و
+   *  زمان اقدام کلاینت (اصلاحشده با انحراف ساعت سرور). اگر سرور برای همین سؤال
+   *  نسخهٔ جدیدتری داشته باشد (بیش از ۱۰ ثانیه جلوتر از actionAt)، نوشتن کهنه
+   *  رد میشود تا پخش مجدد بافر محلی پاسخ تازهٔ سرور را بازنویسی نکند. */
+  clientMeta?: { seq?: number; actionAt?: string },
+): Promise<
+  | { ok: true; savedAt: string; remainingMs: number; acceptedSeq: number | null }
+  | { ok: false; error: string; code?: string }
+> {
   try {
     let studentId: number;
     let examId: number;
@@ -506,13 +520,21 @@ export async function saveAnswer(
     if (answerText.length > 20_000) return { ok: false, error: 'پاسخ بیش از حد بزرگ است.' };
 
     const now = new Date();
+    const actionAtTs = clientMeta?.actionAt ?? null;
     // یک رفت‌وبرگشت: CTE دو UPDATE را در یک statement پارامتری اجرا میکند —
     // سؤالِ خارج از این تلاش هرگز تغییر نمیکند (شرط attemptId در هر دو).
+    // P1-E2: گارد نسخهٔ کهنه — اگر answerUpdatedAt سرور بیش از ۱۰ ثانیه (حاشیهٔ
+    // شبکه/ساعت) از actionAt کلاینت جلوتر باشد، نوشتن رد میشود.
     const upd = await db.execute(sql`
       with aq_upd as (
         update "online_exam_attempt_questions"
           set "answerJson" = ${answerText}::jsonb, "answerUpdatedAt" = ${now}::timestamptz
           where "id" = ${attemptQuestionId} and "attemptId" = ${attemptId}
+            and (
+              ${actionAtTs}::timestamptz is null
+              or "answerUpdatedAt" is null
+              or "answerUpdatedAt" <= ${actionAtTs}::timestamptz + interval '10 seconds'
+            )
         returning 1 as ok
       )
       update "online_exam_attempts"
@@ -524,9 +546,22 @@ export async function saveAnswer(
         returning "id"
     `);
     const updated = (upd as unknown as { rows: unknown[] }).rows?.length ?? 0;
-    if (updated === 0) return { ok: false, error: 'سؤال تلاش پیدا نشد.' };
+    if (updated === 0) {
+      // تشخیص «کهنه» از «پیدا نشد»: اگر سؤال با این وضعیت موجود است، یعنی گارد نسخه رد کرده
+      const [probe] = await db.select({ id: online_exam_attempt_questions.id })
+        .from(online_exam_attempt_questions)
+        .where(and(
+          eq(online_exam_attempt_questions.id, attemptQuestionId),
+          eq(online_exam_attempt_questions.attemptId, attemptId),
+        ))
+        .limit(1);
+      if (probe) {
+        return { ok: false, error: 'این پاسخ قدیمی‌تر از نسخهٔ ذخیره‌شدهٔ سرور است و نادیده گرفته شد.', code: 'STALE_ANSWER' };
+      }
+      return { ok: false, error: 'سؤال تلاش پیدا نشد.' };
+    }
 
-    return { ok: true, savedAt: now.toISOString(), remainingMs: Math.max(0, expiresAt.getTime() - now.getTime()) };
+    return { ok: true, savedAt: now.toISOString(), remainingMs: Math.max(0, expiresAt.getTime() - now.getTime()), acceptedSeq: clientMeta?.seq ?? null };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'ذخیرهٔ پاسخ ناموفق بود.' };
   }
@@ -546,6 +581,13 @@ export interface SubmitResult {
   needsManual: boolean;
 }
 
+/** دادهٔ ممیزی/اعلان ارسال — در سطح ماژول تا هم submitCore و هم notifyExamSubmit ببینند. */
+type SubmitAudit = {
+  examId: number; attemptId: number; examTitle: string;
+  score: number; maxScore: number; needsManual: boolean; level: string | null; byProctor: boolean;
+  resultVisible: boolean;
+};
+
 /**
  * هستهٔ ارسال — مشترک بین «ارسال خود دانشجو» و «ارسال اجباری مراقب».
  *
@@ -558,9 +600,6 @@ async function submitCore(
   reason: 'MANUAL' | 'TIMEOUT' | 'FORCED' | 'PROCTOR' | 'NETWORK',
   actor: { userId: number; studentId: number | null },
 ): Promise<SubmitResult | { ok: false; error: string }> {
-  type SubmitAudit = {
-    examId: number; score: number; needsManual: boolean; level: string | null; byProctor: boolean;
-  };
   try {
     let submitAudit: SubmitAudit | null = null;
     const result = await db.transaction(async (tx) => {
@@ -656,12 +695,14 @@ async function submitCore(
         },
       });
 
+      const visibleNow = isResultVisible(exam.resultPolicy, exam.status, status, now);
       submitAudit = {
-        examId: attempt.examId, score: graded.score, needsManual: graded.needsManual,
+        examId: attempt.examId, attemptId, examTitle: exam.title,
+        score: graded.score, maxScore: graded.max, needsManual: graded.needsManual,
         level: level?.label ?? null, byProctor: actor.studentId == null,
+        resultVisible: visibleNow,
       };
 
-      const visibleNow = isResultVisible(exam.resultPolicy, exam.status, status, now);
       return {
         ok: true as const,
         status,
@@ -682,11 +723,47 @@ async function submitCore(
       auditSoon(actor.userId, 'ONLINE_EXAM_ATTEMPT_SUBMIT', 'online_exam_attempts', attemptId, {
         ...payload, reason,
       });
+      // P1-E3: اعلان رویداد آزمون فقط برای ارسالِ خود دانشجو (نه مراقب)،
+      // پس از commit و fire-and-forget — شکست اعلان هرگز ارسال را شکست نمیدهد.
+      if (actor.studentId != null) {
+        void notifyExamSubmit(actor.userId, payload, reason);
+      }
     }
 
     return result;
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'ارسال آزمون ناموفق بود.' };
+  }
+}
+
+/** P1-E3: اعلان رویدادهای آزمون به دانشجو — با احترام به ترجیح کاربر
+ *  (user_notification_prefs.examEvents) و کانالهای فعال NOTIFY_CHANNELS. */
+async function notifyExamSubmit(userId: number, a: SubmitAudit, reason: string): Promise<void> {
+  try {
+    const [pref] = await db.select({ examEvents: user_notification_prefs.examEvents })
+      .from(user_notification_prefs)
+      .where(eq(user_notification_prefs.userId, userId))
+      .limit(1);
+    if (pref && pref.examEvents === 0) return;
+    const how = reason === 'TIMEOUT'
+      ? 'زمان آزمون به پایان رسید و پاسخ‌ها به‌صورت خودکار ثبت شد.'
+      : reason === 'NETWORK'
+        ? 'پاسخ‌های شما پس از قطعی شبکه ثبت شد.'
+        : 'پاسخ‌های شما با موفقیت ثبت شد.';
+    await notifyUserMultichannel({
+      userId,
+      eventCode: 'EXAM_SUBMITTED',
+      text: `آزمون «${a.examTitle}» — ${how} کد تلاش: #${a.attemptId}`,
+    });
+    if (a.resultVisible && a.score != null && a.maxScore > 0) {
+      await notifyUserMultichannel({
+        userId,
+        eventCode: 'EXAM_GRADE_PUBLISHED',
+        text: `نمرهٔ آزمون «${a.examTitle}» اعلام شد: ${a.score} از ${a.maxScore}.`,
+      });
+    }
+  } catch (e) {
+    log.warn('exam_notify_failed', { err: e instanceof Error ? e.message : String(e) });
   }
 }
 

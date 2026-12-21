@@ -37,6 +37,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       access.attemptExpiresAt
         ? { studentId: access.studentId, examId: access.examId, expiresAt: access.attemptExpiresAt }
         : undefined,
+      // P1-E2: حل تعارض سؤالبهسؤال بر اساس شمارهٔ توالی و زمان اقدام کلاینت
+      {
+        seq: Number.isFinite(Number(body?.seq)) && body?.seq != null ? Number(body.seq) : undefined,
+        actionAt: typeof body?.actionAt === 'string' && body.actionAt ? body.actionAt : undefined,
+      },
     );
     if (!r.ok) {
       return NextResponse.json({ ...r, error: (r as any).error || 'ذخیرهٔ پاسخ انجام نشد.', nextStep: (r as any).nextStep || 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.' }, { status: 400 });

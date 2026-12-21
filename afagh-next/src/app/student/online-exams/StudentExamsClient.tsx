@@ -9,6 +9,7 @@ import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
 import { askConfirm } from '@/lib/ui-feedback';
 import { createObjectionAction, createReviewRequestAction } from './actions';
 import { reviewStatusLabel } from '@/lib/grade-objection-core';
+import NotificationsBell from './NotificationsBell';
 
 export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] }) {
   const router = useRouter();
@@ -133,8 +134,13 @@ const conditionBadges = (r: StudentExamRow) => (
   return (
     <div className="space-y-4" dir="rtl">
       <div>
-        <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
-        <p className="text-xs text-slate-500">آزمون‌های درس‌هایی که ثبت‌نام کرده‌اید — با تایمردر سرور و ذخیرهٔ خودکار</p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
+            <p className="text-xs text-slate-500">آزمون‌های درس‌هایی که ثبت‌نام کرده‌اید — با تایمردر سرور و ذخیرهٔ خودکار</p>
+          </div>
+          <NotificationsBell />
+        </div>
       </div>
 
       {toast && (

@@ -1331,6 +1331,13 @@
       "when": 1799800000000,
       "tag": "0183_drop_duplicate_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1799900000000,
+      "tag": "0184_user_notification_prefs",
+      "breakpoints": true
     }
   ]
 }
