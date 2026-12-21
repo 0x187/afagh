@@ -143,9 +143,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  redirect('/login?expired=1');
  }
  }
- // سوییچر‌های سراسری (نقش/نیمسال/دانشگاه) — ردیف دوم هدر، دقیقاً مثل کارتابل استاد.
- // روی همهٔ اندازه‌ها نمایش داده می‌شوند تا در موبایل هم دیده شوند (پیش‌تر فقط
- // دسکتاپ و وگرنه داخل کشوی ☰ می‌رفتند و کاربر موبایل آن‌ها را گم می‌کرد).
+ // سوییچر‌های سراسری (نقش/نیمسال) — در هدر دسکتاپ؛ در موبایل داخل شیتِ منو
+ // (الگوی یکسان هر سه کارتابل: هدر موبایل فقط هویت، ابزارها در شیت).
+ // سوییچر دانشگاه کنار ارم در ردیف ۱ می‌ماند و در همهٔ اندازه‌ها دیده می‌شود.
  const headerSwitchers = (
  <>
  <PanelSwitcher
@@ -234,13 +234,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  در دسکتاپ `lg:order-2` این بلوک را بین هویت و ابزار‌ها می‌آورد تا
  همهٔ عناصر هدر در یک خط و هم‌تراز بنشینند (درخواست کاربر: پیش‌تر
  سوییچر‌ها یک سطح پایین‌تر از ابزار‌ها بودند و پراکنده دیده می‌شدند). */}
- <div className="hdr-controls relative order-3 flex w-full flex-wrap items-center gap-1.5 sm:gap-2 lg:order-2 lg:w-auto lg:flex-nowrap lg:justify-center">
+ <div className="hdr-controls relative order-3 hidden w-full flex-wrap items-center gap-1.5 sm:gap-2 lg:flex lg:order-2 lg:w-auto lg:flex-nowrap lg:justify-center">
  {headerSwitchers}
  </div>
 
  {/* ابزار‌های کاربر — یک ارتفاع و یک تراز، از کامپوننت مشترک
  `HeaderActions` (راهنما/PDF/تم/خروج) که در هر سه کارتابل یکی است. */}
- <div className="hdr-controls order-2 flex shrink-0 items-center gap-1.5 lg:order-3">
+ <div className="hdr-controls order-2 hidden shrink-0 items-center gap-1.5 lg:flex lg:order-3">
  <HeaderActions helpHref="/help/admin" pdfHref="/help/pdfs/admin.pdf" theme={th} />
  </div>
  </div>
@@ -249,7 +249,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  تبدیل می‌شود) + محتوا. در موبایل سایدبار وجود ندارد و فقط دکمهٔ
  شناور «منو» با کشو کار می‌کند. */}
  <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-16 sm:p-5 lg:gap-6">
- <AdminNav roles={user.roles} permissions={permissionCodes} theme={th} />
+ <AdminNav roles={user.roles} permissions={permissionCodes} theme={th} mobileTools={headerSwitchers} />
  <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-4 scroll-mt-[calc(var(--app-header-h)_-_0.5rem)]">
  {/* نوارِ بازگشت — **دوسطحی**: اگر زیرصفحهٔ یک کارتابل باشیم (مثل
  `/admin/finance/pos`) به همان کارتابل (`/admin/finance`) برمی‌گردد،

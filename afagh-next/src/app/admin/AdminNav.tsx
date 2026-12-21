@@ -2,17 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { groupedModules, navModules } from '@/lib/admin-modules';
 import { normalizeFa, faIncludes } from '@/lib/persian-search';
 import type { UniTheme } from '@/lib/university-theme';
 import Icon from '@/components/ui/Icon';
 import DensityToggle from '@/components/ui/DensityToggle';
+import ThemeToggle from '@/components/ThemeToggle';
+import { logoutAction } from '@/app/login/actions';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
 /**
- * منوی کشویی سمت راست کارتابل مدیریت — جایگزین نوار افقی قبلی.
- * دکمهٔ ثابت بالا-راست + پنل لغزنده از راست با جست‌وجو؛ فقط نقش‌های مجاز.
+ * منوی کارتابل مدیریت — دکمهٔ ثابت بالا-راست + شیت پایین در موبایل
+ * (الگوی یکسان با استاد/دانشجو) و سایدبار دائمی در دسکتاپ؛ با جست‌وجو.
  *
  * بازطراحیِ بصری (بدونِ تغییرِ داده، نقش یا مسیر):
  * • شمارندهٔ «تعدادِ ماژولِ هر دسته» از کنارِ برچسب‌ها حذف شد؛ عددِ تزئینی
@@ -55,7 +57,7 @@ function AccentBar() {
  );
 }
 
-export default function AdminNav({ roles, permissions, theme }: { roles: string[]; permissions?: string[]; theme?: UniTheme }) {
+export default function AdminNav({ roles, permissions, theme, mobileTools }: { roles: string[]; permissions?: string[]; theme?: UniTheme; mobileTools?: ReactNode }) {
  const th: UniTheme = theme ?? {
  header: 'bg-indigo-950', badge: 'bg-indigo-900/90 hover:bg-indigo-900 border-indigo-600/60',
  ring: 'border-indigo-700/60', soft: 'bg-indigo-900/80 text-indigo-200',
@@ -141,7 +143,7 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  aria-expanded={open}
  className={`lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl ${th.badge} px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors`}
  >
- <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+ <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
  <path d="M4 7h16M4 12h16M4 17h16" />
  </svg>
  منو
@@ -160,16 +162,29 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  {/* پس‌زمینهٔ نیمه‌شفاف (فقط موبایل) */}
  <div className="absolute inset-0 bg-slate-950/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden />
  <aside
- className={`absolute top-0 right-0 h-full w-80 max-w-[85vw] flex flex-col overflow-hidden bg-white text-slate-800 shadow-2xl
- lg:static lg:top-auto lg:right-auto lg:min-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:max-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:w-64 xl:w-72 lg:max-w-none lg:sticky lg:top-[var(--app-header-h)]
+ className={`absolute bottom-0 inset-x-0 flex max-h-[82dvh] flex-col overflow-hidden rounded-t-3xl bg-white text-slate-800 shadow-2xl
+ lg:static lg:inset-x-auto lg:bottom-auto lg:top-auto lg:right-auto lg:min-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:max-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:w-64 xl:w-72 lg:max-w-none lg:sticky lg:top-[var(--app-header-h)]
  lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-e1 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700`}
  >
+ {/* دستگیرهٔ شیت — فقط موبایل؛ در دسکتاپ پنل سایدبار است (الگوی یکسان شیت‌ها) */}
+ <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600 lg:hidden" />
  {/* هدر — نوارِ رنگیِ برند (همان توکنِ `navPanel` که مدیرِ دانشگاه تنظیم می‌کند) */}
  <div className={`${th.navPanel} flex items-center justify-between gap-2 px-3 py-2.5 border-b lg:rounded-t-[15px]`}>
  <p className="flex min-w-0 items-center gap-2 text-[13px] font-extrabold">
  <Icon emoji="🧭" className="h-4 w-4" />
  <span className="truncate">منوی مدیریت</span>
  </p>
+ <div className="flex items-center gap-1.5">
+ <div className="flex items-center gap-1.5 lg:hidden">
+ <div className="grid h-11 w-11 place-items-center rounded-xl border border-white/25 bg-white/10 transition-colors hover:bg-white/20 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent [&>button]:text-white">
+ <ThemeToggle />
+ </div>
+ <form action={logoutAction}>
+ <button type="submit" aria-label="خروج از سامانه" title="خروج از سامانه" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-rose-500/30">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+ </button>
+ </form>
+ </div>
  <button
  onClick={() => setOpen(false)}
  aria-label="بستن منو"
@@ -178,7 +193,15 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
  </button>
  </div>
+ </div>
 
+ {/* نوار ابزار موبایل (الگوی یکسان شیت استاد/دانشجو): سوییچرهای هدر روی
+     موبایل این‌جایند؛ در دسکتاپ (`lg+`) همان‌ها در هدر دیده می‌شوند. */}
+ {mobileTools && (
+ <div className="relative flex flex-wrap items-center gap-1.5 bg-slate-900 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 lg:hidden">
+ {mobileTools}
+ </div>
+ )}
  {/* جست‌وجو — چسبیده به بالای پنل و بیرون از ناحیهٔ اسکرول */}
  <div className={`sticky top-0 z-10 border-b ${th.navBorder} bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-900`}>
  <div className="relative" title="میانبر: / یا Ctrl+K">
@@ -211,7 +234,7 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  هم عمداً خاموش است تا هیچ رندری در پس‌زمینه اجرا نشود. جست‌وجو باقی
  مانده تا مسیرِ «یک‌کلیکی» به ماژولِ خاص از دست نرود — نتیجهٔ جست‌وجو
  حداکثر چند لینک است، نه ۵۱. */}
- <nav aria-label="ناوبری کارتابل مدیریت" className="flex-1 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-2">
+ <nav aria-label="ناوبری کارتابل مدیریت" className="flex-1 min-h-0 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-2">
  <Link
  href="/admin"
  prefetch={false}

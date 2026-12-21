@@ -155,6 +155,10 @@ export default async function StudentLayout({ children }: { children: React.Reac
           می‌مانند — ردیف دوم ساخته نمی‌شود. */}
       <header className="app-header bg-emerald-800 text-white print:hidden sticky top-0 z-40">
         <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-nowrap items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 min-w-0">
+          {/* رزروِ جای دکمهٔ منوی شناور «منو» (StudentNav: fixed top-3 right-3)
+              — فقط زیر `lg` که آن دکمه دیده می‌شود؛ تا با ارم/آواتار هم‌پوشانی
+              نداشته باشد (عیناً مثل رزرو کارتابل استاد). */}
+          <div aria-hidden className="w-20 shrink-0 lg:hidden" />
 
           {/* نشان دانشگاه — در موبایل پنهان تا فضای چیپ‌ها حفظ شود */}
           {universityLogoUrl ? (
@@ -223,8 +227,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
             </span>
           </div>
 
-          {/* سوییچر‌ها و ابزار‌ها — همیشه در همین ردیف و بدون شکستن */}
-          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+          {/* سوییچر‌ها و ابزار‌ها — در موبایل داخل شیتِ منو (الگوی یکسان با استاد)؛ از lg در هدر */}
+          <div className="hidden lg:flex shrink-0 items-center gap-0.5 sm:gap-1.5">
             <TermSwitcher
               terms={termScope.terms}
               selectedId={termScope.selectedId}
@@ -264,7 +268,14 @@ export default async function StudentLayout({ children }: { children: React.Reac
       </div>
 
       {/* نوار ناوبری پایین فقط برای موبایل */}
-      <StudentNav isPostgraduate={isPostgraduate} />
+      <StudentNav
+        isPostgraduate={isPostgraduate}
+        terms={termScope.terms}
+        selectedId={termScope.selectedId}
+        roles={user.roles}
+        permissionCount={permissionCount}
+        siblings={siblings}
+      />
       <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
       {/* تور آشناییِ نخستین ورود — فقط صفحهٔ /student و فقط یک بار (نسخهٔ v1). */}
       <RoleTour surface="student" />

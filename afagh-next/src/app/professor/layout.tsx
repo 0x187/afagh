@@ -119,7 +119,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
           <div className="flex flex-wrap items-center gap-2 min-w-0 w-full">
             {/* رزروِ جای دکمهٔ منوی شناور «☰» (ProfessorNav: fixed top-3 right-3)
                 — فقط زیرِ `lg` که آن دکمه دیده می‌شود؛ تا با ارم/آواتار هم‌پوشانی نداشته باشد. */}
-            <div aria-hidden className="w-11 shrink-0 lg:hidden" />
+            <div aria-hidden className="w-20 shrink-0 lg:hidden" />
             <div className="flex items-center gap-3 min-w-0 flex-1">
               {/* ارم دانشگاه جای حرف ثابت «آفاق» — اگر ارمی ثبت نشده باشد،
                   همان حرف به‌عنوان fallback نمایش داده می‌شود */}

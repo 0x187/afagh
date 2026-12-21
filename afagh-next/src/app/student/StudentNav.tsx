@@ -5,6 +5,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
 import { STUDENT_GROUPS } from '@/lib/portal-nav';
+import TermSwitcher from '@/components/TermSwitcher';
+import PanelSwitcher from '@/components/PanelSwitcher';
+import ThemeToggle from '@/components/ThemeToggle';
+import { logoutAction } from '@/app/login/actions';
+import type { TermScope } from '@/lib/term-scope';
+import type { SiblingAccount } from '@/lib/account-switch';
 
 export const NAV_ITEMS = [
   { href: '/student', label: 'داشبورد هوشمند', icon: '📊', exact: true },
@@ -30,9 +36,10 @@ export const NAV_ITEMS = [
   { href: '/student/thesis-proposal', label: 'پایان‌نامه و پروپوزال من', icon: '🔬', exact: false },
 ];
 
-/** مقصد‌های نوار پایین موبایل — حداکثر ۵ مقصد پرتکرار + دکمهٔ منو.
- *  «کارت آزمون» از منوی کامل قابل دسترس است؛ جایش دسترسی سریع
- *  «میز خدمات و کمیسیون» آمده چون درخواست‌ها پرتکرارترند. */
+/** مقصد‌های نوار پایین موبایل — مقصدهای پرتکرار ثابت؛ دکمهٔ «منو» در نوار
+ *  نیست و دکمهٔ شناور بالای راست است (الگوی یکسان موبایل هر سه کارتابل —
+ *  مثل استاد/مدیریت). «کارت آزمون» از منوی کامل قابل دسترس است؛ جایش دسترسی
+ *  سریع «میز خدمات و کمیسیون» آمده چون درخواست‌ها پرتکرارترند. */
 const BOTTOM_TAB_HREFS = ['/student', '/student/enroll', '/student/requests', '/student/transcript', '/student/finance'];
 
 /** برچسب نوار پایین — نام کامل خدمت (پیش‌تر فقط کلمهٔ اول بریده می‌شد:
@@ -45,7 +52,21 @@ const TAB_LABELS: Record<string, string> = {
   '/student/finance': 'امور مالی',
 };
 
-export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?: boolean }) {
+export default function StudentNav({
+  isPostgraduate = true,
+  terms,
+  selectedId,
+  roles,
+  permissionCount = 0,
+  siblings = [],
+}: {
+  isPostgraduate?: boolean;
+  terms: TermScope[];
+  selectedId: number | null;
+  roles: string[];
+  permissionCount?: number;
+  siblings?: SiblingAccount[];
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -85,7 +106,7 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
         key={n.href}
         href={n.href}
         onClick={() => setOpen(false)}
-        className={`flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl font-bold transition-all ${
+        className={`flex min-h-[44px] items-center justify-between px-3 py-3 rounded-xl font-bold transition-all ${
           active
             ? 'bg-emerald-700 text-white shadow-md'
             : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
@@ -112,12 +133,30 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
     <>
       {/* ⚡ نوار پایین بدون backdrop-blur (بلور روی المان fixed = عامل اصلی تأخیر
           لمسی در موبایل) + touch-action:manipulation برای پاسخ فوری تب‌ها */}
+
+      {/* دکمهٔ منوی شناور بالا-راست — الگوی یکسان موبایل هر سه کارتابل
+          (استاد/مدیریت همین را دارند؛ دانشجو پیش‌تر «منو» را در نوار پایین
+          داشت و این‌جا یکی شد تا جای دکمه ثابت باشد). */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="باز کردن منوی دانشجو"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-emerald-600 active:scale-95"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+        منو
+      </button>
+
       <nav
         className="ui-bottom-nav lg:hidden fixed inset-x-0 bottom-0 z-50 pb-[env(safe-area-inset-bottom,0px)] print:hidden"
         style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
         aria-label="ناوبری اصلی دانشجو"
       >
-        <div className="max-w-md mx-auto flex items-center justify-around py-1.5 px-1">
+        <div className="max-w-md mx-auto flex items-stretch justify-around px-1 py-1.5">
           {BOTTOM_TAB_HREFS.map(href => NAV_ITEMS.find(n => n.href === href))
             .filter((n): n is (typeof NAV_ITEMS)[number] => !!n)
             .map(n => {
@@ -128,28 +167,20 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
                 href={n.href}
                 style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[2.75rem] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 transition-all active:scale-95 ${
+                className={`flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition active:scale-95 ${
                   active
                     ? 'bg-emerald-50 text-emerald-800 font-extrabold border border-emerald-200/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
                 }`}
               >
-                <span aria-hidden className="text-base">{n.icon}</span>
-                <span className="text-3xs leading-tight line-clamp-2 text-center min-h-[24px] flex items-center">
+                <span className="text-lg leading-none" aria-hidden>{n.icon}</span>
+                <span className="text-2xs leading-tight text-center">
                   {TAB_LABELS[n.href] ?? n.label}
                 </span>
               </Link>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label="باز کردن منوی کامل"
-            className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-all"
-          >
-            <span aria-hidden className="text-base leading-none">☰</span>
-            <span className="text-3xs leading-tight">منو</span>
-          </button>
+          {/* دکمهٔ «منو» در نوار پایین نیست — دکمهٔ شناور بالا-راست است (الگوی یکسان هر سه کارتابل). */}
         </div>
       </nav>
 
@@ -158,16 +189,51 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
           <aside className="absolute bottom-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
             <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
-            <div className="flex items-center justify-between p-4 border-b border-slate-100 sticky top-0 bg-white">
-              <p className="font-extrabold text-slate-900">منوی دانشجو</p>
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
+              <div className="flex items-center gap-2">
+                <p className="font-extrabold text-slate-900 dark:text-white">منوی دانشجو</p>
+                <div className="flex items-center gap-1.5">
+                  <div className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-100 transition-colors hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent">
+                    <ThemeToggle />
+                  </div>
+                  <form action={logoutAction}>
+                    <button
+                      type="submit"
+                      aria-label="خروج از سامانه"
+                      title="خروج از سامانه"
+                      className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden focusable="false">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
+                      </svg>
+                    </button>
+                  </form>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="بستن منو"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
               >
                 ×
               </button>
+            </div>
+            {/* نوار ابزار (الگوی یکسان با استاد): نیمسال و کارتابل در یک ردیف
+                تیره — روی موبایل سوییچرها در هدر پنهان‌اند و این‌جایند.
+                `relative` تا پنل بازشوی هر سوییچر نسبت به کل عرض شیت باز شود. */}
+            <div className="relative flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="min-w-0">
+                <TermSwitcher terms={terms} selectedId={selectedId} />
+              </div>
+              <PanelSwitcher
+                roles={roles}
+                current="student"
+                permissionCount={permissionCount}
+                siblings={siblings}
+              />
             </div>
             <div className="p-2 space-y-1">
               {groupedNav.map(g => (
@@ -185,7 +251,7 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
               <Link prefetch={false}
                 href="/help/student"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 transition"
+                className="flex min-h-[44px] items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 transition"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span aria-hidden>📖</span>

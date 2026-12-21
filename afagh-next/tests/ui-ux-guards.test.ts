@@ -351,5 +351,31 @@ const pollWorkerSrc = read(path.join(SRC, 'lib', 'messenger-poll-worker.ts'));
 ok(!/catch\(\(\) => instanceId\)/.test(pollWorkerSrc),
   'پولر پیام‌رسان هنگام خطای Redis مالکیت قفل را فرض نمی‌کند (ضد getUpdates ‏409 دوپولر)');
 
+console.log('\n— یکسان‌سازی الگوی موبایل کارتابل‌ها (استاد/دانشجو/مدیریت) —');
+const pillRe = /fixed top-3 right-3[^"]*min-h-\[44px\][^"]*px-3 py-2/;
+ok(pillRe.test(studentNavSrc) && pillRe.test(professorNavSrc) && pillRe.test(adminNavSrc),
+  'دکمهٔ شناور «منو» در هر سه کارتابل یک شکل است (قرص بالا-راست)');
+ok(!/باز کردن منوی کامل/.test(studentNavSrc),
+  '«منو» از نوار پایین دانشجو حذف شده (فقط دکمهٔ شناور)');
+ok(/items-stretch/.test(studentNavSrc) && /items-stretch/.test(professorNavSrc),
+  'هندسهٔ نوار پایین دانشجو و استاد یکی است');
+ok(/<p className="font-extrabold[^"]*">منوی استاد<\/p>/.test(professorNavSrc)
+  && /<p className="font-extrabold[^"]*">منوی دانشجو<\/p>/.test(studentNavSrc),
+  'هدر شیت استاد و دانشجو عنوان «منوی …» دارد');
+ok(/bottom-0 inset-x-0/.test(adminNavSrc) && /rounded-t-3xl/.test(adminNavSrc)
+  && !/absolute top-0 right-0 h-full w-80/.test(adminNavSrc),
+  'منوی مدیریت در موبایل شیت پایین است (نه کشوی راست)؛ دسکتاپ سایدبار می‌ماند');
+const adminLayoutSrc2 = read(path.join(SRC, 'app', 'admin', 'layout.tsx'));
+const studentLayoutSrc2 = read(path.join(SRC, 'app', 'student', 'layout.tsx'));
+const professorLayoutSrc2 = read(path.join(SRC, 'app', 'professor', 'layout.tsx'));
+ok(/mobileTools/.test(adminNavSrc) && /mobileTools=\{headerSwitchers\}/.test(adminLayoutSrc2),
+  'سوییچرهای مدیریت در موبایل داخل شیت‌اند');
+ok(/className="hidden lg:flex shrink-0 items-center gap-0\.5/.test(studentLayoutSrc2)
+  && ((adminLayoutSrc2.match(/hdr-controls[^"]*hidden/g) ?? []).length) >= 2
+  && /hdr-controls hidden lg:flex/.test(professorLayoutSrc2),
+  'ابزارهای هدر روی موبایل پنهان‌اند (الگوی استاد) در هر سه کارتابل؛ هدر فقط هویت');
+ok(/w-20 shrink-0 lg:hidden/.test(studentLayoutSrc2) && /w-20 shrink-0 lg:hidden/.test(professorLayoutSrc2),
+  'جای دکمهٔ شناور «منو» در هدر دانشجو و استاد رزرو شده (بدون هم‌پوشانی با هویت)');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

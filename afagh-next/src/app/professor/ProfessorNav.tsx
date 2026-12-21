@@ -102,18 +102,20 @@ export default function ProfessorNav({
 
   return (
     <>
-      {/* دکمهٔ منوی شناور بالا-راست (موبایل/تبلت) — جایگزین دکمهٔ ☰ نوار پایین */}
+      {/* دکمهٔ منوی شناور بالا-راست (موبایل/تبلت) — الگوی یکسان هر سه کارتابل
+          (قرصی با متن «منو» مثل مدیریت/دانشجو؛ جایگزین دکمهٔ ☰ نوار پایین) */}
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="باز کردن منوی استاد"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="lg:hidden fixed top-3 right-3 z-40 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-700 text-white shadow-lg transition hover:bg-indigo-600 active:scale-95"
+        className="lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-indigo-600 active:scale-95"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
+        منو
       </button>
 
       <nav
@@ -153,11 +155,12 @@ export default function ProfessorNav({
           <aside className="absolute bottom-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
             {/* دستگیرهٔ کشیدن — نشانهٔ بصریِ «شیت» و کمک به درکِ بستن */}
             <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
-            {/* ردیف بالا — بازخورد موبایل: عنوان «منوی استاد» کاربردی نداشت و حذف
-                شد؛ حالا همین ردیف فقط دو دکمهٔ آیکونی تم و خروج را دارد و × برای
-                بستن در سمت دیگر است. */}
+            {/* ردیف بالا — ساختار یکسان با شیت دانشجو: عنوان «منوی استاد» +
+                دکمه‌های تم و خروج در یک سمت و × بستن در سمت دیگر. */}
             <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
+                <p className="font-extrabold text-slate-900 dark:text-white">منوی استاد</p>
+                <div className="flex items-center gap-1.5">
                 {/* تم روشن/تیره — قاب ۴۴px هم‌اندازهٔ دکمهٔ خروج؛ خودِ دکمهٔ ThemeToggle
                     با سلکتور فرزند کاملاً داخل قاب کشیده می‌شود تا کل ۴۴px هدف لمسی باشد. */}
                 <div className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-100 transition-colors hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent">
@@ -177,6 +180,7 @@ export default function ProfessorNav({
                     </svg>
                   </button>
                 </form>
+                </div>
               </div>
               <button
                 type="button"
