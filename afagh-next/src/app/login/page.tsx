@@ -147,11 +147,6 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
             </div>
             <ThemeToggle />
           </div>
-          {sp.expired === '1' && (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-bold leading-6 text-amber-900 shadow-sm">
-              ⏰ به دلیل عدم فعالیت طولانی، نشست شما در این دستگاه بسته شد. لطفاً دوباره وارد شوید.
-            </div>
-          )}
           <LoginCard rememberDays={rememberDays} rememberDaysLabel={rememberDaysLabel} defaultRemember={defaultRemember} otpEnabled={otpEnabled} govSsoEnabled={govSsoOn} initialChoice={govChoice} />
           {important.length > 0 && (
             <div className="space-y-2.5">
