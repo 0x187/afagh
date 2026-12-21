@@ -1338,6 +1338,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
 
  <div className="overflow-x-auto border border-slate-300 rounded">
  <table className="dt-head w-full min-w-[860px] table-fixed text-right text-xs rt rt--scroll">
+ <caption className="sr-only">فهرست دانشجویان</caption>
  <colgroup>
  <col style={{ width: 150 }} />
  <col style={{ width: 140 }} />

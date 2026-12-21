@@ -578,15 +578,16 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  >
  <div className="rt-wrap">
  <table className="dt-head rt rt--scroll w-full text-xs">
+ <caption className="sr-only">فهرست حساب‌های دفتر کل</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th className="px-2 py-2 text-right">کد</th>
- <th className="px-2 py-2 text-right">نام</th>
- <th className="px-2 py-2 text-right">نوع</th>
- <th className="px-2 py-2 text-right">طرف</th>
- <th className="px-2 py-2 text-right">والد</th>
- <th className="px-2 py-2 text-center">قابلِ سند</th>
- <th className="px-2 py-2 text-center">فعال</th>
+ <th scope="col" className="px-2 py-2 text-right">کد</th>
+ <th scope="col" className="px-2 py-2 text-right">نام</th>
+ <th scope="col" className="px-2 py-2 text-right">نوع</th>
+ <th scope="col" className="px-2 py-2 text-right">طرف</th>
+ <th scope="col" className="px-2 py-2 text-right">والد</th>
+ <th scope="col" className="px-2 py-2 text-center">قابلِ سند</th>
+ <th scope="col" className="px-2 py-2 text-center">فعال</th>
  </tr>
  </thead>
  <tbody>
@@ -716,13 +717,14 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  <ErrorBox text={error} />
  <div className="rt-wrap mt-2">
  <table className="dt-head rt rt--scroll w-full text-xs">
+ <caption className="sr-only">قاعده‌های ثبت خودکار سند</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th className="px-2 py-2 text-right">رویداد (کلید ثابت)</th>
- <th className="px-2 py-2 text-right">حساب بدهکار</th>
- <th className="px-2 py-2 text-right">حساب بستانکار</th>
- <th className="px-2 py-2 text-center">فعال</th>
- <th className="px-2 py-2 text-center">ذخیره</th>
+ <th scope="col" className="px-2 py-2 text-right">رویداد (کلید ثابت)</th>
+ <th scope="col" className="px-2 py-2 text-right">حساب بدهکار</th>
+ <th scope="col" className="px-2 py-2 text-right">حساب بستانکار</th>
+ <th scope="col" className="px-2 py-2 text-center">فعال</th>
+ <th scope="col" className="px-2 py-2 text-center">ذخیره</th>
  </tr>
  </thead>
  <tbody>
@@ -862,14 +864,15 @@ function PeriodsTab({ periods, canReopen }: { periods: PeriodRow[]; canReopen: b
  <ErrorBox text={error} />
  <div className="rt-wrap mt-2">
  <table className="dt-head rt rt--scroll w-full text-xs">
+ <caption className="sr-only">دوره‌های مالی</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th className="px-2 py-2 text-right">عنوان دوره</th>
- <th className="px-2 py-2 text-right">شروع</th>
- <th className="px-2 py-2 text-right">پایان</th>
- <th className="px-2 py-2 text-center">وضعیت</th>
- <th className="px-2 py-2 text-right">بسته‌شده در</th>
- <th className="px-2 py-2 text-center">عملیات</th>
+ <th scope="col" className="px-2 py-2 text-right">عنوان دوره</th>
+ <th scope="col" className="px-2 py-2 text-right">شروع</th>
+ <th scope="col" className="px-2 py-2 text-right">پایان</th>
+ <th scope="col" className="px-2 py-2 text-center">وضعیت</th>
+ <th scope="col" className="px-2 py-2 text-right">بسته‌شده در</th>
+ <th scope="col" className="px-2 py-2 text-center">عملیات</th>
  </tr>
  </thead>
  <tbody>
@@ -1090,16 +1093,17 @@ function VouchersTab({
  <Card title={`آخرین اسناد (${faNum(vouchers.length)})`} desc="۱۰۰ سندِ آخر به ترتیبِ تاریخِ سند.">
  <div className="rt-wrap">
  <table className="dt-head rt rt--scroll w-full text-xs">
+ <caption className="sr-only">آخرین اسناد حسابداری</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th className="px-2 py-2 text-right">شماره</th>
- <th className="px-2 py-2 text-right">تاریخ</th>
- <th className="px-2 py-2 text-right">شرح</th>
- <th className="px-2 py-2 text-right">منبع</th>
- <th className="px-2 py-2 text-right">بدهکار</th>
- <th className="px-2 py-2 text-right">بستانکار</th>
- <th className="px-2 py-2 text-center">وضعیت</th>
- <th className="px-2 py-2 text-center">عملیات</th>
+ <th scope="col" className="px-2 py-2 text-right">شماره</th>
+ <th scope="col" className="px-2 py-2 text-right">تاریخ</th>
+ <th scope="col" className="px-2 py-2 text-right">شرح</th>
+ <th scope="col" className="px-2 py-2 text-right">منبع</th>
+ <th scope="col" className="px-2 py-2 text-right">بدهکار</th>
+ <th scope="col" className="px-2 py-2 text-right">بستانکار</th>
+ <th scope="col" className="px-2 py-2 text-center">وضعیت</th>
+ <th scope="col" className="px-2 py-2 text-center">عملیات</th>
  </tr>
  </thead>
  <tbody>

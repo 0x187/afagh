@@ -70,6 +70,7 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 hidden md:block">
       <table className="w-full min-w-[1180px] table-fixed text-right text-sm rt">
+        <caption className="sr-only">وضعیت مالی دانشجویان</caption>
         <colgroup>
           <col style={{ width: 215 }} />
           <col style={{ width: 100 }} />
