@@ -10,6 +10,7 @@ import { logoutAction } from '@/app/login/actions';
 import type { TermScope } from '@/lib/term-scope';
 import type { SiblingAccount } from '@/lib/account-switch';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
+import { PROFESSOR_GROUPS, type NavItem } from '@/lib/portal-nav';
 
 /**
  * منوی موبایل کارتابل استاد — ۵ مقصد پرتکرار در نوار پایین + دکمهٔ «منو» که
@@ -69,12 +70,35 @@ export default function ProfessorNav({
   /* شیتِ منو دیالوگ است: دام فوکوس + Escape + قفل اسکرول + بازگشت فوکوس
      به دکمهٔ شناور «منو» (P0-3). */
   useFocusTrap(sheetRef, open, () => setOpen(false));
-  const isActive = (n: (typeof PROFESSOR_NAV)[number]) =>
+  const isActive = (n: { href: string; exact?: boolean }) =>
     // guard «/» مثل AdminNav: وگرنه `/professor/thesis-research-areas` و
     // `/professor/thesis-requests` هر دو «پایان‌نامه‌های من» را هم روشن می‌کردند.
     n.exact
       ? pathname === n.href
       : pathname === n.href || pathname.startsWith(n.href + '/');
+
+  /* شیتِ «بیشتر» گروه‌بندی‌شده (نقشهٔ موبایل P1-1): نوار پایین ۴ مقصدِ ثابت
+     دارد و بقیه با همان گروه‌های سایدبار دسکتاپ می‌آیند (از جمله آزمون
+     آنلاین و اعتراض/بازبینی که پیش‌تر فقط در دسکتاپ بودند؛ گاردِ نقشِ
+     صفحهٔ مقصد سر جایش است). */
+  const renderSheetItem = (n: NavItem) => {
+    const active = isActive(n);
+    return (
+      <Link prefetch={false}
+        key={n.href}
+        href={n.href}
+        onClick={() => setOpen(false)}
+        className={`flex min-h-[44px] items-center gap-2.5 px-3 py-3 rounded-xl font-bold transition-all ${
+          active
+            ? 'bg-indigo-700 text-white shadow-md'
+            : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
+        }`}
+      >
+        <span aria-hidden className="text-base">{n.icon}</span>
+        <span>{n.label}</span>
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -184,24 +208,12 @@ export default function ProfessorNav({
               />
             </div>
             <div className="p-2 space-y-1">
-              {PROFESSOR_NAV.map(n => {
-                const active = isActive(n);
-                return (
-                  <Link prefetch={false}
-                    key={n.href}
-                    href={n.href}
-                    onClick={() => setOpen(false)}
-                    className={`flex min-h-[44px] items-center gap-2.5 px-3 py-3 rounded-xl font-bold transition-all ${
-                      active
-                        ? 'bg-indigo-700 text-white shadow-md'
-                        : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span aria-hidden className="text-base">{n.icon}</span>
-                    <span>{n.label}</span>
-                  </Link>
-                );
-              })}
+              {PROFESSOR_GROUPS.map(g => (
+                <div key={g.key}>
+                  <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400 dark:text-slate-500">{g.title}</p>
+                  <div className="space-y-1">{g.items.map(renderSheetItem)}</div>
+                </div>
+              ))}
               <Link prefetch={false}
                 href="/help/professor"
                 onClick={() => setOpen(false)}

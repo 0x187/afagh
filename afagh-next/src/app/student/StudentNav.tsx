@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
+import { STUDENT_GROUPS } from '@/lib/portal-nav';
 
 export const NAV_ITEMS = [
   { href: '/student', label: 'داشبورد هوشمند', icon: '📊', exact: true },
@@ -55,11 +56,57 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
   const navItems = isPostgraduate
     ? NAV_ITEMS
     : NAV_ITEMS.filter(n => n.href !== '/student/thesis-proposal' && n.href !== '/student/thesis-supervisor');
-  const isActive = (n: (typeof NAV_ITEMS)[number]) =>
+  const isActive = (n: { href: string; exact?: boolean }) =>
     // guard «/» مثل AdminNav تا پیشوند مشترک دو مقصد، هر دو را فعال نکند
     n.exact
       ? pathname === n.href
       : pathname === n.href || pathname.startsWith(n.href + '/');
+  /* شیتِ «بیشتر» گروه‌بندی‌شده (نقشهٔ موبایل P1-1): نوار پایین ۵ مقصدِ ثابت
+     دارد و بقیه این‌جا با همان گروه‌های سایدبار دسکتاپ می‌آیند تا مقصد در
+     حداکثر دو کلیک پیدا شود. مقصدهایی که در گروه‌ها نیستند در «سایر خدمات»
+     می‌مانند تا چیزی از شیت حذف نشود. */
+  const navByHref = new Map(navItems.map(n => [n.href, n] as const));
+  const groupedNav = STUDENT_GROUPS
+    .map(g => ({
+      key: g.key,
+      title: g.title,
+      items: g.items
+        .map(i => navByHref.get(i.href))
+        .filter((n): n is (typeof NAV_ITEMS)[number] => !!n),
+    }))
+    .filter(g => g.items.length > 0);
+  const groupedHrefs = new Set(groupedNav.flatMap(g => g.items.map(n => n.href)));
+  const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href));
+
+  const renderSheetItem = (n: (typeof NAV_ITEMS)[number]) => {
+    const active = isActive(n);
+    return (
+      <Link prefetch={false}
+        key={n.href}
+        href={n.href}
+        onClick={() => setOpen(false)}
+        className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-bold transition-all ${
+          active
+            ? 'bg-emerald-700 text-white shadow-md'
+            : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span aria-hidden className="text-base">{n.icon}</span>
+          <span>{n.label}</span>
+        </div>
+        {n.badge && (
+          <span
+            className={`text-2xs px-1.5 py-0.5 rounded font-mono font-black ${
+              active ? 'bg-emerald-900 text-emerald-100' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {n.badge}
+          </span>
+        )}
+      </Link>
+    );
+  };
 
   return (
     <>
@@ -123,35 +170,18 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
               </button>
             </div>
             <div className="p-2 space-y-1">
-              {navItems.map(n => {
-                const active = isActive(n);
-                return (
-                  <Link prefetch={false}
-                    key={n.href}
-                    href={n.href}
-                    onClick={() => setOpen(false)}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-bold transition-all ${
-                      active
-                        ? 'bg-emerald-700 text-white shadow-md'
-                        : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span aria-hidden className="text-base">{n.icon}</span>
-                      <span>{n.label}</span>
-                    </div>
-                    {n.badge && (
-                      <span
-                        className={`text-2xs px-1.5 py-0.5 rounded font-mono font-black ${
-                          active ? 'bg-emerald-900 text-emerald-100' : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {n.badge}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
+              {groupedNav.map(g => (
+                <div key={g.key}>
+                  <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400">{g.title}</p>
+                  <div className="space-y-1">{g.items.map(renderSheetItem)}</div>
+                </div>
+              ))}
+              {leftoverNav.length > 0 && (
+                <div>
+                  <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400">سایر خدمات</p>
+                  <div className="space-y-1">{leftoverNav.map(renderSheetItem)}</div>
+                </div>
+              )}
               <Link prefetch={false}
                 href="/help/student"
                 onClick={() => setOpen(false)}

@@ -22,6 +22,7 @@ import AnnouncementsBanner from '@/components/AnnouncementsBanner';
 import PanelHero from '@/components/PanelHero';
 import Icon from '@/components/ui/Icon';
 import { getActiveAnnouncementsFor } from '@/lib/announcements';
+import { listInboxForUser } from '@/lib/message-center';
 import Link from 'next/link';
 import { DemoDashboard } from './demo-sections';
 
@@ -58,6 +59,7 @@ export default async function StudentDashboardPage() {
 
   const [
     currentEnrollments,
+    inboxPreview,
   ] = await Promise.all([
     term
       ? db
@@ -84,6 +86,11 @@ export default async function StudentDashboardPage() {
           )
         )
       : Promise.resolve([]),
+    // پیش‌نمایش صندوق پیام برای «وظیفهٔ بعدی» و آمار ویترین (P1-2/P1-4) —
+    // فقط شمارش خوانده‌نشده لازم است، پس صفحه‌اول با اندازهٔ ۱ گرفته می‌شود.
+    me.universityId
+      ? listInboxForUser(user.id, me.universityId, 1, 1).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const professorIds = distinctIds(currentEnrollments.map(c => c.professorId));
@@ -127,6 +134,9 @@ export default async function StudentDashboardPage() {
   // جمعِ واحد‌های ترمِ جاری — برای ویترینِ بالای صفحه (درس‌های حذف‌شده شمرده نمی‌شوند)
   const activeEnrollments = currentEnrollments.filter(c => c.status !== 'DROPPED');
   const unitsSum = activeEnrollments.reduce((s, c) => s + (Number(c.units) || 0), 0);
+  const unreadCount = inboxPreview?.unreadCount ?? 0;
+  const runningVc = liveVirtualClasses.find(v => v.isRunning);
+  const waitlistedCount = activeEnrollments.filter(c => c.status === 'WAITLISTED').length;
 
   return (
     <div className="space-y-6 animate-in fade-in">
@@ -147,11 +157,37 @@ export default async function StudentDashboardPage() {
         stats={[
           { label: 'درس این ترم', value: activeEnrollments.length.toLocaleString('fa-IR') },
           { label: 'واحد', value: unitsSum.toLocaleString('fa-IR') },
+          ...(unreadCount > 0
+            ? [{ label: 'پیام خوانده‌نشده', value: unreadCount.toLocaleString('fa-IR'), tone: 'text-rose-600' }]
+            : []),
         ]}
       />
 
       {/* اعلان‌های زمان‌بندی‌شدهٔ فعال دانشگاه (P1-06) */}
       <AnnouncementsBanner items={activeAnnouncements} />
+
+      {/* وظیفهٔ بعدی (نقشهٔ موبایل P1-2): مهم‌ترین کارِ بازِ دانشجو در یک
+          نوار — کلاسِ زنده، پیامِ خوانده‌نشده یا درسِ در فهرست انتظار. */}
+      {(runningVc || unreadCount > 0 || waitlistedCount > 0) && (
+        <div className="card flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 sm:p-4">
+          <p className="min-w-0 text-sm font-bold text-emerald-950">
+            📌 وظیفهٔ بعدی:{' '}
+            {runningVc ? (
+              <>کلاس <span dir="auto" className="font-black">«{runningVc.courseTitle}»</span> هم‌اکنون در حال برگزاری است.</>
+            ) : unreadCount > 0 ? (
+              <>{unreadCount.toLocaleString('fa-IR')} پیام خوانده‌نشده در صندوق پیام‌های شما هست.</>
+            ) : (
+              <>{waitlistedCount.toLocaleString('fa-IR')} درس در فهرست انتظار انتخاب واحد دارید.</>
+            )}
+          </p>
+          <Link prefetch={false}
+            href={runningVc ? '/student/virtual-classes' : unreadCount > 0 ? '/student/messages' : '/student/enroll'}
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white transition hover:bg-emerald-800"
+          >
+            {runningVc ? 'ورود به کلاس' : unreadCount > 0 ? 'مشاهدهٔ پیام‌ها' : 'پیگیری انتخاب واحد'}
+          </Link>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* 3. QUICK ACTION SERVICE PORTAL (میز دسترسی سریع به امکانات) */}
