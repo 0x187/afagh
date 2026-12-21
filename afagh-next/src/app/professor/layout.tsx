@@ -114,6 +114,9 @@ export default async function ProfessorLayout({ children }: { children: React.Re
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 p-4">
           {/* تک‌ردیفه مثل پنل مدیر: ارم + هویت + همهٔ ابزار‌ها (نیمسال/نقش/راهنما/خروج) */}
           <div className="flex flex-wrap items-center gap-2 min-w-0 w-full">
+            {/* رزروِ جای دکمهٔ منوی شناور «☰» (ProfessorNav: fixed top-3 right-3)
+                — فقط زیرِ `lg` که آن دکمه دیده می‌شود؛ تا با ارم/آواتار هم‌پوشانی نداشته باشد. */}
+            <div aria-hidden className="w-11 shrink-0 lg:hidden" />
             <div className="flex items-center gap-3 min-w-0 flex-1">
               {/* ارم دانشگاه جای حرف ثابت «آفاق» — اگر ارمی ثبت نشده باشد،
                   همان حرف به‌عنوان fallback نمایش داده می‌شود */}
@@ -149,8 +152,10 @@ export default async function ProfessorLayout({ children }: { children: React.Re
                 </p>
               </div>
             </div>
-            {/* یک ارتفاع و یک تراز برای همهٔ کنترل‌ها (`.hdr-controls` در globals.css) */}
-            <div className="hdr-controls flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
+            {/* ابزارهای سربرگ (نیمسال/نقش/راهنما/خروج) در موبایل به منوی
+                شناورِ بالا-راست رفتند تا سربرگ فقط هویت کاربر را نشان دهد؛
+                از `lg` به بالا (دسکتاپ با سایدبار) همان‌جا می‌مانند. */}
+            <div className="hdr-controls hidden lg:flex lg:w-auto lg:shrink-0 flex-wrap items-center gap-2">
               <TermSwitcher
                 terms={termScope.terms}
                 selectedId={termScope.selectedId}
@@ -199,7 +204,20 @@ export default async function ProfessorLayout({ children }: { children: React.Re
           {children}
         </main>
       </div>
-      <ProfessorNav />
+      <ProfessorNav
+        terms={termScope.terms}
+        selectedId={termScope.selectedId}
+        roles={user.roles}
+        permissionCount={permissionCount}
+        siblings={siblings}
+        groupTitle={
+          headed.length === 1
+            ? headed[0].name
+            : headed.length > 1
+              ? `${headed.length.toLocaleString('fa-IR')} گروه`
+              : undefined
+        }
+      />
       <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
       {/* تور آشناییِ نخستین ورود — فقط صفحهٔ /professor و فقط یک بار (نسخهٔ v1). */}
       <RoleTour surface="professor" />

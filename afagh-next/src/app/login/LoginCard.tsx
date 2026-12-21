@@ -40,18 +40,24 @@ export default function LoginCard({
   rememberDaysLabel = '',
   defaultRemember = false,
   otpEnabled = false,
+  govSsoEnabled = false,
+  initialChoice = null,
 }: {
   rememberDays?: number;
   rememberDaysLabel?: string;
   defaultRemember?: boolean;
   otpEnabled?: boolean;
+  /** دکمهٔ «پنجرهٔ واحد خدمات دولت» فقط وقتی env کامل پیکربندی شده باشد */
+  govSsoEnabled?: boolean;
+  /** انتخاب حسابِ برگشتی از callback SSO (کوکی httpOnly) — همان UI انتخاب قبلی */
+  initialChoice?: { token: string; candidates: Candidate[] } | null;
 }) {
   const router = useRouter();
   const [code, setCode] = useState('');
   const [pass, setPass] = useState('');
   const [err, setErr] = useState<ErrState>(null);
   const [busy, setBusy] = useState(false);
-  const [choice, setChoice] = useState<{ token: string; candidates: Candidate[] } | null>(null);
+  const [choice, setChoice] = useState<{ token: string; candidates: Candidate[] } | null>(initialChoice);
   const [remember, setRemember] = useState(rememberDays > 0 && defaultRemember);
   const [ready, setReady] = useState(false);
   // ── ورود با کد یکبارمصرف ──
@@ -60,10 +66,13 @@ export default function LoginCard({
   const [otp, setOtp] = useState('');
   const [otpMobile, setOtpMobile] = useState('');
   const [info, setInfo] = useState<string | null>(null);
+  // مسیر بازگشت پس از ورود دولتی (از `?next=` صفحهٔ ورود؛ فقط مسیر داخلی)
+  const [nextPath, setNextPath] = useState('');
 
   useEffect(() => {
     setReady(true);
-    const e = new URLSearchParams(window.location.search).get('e');
+    const params = new URLSearchParams(window.location.search);
+    const e = params.get('e');
     if (e === 'norole') {
       setErr({
         message: 'حساب شما شناسایی شد اما نقشی برای ورود ندارد.',
@@ -76,6 +85,16 @@ export default function LoginCard({
         nextStep: 'برای ادامه دوباره وارد شوید.',
       });
     }
+    if (e === 'govsso') {
+      // شکست/انصرافِ ورود با پنجرهٔ واحد — پیام عمومی واحد؛ بدون افشاء جزئیات
+      setErr({
+        message: 'ورود با پنجرهٔ واحد خدمات دولت انجام نشد.',
+        nextStep: 'دوباره تلاش کنید یا با کد کاربری و رمز عبور وارد شوید.',
+      });
+    }
+    // مسیر بازگشت برای دکمهٔ ورود دولتی — فقط مسیر داخلیِ امن
+    const nx = params.get('next');
+    if (nx && nx.startsWith('/') && !nx.startsWith('//')) setNextPath(nx);
   }, []);
 
   function afterOk(mustChange?: boolean) {
@@ -398,6 +417,24 @@ export default function LoginCard({
               {busy ? 'در حال بررسی...' : 'ورود با کد'}
             </button>
           )}
+          {/* ── ورود با پنجرهٔ واحد خدمات دولت — فقط وقتی env کامل پیکربندی شده
+              باشد (در غیر این صورت `govSsoEnabled`=false و این بخش رندر نمی‌شود)؛
+              پس از تأیید هویت بیرونی، callback کد ملی را با حساب‌ها تطبیق می‌دهد. */}
+          {govSsoEnabled && (
+            <>
+              <div className="flex items-center gap-3 text-2xs text-slate-400 dark:text-slate-500" aria-hidden>
+                <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+                <span>یا</span>
+                <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+              </div>
+              <a
+                href={nextPath ? `/api/auth/gov-sso/start?next=${encodeURIComponent(nextPath)}` : '/api/auth/gov-sso/start'}
+                className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-center text-xs font-black text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                ورود با پنجرهٔ واحد خدمات دولت
+              </a>
+            </>
+          )}
           {mode === 'otp' && otpSent && (
             <p className="text-center text-xs">
               <button
@@ -425,7 +462,8 @@ export default function LoginCard({
             ) : (
               <>کد به پیام‌رسان ثبت‌شدهٔ شما ارسال می‌شود و تا ۵ دقیقه معتبر است. اگر کد دریافت نکردید، با رمز عبور وارد شوید.</>
             )}
-            {' '}<a href="/help?tab=shared" className="text-indigo-700 dark:text-indigo-300 font-bold hover:underline">راهنمای ورود</a>
+            {/* لینک «راهنمای ورود» از داخل فرم حذف شد — فقط لینک بالای صفحه
+                («📖 راهنمای ورود و حساب‌ها») می‌ماند تا تکرار نشود. */}
           </p>
         </>
       ) : (

@@ -3,6 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import TermSwitcher from '@/components/TermSwitcher';
+import PanelSwitcher from '@/components/PanelSwitcher';
+import ThemeToggle from '@/components/ThemeToggle';
+import { logoutAction } from '@/app/login/actions';
+import type { TermScope } from '@/lib/term-scope';
+import type { SiblingAccount } from '@/lib/account-switch';
 
 /**
  * منوی موبایل کارتابل استاد — ۵ مقصد پرتکرار در نوار پایین + دکمهٔ «منو» که
@@ -11,6 +17,11 @@ import { usePathname } from 'next/navigation';
  * چرا: پیش‌تر MobileTabBar فقط ۴ تب داشت و راهی به قرارداد/اسناد/عملکرد و… در
  * موبایل نبود. این الگو (Material 3 + توصیهٔ NN/g) هم دسترسی شستی می‌دهد و هم
  * همهٔ مقاصد را بدون شلوغی نوار پایین در دسترس نگه می‌دارد.
+ *
+ * بازخورد موبایل (۱۴۰۵/۰۹): دکمهٔ ☰ از نوار پایین به بالا-راستِ صفحه منتقل
+ * شد (شناور) و ابزارهای سربرگ — نیمسال، کارتابل/نقش، تم و خروج — به همین
+ * شیت آمدند تا سربرگ موبایل فقط هویت کاربر را نشان دهد و شلوغ نباشد.
+ * (در دسکتاپ `lg+` همان ابزارها سر جای خود در سربرگ می‌مانند.)
  */
 
 export const PROFESSOR_NAV = [
@@ -36,7 +47,21 @@ const BOTTOM_TABS: { href: string; label: string }[] = [
   { href: '/professor/grades', label: 'نمرات' },
 ];
 
-export default function ProfessorNav() {
+export default function ProfessorNav({
+  terms,
+  selectedId,
+  roles,
+  permissionCount = 0,
+  groupTitle,
+  siblings = [],
+}: {
+  terms: TermScope[];
+  selectedId: number | null;
+  roles: string[];
+  permissionCount?: number;
+  groupTitle?: string;
+  siblings?: SiblingAccount[];
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const isActive = (n: (typeof PROFESSOR_NAV)[number]) =>
@@ -44,6 +69,20 @@ export default function ProfessorNav() {
 
   return (
     <>
+      {/* دکمهٔ منوی شناور بالا-راست (موبایل/تبلت) — جایگزین دکمهٔ ☰ نوار پایین */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="باز کردن منوی استاد"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="lg:hidden fixed top-3 right-3 z-40 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-700 text-white shadow-lg transition hover:bg-indigo-600 active:scale-95"
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+
       <nav
         className="ui-bottom-nav lg:hidden fixed inset-x-0 bottom-0 z-50 pb-[env(safe-area-inset-bottom,0px)] print:hidden"
         style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
@@ -70,14 +109,8 @@ export default function ProfessorNav() {
               </Link>
             );
           })}
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            aria-label="باز کردن منوی کامل"
-            className="flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
-            <span className="text-lg leading-none" aria-hidden>☰</span>
-          </button>
+          {/* دکمهٔ «منو» از اینجا حذف و به بالا-راستِ صفحه (شناور) رفت —
+              درخواست موبایل: سربرگ/نوار پایین ساده بماند. */}
         </div>
       </nav>
 
@@ -97,6 +130,35 @@ export default function ProfessorNav() {
               >
                 ×
               </button>
+            </div>
+            {/* ابزارهای سربرگ در موبایل به اینجا منتقل شدند (نیمسال/نقش/تم/خروج).
+                هر کدام در یک والد `relative` قرار می‌گیرند تا پنل بازشویشان
+                نسبت به همین ردیف باز شود، نسبت به کل شیت. */}
+            <div className="p-2 space-y-1.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="relative">
+                <TermSwitcher terms={terms} selectedId={selectedId} />
+              </div>
+              <div className="relative">
+                <PanelSwitcher
+                  roles={roles}
+                  current="professor"
+                  permissionCount={permissionCount}
+                  groupTitle={groupTitle}
+                  siblings={siblings}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800">
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">حالت شب/روز</span>
+                <ThemeToggle />
+              </div>
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-rose-500"
+                >
+                  <span>خروج از سامانه</span>
+                </button>
+              </form>
             </div>
             <div className="p-2 space-y-1">
               {PROFESSOR_NAV.map(n => {

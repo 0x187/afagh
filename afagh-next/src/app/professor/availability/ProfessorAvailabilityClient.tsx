@@ -7,7 +7,6 @@ import { DEMO_AVAILABILITY_SUMMARY } from '@/lib/demo-professor-data';
 import { buildTimeSlots, DEFAULT_SLOT_CONFIG, parseTimeToMinutes, type TimeSlot } from '@/lib/time-slots';
 import { useToast } from '@/components/ui/Toast';
 import { isEvenWeekday, isOddWeekday } from '@/lib/availability-presets';
-import { faDigits } from '@/lib/calendar';
 import { contractTypeLabel } from '@/lib/professor-labels';
 
 export type SlotStatus = 'PREF' | 'AVAIL' | 'UNAVAIL';
@@ -200,8 +199,10 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         </div>
       )}
 
-      {/* اطلاع‌رسانی صادقانه (بدون ادعای نهایی‌سازی ساختگی) */}
-      <div className="p-4 bg-gradient-to-r from-sky-900 via-indigo-900 to-blue-900 text-white rounded-2xl shadow-lg border border-sky-600/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      {/* اطلاع‌رسانی صادقانه (بدون ادعای نهایی‌سازی ساختگی)
+          بازخورد موبایل: در موبایل توضیحات مقدماتی لازم نیست — از `sm` به بالا
+          نمایش داده می‌شود؛ راهنمای رنگ‌ها داخل خودِ کارت ماتریس هست. */}
+      <div className="hidden sm:flex p-4 bg-gradient-to-r from-sky-900 via-indigo-900 to-blue-900 text-white rounded-2xl shadow-lg border border-sky-600/60 flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-extrabold text-2xs">
@@ -225,14 +226,15 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         </Link>
       </div>
 
-      {/* Header Profile Card */}
-      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
+      {/* Header Profile Card — در موبایل فشرده: زیرنویس توضیحی و برچسب‌های
+          اضافی پنهان‌اند تا فقط عنوان + نیمسال + نام و سقف بماند. */}
+      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-indigo-700/50 space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight">
               🗓️ فرم اعلام ساعات حضور و اولویت‌های تدریس
             </h1>
-            <p className="mt-1 text-xs text-indigo-200">ساعات حضور خود را برای نیمسال انتخاب‌شده ثبت کنید تا در برنامه‌ریزی دروس لحاظ شود.</p>
+            <p className="hidden sm:block mt-1 text-xs text-indigo-200">ساعات حضور خود را برای نیمسال انتخاب‌شده ثبت کنید تا در برنامه‌ریزی دروس لحاظ شود.</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -242,8 +244,8 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
           </div>
         </div>
 
-        {/* Selected Term & Profile Summary */}
-        <div className="bg-white/10 backdrop-blur-md p-3.5 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        {/* Selected Term & Profile Summary — در موبایل یک‌ستونه و فشرده */}
+        <div className="bg-white/10 backdrop-blur-md p-3 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 text-2xs sm:text-xs">
           <div>
             <label className="text-indigo-200 font-bold block mb-1">نیمسال تحصیلی مقصد:</label>
             <select
@@ -266,7 +268,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
                 : ''}
             </div>
             {professor.departmentName && (
-              <div className="text-2xs text-indigo-200 mt-0.5">گروه آموزشی: {professor.departmentName}</div>
+              <div className="hidden sm:block text-2xs text-indigo-200 mt-0.5">گروه آموزشی: {professor.departmentName}</div>
             )}
           </div>
 
@@ -281,8 +283,10 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         </div>
       </div>
 
-      {/* Interactive Availability Matrix */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+      {/* Interactive Availability Matrix — بازطراحی موبایل:
+          کارت باریک‌تر، عنوان و راهنمای کوتاه‌تر، جدول با حداقل عرضِ کمتر و
+          خانه‌های فشرده (بدون زیرمتن) تا اسکرول افقی کوتاه‌تر و خوانا باشد. */}
+      <div className="bg-white rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-200 space-y-3 sm:space-y-4">
         {/* اطلاعیه‌ها بالای دکمه‌ها — دکمه‌های preset همه در یک ردیف (درخواست ۱۴۰۵/۰۸/۲۸) */}
         {openTermNote && (
           <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-2xs font-bold text-sky-900 print:hidden">{openTermNote}</div>
@@ -290,11 +294,11 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         {prefillNote && (
           <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-2xs font-bold text-emerald-900 print:hidden">{prefillNote}</div>
         )}
-        <div className="pb-3 border-b border-slate-200">
-          <h3 className="font-extrabold text-slate-900 text-base">
+        <div className="pb-2 sm:pb-3 border-b border-slate-200">
+          <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
             ماتریس اعلام ساعات حضور هفتگی برای {currentTerm?.title}
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-2xs sm:text-xs text-slate-500 mt-0.5">
             روی هر خانه کلیک کنید تا وضعیت آن بین <b>🟩 اولویت اصلی (سبز)</b>، <b>🟨 در صورت نیاز (زرد)</b> و <b>🟥 عدم امکان حضور (قرمز)</b> تغییر کند.
           </p>
         </div>
@@ -309,16 +313,18 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             <button onClick={() => applyPreset('CLEAR')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 font-bold text-2xs hover:bg-rose-200 transition whitespace-nowrap">🔴 مسدودسازی</button>
         </div>
 
-        {/* Matrix Grid */}
-        <div className="overflow-x-auto rt-wrap">
-          <table className="w-full border-collapse text-xs rt rt--scroll min-w-[760px]">
+        {/* Matrix Grid — در موبایل عرض کمتر + خانه‌های فشرده */}
+        <div className="overflow-x-auto rt-wrap -mx-1 px-1">
+          <table className="w-full border-collapse text-xs rt rt--scroll min-w-[520px] sm:min-w-[760px]">
             <thead>
               <tr className="bg-slate-900 text-white text-center">
-                <th scope="col" className="p-3 border border-slate-800 w-28 font-extrabold">روز هفته</th>
+                <th scope="col" className="p-2 sm:p-3 border border-slate-800 w-16 sm:w-28 font-extrabold text-2xs sm:text-xs">روز هفته</th>
                 {slots.map(slot => (
-                  <th scope="col" key={slot.id} className="p-3 border border-slate-800 font-extrabold">
+                  <th scope="col" key={slot.id} className="p-1.5 sm:p-3 border border-slate-800 font-extrabold text-2xs sm:text-xs">
+                    {/* فقط یک بار ساعت نمایش داده می‌شود: خودِ `slot.label`
+                        («۱۱:۲۰ الی ۱۲:۵۰») کافی است؛ خط دوم تکراری بود و
+                        accessible name دوبارهٔ ساعت می‌ساخت. */}
                     <div>{slot.label}</div>
-                    <div className="text-3xs text-slate-300 font-normal mt-0.5">{faDigits(slot.startTime)} الی {faDigits(slot.endTime)}</div>
                   </th>
                 ))}
               </tr>
@@ -326,13 +332,13 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             <tbody>
               {DAY_NAMES.map((dayName, dayIdx) => (
                 <tr key={dayIdx} className={dayIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                  <td className="p-3 border border-slate-200 font-extrabold text-center bg-slate-100 text-slate-900">
+                  <td className="p-2 sm:p-3 border border-slate-200 font-extrabold text-center bg-slate-100 text-slate-900 text-2xs sm:text-xs">
                     {dayName}
                   </td>
                   {slots.map(slot => {
                     if (slot.isBreak) {
                       return (
-                        <td key={slot.id} className="p-2 border border-slate-200 bg-slate-100 text-slate-400 text-center font-bold text-3xs">
+                        <td key={slot.id} className="p-1.5 sm:p-2 border border-slate-200 bg-slate-100 text-slate-400 text-center font-bold text-3xs">
                           نماز و استراحت
                         </td>
                       );
@@ -344,9 +350,9 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
                       <td
                         key={slot.id}
                         onClick={() => toggleSlot(dayIdx, slot.id)}
-                        className="p-2 border border-slate-200 cursor-pointer select-none transition hover:opacity-90"
+                        className="p-1 sm:p-2 border border-slate-200 cursor-pointer select-none transition hover:opacity-90"
                       >
-                        <div className={`p-3 rounded-xl text-center font-extrabold text-xs transition border flex flex-col items-center justify-center gap-0.5 shadow-xs ${
+                        <div className={`p-1.5 sm:p-3 rounded-xl text-center font-extrabold text-2xs sm:text-xs leading-tight transition border flex flex-col items-center justify-center gap-0.5 shadow-xs ${
                           status === 'PREF'
                             ? 'bg-emerald-600 text-white border-emerald-700 shadow-emerald-200'
                             : status === 'AVAIL'
@@ -354,7 +360,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
                             : 'bg-rose-100 text-rose-900 border-rose-300'
                         }`}>
                           <span>{status === 'PREF' ? '🟩 اولویت اصلی' : status === 'AVAIL' ? '🟨 در صورت لزوم' : '🟥 عدم حضور'}</span>
-                          <span className="text-[9px] opacity-80">
+                          <span className="hidden sm:block text-[9px] opacity-80">
                             {status === 'PREF' ? 'اولویت تدریس' : status === 'AVAIL' ? 'ساعت آزاد' : 'خارج از دانشگاه'}
                           </span>
                         </div>
@@ -381,10 +387,10 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
           />
         </div>
 
-        {/* Submit Bar */}
-        <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+        {/* Submit Bar — در موبایل راهنما بالا (شکسته) و دکمه تمام‌عرض */}
+        <div className="pt-3 border-t border-slate-200 flex flex-col items-stretch sm:items-center justify-between gap-3">
           {loadingAvail && <span className="text-2xs text-slate-400 font-bold">در حال بارگذاری ماتریس از سرور…</span>}
-          <div className="flex items-center gap-3 text-xs text-slate-600 font-bold">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs sm:text-xs text-slate-600 font-bold">
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-emerald-600"></span> اولویت اصلی</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-200 border border-amber-400"></span> قابل حضور</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-200 border border-rose-400"></span> عدم امکان حضور</span>
@@ -393,7 +399,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
           <button
             onClick={handleSubmit}
             disabled={saving || loadingAvail || !selectedTermId}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 hover:to-emerald-900 text-white font-extrabold text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-50"
+            className="w-full sm:w-auto justify-center px-6 py-3 sm:py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 hover:to-emerald-900 text-white font-extrabold text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-50"
           >
             <span>{saving ? 'در حال ذخیره…' : '🚀 ثبت ماتریس ساعات حضور (پایگاه داده)'}</span>
           </button>
