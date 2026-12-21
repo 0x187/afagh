@@ -7,6 +7,7 @@ import { groupedModules, navModules } from '@/lib/admin-modules';
 import { normalizeFa, faIncludes } from '@/lib/persian-search';
 import type { UniTheme } from '@/lib/university-theme';
 import Icon from '@/components/ui/Icon';
+import DensityToggle from '@/components/ui/DensityToggle';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
 /**
@@ -67,6 +68,7 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  const [open, setOpen] = useState(false);
  const [q, setQ] = useState('');
  const panelRef = useRef<HTMLDivElement>(null);
+ const searchInputRef = useRef<HTMLInputElement>(null);
 
  // با عوض‌شدن مسیر، کشو بسته شود
  useEffect(() => { setOpen(false); }, [pathname]);
@@ -75,6 +77,34 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
     `open` همیشه false است و پنل سایدبارِ دائمی است، پس دام فعال نمی‌شود.
     فوکوس اولیه روی جست‌وجوی ماژول است (همان `autoFocus` پیشین). */
  useFocusTrap(panelRef, open, () => setOpen(false), 'input');
+
+ /* میانبرِ فوکوسِ جست‌وجوی ماژول: `/` یا Ctrl+K / Cmd+K از هر جای صفحه
+    (به‌جز داخل ورودی/متن متمم/انتخاب) فوکوس را به ورودیِ جست‌وجو می‌برد.
+    در دسکتاپ (`lg+`) سایدبار همیشه پیداست، پس این میانبر مستقل از وضعیتِ
+    کشوی موبایل (`open`) کار می‌کند؛ وقتی کشو باز است و دامِ فوکوس فعال،
+    ورودی داخلِ همان دام است و تعارضی نیست. کلیدهای Alt/AltGr (که در بعضی
+    چیدمان‌ها `Ctrl+Alt` می‌سازند) و حالتِ ترکیبِ IME نادیده گرفته
+    می‌شوند تا حرفِ عادیِ کاربر خورده نشود. */
+ useEffect(() => {
+ const onKeyDown = (e: KeyboardEvent) => {
+ if (e.altKey || e.getModifierState('AltGraph') || e.isComposing) return;
+ const isSlash = e.key === '/';
+ const isCtrlK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
+ if (!isSlash && !isCtrlK) return;
+ const target = e.target as HTMLElement | null;
+ if (
+ target &&
+ (target.isContentEditable ||
+ target.tagName === 'INPUT' ||
+ target.tagName === 'TEXTAREA' ||
+ target.tagName === 'SELECT')
+ ) return;
+ e.preventDefault();
+ searchInputRef.current?.focus();
+ };
+ window.addEventListener('keydown', onKeyDown);
+ return () => window.removeEventListener('keydown', onKeyDown);
+ }, []);
 
  const modules = useMemo(() => navModules(roles, permissions), [roles, permissions]);
  const grouped = useMemo(() => groupedModules(roles, permissions), [roles, permissions]);
@@ -151,9 +181,10 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
 
  {/* جست‌وجو — چسبیده به بالای پنل و بیرون از ناحیهٔ اسکرول */}
  <div className={`sticky top-0 z-10 border-b ${th.navBorder} bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-900`}>
- <div className="relative">
+ <div className="relative" title="میانبر: / یا Ctrl+K">
  <Icon emoji="🔍" className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
  <input
+ ref={searchInputRef}
  value={q}
  onChange={e => setQ(e.target.value)}
  placeholder="جست‌وجوی ماژول…"
@@ -254,8 +285,11 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  )}
  </nav>
 
- {/* دکمهٔ راهنما */}
+ {/* دکمهٔ راهنما + تراکمِ جدول‌های ستادی */}
  <div className={`border-t ${th.navBorder} p-2 dark:border-slate-700`}>
+ <div className="mb-2">
+ <DensityToggle />
+ </div>
  <Link
  href="/help/admin"
  prefetch={false}

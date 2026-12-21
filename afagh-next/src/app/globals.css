@@ -535,6 +535,24 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   }
 }
 
+/* ── تراکم جدول (فشرده/راحت) — فقط صفحه و فقط عرض ≥۷۶۹px ──
+   دکمهٔ `DensityToggle` ویژگی `data-table-density="compact"` را روی <html>
+   می‌گذارد یا برمی‌دارد. فقط روی نمایشگر اعمال می‌شود تا: (۱) کارت‌های
+   ریسپانسیوِ موبایل (`table.rt` در عرض کمتر) با پدینگ پایه بمانند و
+   (۲) چاپ دست‌نخورده بماند. این CSS بدون لایه و بعد از `@tailwind utilities`
+   است و انتخابگرش (`html[...] body table td`) از یوتیلیتی‌های پدینگِ
+   تک‌کلاسی (`p-2` و…) ویژه‌تر است، پس بدون `!important` برنده می‌شود؛
+   `transition: none` هم جلوی انیمیشنِ کش‌آمدنِ ردیف هنگام جابه‌جایی را
+   می‌گیرد تا ارتفاعِ تازه یک‌جا بنشیند. */
+@media screen and (min-width: 769px) {
+  html[data-table-density="compact"] body table th,
+  html[data-table-density="compact"] body table td {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    transition: none;
+  }
+}
+
 .skip-link {
   position: absolute;
   inset-inline-start: 8px;
