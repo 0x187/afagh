@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
 export const NAV_ITEMS = [
   { href: '/student', label: 'داشبورد هوشمند', icon: '📊', exact: true },
@@ -46,6 +47,10 @@ const TAB_LABELS: Record<string, string> = {
 export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  /* شیتِ منو دیالوگ است: دام فوکوس + Escape + قفل اسکرول + بازگشت فوکوس
+     به دکمهٔ «منو» (P0-3). */
+  useFocusTrap(sheetRef, open, () => setOpen(false));
   // مقصد‌های پایان‌نامه فقط برای مقاطع تحصیلات تکمیلی (ارشد/دکتری)
   const navItems = isPostgraduate
     ? NAV_ITEMS
@@ -102,7 +107,7 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
       </nav>
 
       {open && (
-        <div className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی دانشجو">
+        <div ref={sheetRef} className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی دانشجو">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
           <aside className="absolute bottom-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
             <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />

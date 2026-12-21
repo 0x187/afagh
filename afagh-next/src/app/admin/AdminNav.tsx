@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { groupedModules, navModules } from '@/lib/admin-modules';
 import { normalizeFa, faIncludes } from '@/lib/persian-search';
 import type { UniTheme } from '@/lib/university-theme';
 import Icon from '@/components/ui/Icon';
+import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
 /**
  * منوی کشویی سمت راست کارتابل مدیریت — جایگزین نوار افقی قبلی.
@@ -65,23 +66,15 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  const pathname = usePathname();
  const [open, setOpen] = useState(false);
  const [q, setQ] = useState('');
+ const panelRef = useRef<HTMLDivElement>(null);
 
  // با عوض‌شدن مسیر، کشو بسته شود
  useEffect(() => { setOpen(false); }, [pathname]);
- // Escape ببندد
- useEffect(() => {
- if (!open) return;
- const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
- window.addEventListener('keydown', onKey);
- return () => window.removeEventListener('keydown', onKey);
- }, [open]);
- // اسکرول بدنه قفل شود تا کشو روی محتوایِ در حال اسکرول شناور نماند
- useEffect(() => {
- if (!open) return;
- const prev = document.body.style.overflow;
- document.body.style.overflow = 'hidden';
- return () => { document.body.style.overflow = prev; };
- }, [open]);
+ /* کشوی موبایل (`role="dialog"`): دام فوکوس + Escape + قفل اسکرول +
+    بازگردانی فوکوس به دکمهٔ «منو» هنگام بسته‌شدن (P0-3). در دسکتاپ
+    `open` همیشه false است و پنل سایدبارِ دائمی است، پس دام فعال نمی‌شود.
+    فوکوس اولیه روی جست‌وجوی ماژول است (همان `autoFocus` پیشین). */
+ useFocusTrap(panelRef, open, () => setOpen(false), 'input');
 
  const modules = useMemo(() => navModules(roles, permissions), [roles, permissions]);
  const grouped = useMemo(() => groupedModules(roles, permissions), [roles, permissions]);
@@ -130,6 +123,7 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  (`lg:static` + `lg:sticky` روی aside) تا کاربر بدون دو کلیک به
  همهٔ ماژول‌ها دسترسی داشته باشد. */}
  <div
+ ref={panelRef}
  className={`${open ? 'fixed inset-0 z-50' : 'hidden'} lg:static lg:inset-auto lg:z-auto lg:block lg:shrink-0 print:hidden`}
  {...(open ? { role: 'dialog', 'aria-modal': true as const, 'aria-label': 'منوی مدیریت' } : {})}
  >
@@ -160,7 +154,6 @@ export default function AdminNav({ roles, permissions, theme }: { roles: string[
  <div className="relative">
  <Icon emoji="🔍" className="absolute start-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
  <input
- autoFocus={open}
  value={q}
  onChange={e => setQ(e.target.value)}
  placeholder="جست‌وجوی ماژول…"

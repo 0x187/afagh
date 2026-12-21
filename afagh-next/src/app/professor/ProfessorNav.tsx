@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import TermSwitcher from '@/components/TermSwitcher';
@@ -9,6 +9,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import { logoutAction } from '@/app/login/actions';
 import type { TermScope } from '@/lib/term-scope';
 import type { SiblingAccount } from '@/lib/account-switch';
+import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
 /**
  * منوی موبایل کارتابل استاد — ۵ مقصد پرتکرار در نوار پایین + دکمهٔ «منو» که
@@ -64,6 +65,10 @@ export default function ProfessorNav({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  /* شیتِ منو دیالوگ است: دام فوکوس + Escape + قفل اسکرول + بازگشت فوکوس
+     به دکمهٔ شناور «منو» (P0-3). */
+  useFocusTrap(sheetRef, open, () => setOpen(false));
   const isActive = (n: (typeof PROFESSOR_NAV)[number]) =>
     // guard «/» مثل AdminNav: وگرنه `/professor/thesis-research-areas` و
     // `/professor/thesis-requests` هر دو «پایان‌نامه‌های من» را هم روشن می‌کردند.
@@ -119,7 +124,7 @@ export default function ProfessorNav({
       </nav>
 
       {open && (
-        <div className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی استاد">
+        <div ref={sheetRef} className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی استاد">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
           <aside className="absolute bottom-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
             {/* دستگیرهٔ کشیدن — نشانهٔ بصریِ «شیت» و کمک به درکِ بستن */}

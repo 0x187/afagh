@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import Button from './Button';
+import { useFocusTrap } from './useFocusTrap';
 
 /**
  * دیالوگ مشترک — جانشین مودال‌های دستیِ `fixed inset-0` و دیالوگ‌های بومی.
@@ -33,51 +34,9 @@ export default function Modal({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const prev = useRef<HTMLElement | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    if (!open) return;
-    prev.current = document.activeElement as HTMLElement | null;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const focusables = () =>
-      box.current?.querySelectorAll<HTMLElement>(
-        'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
-      ) ?? [];
-
-    // فوکوس روی اولین کنترلِ داخل دیالوگ — فقط هنگام باز شدن.
-    window.setTimeout(() => focusables()[0]?.focus(), 0);
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-      const list = Array.from(focusables()).filter(el => !el.hasAttribute('disabled'));
-      if (!list.length) return;
-      const first = list[0];
-      const last = list[list.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
-      prev.current?.focus?.();
-    };
-  }, [open]);
+  /* دام فوکوس + Escape + قفل اسکرول + بازگردانی فوکوس — مشترک با شیت‌های
+     ناوبری (useFocusTrap). پیش‌تر همین منطق این‌جا به‌صورت دستی بود. */
+  useFocusTrap(box, open, onClose);
 
   if (!open) return null;
 
