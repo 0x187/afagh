@@ -76,7 +76,7 @@ export default function MessageCenterInbox({
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-extrabold text-slate-900">{item.title}</p>
+                  <p className="text-sm font-extrabold text-slate-900" dir="auto">{item.title}</p>
                   <p className="mt-1 text-xs text-slate-500">{formatFa(item.createdAt)}</p>
                 </div>
                 <span
@@ -89,7 +89,7 @@ export default function MessageCenterInbox({
                   {item.isRead ? 'خوانده‌شده' : 'خوانده‌نشده'}
                 </span>
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-slate-700">{item.body}</p>
+              <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-slate-700" dir="auto">{item.body}</p>
               {!item.isRead && (
                 <div className="mt-3">
                   <button

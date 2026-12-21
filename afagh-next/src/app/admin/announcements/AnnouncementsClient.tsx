@@ -231,8 +231,8 @@ export default function AnnouncementsClient({ items }: { items: AnnouncementDto[
                 <li key={it.id} className="rounded-xl border border-slate-200 p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-extrabold text-slate-900">{it.title}</p>
-                      <p className="mt-1 whitespace-pre-wrap text-xs leading-6 text-slate-600">{it.body}</p>
+                      <p className="font-extrabold text-slate-900" dir="auto">{it.title}</p>
+                      <p className="mt-1 whitespace-pre-wrap text-xs leading-6 text-slate-600" dir="auto">{it.body}</p>
                       <p className="mt-2 text-xs font-bold text-slate-500">
                         مخاطب: {ANNOUNCEMENT_AUDIENCES.find(a => a.value === it.audience)?.label ?? it.audience}
                         {' · '}از {formatFa(it.startsAt)} تا {formatFa(it.endsAt)}

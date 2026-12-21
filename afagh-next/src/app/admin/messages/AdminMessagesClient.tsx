@@ -167,7 +167,7 @@ export default function AdminMessagesClient({ data }: { data: AdminMessagesPage 
               <li key={item.id} className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-extrabold text-slate-900">{item.title}</p>
+                    <p className="text-sm font-extrabold text-slate-900" dir="auto">{item.title}</p>
                     <p className="mt-1 text-xs text-slate-500">
                       {AUDIENCE_LABEL[item.audience] ?? item.audience} · {formatFa(item.createdAt)}
                     </p>
@@ -176,7 +176,7 @@ export default function AdminMessagesClient({ data }: { data: AdminMessagesPage 
                     {item.delivery.label}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-slate-700">{item.body}</p>
+                <p className="mt-2 whitespace-pre-wrap text-xs leading-6 text-slate-700" dir="auto">{item.body}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
                   <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700">
                     گیرندگان: {item.delivery.total.toLocaleString('fa-IR')}

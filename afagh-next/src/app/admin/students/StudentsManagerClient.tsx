@@ -1229,7 +1229,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <tr key={i} className="border-b border-slate-200 hover:bg-slate-50">
  <td className="p-1.5 font-mono" dir="ltr">{r.termCode}</td>
  <td className="p-1.5 font-mono" dir="ltr">{r.courseCode}</td>
- <td className="p-1.5">{r.courseTitle}</td>
+ <td className="p-1.5" dir="auto">{r.courseTitle}</td>
  <td className="p-1.5 text-center font-mono">{r.units ?? '—'}</td>
  <td className="p-1.5 text-center font-mono font-bold">{r.gradeValue ?? '—'}</td>
  <td className="p-1.5 text-center">
@@ -1882,7 +1882,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </td>
  <td className="p-2">
  <span className="font-mono font-bold">{log.courseCode ?? '—'}</span>
- <span className="block text-3xs text-slate-600 truncate max-w-[160px]" title={log.courseTitle ?? undefined}>{log.courseTitle ?? (log.termCode ? `ترم ${log.termCode}` : '—')}</span>
+ <span className="block text-3xs text-slate-600 truncate max-w-[160px]" dir="auto" title={log.courseTitle ?? undefined}>{log.courseTitle ?? (log.termCode ? `ترم ${log.termCode}` : '—')}</span>
  {log.termCode && <span className="block text-3xs text-slate-400 font-mono">{log.termCode}{log.termTitle ? ` — ${log.termTitle}` : ''}</span>}
  </td>
  <td className="p-2 text-center font-mono font-bold">
@@ -2183,7 +2183,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
                onChange={e => setBulkDropIds(prev => e.target.checked ? [...prev, id] : prev.filter(x => x !== id))}
              />
              <span className="font-mono">{r.courseCode}</span>
-             <span className="flex-1">{r.courseTitle}</span>
+             <span className="flex-1" dir="auto">{r.courseTitle}</span>
              <span className="text-slate-500">نمره: {r.gradeValue ?? '—'}</span>
              {hasGrade && <span className="font-bold text-amber-700">قابل حذف نیست</span>}
            </label>

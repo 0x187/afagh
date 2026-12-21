@@ -10,6 +10,10 @@ import React from 'react';
  * (کنترلِ کامل روی سربرگ/فیلد‌ها/دکمه‌ها) این کامپوننت را کنار آن اضافه
  * می‌کنند. خودِ کامپوننت روی دسکتاپ مخفی است (`.mc-list` در CSS) و فقط در
  * عرض‌های ≤۷۶۸px نمایش داده می‌شود، پس دو بار رندر شدن باعث تداخل نمی‌شود.
+ *
+ * جهت متن (نقشهٔ دسکتاپ P1-4): مقادیر کارت متن آزادِ دیتابیس‌اند (نام،
+ * عنوان درس، پیام) و ممکن است با نویسهٔ لاتین آغاز شوند؛ پس عنوان/زیرعنوان
+ * و مقدار هر فیلد `dir="auto"` دارد تا در بستر RTL وارونه رندر نشوند.
  */
 export type CardColumn<T> = {
   /** کلیدِ فیلد روی سطر (برای مقدار پیش‌فرض) */
@@ -85,12 +89,12 @@ export default function MobileCardList<T>({
               {renderLead?.(row, i)}
               <div className="mc-card__head-main">
                 {titles.map((c) => (
-                  <p key={c.key} className="mc-card__title">
+                  <p key={c.key} className="mc-card__title" dir="auto">
                     {c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}
                   </p>
                 ))}
                 {subtitles.map((c) => (
-                  <p key={c.key} className="mc-card__subtitle">
+                  <p key={c.key} className="mc-card__subtitle" dir="auto">
                     {c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}
                   </p>
                 ))}
@@ -107,11 +111,11 @@ export default function MobileCardList<T>({
               {fields.map((c) => (
                 <div key={c.key} className={`mc-field ${c.className ?? ''}`}>
                   {c.bare ? (
-                    <span className="mc-field__value">{c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}</span>
+                    <span className="mc-field__value" dir="auto">{c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}</span>
                   ) : (
                     <>
                       <span className="mc-field__label">{c.label}</span>
-                      <span className="mc-field__value">
+                      <span className="mc-field__value" dir="auto">
                         {c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}
                       </span>
                     </>
