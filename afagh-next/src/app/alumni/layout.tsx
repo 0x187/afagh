@@ -24,7 +24,7 @@ export default async function AlumniLayout({ children }: { children: React.React
               // eslint-disable-next-line @next/next/no-img-element
               <img src={uniLogoUrl} alt="نشان دانشگاه" className="w-8 h-8 rounded-lg bg-white object-contain p-0.5 shadow-inner shrink-0" />
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-indigo-700 flex items-center justify-center text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'}>🏛️</div>
+              <div className="w-8 h-8 rounded-lg bg-indigo-700 flex items-center justify-center text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'} aria-hidden>🏛️</div>
             )}
             <div>
               <p className="text-sm font-extrabold tracking-wide">پورتال دانش‌آموختگان دانشگاه آفاق</p>
@@ -36,14 +36,14 @@ export default async function AlumniLayout({ children }: { children: React.React
             {user.roles.includes('PROFESSOR') && (
               <a
                 href="/professor"
-                className="text-xs bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 px-3 py-1.5 rounded-lg font-black"
+                className="inline-flex min-h-[44px] items-center text-xs bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 px-3 py-1.5 rounded-lg font-black"
                 title="این حساب هم پروندهٔ استادی دارد — بدون ورود مجدد به کارتابل استاد بروید"
               >
-                👨‍🏫 پنل استاد
+                <span aria-hidden>👨‍🏫</span> پنل استاد
               </a>
             )}
             <form action={logoutAction}>
-              <button className="text-xs bg-indigo-950/90 hover:bg-black text-indigo-100 border border-indigo-700/60 px-3 py-1.5 rounded-lg font-medium">
+              <button className="inline-flex min-h-[44px] items-center text-xs bg-indigo-950/90 hover:bg-black text-indigo-100 border border-indigo-700/60 px-3 py-1.5 rounded-lg font-medium">
                 خروج از حساب
               </button>
             </form>

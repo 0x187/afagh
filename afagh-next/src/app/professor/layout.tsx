@@ -128,7 +128,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
                   className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow shrink-0"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-base text-white shadow shrink-0" title="دانشگاه">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-base text-white shadow shrink-0" title="دانشگاه" aria-hidden>
                   🏛️
                 </div>
               )}

@@ -162,7 +162,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
               className="hidden sm:block w-8 h-8 rounded-lg bg-white object-contain p-0.5 shadow-inner shrink-0"
             />
           ) : (
-            <div className="hidden sm:flex w-8 h-8 rounded-lg bg-emerald-600 items-center justify-center text-base shadow-inner shrink-0" title="دانشگاه">
+            <div className="hidden sm:flex w-8 h-8 rounded-lg bg-emerald-600 items-center justify-center text-base shadow-inner shrink-0" title="دانشگاه" aria-hidden>
               🏛️
             </div>
           )}
@@ -173,7 +173,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
             <p className="truncate text-3xs sm:text-sm font-extrabold leading-tight">
               <span className="hidden sm:inline">خوش‌آمدی </span>
               {firstName}
-              <span className="hidden sm:inline"> عزیز 👋</span>
+              <span className="hidden sm:inline"> عزیز <span aria-hidden>👋</span></span>
             </p>
             {(levelTitle || me?.entryYear) && (
               <p className="hidden lg:block truncate text-3xs font-bold text-emerald-200 leading-tight">
@@ -190,8 +190,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
               title="شماره دانشجویی"
               className="inline-flex min-w-0 shrink items-center gap-0.5 sm:gap-1 rounded-md sm:rounded-lg bg-white/10 border border-white/20 px-1 sm:px-1.5 py-0.5 font-bold text-white"
             >
-              <span className="hidden sm:inline">🆔 شماره دانشجویی:</span>
-              <span className="sm:hidden">🆔</span>
+              <span className="hidden sm:inline"><span aria-hidden>🆔</span> شماره دانشجویی:</span>
+              <span className="sm:hidden" aria-hidden>🆔</span>
               <b className="truncate font-mono font-black" dir="ltr">{me?.studentCode ?? '—'}</b>
             </span>
             {/* چیپ مالی: فضای باقی‌مانده را می‌گیرد و متنش کوتاه می‌شود */}
@@ -199,21 +199,21 @@ export default async function StudentLayout({ children }: { children: React.Reac
               title={financialLabel}
               className="inline-flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1 rounded-md sm:rounded-lg bg-emerald-500/20 border border-emerald-400/30 px-1 sm:px-1.5 py-0.5 font-bold text-emerald-100"
             >
-              <span className="shrink-0">💳</span>
+              <span className="shrink-0" aria-hidden>💳</span>
               <span className="hidden sm:inline shrink-0">مالی:</span>
               <b className="min-w-0 truncate font-black text-white">{financialLabel}</b>
             </span>
             {/* نظام وظیفه فقط برای دانشجویان مرد معنادار است؛ در موبایل پنهان */}
             {userRow?.gender !== 'FEMALE' && (
               <span className="hidden md:inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-500/20 border border-teal-400/30 px-1.5 py-0.5 font-bold text-teal-100">
-                <span className="hidden lg:inline">🪖 سخا:</span>
-                <span className="lg:hidden">🪖</span>
+                <span className="hidden lg:inline"><span aria-hidden>🪖</span> سخا:</span>
+                <span className="lg:hidden" aria-hidden>🪖</span>
                 <b className="font-black text-white">{me?.militaryStatus || 'ثبت نشده'}</b>
               </span>
             )}
             <span className="inline-flex shrink-0 items-center gap-0.5 sm:gap-1 rounded-md sm:rounded-lg bg-indigo-500/20 border border-indigo-400/30 px-1 sm:px-1.5 py-0.5 font-bold text-indigo-100">
-              <span className="hidden sm:inline">🎓 ترم:</span>
-              <span className="sm:hidden">🎓</span>
+              <span className="hidden sm:inline"><span aria-hidden>🎓</span> ترم:</span>
+              <span className="sm:hidden" aria-hidden>🎓</span>
               <b className="font-black text-white">
                 {(studentTermOrdinal ?? me?.currentTermNo ?? 0).toLocaleString('fa-IR')}
               </b>
