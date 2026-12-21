@@ -6,10 +6,8 @@
 
 -- ① ایندکس‌های داغ (آینهٔ فاز صفر + کاربردهای کالبد)
 CREATE INDEX IF NOT EXISTS idx_enr_student_pg ON "enrollments"("studentId");
-CREATE INDEX IF NOT EXISTS idx_enr_offering_pg ON "enrollments"("offeringId");
 CREATE INDEX IF NOT EXISTS idx_off_term_pg ON "course_offerings"("termId");
 CREATE INDEX IF NOT EXISTS idx_sched_offering_pg ON "schedules"("offeringId");
-CREATE INDEX IF NOT EXISTS idx_sessions_user_pg ON "sessions"("userId");
 CREATE INDEX IF NOT EXISTS idx_notif_user_pg ON "notifications"("userId");
 CREATE INDEX IF NOT EXISTS idx_docs_staff_pg ON "electronic_documents"("staffId");
 CREATE INDEX IF NOT EXISTS idx_req_status_pg ON "student_requests"("status");

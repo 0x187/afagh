@@ -486,7 +486,6 @@ export const applicant_submissions = pgTable('applicant_submissions', {
 }, (t) => [
   index('idx_applicant_submissions_uni_status').on(t.universityId, t.status),
   index('idx_applicant_submissions_nc_blind').on(t.nationalCodeBlindIndex),
-  index('idx_applicant_submissions_tracking').on(t.trackingCode),
   index('idx_applicant_submissions_uni_review').on(t.universityId, t.reviewStatus),
 ]);
 
@@ -4158,7 +4157,6 @@ export const tuition_coefficients = pgTable('tuition_coefficients', {
 }, (t) => [
   unique('uq_tuition_coeff_term').on(t.termId),
   unique('uq_tuition_coeff_fin_term').on(t.financialTermId),
-  index('idx_tuition_coeff_fin_term').on(t.financialTermId),
 ]);
 
 /** کاتالوگ انواع مبالغ موضوعی شهریه */
@@ -4952,7 +4950,6 @@ export const online_exam_sections = pgTable('online_exam_sections', {
   questionsPerPage: integer('questionsPerPage'),
 }, (t) => [
   unique('uq_oe_sections_order').on(t.examId, t.order),
-  index('idx_oe_sections_exam').on(t.examId, t.order),
 ]);
 
 /** بانک سؤال — مستقل از آزمون؛ در انتشار به snapshot تبدیل می‌شود. */
@@ -5000,7 +4997,6 @@ export const question_bank_options = pgTable('question_bank_options', {
   feedback: text('feedback'),
 }, (t) => [
   unique('uq_qbo_order').on(t.questionId, t.order),
-  index('idx_qbo_question').on(t.questionId, t.order),
 ]);
 
 /** سؤال داخل آزمون + snapshot قفل‌شده در لحظهٔ انتشار. */

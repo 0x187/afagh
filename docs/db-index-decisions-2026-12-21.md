@@ -56,3 +56,14 @@
 2. `system_settings_key_unique` را جداگانه با تصمیم محصول/مهاجرت بررسی کنیم.
 3. برای `legacy_grades` و `student_ledger` یک دورهٔ مشاهدهٔ ۲–۴ هفته‌ای با پایش `idx_scan` و `pg_stat_statements` تعیین کنیم.
 4. هیچ حذف خودکاری انجام نشود؛ هر حذف باید در گزارش تغییرات و ممیزی ثبت شود.
+
+---
+
+## ۷) اجرای نهایی — ۲۱ دسامبر ۲۰۲۶
+
+- پیش از تغییر، پشتیبان تازه گرفته و اعتبارسنجی شد: `afagh-2026-12-21T09-28-52.dump` (۶۲٫۹۲MB، sha256 تأییدشده).
+- هفت ایندکس تکراری غیرقیددار با `DROP INDEX CONCURRENTLY` حذف شدند:
+  `idx_enr_offering_pg`، `idx_sessions_user_pg`، `idx_applicant_submissions_tracking`، `idx_qbo_question`، `idx_oe_sections_exam`، `idx_thesis_progress_audit`، `idx_tuition_coeff_fin_term`.
+- راستی‌آزمایی پس از حذف: هیچ‌کدام از هفت ایندکس باقی نمانده‌اند؛ `invalid_indexes = 0`؛ هر پنج constraint یکتای مرتبط سالم‌اند.
+- برای جلوگیری از بازگشت ایندکس‌ها، تعریف‌های تکراری از `src/db/schema.ts` و `src/db/pg-hardening.sql` حذف شدند و مهاجرت `0183_drop_duplicate_indexes` ثبت شد.
+- هیچ ایندکس دیگری حذف یا بازسازی نشد.

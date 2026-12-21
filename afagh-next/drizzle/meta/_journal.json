@@ -1324,6 +1324,13 @@
       "when": 1799700000000,
       "tag": "0182_role_validity",
       "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1799800000000,
+      "tag": "0183_drop_duplicate_indexes",
+      "breakpoints": true
     }
   ]
 }
