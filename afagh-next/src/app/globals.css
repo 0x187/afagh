@@ -498,6 +498,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
 }
 /* حلقهٔ فوکوسِ .input عمداً داخل @layer components تعریف شد (بالاتر). */
 
+/* ── کف تایپوگرافی دسکتاپ (نقشهٔ دسکتاپ P1-2) ──
+   پله‌های `text-2xs` (۱۲px) و `text-3xs` (۱۱px) عادتِ موبایل‌اند؛ در
+   دسکتاپ جا هست و کنترل‌های ستادی (برچسب/دکمهٔ فیلتر گزارش‌ها و…)
+   نباید با ریزنویسی پیش‌فرض بیایند. پس فقط روی صفحه (`screen`) و فقط
+   در `lg+` (≥۱۰۲۴px) و فقط داخل پوستهٔ پرتال‌ها (`.app-page`) این دو
+   پله یک پله بالا می‌آیند: 2xs⇒۱۳px و 3xs⇒۱۲px. موبایل و چاپ
+   دست‌نخورده‌اند؛ سرستون‌های کمکیِ جدول‌ها با 3xs در دسکتاپ حداکثر
+   ۱۲px می‌شوند (همان سقفِ مجازِ معیار پذیرش). */
+@media screen and (min-width: 1024px) {
+  .app-page .text-2xs { font-size: 0.8125rem; }
+  .app-page .text-3xs { font-size: 0.75rem; }
+}
+
 .skip-link {
   position: absolute;
   inset-inline-start: 8px;
