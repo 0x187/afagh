@@ -3,7 +3,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { roles, sessions, staff, students, user_roles, users, verification_otps } from '@/db/schema';
-import { hashPassword, sha256 } from '@/lib/auth';
+import { hashPassword, linkedStaffCodes, sha256 } from '@/lib/auth';
 import { appendAudit } from '@/lib/audit';
 import { createLogger } from '@/lib/logger';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STAFF, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
@@ -12,6 +12,7 @@ import { rateLimit } from '@/lib/rateLimit';
 import { requestClientIp } from '@/lib/request-context';
 import { clearPermissionCache } from '@/lib/permissions-enforcer';
 import { listUserChannels, notifyUserMultichannel, type Channel } from '@/lib/messaging';
+import { normalizeMobile } from '@/lib/login-otp-core';
 
 const log = createLogger({ mod: 'password-reset' });
 
@@ -44,18 +45,22 @@ function generateOtp(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, '0');
 }
 
-/** همان منطق یافتن حساب در ورود: کد پرسنلی یا شماره دانشجویی */
-async function resolveCandidates(identifier: string) {
+/**
+ * همان منطق یافتن حساب در ورود: کد پرسنلی یا شماره دانشجویی — با گسترش
+ * هم‌شخصی (کد ملیِ پرسنلی هم پذیرفته می‌شود، همسان با `login`)
+ */
+export async function resolveCandidates(identifier: string) {
   const clean = toEnDigits(identifier.trim());
   if (!clean) return { clean, cands: [] as Array<typeof users.$inferSelect> };
   const seen = new Set<number>();
   const cands: Array<typeof users.$inferSelect> = [];
 
+  const staffCodes = [...new Set([clean, ...linkedStaffCodes(clean)])];
   const byStaff = await db
     .select({ user: users })
     .from(staff)
     .innerJoin(users, eq(users.id, staff.userId))
-    .where(eq(staff.staffCode, clean))
+    .where(inArray(staff.staffCode, staffCodes))
     .orderBy(asc(users.id))
     .then((rows) => rows.map((r) => r.user));
   for (const c of byStaff) {
@@ -77,7 +82,7 @@ async function resolveCandidates(identifier: string) {
 }
 
 /** کانال‌های بیرونی قابل استفاده برای این کاربر: پیامک + پیام‌رسان‌های ثبت‌شدهٔ فعال */
-async function externalChannelsFor(userId: number, mobile: string | null): Promise<Channel[]> {
+export async function externalChannelsFor(userId: number, mobile: string | null): Promise<Channel[]> {
   const out: Channel[] = [];
   if (mobile && mobile.trim()) out.push('SMS');
   const rows = await listUserChannels(userId);
@@ -99,9 +104,13 @@ async function externalChannelsFor(userId: number, mobile: string | null): Promi
  * اگر حساب فعالی با شناسه پیدا شود و راه ارتباطی ثبت‌شده داشته باشد، کد یک‌بارمصرف
  * از طریق پیامک و پیام‌رسان‌های عضو‌شده ارسال می‌شود. پاسخ همیشه عمومی است تا
  * وجود/عدم وجود حساب افشا نشود.
+ * @param mobile شمارهٔ موبایلِ اختیاری کاربر — اگر وارد شود، فقط حساب‌هایی که
+ *               همان شماره روی پروفایلشان ثبت است کد می‌گیرند (تطبیق سمت سرور؛
+ *               مغایرت بدون ارسال و بدون پیام خطای اختصاصی می‌ماند).
  */
 export async function requestPasswordReset(
   identifier: string,
+  mobile?: string,
 ): Promise<{ ok: boolean; error?: string; message?: string }> {
   const ip = (await requestClientIp()) ?? 'unknown';
   const clean = toEnDigits(identifier.trim());
@@ -113,10 +122,18 @@ export async function requestPasswordReset(
   if (!idRl.ok) return { ok: false, error: 'تعداد درخواست‌ها بیش از حد مجاز است. چند دقیقهٔ دیگر دوباره تلاش کنید.' };
 
   const { cands } = await resolveCandidates(clean);
+  // ── دروازهٔ تأیید موبایل (اختیاری): موبایلِ واردشده هرگز مقصد ارسال نمی‌شود؛
+  // مقصد همان کانال‌های ثبت‌شدهٔ خود حساب است و موبایل فقط تعیین می‌کند کدام
+  // حساب‌ها واجد شرایط‌اند. مغایرت = بدون ارسال ولی با همان پاسخ عمومی.
+  const wantMobile = normalizeMobile(mobile);
+  const targets = wantMobile ? cands.filter((c) => normalizeMobile(c.mobile) === wantMobile) : cands;
+  if (wantMobile && cands.length && !targets.length) {
+    log.info('password_reset_mobile_mismatch', { candidates: cands.length });
+  }
   const ttlMs = OTP_TTL_MINUTES * 60 * 1000;
   let sentCount = 0;
 
-  for (const cand of cands) {
+  for (const cand of targets) {
     const channels = await externalChannelsFor(cand.id, cand.mobile ?? null);
     if (!channels.length) continue;
 
@@ -168,8 +185,8 @@ export async function requestPasswordReset(
 
   if (!cands.length) {
     log.info('password_reset_unknown_identifier');
-  } else if (!sentCount) {
-    log.warn('password_reset_no_delivery', { candidates: cands.length });
+  } else if (!sentCount && targets.length) {
+    log.warn('password_reset_no_delivery', { candidates: targets.length });
   }
 
   return { ok: true, message: GENERIC_REQUEST_MSG };

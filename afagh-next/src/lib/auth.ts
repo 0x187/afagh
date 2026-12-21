@@ -532,6 +532,19 @@ for (const [code, nc] of Object.entries(STAFF_NC_MAP)) {
   else NC_TO_CODES.set(nc, [code]);
 }
 
+/**
+ * کدهای پرسنلیِ متصل به یک شناسه (گسترش هم‌شخصی از روی کد ملی):
+ * شناسه کد پرسنلی باشد → همهٔ کدهای همان شخص؛ شناسه کد ملی باشد → کدهای او.
+ * کد ملیِ دانشجویان در این نگاشت نیست (درست مثل خودِ ورود با رمز).
+ */
+export function linkedStaffCodes(identifier: string): string[] {
+  const out = new Set<string>();
+  const ownNc = STAFF_NC_MAP[identifier];
+  if (ownNc) for (const c of NC_TO_CODES.get(ownNc) ?? []) out.add(c);
+  for (const c of NC_TO_CODES.get(identifier) ?? []) out.add(c);
+  return [...out];
+}
+
 export type LoginCandidate = {
   id: number; name: string; staffCodes: string[]; universityTitle: string | null; roles: string[];
 };
@@ -587,7 +600,7 @@ export async function issueSessionFor(userId: number, opts?: { remember?: boolea
 }
 
 /** خلاصهٔ نمایشی حساب‌ها برای صفحهٔ «انتخاب حساب» (فقط حساب‌هایی که رمز درست بوده) */
-async function candidateSummaries(userIds: number[]): Promise<LoginCandidate[]> {
+export async function candidateSummaries(userIds: number[]): Promise<LoginCandidate[]> {
   const out: LoginCandidate[] = [];
   for (const id of userIds) {
     const [u] = await db
@@ -683,10 +696,7 @@ export async function login(
   // ── گسترش هم‌شخصی: اگر شناسه کدملی/کدپرسنلیِ یک نفرِ دوکده باشد،
   // حساب‌های linked او هم کاندیدا می‌شوند؛ ورود به هر حساب فقط با رمزِ همان حساب.
   // (مثلاً با کدملی 2754765824 و رمزِ 901101 وارد کارتابلِ 901101 می‌شوی.)
-  const linkedCodes = new Set<string>();
-  const ownNc = STAFF_NC_MAP[clean];
-  if (ownNc) for (const c of NC_TO_CODES.get(ownNc) ?? []) linkedCodes.add(c);
-  for (const c of NC_TO_CODES.get(clean) ?? []) linkedCodes.add(c);
+  const linkedCodes = new Set(linkedStaffCodes(clean));
   if (linkedCodes.size) {
     const linked = await db
       .select({ user: users })

@@ -8,21 +8,32 @@ import ErrorNotice from '@/components/ui/ErrorNotice';
 export default function ForgotPasswordPage() {
   const [step, setStep] = useState<'request' | 'confirm' | 'done'>('request');
   const [identifier, setIdentifier] = useState('');
+  const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [err, setErr] = useState<{ message: string; nextStep?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const idLooksMobile = /^09\d{9}$/.test(identifier.replace(/\D/g, ''));
+
   async function request() {
     setBusy(true);
     setErr(null);
     if (!identifier.trim()) {
-      setErr({ message: 'شناسه کاربری را وارد کنید.', nextStep: 'می‌توانید کد ملی یا کد دانشجویی خود را وارد کنید.' });
+      setErr({ message: 'شناسه کاربری را وارد کنید.', nextStep: 'می‌توانید کد پرسنلی، شماره دانشجویی یا کد ملی خود را وارد کنید.' });
       setBusy(false);
       return;
     }
-    const res = await requestPasswordResetAction(identifier.trim()).catch(() => null);
+    if (idLooksMobile) {
+      setErr({
+        message: 'شناسه، شماره موبایل نیست.',
+        nextStep: 'کد پرسنلی یا شماره دانشجویی (یا کد ملی) را در این فیلد و موبایل را در فیلد پایین‌تر وارد کنید.',
+      });
+      setBusy(false);
+      return;
+    }
+    const res = await requestPasswordResetAction(identifier.trim(), mobile.trim()).catch(() => null);
     setBusy(false);
     if (!res) {
       setErr({ message: 'ارتباط با سامانه برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
@@ -71,21 +82,40 @@ export default function ForgotPasswordPage() {
       <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
         <h1 className="text-xl font-black text-slate-900">بازیابی رمز عبور</h1>
         <p className="text-xs text-slate-500 mt-1 leading-6">
-          اگر شماره موبایل شما در سامانه ثبت شده باشد، کد تأیید برای شما ارسال می‌شود.
+          کد تأیید به پیام‌رسان یا شماره موبایل ثبت‌شدهٔ شما ارسال می‌شود. شناسه، کد پرسنلی یا شماره دانشجویی شماست (کد ملی هم پذیرفته می‌شود).
         </p>
 
         {step === 'request' && (
           <div className="mt-5 space-y-3">
             <label className="block">
-              <span className="text-xs font-bold text-slate-700">کد ملی یا کد دانشجویی</span>
+              <span className="text-xs font-bold text-slate-700">کد پرسنلی، شماره دانشجویی یا کد ملی</span>
               <input
                 value={identifier}
                 onChange={e => setIdentifier(toEnDigits(e.target.value))}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                inputMode="numeric"
+                inputMode="text"
                 autoComplete="username"
                 placeholder="شناسه کاربری"
               />
+            </label>
+            {idLooksMobile && (
+              <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-2xs leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                به نظر می‌رسد شماره موبایل وارد کرده‌اید. شناسه، کد پرسنلی یا شماره دانشجویی شماست؛ موبایل را در فیلد پایین‌تر وارد کنید.
+              </p>
+            )}
+            <label className="block">
+              <span className="text-xs font-bold text-slate-700">شماره موبایل ثبت‌شده (اختیاری)</span>
+              <input
+                value={mobile}
+                onChange={e => setMobile(toEnDigits(e.target.value))}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                inputMode="numeric"
+                autoComplete="tel"
+                placeholder="09xxxxxxxxx"
+              />
+              <span className="mt-1 block text-2xs leading-5 text-slate-500">
+                اگر وارد کنید، کد فقط برای حساب‌هایی با همین شماره ارسال می‌شود. اگر مطمئن نیستید خالی بگذارید.
+              </span>
             </label>
             {err && <ErrorNotice message={err.message} nextStep={err.nextStep} />}
             <button onClick={request} disabled={busy} className="w-full rounded-xl bg-indigo-900 text-white py-2.5 text-sm font-bold disabled:opacity-60">

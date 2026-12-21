@@ -4,12 +4,12 @@ import { assertServerActionOrigin } from '@/lib/security';
 import { confirmPasswordReset, requestPasswordReset } from '@/lib/password-reset';
 import { actionFail } from '@/lib/error-engine';
 
-/** مرحله ۱ - درخواست کد بازیابی رمز */
-export async function requestPasswordResetAction(identifier: string) {
+/** مرحله ۱ - درخواست کد بازیابی رمز (موبایل اختیاری برای تطبیق سمت سرور) */
+export async function requestPasswordResetAction(identifier: string, mobile = '') {
   const og = await assertServerActionOrigin();
   if (!og.ok) return actionFail(og.error, { message: og.error, nextStep: 'صفحه را تازه‌سازی کنید و دوباره تلاش کنید.' });
   try {
-    return await requestPasswordReset(String(identifier ?? ''));
+    return await requestPasswordReset(String(identifier ?? ''), String(mobile ?? ''));
   } catch (e) {
     return actionFail(e, { message: 'ارسال کد بازیابی انجام نشد.', nextStep: 'چند لحظه بعد دوباره تلاش کنید. اگر مشکل ادامه داشت با پشتیبانی تماس بگیرید.' });
   }

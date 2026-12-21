@@ -286,6 +286,18 @@ export async function releaseRateLimit(key: string): Promise<void> {
   }
 }
 
+/** پاک‌سازی کامل یک کلید (مثلاً پس از صدور کد جدید، شمارندهٔ تلاش از نو شمرده شود) */
+export async function resetRateLimit(key: string): Promise<void> {
+  const rkey = `rl:${key}`;
+  try {
+    if (Date.now() < redisDownUntil) throw new Error('redis-breaker-open');
+    await rlRedis.del(rkey);
+  } catch {
+    redisDownUntil = Date.now() + BREAKER_MS;
+    mem.delete(rkey);
+  }
+}
+
 /**
  * مجاز بودن درخواست — بعد از سررسید محدودیت، خودکار آزاد می‌شود.
  * @param key       کلید (مثلاً `login:1.2.3.4`)

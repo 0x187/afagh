@@ -5,6 +5,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import ShowcaseSlider from './ShowcaseSlider';
 import UniversitySwitcher from './UniversitySwitcher';
 import { rememberDeviceDays } from '@/lib/auth';
+import { getBool } from '@/lib/settings';
 import { faDigits } from '@/lib/calendar';
 import { getLoginShowcase, type ShowcaseNotice } from '@/lib/login-showcase';
 
@@ -59,6 +60,8 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
   const ua = (await headers()).get('user-agent') ?? '';
   const defaultRemember = /android|iphone|ipad|ipod|mobile|samsungbrowser/i.test(ua);
   const rememberDaysLabel = rememberDays > 0 ? faDigits(rememberDays) : '';
+  // ورود با کد یکبارمصرف — از تنظیمات پنل (LOGIN_OTP_ENABLED، پیش‌فرض روشن)
+  const otpEnabled = await getBool('LOGIN_OTP_ENABLED').catch(() => true);
   const important = show.notices.filter(n => n.kind === 'important');
   const rest = show.notices.filter(n => n.kind !== 'important');
   const uni = show.university;
@@ -106,7 +109,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
               ⏰ به دلیل عدم فعالیت طولانی، نشست شما در این دستگاه بسته شد. لطفاً دوباره وارد شوید.
             </div>
           )}
-          <LoginCard rememberDays={rememberDays} rememberDaysLabel={rememberDaysLabel} defaultRemember={defaultRemember} />
+          <LoginCard rememberDays={rememberDays} rememberDaysLabel={rememberDaysLabel} defaultRemember={defaultRemember} otpEnabled={otpEnabled} />
           {important.length > 0 && (
             <div className="space-y-2.5">
               {important.map(n => (

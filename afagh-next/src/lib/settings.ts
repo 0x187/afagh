@@ -157,6 +157,7 @@ export const SETTING_DEFS: SettingDef[] = [
   { key: 'NOTIFY_CHANNELS', env: 'NOTIFY_CHANNELS', group: 'پیامک و ربات‌های پیام‌رسان', label: 'کانال‌های اعلان به کاربر', type: 'text', default: 'INAPP,SMS', help: 'با ویرگول: INAPP، SMS، TELEGRAM، BALE، EITAA' },
   { key: 'NOTIFY_ENABLED', env: 'NOTIFY_ENABLED', group: 'پیامک و ربات‌های پیام‌رسان', label: 'ارسال اعلان بیرونی (پیامک/پیام‌رسان)', type: 'boolean', default: 'true' },
   { key: 'NOTIFY_SIGNATURE', env: 'NOTIFY_SIGNATURE', group: 'پیامک و ربات‌های پیام‌رسان', label: 'امضای انتهای پیام', type: 'text', default: 'دانشگاه آفاق' },
+  { key: 'LOGIN_OTP_ENABLED', env: 'LOGIN_OTP_ENABLED', group: 'پیامک و ربات‌های پیام‌رسان', label: 'ورود با کد یکبارمصرف', type: 'boolean', default: 'true', help: 'گزینهٔ «ورود با کد یکبارمصرف» در صفحهٔ ورود؛ کد فقط از پیام‌رسان‌های ثبت‌شده ارسال می‌شود (بدون پیامک)' },
 
   // ── پرداخت ──
   { key: 'PAY_PROVIDER', env: 'PAYMENT_PROVIDER', group: 'درگاه پرداخت', label: 'درگاه پرداخت', type: 'text', default: '', help: 'مثال: BEHPARDAKHT_MELLAT / SAMAN / PARSIAN' },
