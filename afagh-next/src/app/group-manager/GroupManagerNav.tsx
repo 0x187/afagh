@@ -10,8 +10,8 @@ import { usePathname } from 'next/navigation';
  * نمی‌دانستند کدام صفحه باز است؛ نتیجه اینکه در همهٔ زیرصفحه‌ها همهٔ لینک‌ها
  * یک‌شکل بودند و کاربر جای خودش را گم می‌کرد. `usePathname` این را حل می‌کند.
  *
- * در موبایل نوار به‌صورت افقی اسکرول می‌شود (بدون شکستنِ خط) تا ارتفاعِ سربرگ
- * سه‌ردیفه نشود؛ اسکرول‌بار هم پنهان است تا ظاهر تمیز بماند.
+ * در موبایل نوار می‌شکند و در چند ردیف جا می‌گیرد (بدون اسکرول افقی/عمودی و
+ * بدون اسکرول‌بارِ پنهان) تا هیچ قرصی پشت لبهٔ صفحه پنهان نشود.
  */
 
 const ITEMS = [
@@ -35,8 +35,7 @@ export default function GroupManagerNav() {
       className="mx-auto max-w-7xl px-2 pb-2.5 sm:px-4"
     >
       <ul
-        className="flex items-center gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-        style={{ WebkitOverflowScrolling: 'touch' }}
+        className="flex flex-wrap items-center gap-1"
       >
         {ITEMS.map(it => {
           const active = it.exact

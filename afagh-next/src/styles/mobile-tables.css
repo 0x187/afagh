@@ -20,7 +20,8 @@
   table.rt:not(.rt--scroll) {
     display: block;
   }
-  table.rt:not(.rt--scroll) thead {
+  table.rt:not(.rt--scroll) thead,
+  table.rt:not(.rt--scroll) colgroup {
     display: none;
   }
   table.rt:not(.rt--scroll) tbody {
@@ -87,6 +88,16 @@
        وگرنه در حالت روشن نامرئی می‌شود. */
     color: var(--t-800) !important;
     z-index: 1;
+  }
+}
+
+/* `.mc-desktop`: جدول/بلوکِ دسکتاپ که در موبایل (≤۷۶۸px صفحه‌نمایش) پنهان
+   می‌شود و جای آن کارت‌های `.mc-list` می‌نشیند. برخلاف `hidden md:block`،
+   این کلاس فقط روی «صفحه‌نمایش» اعمال می‌شود؛ پس در چاپ (از جمله چاپ
+   مستقیم از گوشی) جدولِ رسمی همیشه دیده می‌شود. */
+@media screen and (max-width: 768px) {
+  .mc-desktop {
+    display: none !important;
   }
 }
 

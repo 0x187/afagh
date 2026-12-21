@@ -189,7 +189,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       )}
 
       {sessions.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto">
+        <div className="flex flex-wrap gap-2">
           {sessions.map(s => (
             <button
               key={s.id}
@@ -291,8 +291,8 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
             </p>
           </div>
 
-          {/* فهرست داوطلبان نشسته در این سالن */}
-          <div className="overflow-x-auto">
+          {/* فهرست داوطلبان نشسته در این سالن — جدول با `rt` در موبایل کارتی می‌شود */}
+          <div>
             <table className="w-full text-xs rt">
               <thead>
                 <tr className="bg-slate-900 text-white text-center text-2xs">

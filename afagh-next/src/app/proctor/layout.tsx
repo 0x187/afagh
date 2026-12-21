@@ -34,9 +34,9 @@ export default async function ProctorLayout({ children }: { children: React.Reac
 
   return (
     <div className="min-h-screen bg-slate-100">
-      <header className="bg-slate-900 text-white shadow-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between p-3.5 px-4">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md print:hidden">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 p-3.5 px-4">
+          <div className="flex min-w-0 items-center gap-3">
             {uniLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={uniLogoUrl} alt="نشان دانشگاه" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow-inner shrink-0" />
@@ -45,17 +45,17 @@ export default async function ProctorLayout({ children }: { children: React.Reac
                 🏛️
               </div>
             )}
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="font-extrabold text-sm tracking-wide">سامانه هوشمند مراقبین آزمون دانشگاه آفاق</p>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="break-words font-extrabold text-sm tracking-wide">سامانه هوشمند مراقبین آزمون دانشگاه آفاق</p>
                 <span className="px-2 py-0.5 rounded-full text-3xs font-black bg-indigo-500/80 text-white">
                   پرتال مراقب
                 </span>
               </div>
-              <p className="text-xs text-slate-400">{user.name} · نقش: مراقب آزمون و کادر اجرایی</p>
+              <p className="break-words text-xs text-slate-400">{user.name} · نقش: مراقب آزمون و کادر اجرایی</p>
             </div>
           </div>
-          <div className="relative flex items-center gap-2">
+          <div className="relative flex flex-wrap items-center gap-2">
             <PanelSwitcher
               roles={user.roles}
               current="proctor"
@@ -77,7 +77,7 @@ export default async function ProctorLayout({ children }: { children: React.Reac
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-6xl gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium overflow-x-auto">
+        <nav className="mx-auto flex max-w-6xl flex-wrap gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium">
           <Link prefetch={false} href="/proctor" className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-800/80 text-white border border-indigo-600/50 transition-colors whitespace-nowrap">
             <span aria-hidden>📷</span> حضور و غیاب آزمون با QR-Code
           </Link>

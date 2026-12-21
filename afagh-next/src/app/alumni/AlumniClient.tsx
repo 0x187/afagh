@@ -144,8 +144,9 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
         )}
       </div>
 
-      {/* درخواست‌های من */}
-      <div className="card p-4 overflow-x-auto">
+      {/* درخواست‌های من — جدول دارای `rt` در موبایل خودش کارتی می‌شود؛
+          پس کانتینرِ اسکرول افقی لازم نیست. */}
+      <div className="card p-4">
         <h2 className="text-sm font-black text-slate-800 mb-2">پیگیری درخواست‌های من</h2>
         <table className="w-full text-2xs rt">
           <thead className="bg-slate-50 text-slate-500"><tr>

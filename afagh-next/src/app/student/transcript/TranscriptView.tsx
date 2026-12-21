@@ -509,7 +509,7 @@ export default async function TranscriptView({
       </details>
 
       {/* سند رسمی کارنامه (کاغذ رسمی کارنامه دانشگاهی) */}
-      <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 print:overflow-visible print:mx-0 print:px-0">
+      <div className="print:overflow-visible print:mx-0 print:px-0">
       <div className="transcript-print-area relative bg-white text-slate-900 border-2 border-slate-800 p-4 sm:p-8 shadow-xl print-area print:shadow-none print:border print:m-0 print:p-4 text-xs font-sans min-w-0 print:min-w-0">
         {!transcriptQr && (
           <div className="tr-watermark" aria-hidden="true">
@@ -559,12 +559,12 @@ export default async function TranscriptView({
         {transcriptQr ? (
           <div className="tr-verified-band mb-3 flex flex-wrap items-center justify-between gap-2 border-2 border-emerald-700 bg-emerald-50 px-3 py-1.5 text-3xs font-black text-emerald-950">
             <span>✅ این کارنامه <u>معتبر</u> است — درخواست شما تأیید شده و رمز تایید (QR) دارد.</span>
-            <span className="shrink-0 font-mono text-[9px] text-emerald-900">نسخهٔ استنادی — با QR</span>
+            <span className="shrink-0 font-mono text-xs text-emerald-900">نسخهٔ استنادی — با QR</span>
           </div>
         ) : (
           <div className="tr-unverified-band mb-3 flex flex-wrap items-center justify-between gap-2 border-2 border-amber-700 bg-amber-50 px-3 py-1.5 text-3xs font-black text-amber-950">
             <span>⚠️ این کارنامه تا تأیید کارشناس امور آموزشی <u>غیرقابل استناد</u> است.</span>
-            <span className="shrink-0 font-mono text-[9px] text-amber-900">نسخهٔ مشاهده‌ای — بدون رمز تایید</span>
+            <span className="shrink-0 font-mono text-xs text-amber-900">نسخهٔ مشاهده‌ای — بدون رمز تایید</span>
           </div>
         )}
 
@@ -573,7 +573,7 @@ export default async function TranscriptView({
           <div className="bg-slate-100 px-3 py-1 font-bold text-slate-900 border-b border-slate-800 text-2xs">
             مشخصات فردی، تحصیلی و آیین‌نامه ملاک عمل
           </div>
-          <div className="overflow-x-auto">
+          <div className="mc-desktop overflow-x-auto">
           <table className="w-full min-w-[560px] text-right text-2xs border-collapse rt">
             <tbody>
               <tr className="border-b border-slate-300">
@@ -620,6 +620,58 @@ export default async function TranscriptView({
               )}
             </tbody>
           </table>
+          </div>
+          {/* نمای کارتیِ موبایل — همان داده‌های جدول بالا با برچسبِ هر فیلد؛
+              جدولِ رسمی برای دسکتاپ و چاپ دست‌نخورده می‌ماند. */}
+          <div className="mc-list" aria-label="مشخصات فردی، تحصیلی و آیین‌نامه ملاک عمل">
+            <div className="mc-card">
+              <div className="mc-card__body">
+                <div className="mc-field">
+                  <span className="mc-field__label">نام و نام خانوادگی</span>
+                  <span className="mc-field__value font-bold">{user.name}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">شماره دانشجویی</span>
+                  <span className="mc-field__value font-mono" dir="ltr">{me.studentCode}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">کد ملی</span>
+                  <span className="mc-field__value font-mono" dir="ltr">{shownNationalCode}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">مقطع تحصیلی</span>
+                  <span className="mc-field__value">{shownLevel}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">رشته تحصیلی</span>
+                  <span className="mc-field__value">{shownMajor}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">سال ورود / نوع دوره</span>
+                  <span className="mc-field__value">{shownEntryYear} / {shownStudyType}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">آیین‌نامه ملاک عمل</span>
+                  <span className="mc-field__value">
+                    <span className="font-bold text-indigo-950">{shownRegulation}</span>
+                    <span className="mr-2 text-3xs text-slate-500">({regPolicy})</span>
+                  </span>
+                </div>
+                {supervisorLines.length > 0 && (
+                  <div className="mc-field">
+                    <span className="mc-field__label">استاد راهنما{supervisorLines.length > 1 ? ' و همکاران' : ''}</span>
+                    <span className="mc-field__value">
+                      {supervisorLines.map((l) => (
+                        <span key={l.role} className="block">
+                          <span className="font-medium text-slate-500">{l.label}: </span>
+                          {l.name}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -686,6 +738,48 @@ export default async function TranscriptView({
                   ? (termItem.title || termItem.normalized.displaySemester)
                   : termItem.normalized.displaySemester;
 
+                // محاسبهٔ نمایشی هر درس یک‌بار انجام می‌شود و هم جدول دسکتاپ/چاپ
+                // و هم کارت‌های موبایل از همان نتیجه استفاده می‌کنند.
+                const rowsView = termItem.rows.map((row, rIdx) => {
+                  const isDescriptive = row.gradingType === 'DESCRIPTIVE' || Number(row.grade) === 1 || row.affectsGpa === 0;
+                  const _cm = row.courseMinMark != null ? Number(row.courseMinMark) : NaN;
+                  const passMark = Number.isFinite(_cm) && _cm >= 0 && _cm <= 20 ? _cm : 10;
+                  const isPassed = isDescriptive
+                    ? (Number(row.grade) === 1 || (row.grade != null && Number(row.grade) >= passMark))
+                    : (row.grade != null && Number(row.grade) >= passMark);
+                  const isFailed = isDescriptive
+                    ? (row.grade != null && Number(row.grade) === 0)
+                    : (row.grade != null && Number(row.grade) < passMark);
+                  const isPending = row.grade == null;
+                  const isEquiv = row.status === 'EQUIV_PASSED';
+                  const isEmergency = row.emergencyWithdrawal === 1;
+                  const totalU = Number(row.units || 0);
+
+                  let resultDisplay: ReactNode = '';
+                  if (isEmergency) resultDisplay = <span className="text-rose-700">حذف اضطراری</span>;
+                  else if (isEquiv) resultDisplay = <span className="text-teal-700">معادل</span>;
+                  else if (isPending) resultDisplay = row.status === 'DROPPED'
+                    ? <span className="text-slate-500 font-normal">حذف‌شده</span>
+                    : termItem.isCurrent
+                      ? <span className="text-slate-500 font-normal">جاری</span>
+                      : <span className="text-amber-700 font-normal" title="درسی از نیمسال‌های گذشته که نمرهٔ نهایی آن ثبت نشده است">بی‌نمره</span>;
+                  else if (isFailed) resultDisplay = <span className="text-red-700">مردود</span>;
+                  else if (isPassed) resultDisplay = <span className="text-emerald-700">قبول</span>;
+                  else resultDisplay = <span className="text-slate-500">{statusFa[row.status] ?? row.status}</span>;
+
+                  const gradeDisplay: ReactNode = row.grade != null ? (
+                    isDescriptive ? (
+                      <span className="text-emerald-800">قبول</span>
+                    ) : (
+                      Number(row.grade).toFixed(2)
+                    )
+                  ) : (
+                    <span className="text-slate-400">—</span>
+                  );
+
+                  return { row, rIdx, totalU, gradeDisplay, resultDisplay };
+                });
+
                 return (
                   <div key={`${yearGroup.academicYear}-${idx}`} className="border border-slate-700 overflow-hidden flex flex-col justify-between bg-white">
                     <div>
@@ -695,12 +789,12 @@ export default async function TranscriptView({
                           <span className="text-slate-950 text-xs inline-flex items-center gap-1.5 flex-wrap">
                             <span className="whitespace-nowrap">📚 {termDisplayTitle}</span>
                             {termItem.normalized.termType === 'EQUIVALENCE' && (
-                              <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1 py-0.2 rounded whitespace-nowrap">معادل‌سازی</span>
+                              <span className="text-2xs bg-amber-100 text-amber-800 font-bold px-1 py-0.2 rounded whitespace-nowrap">معادل‌سازی</span>
                             )}
                             {/* عنوان «نیمسال تابستان» خودش کلمهٔ تابستان را دارد؛ چیپ تکراری فقط وقتی
                                 نشان داده می‌شود که در عنوان نباشد — تا «تابستان تابستان» چسبیده دیده نشود */}
                             {termItem.normalized.termType === 'SUMMER' && !termDisplayTitle.includes('تابستان') && (
-                              <span className="text-[9px] bg-sky-100 text-sky-800 font-bold px-1 py-0.2 rounded whitespace-nowrap">تابستان</span>
+                              <span className="text-2xs bg-sky-100 text-sky-800 font-bold px-1 py-0.2 rounded whitespace-nowrap">تابستان</span>
                             )}
                           </span>
                           {termItem.isCurrent && (
@@ -719,7 +813,7 @@ export default async function TranscriptView({
                   {/* جدولِ هر نیمسال باید بدون اسکرول افقی در کارت جا شود تا ستون «نمره» و
                       «نتیجه» همیشه دیده شوند؛ به‌جای min-width ثابت، عرض ستون‌ها ثابت و
                       ستون «نام درس» کشسان است و عنوان در صورت نیاز می‌شکند. */}
-                  <div className="overflow-x-auto">
+                  <div className="mc-desktop overflow-x-auto">
                   <table className="tr-term-table w-full table-fixed text-right text-2xs border-collapse rt">
                     <colgroup>
                       <col className="w-6" />
@@ -740,34 +834,7 @@ export default async function TranscriptView({
                       </tr>
                     </thead>
                     <tbody>
-                      {termItem.rows.map((row, rIdx) => {
-                        const isDescriptive = row.gradingType === 'DESCRIPTIVE' || Number(row.grade) === 1 || row.affectsGpa === 0;
-                        const _cm = row.courseMinMark != null ? Number(row.courseMinMark) : NaN;
-                        const passMark = Number.isFinite(_cm) && _cm >= 0 && _cm <= 20 ? _cm : 10;
-                        const isPassed = isDescriptive
-                          ? (Number(row.grade) === 1 || (row.grade != null && Number(row.grade) >= passMark))
-                          : (row.grade != null && Number(row.grade) >= passMark);
-                        const isFailed = isDescriptive
-                          ? (row.grade != null && Number(row.grade) === 0)
-                          : (row.grade != null && Number(row.grade) < passMark);
-                        const isPending = row.grade == null;
-                        const isEquiv = row.status === 'EQUIV_PASSED';
-                        const isEmergency = row.emergencyWithdrawal === 1;
-                        const totalU = Number(row.units || 0);
-
-                        let resultDisplay: ReactNode = '';
-                        if (isEmergency) resultDisplay = <span className="text-rose-700">حذف اضطراری</span>;
-                        else if (isEquiv) resultDisplay = <span className="text-teal-700">معادل</span>;
-                        else if (isPending) resultDisplay = row.status === 'DROPPED'
-                          ? <span className="text-slate-500 font-normal">حذف‌شده</span>
-                          : termItem.isCurrent
-                            ? <span className="text-slate-500 font-normal">جاری</span>
-                            : <span className="text-amber-700 font-normal" title="درسی از نیمسال‌های گذشته که نمرهٔ نهایی آن ثبت نشده است">بی‌نمره</span>;
-                        else if (isFailed) resultDisplay = <span className="text-red-700">مردود</span>;
-                        else if (isPassed) resultDisplay = <span className="text-emerald-700">قبول</span>;
-                        else resultDisplay = <span className="text-slate-500">{statusFa[row.status] ?? row.status}</span>;
-
-                        return (
+                      {rowsView.map(({ row, rIdx, totalU, gradeDisplay, resultDisplay }) => (
                           <tr key={row.id} className="border-b border-slate-200 hover:bg-slate-50">
                             <td className="p-1 border-l border-slate-200 text-center text-slate-600">{rIdx + 1}</td>
                             <td className="p-1 border-l border-slate-200 text-center font-mono text-3xs break-all leading-tight" dir="ltr">{row.code}</td>
@@ -776,24 +843,47 @@ export default async function TranscriptView({
                             </td>
                             <td className="p-1 border-l border-slate-200 text-center font-bold font-mono">{totalU}</td>
                             <td className="p-1 border-l border-slate-200 text-center font-black text-slate-900">
-                              {row.grade != null ? (
-                                isDescriptive ? (
-                                  <span className="text-emerald-800 text-3xs">قبول</span>
-                                ) : (
-                                  Number(row.grade).toFixed(2)
-                                )
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
+                              {gradeDisplay}
                             </td>
                             <td className="p-1 text-center font-bold text-3xs">
                               {resultDisplay}
                             </td>
                           </tr>
-                        );
-                      })}
+                      ))}
                     </tbody>
                   </table>
+                  </div>
+
+                  {/* نمای کارتیِ دروس همین نیمسال در موبایل (به‌جای جدول پهن) */}
+                  <div className="mc-list" aria-label={`دروس ${termDisplayTitle}`}>
+                    {rowsView.length === 0 ? (
+                      <div className="mc-empty">درسی در این نیمسال ثبت نشده است.</div>
+                    ) : rowsView.map(({ row, totalU, gradeDisplay, resultDisplay }) => (
+                      <div key={row.id} className="mc-card">
+                        <div className="mc-card__head">
+                          <div className="mc-card__head-main">
+                            <p className="mc-card__title">{row.title}</p>
+                            <p className="mc-card__subtitle">
+                              کد درس: <span className="font-mono" dir="ltr">{row.code}</span>
+                            </p>
+                          </div>
+                        </div>
+                        <div className="mc-card__body">
+                          <div className="mc-field">
+                            <span className="mc-field__label">واحد</span>
+                            <span className="mc-field__value font-mono font-bold">{totalU}</span>
+                          </div>
+                          <div className="mc-field">
+                            <span className="mc-field__label">نمره</span>
+                            <span className="mc-field__value font-black">{gradeDisplay}</span>
+                          </div>
+                          <div className="mc-field">
+                            <span className="mc-field__label">نتیجه / وضعیت</span>
+                            <span className="mc-field__value font-bold">{resultDisplay}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
 
                 <div className="bg-slate-100 p-2 border-t border-slate-700 flex items-center justify-between font-bold text-3xs text-slate-800 mt-auto">
@@ -819,7 +909,7 @@ export default async function TranscriptView({
               ? `خلاصه وضعیت نیمسال ${activeBucket!.title}`
               : 'خلاصه وضعیت تحصیلی کل دوره تا تاریخ صدور کارنامه'}
           </div>
-          <div className="overflow-x-auto">
+          <div className="mc-desktop overflow-x-auto">
           <table className="w-full min-w-[560px] text-center text-2xs border-collapse font-bold rt">
             <tbody>
               <tr className="bg-slate-100 border-b border-slate-400 text-slate-700">
@@ -846,6 +936,37 @@ export default async function TranscriptView({
               </tr>
             </tbody>
           </table>
+          </div>
+          {/* خلاصهٔ وضعیت در موبایل — به‌صورت کارتِ برچسب/مقدار */}
+          <div className="mc-list" aria-label="خلاصه وضعیت تحصیلی">
+            <div className="mc-card">
+              <div className="mc-card__body">
+                <div className="mc-field">
+                  <span className="mc-field__label">{isTermView ? 'واحد‌های اخذشده' : 'کل واحد‌های اخذشده'}</span>
+                  <span className="mc-field__value font-mono font-bold">{isTermView ? scopeEnrolledUnits : totalEnrolledUnits} واحد</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">{isTermView ? 'واحد‌های گذرانده' : 'کل واحد‌های گذرانده'}</span>
+                  <span className="mc-field__value font-mono font-bold text-emerald-800">{isTermView ? scopePassedUnits : totalPassedUnits} واحد</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">{isTermView ? 'واحد‌های مردودی' : 'کل واحد‌های مردودی'}</span>
+                  <span className="mc-field__value font-mono font-bold text-red-700">{isTermView ? scopeFailedUnits : failedUnits} واحد</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">واحد‌های مؤثر در معدل</span>
+                  <span className="mc-field__value font-mono font-bold">{isTermView ? scopeGradedUnits : totalGradedUnits} واحد</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">{isTermView ? 'معدل نیمسال' : 'معدل کل دوره (GPA)'}</span>
+                  <span className="mc-field__value font-mono font-black text-emerald-950">{isTermView ? scopeGpa : totalCumulativeGpa}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">{isTermView ? 'وضعیت دانشجو' : 'وضعیت نهایی دانشجو'}</span>
+                  <span className="mc-field__value font-bold text-emerald-800">{statusFa[me.status] ?? me.status}</span>
+                </div>
+              </div>
+            </div>
           </div>
           {!isTermView && officialGpaData.excludedCount > 0 && (
             <div className="bg-emerald-50 px-3 py-1.5 border-t border-emerald-200 text-3xs text-emerald-900 font-medium flex items-center justify-between">
@@ -891,19 +1012,19 @@ export default async function TranscriptView({
           <div className="grid grid-cols-3 text-center pt-6 pb-4 font-bold text-slate-800">
             <div>
               <p>کارشناس امور آموزشی و بایگانی</p>
-              <div className="h-12 flex items-end justify-center text-[9px] text-slate-400">
+              <div className="h-12 flex items-end justify-center text-2xs text-slate-400">
                 (امضا و تاریخ)
               </div>
             </div>
             <div>
               <p>محل مهر اداره کل آموزش دانشگاه</p>
-              <div className="w-16 h-16 rounded-full border border-dashed border-slate-400 mx-auto mt-2 flex items-center justify-center text-[9px] text-slate-400">
+              <div className="w-16 h-16 rounded-full border border-dashed border-slate-400 mx-auto mt-2 flex items-center justify-center text-2xs text-slate-400">
                 محل مهر
               </div>
             </div>
             <div>
               <p>مدیر کل امور آموزشی و تحصیلات تکمیلی</p>
-              <div className="h-12 flex items-end justify-center text-[9px] text-slate-400">
+              <div className="h-12 flex items-end justify-center text-2xs text-slate-400">
                 (امضا و تأیید نهایی)
               </div>
             </div>
