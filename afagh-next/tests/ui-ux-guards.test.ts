@@ -184,5 +184,32 @@ ok(/order-7 lg:order-2/.test(professorHome), 'ویجت کلاس آنلاین د�
 ok(/grid-cols-4 sm:grid-cols-4 lg:grid-cols-5/.test(studentHome), 'شبکهٔ میانبر دانشجو در موبایل چهار ستونه است');
 ok(/p-2\.5 sm:p-4/.test(studentHome), 'کارتهای میانبر دانشجو در موبایل فشردهاند');
 
+console.log('\n— جریان آزمون آنلاین (P0-E1/E2/E3 گزارش UX) —');
+const attemptRunner = read(path.join(SRC, 'app', 'student', 'online-exams', 'attempt', '[attemptId]', 'AttemptRunner.tsx'));
+const examGuard = read(path.join(SRC, 'app', 'student', 'online-exams', 'attempt', '[attemptId]', 'ExamGuard.tsx'));
+const checkClient = read(path.join(SRC, 'app', 'student', 'online-exams', '[id]', 'check', 'CheckClient.tsx'));
+const studentExams = read(path.join(SRC, 'app', 'student', 'online-exams', 'StudentExamsClient.tsx'));
+const examFiles = [
+  ['AttemptRunner.tsx', attemptRunner],
+  ['ExamGuard.tsx', examGuard],
+  ['CheckClient.tsx', checkClient],
+  ['StudentExamsClient.tsx', studentExams],
+] as const;
+for (const [name, src] of examFiles) {
+  ok(!/text-2xs|text-3xs/.test(src.replace(/^\s*\{\/\*.*\*\/\s*$/gm, '')),
+    `${name}: هیچ متن ۱۱/۱۲px (text-2xs/3xs) در سطح آزمون باقی نمانده است (متن ≥۱۴px)`);
+}
+ok(/h-11 w-11 rounded-lg text-sm font-bold/.test(attemptRunner), 'پالت سؤال آزمون ۴۴px است (h-11 w-11)');
+ok(!/backdrop-blur/.test(examGuard), 'backdrop-blur از نوار نظارت ExamGuard حذف شده است');
+ok(/px-3 py-1\.5 font-bold/.test(examGuard), 'دکمهٔ تمامصفحهٔ ExamGuard هدف لمسی کافی دارد');
+ok(/hidden overflow-x-auto rounded-2xl[^"]*md:block/.test(studentExams), 'جدول آزمونها در موبایل پنهان و در md نمایش داده میشود');
+ok(/space-y-3 md:hidden/.test(studentExams), 'جانشین کارتی آزمونها در موبایل موجود است');
+ok(/role="alert"/.test(attemptRunner) && /ارسال آزمون ناموفق بود/.test(attemptRunner),
+  'بنر پایدار وضعیت ناموفق ارسال (P0-E3) با role="alert" موجود است');
+ok(/تلاش شمارهٔ \{submitFail\.attempts\}/.test(attemptRunner), 'بنر ارسال ناموفق شمارهٔ تلاش را نشان میدهد');
+ok(/setSubmitFail\(p => \(\{ attempts: \(p\?\.attempts \?\? 0\) \+ 1/.test(attemptRunner),
+  'هر تلاش ناموفق submit شمارندهٔ صادقانه را افزایش میدهد');
+ok(/submitFail &&/.test(attemptRunner), 'بنر ارسال ناموفق پس از موفقیت حذف میشود (setSubmitFail(null))');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

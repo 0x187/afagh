@@ -261,13 +261,14 @@ export default function ExamGuard({
       <video ref={videoRef} muted playsInline className="hidden" />
 
       {notice && (
-        <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between bg-amber-500/95 px-3 py-1.5 text-2xs font-bold text-white">
+        <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between bg-amber-500/95 px-3 py-1.5 text-sm font-bold text-white">
           <span>رخداد ثبت شد: {notice} — این مورد در گزارش مراقب دیده می‌شود.</span>
-          <button onClick={() => setNotice(null)} className="px-2">×</button>
+          <button onClick={() => setNotice(null)} className="px-3 py-1 text-base">×</button>
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-3 py-1.5 text-xs text-slate-600 backdrop-blur">
+      {/* P0-E1: بلور پسزمینه از نوار نظارت حذف شد (لگ رندر در موبایل)؛ متن ≥۱۴px */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-3 py-1.5 text-sm text-slate-600">
         <span>
           نظارت: <b>{policy.level}</b>
           {policy.blockInput && ' · کپی/راست‌کلیک/چاپ بسته'}
@@ -276,7 +277,7 @@ export default function ExamGuard({
         </span>
         <span className="flex items-center gap-2">
           {policy.fullscreenStrict && !fullscreen && (
-            <button onClick={() => void enterFullscreen()} className="rounded border border-slate-300 px-2 py-0.5 font-bold">
+            <button onClick={() => void enterFullscreen()} className="rounded border border-slate-300 px-3 py-1.5 font-bold">
               تمام‌صفحه
             </button>
           )}

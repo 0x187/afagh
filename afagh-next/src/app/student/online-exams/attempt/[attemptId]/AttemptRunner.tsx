@@ -80,6 +80,8 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const [uploading, setUploading] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [consentBusy, setConsentBusy] = useState(false);
+  // P0-E3: وضعیت صادقانهٔ ارسال — تعداد تلاشهای ناموفق submit بهجای توست زودگذر
+  const [submitFail, setSubmitFail] = useState<{ attempts: number; message: string } | null>(null);
 
   const answersRef = useRef<Record<number, StudentAnswer>>({});
   const dirtyRef = useRef<Set<number>>(new Set());
@@ -230,12 +232,17 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       if (d.ok) {
         statusRef.current = d.status;
         setDone(d);
+        setSubmitFail(null);
         try { localStorage.removeItem(lsKey); } catch { /* ignore */ }
       } else {
-        setToast((d.error ?? 'ارسال انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); 
+        const msg = d.error ?? 'ارسال انجام نشد.';
+        setToast(msg + (d.nextStep ? ` ${d.nextStep}` : ''));
+        setSubmitFail(p => ({ attempts: (p?.attempts ?? 0) + 1, message: msg + (d.nextStep ? ` ${d.nextStep}` : '') }));
       }
     } catch {
-      setToast('ارسال پاسخ‌ها انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
+      const msg = 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید.';
+      setToast(msg + ' و دوباره تلاش کنید.');
+      setSubmitFail(p => ({ attempts: (p?.attempts ?? 0) + 1, message: msg }));
     } finally {
       setSubmitting(false);
       submittingRef.current = false;
@@ -302,10 +309,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             )
           )}
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 text-2xs text-slate-600">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
           کد تلاش: #{attemptId} · تاریخ: {formatJalaliDateTime(new Date())}
         </div>
-        <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
+        <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-sm font-bold text-white">
           بازگشت به آزمون‌ها
         </Link>
       </div>
@@ -327,7 +334,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             </p>
           )}
         </div>
-        <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-xs font-bold text-white">
+        <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-sm font-bold text-white">
           بازگشت به آزمون‌ها
         </Link>
       </div>
@@ -352,22 +359,22 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             شما این صفحه را در مرورگر عادی باز کرده‌اید. تا آزمون را در SEB باز نکنید، پاسخ‌ها ذخیره نمی‌شوند
             و زمان آزمون همچنان می‌گذرد. اگر تازه تلاش را شروع کرده‌اید، همین حالا فایل کانفیگ را بگیرید.
           </p>
-          <ol className="mt-2 list-decimal space-y-1 pr-4 text-2xs text-rose-900">
+          <ol className="mt-2 list-decimal space-y-1 pr-4 text-sm text-rose-900">
             <li>فایل کانفیگ را دانلود کنید.</li>
             <li>فایل را باز کنید تا SEB اجرا شود.</li>
             <li>داخل SEB با همان حساب وارد شوید و به «آزمون‌های آنلاین» بروید.</li>
             <li>روی «ادامهٔ آزمون» بزنید — پاسخ‌های ذخیره‌شده سر جایشان هستند.</li>
           </ol>
           <a href={`/api/exam/seb-config?exam=${data.exam.id}`}
-            className="mt-3 inline-block rounded-lg bg-rose-700 px-4 py-2 text-xs font-bold text-white">
+            className="mt-3 inline-block rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white">
             دانلود فایل SEB
           </a>
         </div>
         <button onClick={() => window.location.reload()}
-          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700">
+          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
           دوباره بررسی کن (اگر الان داخل SEB هستی)
         </button>
-        <Link prefetch={false} href="/student/online-exams" className="block text-center text-2xs text-slate-500 underline">
+        <Link prefetch={false} href="/student/online-exams" className="block text-center text-sm text-slate-500 underline">
           بازگشت به فهرست آزمون‌ها
         </Link>
       </div>
@@ -378,13 +385,13 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   if (policy.webcam && !data.lockdown?.webcamConsent) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
-        <div className="rounded-2xl border border-indigo-300 bg-indigo-50 p-5 text-xs text-indigo-900">
+        <div className="rounded-2xl border border-indigo-300 bg-indigo-50 p-5 text-sm text-indigo-900">
           <h1 className="text-base font-black">رضایت‌نامهٔ وب‌کم</h1>
           <p className="mt-2">
             این آزمون با نظارت سخت برگزار می‌شود. در طول آزمون هر ۶۰ تا ۱۲۰ ثانیه (و هنگام رخداد) یک تصویر
             کم‌حجم از شما ثبت می‌شود.
           </p>
-          <ul className="mt-2 list-disc space-y-1 pr-4 text-2xs">
+          <ul className="mt-2 list-disc space-y-1 pr-4 text-sm">
             <li>تصاویر فقط برای مراقب و آموزش قابل مشاهده است.</li>
             <li>پس از ۳۰ روز به‌صورت خودکار حذف می‌شوند.</li>
             <li>هیچ تحلیل خودکار چهره یا تشخیص هویت انجام نمی‌شود؛ بازبینی انسانی است.</li>
@@ -394,10 +401,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <button
           onClick={() => { void grantConsent(); }}
           disabled={consentBusy}
-          className="w-full rounded-lg bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">
+          className="w-full rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
           {consentBusy ? 'در حال ثبت…' : 'رضایت می‌دهم و ادامه می‌دهم'}
         </button>
-        {toast && <p className="text-2xs text-rose-700">{toast}</p>}
+        {toast && <p className="text-sm text-rose-700">{toast}</p>}
       </div>
     );
   }
@@ -453,13 +460,13 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-sm font-black text-slate-900">{data.exam.title}</div>
-            <div className="text-2xs text-slate-500">سؤال {idx + 1} از {data.questions.length} · پاسخ‌داده‌شده: {data.questions.length - emptyCount}</div>
+            <div className="text-sm text-slate-500">سؤال {idx + 1} از {data.questions.length} · پاسخ‌داده‌شده: {data.questions.length - emptyCount}</div>
           </div>
           <div className={`rounded-xl border px-3 py-1.5 text-lg font-black ${timerDanger ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-300 bg-slate-50 text-slate-800'}`}>
             {fmt(remaining)}
           </div>
         </div>
-        <div className="mt-1 flex items-center gap-2 text-2xs text-slate-500">
+        <div className="mt-1 flex items-center gap-2 text-sm text-slate-500">
           {saving ? <span className="text-amber-700">در حال ذخیره…</span>
             : savedAt ? <span className="text-emerald-700">ذخیره شد ✓</span>
               : <span>پاسخ‌ها خودکار ذخیره می‌شوند</span>}
@@ -469,7 +476,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="mt-2 flex flex-wrap gap-1">
           {data.questions.map((qq, i) => (
             <button key={qq.id} onClick={() => go(i)}
-              className={`h-9 w-9 rounded-lg text-2xs font-bold ${
+              className={`h-11 w-11 rounded-lg text-sm font-bold ${
                 i === idx ? 'bg-sky-700 text-white'
                   : answered(qq.id) ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-slate-100 text-slate-600'
@@ -481,14 +488,29 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       </div>
 
       {toast && (
-        <div className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <div className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <span>{toast}</span><button onClick={() => setToast(null)} className="font-bold">×</button>
+        </div>
+      )}
+
+      {/* P0-E3: بنر پایدار وضعیت ارسال — برخلاف توست، تا رفع مشکل از صفحه حذف نمیشود */}
+      {submitFail && (
+        <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">
+          <div className="font-black">ارسال آزمون ناموفق بود (تلاش شمارهٔ {submitFail.attempts})</div>
+          <p className="mt-1 leading-6">
+            {submitFail.message} پاسخ‌های شما در حافظهٔ محلی دستگاه ذخیره مانده‌اند؛ صفحه را نبندید و دوباره تلاش کنید.
+            {dirtyCount > 0 && <b> ({dirtyCount} پاسخ در صف ارسال است.)</b>}
+          </p>
+          <button onClick={() => void doSubmit('MANUAL')} disabled={submitting}
+            className="mt-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            {submitting ? 'در حال ارسال…' : 'تلاش دوباره برای ارسال'}
+          </button>
         </div>
       )}
 
       {/* سؤال */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="mb-2 text-2xs text-slate-500">نوع: {q.type} · بارم: {q.score}</div>
+        <div className="mb-2 text-sm text-slate-500">نوع: {q.type} · بارم: {q.score}</div>
         <div className="whitespace-pre-wrap text-sm font-medium text-slate-900">{q.stem}</div>
 
         {(q.type === 'MCQ_SINGLE' || q.type === 'TRUE_FALSE') && (
@@ -550,19 +572,19 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
                 }}
                 placeholder="پاسخ تشریحی…" />
               <div className="flex flex-wrap items-center gap-2">
-                <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-2xs font-bold text-slate-700">
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700">
                   {uploading ? 'در حال آپلود…' : '📎 افزودن عکس / فایل'}
                   <input type="file" className="hidden" accept="image/*,application/pdf,.doc,.docx"
                     onChange={e => void onUpload(e.target)} disabled={uploading} />
                 </label>
-                <span className="text-2xs text-slate-500">
+                <span className="text-sm text-slate-500">
                   JPG/PNG/WebP · PDF · Word — حداکثر ۴MB؛ عکس‌ها خودکار فشرده می‌شوند (حداکثر ۵ فایل)
                 </span>
               </div>
               {files.length > 0 && (
                 <ul className="space-y-1">
                   {files.map((f, fi) => (
-                    <li key={f.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-2xs">
+                    <li key={f.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm">
                       {previewUrls[f.id] && isImageName(f.name)
                         ? <img src={previewUrls[f.id]} alt={f.name} className="h-12 w-12 rounded object-cover" />
                         : <span>📄</span>}
@@ -576,7 +598,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           );
         })()}
 
-        {q.type === 'DESCRIPTION' && <p className="mt-3 text-2xs text-slate-400">این بخش توضیح است.</p>}
+        {q.type === 'DESCRIPTION' && <p className="mt-3 text-sm text-slate-400">این بخش توضیح است.</p>}
 
         {q.type === 'MATCHING' && q.targets && (
           <div className="mt-3 space-y-1.5">
@@ -605,7 +627,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
               const item = q.options.find(o => o.label === label);
               return (
                 <div key={label} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm">
-                  <span className="w-6 text-2xs text-slate-400">{oi + 1}</span>
+                  <span className="w-6 text-sm text-slate-400">{oi + 1}</span>
                   <span className="flex-1">{item?.body ?? label}</span>
                   <button disabled={oi === 0}
                     onClick={() => {
@@ -627,11 +649,11 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       {/* ناوبری */}
       <div className="flex items-center justify-between gap-2">
         <button onClick={() => go(idx - 1)} disabled={idx === 0 || !data.exam.allowBackwardNav}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold disabled:opacity-40">
+          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold disabled:opacity-40">
           سؤال قبل
         </button>
         {idx < data.questions.length - 1 ? (
-          <button onClick={() => go(idx + 1)} className="rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white">
+          <button onClick={() => go(idx + 1)} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-bold text-white">
             سؤال بعد
           </button>
         ) : <span />}
@@ -649,7 +671,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             void doSubmit('MANUAL');
           }}
           disabled={submitting}
-          className="rounded-lg bg-emerald-700 px-5 py-2 text-xs font-bold text-white disabled:opacity-50">
+          className="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
           {submitting ? 'در حال ارسال…' : 'ارسال آزمون'}
         </button>
       </div>

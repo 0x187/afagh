@@ -55,7 +55,7 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
         <span className="flex flex-col items-center gap-1">
           <Link prefetch={false} href={`/student/online-exams/attempt/${r.activeAttemptId}`} className="font-bold text-emerald-700 hover:underline">ادامهٔ آزمون</Link>
           {r.lockdownLevel !== 'NONE' && (
-            <Link prefetch={false} href={preflight} className="text-3xs text-slate-500 underline">تست دستگاه / SEB</Link>
+            <Link prefetch={false} href={preflight} className="text-xs text-slate-500 underline">تست دستگاه / SEB</Link>
           )}
         </span>
       );
@@ -64,14 +64,14 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
       if (r.lockdownLevel !== 'NONE') {
         return (
           <Link prefetch={false} href={preflight}
-            className="rounded-lg bg-sky-700 px-3 py-1.5 text-2xs font-bold text-white">
+            className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-bold text-white">
             آماده‌سازی و شروع
           </Link>
         );
       }
       return (
         <button onClick={() => startExam(r.examId)} disabled={starting === r.examId}
-          className="rounded-lg bg-sky-700 px-3 py-1.5 text-2xs font-bold text-white disabled:opacity-50">
+          className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50">
           {starting === r.examId ? 'در حال شروع…' : 'شروع آزمون'}
         </button>
       );
@@ -87,29 +87,29 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
       const nextKind: 'OBJECTION' | 'REVIEW' = canReviewAfterObjection || r.gradesFinalized ? 'REVIEW' : 'OBJECTION';
       return (
         <span className="flex flex-col items-center gap-1">
-          <span className="text-2xs text-slate-500">
+          <span className="text-sm text-slate-500">
             {hasGrade ? `نمرهٔ ثبت‌شده: ${r.lastScore}` : 'ثبت‌شده — در انتظار تصحیح'}
           </span>
           {hasGrade && r.gradedAttemptId != null && canSubmitNew && (
             <button
               onClick={() => { setAppealFor(r); setAppealKind(nextKind); }}
-              className="text-3xs font-bold text-amber-800 underline">
+              className="text-xs font-bold text-amber-800 underline">
               {nextKind === 'REVIEW' ? 'درخواست بازبینی نمره' : 'اعتراض به نمره'}
             </button>
           )}
           {appealOpen && (
-            <span className="text-3xs font-bold text-sky-800">درخواست شما در جریان است</span>
+            <span className="text-xs font-bold text-sky-800">درخواست شما در جریان است</span>
           )}
           {appealClosed && (
-            <span className="text-3xs font-bold text-slate-600">
+            <span className="text-xs font-bold text-slate-600">
               {reviewStatusLabel(r.appealStatus)} — پاسخ/نتیجه در کارنامه
             </span>
           )}
         </span>
       );
     }
-    if (r.status === 'CLOSED') return <span className="text-2xs text-slate-400">بسته‌شده</span>;
-    return <span className="text-2xs text-slate-400">—</span>;
+    if (r.status === 'CLOSED') return <span className="text-sm text-slate-400">بسته‌شده</span>;
+    return <span className="text-sm text-slate-400">—</span>;
   };
 
   return (
@@ -126,7 +126,42 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+      {/* کارت‌های موبایل — جانشین جدول ۷ستونه در عرضهای باریک (P0-E2) */}
+      <div className="space-y-3 md:hidden">
+        {listed.map(r => (
+          <div key={r.examId} className="rounded-2xl border border-slate-200 bg-white p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="font-bold text-slate-800">{r.title}</div>
+              <span className="shrink-0 rounded bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700">
+                تلاش {r.attemptsUsed}/{r.attemptsAllowed}
+              </span>
+            </div>
+            <div className="mt-1 text-sm text-slate-600">{r.course}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-1 text-sm text-slate-600">
+              <span>{EXAM_TYPE_LABELS[r.examType] ?? r.examType}</span>
+              {r.lockdownLevel === 'STRICT' && (
+                <span className="rounded bg-rose-100 px-1 py-0.5 text-xs font-bold text-rose-800">SEB</span>
+              )}
+              {r.lockdownLevel === 'BASIC' && (
+                <span className="rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800">قفل پایه</span>
+              )}
+              <span>· {r.durationMinutes} دقیقه</span>
+            </div>
+            <div className="mt-1 text-sm text-slate-600">
+              {r.startAt ? formatJalaliDateTime(r.startAt) : '—'} تا {r.endAt ? formatJalaliDateTime(r.endAt) : '—'}
+            </div>
+            {r.lastPercentage != null && <div className="mt-1 text-sm text-emerald-700">آخرین نمره: {r.lastPercentage}٪</div>}
+            <div className="mt-3">{actionFor(r)}</div>
+          </div>
+        ))}
+        {listed.length === 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-400">
+            آزمونی برای شما منتشر نشده است.
+          </div>
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block">
         <table className="w-full text-right text-xs">
           <thead>
             <tr className="bg-slate-100 text-slate-600">
@@ -143,21 +178,21 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
             {listed.map(r => (
               <tr key={r.examId} className="border-b border-slate-100 hover:bg-slate-50">
                 <td className="p-2.5 font-bold text-slate-800">{r.title}</td>
-                <td className="p-2.5 text-2xs text-slate-600">{r.course}</td>
-                <td className="p-2.5 text-2xs text-slate-600">
+                <td className="p-2.5 text-sm text-slate-600">{r.course}</td>
+                <td className="p-2.5 text-sm text-slate-600">
                   {EXAM_TYPE_LABELS[r.examType] ?? r.examType}
                   {r.lockdownLevel === 'STRICT' && (
-                    <span className="mr-1 rounded bg-rose-100 px-1 py-0.5 text-3xs font-bold text-rose-800">SEB</span>
+                    <span className="mr-1 rounded bg-rose-100 px-1 py-0.5 text-xs font-bold text-rose-800">SEB</span>
                   )}
                   {r.lockdownLevel === 'BASIC' && (
-                    <span className="mr-1 rounded bg-amber-100 px-1 py-0.5 text-3xs font-bold text-amber-800">قفل پایه</span>
+                    <span className="mr-1 rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800">قفل پایه</span>
                   )}
                 </td>
-                <td className="p-2.5 text-2xs text-slate-600">
+                <td className="p-2.5 text-sm text-slate-600">
                   {r.startAt ? formatJalaliDateTime(r.startAt) : '—'} تا {r.endAt ? formatJalaliDateTime(r.endAt) : '—'}
                 </td>
-                <td className="p-2.5 text-2xs text-slate-600">{r.durationMinutes} دقیقه</td>
-                <td className="p-2.5 text-2xs text-slate-600">
+                <td className="p-2.5 text-sm text-slate-600">{r.durationMinutes} دقیقه</td>
+                <td className="p-2.5 text-sm text-slate-600">
                   {r.attemptsUsed}/{r.attemptsAllowed}
                   {r.lastPercentage != null && <span className="mr-2 text-emerald-700">· {r.lastPercentage}٪</span>}
                 </td>
@@ -171,7 +206,7 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
         </table>
       </div>
 
-      <p className="text-3xs text-slate-400">
+      <p className="text-xs sm:text-sm text-slate-400">
         وضعیت آزمون‌ها: {STATUS_LABELS.PUBLISHED} یعنی باز است؛ پس از شروع، صفحه را ببندید و دوباره باز کنید، پاسخ‌ها ذخیره شده‌اند.
       </p>
 
@@ -182,12 +217,12 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
             <h2 className="text-sm font-black text-slate-900">
               {appealKind === 'REVIEW' ? 'درخواست بازبینی نمره' : 'اعتراض به نمره'} — {appealFor.course}
             </h2>
-            <p className="mt-1 text-2xs leading-5 text-slate-500">
+            <p className="mt-1 text-sm leading-5 text-slate-500">
               {appealKind === 'REVIEW'
                 ? 'نمرات این درس نهایی شده است؛ درخواست شما مستقیم به مدیرگروه میرسد، مصحح دوم تعیین میشود و در صورت تغییر نمره به شورای آموزشی ارجاع میگردد.'
                 : 'درخواست شما مستقیم به استاد درس میرسد و خود استاد پاسخ میدهد. پس از نهایی‌شدن نمرات، درخواست بازبینی با ارجاع به مدیرگروه در دسترس خواهد بود.'}
             </p>
-            <p className="mt-1 text-2xs text-slate-600">نمرهٔ فعلی شما: <b>{appealFor.lastScore}</b></p>
+            <p className="mt-1 text-sm text-slate-600">نمرهٔ فعلی شما: <b>{appealFor.lastScore}</b></p>
             <form
               action={appealKind === 'REVIEW' ? createReviewRequestAction : createObjectionAction}
               className="mt-3 space-y-2">
