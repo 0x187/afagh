@@ -32,7 +32,7 @@ export default function GroupManagerNav() {
   return (
     <nav
       aria-label="ناوبری کارتابل مدیر گروه"
-      className="mx-auto max-w-7xl px-2 pb-2.5 sm:px-4"
+      className="mx-auto max-w-[var(--portal-shell-max)] px-2 pb-2.5 sm:px-4"
     >
       <ul
         className="flex flex-wrap items-center gap-1"

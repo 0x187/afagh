@@ -21,7 +21,7 @@ export default function DeptSwitcher({ depts, activeId }: { depts: HeadedDept[];
     });
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 pb-2 text-xs">
+    <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center gap-2 px-4 pb-2 text-xs">
       <span className="opacity-70">گروه فعال:</span>
       {depts.map(d => (
         <button

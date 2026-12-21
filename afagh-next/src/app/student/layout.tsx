@@ -151,7 +151,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
           موبایل فقط فونت/فاصله‌ها کوچک می‌شوند و برچسب‌های غیرضروری پنهان
           می‌مانند — ردیف دوم ساخته نمی‌شود. */}
       <header className="app-header bg-emerald-800 text-white print:hidden sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto flex flex-nowrap items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 min-w-0">
+        <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-nowrap items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 min-w-0">
 
           {/* نشان دانشگاه — در موبایل پنهان تا فضای چیپ‌ها حفظ شود */}
           {universityLogoUrl ? (
@@ -240,7 +240,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
 
       {/* بدنه دو ستونه دسکتاپ: سایدبارِ مشترکِ پورتال (از `lg`) + محتوای اصلی.
           زیر `lg` سایدبار پنهان است و همان نوار پایین/شیتِ موبایل کار می‌کند. */}
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
+      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] flex-1 items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
         <PortalNav
           groups={studentNavGroups}
           surface="student"

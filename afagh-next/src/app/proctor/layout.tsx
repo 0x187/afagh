@@ -35,7 +35,7 @@ export default async function ProctorLayout({ children }: { children: React.Reac
   return (
     <div className="min-h-screen bg-slate-100">
       <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 p-3.5 px-4">
+        <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 p-3.5 px-4">
           <div className="flex min-w-0 items-center gap-3">
             {uniLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -77,13 +77,13 @@ export default async function ProctorLayout({ children }: { children: React.Reac
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-6xl flex-wrap gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium">
+        <nav className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium">
           <Link prefetch={false} href="/proctor" className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-800/80 text-white border border-indigo-600/50 transition-colors whitespace-nowrap">
             <span aria-hidden>📷</span> حضور و غیاب آزمون با QR-Code
           </Link>
         </nav>
       </header>
-      <main id="main" className="mx-auto max-w-6xl p-3 sm:p-5 pb-16">{children}</main>
+      <main id="main" className="mx-auto max-w-[var(--portal-shell-max)] p-3 sm:p-5 pb-16">{children}</main>
       <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
     </div>
   );

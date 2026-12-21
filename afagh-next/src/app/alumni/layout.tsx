@@ -18,7 +18,7 @@ export default async function AlumniLayout({ children }: { children: React.React
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col" dir="rtl">
       <header className="bg-indigo-900 text-white shadow-md sticky top-0 z-40 print:hidden">
-        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 p-3.5 px-4">
+        <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-wrap items-center justify-between gap-2 p-3.5 px-4">
           <div className="flex items-center gap-3">
             {uniLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -50,10 +50,10 @@ export default async function AlumniLayout({ children }: { children: React.React
           </div>
         </div>
       </header>
-      <div className="mx-auto w-full max-w-6xl px-4 pt-3 print:hidden">
+      <div className="mx-auto w-full max-w-[var(--portal-shell-max)] px-4 pt-3 print:hidden">
         <MessengerOnboardBanner />
       </div>
-      <main id="main" className="flex-1 max-w-6xl w-full mx-auto p-4">{children}</main>
+      <main id="main" className="flex-1 max-w-[var(--portal-shell-max)] w-full mx-auto p-4">{children}</main>
       <footer className="text-center text-2xs text-slate-400 py-4">
         ارتباط شما با دانشگاه پس از فراغت از تحصیل قطع نمی‌شود.
       </footer>

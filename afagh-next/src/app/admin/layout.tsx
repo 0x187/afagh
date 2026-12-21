@@ -166,7 +166,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  </>
  );
  return (
- <div className="app-page min-h-screen bg-sky-50/70 print:!bg-white" data-uni={curUni.code}>
+ <div className="app-page min-h-screen bg-sky-50/70 print:!bg-white" data-uni={curUni.code} style={{ '--portal-shell-max': '2100px' } as React.CSSProperties}>
  {/* `.app-header` (globals.css) یک درخششِ ملایم از بالا و یک خطِ موییِ
  روشن در پایین اضافه می‌کند تا سربرگ روی هر رنگِ دانشگاه از بدنهٔ
  صفحه جدا دیده شود؛ رنگِ پایه همان توکنِ دانشگاه است و دست‌نخورده
@@ -184,7 +184,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  FINANCE_EXPERT، ARCHIVE_EXPERT، DEP_HEAD، VICE_EDU و…)، پس اصلاح
  همین‌جا برای همهٔ کارتابل‌ها اعمال می‌شود.
  */}
- <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2 p-3 sm:p-3.5 lg:flex-nowrap lg:gap-3">
+ <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center gap-2 p-3 sm:p-3.5 lg:flex-nowrap lg:gap-3">
  {/* ردیف ۱: هویت + ابزار‌های کاربر */}
  <div className="order-1 flex min-w-0 flex-1 items-center gap-2">
  {/* رزروِ جای دکمهٔ شناور «منو» (AdminNav: fixed top-3 right-3) — فقط موبایل؛
@@ -245,7 +245,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  {/* بدنهٔ دوستونه در دسکتاپ: سایدبارِ دائمی (AdminNav در `lg+` به سایدبار
  تبدیل می‌شود) + محتوا. در موبایل سایدبار وجود ندارد و فقط دکمهٔ
  شناور «منو» با کشو کار می‌کند. */}
- <div className="mx-auto flex w-full max-w-[2100px] items-start gap-4 p-3 pb-16 sm:p-5 lg:gap-6">
+ <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-16 sm:p-5 lg:gap-6">
  <AdminNav roles={user.roles} permissions={permissionCodes} theme={th} />
  <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-4 scroll-mt-[calc(var(--app-header-h)_-_0.5rem)]">
  {/* نوارِ بازگشت — **دوسطحی**: اگر زیرصفحهٔ یک کارتابل باشیم (مثل

@@ -111,7 +111,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
   return (
     <div className="app-page min-h-screen bg-slate-50 print:!bg-white" dir="rtl">
       <header className="app-header print:hidden bg-slate-900 text-white sticky top-0 z-40">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 p-4">
+        <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center gap-2 p-4">
           {/* تک‌ردیفه مثل پنل مدیر: ارم + هویت + همهٔ ابزار‌ها (نیمسال/نقش/راهنما/خروج) */}
           <div className="flex flex-wrap items-center gap-2 min-w-0 w-full">
             {/* رزروِ جای دکمهٔ منوی شناور «☰» (ProfessorNav: fixed top-3 right-3)
@@ -191,7 +191,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
       {/* بدنهٔ دوستونه در `lg+`: سایدبارِ مشترکِ پورتال + محتوا.
           پیش‌تر در دسکتاپ هیچ ناوبری‌ای نبود (نوار پایین `md:hidden` بود)؛
           اکنون `lg` به بالا سایدبار می‌گیرد و زیرِ آن همان نوار پایین/شیت. */}
-      <div className="mx-auto flex w-full max-w-[1600px] items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
+      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
         <PortalNav
           groups={professorNavGroups}
           surface="professor"

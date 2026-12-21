@@ -63,7 +63,7 @@ export default async function GroupManagerLayout({ children }: { children: React
   return (
     <div className="app-page min-h-screen bg-slate-50 print:!bg-white">
       <header className="app-header sticky top-0 z-40 bg-teal-900 text-white print:hidden">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
+        <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
           {/* هویت: نشانِ کارتابل + عنوان + نام/نقش — هم‌الگو با کارتابل استاد */}
           <div className="flex min-w-0 items-center gap-2.5">
             {uniLogoUrl ? (
@@ -112,7 +112,7 @@ export default async function GroupManagerLayout({ children }: { children: React
       </div>
 
       {/* بدنهٔ دوستونه در `lg+`: سایدبارِ مشترکِ پورتال + محتوا */}
-      <div className="mx-auto flex w-full max-w-[1600px] items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
+      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
         <PortalNav groups={GM_GROUPS} surface="group-manager" />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)]">
           <BackToDashboard href="/group-manager" label="بازگشت به کارتابل مدیر گروه" />
