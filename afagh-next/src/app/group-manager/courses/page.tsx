@@ -49,7 +49,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         icon="🗂️"
         eyebrow="کارتابل مدیر گروه"
         title={`دروس گروه ${dept?.name ?? ''}`.trim()}
-        subtitle="تعریف و ویرایش دروسِ گروه؛ ارائه‌های ترم، برنامه‌ریزی درسی و معادل‌سازی از نوارِ بالا در دسترس است."
+        subtitle="تعریف و ویرایش دروسِ گروه؛ ارائه‌های ترم، برنامه‌ریزی درسی و معادل‌سازی از منوی کارتابل در دسترس است."
         stats={[{ label: 'درس ثبت‌شده', value: total.toLocaleString('fa-IR') }]}
       />
 
@@ -64,26 +64,26 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
           دو ردیفِ ۶ستونیِ عمدی: ۱+۲+۱+۱+۱ و ۲+۲+۱+۱ = ۶.
         */}
         <form action={createCourseAction} className="grid items-end gap-3 grid-cols-2 md:grid-cols-6">
-          <label className="text-xs text-slate-500">کد<input name="code" required className="input mt-1" dir="ltr" placeholder="مثلاً 5122305" /></label>
-          <label className="text-xs text-slate-500 md:col-span-2">عنوان<input name="title" required className="input mt-1" placeholder="مثلاً یادگیری ماشین" /></label>
-          <label className="text-xs text-slate-500">تئوری<input name="theo" type="number" min={0} step="0.25" defaultValue={3} className="input mt-1" dir="ltr" /></label>
-          <label className="text-xs text-slate-500">عملی<input name="prac" type="number" min={0} step="0.25" defaultValue={0} className="input mt-1" dir="ltr" /></label>
+          <label className="text-xs text-slate-500">کد<input name="code" required className="input mt-1 min-h-[44px] lg:min-h-0" dir="ltr" placeholder="مثلاً 5122305" /></label>
+          <label className="col-span-2 text-xs text-slate-500 md:col-span-2">عنوان<input name="title" required className="input mt-1 min-h-[44px] lg:min-h-0" placeholder="مثلاً یادگیری ماشین" /></label>
+          <label className="text-xs text-slate-500">تئوری<input name="theo" type="number" min={0} step="0.25" defaultValue={3} className="input mt-1 min-h-[44px] lg:min-h-0" dir="ltr" /></label>
+          <label className="text-xs text-slate-500">عملی<input name="prac" type="number" min={0} step="0.25" defaultValue={0} className="input mt-1 min-h-[44px] lg:min-h-0" dir="ltr" /></label>
           <label className="text-xs text-slate-500">نوع
-            <select name="type" className="input mt-1">{TYPE_OPTS.map(t => <option key={t}>{t}</option>)}</select>
+            <select name="type" className="input mt-1 min-h-[44px] lg:min-h-0">{TYPE_OPTS.map(t => <option key={t}>{t}</option>)}</select>
           </label>
-          <label className="text-xs text-slate-500 md:col-span-2">نوع درس مالی
-            <select name="maliType" required defaultValue="" className="input mt-1">
+          <label className="col-span-2 text-xs text-slate-500 md:col-span-2">نوع درس مالی
+            <select name="maliType" required defaultValue="" className="input mt-1 min-h-[44px] lg:min-h-0">
               <option value="" disabled>— انتخاب —</option>
               {MALI_TYPE_OPTIONS.map(o => (
                 <option key={o.value} value={String(o.value)}>{o.value} — {o.label}</option>
               ))}
             </select>
           </label>
-          <label className="text-xs text-slate-500 md:col-span-2">نمره‌دهی
-            <select name="grading" className="input mt-1"><option value="NUMERIC">عددی</option><option value="PASS_FAIL">قبول/رد</option></select>
+          <label className="col-span-2 text-xs text-slate-500 md:col-span-2">نمره‌دهی
+            <select name="grading" className="input mt-1 min-h-[44px] lg:min-h-0"><option value="NUMERIC">عددی</option><option value="PASS_FAIL">قبول/رد</option></select>
           </label>
-          <label className="flex items-center gap-2 text-xs text-slate-500 md:col-span-1">موثر بر معدل<input type="checkbox" name="gpa" defaultChecked className="size-4" /></label>
-          <button className="btn-primary md:col-span-1">افزودن درس</button>
+          <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-500 md:col-span-1 lg:min-h-0">موثر بر معدل<input type="checkbox" name="gpa" defaultChecked className="size-4" /></label>
+          <button className="btn-primary min-h-[44px] md:col-span-1 lg:min-h-0">افزودن درس</button>
         </form>
       </div>
 
@@ -95,11 +95,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         <form method="GET" className="mb-3 flex flex-wrap items-end gap-2">
           <label className="min-w-52 flex-1 text-xs text-slate-500">
             جست‌وجوی درس (کد یا عنوان)
-            <input name="q" defaultValue={q} placeholder="مثلاً 5122305 یا یادگیری ماشین" className="input mt-1" />
+            <input name="q" defaultValue={q} placeholder="مثلاً 5122305 یا یادگیری ماشین" className="input mt-1 min-h-[44px] lg:min-h-0" />
           </label>
-          <button type="submit" className="btn-primary">جست‌وجو</button>
+          <button type="submit" className="btn-primary min-h-[44px] lg:min-h-0">جست‌وجو</button>
           {q && (
-            <a href="/group-manager/courses" className="btn-ghost">پاک‌کردن جست‌وجو</a>
+            <a href="/group-manager/courses" className="btn-ghost min-h-[44px] lg:min-h-0">پاک‌کردن جست‌وجو</a>
           )}
         </form>
 
@@ -135,31 +135,31 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                 return (
                   <tr key={c.id} className="border-t border-slate-100 align-middle">
                     <td className="p-1">
-                      <input form={formId} name="code" defaultValue={c.code} className="input !py-1 !px-2 w-24" dir="ltr" aria-label="کد درس" />
+                      <input form={formId} name="code" defaultValue={c.code} className="input !py-1 !px-2 min-h-[44px] lg:min-h-0 w-24" dir="ltr" aria-label="کد درس" />
                     </td>
                     <td className="p-1">
-                      <input form={formId} name="title" defaultValue={c.title} className="input !py-1 !px-2 w-full min-w-40" aria-label="عنوان درس" />
+                      <input form={formId} name="title" defaultValue={c.title} className="input !py-1 !px-2 min-h-[44px] lg:min-h-0 w-full min-w-40" aria-label="عنوان درس" />
                     </td>
                     <td className="p-1">
-                      <input form={formId} name="theo" type="number" min={0} step="0.25" defaultValue={Number(c.theoreticalUnits ?? 0)} className="input !py-1 !px-2 w-16" dir="ltr" aria-label="واحد تئوری" />
+                      <input form={formId} name="theo" type="number" min={0} step="0.25" defaultValue={Number(c.theoreticalUnits ?? 0)} className="input !py-1 !px-2 min-h-[44px] lg:min-h-0 w-16" dir="ltr" aria-label="واحد تئوری" />
                     </td>
                     <td className="p-1">
-                      <input form={formId} name="prac" type="number" min={0} step="0.25" defaultValue={Number(c.practicalUnits ?? 0)} className="input !py-1 !px-2 w-16" dir="ltr" aria-label="واحد عملی" />
+                      <input form={formId} name="prac" type="number" min={0} step="0.25" defaultValue={Number(c.practicalUnits ?? 0)} className="input !py-1 !px-2 min-h-[44px] lg:min-h-0 w-16" dir="ltr" aria-label="واحد عملی" />
                     </td>
                     <td className="p-1">
-                      <select form={formId} name="type" defaultValue={TYPE_OPTS.includes(c.courseType ?? '') ? c.courseType as string : 'تخصصی'} className="input !py-1 !px-2" aria-label="نوع درس">
+                      <select form={formId} name="type" defaultValue={TYPE_OPTS.includes(c.courseType ?? '') ? c.courseType as string : 'تخصصی'} className="input !py-1 !px-2 min-h-[44px] lg:min-h-0" aria-label="نوع درس">
                         {(TYPE_OPTS.includes(c.courseType ?? '') ? TYPE_OPTS : [c.courseType as string, ...TYPE_OPTS]).map(t => <option key={t}>{t}</option>)}
                       </select>
                     </td>
                     <td className="p-1">
-                      <select form={formId} name="grading" defaultValue={c.gradingType ?? 'NUMERIC'} className="input !py-1 !px-2" aria-label="نوع نمره‌دهی">
+                      <select form={formId} name="grading" defaultValue={c.gradingType ?? 'NUMERIC'} className="input !py-1 !px-2 min-h-[44px] lg:min-h-0" aria-label="نوع نمره‌دهی">
                         <option value="NUMERIC">عددی</option>
                         <option value="PASS_FAIL">قبول/رد</option>
                         {c.gradingType && !['NUMERIC', 'PASS_FAIL'].includes(c.gradingType) && <option value={c.gradingType}>{c.gradingType}</option>}
                       </select>
                     </td>
                     <td className="p-1">
-                      <label className="flex items-center justify-center gap-1 text-slate-500">
+                      <label className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 text-slate-500 lg:min-h-0 lg:min-w-0">
                         <input form={formId} type="checkbox" name="gpa" defaultChecked={!!c.affectsGpa} className="size-4" aria-label="موثر بر معدل" />
                       </label>
                     </td>
@@ -176,11 +176,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                       <div className="flex items-center gap-2 whitespace-nowrap">
                         <form id={formId} action={updateCourseAction}>
                           <input type="hidden" name="id" value={c.id} />
-                          <button className="btn-ghost !py-1 !px-2">ذخیره</button>
+                          <button className="btn-ghost !py-1 !px-2 min-h-[44px] lg:min-h-0">ذخیره</button>
                         </form>
                         <form action={deleteCourseAction}>
                           <input type="hidden" name="id" value={c.id} />
-                          <button className="text-red-600 hover:underline">حذف</button>
+                          <button className="inline-flex min-h-[44px] items-center px-2 text-red-600 hover:underline lg:min-h-0">حذف</button>
                         </form>
                       </div>
                     </td>

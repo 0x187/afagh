@@ -14,7 +14,7 @@ function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500"
+      className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
     />
   );
 }
@@ -23,7 +23,7 @@ function PrimaryButton({ children }: { children: ReactNode }) {
   return (
     <button
       type="submit"
-      className="w-full rounded-xl bg-indigo-900 py-2.5 text-xs font-black text-white transition hover:bg-indigo-950"
+      className="w-full min-h-[44px] rounded-xl bg-indigo-900 py-2.5 text-xs font-black text-white transition hover:bg-indigo-950 lg:min-h-0"
     >
       {children}
     </button>

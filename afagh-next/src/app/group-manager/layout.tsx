@@ -69,6 +69,9 @@ export default async function GroupManagerLayout({ children }: { children: React
         <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
           {/* هویت: نشانِ کارتابل + عنوان + نام/نقش — هم‌الگو با کارتابل استاد */}
           <div className="flex min-w-0 items-center gap-2.5">
+            {/* رزروِ جای دکمهٔ منوی شناور (GroupManagerNav: fixed top-3 right-3)
+                — فقط زیرِ `lg` که آن دکمه دیده می‌شود (عیناً مثل استاد/دانشجو). */}
+            <div aria-hidden className="w-20 shrink-0 lg:hidden" />
             {uniLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={uniLogoUrl} alt="نشان دانشگاه" className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5 ring-1 ring-white/15 shadow-inner" />
@@ -91,8 +94,10 @@ export default async function GroupManagerLayout({ children }: { children: React
               </p>
             </div>
           </div>
-          {/* ابزار‌ها: همان `HeaderActions` مشترکِ سه کارتابل دیگر (راهنما/PDF/تم/خروج) */}
-          <div className="relative flex flex-wrap items-center gap-1.5">
+          {/* ابزار‌ها در موبایل داخلِ شیتِ منو (تم/خروج در ردیفِ بالای شیت،
+              کارتابل‌ها در نوارِ ابزارِ آن) — از `lg` همان‌ها در هدر می‌مانند؛
+              عیناً الگوی استاد/دانشجو. `HeaderActions` مشترکِ همهٔ کارتابل‌هاست. */}
+          <div className="relative hidden flex-wrap items-center gap-1.5 lg:flex">
             <PanelSwitcher
               roles={user.roles}
               current="group-manager"
@@ -104,15 +109,14 @@ export default async function GroupManagerLayout({ children }: { children: React
           </div>
         </div>
 
-        {depts.length > 1 && <DeptSwitcher depts={depts} activeId={current?.id ?? 0} />}
+        {/* سوییچرِ گروه در موبایل داخلِ شیتِ منو می‌آید (نسخهٔ `sheet` در
+            GroupManagerNav)؛ در هدر فقط از `lg` می‌ماند. */}
+        {depts.length > 1 && (
+          <div className="hidden lg:block">
+            <DeptSwitcher depts={depts} activeId={current?.id ?? 0} />
+          </div>
+        )}
       </header>
-
-      {/* ناوبریِ موبایل — نوارِ قرصی از سربرگِ چسبان بیرون آمد تا فقط زیر `lg`
-          بماند و در دسکتاپ جای خود را به سایدبارِ مشترک بدهد. پس‌زمینهٔ فیروزه‌ای
-          عمداً همان رنگِ سربرگ است؛ قرص‌های روشن روی آن خوانا می‌مانند. */}
-      <div className="bg-teal-900 lg:hidden print:hidden">
-        <GroupManagerNav />
-      </div>
 
       {/* بدنهٔ دوستونه در `lg+`: سایدبارِ مشترکِ پورتال + محتوا */}
       <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-24 sm:p-6 lg:gap-6 lg:pb-10">
@@ -122,6 +126,16 @@ export default async function GroupManagerLayout({ children }: { children: React
           {children}
         </main>
       </div>
+      {/* ناوبریِ موبایل: دکمهٔ شناورِ «منو» + شیت + نوارِ پایین (الگوی یکسانِ
+          استاد؛ در دسکتاپ سایدبارِ مشترکِ بالا کار می‌کند). */}
+      <GroupManagerNav
+        roles={user.roles}
+        permissionCount={permissionCount}
+        siblings={siblings}
+        groupTitle={current?.name}
+        depts={depts}
+        activeDeptId={current?.id ?? 0}
+      />
       <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
     </div>
   );

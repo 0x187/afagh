@@ -34,7 +34,7 @@ export default function VerifyDegreeIndexPage() {
           />
           <button
             type="submit"
-            className="w-full py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-md transition"
+            className="w-full min-h-[44px] py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-md transition lg:min-h-0"
           >
             🎓 استعلام دانشنامه / گواهینامهٔ موقت
           </button>
@@ -46,9 +46,9 @@ export default function VerifyDegreeIndexPage() {
             نتیجهٔ استعلام مستقیماً از پایگاه دادهٔ رسمی دانشگاه خوانده می‌شود.
           </p>
           <div className="flex flex-wrap gap-2 justify-center pt-1">
-            <Link prefetch={false} href="/verify" className="text-indigo-600 hover:underline">استعلام سایر مدارک</Link>
+            <Link prefetch={false} href="/verify" className="inline-flex min-h-[44px] items-center px-2 text-indigo-600 hover:underline lg:min-h-0">استعلام سایر مدارک</Link>
             <span className="text-slate-300">·</span>
-            <Link prefetch={false} href="/verify-certificate" className="text-indigo-600 hover:underline">گواهینامهٔ دورهٔ آزاد</Link>
+            <Link prefetch={false} href="/verify-certificate" className="inline-flex min-h-[44px] items-center px-2 text-indigo-600 hover:underline lg:min-h-0">گواهینامهٔ دورهٔ آزاد</Link>
           </div>
         </div>
       </div>

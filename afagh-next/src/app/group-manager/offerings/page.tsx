@@ -32,13 +32,13 @@ const OFFERING_CAP = 25;
  * ثابت را می‌گیرد و `min-w-0` جلوی سرریزِ متنِ گزینه‌های بلند را می‌گیرد.
  */
 const F = ({ label, span, children }: { label: string; span: string; children: ReactNode }) => (
-  <label className={`flex min-w-0 flex-col gap-0.5 text-3xs leading-4 text-slate-500 ${span}`}>
+  <label className={`flex min-w-0 flex-col gap-0.5 text-xs leading-4 text-slate-500 lg:text-3xs ${span}`}>
     <span className="truncate">{label}</span>
     {children}
   </label>
 );
 
-const INPUT = 'input !py-1 !px-2 text-xs';
+const INPUT = 'input !py-1 !px-2 text-xs min-h-[44px] lg:min-h-0';
 
 export default async function OfferingsPage({ searchParams }: { searchParams: Promise<{ msg?: string; err?: string; q?: string }> }) {
   const sp = await searchParams;
@@ -131,13 +131,13 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
    */
   const TargetCells = (o: typeof mine[number] | null) => (
     <>
-      <F label="مقطع مجاز" span="md:col-span-2">
+      <F label="مقطع مجاز" span="col-span-2 md:col-span-2">
         <select name="deg" defaultValue={o?.targetDegreeLevelId ?? ''} className={INPUT}>
           <option value="">همه</option>
           {degrees.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
         </select>
       </F>
-      <F label={`رشتهٔ مجاز${requireChart ? '' : ' (الزامی)'}`} span="md:col-span-2">
+      <F label={`رشتهٔ مجاز${requireChart ? '' : ' (الزامی)'}`} span="col-span-2 md:col-span-2">
         <select name="major" defaultValue={o?.targetMajorId ?? ''} className={INPUT} required={!requireChart}>
           <option value="">{requireChart ? 'همه' : '— انتخاب —'}</option>
           {majorSelectRows.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -145,7 +145,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
       </F>
       {/* «نیمسال ورود» = سال + نیمسال (مهر/بهمن/تابستان). خالی‌بودن نیمسال یعنی
           مرزِ آغازِ سال (مهر) برای «از» و پایانِ سال (تابستان) برای «تا». */}
-      <F label="ورودی مجاز از (نیمسال)" span="md:col-span-3">
+      <F label="ورودی مجاز از (نیمسال)" span="col-span-2 md:col-span-3">
         <div className="flex min-w-0 gap-1">
           <input name="ys" type="number" placeholder="۱۴۰۳" defaultValue={o?.entryYearStart ?? ''} className={`${INPUT} min-w-0 flex-1`} dir="ltr" required={!requireChart} />
           <select name="termStart" defaultValue={o?.entryTermStart ?? ''} className={`${INPUT} w-[4.6rem] shrink-0 !px-1`} aria-label="نیمسال شروع">
@@ -155,7 +155,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
           </select>
         </div>
       </F>
-      <F label="تا (نیمسال)" span="md:col-span-2">
+      <F label="تا (نیمسال)" span="col-span-2 md:col-span-2">
         <div className="flex min-w-0 gap-1">
           <input name="ye" type="number" placeholder="۱۴۰۵" defaultValue={o?.entryYearEnd ?? ''} className={`${INPUT} min-w-0 flex-1`} dir="ltr" />
           <select name="termEnd" defaultValue={o?.entryTermEnd ?? ''} className={`${INPUT} w-[4.6rem] shrink-0 !px-1`} aria-label="نیمسال پایان">
@@ -219,7 +219,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
             <input name="waitCap" type="number" min={0} defaultValue={0} className={INPUT} dir="ltr" />
           </F>
           {TargetCells(null)}
-          <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3">ایجاد ارائه</button>
+          <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3 min-h-[44px] lg:min-h-0">ایجاد ارائه</button>
         </form>
       </div>
 
@@ -262,7 +262,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
                 {rooms.map(r => <option key={r.id} value={r.id}>{r.name} ({r.capacity})</option>)}
               </select>
             </F>
-            <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3">افزودن جلسه</button>
+            <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3 min-h-[44px] lg:min-h-0">افزودن جلسه</button>
           </form>
         </div>
       )}
@@ -272,10 +272,10 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
         <form method="GET" className="flex flex-wrap items-end gap-2">
           <label className="min-w-52 flex-1 text-xs text-slate-500">
             جست‌وجوی ارائه (کد یا عنوان درس، یا شمارهٔ گروه)
-            <input name="q" defaultValue={q} placeholder="مثلاً 5122305 یا ریاضی یا 2" className="input mt-1" />
+            <input name="q" defaultValue={q} placeholder="مثلاً 5122305 یا ریاضی یا 2" className="input mt-1 min-h-[44px] lg:min-h-0" />
           </label>
-          <button type="submit" className="btn-primary">جست‌وجو</button>
-          {q && <a href="/group-manager/offerings" className="btn-ghost">پاک‌کردن جست‌وجو</a>}
+          <button type="submit" className="btn-primary min-h-[44px] lg:min-h-0">جست‌وجو</button>
+          {q && <a href="/group-manager/offerings" className="btn-ghost min-h-[44px] lg:min-h-0">پاک‌کردن جست‌وجو</a>}
           <span className="text-2xs text-slate-500">
             {shown.length.toLocaleString('fa-IR')} از {totalOffs.toLocaleString('fa-IR')} ارائه
           </span>
@@ -319,7 +319,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
                 </F>
                 <F label="استاد" span="col-span-2 md:col-span-6">{ProfessorSelect(o)}</F>
                 {TargetCells(o)}
-                <button className="btn-ghost col-span-2 !py-1.5 text-xs md:col-span-3">ذخیره</button>
+                <button className="btn-ghost col-span-2 !py-1.5 text-xs md:col-span-3 min-h-[44px] lg:min-h-0">ذخیره</button>
               </form>
 
               <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-2xs">
@@ -329,12 +329,12 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
                   <form key={s.id} action={deleteScheduleAction} className="flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5">
                     <input type="hidden" name="id" value={s.id} />
                     <span className="whitespace-nowrap">{DAYS[s.day ?? 0]} {hm(s.st)}–{hm(s.en)}{s.room ? ' · ' + s.room : ''}</span>
-                    <button className="text-red-500 hover:underline" aria-label="حذف این جلسه">×</button>
+                    <button className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-red-500 hover:underline lg:min-h-0 lg:min-w-0" aria-label="حذف این جلسه">×</button>
                   </form>
                 ))}
                 <form action={deactivateOfferingAction} className="ms-auto">
                   <input type="hidden" name="id" value={o.id} />
-                  <button className="text-red-600 text-2xs hover:underline">{o.enrolledCount > 0 ? 'غیرفعال‌سازی' : 'حذف ارائه'}</button>
+                  <button className="inline-flex min-h-[44px] items-center text-red-600 text-2xs hover:underline lg:min-h-0">{o.enrolledCount > 0 ? 'غیرفعال‌سازی' : 'حذف ارائه'}</button>
                 </form>
               </div>
             </div>

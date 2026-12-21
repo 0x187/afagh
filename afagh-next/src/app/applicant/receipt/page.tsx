@@ -31,7 +31,7 @@ export default async function ApplicantReceiptPage() {
       <div className="mx-auto w-full max-w-2xl space-y-4">
         <div className="flex items-center justify-between gap-3 print:hidden">
           <PrintButton />
-          <Link prefetch={false} href="/applicant" className="text-xs font-bold text-indigo-700 hover:underline">
+          <Link prefetch={false} href="/applicant" className="inline-flex min-h-[44px] items-center text-xs font-bold text-indigo-700 hover:underline lg:min-h-0">
             بازگشت به پرتال داوطلب
           </Link>
         </div>
@@ -51,18 +51,18 @@ export default async function ApplicantReceiptPage() {
                 className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-2xs font-bold text-indigo-900 hover:bg-indigo-100"
               >
                 {PRINT_FORM_KIND_META[kind].title}
-                <span className="mt-0.5 block text-3xs font-semibold text-indigo-700">نسخهٔ رسمی</span>
+                <span className="mt-0.5 block text-xs font-semibold text-indigo-700 lg:text-3xs">نسخهٔ رسمی</span>
               </Link>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-3xs text-slate-500">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500 lg:text-3xs">
             <span className="font-bold">نسخهٔ غیررسمی (ماسک‌شده):</span>
             {PRINT_FORM_KINDS.map((kind) => (
               <Link
                 key={`${kind}-unofficial`}
                 prefetch={false}
                 href={`/applicant/receipt/print-forms?kind=${kind}&copy=UNOFFICIAL`}
-                className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-bold text-slate-700 hover:bg-slate-100"
+                className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-bold text-slate-700 hover:bg-slate-100 lg:min-h-0"
               >
                 {PRINT_FORM_KIND_META[kind].title}
               </Link>

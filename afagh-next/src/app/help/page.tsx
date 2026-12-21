@@ -87,7 +87,7 @@ export default async function HelpLandingPage(props: { searchParams: Promise<{ t
             <div key={g.role} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-black text-slate-900">{g.icon} {g.title}</h2>
-                <Link prefetch={false} href={`/help/${g.role}`} className="rounded-xl bg-slate-800 px-3 py-1.5 text-2xs font-bold text-white hover:bg-slate-700">ورود به راهنما ←</Link>
+                <Link prefetch={false} href={`/help/${g.role}`} className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-800 px-3 py-1.5 text-2xs font-bold text-white hover:bg-slate-700 lg:min-h-0">ورود به راهنما ←</Link>
               </div>
               {g.sections.map(s => (
                 <div key={s.key} className="mt-3">

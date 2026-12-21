@@ -377,5 +377,29 @@ ok(/className="hidden lg:flex shrink-0 items-center gap-0\.5/.test(studentLayout
 ok(/w-20 shrink-0 lg:hidden/.test(studentLayoutSrc2) && /w-20 shrink-0 lg:hidden/.test(professorLayoutSrc2),
   'جای دکمهٔ شناور «منو» در هدر دانشجو و استاد رزرو شده (بدون هم‌پوشانی با هویت)');
 
+console.log('\n— همسان‌سازی موبایل همهٔ کارتابل‌ها (مدیرگروه/مراقب/دانش‌آموخته + سطوح عمومی) —');
+const mobilePortalNavSrc = read(path.join(SRC, 'components', 'portal', 'MobilePortalNav.tsx'));
+ok(/fixed top-3 right-3/.test(mobilePortalNavSrc) && /useFocusTrap/.test(mobilePortalNavSrc)
+  && /bottom-0 inset-x-0/.test(mobilePortalNavSrc),
+  'منوی موبایل مشترک (شناور قرصی + شیت پایین + دام فوکوس) برای کارتابل‌های بدون الگو هست');
+const gmLayoutSrc3 = read(path.join(SRC, 'app', 'group-manager', 'layout.tsx'));
+const proctorLayoutSrc3 = read(path.join(SRC, 'app', 'proctor', 'layout.tsx'));
+const alumniLayoutSrc3 = read(path.join(SRC, 'app', 'alumni', 'layout.tsx'));
+ok(/<MobilePortalNav/.test(gmLayoutSrc3) || /<GroupManagerNav/.test(gmLayoutSrc3),
+  'مدیرگروه به منوی موبایل مشترک وصل است');
+ok(/<MobilePortalNav/.test(proctorLayoutSrc3) && /<MobilePortalNav/.test(alumniLayoutSrc3),
+  'مراقب و دانش‌آموخته هم منوی موبایل مشترک دارند');
+ok(/w-20 shrink-0 lg:hidden/.test(gmLayoutSrc3) && /w-20 shrink-0 lg:hidden/.test(proctorLayoutSrc3)
+  && /w-20 shrink-0 lg:hidden/.test(alumniLayoutSrc3),
+  'رزرو جای دکمهٔ شناور در هدر هر سه کارتابل هست');
+ok(/hidden flex-wrap items-center gap-1\.5 lg:flex/.test(gmLayoutSrc3)
+  && /hidden flex-wrap items-center gap-2 lg:flex/.test(proctorLayoutSrc3)
+  && /hidden flex-wrap items-center gap-2 lg:flex/.test(alumniLayoutSrc3),
+  'ابزارهای هدر مدیرگروه/مراقب/دانش‌آموخته روی موبایل در شیت‌اند');
+ok(/min-h-\[44px\][^"]*lg:min-h-0/.test(read(path.join(SRC, 'app', 'applicant', 'AccessForms.tsx'))),
+  'اهداف لمسی فرم‌های عمومی داوطلب روی موبایل ۴۴px هستند');
+ok(/text-xs[^"]*lg:text-3xs/.test(read(path.join(SRC, 'app', 'verify', '[code]', 'page.tsx'))),
+  'برچسب‌های دادهٔ استعلام روی موبایل ۱۲px هستند (دسکتاپ دست‌نخورده)');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

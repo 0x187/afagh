@@ -102,7 +102,7 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
               {g.ministryVerificationCode && <div className="text-3xs font-mono text-slate-500">کد صحت وزارت: {g.ministryVerificationCode}</div>}
               <div className="text-3xs text-slate-500">تاریخ صدور: {dt(g.issuedAt)} — {g.isDelivered ? <>تحویل شده <span aria-hidden>✅</span></> : 'در انتظار تحویل'}</div>
               <a href={`/verify-degree/${g.verifyCode}`} target="_blank" rel="noreferrer"
-                className="inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-3xs font-black">صفحهٔ استعلام و QR</a>
+                className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-3xs font-black lg:min-h-[36px]">صفحهٔ استعلام و QR</a>
             </div>
           ))}
         </div>
@@ -128,17 +128,17 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
             {selected.needsDestination && (
               <input value={destination} onChange={e => setDestination(e.target.value)}
                 placeholder="نام دارالترجمه یا سازمان مقصد"
-                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs" />
+                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
             )}
             <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
               placeholder="توضیح تکمیلی (اختیاری)"
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs" />
-            <div className="flex gap-2">
+              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
+            <div className="flex flex-wrap gap-2">
               <button onClick={submit} disabled={pending}
-                className="px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50">
+                className="inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50 lg:min-h-0">
                 ثبت درخواست {selected.fee > 0 ? `و پرداخت ${money(selected.fee)}` : ''}
               </button>
-              <button onClick={() => setSelected(null)} className="px-3 py-2 rounded-lg bg-slate-100 text-xs font-black">انصراف</button>
+              <button onClick={() => setSelected(null)} className="inline-flex min-h-[44px] items-center px-3 py-2 rounded-lg bg-slate-100 text-xs font-black lg:min-h-0">انصراف</button>
             </div>
           </div>
         )}
@@ -172,11 +172,11 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
                       {/* ⛔ ثبت پرداخت از سمت دانش‌آموخته حذف شد — تسویه با تأیید واحد مالی */}
                       <button onClick={() => pay(r.id)} disabled={pending}
                         title="مبلغ را به واحد مالی پرداخت کنید؛ پس از تأیید کارشناس، درخواست به کارتابل اداره آموزش می‌رود."
-                        className="inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-lg bg-slate-600 text-white text-3xs font-black disabled:opacity-50">راهنمای پرداخت</button>
+                        className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-slate-600 text-white text-3xs font-black disabled:opacity-50 lg:min-h-[36px]">راهنمای پرداخت</button>
                     </>
                   )}
                   {r.resultFileUrl && isSafeLinkUrl(r.resultFileUrl) && (
-                    <a href={r.resultFileUrl} className="inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-lg bg-slate-100 text-3xs font-black">دریافت فایل</a>
+                    <a href={r.resultFileUrl} className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-slate-100 text-3xs font-black lg:min-h-[36px]">دریافت فایل</a>
                   )}
                 </td>
               </tr>
@@ -192,18 +192,18 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
         <p className="text-2xs text-slate-500">این اطلاعات برای شبکهٔ دانش‌آموختگان و دعوت به رویداد‌های دانشگاه استفاده می‌شود.</p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
           <label className="block">
-            <span className="text-3xs font-bold text-slate-500">وضعیت اشتغال</span>
+            <span className="text-xs font-bold text-slate-500 lg:text-3xs">وضعیت اشتغال</span>
             <select value={profile.employmentStatus} onChange={e => setProfile({ ...profile, employmentStatus: e.target.value })}
-              className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+              className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs min-h-[44px] lg:min-h-0">
               <option value="">—</option>
               {EMPLOYMENT.map(x => <option key={x} value={x}>{x}</option>)}
             </select>
           </label>
           {([['organization', 'سازمان/شرکت'], ['jobTitle', 'عنوان شغلی'], ['contactEmail', 'رایانامه'], ['contactMobile', 'تلفن همراه'], ['linkedinUrl', 'نشانی لینکدین']] as const).map(([k, l]) => (
             <label key={k} className="block">
-              <span className="text-3xs font-bold text-slate-500">{l}</span>
+              <span className="text-xs font-bold text-slate-500 lg:text-3xs">{l}</span>
               <input value={profile[k]} onChange={e => setProfile({ ...profile, [k]: e.target.value })}
-                className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs min-h-[44px] lg:min-h-0" />
             </label>
           ))}
         </div>
@@ -212,7 +212,7 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
           دانشگاه می‌تواند برای فرصت‌های شغلی و رویداد‌ها با من تماس بگیرد.
         </label>
         <button onClick={saveProf} disabled={pending}
-          className="px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50">ذخیرهٔ اطلاعات</button>
+          className="inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50 lg:min-h-0">ذخیرهٔ اطلاعات</button>
       </div>
     </div>
   );

@@ -46,7 +46,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
               </p>
             </div>
 
-            <dl className="grid grid-cols-2 gap-2 text-xs">
+            <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               {([
                 ['نوع مدرک', DEGREE_LABEL[r.degreeType] ?? r.degreeType],
                 ['نام و نام خانوادگی', String((r.snapshot as Record<string, unknown>).fullName ?? '—')],
@@ -61,7 +61,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
                 ['تاریخ صدور', formatJalaliDate(r.issuedAt)],
               ] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="bg-slate-50 border border-slate-200 rounded-lg p-2">
-                  <dt className="text-3xs text-slate-500 font-bold">{k}</dt>
+                  <dt className="text-xs text-slate-500 font-bold lg:text-3xs">{k}</dt>
                   <dd className="text-[12px] font-black text-slate-800 break-all">{v}</dd>
                 </div>
               ))}
@@ -69,7 +69,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
 
             <div className="flex items-center gap-3 border-t border-slate-100 pt-3">
               <QrSvg svg={qr} className="w-24 h-24 shrink-0" />
-              <div className="text-3xs text-slate-500 leading-5 break-all">
+              <div className="min-w-0 text-xs text-slate-500 leading-5 break-all lg:text-3xs">
                 <div className="font-black text-slate-700 mb-1">اثر انگشت دیجیتال (SHA-256):</div>
                 <code>{r.documentHash}</code>
               </div>

@@ -39,7 +39,7 @@ function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500"
+      className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
     />
   );
 }
@@ -48,7 +48,7 @@ function PrimaryButton({ children }: { children: ReactNode }) {
   return (
     <button
       type="submit"
-      className="w-full rounded-xl bg-indigo-900 py-2.5 text-xs font-black text-white transition hover:bg-indigo-950"
+      className="w-full min-h-[44px] rounded-xl bg-indigo-900 py-2.5 text-xs font-black text-white transition hover:bg-indigo-950 lg:min-h-0"
     >
       {children}
     </button>
@@ -90,7 +90,7 @@ export default async function ApplicantPage({
                 </p>
               </div>
               <form action={logoutApplicantAction}>
-                <button type="submit" className="rounded-lg border border-slate-300 px-3 py-1.5 text-2xs font-bold text-slate-600 hover:bg-slate-50">
+                <button type="submit" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 px-3 py-1.5 text-2xs font-bold text-slate-600 hover:bg-slate-50 lg:min-h-0">
                   خروج
                 </button>
               </form>
@@ -158,7 +158,7 @@ export default async function ApplicantPage({
                     maxLength={300}
                     defaultValue={view.form.address}
                     rows={2}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
                   />
                 </label>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -187,7 +187,7 @@ export default async function ApplicantPage({
                     <Input name="emergencyContactPhone" required inputMode="numeric" maxLength={11} defaultValue={view.form.emergencyContactPhone} dir="ltr" />
                   </label>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-slate-700">
+                <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-700 lg:min-h-0">
                   <input type="checkbox" name="isForeignNational" defaultChecked={view.form.isForeignNational} className="h-4 w-4" />
                   دانشجوی بینالمللی / تابعیت غیرایرانی دارم.
                 </label>
@@ -235,19 +235,19 @@ export default async function ApplicantPage({
                 </div>
                 <form action={saveApplicantStepAction} className="space-y-3">
                   <input type="hidden" name="step" value="CONFIRM" />
-                  <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-700 lg:min-h-0">
                     <input type="checkbox" name="accepted" required className="h-4 w-4" />
                     صحت اطلاعات هویتی، آموزشی و تکمیلی را تأیید میکنم.
                   </label>
-                  <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-700 lg:min-h-0">
                     <input type="checkbox" name="ackLock" required className="h-4 w-4" />
                     قفل شدن اطلاعات پس از ثبت نهایی را میپذیرم.
                   </label>
-                  <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-700 lg:min-h-0">
                     <input type="checkbox" name="dpiaAccepted" required className="h-4 w-4" />
                     مطالعه و پذیرش ارزیابی اثر حفاظت داده (DPIA) را تأیید میکنم.
                   </label>
-                  <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <label className="flex min-h-[44px] items-center gap-2 text-xs text-slate-700 lg:min-h-0">
                     <input type="checkbox" name="privacyAccepted" required className="h-4 w-4" />
                     سیاست حفظ حریم خصوصی را مطالعه و میپذیرم.
                   </label>
@@ -263,7 +263,7 @@ export default async function ApplicantPage({
           </section>
 
           {view.trackingCode ? (
-            <Link prefetch={false} href="/applicant/receipt" className="inline-block text-xs font-bold text-indigo-700 hover:underline">
+            <Link prefetch={false} href="/applicant/receipt" className="inline-flex min-h-[44px] items-center text-xs font-bold text-indigo-700 hover:underline lg:min-h-0">
               مشاهده و چاپ رسید ثبتنام
             </Link>
           ) : null}
@@ -293,7 +293,7 @@ export default async function ApplicantPage({
         <AccessForms requestAction={requestAccessAction} verifyAction={verifyAccessAction} />
 
         <p className="text-center text-2xs text-slate-500">
-          <Link prefetch={false} href="/track-request" className="text-indigo-700 hover:underline">پیگیری وضعیت درخواست</Link>
+          <Link prefetch={false} href="/track-request" className="inline-flex min-h-[44px] items-center px-2 text-indigo-700 hover:underline lg:min-h-0">پیگیری وضعیت درخواست</Link>
         </p>
       </div>
     </main>

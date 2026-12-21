@@ -86,7 +86,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
             ['سال ورود', res.entryYear ? faNum(res.entryYear) : '—'],
           ].map(([k, v]) => (
             <div key={String(k)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <dt className="text-3xs font-bold text-slate-500">{k}</dt>
+              <dt className="text-xs font-bold text-slate-500 lg:text-3xs">{k}</dt>
               <dd className="mt-0.5 font-black text-slate-800" dir={k === 'کد ملی' || k === 'شمارهٔ دانشجویی' ? 'ltr' : undefined}>{v}</dd>
             </div>
           ))}
@@ -94,19 +94,19 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
 
         <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
-            <p className="text-3xs font-bold text-emerald-700">معدل کل</p>
+            <p className="text-xs font-bold text-emerald-700 lg:text-3xs">معدل کل</p>
             <p className="mt-1 text-lg font-black text-emerald-800">{faNum(res.gpa)}</p>
           </div>
           <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-3">
-            <p className="text-3xs font-bold text-sky-700">واحد گذرانده</p>
+            <p className="text-xs font-bold text-sky-700 lg:text-3xs">واحد گذرانده</p>
             <p className="mt-1 text-lg font-black text-sky-800">{faNum(res.passedUnits)}</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-            <p className="text-3xs font-bold text-slate-600">واحد محاسبه‌شده</p>
+            <p className="text-xs font-bold text-slate-600 lg:text-3xs">واحد محاسبه‌شده</p>
             <p className="mt-1 text-lg font-black text-slate-800">{faNum(res.totalUnits)}</p>
           </div>
           <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-3">
-            <p className="text-3xs font-bold text-indigo-700">وضعیت تحصیلی (کل)</p>
+            <p className="text-xs font-bold text-indigo-700 lg:text-3xs">وضعیت تحصیلی (کل)</p>
             <p className="mt-1 text-sm font-black text-indigo-800">{res.statusLabel}</p>
           </div>
         </div>
@@ -149,7 +149,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
         </div>
 
         {res.issuer ? (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-3xs leading-5 text-slate-600">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600 lg:text-3xs">
             <b>صادرکنندهٔ این نسخه: </b>{res.issuer.name} — {res.issuer.roleTitle}
             {res.issuer.self
               ? ' · صدور خودکار از کارتابل دانشجو (بدون تأیید کارشناس)'
@@ -167,7 +167,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
           </div>
         )}
 
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-3xs leading-5 text-slate-500">
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500 lg:text-3xs">
           اعداد این صفحه به‌صورت زنده از موتور قوانین آموزشی سامانه خوانده می‌شود (سیاست معدل: {res.policy || '—'}).
           زمان استعلام: {jdate(res.checkedAt)}.{' '}
           {res.pinned

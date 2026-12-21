@@ -49,8 +49,8 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
     : 'rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs';
   const label = dark ? 'text-slate-400' : 'text-slate-500';
   const input = dark
-    ? 'w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-100'
-    : 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-800';
+    ? 'w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-100 lg:min-h-0'
+    : 'w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-800 lg:min-h-0';
 
   return (
     <div className={wrap}>
@@ -77,7 +77,7 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
           type="button"
           onClick={() => void submit()}
           disabled={busy || value.replace(/\D/g, '').length !== 10}
-          className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-black text-white transition hover:bg-indigo-700 disabled:opacity-40"
+          className="inline-flex min-h-[44px] items-center rounded-lg bg-indigo-600 px-3 py-2 text-xs font-black text-white transition hover:bg-indigo-700 disabled:opacity-40 lg:min-h-0"
         >
           {busy ? '…' : 'تأیید'}
         </button>
@@ -90,7 +90,7 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
           </span>
         )}
       </div>
-      <p className={`mt-2 text-3xs ${label}`}>
+      <p className={`mt-2 text-xs lg:text-3xs ${label}`}>
         تلاش‌ها محدود است ({fa(8)} بار در {fa(10)} دقیقه برای هر سند).
       </p>
     </div>

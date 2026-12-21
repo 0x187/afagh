@@ -5,6 +5,7 @@ import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
 import MessengerOnboardBanner from '@/components/MessengerOnboardBanner';
 import PortalNav from '@/components/portal/PortalNav';
+import MobilePortalNav from '@/components/portal/MobilePortalNav';
 import { ALUMNI_GROUPS } from '@/lib/portal-nav';
 import { logoutAction } from '../login/actions';
 
@@ -22,6 +23,9 @@ export default async function AlumniLayout({ children }: { children: React.React
       <header className="bg-indigo-900 text-white shadow-md sticky top-0 z-40 print:hidden">
         <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-wrap items-center justify-between gap-2 p-3.5 px-4">
           <div className="flex items-center gap-3">
+            {/* رزروِ جای دکمهٔ منوی شناور (MobilePortalNav: fixed top-3 right-3)
+                — فقط زیرِ `lg` که آن دکمه دیده می‌شود (عیناً مثل استاد/دانشجو). */}
+            <div aria-hidden className="w-20 shrink-0 lg:hidden" />
             {uniLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={uniLogoUrl} alt="نشان دانشگاه" className="w-8 h-8 rounded-lg bg-white object-contain p-0.5 shadow-inner shrink-0" />
@@ -33,7 +37,9 @@ export default async function AlumniLayout({ children }: { children: React.React
               <p className="text-xs text-indigo-200">{me.fullName} — {me.majorName ?? '—'} / {me.degreeTitle ?? '—'}</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* در موبایل لینکِ پنل استاد (برای حسابِ دوقلو) و خروج داخلِ
+              شیتِ منو می‌آیند؛ از `lg` همان‌ها در هدر می‌مانند. */}
+          <div className="hidden flex-wrap items-center gap-2 lg:flex">
             {/* ── کاربرِ دوقلو (دانش‌آموخته + استاد، یک حساب): سوییچ بدون رمز به پنل استاد ── */}
             {user.roles.includes('PROFESSOR') && (
               <a
@@ -62,6 +68,24 @@ export default async function AlumniLayout({ children }: { children: React.React
         <PortalNav groups={ALUMNI_GROUPS} surface="alumni" />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-[var(--app-header-h)]">{children}</main>
       </div>
+      {/* ناوبریِ موبایل: دکمهٔ شناورِ «منو» + شیت با همان گروهِ سایدبار.
+          این پورتال تک‌صفحه‌ای است؛ شیت عمدتاً جایِ یکدستِ خروج/تم و —
+          برای حسابِ دوقلو — لینکِ پنل استاد در موبایل است. */}
+      <MobilePortalNav
+        surface="alumni"
+        groups={ALUMNI_GROUPS}
+        title="منوی دانش‌آموخته"
+        triggerAriaLabel="باز کردن منوی دانش‌آموخته"
+        mobileTools={user.roles.includes('PROFESSOR') ? (
+          <a
+            href="/professor"
+            className="inline-flex min-h-[44px] items-center text-xs bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 px-3 py-1.5 rounded-lg font-black"
+            title="این حساب هم پروندهٔ استادی دارد — بدون ورود مجدد به کارتابل استاد بروید"
+          >
+            <span aria-hidden>👨‍🏫</span> پنل استاد
+          </a>
+        ) : undefined}
+      />
       <footer className="text-center text-2xs text-slate-400 py-4">
         ارتباط شما با دانشگاه پس از فراغت از تحصیل قطع نمی‌شود.
       </footer>

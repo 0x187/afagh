@@ -52,7 +52,7 @@ export default function HelpSearch({ index, role = null, placeholder, id = 'help
           <button
             type="button"
             onClick={() => setQ('')}
-            className="rounded-lg bg-slate-100 px-2 py-1 text-2xs font-bold text-slate-500 hover:bg-slate-200"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg bg-slate-100 px-2 py-1 text-2xs font-bold text-slate-500 hover:bg-slate-200 lg:min-h-0 lg:min-w-0"
             aria-label="پاک کردن جست‌وجو"
           >
             ✕

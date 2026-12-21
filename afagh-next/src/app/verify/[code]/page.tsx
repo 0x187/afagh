@@ -33,7 +33,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
           <p className="text-4xl">⏳</p>
           <h1 className="text-lg font-black text-slate-900">تعداد استعلام‌ها بیش از حد مجاز شد</h1>
           <p className="text-xs text-slate-500 font-bold">چند دقیقهٔ دیگر دوباره تلاش کنید.</p>
-          <Link prefetch={false} href="/" className="inline-block mt-2 text-xs font-bold text-indigo-700 underline">بازگشت به صفحهٔ اصلی</Link>
+          <Link prefetch={false} href="/" className="inline-flex min-h-[44px] items-center mt-2 text-xs font-bold text-indigo-700 underline lg:min-h-0">بازگشت به صفحهٔ اصلی</Link>
         </div>
       </div>
     );
@@ -81,10 +81,10 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
               </p>
             </div>
             <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
-              <Link prefetch={false} href="/open-courses" className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition">
+              <Link prefetch={false} href="/open-courses" className="inline-flex min-h-[44px] items-center justify-center px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition lg:min-h-0">
                 کاتالوگ دوره‌های معتبر
               </Link>
-              <Link prefetch={false} href="/verify-certificate" className="px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs transition">
+              <Link prefetch={false} href="/verify-certificate" className="inline-flex min-h-[44px] items-center justify-center px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs transition lg:min-h-0">
                 🔎 استعلام با شمارهٔ سریال رسمی
               </Link>
             </div>
@@ -124,7 +124,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
                     <p className="text-2xs text-slate-500 font-bold">نام و نام خانوادگی:</p>
                     <p className="font-black text-slate-900 text-sm mt-0.5">{data.fullNameFa}</p>
-                    <p className="font-mono text-3xs text-slate-400 mt-0.5" dir="ltr">{data.fullNameEn}</p>
+                    <p className="font-mono text-xs text-slate-400 mt-0.5 lg:text-3xs" dir="ltr">{data.fullNameEn}</p>
                   </div>
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
                     <p className="text-2xs text-slate-500 font-bold">کد ملی (ماسک‌شده):</p>
@@ -142,19 +142,19 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
-                      <p className="text-3xs text-slate-500 font-bold">استاد و ارزیاب دوره:</p>
+                      <p className="text-xs text-slate-500 font-bold lg:text-3xs">استاد و ارزیاب دوره:</p>
                       <p className="font-bold text-slate-800 text-xs mt-0.5">{data.instructorName}</p>
                     </div>
                     <div className="bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
-                      <p className="text-3xs text-slate-500 font-bold">طول مدت دوره:</p>
+                      <p className="text-xs text-slate-500 font-bold lg:text-3xs">طول مدت دوره:</p>
                       <p className="font-mono font-bold text-slate-800 text-xs mt-0.5">{faDigits(data.courseHours)} ساعت</p>
                     </div>
                     <div className="bg-slate-50 p-2.5 rounded-2xl border border-slate-100">
-                      <p className="text-3xs text-slate-500 font-bold">تاریخ صدور رسمی:</p>
+                      <p className="text-xs text-slate-500 font-bold lg:text-3xs">تاریخ صدور رسمی:</p>
                       <p className="font-mono font-bold text-slate-800 text-xs mt-0.5">{faDigits(data.issueDate)}</p>
                     </div>
                     <div className="bg-emerald-50 p-2.5 rounded-2xl border border-emerald-100">
-                      <p className="text-3xs text-emerald-800 font-bold">نمرهٔ نهایی فراگیر:</p>
+                      <p className="text-xs text-emerald-800 font-bold lg:text-3xs">نمرهٔ نهایی فراگیر:</p>
                       <p className="font-mono font-black text-emerald-800 text-sm mt-0.5">{faDigits(data.grade)} از ۲۰</p>
                     </div>
                   </div>
@@ -170,7 +170,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
         )}
 
         <div className="text-center">
-          <Link prefetch={false} href="/open-courses" className="text-xs text-indigo-900 font-bold hover:underline">← بازگشت به صفحهٔ اصلی دوره‌های آموزشی</Link>
+          <Link prefetch={false} href="/open-courses" className="inline-flex min-h-[44px] items-center text-xs text-indigo-900 font-bold hover:underline lg:min-h-0">← بازگشت به صفحهٔ اصلی دوره‌های آموزشی</Link>
         </div>
       </div>
     </div>

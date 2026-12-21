@@ -88,7 +88,7 @@ export default async function VerifyIndexPage({
 
           <button
             type="submit"
-            className="w-full rounded-2xl bg-indigo-900 py-3 text-xs font-black text-white shadow-md transition hover:bg-indigo-950"
+            className="w-full min-h-[44px] rounded-2xl bg-indigo-900 py-3 text-xs font-black text-white shadow-md transition hover:bg-indigo-950 lg:min-h-0"
           >
             🔍 استعلام اصالت
           </button>
@@ -102,11 +102,11 @@ export default async function VerifyIndexPage({
             اگر QR روی سند دارید، با دوربین گوشی اسکن کنید — سریع‌تر و بدونِ تایپِ کد است.
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-1">
-            <Link prefetch={false} href="/verify-degree" className="text-indigo-600 hover:underline">
+            <Link prefetch={false} href="/verify-degree" className="inline-flex min-h-[44px] items-center px-2 text-indigo-600 hover:underline lg:min-h-0">
               استعلام دانشنامه
             </Link>
             <span className="text-slate-300">·</span>
-            <Link prefetch={false} href="/verify-certificate" className="text-indigo-600 hover:underline">
+            <Link prefetch={false} href="/verify-certificate" className="inline-flex min-h-[44px] items-center px-2 text-indigo-600 hover:underline lg:min-h-0">
               گواهینامهٔ دورهٔ آزاد
             </Link>
           </div>

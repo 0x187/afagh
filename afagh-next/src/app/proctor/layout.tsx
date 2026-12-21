@@ -5,7 +5,9 @@ import { getSiblingAccounts } from '@/lib/account-switch';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
 import PanelSwitcher from '@/components/PanelSwitcher';
+import { availablePanels } from '@/lib/panel-links';
 import PortalNav from '@/components/portal/PortalNav';
+import MobilePortalNav from '@/components/portal/MobilePortalNav';
 import { PROCTOR_GROUPS, type NavGroup } from '@/lib/portal-nav';
 import SessionLock from '@/components/SessionLock';
 import { logoutAction } from '../login/actions';
@@ -44,12 +46,19 @@ export default async function ProctorLayout({ children }: { children: React.Reac
         items: [...g.items, { href: '/admin/exams', label: 'مدیریت امتحانات', icon: '🧪' }],
       }))
     : PROCTOR_GROUPS;
+  /* سوییچرِ کارتابل در نسخهٔ موبایلِ هدر (`PanelSwitcher`) فقط وقتی
+     مقصدِ دیگری هست چیزی رندر می‌کند؛ همان شرط این‌جا هم هست تا نوارِ
+     ابزارِ شیتِ موبایل خالی نماند. */
+  const hasOtherPanels = availablePanels(user.roles).filter(l => l.key !== 'proctor').length + siblings.length > 0;
 
   return (
     <div className="app-page min-h-screen bg-slate-100">
       <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md print:hidden">
         <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 p-3.5 px-4">
           <div className="flex min-w-0 items-center gap-3">
+            {/* رزروِ جای دکمهٔ منوی شناور (MobilePortalNav: fixed top-3 right-3)
+                — فقط زیرِ `lg` که آن دکمه دیده می‌شود (عیناً مثل استاد/دانشجو). */}
+            <div aria-hidden className="w-20 shrink-0 lg:hidden" />
             {uniLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={uniLogoUrl} alt="نشان دانشگاه" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow-inner shrink-0" />
@@ -68,7 +77,10 @@ export default async function ProctorLayout({ children }: { children: React.Reac
               <p className="break-words text-xs text-slate-400">{user.name} · نقش: مراقب آزمون و کادر اجرایی</p>
             </div>
           </div>
-          <div className="relative flex flex-wrap items-center gap-2">
+          {/* ابزارها در موبایل داخلِ شیتِ منو (کارتابل‌ها در نوارِ ابزارِ شیت،
+              «مدیریت امتحانات» در فهرستِ شیت، خروج در ردیفِ بالای شیت)؛
+              از `lg` همان‌ها در هدر می‌مانند (الگوی یکسانِ استاد/دانشجو). */}
+          <div className="relative hidden flex-wrap items-center gap-2 lg:flex">
             <PanelSwitcher
               roles={user.roles}
               current="proctor"
@@ -90,13 +102,8 @@ export default async function ProctorLayout({ children }: { children: React.Reac
           </div>
         </div>
 
-        {/* نوار مقصد در موبایل/تبلت می‌ماند؛ در `lg+` سایدبارِ مشترک
-            (`PortalNav`) همین مقصد را نشان می‌دهد (P0-5). */}
-        <nav className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap gap-2 sm:gap-4 px-4 pb-2.5 text-xs sm:text-sm font-medium lg:hidden">
-          <Link prefetch={false} href="/proctor" className="inline-flex min-h-[44px] items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-800/80 text-white border border-indigo-600/50 transition-colors whitespace-nowrap">
-            <span aria-hidden>📷</span> حضور و غیاب آزمون با QR-Code
-          </Link>
-        </nav>
+        {/* پیش‌تر نوارِ مقصدِ موبایل این‌جا بود؛ حالا مقصد در شیتِ منوی
+            شناور می‌آید (همان گروه‌های `PortalNav`) و در `lg+` سایدبار. */}
       </header>
       {/* بدنهٔ دوستونه در دسکتاپ: سایدبارِ مشترک + محتوا (همان الگوی
           سه کارتابلِ دیگر)؛ در موبایل سایدبار پنهان است. */}
@@ -104,6 +111,18 @@ export default async function ProctorLayout({ children }: { children: React.Reac
         <PortalNav groups={proctorGroups} surface="proctor" />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-[var(--app-header-h)]">{children}</main>
       </div>
+      {/* ناوبریِ موبایل: دکمهٔ شناورِ «منو» + شیت با همان گروه‌های سایدبار
+          (برای نقش‌های ستادی، «مدیریت امتحانات» هم در فهرستِ شیت است).
+          سوییچرِ کارتابل فقط وقتی مقصدِ دیگری هست به نوارِ ابزار می‌رود. */}
+      <MobilePortalNav
+        surface="proctor"
+        groups={proctorGroups}
+        title="منوی مراقب"
+        triggerAriaLabel="باز کردن منوی مراقب آزمون"
+        mobileTools={hasOtherPanels ? (
+          <PanelSwitcher roles={user.roles} current="proctor" siblings={siblings} />
+        ) : undefined}
+      />
       <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
     </div>
   );
