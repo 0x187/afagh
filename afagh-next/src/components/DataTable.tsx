@@ -5,6 +5,11 @@
  * دو حالت:
  *  ۱) کلاینتی (داده کامل دست مرورگر است): useClientTable
  *  ۲) سروری (صفحه‌بندی سمت سرور): ServerTh + FilterBox که با nav/canonical URL کار می‌کند
+ *
+ * لایهٔ جدول دسکتاپ (نقشهٔ دسکتاپ P0-2): هر دو سرستون وضعیت مرتب‌سازی را
+ * با `aria-sort` روی `<th>` به صفحه‌خوان اعلام می‌کنند (جهتِ نشانه صرفاً
+ * بصری است و `aria-hidden` دارد). سرستون چسبان با کلاس `dt-head` روی
+ * `<table>` فعال می‌شود (قاعده در `globals.css`، فقط `screen` و عرض ≥۷۶۹px).
  */
 
 import { useMemo, useState } from 'react';
@@ -120,7 +125,7 @@ export function ClientTh<T>({
           className={`inline-flex min-h-[44px] items-center font-bold hover:text-indigo-700 whitespace-nowrap sm:min-h-0 ${active ? 'text-indigo-700' : ''}`}
         >
           {col.label}{' '}
-          <span className="inline-block w-4 text-center">
+          <span aria-hidden className="inline-block w-4 text-center">
             {active ? (sortDir === 'asc' ? '▲' : '▼') : <span className="opacity-30">⇅</span>}
           </span>
         </button>
@@ -246,10 +251,14 @@ export function ServerTh({
 }) {
   const active = activeKey === sortKey;
   return (
-    <th scope="col" className={`p-2 align-top ${className ?? ''}`}>
-      <button onClick={onSort} title="مرتب‌سازی" className={`inline-flex min-h-[44px] items-center font-bold hover:text-indigo-700 whitespace-nowrap sm:min-h-0 ${active ? 'text-indigo-700' : ''}`}>
+    <th
+      scope="col"
+      aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={`p-2 align-top ${className ?? ''}`}
+    >
+      <button onClick={onSort} title="مرتب‌سازی" aria-label={`مرتب‌سازی بر اساس ${label}`} className={`inline-flex min-h-[44px] items-center font-bold hover:text-indigo-700 whitespace-nowrap sm:min-h-0 ${active ? 'text-indigo-700' : ''}`}>
         {label}{' '}
-        <span className="inline-block w-4 text-center">
+        <span aria-hidden className="inline-block w-4 text-center">
           {active ? (dir === 'asc' ? '▲' : '▼') : <span className="opacity-30">⇅</span>}
         </span>
       </button>

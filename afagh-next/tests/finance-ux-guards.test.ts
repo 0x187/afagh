@@ -8,7 +8,7 @@
  *      ۱) دکمهٔ «▶ اجرای گزارش» (و Excel/چاپ) داخلِ نوارِ فیلترها رفته
  *         بود ⇒ کاربر مجبور بود برای هر تغییر فیلتر، بارها اجرا کند و
  *         نتیجه زیرِ فیلترها گم میشد. چاره: نوارِ عملیاتِ چسبان
- *         (`sticky top-[6.5rem]`) **قبل از** نوارِ فیلترها.
+ *         (`sticky top-[var(--app-header-h)]`) **قبل از** نوارِ فیلترها.
  *      ۲) کاشیهای دسترسی سریع (`DOCKS`) و مسیرهای مالیِ منو چند بار
  *         تکرار شده بودند ⇒ کاربر با دو کاشیِ یکسان روبهرو میشد.
  *      ۳) لینکهای تازه بدون `prefetch={false}` اضافه میشدند ⇒ هر کلیک
@@ -63,10 +63,10 @@ console.log('\n— ۱) نوار عملیات قبل از نوار فیلترها
 // نشانهٔ نوارِ چسبانِ عملیات — ترتیب کلاسها و کلاسهای اضافی مهم نیست،
 // ولی هر دو کلاس باید روی **یک تگ** باشند (نه دو تگ جدا).
 const stickyTags = [...client.matchAll(/<div\b[^>]*>/g)]
-  .filter(m => /\bsticky\b/.test(m[0]) && m[0].includes('top-[6.5rem]'))
+  .filter(m => /\bsticky\b/.test(m[0]) && m[0].includes('top-[var(--app-header-h)]'))
   .map(m => m.index ?? -1);
 const stickyIdx = stickyTags.length ? Math.min(...stickyTags) : -1;
-ok(stickyIdx >= 0, 'نوارِ عملیات دارای کلاس «sticky top-[6.5rem]» است');
+ok(stickyIdx >= 0, 'نوارِ عملیات دارای کلاس «sticky top-[var(--app-header-h)]» است');
 
 // دکمهٔ اجرا: دقیقاً `onClick={() => run(1)}` (و نه onKeyDownِ جستوجو)
 const runClickRe = /onClick=\{\(\)\s*=>\s*run\(1\)\}/g;

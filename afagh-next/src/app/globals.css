@@ -519,6 +519,22 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   .app-page .text-3xs { font-size: 0.75rem; }
 }
 
+/* ── سرستون چسبانِ دسکتاپ — لایهٔ جدول (نقشهٔ دسکتاپ P0-2) ──
+   قرارداد: روی `<table>` کلاس `dt-head` بگذارید و پس‌زمینهٔ سرستون را روی
+   `<tr>` بدهید (مثل `bg-slate-100`)؛ سلول‌ها همان پس‌زمینه را به ارث
+   می‌برند و هنگام اسکرولِ صفحه/ظرف روی ردیف‌ها می‌مانند. فقط `screen`
+   و عرض ≥۷۶۹px: در موبایل جدول‌های `rt` کارت می‌شوند و در چاپ سرستون
+   نباید چسبان باشد. مرتب‌سازی با `aria-sort` در `DataTable` است. */
+@media screen and (min-width: 769px) {
+  .dt-head thead th {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background-color: inherit;
+    box-shadow: inset 0 -2px 0 var(--b-300, #cbd5e1);
+  }
+}
+
 .skip-link {
   position: absolute;
   inset-inline-start: 8px;

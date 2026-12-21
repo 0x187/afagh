@@ -1337,7 +1337,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </div>
 
  <div className="overflow-x-auto border border-slate-300 rounded">
- <table className="w-full min-w-[860px] table-fixed text-right text-xs rt rt--scroll">
+ <table className="dt-head w-full min-w-[860px] table-fixed text-right text-xs rt rt--scroll">
  <colgroup>
  <col style={{ width: 150 }} />
  <col style={{ width: 140 }} />
@@ -1348,8 +1348,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <col style={{ width: 90 }} />
  <col style={{ width: 120 }} />
  </colgroup>
- <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold">
- <tr>
+ <thead className="border-b border-slate-300 text-slate-700 font-bold">
+ <tr className="bg-slate-100">
  <th scope="col" className="p-2 text-right whitespace-nowrap">عملیات</th>
  <ServerTh label="شماره دانشجویی" sortKey="studentCode" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('studentCode')} filter={stuFilters.f_code} onFilter={v => setStuFilters(f => ({ ...f, f_code: v }))} onApply={applyStuFilters} />
  <ServerTh label="نام و نام خانوادگی" sortKey="name" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('name')} filter={stuFilters.f_name} onFilter={v => setStuFilters(f => ({ ...f, f_name: v }))} onApply={applyStuFilters} />
@@ -1575,8 +1575,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <col style={{ width: 90 }} />
  <col style={{ width: 110 }} />
  </colgroup>
- <thead className="bg-slate-100 border-b border-slate-300 text-slate-700 font-bold">
- <tr>
+ <thead className="border-b border-slate-300 text-slate-700 font-bold">
+ <tr className="bg-slate-100">
  <th scope="col" className="p-2 text-right whitespace-nowrap">عملیات</th>
  {STAFF_COLS.map(c => (
  <ClientTh

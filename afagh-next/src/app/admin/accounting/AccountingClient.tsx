@@ -577,7 +577,7 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  }
  >
  <div className="rt-wrap">
- <table className="rt rt--scroll w-full text-xs">
+ <table className="dt-head rt rt--scroll w-full text-xs">
  <thead>
  <tr className="bg-slate-50 text-slate-600">
  <th className="px-2 py-2 text-right">کد</th>
@@ -715,7 +715,7 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  >
  <ErrorBox text={error} />
  <div className="rt-wrap mt-2">
- <table className="rt rt--scroll w-full text-xs">
+ <table className="dt-head rt rt--scroll w-full text-xs">
  <thead>
  <tr className="bg-slate-50 text-slate-600">
  <th className="px-2 py-2 text-right">رویداد (کلید ثابت)</th>
@@ -861,7 +861,7 @@ function PeriodsTab({ periods, canReopen }: { periods: PeriodRow[]; canReopen: b
  >
  <ErrorBox text={error} />
  <div className="rt-wrap mt-2">
- <table className="rt rt--scroll w-full text-xs">
+ <table className="dt-head rt rt--scroll w-full text-xs">
  <thead>
  <tr className="bg-slate-50 text-slate-600">
  <th className="px-2 py-2 text-right">عنوان دوره</th>
@@ -1089,7 +1089,7 @@ function VouchersTab({
 
  <Card title={`آخرین اسناد (${faNum(vouchers.length)})`} desc="۱۰۰ سندِ آخر به ترتیبِ تاریخِ سند.">
  <div className="rt-wrap">
- <table className="rt rt--scroll w-full text-xs">
+ <table className="dt-head rt rt--scroll w-full text-xs">
  <thead>
  <tr className="bg-slate-50 text-slate-600">
  <th className="px-2 py-2 text-right">شماره</th>
