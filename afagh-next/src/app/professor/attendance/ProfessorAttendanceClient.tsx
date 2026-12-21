@@ -905,8 +905,134 @@ export default function ProfessorAttendanceClient({
   const excusedCount = students.filter(s => currentSession.studentStatuses[s.id]?.status === 'EXCUSED').length;
   const attendanceRate = recordedCount > 0 ? Math.round((presentCount / recordedCount) * 100) : null;
 
+  // ── قطعه‌های مشترک بین نمای موبایل و دسکتاپ (تا دو نسخهٔ مخفی/نمایان
+  //    از یک منطق و یک state استفاده کنند و کد تکرار نشود) ──
+  const pickerControls = (
+    <>
+      <div>
+        <label className="text-indigo-200 font-bold block mb-1">۱. انتخاب کلاس و درس:</label>
+        <select
+          value={selectedOfferingId}
+          onChange={e => {
+            const newOffId = Number(e.target.value);
+            setSelectedOfferingId(newOffId);
+            const firstSess = offerings.find(o => o.id === newOffId)?.sessions[0]?.sessionNo ?? 0;
+            setSelectedSessionNo(firstSess);
+          }}
+          className="w-full min-h-[44px] bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold"
+        >
+          {offerings.map(o => (
+            <option key={o.id} value={o.id}>
+              {o.title} (گروه {faNum(o.groupNumber)} — کد {o.code})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="text-indigo-200 font-bold block mb-1">
+          ۲. انتخاب جلسه آموزشی ({faNum(currentOffering.sessions.length)} جلسه ثبت‌شده):
+        </label>
+        <select
+          value={selectedSessionNo}
+          onChange={e => setSelectedSessionNo(Number(e.target.value))}
+          className="w-full min-h-[44px] bg-slate-900/90 text-white border-2 border-amber-400 rounded-lg px-3 py-2 font-extrabold"
+        >
+          {currentOffering.sessions.map(sess => (
+            <option key={sess.sessionNo} value={sess.sessionNo}>
+              {sess.isMakeUp ? `🔷 جلسه جبرانی (جبران جلسه ${faNum(sess.replacedSessionNo)})` : `جلسه شماره ${faNum(sess.sessionNo)}`} — تاریخ {sess.sessionDate} {sess.isHeld ? '✓ برگزار شده' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="text-indigo-200 font-bold block mb-1">۳. تاریخ برگزاری این جلسه:</label>
+        <input
+          type="text"
+          value={currentSession.sessionDate}
+          onChange={e => handleUpdateDate(e.target.value)}
+          className="w-full min-h-[44px] bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold font-mono"
+        />
+      </div>
+    </>
+  );
+
+  const heroToolButtons = (
+    <>
+      <button
+        onClick={() => setShowMakeupModal(true)}
+        className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow transition inline-flex items-center gap-1.5"
+      >
+        <span>➕ ایجاد جلسه جدید جبرانی</span>
+      </button>
+      <Link prefetch={false}
+        href="/professor/schedule"
+        className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
+      >
+        🗓️ برنامه هفتگی
+      </Link>
+      <PrintTranscriptButton
+        orientation="landscape"
+        label="چاپ برگهٔ حضور کل جلسات"
+        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition print:hidden"
+      />
+    </>
+  );
+
+  const rosterFilterControls = (
+    <>
+      <input
+        type="text"
+        value={rosterQuery}
+        onChange={e => setRosterQuery(e.target.value)}
+        placeholder="جست‌وجوی نام یا شماره دانشجویی…"
+        className="flex-1 min-w-0 md:min-w-[200px] min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500"
+      />
+      <select
+        value={rosterStatusFilter}
+        onChange={e => setRosterStatusFilter(e.target.value as RosterStatusFilter)}
+        className="min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+      >
+        <option value="ALL">همه وضعیت‌ها</option>
+        <option value="PRESENT">حاضر</option>
+        <option value="ABSENT">غایب</option>
+        <option value="LATE">تأخیر</option>
+        <option value="EXCUSED">موجه</option>
+        <option value="UNMARKED">ثبت‌نشده</option>
+      </select>
+      <select
+        value={rosterSortKey}
+        onChange={e => setRosterSortKey(e.target.value as RosterSortKey)}
+        className="min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+      >
+        <option value="ROW">مرتب‌سازی: ردیف</option>
+        <option value="NAME">مرتب‌سازی: نام خانوادگی</option>
+        <option value="CODE">مرتب‌سازی: شماره دانشجویی</option>
+        <option value="STATUS">مرتب‌سازی: وضعیت</option>
+      </select>
+      <button
+        type="button"
+        onClick={() => setRosterSortDir(d => (d === 'ASC' ? 'DESC' : 'ASC'))}
+        title={rosterSortDir === 'ASC' ? 'صعودی — برای نزولی کلیک کنید' : 'نزولی — برای صعودی کلیک کنید'}
+        className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold transition"
+      >
+        {rosterSortDir === 'ASC' ? '▲ صعودی' : '▼ نزولی'}
+      </button>
+      {rosterFilterActive && (
+        <button
+          type="button"
+          onClick={() => { setRosterQuery(''); setRosterStatusFilter('ALL'); }}
+          className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+        >
+          پاک‌کردن فیلتر ({faNum(visibleStudents.length)} از {faNum(totalStudents)})
+        </button>
+      )}
+    </>
+  );
+
   return (
-    <div className="space-y-5" dir="rtl">
+    <div className="flex flex-col gap-4 md:block md:space-y-5" dir="rtl">
       
       {/* ── نوار حالت نمایش: «جلسات یک درس» / «همهٔ جلسات» — فقط دسکتاپ؛
           در موبایل نما همیشه «جلسات این درس» است و دکمه‌ها فضای صفحه را نمی‌گیرند. ── */}
@@ -938,7 +1064,7 @@ export default function ProfessorAttendanceClient({
 
       {/* ── نمای «همهٔ جلسات»: به تفکیک هر درس (گروه‌بندی شده) ── */}
       {viewMode === 'all' && allSessionsFlat.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="hidden md:block rounded-2xl border border-slate-200 bg-white overflow-hidden">
           <div className="p-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
             <h3 className="text-sm font-black text-slate-900">📅 همهٔ جلسات کلاس‌های شما — به تفکیک درس</h3>
             <span className="text-2xs text-slate-500 font-bold">برای ورود به هر جلسه، روی ردیف کلیک کنید</span>
@@ -1020,9 +1146,9 @@ export default function ProfessorAttendanceClient({
       )}
       {/* Toast */}
       {toastMessage && (
-        <div role="status" className={toastKind === 'error'
+        <div role="status" className={`order-1 ${toastKind === 'error'
           ? 'p-4 bg-rose-900 text-rose-100 rounded-2xl shadow-xl border border-rose-700 font-bold text-sm flex items-center justify-between animate-fadeIn'
-          : 'p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn'}>
+          : 'p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn'}`}>
           <div className="flex items-center gap-2">
             <span>{toastKind === 'error' ? '⛔' : '✅'}</span>
             <span>{toastMessage}</span>
@@ -1031,98 +1157,66 @@ export default function ProfessorAttendanceClient({
         </div>
       )}
 
-      {/* Header Bar */}
-      <div className="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 flex flex-col gap-4">
-        <div className="order-2 md:order-none flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
-                سامانه هوشمند حضور و غیاب و اثر انگشت
-              </span>
-              <span className="text-xs text-indigo-200">
-                  {termTitle || 'نیمسال تعیین نشده'} · استاد: {profDisplayName}
+      {/* Header Bar — در موبایل فقط انتخابگر فشردهٔ بازشونده و ابزارهای جمع‌شده؛
+          تا لیست دانشجویان بلافاصله بعد از آن دیده شود (بدون اسکرول طولانی). */}
+      <div className="order-2 bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-3 md:p-5 shadow-lg border border-indigo-700/50 space-y-2 md:space-y-4">
+        <h1 className="sr-only md:hidden">📋 ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی</h1>
+
+        {/* موبایل: انتخاب کلاس/جلسه/تاریخ — جمع‌شده با خلاصهٔ انتخاب فعلی */}
+        <details className="md:hidden group">
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs">
+            <span className="min-w-0 truncate font-bold">
+              📚 {currentOffering.title} · جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}
+            </span>
+            <span className="shrink-0 rounded-lg bg-indigo-700 px-2 py-1 text-2xs font-black">تغییر ▾</span>
+          </summary>
+          <div className="mt-2 bg-white/10 p-3 rounded-xl border border-white/15 grid grid-cols-1 gap-2 text-xs">
+            {pickerControls}
+          </div>
+        </details>
+
+        {/* موبایل: ابزارهای ثانویه (جلسه جبرانی، برنامه هفتگی، چاپ) — جمع‌شده */}
+        <details className="md:hidden group">
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs font-bold">
+            <span>🧰 ابزارها: جلسه جبرانی، برنامه هفتگی، چاپ</span>
+            <span className="shrink-0 text-2xs text-indigo-200">باز کردن ▾</span>
+          </summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {heroToolButtons}
+          </div>
+        </details>
+
+        {/* دسکتاپ: سربرگ کامل + انتخابگر باز (بدون تغییر) */}
+        <div className="hidden md:block space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
+                  سامانه هوشمند حضور و غیاب و اثر انگشت
                 </span>
+                <span className="text-xs text-indigo-200">
+                    {termTitle || 'نیمسال تعیین نشده'} · استاد: {profDisplayName}
+                </span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                📋 ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
+              </h1>
             </div>
-            <h1 className="sr-only md:not-sr-only text-xl sm:text-2xl font-extrabold tracking-tight">
-              📋 ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
-            </h1>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {heroToolButtons}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setShowMakeupModal(true)}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow transition inline-flex items-center gap-1.5"
-            >
-              <span>➕ ایجاد جلسه جدید جبرانی</span>
-            </button>
-            <Link prefetch={false}
-              href="/professor/schedule"
-              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
-            >
-              🗓️ برنامه هفتگی
-            </Link>
-            <PrintTranscriptButton
-              orientation="landscape"
-              label="چاپ برگهٔ حضور کل جلسات"
-              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition print:hidden"
-            />
-          </div>
-        </div>
-
-        {/* Controls: Select Course, Select Session & Auto-Loaded Date
-            در موبایل این جعبهٔ انتخاب بالای صفحه (قبل از عنوان/دکمه‌ها) می‌آید. */}
-        <div className="order-1 md:order-none bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div>
-            <label className="text-indigo-200 font-bold block mb-1">۱. انتخاب کلاس و درس:</label>
-            <select
-              value={selectedOfferingId}
-              onChange={e => {
-                const newOffId = Number(e.target.value);
-                setSelectedOfferingId(newOffId);
-                const firstSess = offerings.find(o => o.id === newOffId)?.sessions[0]?.sessionNo ?? 0;
-                setSelectedSessionNo(firstSess);
-              }}
-              className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold"
-            >
-              {offerings.map(o => (
-                <option key={o.id} value={o.id}>
-                  {o.title} (گروه {faNum(o.groupNumber)} — کد {o.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-indigo-200 font-bold block mb-1">
-              ۲. انتخاب جلسه آموزشی ({faNum(currentOffering.sessions.length)} جلسه ثبت‌شده):
-            </label>
-            <select
-              value={selectedSessionNo}
-              onChange={e => setSelectedSessionNo(Number(e.target.value))}
-              className="w-full bg-slate-900/90 text-white border-2 border-amber-400 rounded-lg px-3 py-2 font-extrabold"
-            >
-              {currentOffering.sessions.map(sess => (
-                <option key={sess.sessionNo} value={sess.sessionNo}>
-                  {sess.isMakeUp ? `🔷 جلسه جبرانی (جبران جلسه ${faNum(sess.replacedSessionNo)})` : `جلسه شماره ${faNum(sess.sessionNo)}`} — تاریخ {sess.sessionDate} {sess.isHeld ? '✓ برگزار شده' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-indigo-200 font-bold block mb-1">۳. تاریخ برگزاری این جلسه:</label>
-            <input
-              type="text"
-              value={currentSession.sessionDate}
-              onChange={e => handleUpdateDate(e.target.value)}
-              className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold font-mono"
-            />
+          {/* Controls: Select Course, Select Session & Auto-Loaded Date */}
+          <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            {pickerControls}
           </div>
         </div>
       </div>
 
       {/* Professor Attendance Verification Banner (Fingerprint, Chain Matching & Status) */}
-      <div className="space-y-3">
+      <div className="order-4 space-y-3">
         {/* Biometric & Chain Matching Information Card */}
         <div className="p-3.5 bg-slate-900 text-white rounded-2xl border border-indigo-500/40 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
@@ -1240,7 +1334,7 @@ export default function ProfessorAttendanceClient({
       </div>
 
       {/* Session Details & Topic Card */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+      <div className="order-5 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
           <div className="flex items-center gap-3">
             <span className="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-950 font-extrabold text-xs">
@@ -1286,7 +1380,7 @@ export default function ProfessorAttendanceClient({
       </div>
 
       {/* Real-time Session Statistics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="order-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-extrabold text-lg">
             👥
@@ -1330,14 +1424,16 @@ export default function ProfessorAttendanceClient({
         </div>
       </div>
 
-      {/* Student Attendance Roster for Selected Session */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+      {/* Student Attendance Roster for Selected Session — در موبایل بلافاصله
+          بعد از انتخابگر می‌آید (order-3) تا اسمها بدون اسکرول طولانی دیده شوند. */}
+      <div className="order-3 bg-white rounded-2xl p-3.5 md:p-5 shadow-sm border border-slate-200 space-y-3 md:space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 md:pb-3 border-b border-slate-200">
           <div>
-            <h3 className="font-extrabold text-slate-900 text-base">
-              لیست دانشجویان و وضعیت حضور در جلسه شماره {faNum(currentSession.sessionNo)} (مورخ {currentSession.sessionDate})
+            <h3 className="font-extrabold text-slate-900 text-sm md:text-base">
+              <span className="md:hidden">دانشجویان جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}</span>
+              <span className="hidden md:inline">لیست دانشجویان و وضعیت حضور در جلسه شماره {faNum(currentSession.sessionNo)} (مورخ {currentSession.sessionDate})</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="hidden md:block text-xs text-slate-500 mt-0.5">
               با تغییر جلسه در بالای صفحه، اطلاعات و وضعیت‌های همان جلسه نمایش داده می‌شود.
               {!demo && recordedCount < totalStudents
                 ? ` تا این لحظه برای ${faNum(recordedCount)} نفر از ${faNum(totalStudents)} دانشجو وضعیتی ثبت نشده است.`
@@ -1348,68 +1444,33 @@ export default function ProfessorAttendanceClient({
           <button
             onClick={handleSaveSession}
             disabled={savingSession}
-            className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:from-slate-400 disabled:to-slate-500 disabled:cursor-wait text-white font-extrabold text-xs shadow transition flex items-center gap-1.5"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:from-slate-400 disabled:to-slate-500 disabled:cursor-wait text-white font-extrabold text-xs shadow transition inline-flex items-center justify-center gap-1.5"
           >
             <span>{savingSession ? '⏳ در حال ذخیره…' : `💾 ثبت و تایید نهایی جلسه ${faNum(currentSession.sessionNo)}`}</span>
           </button>
         </div>
 
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3">
-          <input
-            type="text"
-            value={rosterQuery}
-            onChange={e => setRosterQuery(e.target.value)}
-            placeholder="جست‌وجوی نام یا شماره دانشجویی…"
-            className="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500"
-          />
-          <select
-            value={rosterStatusFilter}
-            onChange={e => setRosterStatusFilter(e.target.value as RosterStatusFilter)}
-            className="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
-          >
-            <option value="ALL">همه وضعیت‌ها</option>
-            <option value="PRESENT">حاضر</option>
-            <option value="ABSENT">غایب</option>
-            <option value="LATE">تأخیر</option>
-            <option value="EXCUSED">موجه</option>
-            <option value="UNMARKED">ثبت‌نشده</option>
-          </select>
-          <select
-            value={rosterSortKey}
-            onChange={e => setRosterSortKey(e.target.value as RosterSortKey)}
-            className="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
-          >
-            <option value="ROW">مرتب‌سازی: ردیف</option>
-            <option value="NAME">مرتب‌سازی: نام خانوادگی</option>
-            <option value="CODE">مرتب‌سازی: شماره دانشجویی</option>
-            <option value="STATUS">مرتب‌سازی: وضعیت</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => setRosterSortDir(d => (d === 'ASC' ? 'DESC' : 'ASC'))}
-            title={rosterSortDir === 'ASC' ? 'صعودی — برای نزولی کلیک کنید' : 'نزولی — برای صعودی کلیک کنید'}
-            className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold transition"
-          >
-            {rosterSortDir === 'ASC' ? '▲ صعودی' : '▼ نزولی'}
-          </button>
-          {rosterFilterActive && (
-            <button
-              type="button"
-              onClick={() => { setRosterQuery(''); setRosterStatusFilter('ALL'); }}
-              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
-            >
-              پاک‌کردن فیلتر ({faNum(visibleStudents.length)} از {faNum(totalStudents)})
-            </button>
-          )}
+        {/* فیلترها در موبایل پیش‌فرض جمع‌اند تا لیست اسمها بالا بیاید */}
+        <details className="md:hidden rounded-2xl border border-slate-200 bg-slate-50">
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 px-3 text-xs font-bold text-slate-700">
+            <span>🔍 جست‌وجو، فیلتر و مرتب‌سازی</span>
+            <span className="shrink-0 text-2xs text-slate-500">باز کردن ▾</span>
+          </summary>
+          <div className="p-2 pt-0 flex flex-col gap-2">
+            {rosterFilterControls}
+          </div>
+        </details>
+        <div className="hidden md:flex md:flex-row items-stretch md:items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+          {rosterFilterControls}
         </div>
 
         {/* ابزار ثبت گروهی و فهرست کارتی در موبایل — جدول پهن فقط در دسکتاپ
             و چاپ دیده می‌شود (`mc-desktop`) تا در موبایل اسکرول افقی نباشد. */}
-        <div className="flex flex-wrap gap-1.5 min-[769px]:!hidden" role="group" aria-label="ثبت گروهی وضعیت جلسه">
-          <button type="button" onClick={() => markAll('PRESENT')} className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white transition hover:bg-emerald-500">همه حاضر</button>
-          <button type="button" onClick={() => markAll('ABSENT')} className="inline-flex min-h-[44px] items-center rounded-xl bg-rose-600 px-3 text-xs font-bold text-white transition hover:bg-rose-500">همه غایب</button>
-          <button type="button" onClick={() => markAll('EXCUSED')} className="inline-flex min-h-[44px] items-center rounded-xl bg-amber-500 px-3 text-xs font-bold text-slate-950 transition hover:bg-amber-400">همه موجه</button>
-          <button type="button" onClick={() => markAll('LATE')} className="inline-flex min-h-[44px] items-center rounded-xl bg-sky-600 px-3 text-xs font-bold text-white transition hover:bg-sky-500">همه تأخیر</button>
+        <div className="grid grid-cols-4 gap-1.5 min-[769px]:!hidden" role="group" aria-label="ثبت گروهی وضعیت جلسه">
+          <button type="button" onClick={() => markAll('PRESENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-emerald-600 px-1 text-2xs font-bold text-white transition hover:bg-emerald-500">همه حاضر</button>
+          <button type="button" onClick={() => markAll('ABSENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-rose-600 px-1 text-2xs font-bold text-white transition hover:bg-rose-500">همه غایب</button>
+          <button type="button" onClick={() => markAll('EXCUSED')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-amber-500 px-1 text-2xs font-bold text-slate-950 transition hover:bg-amber-400">همه موجه</button>
+          <button type="button" onClick={() => markAll('LATE')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-sky-600 px-1 text-2xs font-bold text-white transition hover:bg-sky-500">همه تأخیر</button>
         </div>
         <MobileCardList<StudentInfo>
           rows={visibleStudents}
@@ -1676,7 +1737,7 @@ export default function ProfessorAttendanceClient({
       </div>
 
       {/* Make-up Sessions Status Tracker for Professor */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+      <div className="order-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
           <div>
             <h3 className="font-extrabold text-slate-900 text-base">
@@ -1865,7 +1926,7 @@ export default function ProfessorAttendanceClient({
       )}
 
       {/* ── برگهٔ چاپی: کل جلسات درس در یک برگهٔ افقی (ماتریس دانشجو × جلسه) ── */}
-      <div className="space-y-2">
+      <div className="order-8 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <h3 className="text-sm font-black text-slate-900">
             🖨️ برگهٔ حضور کل جلسات — همهٔ جلسات در یک برگه (افقی)
