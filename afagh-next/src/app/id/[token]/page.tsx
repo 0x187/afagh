@@ -68,7 +68,7 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-4 font-sans text-slate-100" dir="rtl">
-      <div className="mb-6 text-center">
+      <div className="sticky top-0 z-40 mb-6 w-full border-b border-slate-800 bg-slate-950 py-3 text-center print:hidden">
         {brand.logoUrl ? (
           <img src={brand.logoUrl} alt="ارم دانشگاه" className="mx-auto mb-2 h-14 w-14 rounded-2xl bg-white/95 object-contain p-1 shadow-lg" />
         ) : (

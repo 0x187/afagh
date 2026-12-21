@@ -43,7 +43,10 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
   ]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 font-sans" dir="rtl">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-100 p-4 font-sans" dir="rtl">
+      <header className="sticky top-0 z-40 mb-4 w-full border-b border-slate-200 bg-white py-3 print:hidden">
+        <p className="text-sm font-black text-slate-900">کارنامهٔ تحصیلی معتبر است</p>
+      </header>
       <div className="w-full max-w-2xl space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
         {/* سربرگ: ارم دانشگاه + عنوان + عکس دانشجو (برای تطبیق هویت) */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">

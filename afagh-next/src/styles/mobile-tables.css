@@ -257,41 +257,6 @@
    لایهٔ ج — قابِ پنل (drawer همبرگری + تب‌های افقی + نوارِ عملیاتِ پایین)
    ───────────────────────────────────────────────────────────────────────── */
 
-/* سایدبارِ ادمین روی موبایل به کشوی کشویی (drawer) تبدیل می‌شود.
-   والدِ ناوبری باید `.app-shell` و خودِ سایدبار `.app-nav` باشد. */
-@media screen and (max-width: 768px) {
-  .app-nav {
-    position: fixed;
-    inset-block: 0;
-    inset-inline-start: 0;
-    width: min(82vw, 320px);
-    transform: translateX(100%);
-    transition: transform 0.25s ease;
-    z-index: 60;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.25);
-  }
-  .app-nav[data-open='true'] {
-    transform: translateX(0);
-  }
-  .app-nav__scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 55;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-  }
-  .app-nav__scrim[data-open='true'] {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  /* دکمهٔ همبرگر در هدرِ پنل (توسط AdminNav تزریق می‌شود) */
-  .app-nav__toggle {
-    display: inline-flex;
-  }
-}
-
 /* نوارِ تب‌ها روی موبایل افقی اسکرول می‌شود (بدون شکستن به چند ردیف) */
 .tabstrip {
   display: flex;

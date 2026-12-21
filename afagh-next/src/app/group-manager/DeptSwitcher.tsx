@@ -29,7 +29,7 @@ export default function DeptSwitcher({ depts, activeId }: { depts: HeadedDept[];
           disabled={pending}
           onClick={() => pick(d.id)}
           className={
-            'rounded-lg border px-2.5 py-1 transition-colors disabled:opacity-50 ' +
+            'inline-flex min-h-[44px] items-center rounded-lg border px-2.5 py-1 transition-colors disabled:opacity-50 ' +
             (d.id === activeId
               ? 'border-white bg-white font-bold text-teal-900'
               : 'border-teal-700 bg-teal-800/60 text-teal-100 hover:bg-teal-800')

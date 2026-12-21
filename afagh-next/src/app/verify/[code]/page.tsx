@@ -57,7 +57,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
   return (
     <div className="min-h-screen bg-slate-100 font-sans flex flex-col items-center py-10 px-4" dir="rtl">
       {/* هدر رسمی دانشگاه */}
-      <div className="text-center mb-6">
+      <div className="sticky top-0 z-40 mb-6 w-full border-b border-slate-200 bg-slate-100 py-3 text-center print:hidden">
         <div className="w-16 h-16 bg-gradient-to-tr from-indigo-950 to-indigo-800 rounded-full flex items-center justify-center mx-auto mb-3 shadow-lg text-white font-black text-2xl border-2 border-amber-400">
           آ
         </div>
