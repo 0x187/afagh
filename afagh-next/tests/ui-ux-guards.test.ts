@@ -211,5 +211,16 @@ ok(/setSubmitFail\(p => \(\{ attempts: \(p\?\.attempts \?\? 0\) \+ 1/.test(attem
   'هر تلاش ناموفق submit شمارندهٔ صادقانه را افزایش میدهد');
 ok(/submitFail &&/.test(attemptRunner), 'بنر ارسال ناموفق پس از موفقیت حذف میشود (setSubmitFail(null))');
 
+console.log('\n— شرط اجرای آزمون و صفحهٔ حضور QR (P1-E1 + اصلاح /p/[code]) —');
+const engineSrc = read(path.join(SRC, 'lib', 'online-exam-attempt-engine.ts'));
+const qrPage = read(path.join(SRC, 'app', 'p', '[code]', 'page.tsx'));
+ok(/webcamRequired: boolean/.test(engineSrc), 'StudentExamRow فیلد webcamRequired دارد (P1-E1)');
+ok(/e\."webcamRequired",/.test(engineSrc), 'کوئری فهرست دانشجو webcamRequired را میخواند');
+ok(/conditionBadges/.test(studentExams), 'نشان شرط اجرا (قفل/وبکم/تایمردار) در فهرست آزمونها هست');
+ok(!/text-\[9px\]/.test(qrPage), 'صفحهٔ حضور QR: هیچ متن ۹px باقی نمانده است');
+ok(!/text-3xs/.test(qrPage), 'صفحهٔ حضور QR: پلهٔ ۱۱px حذف شده است');
+ok(/rounded-lg px-4 py-2\.5 shadow-sm/.test(qrPage), 'دکمههای «ثبت حضور» QR هدف لمسی کافی دارند (~۳۷px)');
+ok(/px-3 py-1 text-base/.test(examGuard), 'دکمهٔ بستن اعلان نظارت هدف لمسی کافی دارد');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

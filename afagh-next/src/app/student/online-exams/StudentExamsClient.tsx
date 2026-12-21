@@ -46,8 +46,26 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
     }
   };
 
-  const actionFor = (r: StudentExamRow) => {
-    // آزمون با قفل سخت: ابتدا صفحهٔ پیش‌پرواز (تست دستگاه/SEB/وب‌کم) تا زمان
+/** P1-E1: نشان «شرط اجرا» — دانشجو پیش از شروع میفهمد چه انتظاری داشته باشد. */
+const conditionBadges = (r: StudentExamRow) => (
+  <>
+    {r.lockdownLevel === 'STRICT' && (
+      <span className="rounded bg-rose-100 px-1 py-0.5 text-xs font-bold text-rose-800">SEB</span>
+    )}
+    {r.lockdownLevel === 'BASIC' && (
+      <span className="rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800">قفل پایه</span>
+    )}
+    {r.lockdownLevel === 'NONE' && (
+      <span className="rounded bg-slate-100 px-1 py-0.5 text-xs font-bold text-slate-600">بدون قفل</span>
+    )}
+    {r.webcamRequired && (
+      <span className="rounded bg-indigo-100 px-1 py-0.5 text-xs font-bold text-indigo-800">وب‌کم</span>
+    )}
+    <span className="rounded bg-sky-100 px-1 py-0.5 text-xs font-bold text-sky-800">تایمردار</span>
+  </>
+);
+
+  const actionFor = (r: StudentExamRow) => {    // آزمون با قفل سخت: ابتدا صفحهٔ پیش‌پرواز (تست دستگاه/SEB/وب‌کم) تا زمان
     // آزمون با سردرگمی «چرا ذخیره نمی‌شود» نسوزد.
     const preflight = `/student/online-exams/${r.examId}/check`;
     if (r.activeAttemptId) {
@@ -139,12 +157,7 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
             <div className="mt-1 text-sm text-slate-600">{r.course}</div>
             <div className="mt-1 flex flex-wrap items-center gap-1 text-sm text-slate-600">
               <span>{EXAM_TYPE_LABELS[r.examType] ?? r.examType}</span>
-              {r.lockdownLevel === 'STRICT' && (
-                <span className="rounded bg-rose-100 px-1 py-0.5 text-xs font-bold text-rose-800">SEB</span>
-              )}
-              {r.lockdownLevel === 'BASIC' && (
-                <span className="rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800">قفل پایه</span>
-              )}
+              {conditionBadges(r)}
               <span>· {r.durationMinutes} دقیقه</span>
             </div>
             <div className="mt-1 text-sm text-slate-600">
@@ -181,12 +194,7 @@ export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] })
                 <td className="p-2.5 text-sm text-slate-600">{r.course}</td>
                 <td className="p-2.5 text-sm text-slate-600">
                   {EXAM_TYPE_LABELS[r.examType] ?? r.examType}
-                  {r.lockdownLevel === 'STRICT' && (
-                    <span className="mr-1 rounded bg-rose-100 px-1 py-0.5 text-xs font-bold text-rose-800">SEB</span>
-                  )}
-                  {r.lockdownLevel === 'BASIC' && (
-                    <span className="mr-1 rounded bg-amber-100 px-1 py-0.5 text-xs font-bold text-amber-800">قفل پایه</span>
-                  )}
+                  <span className="mr-1 inline-flex translate-y-0.5 items-center gap-1">{conditionBadges(r)}</span>
                 </td>
                 <td className="p-2.5 text-sm text-slate-600">
                   {r.startAt ? formatJalaliDateTime(r.startAt) : '—'} تا {r.endAt ? formatJalaliDateTime(r.endAt) : '—'}

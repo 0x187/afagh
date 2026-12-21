@@ -795,6 +795,8 @@ export interface StudentExamRow {
   attemptsAllowed: number;
   attemptsUsed: number;
   lockdownLevel: string;
+  /** وب‌کم برای این آزمون لازم است؟ (P1-E1: نشان شرط اجرا در فهرست) */
+  webcamRequired: boolean;
   activeAttemptId: number | null;
   lastAttemptId: number | null;
   lastScore: number | null;
@@ -817,7 +819,7 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
        خوانده شود، نه ارائهٔ اصلی آزمون؛ وگرنه دانشجوی گروه دوم نام درس دیگری
        می‌بیند. اگر ثبت‌نامی نبود، به ارائهٔ اصلی برمی‌گردیم. */
     select e.id, e.title, e."examType", e.status, e."startAt", e."endAt", e."durationMinutes",
-           e."attemptsAllowed", e."lockdownLevel",
+           e."attemptsAllowed", e."lockdownLevel", e."webcamRequired",
            coalesce(so.course, c.title) as course,
            (coalesce(so."gradesFinalizedAt", o."gradesFinalizedAt") is not null) as "grades_finalized",
            (select count(*) from "online_exam_attempts" a
@@ -881,6 +883,7 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     attemptsAllowed: Number(r.attemptsAllowed),
     attemptsUsed: Number(r.attempts_used ?? 0),
     lockdownLevel: String(r.lockdownLevel ?? 'NONE'),
+    webcamRequired: r.webcamRequired === true,
     activeAttemptId: r.active_attempt == null ? null : Number(r.active_attempt),
     lastAttemptId: r.last_attempt == null ? null : Number(r.last_attempt),
     lastScore: r.last_score == null ? null : Number(r.last_score),
