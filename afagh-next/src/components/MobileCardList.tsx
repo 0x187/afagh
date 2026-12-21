@@ -38,6 +38,8 @@ export type MobileCardListProps<T> = {
   renderHeader?: (row: T, index: number) => React.ReactNode;
   /** دکمه‌های پایینِ کارت */
   renderActions?: (row: T, index: number) => React.ReactNode;
+  /** دکمه‌های `renderActions` بلافاصله زیر سربرگ (نزدیک عنوان) نمایش داده شوند */
+  actionsFirst?: boolean;
   /** نمایش به‌صورت ستونی (بلوک) به جای گرید */
   block?: boolean;
   /** متن/المانِ خالی */
@@ -52,6 +54,7 @@ export default function MobileCardList<T>({
   renderLead,
   renderHeader,
   renderActions,
+  actionsFirst,
   block,
   empty,
   className,
@@ -95,6 +98,10 @@ export default function MobileCardList<T>({
             </div>
           ) : null}
 
+          {renderActions && actionsFirst && (
+            <div className="mc-card__foot mc-card__foot--first">{renderActions(row, i)}</div>
+          )}
+
           {fields.length > 0 && (
             <div className="mc-card__body">
               {fields.map((c) => (
@@ -114,7 +121,7 @@ export default function MobileCardList<T>({
             </div>
           )}
 
-          {renderActions && (
+          {renderActions && !actionsFirst && (
             <div className="mc-card__foot">{renderActions(row, i)}</div>
           )}
         </div>

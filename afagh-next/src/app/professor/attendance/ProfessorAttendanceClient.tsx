@@ -1411,6 +1411,7 @@ export default function ProfessorAttendanceClient({
         </div>
         <MobileCardList<StudentInfo>
           rows={visibleStudents}
+          actionsFirst
           getKey={st => st.id}
           empty={<div className="mc-empty">دانشجویی با این جست‌وجو/فیلتر یافت نشد.</div>}
           renderHeader={st => {

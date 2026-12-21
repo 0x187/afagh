@@ -188,6 +188,15 @@
   .mc-card__foot > * {
     flex: 1 1 auto;
   }
+  /* وقتی دکمه‌ها زیر سربرگ (عنوان) می‌آیند: خط جداکننده پایین‌شان باشد نه بالا */
+  .mc-card__foot--first {
+    margin-top: 0;
+    margin-bottom: 10px;
+    padding-top: 0;
+    padding-bottom: 8px;
+    border-top: 0;
+    border-bottom: 1px solid var(--b-100);
+  }
   .mc-empty {
     padding: 24px;
     text-align: center;
