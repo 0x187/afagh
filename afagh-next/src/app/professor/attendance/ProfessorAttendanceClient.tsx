@@ -908,8 +908,9 @@ export default function ProfessorAttendanceClient({
   return (
     <div className="space-y-5" dir="rtl">
       
-      {/* ── نوار حالت نمایش: «جلسات یک درس» / «همهٔ جلسات» ── */}
-      <div className="print:hidden flex flex-wrap items-center gap-2">
+      {/* ── نوار حالت نمایش: «جلسات یک درس» / «همهٔ جلسات» — فقط دسکتاپ؛
+          در موبایل نما همیشه «جلسات این درس» است و دکمه‌ها فضای صفحه را نمی‌گیرند. ── */}
+      <div className="print:hidden hidden md:flex flex-wrap items-center gap-2">
         <button
           onClick={() => setViewMode('course')}
           className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black transition ${
@@ -1031,8 +1032,8 @@ export default function ProfessorAttendanceClient({
       )}
 
       {/* Header Bar */}
-      <div className="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div className="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 flex flex-col gap-4">
+        <div className="order-2 md:order-none flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
@@ -1042,7 +1043,7 @@ export default function ProfessorAttendanceClient({
                   {termTitle || 'نیمسال تعیین نشده'} · استاد: {profDisplayName}
                 </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            <h1 className="sr-only md:not-sr-only text-xl sm:text-2xl font-extrabold tracking-tight">
               📋 ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
             </h1>
           </div>
@@ -1068,8 +1069,9 @@ export default function ProfessorAttendanceClient({
           </div>
         </div>
 
-        {/* Controls: Select Course, Select Session & Auto-Loaded Date */}
-        <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        {/* Controls: Select Course, Select Session & Auto-Loaded Date
+            در موبایل این جعبهٔ انتخاب بالای صفحه (قبل از عنوان/دکمه‌ها) می‌آید. */}
+        <div className="order-1 md:order-none bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
             <label className="text-indigo-200 font-bold block mb-1">۱. انتخاب کلاس و درس:</label>
             <select
