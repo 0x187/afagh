@@ -151,14 +151,25 @@ export default function ProfessorNav({
                 <span className="text-xs font-bold text-slate-600 dark:text-slate-300">حالت شب/روز</span>
                 <ThemeToggle />
               </div>
-              <form action={logoutAction}>
-                <button
-                  type="submit"
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-rose-500"
-                >
-                  <span>خروج از سامانه</span>
-                </button>
-              </form>
+              {/* خروج — دکمهٔ آیکونیِ کوچک (بازخورد: دکمهٔ تمام‌عرض خیلی بزرگ بود).
+                  هدف لمسی ۴۴px حفظ می‌شود ولی فقط یک مربع کوچک با آیکون در می‌آید؛
+                  نام دسترس‌پذیر از طریق `aria-label`/`title` می‌ماند. */}
+              <div className="flex justify-end">
+                <form action={logoutAction}>
+                  <button
+                    type="submit"
+                    aria-label="خروج از سامانه"
+                    title="خروج از سامانه"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition hover:bg-rose-100 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden focusable="false">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                  </button>
+                </form>
+              </div>
             </div>
             <div className="p-2 space-y-1">
               {PROFESSOR_NAV.map(n => {
