@@ -164,7 +164,10 @@ export default function ProfessorNav({
                 سوییچر روی شیت سفید خوانا بمانند. خودِ این ردیف `relative` است تا
                 پنل بازشوی هر دو سوییچر در موبایل نسبت به کل عرض شیت باز شود. */}
             <div className="relative flex items-center gap-1.5 bg-slate-900 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
-              <div className="min-w-0 flex-1">
+              {/* بدون flex-1: کادر نیمسال به اندازهٔ محتوای خود می‌ماند (و با max-w-16
+                  عنوان بلند را کوتاه می‌کند) تا دکمهٔ کارتابل دقیقاً کنارش بنشیند، نه
+                  ته ردیف. */}
+              <div className="min-w-0">
                 <TermSwitcher terms={terms} selectedId={selectedId} />
               </div>
               <PanelSwitcher
