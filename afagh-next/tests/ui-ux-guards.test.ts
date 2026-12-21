@@ -247,6 +247,11 @@ ok(/NotificationsBell/.test(studentExams) && /aria-expanded/.test(bellSrc),
   'زنگ اعلان در صفحهٔ آزمونها نصب و با aria-expanded قابل دسترس است');
 ok(/'pref'/.test(read(path.join(SRC, 'app', 'api', 'student', 'notifications', 'route.ts'))),
   'تغییر ترجیح اعلان آزمون از سمت کلاینت ذخیره میشود');
+const gradingEngine = read(path.join(SRC, 'lib', 'online-exam-grading-engine.ts'));
+ok(/notifyGradePublished/.test(gradingEngine) && /result\.status === 'GRADED'/.test(gradingEngine),
+  'اعلان «نمره نهایی شد» پس از تصحیح دستی کامل emit میشود');
+ok(/EXAM_GRADE_PUBLISHED/.test(gradingEngine) && /optedOut/.test(gradingEngine),
+  'انتشار گروهی نتایج اعلان درونسامانه‌ای با فیلتر ترجیح کاربر میفرستد');
 
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);
