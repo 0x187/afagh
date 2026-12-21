@@ -463,7 +463,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
    گارد: tests/input-width-precedence.test.ts
    ───────────────────────────────────────────────────────────── */
 @layer components {
-  .input { @apply w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/35; }
+  .input { @apply w-full rounded-xl border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 dark:placeholder:text-slate-400; }
   /* نشانگرِ فوکوسِ عمومی (:focus-visible در بالای فایل) روی .input دوتایی
      نشود؛ همین‌جا و **داخل** لایه، تا هیچ `.input`ای بیرون از
      `@layer components` تعریف نشود (گارد: tests/input-width-precedence.test.ts). */
