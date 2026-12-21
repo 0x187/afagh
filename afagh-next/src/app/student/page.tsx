@@ -386,9 +386,14 @@ export default async function StudentDashboardPage() {
       {/* 4. TODAY'S LIVE VIRTUAL CLASSES — کارت آزمون حذف شد: صفحهٔ اختصاصی */}
       {/* /student/exam-card از «دسترسی سریع» در دسترس است و تکرارش اینجا شلوغی بود. */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 gap-5">
+      {/* بدنهٔ داشبورد در دسکتاپ ستون‌بندی می‌شود (نقشهٔ دسکتاپ P0-4):
+          پیش‌ازاین `grid-cols-1` در تمام عرض‌ها بود و کارت‌ها در بدنهٔ
+          ۱۶۰۰px تمام‌عرض می‌شدند و خطوط متن از ۸۰ نویسه می‌گذشتند.
+          حالا در `xl` کلاس‌های آنلاین ۲ ستون و بنر پیام‌رسان ۱ ستون‌اند
+          (در موبایل همان ترتیب تک‌ستونهٔ پیشین). */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         {/* Virtual Classes Widget */}
-        <div className="card bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3.5">
+        <div className="card bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3.5 xl:col-span-2">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <span className="text-xl">💻</span>
@@ -396,7 +401,7 @@ export default async function StudentDashboardPage() {
                 <h3 className="font-black text-slate-900 text-sm">
                   کلاس‌های آنلاین و جلسات وبینار LMS (امروز)
                 </h3>
-                <p className="text-2xs text-slate-500">
+                <p className="max-w-[70ch] text-2xs text-slate-500">
                   اتصال مستقیم به سرور BigBlueButton دانشگاه با پروتکل امن SSO
                 </p>
               </div>
@@ -411,7 +416,7 @@ export default async function StudentDashboardPage() {
 
           <div className="space-y-2.5">
             {liveVirtualClasses.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-3">
+              <p className="max-w-[70ch] text-xs text-slate-500 text-center py-3">
                 جلسهٔ کلاس مجازی برای دروس {filteredTerm ? 'نیمسال انتخابی' : 'ترم جاری'} شما ثبت نشده است.
               </p>
             ) : (
@@ -434,7 +439,7 @@ export default async function StudentDashboardPage() {
                         </span>
                       )}
                     </div>
-                    <p className="text-2xs text-slate-600">
+                    <p className="max-w-[70ch] text-2xs text-slate-600">
                       استاد: {vc.professorId ? profMap.get(vc.professorId) || 'نامشخص' : 'نامشخص'} · اتاق مجازی: {vc.meetingId}
                       {vc.isRunning && (vc.currentAttendanceCount ?? 0) > 0
                         ? ` · ${Number(vc.currentAttendanceCount).toLocaleString('fa-IR')} شرکت‌کننده فعال`
@@ -452,6 +457,10 @@ export default async function StudentDashboardPage() {
             )}
           </div>
         </div>
+        {/* بنر اتصال پیام‌رسان — ستون سومِ شبکه در دسکتاپ و زیرِ کارت
+            کلاس‌ها در موبایل (پایین صفحه می‌ماند تا محتوای اصلی را
+            پایین نراند). */}
+        <MessengerOnboardBanner />
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
@@ -459,9 +468,6 @@ export default async function StudentDashboardPage() {
           (/student/enroll) منتقل شد تا صفحهٔ اول دانشجو شلوغ نشود.
           ───────────────────────────────────────────────────────────── */}
 
-      {/* بنر اتصال پیام‌رسان — عمداً انتهای صفحه: پیش‌تر بالای داشبورد بود و
-          محتوای اصلی را پایین می‌راند؛ حالا بدون اشغال فضای بالای صفحه است. */}
-      <MessengerOnboardBanner />
     </div>
   );
 }

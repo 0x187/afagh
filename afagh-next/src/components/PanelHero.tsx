@@ -112,7 +112,7 @@ export default function PanelHero({
           </div>
 
           {subtitle ? (
-            <p className="mt-2 text-2xs font-bold leading-6 text-slate-500 sm:text-xs">{subtitle}</p>
+            <p className="mt-2 max-w-[70ch] text-2xs font-bold leading-6 text-slate-500 sm:text-xs">{subtitle}</p>
           ) : null}
 
           {chips ? <div className="mt-2.5 flex flex-wrap items-center gap-1.5">{chips}</div> : null}

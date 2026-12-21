@@ -12,9 +12,9 @@ export default function AnnouncementsBanner({ items }: { items: AnnouncementDto[
         >
           <p className="flex items-center gap-1.5 text-sm font-black">
             <span aria-hidden>📢</span>
-            <span>{a.title}</span>
+            <span dir="auto">{a.title}</span>
           </p>
-          <p className="mt-1.5 whitespace-pre-wrap text-xs leading-6 font-medium text-amber-900/90">{a.body}</p>
+          <p className="mt-1.5 max-w-[70ch] whitespace-pre-wrap text-xs leading-6 font-medium text-amber-900/90" dir="auto">{a.body}</p>
         </div>
       ))}
     </div>
