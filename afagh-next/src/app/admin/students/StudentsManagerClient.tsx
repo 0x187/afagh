@@ -1212,7 +1212,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <p className="text-center text-amber-700 bg-amber-50 border border-amber-200 rounded p-3 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">کارنامه‌ای برای این دانشجو یافت نشد (ممکن است نمرات در مرحلهٔ انتقال باشد).</p>
  ) : transcriptView === 'simple' ? (
  <div className="overflow-x-auto border border-slate-300 rounded">
- <table className="w-full text-right text-2xs rt rt--scroll">
+ <table className="dt-head w-full text-right text-2xs rt rt--scroll">
+ <caption className="sr-only">کارنامهٔ دانشجو</caption>
  <thead className="bg-slate-100 border-b border-slate-300 font-bold">
  <tr>
  <th scope="col" className="p-1.5">ترم</th>
@@ -1565,7 +1566,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </div>
 
  <div className="overflow-x-auto border border-slate-300 rounded">
- <table className="w-full min-w-[900px] table-fixed text-right text-xs rt rt--scroll">
+ <table className="dt-head w-full min-w-[900px] table-fixed text-right text-xs rt rt--scroll">
+ <caption className="sr-only">فهرست استادان و کارکنان</caption>
  <colgroup>
  <col style={{ width: 150 }} />
  <col style={{ width: 90 }} />
@@ -1604,12 +1606,12 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </button>
  </td>
  <td className="p-2 font-mono font-bold text-slate-900 whitespace-nowrap" dir="ltr">{st.staffCode}</td>
- <td className="p-2 font-bold break-words">{st.firstName} {st.lastName}</td>
+ <td className="p-2 font-bold break-words" dir="auto">{st.firstName} {st.lastName}</td>
  <td className="p-2 font-mono whitespace-nowrap" dir="ltr">{st.nationalCode}</td>
- <td className="p-2">{st.departmentName && st.departmentName !== '—' ? st.departmentName : '—'}</td>
- <td className="p-2 font-semibold text-indigo-950 whitespace-nowrap">{st.academicRank}</td>
- <td className="p-2 whitespace-nowrap">{st.degree}</td>
- <td className="p-2 whitespace-nowrap">{st.staffType}</td>
+ <td className="p-2" dir="auto">{st.departmentName && st.departmentName !== '—' ? st.departmentName : '—'}</td>
+ <td className="p-2 font-semibold text-indigo-950 whitespace-nowrap" dir="auto">{st.academicRank}</td>
+ <td className="p-2 whitespace-nowrap" dir="auto">{st.degree}</td>
+ <td className="p-2 whitespace-nowrap" dir="auto">{st.staffType}</td>
  </tr>
  ))}
  </tbody>
@@ -1852,7 +1854,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <p className="text-center text-slate-500 py-8 bg-slate-50 rounded-lg border border-slate-200">هیچ لاگ تغییری برای نمرات این دانشجو در سامانه ثبت نشده است.</p>
  ) : (
  <div className="border border-slate-300 rounded-lg overflow-x-auto">
- <table className="w-full text-right text-2xs rt rt--scroll">
+ <table className="dt-head w-full text-right text-2xs rt rt--scroll">
+ <caption className="sr-only">سوابق تغییرات نمرات دانشجو</caption>
  <thead className="bg-slate-100 border-b border-slate-300 font-bold">
  <tr>
  <th scope="col" className="p-2">#</th>

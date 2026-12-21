@@ -499,7 +499,8 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  </div>
 
  <div className="card overflow-x-auto">
- <table className="w-full text-sm rt rt--scroll hidden md:table">
+ <table className="dt-head w-full text-sm rt rt--scroll hidden md:table">
+ <caption className="sr-only">فهرست دروس و کارشناسان</caption>
  <thead className="bg-slate-900 text-white">
  <tr>
  <th scope="col" className="p-2 w-8">
@@ -539,12 +540,12 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  />
  </td>
  <td className="p-2 text-slate-500">{r.offeringId}</td>
- <td className="p-2 font-bold">{r.courseTitle}</td>
+ <td className="p-2 font-bold" dir="auto">{r.courseTitle}</td>
  <td className="p-2">{r.groupNumber}</td>
- <td className="p-2 font-bold text-slate-800">
+ <td className="p-2 font-bold text-slate-800" dir="auto">
  {r.rooms.length ? r.rooms.join(' · ') : <span className="text-slate-400 font-normal">بدون اتاق</span>}
  </td>
- <td className="p-2 min-w-[240px]">
+ <td className="p-2 min-w-[240px]" dir="auto">
  <div className="flex flex-wrap items-center gap-1">
  {ids.map((id) => (
  <span

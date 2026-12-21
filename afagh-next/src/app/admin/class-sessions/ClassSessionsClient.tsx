@@ -186,7 +186,8 @@ export default function ClassSessionsClient({
  )}
 
  <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
- <table className="w-full text-xs rt rt--scroll hidden md:table">
+ <table className="dt-head w-full text-xs rt rt--scroll hidden md:table">
+ <caption className="sr-only">فهرست جلسات کلاس</caption>
  <thead>
  <tr className="bg-slate-900 text-center text-2xs text-white">
  <th scope="col" className="p-2.5">جلسه</th>
@@ -209,7 +210,7 @@ export default function ClassSessionsClient({
  <td className="p-2.5 text-center font-mono font-black text-slate-700">{faNum(s.sessionNo)}</td>
  <td className="p-2.5 text-center font-mono">{faNum(s.sessionDate)}</td>
  <td className="p-2.5 text-center font-mono text-3xs text-slate-500" dir="ltr">{s.startTime}–{s.endTime}</td>
- <td className="p-2.5 text-center text-slate-600">{s.roomName ?? '—'}</td>
+ <td className="p-2.5 text-center text-slate-600" dir="auto">{s.roomName ?? '—'}</td>
  <td className="p-2.5 text-center">
  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-3xs font-black text-slate-700">
  {STATUS_FA[s.status] ?? s.status}

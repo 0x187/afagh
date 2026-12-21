@@ -38,7 +38,7 @@ function SlotLine({ s }: { s: ConflictSlot }) {
  <span className="font-mono text-2xs text-slate-500" dir="ltr">
  {s.courseCode}
  </span>{' '}
- <span className="text-[12px]">{s.courseTitle}</span>
+ <span className="text-[12px]" dir="auto">{s.courseTitle}</span>
  <span className="text-2xs text-slate-500">
  {' '}
  • گروه {fa(s.groupNumber)} • {fa(s.enrolledCount)} نفر
@@ -352,7 +352,8 @@ export default function ScheduleConflictsClient({ terms }: { terms: Term[] }) {
  {/* ── نمای دسکتاپ ── */}
  <div className="card hidden md:block">
  <div className="overflow-x-auto">
- <table className="w-full text-right text-xs rt rt--scroll">
+ <table className="dt-head w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">گزارش تداخل‌های برنامهٔ هفتگی</caption>
  <thead>
  <tr className="text-slate-500">
  <th scope="col" className="p-2">موجودیتِ درگیر</th>
@@ -368,7 +369,7 @@ export default function ScheduleConflictsClient({ terms }: { terms: Term[] }) {
  const rev = reasonOf(g);
  return (
  <tr key={g.key} className="border-t border-slate-100 dark:border-slate-700 align-top">
- <td className="p-2 font-medium">
+ <td className="p-2 font-medium" dir="auto">
  <div className="space-y-0.5">
  {g.entities.map((e) => (
  <div key={`${e.kind}:${e.id}`} className="flex items-center gap-1">

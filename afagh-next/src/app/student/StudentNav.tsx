@@ -85,19 +85,19 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
         key={n.href}
         href={n.href}
         onClick={() => setOpen(false)}
-        className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-bold transition-all ${
+        className={`flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl font-bold transition-all ${
           active
             ? 'bg-emerald-700 text-white shadow-md'
             : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
         }`}
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span aria-hidden className="text-base">{n.icon}</span>
           <span>{n.label}</span>
         </div>
         {n.badge && (
           <span
-            className={`text-2xs px-1.5 py-0.5 rounded font-mono font-black ${
+            className={`shrink-0 text-2xs px-1.5 py-0.5 rounded font-mono font-black ${
               active ? 'bg-emerald-900 text-emerald-100' : 'bg-slate-100 text-slate-600'
             }`}
           >
@@ -185,9 +185,9 @@ export default function StudentNav({ isPostgraduate = true }: { isPostgraduate?:
               <Link prefetch={false}
                 href="/help/student"
                 onClick={() => setOpen(false)}
-                className="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 transition"
+                className="flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 transition"
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span aria-hidden>📖</span>
                   <span>راهنمای دانشجو</span>
                 </div>

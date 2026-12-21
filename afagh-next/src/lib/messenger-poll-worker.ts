@@ -146,7 +146,12 @@ export function startPolling(channel: MessengerChannel): { ok: boolean; error?: 
         log.warn('poll_lock_lost', { channel });
         stop();
       }
-    } catch { /* ضربان بعدی تلاش می‌کند */ }
+    } catch {
+      // خطای Redis در احراز مالکیت = قفل از دست رفته تلقی شود (fail-closed):
+      // فرضِ مالکیت هنگام قطعی، پولر دوم می‌سازد و getUpdates خطای 409 می‌گیرد؛
+      // این نمونه می‌ایستد و نمونهٔ منتظر پس از انقضای قفل ادامه می‌دهد.
+      if (!stopped) stop();
+    }
   }, HEARTBEAT_MS);
 
   (async () => {
@@ -171,7 +176,9 @@ export function startPolling(channel: MessengerChannel): { ok: boolean; error?: 
 
     while (!stopped) {
       try {
-        const owner = await redis.get(lockKey).catch(() => instanceId);
+        // خطای Redis در خواندن مالک قفل = مالک نیستیم (fail-closed)؛ وگرنه
+        // نمونهٔ کهنه پس از گرفتن قفل توسط نمونهٔ دیگر همچنان poll می‌کند و 409 می‌سازد.
+        const owner = await redis.get(lockKey).catch(() => null);
         if (owner !== instanceId) { log.warn('poll_lock_lost', { channel }); break; }
 
         const { updates, ok } = await fetchUpdates(channel, offset);

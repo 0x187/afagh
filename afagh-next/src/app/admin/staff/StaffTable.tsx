@@ -177,7 +177,8 @@ export default function StaffTable({
  </div>
  )}
  <div className="overflow-x-auto">
- <table className="w-full table-fixed text-right text-xs rt rt--scroll hidden md:table">
+ <table className="dt-head w-full table-fixed text-right text-xs rt rt--scroll hidden md:table">
+<caption className="sr-only">فهرست کارکنان</caption>
  <colgroup>
  <col style={{ width: 150 }} />
  <col style={{ width: 100 }} />
@@ -211,11 +212,11 @@ export default function StaffTable({
  const myRoles = userRoleIds[r.userId] ?? [];
  return (
  <tr key={r.userId} className={'border-t ' + (r.active === 1 ? 'border-slate-100' : 'border-slate-100 opacity-55') + (heads.has(r.userId) ? ' bg-teal-50' : '')}>
- <td className="p-2 font-medium">{r.name} {r.family}</td>
+ <td className="p-2 font-medium" dir="auto">{r.name} {r.family}</td>
  <td className="p-2" dir="ltr">{r.staffCode}</td>
- <td className="p-2">{r.dept ?? '—'}</td>
- <td className="p-2">{r.rank ?? r.type ?? '—'}</td>
- <td className="p-2 text-slate-600">{(ledBy[r.userId] ?? []).join('، ') || '—'}</td>
+ <td className="p-2" dir="auto">{r.dept ?? '—'}</td>
+ <td className="p-2" dir="auto">{r.rank ?? r.type ?? '—'}</td>
+ <td className="p-2 text-slate-600" dir="auto">{(ledBy[r.userId] ?? []).join('، ') || '—'}</td>
  <td className="p-2">
  <form action={toggleActiveAction}>
  <input type="hidden" name="staffId" value={r.staffId} />

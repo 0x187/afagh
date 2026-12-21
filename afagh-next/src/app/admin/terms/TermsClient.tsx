@@ -346,7 +346,8 @@ export default function TermsClient({
  </div>
  ) : (
  <div className="overflow-x-auto">
- <table className="hidden md:table w-full text-2xs rt rt--scroll">
+ <table className="dt-head hidden md:table w-full text-2xs rt rt--scroll">
+ <caption className="sr-only">فهرست نیمسال‌ها</caption>
  <thead>
  <tr className="bg-slate-50 border-b text-slate-600">
  <th scope="col" className="px-2 py-1 text-right">کد</th>
@@ -368,7 +369,7 @@ export default function TermsClient({
  }`}
  >
  <td className="px-2 py-1 font-mono">{t.termCode}</td>
- <td className="px-2 py-1">{t.title}</td>
+ <td className="px-2 py-1" dir="auto">{t.title}</td>
  <td className="px-2 py-1 text-slate-500">
  {TERM_TYPE_LABEL[t.termType] ?? t.termType}
  </td>

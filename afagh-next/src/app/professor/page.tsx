@@ -28,6 +28,7 @@ import PanelHero from '@/components/PanelHero';
 import Icon from '@/components/ui/Icon';
 import { getTodayLiveClasses, hasVirtualClassroomSetup } from '@/lib/moodle-bbb';
 import { professorTermFilter } from '@/lib/professor-term-filter';
+import { listInboxForUser } from '@/lib/message-center';
 import {
   getProfessorMergedClasses,
   mergedDisplayTitle,
@@ -64,7 +65,7 @@ export default async function ProfessorHome() {
   const [uniRow] = uniRows;
   const needLogoFallback = !uniRow?.logoUrl;
 
-  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows] = await Promise.all([
+  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows, inboxPreview] = await Promise.all([
     term ? getProfessorMergedClasses(me.id, term.id, universityId) : Promise.resolve(null),
     term
       ? db.select({ id: professor_term_contracts.id, contractType: professor_term_contracts.contractType, baseDutyUnits: professor_term_contracts.baseDutyUnits })
@@ -85,6 +86,11 @@ export default async function ProfessorHome() {
       ? db.select({ n: count() }).from(professor_availabilities)
           .where(and(eq(professor_availabilities.staffId, me.id), eq(professor_availabilities.termId, term.id)))
       : Promise.resolve([]),
+    // پیش‌نمایش صندوق پیام برای «وظیفهٔ بعدی» — فقط شمارش خوانده‌نشده لازم
+    // است، پس صفحه‌اول با اندازهٔ ۱ گرفته می‌شود (همان الگوی کارتابل دانشجو).
+    !demo && universityId
+      ? listInboxForUser(user.id, universityId, 1, 1).catch(() => null)
+      : Promise.resolve(null),
   ]);
   const availabilityCount = Number(availabilityRows?.[0]?.n ?? 0);
   const universityLogoUrl = uniRow?.logoUrl || logoFallback || null;
@@ -107,6 +113,12 @@ export default async function ProfessorHome() {
     : termDocs.length > 0
       ? 'PENDING'
       : 'NONE';
+
+  // داده‌های «وظیفهٔ بعدی» — همه از همین صفحه: جلسهٔ زندهٔ امروز (همان
+  // منبعی که ویجت کلاس مجازی می‌خواند)، شمارش پیام خوانده‌نشده و وضعیت
+  // امضای سند و ساعات حضور این ترم که بالا محاسبه شده‌اند.
+  const unreadCount = inboxPreview?.unreadCount ?? 0;
+  const runningSession = (demo ? DEMO_LIVE_SESSIONS : liveSessions).find(s => s.isRunning) ?? null;
 
   const termTitle = demo ? DEMO_TERM_TITLE : term?.title ?? '';
 
@@ -239,6 +251,35 @@ export default async function ProfessorHome() {
           stats={stats.map(s => ({ label: s.label, value: s.value, tone: s.tone, title: s.title }))}
         />
       </div>
+
+      {/* وظیفهٔ بعدی (نقشهٔ موبایل P1-2 — همتای کارتابل دانشجو؛ مجاز در سند
+          تصمیم §۴): مهم‌ترین کارِ بازِ استاد در یک نوار — کلاسِ زندهٔ آنلاین ←
+          پیامِ خوانده‌نشده ← سندِ در انتظارِ امضا ← ساعاتِ حضورِ ثبت‌نشدهٔ
+          ترم. جلسهٔ غیرِزنده عمداً در اولویت نیست چون ساعتِ برگشتیِ
+          `getTodayLiveClasses` ممکن است جلسهٔ گذشتهٔ امروز یا روزِ دیگری
+          باشد و ادعای «کلاسِ بعدی» با آن درست از آب درنمی‌آید. */}
+      {(runningSession || unreadCount > 0 || (!demo && signatureStatus === 'PENDING') || (!demo && term && availabilityCount === 0)) && (
+        <div className="order-4 card flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 sm:p-4">
+          <p className="min-w-0 text-sm font-bold text-indigo-950">
+            📌 وظیفهٔ بعدی:{' '}
+            {runningSession ? (
+              <>کلاس <span dir="auto" className="font-black">«{runningSession.courseTitle}»</span> هم‌اکنون در حال برگزاری است.</>
+            ) : unreadCount > 0 ? (
+              <>{unreadCount.toLocaleString('fa-IR')} پیام خوانده‌نشده در صندوق پیام‌های شما هست.</>
+            ) : signatureStatus === 'PENDING' ? (
+              <>سند قرارداد این ترم در انتظار امضای دیجیتال روی سامانه است.</>
+            ) : (
+              <>بازه‌های اعلام ساعات حضور این ترم هنوز ثبت نشده‌اند.</>
+            )}
+          </p>
+          <Link prefetch={false}
+            href={runningSession ? '/professor/virtual-classes' : unreadCount > 0 ? '/professor/messages' : signatureStatus === 'PENDING' ? '/professor/finance-documents' : '/professor/availability'}
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white transition hover:bg-indigo-800"
+          >
+            {runningSession ? 'ورود به کلاس' : unreadCount > 0 ? 'مشاهدهٔ پیام‌ها' : signatureStatus === 'PENDING' ? 'مشاهده و امضای اسناد' : 'ثبت ساعات حضور'}
+          </Link>
+        </div>
+      )}
 
       {/* عنوانِ بخشِ دسترسی سریع — پیش‌تر شبکهٔ کاشی‌ها بدون سرفصل شروع می‌شد
           و در موبایل معلوم نبود این کاشی‌ها «میان‌بر»اند یا محتوای صفحه. */}

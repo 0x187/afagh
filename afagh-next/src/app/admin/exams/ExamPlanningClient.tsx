@@ -362,7 +362,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  </div>
  )}
  <div className="overflow-x-auto">
- <table className="w-full border-collapse text-xs rt rt--scroll">
+ <table className="dt-head w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">سشن‌های امتحان</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800">سشن</th>
@@ -386,7 +387,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <div className="space-y-0.5">
  {s.proctors.map((p, i) => (
  <div key={i} className="flex items-center justify-between gap-2">
- <span className="font-bold text-slate-800">{p.name}</span>
+ <span className="font-bold text-slate-800" dir="auto">{p.name}</span>
  <span className="text-3xs text-slate-500">{(ATT_LABELS[p.attendanceStatus] ?? ATT_LABELS.PENDING).label}</span>
  </div>
  ))}
@@ -423,7 +424,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  </div>
  )}
  <div className="overflow-x-auto">
- <table className="hidden md:table w-full border-collapse text-xs rt rt--scroll">
+ <table className="dt-head hidden md:table w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">دروس دارای برنامهٔ امتحان</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800">کد درس</th>
@@ -439,13 +441,13 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {courses.map((c, idx) => (
  <tr key={c.offeringId} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
  <td className="p-2.5 border border-slate-200 font-mono text-center font-bold text-indigo-900">{c.courseCode}</td>
- <td className="p-2.5 border border-slate-200 font-extrabold text-right">{c.courseTitle}</td>
+ <td className="p-2.5 border border-slate-200 font-extrabold text-right" dir="auto">{c.courseTitle}</td>
  <td className="p-2.5 border border-slate-200 text-center font-bold">{faNum(c.groupNumber)}</td>
- <td className="p-2.5 border border-slate-200 font-bold">{c.professorName}</td>
+ <td className="p-2.5 border border-slate-200 font-bold" dir="auto">{c.professorName}</td>
  <td className="p-2.5 border border-slate-200 text-center font-mono font-bold">
  {c.examDate ? `${faNum(c.examDate)} — ${faNum(c.startTime)} تا ${faNum(c.endTime)}` : '—'}
  </td>
- <td className="p-2.5 border border-slate-200 text-center font-bold">{c.roomName} <span className="text-3xs text-slate-400">({c.buildingName})</span></td>
+ <td className="p-2.5 border border-slate-200 text-center font-bold" dir="auto">{c.roomName} <span className="text-3xs text-slate-400">({c.buildingName})</span></td>
  <td className="p-2.5 border border-slate-200 text-center">
  {c.expectedSheets === 0 && c.deliveredSheets === 0 ? (
  <span className="text-slate-400 font-bold">بسته ثبت نشده</span>
@@ -627,7 +629,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  </div>
  ) : (
  <div className="overflow-x-auto">
- <table className="w-full border-collapse text-xs rt rt--scroll">
+ <table className="dt-head w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">رادار ظرفیت امتحانی</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800">تاریخ</th>

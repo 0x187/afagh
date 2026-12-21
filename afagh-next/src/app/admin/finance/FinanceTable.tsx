@@ -69,7 +69,7 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
       )}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 hidden md:block">
-      <table className="w-full min-w-[1180px] table-fixed text-right text-sm rt">
+      <table className="dt-head w-full min-w-[1180px] table-fixed text-right text-sm rt">
         <caption className="sr-only">وضعیت مالی دانشجویان</caption>
         <colgroup>
           <col style={{ width: 215 }} />
@@ -112,7 +112,7 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
                 i % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'
               }`}
             >
-              <td className="p-2">
+              <td className="p-2" dir="auto">
                 <div className="flex items-center gap-2">
                   <span
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-2xs font-black text-white shadow-sm ${
@@ -139,10 +139,10 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
                 </div>
               </td>
               <td className="p-2 font-mono text-xs text-slate-600" dir="ltr">{s.studentCode || '—'}</td>
-              <td className="p-2 text-xs text-slate-600">
+              <td className="p-2 text-xs text-slate-600" dir="auto">
                 <span className="block truncate" title={s.majorTitle || undefined}>{s.majorTitle || '—'}</span>
               </td>
-              <td className="p-2 text-xs text-slate-600"><span className="block truncate" title={s.degreeTitle || undefined}>{s.degreeTitle || '—'}</span></td>
+              <td className="p-2 text-xs text-slate-600" dir="auto"><span className="block truncate" title={s.degreeTitle || undefined}>{s.degreeTitle || '—'}</span></td>
               <td className="p-2 text-xs text-slate-600">{faYear(s.entryYear)}</td>
               <td className="p-2 text-xs text-slate-700">{fa(s.charges)}</td>
               <td className="p-2 text-xs text-violet-700">{money(s.discounts)}</td>

@@ -180,13 +180,24 @@ export default function LoginCard({
     setBusy(true);
     setErr(null);
     setInfo(null);
-    let res: Awaited<ReturnType<typeof requestLoginOtpAction>> | null;
-    try {
-      res = await requestLoginOtpAction(code, otpMobile);
-    } catch (e) {
-      setErr(errFromException(e, 'ارسال کد انجام نشد.'));
-      setBusy(false);
-      return;
+    let res: Awaited<ReturnType<typeof requestLoginOtpAction>> | null = null;
+    // یک تلاش مجدد خودکار فقط روی خطای استثنای ارتباط (مثلاً قطع شدن درخواست
+    // وسط بازسازی سرویس هنگام به‌روزرسانی)؛ پاسخ خطای ساخت‌یافتهٔ سرور
+    // (مثل سقف نرخ تلاش) عمداً تلاش مجدد نمی‌شود. اگر تلاش اول رسیده و پاسخ
+    // گم شده باشد، کد دوم همان کد معتبر نهایی است (کد قبلی باطل می‌شود).
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        res = await requestLoginOtpAction(code, otpMobile);
+        break;
+      } catch (e) {
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 2500));
+          continue;
+        }
+        setErr(errFromException(e, 'ارسال کد انجام نشد.'));
+        setBusy(false);
+        return;
+      }
     }
     if (!res) {
       setErr({ message: 'پاسخی از سامانه دریافت نشد.', nextStep: 'صفحه را تازه‌سازی کنید و دوباره تلاش کنید.' });

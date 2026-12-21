@@ -315,5 +315,41 @@ for (const lf of ['admin', 'professor', 'student', 'group-manager', 'proctor']) 
 ok(/logReauthExpiry\('admin'/.test(read(path.join(SRC, 'app', 'admin', 'layout.tsx'))),
   'انقضای reaauth با لاگ پاک‌سازی‌شده ثبت می‌شود');
 
+console.log('\n— موج پوشش جدول‌ها و کارتابل استاد (دو ایجنت) —');
+const profDashSrc = read(path.join(SRC, 'app', 'professor', 'page.tsx'));
+ok(/وظیفهٔ بعدی/.test(profDashSrc) && /listInboxForUser/.test(profDashSrc) && /runningSession/.test(profDashSrc),
+  'کارتابل استاد وظیفهٔ بعدی (کلاس زنده ← پیام خوانده‌نشده) دارد');
+ok(/min-h-\[44px\]/.test(read(path.join(SRC, 'app', 'student', 'StudentNav.tsx'))),
+  'ردیف‌های شیت و راهنمای موبایل دانشجو کف ۴۴px دارند');
+const portalNavSrc = read(path.join(SRC, 'components', 'portal', 'PortalNav.tsx'));
+ok(/import DensityToggle/.test(portalNavSrc) && /<DensityToggle \/>/.test(portalNavSrc),
+  'تاگل تراکم جدول در فوتر سایدبار مشترک پرتال‌ها هست');
+for (const [tf, tl] of [
+  ['finance/FinanceTable.tsx', 'مالی'],
+  ['staff/StaffTable.tsx', 'کارکنان'],
+  ['exams/ExamPlanningClient.tsx', 'برنامه‌ریزی آزمون'],
+  ['terms/TermsClient.tsx', 'نیمسال‌ها'],
+  ['class-sessions/ClassSessionsClient.tsx', 'جلسات کلاس'],
+  ['edu-expert-assign/EduExpertAssignClient.tsx', 'کارشناس آموزش'],
+  ['schedule-conflicts/ScheduleConflictsClient.tsx', 'تداخل برنامه'],
+] as const) {
+  const tsrc = read(path.join(SRC, 'app', 'admin', tf));
+  ok(/dt-head/.test(tsrc) && /<caption className="sr-only">/.test(tsrc) && /dir="auto"/.test(tsrc),
+    `جدول ${tl} سرستون چسبان + caption + dir=auto دارد`);
+}
+const examPlanSrc = read(path.join(SRC, 'app', 'admin', 'exams', 'ExamPlanningClient.tsx'));
+ok(((examPlanSrc.match(/<caption className="sr-only">/g) ?? []).length) >= 3,
+  'هر سه جدول برنامه‌ریزی آزمون (سشن/دروس/رادار) caption دارند');
+const studentsMgrSrc = read(path.join(SRC, 'app', 'admin', 'students', 'StudentsManagerClient.tsx'));
+ok(/کارنامهٔ دانشجو/.test(studentsMgrSrc) && /فهرست استادان و کارکنان/.test(studentsMgrSrc)
+  && /سوابق تغییرات نمرات دانشجو/.test(studentsMgrSrc),
+  'جدول‌های ثانویهٔ مدیریت دانشجویان (کارنامه/کارکنان/ممیزی) caption و سرستون چسبان دارند');
+const loginCardSrc = read(path.join(SRC, 'app', 'login', 'LoginCard.tsx'));
+ok(/attempt < 2/.test(loginCardSrc) && /setTimeout\(r, 2500\)/.test(loginCardSrc),
+  'ارسال کد ورود روی خطای ارتباط یک بار با مکث خودکار تلاش مجدد می‌کند');
+const pollWorkerSrc = read(path.join(SRC, 'lib', 'messenger-poll-worker.ts'));
+ok(!/catch\(\(\) => instanceId\)/.test(pollWorkerSrc),
+  'پولر پیام‌رسان هنگام خطای Redis مالکیت قفل را فرض نمی‌کند (ضد getUpdates ‏409 دوپولر)');
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

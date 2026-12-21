@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { PORTAL_THEME, type NavGroup, type PortalSurface } from '@/lib/portal-nav';
+import DensityToggle from '@/components/ui/DensityToggle';
 
 /**
  * سایدبارِ مشترکِ پنج کارتابل — **تنها** جزیرهٔ کلاینتِ ناوبری (برای `usePathname`).
@@ -13,8 +14,10 @@ import { PORTAL_THEME, type NavGroup, type PortalSurface } from '@/lib/portal-na
  * سایدبارِ پنل مدیریت است (`lg:w-64 xl:w-72` + `sticky top-[var(--app-header-h)]` + اسکرولِ
  * داخلی) تا هر پنج کارتابل یک رفتار داشته باشند.
  *
- * CSS-only و بدون وابستگیِ تازه: نه جست‌وجو، نه جمع‌شدن، نه localStorage. زیر
+ * CSS-only و بدون وابستگیِ تازه: نه جست‌وجو، نه جمع‌شدن. زیر
  * `lg` کاملاً پنهان است؛ ناوبریِ موبایل همان نوار پایین/شیتِ هر کارتابل مانده.
+ * تنها استثنا: دکمهٔ تراکم جدول در فوتر — همان `DensityToggle` مدیریت با
+ * همان کلید `localStorage` — که فقط وقتی فوترِ راهنما هست رندر می‌شود.
  *
  * تطبیقِ مقصد فعال: بلندترین پیشوند برنده است تا در `/professor/grades/123`
  * ردیفِ «نمرات» روشن بماند و نه «داشبورد». اسلشِ پایانی قبل از مقایسه حذف
@@ -119,6 +122,9 @@ export default function PortalNav({
 
       {help && (
         <div className={`shrink-0 border-t p-2 ${th.border}`}>
+          <div className="mb-2">
+            <DensityToggle />
+          </div>
           <Link
             href={help.href}
             prefetch={false}
