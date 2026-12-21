@@ -350,7 +350,7 @@ export default function ScheduleConflictsClient({ terms }: { terms: Term[] }) {
  {!loading && report && (
  <>
  {/* ── نمای دسکتاپ ── */}
- <div className="card hidden md:block">
+ <div className="card mc-desktop">
  <div className="overflow-x-auto">
  <table className="dt-head w-full text-right text-xs rt rt--scroll">
  <caption className="sr-only">گزارش تداخل‌های برنامهٔ هفتگی</caption>

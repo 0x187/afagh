@@ -202,7 +202,7 @@ for (const [name, src] of examFiles) {
 ok(/h-11 w-11 rounded-lg text-sm font-bold/.test(attemptRunner), 'پالت سؤال آزمون ۴۴px است (h-11 w-11)');
 ok(!/backdrop-blur/.test(examGuard), 'backdrop-blur از نوار نظارت ExamGuard حذف شده است');
 ok(/px-3 py-1\.5 font-bold/.test(examGuard), 'دکمهٔ تمامصفحهٔ ExamGuard هدف لمسی کافی دارد');
-ok(/hidden overflow-x-auto rounded-2xl[^"]*md:block/.test(studentExams), 'جدول آزمونها در موبایل پنهان و در md نمایش داده میشود');
+ok(/mc-desktop overflow-x-auto rounded-2xl/.test(studentExams), 'جدول آزمون‌ها در موبایل صفحه‌نمایش پنهان است (mc-desktop؛ چاپ‌امن) و کارت موبایل جایگزین می‌شود');
 ok(/space-y-3 md:hidden/.test(studentExams), 'جانشین کارتی آزمونها در موبایل موجود است');
 ok(/role="alert"/.test(attemptRunner) && /ارسال آزمون ناموفق بود/.test(attemptRunner),
   'بنر پایدار وضعیت ناموفق ارسال (P0-E3) با role="alert" موجود است');
@@ -400,6 +400,19 @@ ok(/min-h-\[44px\][^"]*lg:min-h-0/.test(read(path.join(SRC, 'app', 'applicant', 
   'اهداف لمسی فرم‌های عمومی داوطلب روی موبایل ۴۴px هستند');
 ok(/text-xs[^"]*lg:text-3xs/.test(read(path.join(SRC, 'app', 'verify', '[code]', 'page.tsx'))),
   'برچسب‌های دادهٔ استعلام روی موبایل ۱۲px هستند (دسکتاپ دست‌نخورده)');
+
+console.log('\n— جداول موبایل (جلوگیری از تکرار جدول دسکتاپ + کارت) —');
+const studentsMgrSrcMobile = read(path.join(SRC, 'app', 'admin', 'students', 'StudentsManagerClient.tsx'));
+ok(/mc-desktop overflow-x-auto[^\n]*\n\s*<table[^\n]*rt rt--scroll/.test(studentsMgrSrcMobile),
+  'جدول اصلی دانشجویان روی موبایل پنهان است (mc-desktop) و کارت موبایل تنها نمای موبایل است');
+ok((studentsMgrSrcMobile.match(/<MobileCardList/g) || []).length >= 2,
+  'لیست دانشجویان و فهرست اساتید هر دو نمای کارت موبایل دارند');
+const rosterTabSrc = read(path.join(SRC, 'app', 'professor', 'grades', 'components', 'RosterTab.tsx'));
+ok(!/hidden md:block overflow-x-auto/.test(rosterTabSrc) && /rt rt--scroll/.test(rosterTabSrc),
+  'جدول ورود نمرهٔ استاد روی موبایل قفل نیست (به‌جای hidden md:block اسکرول افقی مدل ۲)');
+const verifyDocSrc = read(path.join(SRC, 'app', 'verify', 'document', '[hash]', 'page.tsx'));
+ok(/<dl[\s>]/.test(verifyDocSrc) && !/<table[^>]*\brt\b/.test(verifyDocSrc),
+  'صفحهٔ تأیید سند به‌جای جدول بدون thead از dl واکنش‌گرا استفاده می‌کند');
 
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

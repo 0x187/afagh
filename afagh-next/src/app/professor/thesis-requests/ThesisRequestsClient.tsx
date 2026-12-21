@@ -215,7 +215,7 @@ export default function ThesisRequestsClient({
           <div className="text-sm text-slate-500">سابقه‌ای وجود ندارد.</div>
         ) : (
           <div className="overflow-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm rt">
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
                   <th className="p-2 text-right">دانشجو</th>

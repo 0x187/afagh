@@ -13,7 +13,7 @@ import {
   professorUniqueOfferings,
   universityTitle,
 } from '@/lib/professor-data';
-import { professorTermFilter } from '@/lib/professor-term-filter';
+import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/professor-term-filter';
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import {
   DEMO_ACADEMIC_RANK,
@@ -24,7 +24,6 @@ import {
   DEMO_UNIVERSITY_TITLE,
 } from '@/lib/demo-professor-data';
 import ProfessorScheduleClient, { type ProfessorScheduleOffering } from './ProfessorScheduleClient';
-import ProfessorTermFilterBanner from '../term-filter-banner';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +46,16 @@ export default async function ProfessorSchedulePage() {
   if (demo) {
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} demo />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+            {demoProfessorTermFilterNotice(selectedTerm.title)}
+          </p>
+        </div>
+      )}
         <ProfessorScheduleClient
           professor={{
             id: me.id,
@@ -146,7 +154,13 @@ export default async function ProfessorSchedulePage() {
 
   return (
     <div className="space-y-3">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
       <ProfessorScheduleClient
         professor={professorData}
         termTitle={term?.title ?? ''}

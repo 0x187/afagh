@@ -1337,7 +1337,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </select>
  </div>
 
- <div className="overflow-x-auto border border-slate-300 rounded">
+ <div className="mc-desktop overflow-x-auto border border-slate-300 rounded">
  <table className="dt-head w-full min-w-[860px] table-fixed text-right text-xs rt rt--scroll">
  <caption className="sr-only">فهرست دانشجویان</caption>
  <colgroup>
@@ -1397,6 +1397,11 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </td>
  </tr>
  ))}
+							{props.students.length === 0 && (
+								<tr>
+									<td colSpan={8} className="p-6 text-center text-xs text-slate-400">موردی یافت نشد.</td>
+								</tr>
+							)}
  </tbody>
  </table>
  </div>
@@ -1565,7 +1570,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </div>
  </div>
 
- <div className="overflow-x-auto border border-slate-300 rounded">
+ <div className="mc-desktop overflow-x-auto border border-slate-300 rounded">
  <table className="dt-head w-full min-w-[900px] table-fixed text-right text-xs rt rt--scroll">
  <caption className="sr-only">فهرست استادان و کارکنان</caption>
  <colgroup>
@@ -1616,6 +1621,30 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  ))}
  </tbody>
  </table>
+ </div>
+ <div className="md:hidden">
+ <MobileCardList<StaffItem>
+ rows={filteredStaff.slice(0, staffVisible)}
+ columns={[
+ { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (st) => `${st.firstName} ${st.lastName}`.trim() || '—' },
+ { key: 'staffCode', label: 'کد استاد', subtitle: true, render: (st) => <span dir="ltr">{st.staffCode || '—'}</span> },
+ { key: 'nationalCode', label: 'کد ملی', render: (st) => <span dir="ltr">{st.nationalCode || '—'}</span> },
+ { key: 'department', label: 'گروه آموزشی', render: (st) => (st.departmentName && st.departmentName !== '—' ? st.departmentName : '—') },
+ { key: 'rank', label: 'مرتبه علمی', render: (st) => st.academicRank || '—' },
+ { key: 'degree', label: 'مدرک', render: (st) => st.degree || '—' },
+ { key: 'coop', label: 'نوع همکاری', render: (st) => st.staffType || '—' },
+ ]}
+ getKey={(st) => st.id}
+ renderActions={(st) => (
+ <button
+ onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))}
+ className="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-2xs px-2.5 py-1 rounded font-bold whitespace-nowrap"
+ >
+ مشاهده پرونده 📁
+ </button>
+ )}
+ empty={<div className="p-6 text-center text-xs text-slate-400">استادی یافت نشد.</div>}
+ />
  </div>
  {filteredStaff.length > staffVisible && (
  <div className="text-center">

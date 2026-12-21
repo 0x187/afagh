@@ -292,7 +292,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
           </div>
 
           {/* فهرست داوطلبان نشسته در این سالن — جدول با `rt` در موبایل کارتی می‌شود */}
-          <div>
+          <div className="overflow-x-auto">
             <table className="w-full text-xs rt">
               <thead>
                 <tr className="bg-slate-900 text-white text-center text-2xs">

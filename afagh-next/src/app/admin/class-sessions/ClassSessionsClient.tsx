@@ -186,7 +186,7 @@ export default function ClassSessionsClient({
  )}
 
  <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
- <table className="dt-head w-full text-xs rt rt--scroll hidden md:table">
+ <table className="dt-head w-full text-xs rt rt--scroll mc-desktop">
  <caption className="sr-only">فهرست جلسات کلاس</caption>
  <thead>
  <tr className="bg-slate-900 text-center text-2xs text-white">

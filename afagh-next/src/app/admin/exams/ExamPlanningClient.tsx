@@ -424,7 +424,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  </div>
  )}
  <div className="overflow-x-auto">
- <table className="dt-head hidden md:table w-full border-collapse text-xs rt rt--scroll">
+ <table className="dt-head mc-desktop w-full border-collapse text-xs rt rt--scroll">
  <caption className="sr-only">دروس دارای برنامهٔ امتحان</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">

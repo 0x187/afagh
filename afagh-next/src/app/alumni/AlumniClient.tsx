@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useTransition } from 'react';
 import { payRequestAction, saveProfileAction, submitRequestAction } from './actions';
@@ -148,7 +148,8 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
           پس کانتینرِ اسکرول افقی لازم نیست. */}
       <div className="card p-4">
         <h2 className="text-sm font-black text-slate-800 mb-2">پیگیری درخواست‌های من</h2>
-        <table className="w-full text-2xs rt">
+        <div className="overflow-x-auto">
+          <table className="w-full text-2xs rt">
           <thead className="bg-slate-50 text-slate-500"><tr>
             {['کد رهگیری', 'خدمت', 'مقصد', 'هزینه', 'وضعیت', 'تاریخ', 'اقدام'].map(h => <th scope="col" key={h} className="p-2 text-right font-black">{h}</th>)}
           </tr></thead>
@@ -183,7 +184,8 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
             ))}
             {!requests.length && <tr><td colSpan={7} className="p-6 text-center text-slate-400 font-bold">هنوز درخواستی ثبت نکرده‌اید.</td></tr>}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
 
       {/* پروندهٔ دانش‌آموخته */}

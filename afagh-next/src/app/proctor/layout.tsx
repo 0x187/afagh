@@ -54,7 +54,7 @@ export default async function ProctorLayout({ children }: { children: React.Reac
   return (
     <div className="app-page min-h-screen bg-slate-100">
       <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md print:hidden">
-        <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 p-3.5 px-4">
+        <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             {/* رزروِ جای دکمهٔ منوی شناور (MobilePortalNav: fixed top-3 right-3)
                 — فقط زیرِ `lg` که آن دکمه دیده می‌شود (عیناً مثل استاد/دانشجو). */}
@@ -69,12 +69,12 @@ export default async function ProctorLayout({ children }: { children: React.Reac
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="break-words font-extrabold text-sm tracking-wide">سامانه هوشمند مراقبین آزمون دانشگاه آفاق</p>
-                <span className="px-2 py-0.5 rounded-full text-3xs font-black bg-indigo-500/80 text-white">
+                <p className="truncate text-sm font-extrabold leading-tight">سامانه هوشمند مراقبین آزمون دانشگاه آفاق</p>
+                <span className="shrink-0 px-2 py-0.5 rounded-full text-3xs font-black bg-indigo-500/80 text-white">
                   پرتال مراقب
                 </span>
               </div>
-              <p className="break-words text-xs text-slate-400">{user.name} · نقش: مراقب آزمون و کادر اجرایی</p>
+              <p className="truncate text-xs leading-tight text-slate-400">{user.name} · نقش: مراقب آزمون و کادر اجرایی</p>
             </div>
           </div>
           {/* ابزارها در موبایل داخلِ شیتِ منو (کارتابل‌ها در نوارِ ابزارِ شیت،
@@ -107,9 +107,9 @@ export default async function ProctorLayout({ children }: { children: React.Reac
       </header>
       {/* بدنهٔ دوستونه در دسکتاپ: سایدبارِ مشترک + محتوا (همان الگوی
           سه کارتابلِ دیگر)؛ در موبایل سایدبار پنهان است. */}
-      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-16 sm:p-5 lg:gap-6">
+      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] flex-1 items-start gap-4 p-3 pb-24 sm:p-5 lg:gap-6 lg:pb-6">
         <PortalNav groups={proctorGroups} surface="proctor" />
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-[var(--app-header-h)]">{children}</main>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)]">{children}</main>
       </div>
       {/* ناوبریِ موبایل: دکمهٔ شناورِ «منو» + شیت با همان گروه‌های سایدبار
           (برای نقش‌های ستادی، «مدیریت امتحانات» هم در فهرستِ شیت است).

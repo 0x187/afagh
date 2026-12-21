@@ -165,7 +165,7 @@ export default function EnrollConfirmClient(props: {
         </div>
 
         <div className="enroll-confirm-scroll overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
-        <table className="w-full min-w-[680px] text-right text-xs rt">
+        <table className="w-full md:min-w-[680px] text-right text-xs rt">
           <colgroup>
             <col className="w-[4%]" />
             <col className="w-[22%]" />

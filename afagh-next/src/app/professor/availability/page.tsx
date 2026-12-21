@@ -3,9 +3,8 @@ import { db } from '@/db';
 import { departments, professor_term_contracts } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import ProfessorAvailabilityClient from './ProfessorAvailabilityClient';
-import ProfessorTermFilterBanner from '../term-filter-banner';
 import { termsFor } from '@/lib/terms';
-import { professorTermFilter } from '@/lib/professor-term-filter';
+import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/professor-term-filter';
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import { getTimeSlots } from '@/lib/schedule-config';
 import { getSettings } from '@/lib/settings';
@@ -42,7 +41,16 @@ export default async function ProfessorAvailabilityPage() {
   if (demo) {
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={uniId} demo />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+            {demoProfessorTermFilterNotice(selectedTerm.title)}
+          </p>
+        </div>
+      )}
         <ProfessorAvailabilityClient
           demo
           professor={{
@@ -94,7 +102,13 @@ export default async function ProfessorAvailabilityPage() {
 
   return (
     <div className="space-y-3">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={uniId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
       <ProfessorAvailabilityClient
         professor={{
           id: me.id,

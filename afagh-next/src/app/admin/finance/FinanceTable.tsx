@@ -68,8 +68,8 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 hidden md:block">
-      <table className="dt-head w-full min-w-[1180px] table-fixed text-right text-sm rt">
+      <div className="mc-desktop overflow-x-auto rounded-xl border border-slate-200">
+      <table className="dt-head w-full min-w-[1425px] table-fixed text-right text-sm rt">
         <caption className="sr-only">وضعیت مالی دانشجویان</caption>
         <colgroup>
           <col style={{ width: 215 }} />
@@ -143,17 +143,18 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
                 <span className="block truncate" title={s.majorTitle || undefined}>{s.majorTitle || '—'}</span>
               </td>
               <td className="p-2 text-xs text-slate-600" dir="auto"><span className="block truncate" title={s.degreeTitle || undefined}>{s.degreeTitle || '—'}</span></td>
-              <td className="p-2 text-xs text-slate-600">{faYear(s.entryYear)}</td>
-              <td className="p-2 text-xs text-slate-700">{fa(s.charges)}</td>
-              <td className="p-2 text-xs text-violet-700">{money(s.discounts)}</td>
-              <td className="p-2 text-xs text-indigo-700">{money(s.sponsorships)}</td>
-              <td className="p-2 text-xs text-emerald-700">{fa(s.payments)}</td>
-              <td className="p-2 text-xs text-emerald-700">{money(s.chequesCleared)}</td>
-              <td className="p-2 text-xs text-sky-700">{money(s.loans)}</td>
-              <td className="p-2 text-xs text-amber-700">{money(s.pendingCheques)}</td>
-              <td className="p-2">
+              <td className="p-2 text-xs text-slate-600 text-end tabular-nums whitespace-nowrap" dir="ltr">{faYear(s.entryYear)}</td>
+              <td className="p-2 text-xs text-slate-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(s.charges)}</td>
+              <td className="p-2 text-xs text-violet-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.discounts)}</td>
+              <td className="p-2 text-xs text-indigo-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.sponsorships)}</td>
+              <td className="p-2 text-xs text-emerald-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(s.payments)}</td>
+              <td className="p-2 text-xs text-emerald-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.chequesCleared)}</td>
+              <td className="p-2 text-xs text-sky-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.loans)}</td>
+              <td className="p-2 text-xs text-amber-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.pendingCheques)}</td>
+              <td className="p-2 text-end">
                 <span
-                  className={`inline-block min-w-[86px] rounded-full border px-2 py-0.5 text-center text-2xs font-black ${
+                  dir="ltr"
+                  className={`inline-block min-w-[86px] rounded-full border px-2 py-0.5 text-center text-2xs font-black tabular-nums whitespace-nowrap ${
                     s.balance > 0
                       ? 'border-rose-200 bg-rose-50 text-rose-700'
                       : s.balance < 0
@@ -174,15 +175,15 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
           <tr className="bg-slate-800 text-xs font-black text-white">
             {/* «جمعِ این صفحه» — نه جمعِ کل؛ جمعِ کل در نوارِ KPI بالاست. */}
             <td className="p-2" colSpan={5}>جمعِ این صفحه ({fa(t.visible.length)} نفر)</td>
-            <td className="p-2">{fa(sum(s => s.charges))}</td>
-            <td className="p-2 text-violet-300">{fa(sum(s => s.discounts))}</td>
-            <td className="p-2 text-indigo-300">{fa(sum(s => s.sponsorships))}</td>
-            <td className="p-2 text-emerald-300">{fa(sum(s => s.payments))}</td>
-            <td className="p-2 text-emerald-300">{fa(sum(s => s.chequesCleared))}</td>
-            <td className="p-2 text-sky-300">{fa(sum(s => s.loans))}</td>
-            <td className="p-2 text-amber-300">{fa(sum(s => s.pendingCheques))}</td>
-            <td className="p-2">
-              <span className={`rounded-full px-2 py-0.5 ${sum(s => s.balance) > 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(sum(s => s.charges))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-violet-300" dir="ltr">{fa(sum(s => s.discounts))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-indigo-300" dir="ltr">{fa(sum(s => s.sponsorships))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-emerald-300" dir="ltr">{fa(sum(s => s.payments))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-emerald-300" dir="ltr">{fa(sum(s => s.chequesCleared))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-sky-300" dir="ltr">{fa(sum(s => s.loans))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-amber-300" dir="ltr">{fa(sum(s => s.pendingCheques))}</td>
+            <td className="p-2 text-end">
+              <span dir="ltr" className={`inline-block rounded-full px-2 py-0.5 text-center tabular-nums whitespace-nowrap ${sum(s => s.balance) > 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
                 {fa(sum(s => s.balance))}
               </span>
             </td>

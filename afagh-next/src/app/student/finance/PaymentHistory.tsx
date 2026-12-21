@@ -43,7 +43,7 @@ export default function PaymentHistory({
         <p className="mt-2 text-xs text-slate-500">هنوز پرداخت آنلاینی ثبت نشده است.</p>
       ) : (
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[560px] text-right text-xs">
+          <table className="w-full text-right text-xs rt">
             <thead className="bg-slate-50 text-slate-700">
               <tr>
                 <th className="p-2 font-bold">تاریخ</th>

@@ -784,23 +784,27 @@ export default async function AdminAdvancedSearchPage({
             </p>
           ) : plan.entity === 'student' ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-xs">
+              <table className="dt-head w-full min-w-[760px] text-xs">
                 <thead className="bg-slate-50 text-2xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                   <tr>
-                    <th className="px-3 py-2 text-start font-bold">نام و نام خانوادگی</th>
-                    <th className="px-3 py-2 text-start font-bold">شمارهٔ دانشجویی</th>
-                    <th className="px-3 py-2 text-start font-bold">کد ملی</th>
-                    <th className="px-3 py-2 text-start font-bold">مقطع</th>
-                    <th className="px-3 py-2 text-start font-bold">رشته</th>
-                    <th className="px-3 py-2 text-start font-bold">دانشکده</th>
-                    <th className="px-3 py-2 text-start font-bold">ورودی</th>
-                    <th className="px-3 py-2 text-start font-bold">وضعیت</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">نام و نام خانوادگی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">شمارهٔ دانشجویی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">کد ملی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">مقطع</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">رشته</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">دانشکده</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">ورودی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">وضعیت</th>
                   </tr>
                 </thead>
                 <tbody>
                   {studentRows.map(r => (
-                    <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">{r.fullName}</td>
+                    <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
+                        <Link href={`/admin/students?f_code=${encodeURIComponent(r.studentCode)}`} prefetch={false} className="text-indigo-700 hover:underline dark:text-indigo-300">
+                          {r.fullName}
+                        </Link>
+                      </td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.studentCode}</td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.nationalCodeMasked || '—'}</td>
                       <td className="px-3 py-2">{r.degreeTitle || '—'}</td>
@@ -815,23 +819,27 @@ export default async function AdminAdvancedSearchPage({
             </div>
           ) : plan.entity === 'course' ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-xs">
+              <table className="dt-head w-full min-w-[720px] text-xs">
                 <thead className="bg-slate-50 text-2xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                   <tr>
-                    <th className="px-3 py-2 text-start font-bold">کد درس</th>
-                    <th className="px-3 py-2 text-start font-bold">عنوان درس</th>
-                    <th className="px-3 py-2 text-start font-bold">مقطع</th>
-                    <th className="px-3 py-2 text-start font-bold">دانشکده</th>
-                    <th className="px-3 py-2 text-start font-bold">گروه آموزشی</th>
-                    <th className="px-3 py-2 text-start font-bold">واحد</th>
-                    <th className="px-3 py-2 text-start font-bold">وضعیت</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">کد درس</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">عنوان درس</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">مقطع</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">دانشکده</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">گروه آموزشی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">واحد</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">وضعیت</th>
                   </tr>
                 </thead>
                 <tbody>
                   {courseRows.map(r => (
-                    <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
+                    <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.code}</td>
-                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">{r.title}</td>
+                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
+                        <Link href="/admin/curriculum" prefetch={false} className="text-indigo-700 hover:underline dark:text-indigo-300">
+                          {r.title}
+                        </Link>
+                      </td>
                       <td className="px-3 py-2">{r.degreeTitle || '—'}</td>
                       <td className="px-3 py-2">{r.facultyName || '—'}</td>
                       <td className="px-3 py-2">{r.departmentName || '—'}</td>
@@ -844,22 +852,26 @@ export default async function AdminAdvancedSearchPage({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-xs">
+              <table className="dt-head w-full min-w-[760px] text-xs">
                 <thead className="bg-slate-50 text-2xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                   <tr>
-                    <th className="px-3 py-2 text-start font-bold">نام و نام خانوادگی</th>
-                    <th className="px-3 py-2 text-start font-bold">کد استادی</th>
-                    <th className="px-3 py-2 text-start font-bold">کد پرسنلی</th>
-                    <th className="px-3 py-2 text-start font-bold">کد ملی</th>
-                    <th className="px-3 py-2 text-start font-bold">رتبهٔ علمی</th>
-                    <th className="px-3 py-2 text-start font-bold">گروه / دانشکده</th>
-                    <th className="px-3 py-2 text-start font-bold">وضعیت</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">نام و نام خانوادگی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">کد استادی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">کد پرسنلی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">کد ملی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">رتبهٔ علمی</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">گروه / دانشکده</th>
+                    <th scope="col" className="px-3 py-2 text-start font-bold">وضعیت</th>
                   </tr>
                 </thead>
                 <tbody>
                   {professorRows.map(r => (
-                    <tr key={r.id} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">{r.fullName}</td>
+                    <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
+                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
+                        <Link href="/admin/staff" prefetch={false} className="text-indigo-700 hover:underline dark:text-indigo-300">
+                          {r.fullName}
+                        </Link>
+                      </td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.staffCode}</td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.personnelNo || '—'}</td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.nationalCodeMasked || '—'}</td>

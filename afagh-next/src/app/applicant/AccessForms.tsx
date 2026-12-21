@@ -10,12 +10,22 @@ import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
  * دست‌نخورده‌اند.
  */
 
-function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+function Field({
+  label,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  const id = props.id ?? props.name ?? undefined;
   return (
-    <input
-      {...props}
-      className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
-    />
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-xs font-bold text-slate-700">
+        {label}
+      </label>
+      <input
+        {...props}
+        id={id}
+        className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
+      />
+    </div>
   );
 }
 
@@ -56,7 +66,7 @@ export default function AccessForms({
           کد ملی خود را وارد کنید. در صورت وجود در فهرست پذیرفتگان، کد دسترسی و کد تأیید به موبایل ثبتشده ارسال میشود.
         </p>
         <form action={requestAction} className="space-y-3">
-          <Input placeholder="کد ملی (۱۰ رقم)" {...sharedNcProps} />
+          <Field label="کد ملی" id="request-nationalCode" placeholder="۱۰ رقم" {...sharedNcProps} />
           <PrimaryButton>دریافت کد</PrimaryButton>
         </form>
       </section>
@@ -67,9 +77,9 @@ export default function AccessForms({
           کد دسترسی و کد تأیید ارسالشده را وارد کنید. کد ملی از فرم کناری به‌صورت خودکار پر میشود.
         </p>
         <form action={verifyAction} className="space-y-3">
-          <Input placeholder="کد ملی" {...sharedNcProps} />
-          <Input name="portalCode" maxLength={20} placeholder="کد دسترسی (مثال AP-12AB34CD)" required dir="ltr" />
-          <Input name="otp" inputMode="numeric" maxLength={6} placeholder="کد تأیید ۶ رقمی" required dir="ltr" />
+          <Field label="کد ملی" id="verify-nationalCode" placeholder="۱۰ رقم" {...sharedNcProps} />
+          <Field label="کد دسترسی" id="verify-portalCode" name="portalCode" maxLength={20} placeholder="مثال: AP-12AB34CD" required dir="ltr" />
+          <Field label="کد تأیید" id="verify-otp" name="otp" inputMode="numeric" maxLength={6} placeholder="کد ۶ رقمی" required dir="ltr" />
           <PrimaryButton>ورود</PrimaryButton>
         </form>
       </section>

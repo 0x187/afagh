@@ -177,7 +177,7 @@ export default function StaffTable({
  </div>
  )}
  <div className="overflow-x-auto">
- <table className="dt-head w-full table-fixed text-right text-xs rt rt--scroll hidden md:table">
+ <table className="dt-head w-full table-fixed text-right text-xs rt rt--scroll mc-desktop">
 <caption className="sr-only">فهرست کارکنان</caption>
  <colgroup>
  <col style={{ width: 150 }} />
@@ -254,7 +254,7 @@ export default function StaffTable({
  );
  })}
  {t.visible.length === 0 && (
- <tr><td colSpan={7} className="p-6 text-center text-slate-400">موردی یافت نشد.</td></tr>
+ <tr><td colSpan={COLS.length + 3} className="p-6 text-center text-slate-400">موردی یافت نشد.</td></tr>
  )}
  </tbody>
  </table>

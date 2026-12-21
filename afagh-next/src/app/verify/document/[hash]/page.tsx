@@ -59,27 +59,25 @@ export default async function VerifyDocumentPage({ params }: { params: Promise<{
         )}
 
         {doc && (
-          <table className="w-full text-sm border-collapse rt">
-            <tbody>
-              {[
-                ['نوع سند', doc.typeTitle ?? '—'],
-                ['نام سند', doc.fileName],
-                ['صاحب سند', `${doc.firstName ?? ''} ${doc.lastName ?? ''}`.trim() || '—'],
-                ['شمارهٔ دانشجویی', faNum(doc.studentCode)],
-                ['وضعیت تأیید', doc.verificationStatus === 'VERIFIED' ? 'تأییدشده' : (doc.verificationStatus ?? '—')],
-                ['تاریخ ثبت', faNum(doc.uploadedAt ? toShamsi(doc.uploadedAt.toISOString()) : '—')],
-              ].map(([k, v]) => (
-                <tr key={k as string} className="border-b border-slate-100">
-                  <td className="py-2 pl-3 font-bold text-slate-500 whitespace-nowrap">{k}</td>
-                  <td className="py-2 text-slate-800">{v}</td>
-                </tr>
-              ))}
-              <tr>
-                <td className="py-2 pl-3 font-bold text-slate-500 align-top">امضای دیجیتال</td>
-                <td className="py-2 font-mono text-xs text-slate-500 break-all lg:text-3xs" dir="ltr">{doc.contentHash}</td>
-              </tr>
-            </tbody>
-          </table>
+          <dl className="w-full text-sm">
+            {[
+              ['نوع سند', doc.typeTitle ?? '—'],
+              ['نام سند', doc.fileName],
+              ['صاحب سند', `${doc.firstName ?? ''} ${doc.lastName ?? ''}`.trim() || '—'],
+              ['شمارهٔ دانشجویی', faNum(doc.studentCode)],
+              ['وضعیت تأیید', doc.verificationStatus === 'VERIFIED' ? 'تأییدشده' : (doc.verificationStatus ?? '—')],
+              ['تاریخ ثبت', faNum(doc.uploadedAt ? toShamsi(doc.uploadedAt.toISOString()) : '—')],
+            ].map(([k, v]) => (
+              <div key={k as string} className="flex flex-col gap-1 border-b border-slate-100 py-2 sm:flex-row sm:items-start sm:gap-3">
+                <dt className="shrink-0 font-bold text-slate-500 sm:w-36">{k}</dt>
+                <dd className="min-w-0 text-slate-800">{v}</dd>
+              </div>
+            ))}
+            <div className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-3">
+              <dt className="shrink-0 font-bold text-slate-500 sm:w-36">امضای دیجیتال</dt>
+              <dd className="min-w-0 font-mono text-xs text-slate-500 break-all lg:text-3xs" dir="ltr">{doc.contentHash}</dd>
+            </div>
+          </dl>
         )}
       </div>
     </main>

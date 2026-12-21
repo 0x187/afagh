@@ -10,8 +10,7 @@ import { jalaliDateOf } from '@/lib/scheduling-core';
 import { formatScheduleLabel } from '@/lib/professor-attendance-display';
 import ProfessorAttendanceClient, { AttendanceCourseOffering, ClassSessionItem, MakeupSessionRecord, StudentInfo } from './ProfessorAttendanceClient';
 import { groupIntoMerged, mergedDisplayTitle, mergedGroupKey } from '@/lib/professor-data';
-import { professorTermFilter } from '@/lib/professor-term-filter';
-import ProfessorTermFilterBanner from '../term-filter-banner';
+import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/professor-term-filter';
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import {
   DEMO_ACADEMIC_RANK,
@@ -50,7 +49,16 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
     const demoName = user.name || DEMO_ATTENDANCE_PROFESSOR_FALLBACK_NAME;
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} demo />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+            {demoProfessorTermFilterNotice(selectedTerm.title)}
+          </p>
+        </div>
+      )}
         <ProfessorAttendanceClient
           demo
           professor={{
@@ -336,7 +344,13 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
 
   return (
     <div className="space-y-3">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
       <ProfessorAttendanceClient
         professor={professorData}
         termTitle={termTitle}

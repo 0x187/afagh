@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { notify } from '@/lib/ui-feedback';
+import { formatJalaliDate } from '@/lib/calendar';
 import { cancelPayment, saveGateway, verifyPaymentManually } from './actions';
 
 type Row = {
@@ -45,6 +46,7 @@ export default function PaymentsClient({ rows, gateways }: { rows: Row[]; gatewa
   const [q, setQ] = useState('');
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState<Gateway | null>(null);
+  const [visibleCount, setVisibleCount] = useState(50);
   const [draft, setDraft] = useState<Gateway>({
     id: 0, code: '', title: '', isActive: true, isSandbox: true, config: '{}',
   });
@@ -58,6 +60,9 @@ export default function PaymentsClient({ rows, gateways }: { rows: Row[]; gatewa
         .toLowerCase().includes(needle);
     });
   }, [rows, status, q]);
+
+  const totalAmount = useMemo(() => filtered.reduce((sum, r) => sum + Number(r.amount || 0), 0), [filtered]);
+  const shown = filtered.slice(0, visibleCount);
 
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
     start(async () => {
@@ -94,36 +99,38 @@ export default function PaymentsClient({ rows, gateways }: { rows: Row[]; gatewa
             {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[820px] text-right text-xs">
-            <thead className="bg-slate-50 text-slate-700">
+        <div className="mt-3 overflow-x-auto max-h-[70vh] overflow-y-auto">
+          <table className="w-full min-w-[920px] text-right text-xs">
+            <thead className="text-slate-700">
               <tr>
-                <th className="p-2 font-bold">#</th>
-                <th className="p-2 font-bold">دانشجو</th>
-                <th className="p-2 font-bold">توضیح</th>
-                <th className="p-2 font-bold">مبلغ (ریال)</th>
-                <th className="p-2 font-bold">وضعیت</th>
-                <th className="p-2 font-bold">کد پیگیری</th>
-                <th className="p-2 font-bold">اقدام</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">#</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">دانشجو</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">توضیح</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold text-end">مبلغ (ریال)</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">وضعیت</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">کد پیگیری</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">تاریخ ثبت</th>
+                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">اقدام</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 && (
-                <tr><td colSpan={7} className="p-4 text-center text-slate-500">تراکنشی یافت نشد.</td></tr>
+              {shown.length === 0 && (
+                <tr><td colSpan={8} className="p-4 text-center text-slate-500">تراکنشی یافت نشد.</td></tr>
               )}
-              {filtered.map(r => (
+              {shown.map(r => (
                 <tr key={r.id} className="border-t border-slate-100">
-                  <td className="p-2 font-mono">{r.id}</td>
+                  <td className="p-2 font-mono tabular-nums whitespace-nowrap" dir="ltr">{r.id}</td>
                   <td className="p-2">{r.studentName} <span className="font-mono text-slate-500" dir="ltr">({r.studentCode ?? '—'})</span></td>
                   <td className="p-2">{r.description || '—'}</td>
-                  <td className="p-2 font-bold">{fa(r.amount)}</td>
+                  <td className="p-2 font-bold text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(r.amount)}</td>
                   <td className="p-2 font-bold">
                     <span className={r.status === 'VERIFIED' ? 'text-emerald-700' : r.status === 'FAILED' || r.status === 'CANCELLED' ? 'text-rose-700' : 'text-amber-700'}>
                       {STATUS_LABELS[r.status ?? ''] || r.status || '—'}
                     </span>
                     {r.gatewayStatus && <div className="text-2xs text-slate-400">{r.gatewayStatus}</div>}
                   </td>
-                  <td className="p-2 font-mono" dir="ltr">{r.bankRefId || r.authority || '—'}</td>
+                  <td className="p-2 font-mono tabular-nums whitespace-nowrap" dir="ltr">{r.bankRefId || r.authority || '—'}</td>
+                  <td className="p-2 text-slate-600 whitespace-nowrap">{r.createdAt ? formatJalaliDate(r.createdAt) : '—'}</td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">
                       {(r.status === 'INITIATED' || r.status === 'REDIRECTED') && (
@@ -151,8 +158,26 @@ export default function PaymentsClient({ rows, gateways }: { rows: Row[]; gatewa
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-slate-300 bg-slate-50 font-black text-slate-800">
+                <td className="p-2" colSpan={3}>جمعِ ردیف‌های نمایشی ({filtered.length.toLocaleString('fa-IR')} تراکنش)</td>
+                <td className="p-2 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(String(totalAmount))}</td>
+                <td className="p-2" colSpan={4}></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
+        {filtered.length > visibleCount && (
+          <div className="mt-2 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount(c => c + 50)}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              نمایش بیشتر ({(filtered.length - visibleCount).toLocaleString('fa-IR')} ردیف باقی‌مانده)
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="card p-4">

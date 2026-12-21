@@ -211,15 +211,6 @@ export default async function StudentSchedulePage() {
 
   return (
     <div className="space-y-4">
-      {filteredTerm && (
-        <>
-          {coursesList.length === 0 && (
-            <p className="card p-5 text-center text-xs text-slate-500">
-              برای نیمسال «{filteredTerm.title}» هیچ درس ثبت‌نام‌شده‌ای برای شما وجود ندارد؛ بنابراین برنامهٔ هفتگی و زمان‌بندی امتحان نمایش داده نمی‌شود.
-            </p>
-          )}
-        </>
-      )}
       <ScheduleClient
         student={{
           name: `${user.name}`,

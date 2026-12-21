@@ -63,6 +63,31 @@ function pairBottomColumn(cols: ReportColumn[], pair?: string): ReportColumn | u
   return pair ? cols.find(c => c.pair === pair && c.line === 'bottom') : undefined;
 }
 
+const IDENTITY_COL_KEYS = new Set([
+  'studentCode', 'student_code', 'code', 'nationalCode', 'national_code',
+  'name', 'fullName', 'full_name', 'studentName', 'student_name',
+  'firstName', 'lastName', 'first_name', 'last_name',
+]);
+
+function isIdentityColumn(key: string): boolean {
+  return IDENTITY_COL_KEYS.has(key);
+}
+
+function isNumericFormat(format?: string): boolean {
+  return format === 'MONEY' || format === 'AMOUNT' || format === 'NUMBER' || format === 'YEAR';
+}
+
+function looksNumericValue(value: unknown): boolean {
+  const raw = String(value ?? '').trim();
+  if (!raw) return false;
+  // Persian/Arabic/Latin digits, separators, minus, parentheses, decimal point/slash.
+  return /^[\s()\-−+٫.,٬%۰-۹٠-٩0-9/]+$/.test(raw) && /[۰-۹٠-٩0-9]/.test(raw);
+}
+
+function isNumericCell(format: string | undefined, value: unknown): boolean {
+  return isNumericFormat(format) || looksNumericValue(value);
+}
+
 /** خطای حملونقل اکشن سرور (پروکسی/OOM/پاسخ HTML) را به پیام قابل فهم تبدیل میکند. */
 function reportError(e: unknown, fallback: string): string {
   const raw = e instanceof Error ? e.message : fallback;
@@ -1501,16 +1526,21 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
             </div>
             <div className="overflow-x-auto rt-wrap">
               <table className="w-full min-w-[720px] text-right text-xs rt rt--scroll">
-                <thead className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 sticky top-0">
+                <thead className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 sticky top-0 z-20">
                   <tr>
-                    {shownColumns.map(c => {
-                      const b = pairBottomColumn(res.columns, c.pair);
-                      return (
-                        <th key={c.key} scope="col" className={b ? 'p-2 rp-pair-head' : 'p-2 print:whitespace-normal'}>
-                          {b ? `${c.title}\n${b.title}` : c.title}
-                        </th>
-                      );
-                    })}
+                    {(() => {
+                      const firstIdIdx = shownColumns.findIndex(sc => isIdentityColumn(sc.key));
+                      return shownColumns.map((c, idx) => {
+                        const b = pairBottomColumn(res.columns, c.pair);
+                        const stickyId = idx === firstIdIdx && firstIdIdx !== -1;
+                        const stickyCls = stickyId ? ' sticky start-0 z-30 bg-slate-100' : '';
+                        return (
+                          <th key={c.key} scope="col" className={(b ? 'p-2 rp-pair-head' : 'p-2 whitespace-nowrap print:whitespace-normal') + stickyCls}>
+                            {b ? `${c.title}\n${b.title}` : c.title}
+                          </th>
+                        );
+                      });
+                    })()}
                   </tr>
                 </thead>
                 <tbody>
@@ -1530,10 +1560,14 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                     const labelCol = String(r.__labelCol ?? '');
                     return (
                     <tr key={i} className={isSub ? 'bg-slate-100 border-y border-slate-300 font-extrabold' : 'border-b border-slate-200 hover:bg-slate-50'}>
-                      {shownColumns.map(c => {
+                      {(() => {
+                        const firstIdIdx = shownColumns.findIndex(sc => isIdentityColumn(sc.key));
+                        return shownColumns.map((c, idx) => {
+                        const stickyId = idx === firstIdIdx && firstIdIdx !== -1;
+                        const stickyCls = stickyId ? ` sticky start-0 z-10 ${isSub ? 'bg-slate-100' : 'bg-white'}` : '';
                         if (isSub && labelCol === c.key) {
                           return (
-                            <td key={c.key} className="p-2 font-extrabold text-slate-900">
+                            <td key={c.key} className={`p-2 font-extrabold text-slate-900${stickyCls}`}>
                               {String(r.__label ?? '')}
                             </td>
                           );
@@ -1542,7 +1576,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                         const b = pairBottomColumn(res.columns, c.pair);
                         if (b) {
                           return (
-                            <td key={c.key} className="p-2 tabular-nums font-medium text-left print:whitespace-normal print:break-words" dir="ltr">
+                            <td key={c.key} className={`p-2 tabular-nums font-medium text-end whitespace-nowrap print:whitespace-normal print:break-words${stickyCls}`} dir="ltr">
                               <div>{fmtCell(r[c.key], c.format)}</div>
                               <div>{fmtCell(r[b.key], b.format)}</div>
                             </td>
@@ -1559,12 +1593,15 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                             : isNegativeMoney
                               ? ' text-rose-700 font-extrabold print:text-rose-700'
                               : '';
+                        const numeric = isNumericCell(c.format, r[c.key]) || isNumericFormat(c.format);
+                        const alignCls = numeric ? ' text-end whitespace-nowrap' : '';
                         return (
-                          <td key={c.key} className={`p-2 tabular-nums font-medium print:whitespace-normal print:break-words${tone}`} dir={/^[0-9]/.test(String(r[c.key] ?? '')) ? 'ltr' : 'auto'}>
+                          <td key={c.key} className={`p-2 tabular-nums font-medium print:whitespace-normal print:break-words${alignCls}${tone}${stickyCls}`} dir={numeric ? 'ltr' : 'auto'}>
                             {shown}
                           </td>
                         );
-                      })}
+                      });
+                      })()}
                     </tr>
                     );
                   })}
@@ -1572,22 +1609,29 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                 {res.totals && (
                   <tfoot className="bg-amber-50 border-t-2 border-slate-400 font-extrabold text-slate-900">
                     <tr>
-                      {shownColumns.map(c => {
+                      {(() => {
+                        const firstIdIdx = shownColumns.findIndex(sc => isIdentityColumn(sc.key));
+                        return shownColumns.map((c, idx) => {
+                        const stickyId = idx === firstIdIdx && firstIdIdx !== -1;
+                        const stickyCls = stickyId ? ' sticky start-0 z-10 bg-amber-50' : '';
                         const b = pairBottomColumn(res.columns, c.pair);
                         if (b) {
                           return (
-                            <td key={c.key} className="p-2 tabular-nums font-medium text-left print:whitespace-normal print:break-words" dir="ltr">
+                            <td key={c.key} className={`p-2 tabular-nums font-medium text-end whitespace-nowrap print:whitespace-normal print:break-words${stickyCls}`} dir="ltr">
                               <div>{fmtCell(res.totals?.[c.key], c.format)}</div>
                               <div>{fmtCell(res.totals?.[b.key], b.format)}</div>
                             </td>
                           );
                         }
+                        const numeric = isNumericCell(c.format, res.totals?.[c.key]) || isNumericFormat(c.format);
+                        const alignCls = numeric ? ' text-end whitespace-nowrap' : '';
                         return (
-                          <td key={c.key} className="p-2 tabular-nums font-medium print:whitespace-normal print:break-words" dir={/^[0-9]/.test(String(res.totals?.[c.key] ?? '')) ? 'ltr' : 'auto'}>
+                          <td key={c.key} className={`p-2 tabular-nums font-medium print:whitespace-normal print:break-words${alignCls}${stickyCls}`} dir={numeric ? 'ltr' : 'auto'}>
                             {fmtCell(res.totals?.[c.key], c.format)}
                           </td>
                         );
-                      })}
+                      });
+                      })()}
                     </tr>
                   </tfoot>
                 )}

@@ -104,7 +104,7 @@ export default async function StudentWelfarePage({
           <p className="text-sm text-slate-500">هنوز درخواستی ثبت نشده است.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
+            <table className="min-w-full text-sm rt">
               <thead>
                 <tr className="border-b bg-slate-50 text-right text-slate-600">
                   <th className="p-3 font-medium">#</th>

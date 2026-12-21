@@ -229,7 +229,7 @@ export default function DepartmentsClient({
  </tr>
  ))}
  {tbl.visible.length === 0 && (
- <tr><td colSpan={9} className="p-6 text-center text-slate-400">گروهی یافت نشد.</td></tr>
+ <tr><td colSpan={COLS.length + 1} className="p-6 text-center text-slate-400">گروهی یافت نشد.</td></tr>
  )}
  </tbody>
  </table>

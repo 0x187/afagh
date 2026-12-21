@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { recordLedgerAction } from '../actions';
 import { toJalaliDisplay } from '@/lib/shamsi';
+import JalaliDateTimeField from '@/components/JalaliDateTimeField';
 
 const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
@@ -192,19 +193,19 @@ export default function FishPaymentForm(props: {
         </label>
         <label className={labelCls}>
           تاریخ واریز
-          <input name="depositDate" type="date" defaultValue={today} className={inputCls} />
+          <JalaliDateTimeField name="depositDate" defaultValue={today ? `${today}T00:00` : ''} withTime={false} showPicker={false} className="w-full" />
         </label>
         <label className={labelCls}>
           مبلغ (ریال) *
-          <input name="amount" type="number" min={1} step={1} required placeholder="مثلاً ۲۵۰۰۰۰۰۰" className={inputCls} />
+          <input name="amount" type="number" min={1} step={1} required placeholder="مثلاً ۲۵۰۰۰۰۰۰" dir="ltr" inputMode="numeric" className={`${inputCls} tabular-nums whitespace-nowrap`} />
         </label>
         <label className={labelCls}>
           شماره فیش
-          <input name="receiptNo" className={inputCls} />
+          <input name="receiptNo" dir="ltr" inputMode="numeric" className={`${inputCls} tabular-nums whitespace-nowrap`} />
         </label>
         <label className={labelCls}>
           شماره سند
-          <input name="voucherNo" className={inputCls} />
+          <input name="voucherNo" dir="ltr" inputMode="numeric" className={`${inputCls} tabular-nums whitespace-nowrap`} />
         </label>
         <label className={labelCls}>
           نام پرداخت‌کننده
@@ -212,7 +213,7 @@ export default function FishPaymentForm(props: {
         </label>
         <label className={labelCls}>
           کد ملی پرداخت‌کننده
-          <input name="payerNationalCode" className={inputCls} />
+          <input name="payerNationalCode" dir="ltr" inputMode="numeric" className={`${inputCls} tabular-nums whitespace-nowrap`} />
         </label>
         <label className={labelCls}>
           بانک
@@ -224,11 +225,11 @@ export default function FishPaymentForm(props: {
         </label>
         <label className={labelCls}>
           شماره حساب / کارت
-          <input name="accountNo" className={inputCls} />
+          <input name="accountNo" dir="ltr" inputMode="numeric" className={`${inputCls} tabular-nums whitespace-nowrap`} />
         </label>
         <label className={labelCls}>
           شماره کارت پرداخت‌کننده
-          <input name="cardNo" className={inputCls} />
+          <input name="cardNo" dir="ltr" inputMode="numeric" className={`${inputCls} tabular-nums whitespace-nowrap`} />
         </label>
         <label className={`${labelCls} sm:col-span-3 lg:col-span-6`}>
           توضیحات

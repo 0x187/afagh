@@ -104,19 +104,19 @@ export default async function AdminAuditPage() {
         {rows.length === 0 ? (
           <p className="p-6 text-center text-sm text-slate-500">هنوز رویدادی ثبت نشده است.</p>
         ) : (
-          <table className="w-full text-right text-xs">
+          <table className="dt-head w-full text-right text-xs">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
-                <th className="p-2 font-bold">#</th>
-                <th className="p-2 font-bold">زمان</th>
-                <th className="p-2 font-bold">عملیات</th>
-                <th className="p-2 font-bold">کاربر</th>
-                <th className="p-2 font-bold">موجودیت</th>
+                <th scope="col" className="p-2 font-bold">#</th>
+                <th scope="col" className="p-2 font-bold">زمان</th>
+                <th scope="col" className="p-2 font-bold">عملیات</th>
+                <th scope="col" className="p-2 font-bold">کاربر</th>
+                <th scope="col" className="p-2 font-bold">موجودیت</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(r => (
-                <tr key={r.id} className="border-t border-slate-100">
+                <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50">
                   <td className="p-2 font-mono text-slate-500">{r.id}</td>
                   <td className="p-2 whitespace-nowrap text-slate-600">{formatFa(r.createdAt)}</td>
                   <td className="p-2 font-bold text-slate-800">

@@ -184,7 +184,7 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
+            <table className="w-full text-right text-xs rt">
               <thead>
                 <tr className="text-2xs text-slate-500">
                   <th scope="col" className="p-2 font-normal">نام کلاس</th>

@@ -151,7 +151,7 @@ const conditionBadges = (r: StudentExamRow) => (
       )}
 
       {/* کارت‌های موبایل — جانشین جدول ۷ستونه در عرضهای باریک (P0-E2) */}
-      <div className="space-y-3 md:hidden">
+      <div className="space-y-3 md:hidden print:hidden">
         {listed.map(r => (
           <div key={r.examId} className="rounded-2xl border border-slate-200 bg-white p-3">
             <div className="flex items-start justify-between gap-2">
@@ -180,8 +180,8 @@ const conditionBadges = (r: StudentExamRow) => (
         )}
       </div>
 
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block">
-        <table className="w-full text-right text-xs">
+      <div className="mc-desktop overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <table className="w-full text-right text-xs rt">
           <thead>
             <tr className="bg-slate-100 text-slate-600">
               <th className="p-2.5">عنوان</th>

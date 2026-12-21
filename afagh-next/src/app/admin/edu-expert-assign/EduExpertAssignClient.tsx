@@ -499,7 +499,7 @@ export default function EduExpertAssignClient({ init }: { init: EduExpertAssignI
  </div>
 
  <div className="card overflow-x-auto">
- <table className="dt-head w-full text-sm rt rt--scroll hidden md:table">
+ <table className="dt-head w-full text-sm rt rt--scroll mc-desktop">
  <caption className="sr-only">فهرست دروس و کارشناسان</caption>
  <thead className="bg-slate-900 text-white">
  <tr>

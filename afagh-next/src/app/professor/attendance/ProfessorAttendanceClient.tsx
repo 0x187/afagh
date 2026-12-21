@@ -1602,7 +1602,7 @@ export default function ProfessorAttendanceClient({
               <tr className="bg-slate-900 text-white text-center">
                 <th scope="col" className="p-3 border border-slate-800 w-12 font-extrabold">ردیف</th>
                 <th scope="col" className="p-3 border border-slate-800 font-extrabold min-w-[10rem] whitespace-nowrap">شماره دانشجویی</th>
-                <th scope="col" className="p-3 border border-slate-800 font-extrabold min-w-[14rem] whitespace-nowrap">نام و نام خانوادگی دانشجو</th>
+                <th scope="col" className="sticky z-20 p-3 border border-slate-800 font-extrabold min-w-[14rem] whitespace-nowrap" style={{ insetInlineStart: 0 }}>نام و نام خانوادگی دانشجو</th>
                 <th scope="col" className="p-3 border border-slate-800 font-extrabold">جمع غیبت در سایر جلسات</th>
                 <th scope="col" className="p-3 border border-slate-800 font-extrabold min-w-[280px]">
                   <div className="flex flex-col items-center gap-1.5">
@@ -1628,14 +1628,14 @@ export default function ProfessorAttendanceClient({
                 const is3AbsencesWarning = totalAbsentsWithCurrent >= 3;
 
                 return (
-                  <tr key={st.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                  <tr key={st.id} className={`group transition-colors ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-indigo-50/50`}>
                     <td className="p-3 border border-slate-200 text-center font-bold text-slate-500">
                       {faNum(idx + 1)}
                     </td>
                     <td className="p-3 border border-slate-200 font-mono text-center font-bold text-indigo-950 whitespace-nowrap" dir="ltr">
                       {faNum(st.studentCode)}
                     </td>
-                    <td className="p-3 border border-slate-200 font-extrabold text-slate-900 whitespace-nowrap min-w-[14rem]">
+                    <td className={`sticky z-[1] p-3 border border-slate-200 font-extrabold text-slate-900 whitespace-nowrap min-w-[14rem] ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} group-hover:bg-indigo-50`} style={{ insetInlineStart: 0 }}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="whitespace-nowrap">{st.fullName}</span>
                         {is3AbsencesWarning && (

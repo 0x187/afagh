@@ -183,7 +183,7 @@ export default async function GrantsPage({
           <p className="text-xs text-slate-500">دانشجویی با این رشته/ورودی یافت نشد.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-xs rt">
               <thead>
                 <tr className="border-b text-right text-slate-500">
                   <th scope="col" className="p-2">نام</th>
@@ -237,7 +237,7 @@ export default async function GrantsPage({
                 {faNum(chartRows.length)} درس در چارت · {faNum(higherCount)} درس ترم بالاتر (قابل تخصیص)
               </p>
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-xs">
+                <table className="w-full text-xs rt">
                   <thead>
                     <tr className="border-b text-right text-slate-500">
                       <th scope="col" className="p-2">کد</th>

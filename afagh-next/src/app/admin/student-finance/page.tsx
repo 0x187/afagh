@@ -16,8 +16,13 @@ const TX_FA: Record<string, string> = {
 };
 
 const txFa = (t: string) => TX_FA[t] ?? t;
+const isDebitType = (t: string) => (DEBT_LEDGER_TYPES as readonly string[]).includes(t);
 
 const fa = (n: number) => Math.round(n).toLocaleString('fa-IR');
+const faSigned = (n: number, debit: boolean) => {
+  const abs = Math.round(Math.abs(n)).toLocaleString('fa-IR');
+  return debit ? `−${abs}` : `+${abs}`;
+};
 
 export default async function StudentFinancePage({
  searchParams,
@@ -258,13 +263,13 @@ export default async function StudentFinancePage({
  جست‌وجو
  </button>
  </form>
- <div className="overflow-x-auto">
+ <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
- <th scope="col" className="p-2">دانشجو</th>
- <th scope="col" className="p-2">کد</th>
- <th scope="col" className="p-2">مانده بدهی (ریال)</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">دانشجو</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">کد</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2 text-end">مانده بدهی (ریال)</th>
  </tr>
  </thead>
  <tbody>
@@ -278,8 +283,8 @@ export default async function StudentFinancePage({
  {debtors.map(d => (
  <tr key={d.studentCode} className="border-t border-slate-100">
  <td className="p-2 font-semibold text-slate-800">{d.firstName} {d.lastName}</td>
- <td className="p-2 font-mono text-xs text-slate-500" dir="ltr">{d.studentCode}</td>
- <td className="p-2 font-bold text-rose-700">{fa(d.bal)}</td>
+ <td className="p-2 font-mono text-xs text-slate-500 whitespace-nowrap" dir="ltr">{d.studentCode}</td>
+ <td className="p-2 font-bold text-rose-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(d.bal)}</td>
  </tr>
  ))}
  </tbody>
@@ -290,13 +295,13 @@ export default async function StudentFinancePage({
  {/* در انتظار اقدام مالی */}
  <div className="card">
  <h2 className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">پرونده‌های در انتظار اقدام مالی</h2>
- <div className="overflow-x-auto">
+ <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
- <th scope="col" className="p-2">کد رهگیری</th>
- <th scope="col" className="p-2">دانشجو</th>
- <th scope="col" className="p-2">فرآیند / گام</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">کد رهگیری</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">دانشجو</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">فرآیند / گام</th>
  </tr>
  </thead>
  <tbody>
@@ -309,7 +314,7 @@ export default async function StudentFinancePage({
  )}
  {pending.map(p => (
  <tr key={p.trackingCode} className="border-t border-slate-100">
- <td className="p-2 font-mono text-xs font-bold text-slate-700" dir="ltr">{p.trackingCode}</td>
+ <td className="p-2 font-mono text-xs font-bold text-slate-700 whitespace-nowrap" dir="ltr">{p.trackingCode}</td>
  <td className="p-2 text-slate-800">{p.firstName} {p.lastName}</td>
  <td className="p-2 text-xs text-slate-600">
  {p.title ?? '—'} · {p.step}
@@ -365,14 +370,14 @@ export default async function StudentFinancePage({
  </p>
  )}
 
- <div className="overflow-x-auto">
+ <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
- <th scope="col" className="p-2">نوع واریز</th>
- <th scope="col" className="p-2">تعداد تراکنش</th>
- <th scope="col" className="p-2">جمع مبلغ (ریال)</th>
- <th scope="col" className="p-2">سهم</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">نوع واریز</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2 text-end">تعداد تراکنش</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2 text-end">جمع مبلغ (ریال)</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">سهم</th>
  </tr>
  </thead>
  <tbody>
@@ -386,8 +391,8 @@ export default async function StudentFinancePage({
  {byMethod.map(r => (
  <tr key={r.deposit_type} className="border-t border-slate-100">
  <td className="p-2 font-semibold text-slate-800">{r.deposit_type}</td>
- <td className="p-2 text-slate-600">{fa(r.txn_count)}</td>
- <td className={`p-2 font-bold ${r.total_amount < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+ <td className="p-2 text-slate-600 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(r.txn_count)}</td>
+ <td className={`p-2 font-bold text-end tabular-nums whitespace-nowrap ${r.total_amount < 0 ? 'text-rose-700' : 'text-emerald-700'}`} dir="ltr">
  {fa(r.total_amount)}
  </td>
  <td className="p-2">
@@ -398,7 +403,7 @@ export default async function StudentFinancePage({
  style={{ width: `${Math.min(100, Math.abs(pct(r.total_amount)))}%` }}
  />
  </div>
- <span className="text-2xs font-bold text-slate-500" dir="ltr">
+ <span className="text-2xs font-bold text-slate-500 tabular-nums whitespace-nowrap" dir="ltr">
  {pct(r.total_amount).toFixed(1)}%
  </span>
  </div>
@@ -410,9 +415,9 @@ export default async function StudentFinancePage({
  <tfoot>
  <tr className="border-t-2 border-slate-300 bg-slate-50 font-black text-slate-800">
  <td className="p-2">جمع کل</td>
- <td className="p-2">{fa(methodCount)}</td>
- <td className="p-2">{fa(methodTotal)}</td>
- <td className="p-2 text-xs text-slate-500">۱۰۰٪</td>
+ <td className="p-2 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(methodCount)}</td>
+ <td className="p-2 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(methodTotal)}</td>
+ <td className="p-2 text-xs text-slate-500 text-end tabular-nums whitespace-nowrap" dir="ltr">۱۰۰٪</td>
  </tr>
  </tfoot>
  )}
@@ -423,30 +428,33 @@ export default async function StudentFinancePage({
  {/* آخرین تراکنش‌ها */}
  <div className="card">
  <h2 className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">آخرین تراکنش‌های دفتر مالی</h2>
- <div className="overflow-x-auto">
+ <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
- <th scope="col" className="p-2">تاریخ</th>
- <th scope="col" className="p-2">دانشجو</th>
- <th scope="col" className="p-2">نوع</th>
- <th scope="col" className="p-2">نوع واریز</th>
- <th scope="col" className="p-2">تاریخ واریز</th>
- <th scope="col" className="p-2">مبلغ (ریال)</th>
- <th scope="col" className="p-2">شرح</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">تاریخ</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">دانشجو</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">نوع</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">اثر</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">نوع واریز</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">تاریخ واریز</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2 text-end">مبلغ (ریال)</th>
+ <th scope="col" className="sticky top-0 z-10 bg-white p-2">شرح</th>
  </tr>
  </thead>
  <tbody>
  {recent.length === 0 && (
  <tr>
- <td colSpan={7} className="p-5 text-center text-slate-400">
+ <td colSpan={8} className="p-5 text-center text-slate-400">
  تراکنشی در دفتر مالی ثبت نشده است.
  </td>
  </tr>
  )}
- {recent.map((t, i) => (
+ {recent.map((t, i) => {
+ const debit = isDebitType(t.transactionType);
+ return (
  <tr key={i} className="border-t border-slate-100">
- <td className="p-2 text-xs text-slate-500">
+ <td className="p-2 text-xs text-slate-500 whitespace-nowrap">
  {t.createdAt ? formatJalaliDate(t.createdAt) : '—'}
  </td>
  <td className="p-2 text-slate-800">
@@ -454,14 +462,19 @@ export default async function StudentFinancePage({
  <span className="text-3xs font-mono text-slate-400 mr-1" dir="ltr">{t.studentCode}</span>
  </td>
  <td className="p-2 text-xs">{txFa(t.transactionType)}</td>
+ <td className={`p-2 text-xs font-bold ${debit ? 'text-rose-700' : 'text-emerald-700'}`}>{debit ? 'بدهکار' : 'بستانکار'}</td>
  <td className="p-2 text-xs text-slate-600">{t.depositType ?? '—'}</td>
- <td className="p-2 text-xs text-slate-500">
+ <td className="p-2 text-xs text-slate-500 whitespace-nowrap">
  {t.depositDate ? formatJalaliDate(t.depositDate) : '—'}
  </td>
- <td className="p-2 font-bold text-slate-700">{fa(t.amount)}</td>
+ <td className={`p-2 font-bold text-end tabular-nums whitespace-nowrap ${debit ? 'text-rose-700' : 'text-emerald-700'}`} dir="ltr">
+ <span className="sr-only">{debit ? 'بدهکار ' : 'بستانکار '}</span>
+ {faSigned(t.amount, debit)}
+ </td>
  <td className="p-2 text-xs text-slate-500 truncate max-w-[220px]">{t.description ?? '—'}</td>
  </tr>
- ))}
+ );
+ })}
  </tbody>
  </table>
  </div>

@@ -14,7 +14,7 @@ import {
   professorScheduleRows,
   universityTitle,
 } from '@/lib/professor-data';
-import { professorTermFilter } from '@/lib/professor-term-filter';
+import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/professor-term-filter';
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import {
   DEMO_CERTIFICATE_UNIVERSITY_TITLE,
@@ -24,7 +24,6 @@ import {
 } from '@/lib/demo-professor-data';
 import { DEFAULT_RUBRIC } from './grades-core';
 import ProfessorGradesClient, { type GradingCourseOffering } from './ProfessorGradesClient';
-import ProfessorTermFilterBanner from '../term-filter-banner';
 import type { GradeAppealItem, StudentGradeItem } from './types';
 
 export const dynamic = 'force-dynamic';
@@ -80,7 +79,16 @@ export default async function ProfessorGradesPage({
     const demoName = user.name || DEMO_PROFESSOR_FALLBACK_NAME;
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} demo />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+            {demoProfessorTermFilterNotice(selectedTerm.title)}
+          </p>
+        </div>
+      )}
         <ProfessorGradesClient
           professor={{
             id: me.id,
@@ -335,7 +343,13 @@ export default async function ProfessorGradesPage({
 
   return (
     <div className="space-y-3">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
       <ProfessorGradesClient
         professor={professorData}
         termTitle={termTitle}

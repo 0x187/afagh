@@ -85,7 +85,7 @@ export default function ResearchAreasClient({ quotas, areas, onCreate, onUpdate,
       </div>
 
       <div className="card p-0 overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm rt">
           <thead className="bg-slate-50 text-slate-600">
             <tr><th className="p-3 text-right">عنوان</th><th className="p-3 text-right">توضیح/کلیدواژه</th><th className="p-3">وضعیت</th><th className="p-3">عملیات</th></tr>
           </thead>

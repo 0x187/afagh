@@ -112,7 +112,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
         </div>
 
         {/* وضعیت ترم‌به‌ترم: معدل، واحد و مشروطی همان نیمسال */}
-        <div className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
           <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-2xs font-black text-slate-700">
             وضعیت تحصیلی در هر نیمسال <span className="font-normal text-slate-500">(مرز مشروطی این مقطع: {faNum(res.probationThreshold)})</span>
           </div>

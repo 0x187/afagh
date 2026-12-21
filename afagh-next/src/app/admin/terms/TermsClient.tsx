@@ -346,7 +346,7 @@ export default function TermsClient({
  </div>
  ) : (
  <div className="overflow-x-auto">
- <table className="dt-head hidden md:table w-full text-2xs rt rt--scroll">
+ <table className="dt-head mc-desktop w-full text-2xs rt rt--scroll">
  <caption className="sr-only">فهرست نیمسال‌ها</caption>
  <thead>
  <tr className="bg-slate-50 border-b text-slate-600">

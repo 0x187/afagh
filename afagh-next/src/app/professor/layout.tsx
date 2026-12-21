@@ -113,16 +113,13 @@ export default async function ProfessorLayout({ children }: { children: React.Re
 
   return (
     <div className="app-page min-h-screen bg-slate-50 print:!bg-white" dir="rtl">
-      <header className="app-header print:hidden bg-slate-900 text-white sticky top-0 z-40">
-        <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center gap-2 p-4">
-          {/* تک‌ردیفه مثل پنل مدیر: ارم + هویت + همهٔ ابزار‌ها (نیمسال/نقش/راهنما/خروج) */}
-          <div className="flex flex-wrap items-center gap-2 min-w-0 w-full">
-            {/* رزروِ جای دکمهٔ منوی شناور «☰» (ProfessorNav: fixed top-3 right-3)
-                — فقط زیرِ `lg` که آن دکمه دیده می‌شود؛ تا با ارم/آواتار هم‌پوشانی نداشته باشد. */}
+            <header className="app-header print:hidden bg-slate-900 text-white sticky top-0 z-40">
+        <div className="mx-auto flex max-w-[var(--portal-shell-max)] items-center gap-2 px-3 py-3 sm:px-4">
+          {/* ناحیهٔ راست: هویت/زمینه */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            {/* جای‌بین برای دکمهٔ منوی شناور «منو» (ProfessorNav: fixed top-3 right-3) — فقط موبایل */}
             <div aria-hidden className="w-20 shrink-0 lg:hidden" />
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              {/* ارم دانشگاه جای حرف ثابت «آفاق» — اگر ارمی ثبت نشده باشد،
-                  همان حرف به‌عنوان fallback نمایش داده می‌شود */}
+            <div className="flex min-w-0 items-center gap-3">
               {universityLogoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -132,63 +129,53 @@ export default async function ProfessorLayout({ children }: { children: React.Re
                 />
               ) : (
                 <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-base text-white shadow shrink-0" title="دانشگاه" aria-hidden>
-                  🏛️
+                  🎓
                 </div>
               )}
               <UserAvatar userId={user.id} hasPhoto={!!photoRow?.photoKey} name={user.name} className="w-9 h-9 shrink-0" fallbackClass="bg-indigo-500" />
               <div className="min-w-0">
-                {/* متن خوش‌آمدگویی = لینک بازگشت به کارتابل استاد.
-                    کاربر گفت «در کارتابل استاد در هدر نوشته‌ای که روش می‌زدیم و
-                    به کارتابل برمی‌گشتیم نیست» — در پنل مدیر این عنوان لینک بود
-                    ولی اینجا متن ساده بود و راهی به /professor نداشت. */}
                 <Link prefetch={false} href="/professor" title="بازگشت به کارتابل استاد" className="block hover:opacity-90 transition-opacity">
                   <p className="font-extrabold text-sm sm:text-base truncate">
-                    {/* در موبایل سلامِ کوتاه‌تر تا نام استاد کامل دیده شود */}
                     <span className="sm:hidden">استاد {user.name}</span>
-                    <span className="hidden sm:inline">خوش آمدید، استاد گرامی {user.name}</span>
+                    <span className="hidden sm:inline">خوش آمدید استاد گرامی {user.name}</span>
                   </p>
                 </Link>
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-xs text-slate-300 truncate">
                   کد پرسنلی: {me ? faNum(me.staffCode) : '—'}
-                  {me?.academicRank ? ` · مرتبه علمی: ${me.academicRank}` : ''}
+                </p>
+                <p className="hidden lg:block text-2xs text-slate-400 truncate">
+                  {me?.academicRank ? `مرتبه علمی: ${me.academicRank}` : 'مرتبه علمی: —'}
                   {` · گروه: ${deptName}`}
+                </p>
+                <p className="lg:hidden text-2xs text-slate-400 truncate">
+                  {me?.academicRank ? `مرتبه علمی: ${me.academicRank} · ` : ''}گروه: {deptName}
                 </p>
               </div>
             </div>
-            {/* ابزارهای سربرگ (نیمسال/نقش/راهنما/خروج) در موبایل به منوی
-                شناورِ بالا-راست رفتند تا سربرگ فقط هویت کاربر را نشان دهد؛
-                از `lg` به بالا (دسکتاپ با سایدبار) همان‌جا می‌مانند. */}
-            <div className="hdr-controls hidden lg:flex lg:w-auto lg:shrink-0 flex-wrap items-center gap-2">
-              <TermSwitcher
-                terms={termScope.terms}
-                selectedId={termScope.selectedId}
-              />
-              <PanelSwitcher
-                roles={user.roles}
-                current="professor"
-                permissionCount={permissionCount}
-                siblings={siblings}
-                groupTitle={
-                  headed.length === 1
-                    ? headed[0].name
-                    : headed.length > 1
-                      ? `${headed.length.toLocaleString('fa-IR')} گروه`
-                      : undefined
-                }
-              />
-              {/* ابزار‌های یکسان با بقیهٔ کارتابل‌ها — از `HeaderActions`.
-                  (پیش‌تر هر کارتابل اندازه/آیکون/برچسب خودش را داشت.) */}
-              <HeaderActions helpHref="/help/professor" pdfHref="/help/pdfs/professor.pdf" />
-            </div>
           </div>
 
-          {/* ⓘ کاشی‌های چهارگانهٔ وضعیت از اینجا حذف شدند: در موبایل دو ردیف
-              کامل از سربرگ را می‌بلعیدند و کاربر مجبور بود برای دیدن محتوا
-              اسکرول کند. همان چهار عدد حالا در داشبورد (/professor) به شکل
-              یک نوارِ چهارکاشیِ فشرده نمایش داده می‌شوند — جای طبیعی آمار. */}
-
+          {/* ناحیهٔ چپ: ابزارها (فقط دسکتاپ) */}
+          <div className="hdr-controls hidden lg:flex shrink-0 flex-wrap items-center gap-2">
+            <TermSwitcher
+              terms={termScope.terms}
+              selectedId={termScope.selectedId}
+            />
+            <PanelSwitcher
+              roles={user.roles}
+              current="professor"
+              permissionCount={permissionCount}
+              siblings={siblings}
+              groupTitle={
+                headed.length === 1
+                  ? headed[0].name
+                  : headed.length > 1
+                    ? `${headed.length.toLocaleString('fa-IR')} گروه`
+                    : undefined
+              }
+            />
+            <HeaderActions helpHref="/help/professor" pdfHref="/help/pdfs/professor.pdf" />
+          </div>
         </div>
-
       </header>
 
       {/* بدنهٔ دوستونه در `lg+`: سایدبارِ مشترکِ پورتال + محتوا.
@@ -203,7 +190,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)]">
           {/* دکمهٔ بازگشت به کارتابل استاد — روی همهٔ زیرصفحه‌ها (نه خودِ /professor)
               رنگ از `lib/back-button.ts` می‌آید تا با بقیهٔ پنل‌ها یکی بماند. */}
-          <BackToDashboard href="/professor" label="بازگشت به کارتابل استاد" />
+          <BackToDashboard href="/professor" label="بازگشت به کارتابل استاد" wrapClassName="mb-2 lg:hidden" />
           {children}
         </main>
       </div>

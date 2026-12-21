@@ -21,20 +21,20 @@ export default async function AlumniLayout({ children }: { children: React.React
   return (
     <div className="app-page min-h-screen bg-slate-100 flex flex-col" dir="rtl">
       <header className="bg-indigo-900 text-white shadow-md sticky top-0 z-40 print:hidden">
-        <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-wrap items-center justify-between gap-2 p-3.5 px-4">
-          <div className="flex items-center gap-3">
+        <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
             {/* رزروِ جای دکمهٔ منوی شناور (MobilePortalNav: fixed top-3 right-3)
                 — فقط زیرِ `lg` که آن دکمه دیده می‌شود (عیناً مثل استاد/دانشجو). */}
             <div aria-hidden className="w-20 shrink-0 lg:hidden" />
             {uniLogoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={uniLogoUrl} alt="نشان دانشگاه" className="w-8 h-8 rounded-lg bg-white object-contain p-0.5 shadow-inner shrink-0" />
+              <img src={uniLogoUrl} alt="نشان دانشگاه" className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5 shadow-inner" />
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-indigo-700 flex items-center justify-center text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'} aria-hidden>🏛️</div>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-700 text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'} aria-hidden>🏛️</div>
             )}
-            <div>
-              <p className="text-sm font-extrabold tracking-wide">پورتال دانش‌آموختگان دانشگاه آفاق</p>
-              <p className="text-xs text-indigo-200">{me.fullName} — {me.majorName ?? '—'} / {me.degreeTitle ?? '—'}</p>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold leading-tight">پورتال دانش‌آموختگان دانشگاه آفاق</p>
+              <p className="truncate text-xs leading-tight text-indigo-200">{me.fullName} — {me.majorName ?? '—'} / {me.degreeTitle ?? '—'}</p>
             </div>
           </div>
           {/* در موبایل لینکِ پنل استاد (برای حسابِ دوقلو) و خروج داخلِ
@@ -64,9 +64,9 @@ export default async function AlumniLayout({ children }: { children: React.React
       {/* بدنهٔ دوستونه در دسکتاپ: سایدبارِ مشترکِ پورتال‌ها + محتوا
           (نقشهٔ دسکتاپ P0-5 — پیش‌ازاین دانش‌آموخته هیچ ناوبری داخلی
           نداشت و فقط «خروج» در سربرگ بود). */}
-      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] flex-1 items-start gap-4 p-4 lg:gap-6">
+      <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] flex-1 items-start gap-4 p-3 pb-24 sm:p-5 lg:gap-6 lg:pb-6">
         <PortalNav groups={ALUMNI_GROUPS} surface="alumni" />
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-[var(--app-header-h)]">{children}</main>
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)]">{children}</main>
       </div>
       {/* ناوبریِ موبایل: دکمهٔ شناورِ «منو» + شیت با همان گروهِ سایدبار.
           این پورتال تک‌صفحه‌ای است؛ شیت عمدتاً جایِ یکدستِ خروج/تم و —
