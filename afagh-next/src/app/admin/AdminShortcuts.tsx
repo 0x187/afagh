@@ -3,6 +3,27 @@
 import { useEffect, useState } from 'react';
 import Modal from '@/components/ui/Modal';
 
+const SHORTCUTS_DISABLED_KEY = 'afagh:admin-shortcuts-disabled';
+const SHORTCUTS_CHANGED_EVENT = 'afagh:admin-shortcuts-changed';
+
+function readShortcutsDisabled(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(SHORTCUTS_DISABLED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeShortcutsDisabled(disabled: boolean) {
+  try {
+    window.localStorage.setItem(SHORTCUTS_DISABLED_KEY, disabled ? '1' : '0');
+  } catch {
+    // ignore
+  }
+  window.dispatchEvent(new Event(SHORTCUTS_CHANGED_EVENT));
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;
@@ -57,6 +78,18 @@ const SHORTCUTS: { keys: string; desc: string }[] = [
 
 export default function AdminShortcuts() {
   const [open, setOpen] = useState(false);
+  const [disabled, setDisabled] = useState(false);
+
+  useEffect(() => {
+    setDisabled(readShortcutsDisabled());
+    const sync = () => setDisabled(readShortcutsDisabled());
+    window.addEventListener(SHORTCUTS_CHANGED_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(SHORTCUTS_CHANGED_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -68,6 +101,7 @@ export default function AdminShortcuts() {
         return;
       }
 
+      if (disabled) return;
       if (isEditableTarget(e.target)) return;
 
       if (e.key === '/') {
@@ -88,7 +122,7 @@ export default function AdminShortcuts() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, disabled]);
 
   return (
     <>
@@ -106,10 +140,24 @@ export default function AdminShortcuts() {
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="میانبرهای صفحه‌کلید" size="sm">
-        <div className="space-y-2 text-sm text-slate-700 dark:text-slate-200">
+        <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
           <p className="text-xs text-slate-500 dark:text-slate-400">
             این میانبرها فقط زمانی فعال هستند که فوکوس داخل فیلد نوشتن نباشد.
           </p>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800/60">
+            <span className="font-medium text-slate-700 dark:text-slate-200">فعال بودن میانبرهای صفحه‌کلید</span>
+            <input
+              type="checkbox"
+              checked={!disabled}
+              onChange={(e) => {
+                const nextDisabled = !e.target.checked;
+                setDisabled(nextDisabled);
+                writeShortcutsDisabled(nextDisabled);
+              }}
+              className="h-4 w-4 accent-indigo-600"
+              aria-label="فعال بودن میانبرهای صفحه‌کلید"
+            />
+          </label>
           <ul className="space-y-2">
             {SHORTCUTS.map((s) => (
               <li key={s.keys} className="flex items-center justify-between gap-3">
@@ -120,6 +168,9 @@ export default function AdminShortcuts() {
               </li>
             ))}
           </ul>
+          {disabled && (
+            <p className="text-2xs text-amber-700 dark:text-amber-300">میانبرها غیرفعال هستند؛ از همین‌جا می‌توانید دوباره فعال کنید.</p>
+          )}
         </div>
       </Modal>
     </>

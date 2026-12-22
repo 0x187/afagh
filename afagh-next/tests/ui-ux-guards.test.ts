@@ -130,6 +130,7 @@ ok(existsSync(path.join(SRC, 'lib', 'ui-feedback.ts')), 'پلِ بازخورد (
 
 console.log('\n— ناوبری کارتابل مدیریت (سایدبار دسکتاپ) —');
 const adminNavSrc = read(path.join(SRC, 'app', 'admin', 'AdminNav.tsx'));
+const adminShortcutsSrc = read(path.join(SRC, 'app', 'admin', 'AdminShortcuts.tsx'));
 const adminLayoutSrc = read(path.join(SRC, 'app', 'admin', 'layout.tsx'));
 ok(/lg:static/.test(adminNavSrc) && /lg:sticky/.test(adminNavSrc),
   'AdminNav در دسکتاپ به سایدبار چسبان تبدیل می‌شود');
@@ -258,6 +259,10 @@ console.log('\n— موج تکمیلی دسکتاپ/موبایل (P0-3/P0-1/P0-2
 ok(existsSync(path.join(SRC, 'components', 'ui', 'useFocusTrap.ts')), 'هوک مشترک دام فوکوس (useFocusTrap) وجود دارد');
 ok(/useFocusTrap\(panelRef, open/.test(adminNavSrc), 'کشوی مدیریت با دام فوکوس و بازگردانی فوکوس بسته می‌شود (P0-3)');
 ok(/searchInputRef/.test(adminNavSrc) && /isCtrlK/.test(adminNavSrc), 'میانبر جست‌وجوی ماژول (/ یا Ctrl+K) در سایدبار مدیریت هست (P2-1)');
+ok(/afagh:admin-shortcuts-disabled/.test(adminNavSrc) && /afagh:admin-shortcuts-disabled/.test(adminShortcutsSrc),
+  'میانبرهای مدیریت قابل خاموش‌کردن هستند و تنظیم‌شان ذخیره می‌شود (P2-1)');
+ok(/type="checkbox"/.test(adminShortcutsSrc) && /فعال بودن میانبرهای صفحه‌کلید/.test(adminShortcutsSrc),
+  'پنل میانبرها دکمهٔ فعال/غیرفعال دارد (P2-1)');
 ok(/<DensityToggle \/>/.test(adminNavSrc), 'تاگل تراکم جدول در فوتر سایدبار مدیریت هست (P2-4)');
 ok(existsSync(path.join(SRC, 'components', 'ui', 'DensityToggle.tsx')), 'کامپوننت DensityToggle وجود دارد');
 ok(/data-table-density="compact"/.test(globals), 'قاعدهٔ تراکم فشردهٔ جدول در globals.css هست');

@@ -93,6 +93,11 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  const isSlash = e.key === '/';
  const isCtrlK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k';
  if (!isSlash && !isCtrlK) return;
+ try {
+   if (window.localStorage.getItem('afagh:admin-shortcuts-disabled') === '1') return;
+ } catch {
+   // ignore
+ }
  const target = e.target as HTMLElement | null;
  if (
  target &&
