@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import TermSwitcher from '@/components/TermSwitcher';
 import PanelSwitcher from '@/components/PanelSwitcher';
 import ThemeToggle from '@/components/ThemeToggle';
+import NotificationBell from '@/components/notifications/NotificationBell';
 import { logoutAction } from '@/app/login/actions';
 import type { TermScope } from '@/lib/term-scope';
 import type { SiblingAccount } from '@/lib/account-switch';
@@ -186,6 +187,8 @@ export default function ProfessorNav({
               <div className="flex items-center gap-2">
                 <p className="font-extrabold text-slate-900 dark:text-white">منوی استاد</p>
                 <div className="flex items-center gap-1.5">
+                {/* P0-4 موبایل: ورودی مرکز اعلان در شیت استاد (پیش‌تر فقط زیر lg) */}
+                <NotificationBell variant="panel" />
                 {/* تم روشن/تیره — قاب ۴۴px هم‌اندازهٔ دکمهٔ خروج؛ خودِ دکمهٔ ThemeToggle
                     با سلکتور فرزند کاملاً داخل قاب کشیده می‌شود تا کل ۴۴px هدف لمسی باشد. */}
                 <div className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-100 transition-colors hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent">

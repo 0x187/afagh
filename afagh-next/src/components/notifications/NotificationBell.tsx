@@ -27,7 +27,17 @@ function relativeFa(iso: string | null): string {
   return formatJalaliDateTime(d);
 }
 
-export default function NotificationBell() {
+/**
+ * زنگ اعلان — دو جایگاه دارد:
+ *  - `variant="header"` (پیش‌فرض): سربرگ رنگیِ دسکتاپ (متن سفید روی بستهٔ نیمه‌شفاف).
+ *  - `variant="panel"`: ردیف بالای شیت موبایل (نقشهٔ موبایل P0-4) — قاب ۴۴px
+ *    هم‌اندازهٔ دکمه‌های تم/خروج با پس‌زمینهٔ روشن؛ پنل بازشو `right-0` می‌شود
+ *    تا در RTL از لبهٔ راستِ دکمه به داخل صفحه باز شود.
+ * پیش‌تر زنگ فقط زیر `hidden lg:flex` بود یعنی در موبایل هیچ ورودی‌ای برای
+ * مرکز اعلان وجود نداشت.
+ */
+export default function NotificationBell({ variant = 'header' }: { variant?: 'header' | 'panel' } = {}) {
+  const panel = variant === 'panel';
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [unread, setUnread] = useState(0);
@@ -152,7 +162,9 @@ export default function NotificationBell() {
         aria-label={unread > 0 ? `اعلان‌ها (${unread.toLocaleString('fa-IR')} خوانده‌نشده)` : 'اعلان‌ها'}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-base leading-none text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        className={panel
+          ? 'relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-base leading-none text-slate-700 transition-colors hover:bg-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/70 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+          : 'relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-white/10 text-base leading-none text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70'}
         title="اعلان‌ها"
       >
         <span aria-hidden>🔔</span>
@@ -169,7 +181,7 @@ export default function NotificationBell() {
           role="dialog"
           aria-label="مرکز اعلان‌ها"
           tabIndex={-1}
-          className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl outline-none"
+          className={`absolute top-full z-50 mt-2 w-80 max-w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl outline-none ${panel ? 'right-0' : 'left-0'}`}
           dir="rtl"
         >
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">

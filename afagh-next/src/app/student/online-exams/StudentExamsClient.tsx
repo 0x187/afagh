@@ -83,14 +83,14 @@ const conditionBadges = (r: StudentExamRow) => (
       if (r.lockdownLevel !== 'NONE') {
         return (
           <Link prefetch={false} href={preflight}
-            className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-bold text-white">
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-bold text-white">
             آماده‌سازی و شروع
           </Link>
         );
       }
       return (
         <button onClick={() => startExam(r.examId)} disabled={starting === r.examId}
-          className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50">
+          className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-bold text-white disabled:opacity-50">
           {starting === r.examId ? 'در حال شروع…' : 'شروع آزمون'}
         </button>
       );
@@ -246,11 +246,11 @@ const conditionBadges = (r: StudentExamRow) => (
                 placeholder="توضیح اعتراض/درخواست (حداقل ۱۰ نویسه)…"
                 className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
               <div className="flex gap-2">
-                <button type="submit" className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white">
+                <button type="submit" className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white">
                   ارسال
                 </button>
                 <button type="button" onClick={() => setAppealFor(null)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700">
                   انصراف
                 </button>
               </div>

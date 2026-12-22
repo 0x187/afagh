@@ -277,7 +277,7 @@ export default function ExamGuard({
         </span>
         <span className="flex items-center gap-2">
           {policy.fullscreenStrict && !fullscreen && (
-            <button onClick={() => void enterFullscreen()} className="rounded border border-slate-300 px-3 py-1.5 font-bold">
+            <button onClick={() => void enterFullscreen()} className="inline-flex min-h-[44px] items-center rounded border border-slate-300 px-3 py-1.5 font-bold">
               تمام‌صفحه
             </button>
           )}
@@ -285,7 +285,9 @@ export default function ExamGuard({
         </span>
       </div>
 
-      <div className="pb-8">{children}</div>
+      {/* pb-16: جای نوار نظارت پایین (~56px با دکمهٔ تمام‌صفحهٔ 44px) تا
+          پایین محتوا زیر نوار پنهان نشود (P0-2/P0-3 موبایل) */}
+      <div className="pb-16">{children}</div>
     </div>
   );
 }

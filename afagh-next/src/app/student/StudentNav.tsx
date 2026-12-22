@@ -8,6 +8,7 @@ import { STUDENT_GROUPS } from '@/lib/portal-nav';
 import TermSwitcher from '@/components/TermSwitcher';
 import PanelSwitcher from '@/components/PanelSwitcher';
 import ThemeToggle from '@/components/ThemeToggle';
+import NotificationBell from '@/components/notifications/NotificationBell';
 import { logoutAction } from '@/app/login/actions';
 import type { TermScope } from '@/lib/term-scope';
 import type { SiblingAccount } from '@/lib/account-switch';
@@ -81,6 +82,13 @@ export default function StudentNav({
     n.exact
       ? pathname === n.href
       : pathname === n.href || pathname.startsWith(n.href + '/');
+  /* P0-2 موبایل: در مسیر تلاش آزمون، قرص «منو» و نوار پایین پنهان می‌شوند.
+     نوار نظارت آزمون (`ExamGuard`) پایین صفحه با `z-30` می‌آید و نوار پایین
+     `z-50` روی آن می‌نشست یعنی دکمهٔ «تمام‌صفحه» در بحرانی‌ترین لحظه پوشیده
+     می‌شد؛ قرص `top-3 right-3` هم روی سربرگ چسبان آزمون (عنوان/تایمر) می‌نشست.
+     در جریان آزمونِ قفل‌شده ناوبری داخلی لازم نیست و خروج با back مرورگر یا
+     کنترل‌های خودِ آزمون انجام می‌شود. */
+  const inExamAttempt = pathname.startsWith('/student/online-exams/attempt/');
   /* شیتِ «بیشتر» گروه‌بندی‌شده (نقشهٔ موبایل P1-1): نوار پایین ۵ مقصدِ ثابت
      دارد و بقیه این‌جا با همان گروه‌های سایدبار دسکتاپ می‌آیند تا مقصد در
      حداکثر دو کلیک پیدا شود. مقصدهایی که در گروه‌ها نیستند در «سایر خدمات»
@@ -134,6 +142,10 @@ export default function StudentNav({
       {/* ⚡ نوار پایین بدون backdrop-blur (بلور روی المان fixed = عامل اصلی تأخیر
           لمسی در موبایل) + touch-action:manipulation برای پاسخ فوری تب‌ها */}
 
+      {/* P0-2 موبایل: در مسیر تلاش آزمون قرص «منو» و نوار پایین پنهان می‌شوند
+          تا نوار نظارت آزمون زیر آن‌ها نرود و قرص روی سربرگ آزمون ننشیند. */}
+      {!inExamAttempt && (
+      <>
       {/* دکمهٔ منوی شناور بالا-راست — الگوی یکسان موبایل هر سه کارتابل
           (استاد/مدیریت همین را دارند؛ دانشجو پیش‌تر «منو» را در نوار پایین
           داشت و این‌جا یکی شد تا جای دکمه ثابت باشد). */}
@@ -203,6 +215,8 @@ export default function StudentNav({
           </button>
         </div>
       </nav>
+      </>
+      )}
 
       {open && (
         <div ref={sheetRef} className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی دانشجو">
@@ -213,6 +227,8 @@ export default function StudentNav({
               <div className="flex items-center gap-2">
                 <p className="font-extrabold text-slate-900 dark:text-white">منوی دانشجو</p>
                 <div className="flex items-center gap-1.5">
+                  {/* P0-4 موبایل: ورودی مرکز اعلان در شیت (پیش‌تر فقط زیر lg) */}
+                  <NotificationBell variant="panel" />
                   <div className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-100 transition-colors hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent">
                     <ThemeToggle />
                   </div>

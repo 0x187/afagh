@@ -498,6 +498,32 @@ console.log('\n— P2-2 دسکتاپ (caption/scope جدول‌ها + ارقام
   ok(/font-variant-numeric:\s*tabular-nums/.test(globals), 'جدول‌ها ارقام tabular-nums دارند (P2-2)');
 }
 
+// ── P0 موبایل: جریان آزمون و ورودی مرکز اعلان (نقشهٔ موبایل) ──
+console.log('\n— P0 موبایل (آزمون و اعلان) —');
+{
+  const studentNav = read(path.join(SRC, 'app', 'student', 'StudentNav.tsx'));
+  const professorNav = read(path.join(SRC, 'app', 'professor', 'ProfessorNav.tsx'));
+  const examsClient = read(path.join(SRC, 'app', 'student', 'online-exams', 'StudentExamsClient.tsx'));
+  const examGuard = read(path.join(SRC, 'app', 'student', 'online-exams', 'attempt', '[attemptId]', 'ExamGuard.tsx'));
+  const bell = read(path.join(SRC, 'components', 'notifications', 'NotificationBell.tsx'));
+
+  // P0-2: در مسیر تلاش آزمون قرص «منو» و نوار پایین پنهان‌اند
+  ok(studentNav.includes("pathname.startsWith('/student/online-exams/attempt/')")
+    && /\{!inExamAttempt && \(/.test(studentNav),
+    'StudentNav قرص منو و نوار پایین را در مسیر تلاش آزمون پنهان می‌کند (P0-2)');
+  ok(/min-h-\[44px\]/.test(examGuard) && examGuard.includes('تمام‌صفحه'),
+    'دکمهٔ تمام‌صفحهٔ نوار نظارت کف ۴۴px دارد (P0-2/P0-3)');
+
+  // P0-3: کف ۴۴px دکمه‌های شروع آزمون و مودال اعتراض
+  const c44 = (examsClient.match(/min-h-\[44px\]/g) ?? []).length;
+  ok(c44 >= 4, `دکمه‌های شروع/آماده‌سازی و ارسال/انصراف اعتراض کف ۴۴px دارند (${c44} مورد)`);
+
+  // P0-4: ورودی زنگ اعلان در شیت هر دو کارتابل + هدف لمسی ۴۴px
+  ok(/NotificationBell variant="panel"/.test(studentNav), 'شیت موبایل دانشجو ردیف زنگ اعلان دارد (P0-4)');
+  ok(/NotificationBell variant="panel"/.test(professorNav), 'شیت موبایل استاد ردیف زنگ اعلان دارد (P0-4)');
+  ok(/variant=\{?['"]?panel/.test(bell) && /h-11 w-11/.test(bell), 'variant پنل زنگ، قاب هدف لمسی ۴۴px دارد (P0-4)');
+}
+
 // ── انسجام P0 دسکتاپ (نقشهٔ اصلاح گزارش دسکتاپ؛ گاردهای «وجود» این‌ها را نمی‌گرفتند) ──
 console.log('\n— انسجام P0 دسکتاپ —');
 {
