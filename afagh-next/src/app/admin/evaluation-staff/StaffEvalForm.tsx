@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useMemo, useState } from 'react';
 import { EVALUATION_FORM_DEFS, EVALUATION_OPTION_LABELS, EVALUATION_SCORE_MAX, EVALUATION_SCORE_MIN } from '@/lib/evaluation-response-core';
@@ -34,14 +34,14 @@ export default function StaffEvalForm({ action, periods, offerings, defaultPerio
 
   return (
     <form action={action} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-bold text-slate-800">Ø«Ø¨Øª Ø§Ø±Ø²Ø´ÛŒØ§Ø¨ÛŒ Ù‡Ù…Ú©Ø§Ø±Ø§Ù†</h2>
-      <p className="text-xs text-slate-500">Ù‡ÙˆÛŒØª Ù¾Ø§Ø³Ø®â€ŒØ¯Ù‡Ù†Ø¯Ù‡ Ø°Ø®ÛŒØ±Ù‡ Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯ Ùˆ Ø¯Ø± Ù‡ÛŒÚ† Ú¯Ø²Ø§Ø±Ø´ÛŒ Ù†Ù…Ø§ÛŒØ´ Ø¯Ø§Ø¯Ù‡ Ù†Ù…ÛŒâ€ŒØ´ÙˆØ¯.</p>
+      <h2 className="text-sm font-bold text-slate-800">ثبت ارزشیابی همکاران</h2>
+      <p className="text-xs text-slate-500">هویت پاسخ‌دهنده ذخیره نمی‌شود و در هیچ گزارشی نمایش داده نمی‌شود.</p>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1 text-xs font-bold text-slate-700">
-          <span className="block">Ø¯ÙˆØ±Ù‡ Ø§Ø±Ø²Ø´ÛŒØ§Ø¨ÛŒ</span>
+          <span className="block">دوره ارزشیابی</span>
           <select name="periodId" value={periodId} onChange={(e) => setPeriodId(e.target.value)} required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
-            <option value="">Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ù†ÛŒØ¯</option>
+            <option value="">انتخاب کنید</option>
             {periods.map((p) => (
               <option key={p.id} value={p.id}>{p.label}</option>
             ))}
@@ -49,9 +49,9 @@ export default function StaffEvalForm({ action, periods, offerings, defaultPerio
         </label>
 
         <label className="space-y-1 text-xs font-bold text-slate-700">
-          <span className="block">Ø§Ø±Ø§Ø¦Ù‡ Ø¯Ø±Ø³ÛŒ</span>
+          <span className="block">ارائه درسی</span>
           <select name="offeringId" value={offeringId} onChange={(e) => setOfferingId(e.target.value)} required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
-            <option value="">Ø§Ù†ØªØ®Ø§Ø¨ Ú©Ù†ÛŒØ¯</option>
+            <option value="">انتخاب کنید</option>
             {offerings.map((o) => (
               <option key={o.id} value={o.id}>{o.label}</option>
             ))}
@@ -59,10 +59,10 @@ export default function StaffEvalForm({ action, periods, offerings, defaultPerio
         </label>
 
         <label className="space-y-1 text-xs font-bold text-slate-700">
-          <span className="block">Ù…Ù†Ø¨Ø¹ Ù¾Ø§Ø³Ø®</span>
+          <span className="block">منبع پاسخ</span>
           <select name="source" value={source} onChange={(e) => setSource(e.target.value as 'VICE_EDU' | 'DEP_HEAD')} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
-            <option value="VICE_EDU">Ù…Ø¹Ø§ÙˆÙ† Ø¢Ù…ÙˆØ²Ø´</option>
-            <option value="DEP_HEAD">Ù…Ø¯ÛŒØ± Ú¯Ø±ÙˆÙ‡</option>
+            <option value="VICE_EDU">معاون آموزش</option>
+            <option value="DEP_HEAD">مدیر گروه</option>
           </select>
         </label>
       </div>
@@ -83,7 +83,7 @@ export default function StaffEvalForm({ action, periods, offerings, defaultPerio
                   className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
                 >
                   {scoreOptions.map((opt) => (
-                    <option key={opt.score} value={opt.score}>{opt.score} â€” {opt.label}</option>
+                    <option key={opt.score} value={opt.score}>{opt.score} — {opt.label}</option>
                   ))}
                 </select>
               </div>
@@ -93,22 +93,22 @@ export default function StaffEvalForm({ action, periods, offerings, defaultPerio
       ))}
 
       <label className="block space-y-1 text-xs font-bold text-slate-700">
-        <span className="block">Ù†Ø¸Ø± Ù…ØªÙ†ÛŒ (Ø§Ø®ØªÛŒØ§Ø±ÛŒ)</span>
+        <span className="block">نظر متنی (اختیاری)</span>
         <textarea
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           maxLength={2000}
           rows={3}
           className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
-          placeholder="Ù†Ø¸Ø± ØÙˆØ¯ Ø±Ø§ Ø¨Ù†ÙˆÛŒØ³ÛŒØ¯..."
+          placeholder="نظر خود را بنویسید..."
         />
       </label>
 
       <div className="flex items-center gap-2">
         <button type="submit" className="rounded-lg bg-indigo-800 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-900">
-          Ø«Ø¨Øª Ø§Ø±Ø²Ø´ÛŒØ§Ø¨ÛŒ
+          ثبت ارزشیابی
         </button>
-        <span className="text-2xs text-slate-500">Ø«Ø¨Øª ØªÚ©Ø±Ø§Ø±ÛŒ Ø¨Ø±Ø§ÛŒ Ù‡Ù…Ø§Ù† Ø¯ÙˆØ±Ù‡/Ø§Ø±Ø§Ø¦Ù‡/Ù…Ù†Ø¨Ø¹ Ù…Ø¬Ø§Ø² Ù†ÛŒØ³Øª.</span>
+        <span className="text-2xs text-slate-500">ثبت تکراری برای همان دوره/ارائه/منبع مجاز نیست.</span>
       </div>
     </form>
   );

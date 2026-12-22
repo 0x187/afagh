@@ -32,7 +32,7 @@ export default async function ProfessorPerformanceEvaluationPage({
         tabs={TABS}
         active={tab}
       />
-      {tab === 'evaluation' ? <ProfessorEvaluationPage /> : <ProfessorPerformancePage />}
+      {tab === 'evaluation' ? <ProfessorEvaluationPage /> : <ProfessorPerformancePage embedded />}
     </div>
   );
 }

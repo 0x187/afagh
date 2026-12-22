@@ -174,14 +174,13 @@ export default function MobilePortalNav({
       {open && (
         <div ref={sheetRef} className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={title ?? th.sheetTitle}>
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
-          <aside className="absolute bottom-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
+          <aside className="absolute top-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-b-3xl bg-white shadow-2xl flex flex-col pt-[env(safe-area-inset-top,0px)]">
             {/* دستگیرهٔ کشیدن — نشانهٔ بصریِ «شیت» */}
             <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
             {/* ردیف بالا — عنوان «منوی …» + تم و خروج + بستن (ساختار یکسانِ شیت استاد/دانشجو) */}
             <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <div className="flex items-center gap-2">
-                <p className="font-extrabold text-slate-900 dark:text-white">{title ?? th.sheetTitle}</p>
-                <div className="flex items-center gap-1.5">
+              <p className="truncate font-extrabold text-slate-900 dark:text-white">{title ?? th.sheetTitle}</p>
+              <div className="flex items-center gap-1.5">
                   {/* تم روشن/تیره — قاب ۴۴px هم‌اندازهٔ دکمهٔ خروج؛ خودِ دکمه با
                       سلکتور فرزند کاملاً داخل قاب کشیده می‌شود. */}
                   <div className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-100 transition-colors hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent">
@@ -201,16 +200,15 @@ export default function MobilePortalNav({
                       </svg>
                     </button>
                   </form>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="بستن منو"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="بستن منو"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                ×
-              </button>
             </div>
             {/* نوار ابزار (الگوی یکسان با استاد/دانشجو): سوییچرهای هدر روی موبایل
                 این‌جایند؛ زمینهٔ تیره تا رنگ‌های سفیدِ سوییچرها خوانا بماند.

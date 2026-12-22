@@ -4,18 +4,11 @@ import {
   courses,
   degree_level_configs,
   enrollments,
-  staff,
-  users,
-  virtual_classrooms,
 } from '@/db/schema';
 import { db } from '@/db';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope } from '@/lib/term-scope';
-import {
-  buildProfNameMap,
-  distinctIds,
-  resolveDashboardTerm,
-} from '@/lib/student-dashboard-helpers';
+import { resolveDashboardTerm } from '@/lib/student-dashboard-helpers';
 import { isDemoStudentUser } from '@/lib/demo-accounts';
 import MessengerOnboardBanner from '@/components/MessengerOnboardBanner';
 import AnnouncementsBanner from '@/components/AnnouncementsBanner';
@@ -93,49 +86,12 @@ export default async function StudentDashboardPage() {
       : Promise.resolve(null),
   ]);
 
-  const professorIds = distinctIds(currentEnrollments.map(c => c.professorId));
 
-  const [profUsers, liveVirtualClasses] = await Promise.all([
-    professorIds.length > 0
-      ? db
-        .select({
-          staffId: staff.id,
-          firstName: users.firstName,
-          lastName: users.lastName,
-        })
-        .from(staff)
-        .innerJoin(users, eq(users.id, staff.userId))
-        .where(inArray(staff.id, professorIds))
-      : Promise.resolve([]),
-    term && currentEnrollments.length > 0
-      ? db
-        .select({
-          id: virtual_classrooms.id,
-          courseTitle: courses.title,
-          meetingId: virtual_classrooms.bbbMeetingId,
-          isRunning: virtual_classrooms.isRunning,
-          currentAttendanceCount: virtual_classrooms.currentAttendanceCount,
-          professorId: course_offerings.professorId,
-        })
-        .from(virtual_classrooms)
-        .innerJoin(course_offerings, eq(course_offerings.id, virtual_classrooms.courseOfferingId))
-        .innerJoin(courses, eq(courses.id, course_offerings.courseId))
-        .where(
-          and(
-            eq(course_offerings.termId, term.id),
-            inArray(course_offerings.id, currentEnrollments.map(c => c.offeringId))
-          )
-        )
-      : Promise.resolve([]),
-  ]);
-
-  const profMap = buildProfNameMap(profUsers);
 
   // جمعِ واحد‌های ترمِ جاری — برای ویترینِ بالای صفحه (درس‌های حذف‌شده شمرده نمی‌شوند)
   const activeEnrollments = currentEnrollments.filter(c => c.status !== 'DROPPED');
   const unitsSum = activeEnrollments.reduce((s, c) => s + (Number(c.units) || 0), 0);
   const unreadCount = inboxPreview?.unreadCount ?? 0;
-  const runningVc = liveVirtualClasses.find(v => v.isRunning);
   const waitlistedCount = activeEnrollments.filter(c => c.status === 'WAITLISTED').length;
 
   return (
@@ -168,23 +124,21 @@ export default async function StudentDashboardPage() {
 
       {/* وظیفهٔ بعدی (نقشهٔ موبایل P1-2): مهم‌ترین کارِ بازِ دانشجو در یک
           نوار — کلاسِ زنده، پیامِ خوانده‌نشده یا درسِ در فهرست انتظار. */}
-      {(runningVc || unreadCount > 0 || waitlistedCount > 0) && (
+      {(unreadCount > 0 || waitlistedCount > 0) && (
         <div className="card flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 sm:p-4">
           <p className="min-w-0 max-w-[70ch] text-sm font-bold text-emerald-950">
             <span aria-hidden="true">📌 </span>وظیفهٔ بعدی:{' '}
-            {runningVc ? (
-              <>کلاس <span dir="auto" className="font-black">«{runningVc.courseTitle}»</span> هم‌اکنون در حال برگزاری است.</>
-            ) : unreadCount > 0 ? (
+            {unreadCount > 0 ? (
               <>{unreadCount.toLocaleString('fa-IR')} پیام خوانده‌نشده در صندوق پیام‌های شما هست.</>
             ) : (
               <>{waitlistedCount.toLocaleString('fa-IR')} درس در فهرست انتظار انتخاب واحد دارید.</>
             )}
           </p>
           <Link prefetch={false}
-            href={runningVc ? '/student/virtual-classes' : unreadCount > 0 ? '/student/messages' : '/student/enroll'}
+            href={unreadCount > 0 ? '/student/messages' : '/student/enroll'}
             className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white transition hover:bg-emerald-800"
           >
-            {runningVc ? 'ورود به کلاس' : unreadCount > 0 ? 'مشاهدهٔ پیام‌ها' : 'پیگیری انتخاب واحد'}
+            {unreadCount > 0 ? 'مشاهدهٔ پیام‌ها' : 'پیگیری انتخاب واحد'}
           </Link>
         </div>
       )}
@@ -441,86 +395,10 @@ export default async function StudentDashboardPage() {
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* 4. TODAY'S LIVE VIRTUAL CLASSES — کارت آزمون حذف شد: صفحهٔ اختصاصی */}
-      {/* /student/exam-card از «دسترسی سریع» در دسترس است و تکرارش اینجا شلوغی بود. */}
-      {/* ========================================================================= */}
-      {/* بدنهٔ داشبورد در دسکتاپ ستون‌بندی می‌شود (نقشهٔ دسکتاپ P0-4):
-          پیش‌ازاین `grid-cols-1` در تمام عرض‌ها بود و کارت‌ها در بدنهٔ
-          ۱۶۰۰px تمام‌عرض می‌شدند و خطوط متن از ۸۰ نویسه می‌گذشتند.
-          حالا در `xl` کلاس‌های آنلاین ۲ ستون و بنر پیام‌رسان ۱ ستون‌اند
-          (در موبایل همان ترتیب تک‌ستونهٔ پیشین). */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        {/* Virtual Classes Widget */}
-        <div className="card bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3.5 xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xl" aria-hidden="true">💻</span>
-              <div>
-                <h3 className="font-black text-slate-900 text-sm">
-                  کلاس‌های آنلاین و جلسات وبینار LMS (امروز)
-                </h3>
-                <p className="max-w-[70ch] text-2xs text-slate-500">
-                  اتصال مستقیم به سرور BigBlueButton دانشگاه با پروتکل امن SSO
-                </p>
-              </div>
-            </div>
-            <Link prefetch={false}
-              href="/student/virtual-classes"
-              className="text-xs font-bold text-sky-700 hover:text-sky-900 bg-sky-50 px-2.5 py-1 rounded-lg"
-            >
-              همه جلسات ←
-            </Link>
-          </div>
-
-          <div className="space-y-2.5">
-            {liveVirtualClasses.length === 0 ? (
-              <p className="max-w-[70ch] text-xs text-slate-500 text-center py-3">
-                جلسهٔ کلاس مجازی برای دروس {filteredTerm ? 'نیمسال انتخابی' : 'ترم جاری'} شما ثبت نشده است.
-              </p>
-            ) : (
-              liveVirtualClasses.map((vc) => (
-                <div
-                  key={vc.id}
-                  className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-                    vc.isRunning
-                      ? 'bg-gradient-to-r from-sky-50 to-indigo-50/50 border-sky-200'
-                      : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${vc.isRunning ? 'bg-emerald-500 animate-ping' : 'bg-amber-400'}`}></span>
-                      <strong className="text-xs font-black text-slate-900">{vc.courseTitle}</strong>
-                      {vc.isRunning && (
-                        <span className="hidden sm:inline-flex text-3xs bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded">
-                          در حال برگزاری
-                        </span>
-                      )}
-                    </div>
-                    <p className="max-w-[70ch] text-2xs text-slate-600">
-                      استاد: {vc.professorId ? profMap.get(vc.professorId) || 'نامشخص' : 'نامشخص'} · اتاق مجازی: {vc.meetingId}
-                      {vc.isRunning && (vc.currentAttendanceCount ?? 0) > 0
-                        ? ` · ${Number(vc.currentAttendanceCount).toLocaleString('fa-IR')} شرکت‌کننده فعال`
-                        : ''}
-                    </p>
-                  </div>
-                  <Link prefetch={false}
-                    href="/student/virtual-classes"
-                    className="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs shadow-xs transition active:scale-95 whitespace-nowrap"
-                  >
-                    ورود به کلاس
-                  </Link>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-        {/* بنر اتصال پیام‌رسان — ستون سومِ شبکه در دسکتاپ و زیرِ کارت
-            کلاس‌ها در موبایل (پایین صفحه می‌ماند تا محتوای اصلی را
-            پایین نراند). */}
-        <MessengerOnboardBanner />
-      </div>
+      {/* کارت «کلاس‌های آنلاین و جلسات وبینار» حذف شد (بازخورد کاربر):
+          دکمهٔ «کلاس آنلاین» در دسترسی سریع بالای صفحه همین مقصد را دارد؛
+          پاراگراف فنی BigBlueButton هم که فقط برای کاربر لازم نبود، با همان کارت رفت. */}
+      <MessengerOnboardBanner />
 
       {/* ─────────────────────────────────────────────────────────────
           بخش «دروس ثبت‌نام‌شدهٔ نیمسال + حذف اضطراری» به صفحهٔ انتخاب واحد

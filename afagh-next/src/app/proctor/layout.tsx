@@ -5,7 +5,7 @@ import { getSiblingAccounts } from '@/lib/account-switch';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
 import PanelSwitcher from '@/components/PanelSwitcher';
-import { availablePanels } from '@/lib/panel-links';
+import { availablePanels, ROLE_LABELS } from '@/lib/panel-links';
 import PortalNav from '@/components/portal/PortalNav';
 import MobilePortalNav from '@/components/portal/MobilePortalNav';
 import { PROCTOR_GROUPS, type NavGroup } from '@/lib/portal-nav';
@@ -71,10 +71,10 @@ export default async function ProctorLayout({ children }: { children: React.Reac
               <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-sm font-extrabold leading-tight">سامانه هوشمند مراقبین آزمون دانشگاه آفاق</p>
                 <span className="shrink-0 px-2 py-0.5 rounded-full text-3xs font-black bg-indigo-500/80 text-white">
-                  پرتال مراقب
+                  کارتابل مراقب آزمون
                 </span>
               </div>
-              <p className="truncate text-xs leading-tight text-slate-400">{user.name} · نقش: مراقب آزمون و کادر اجرایی</p>
+                <p className="truncate text-xs leading-tight text-slate-400">{user.name} · {user.roles.map((r) => ROLE_LABELS[r] ?? r).join('، ')}</p>
             </div>
           </div>
           {/* ابزارها در موبایل داخلِ شیتِ منو (کارتابل‌ها در نوارِ ابزارِ شیت،

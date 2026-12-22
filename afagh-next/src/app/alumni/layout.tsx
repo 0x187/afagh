@@ -26,12 +26,6 @@ export default async function AlumniLayout({ children }: { children: React.React
             {/* رزروِ جای دکمهٔ منوی شناور (MobilePortalNav: fixed top-3 right-3)
                 — فقط زیرِ `lg` که آن دکمه دیده می‌شود (عیناً مثل استاد/دانشجو). */}
             <div aria-hidden className="w-20 shrink-0 lg:hidden" />
-            {uniLogoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={uniLogoUrl} alt="نشان دانشگاه" className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5 shadow-inner" />
-            ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-700 text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'} aria-hidden>🏛️</div>
-            )}
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold leading-tight">پورتال دانش‌آموختگان دانشگاه آفاق</p>
               <p className="truncate text-xs leading-tight text-indigo-200">{me.fullName} — {me.majorName ?? '—'} / {me.degreeTitle ?? '—'}</p>
@@ -56,6 +50,13 @@ export default async function AlumniLayout({ children }: { children: React.React
               </button>
             </form>
           </div>
+          {/* نشان دانشگاه — سمت چپ هدر (بازخورد کاربر) */}
+                  {uniLogoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={uniLogoUrl} alt="نشان دانشگاه" className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5 shadow-inner" />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-700 text-base shadow-inner" title={curUni?.title ?? 'دانشگاه'} aria-hidden>🏛️</div>
+                  )}
         </div>
       </header>
       <div className="mx-auto w-full max-w-[var(--portal-shell-max)] px-4 pt-3 print:hidden">

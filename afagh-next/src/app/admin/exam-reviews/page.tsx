@@ -40,12 +40,7 @@ export default async function ExamReviewsPage({ searchParams }: {
     <div className="space-y-4 p-4" dir="rtl">
       <div>
         <h1 className="text-lg font-black text-slate-900">اعتراض به نمره و بازبینی برگه</h1>
-        <p className="mt-1 text-2xs leading-5 text-slate-500">
-          اعتراض به نمره (پیش از نهایی‌شدن) مستقیم به استاد میرسد و خود استاد پاسخ میدهد؛
-          درخواست بازبینی (پس از نهایی‌شدن نمرات) مستقیم به مدیرگروه میرود، مصحح دوم تعیین میشود و
-          در صورت تغییر نمره به شورای آموزشی ارجاع میگردد. هنگام تخصیص مصحح دوم، حق‌التدریسِ اصلاح
-          بر اساس تنظیم ادمین (ساعت) ثبت میشود؛ مدیرگروه میتواند خودش مصحح دوم باشد.
-        </p>
+
       </div>
       {sp.msg && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">

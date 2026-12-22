@@ -21,8 +21,11 @@ export default async function StudentEnrollConfirmPage() {
   if (!user) return null;
 
   const me = await getStudentByUser(user.id);
-  const { terms, selectedId } = await getTermScope(me?.universityId ?? user.universityId);
-  const selectedTerm = selectedId ? terms.find(t => t.id === selectedId) ?? null : null;
+  const { terms, selectedId, effectiveId } = await getTermScope(me?.universityId ?? user.universityId);
+  // پیش‌فرض: اگر کاربر نیمسالی انتخاب نکرده باشد (کوکی خالی)، نیمسالِ جاری
+  // به‌صورت خودکار انتخاب می‌شود تا صفحه بدون پیام خالی نماند.
+  const chosenId = selectedId ?? effectiveId;
+  const selectedTerm = chosenId ? terms.find(t => t.id === chosenId) ?? null : null;
   const publicBaseUrl = await getPublicBaseUrl();
   const university = await getCurrentUniversity().catch(() => null);
   // آرم: ابتدا از رکورد دانشگاه، سپس از تنظیم سراسری (همان منبعی که کارنامه/سربرگ استفاده می‌کند)
@@ -37,7 +40,8 @@ export default async function StudentEnrollConfirmPage() {
     return (
       <div className="space-y-3">
         <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
-          نیمسالی انتخاب نشده است؛ از فیلتر نیمسال یک نیمسال را انتخاب کنید.
+          نیمسالی انتخاب نشده است؛ از سوییچر «نیمسال‌ها» در نوار بالای صفحه یک نیمسال را انتخاب کنید
+          (در موبایل: از نوار ابزار داخل «منو» — کنار «همه نیمسال‌ها»).
         </p>
       </div>
     );

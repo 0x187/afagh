@@ -120,18 +120,6 @@ export default async function ProfessorLayout({ children }: { children: React.Re
             {/* جای‌بین برای دکمهٔ منوی شناور «منو» (ProfessorNav: fixed top-3 right-3) — فقط موبایل */}
             <div aria-hidden className="w-20 shrink-0 lg:hidden" />
             <div className="flex min-w-0 items-center gap-3">
-              {universityLogoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={universityLogoUrl}
-                  alt="نشان دانشگاه"
-                  className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow shrink-0"
-                />
-              ) : (
-                <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-base text-white shadow shrink-0" title="دانشگاه" aria-hidden>
-                  🎓
-                </div>
-              )}
               <UserAvatar userId={user.id} hasPhoto={!!photoRow?.photoKey} name={user.name} className="w-9 h-9 shrink-0" fallbackClass="bg-indigo-500" />
               <div className="min-w-0">
                 <Link prefetch={false} href="/professor" title="بازگشت به کارتابل استاد" className="block hover:opacity-90 transition-opacity">
@@ -153,6 +141,19 @@ export default async function ProfessorLayout({ children }: { children: React.Re
               </div>
             </div>
           </div>
+
+              {universityLogoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={universityLogoUrl}
+                  alt="نشان دانشگاه"
+                  className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow shrink-0"
+                />
+              ) : (
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-base text-white shadow shrink-0" title="دانشگاه" aria-hidden>
+                  🎓
+                </div>
+              )}
 
           {/* ناحیهٔ چپ: ابزارها (فقط دسکتاپ) */}
           <div className="flex shrink-0 items-center gap-1">

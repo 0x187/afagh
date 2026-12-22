@@ -157,6 +157,7 @@ export const STUDENT_GROUPS: NavGroup[] = [
       { href: '/student', label: 'داشبورد هوشمند', icon: '📊', exact: true },
       { href: '/student/schedule', label: 'برنامه هفتگی و آزمون', icon: '📅' },
       { href: '/student/exam-card', label: 'کارت آزمون و صندلی', icon: '📇' },
+      { href: '/student/online-exams', label: 'آزمون آنلاین', icon: '🧪' },
     ],
   },
   {
@@ -189,6 +190,7 @@ export const STUDENT_GROUPS: NavGroup[] = [
       { href: '/student/polls', label: 'نظرسنجی و انتخابات', icon: '🗳️' },
   { href: '/student/rank', label: 'رتبه و مقایسهٔ معدل', icon: '🏆' },
   { href: '/student/welfare', label: 'خدمات رفاهی', icon: '🤝' },
+      { href: '/student/access', label: 'دسترسی‌ها و قواعد من', icon: '🔐' },
       { href: '/student/documents', label: 'مدارک و بایگانی', icon: '📁' },
       { href: '/student/virtual-classes', label: 'کلاس آنلاین و LMS', icon: '💻' },
       { href: '/student/chart', label: 'چارت مصوب سرفصل', icon: '🗺️' },

@@ -43,7 +43,7 @@ function Kpi({ icon, value, title, sub, tone = 'text-indigo-950' }: { icon: stri
  * کش گزارش BI) می‌آیند؛ مقایسه‌ها با «میانگین واقعی همکاران» در همان ترم است،
  * نه با عدد ثابت.
  */
-export default async function ProfessorPerformancePage() {
+export default async function ProfessorPerformancePage({ embedded = false }: { embedded?: boolean } = {}) {
   const user = await requireRole(['PROFESSOR']);
   const me = await getStaffByUser(user.id);
   if (!me) {
@@ -65,8 +65,9 @@ export default async function ProfessorPerformancePage() {
   }[perf.badge.level];
 
   return (
-    <div className="space-y-6 p-4" dir="rtl">
+    <div className="space-y-4" dir="rtl">
       {/* سربرگ */}
+      {!embedded && (
       <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl sm:flex-row sm:items-center sm:p-8">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -95,6 +96,7 @@ export default async function ProfessorPerformancePage() {
         </div>
       </div>
 
+      )}
       {/* KPIها */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Kpi
@@ -120,33 +122,37 @@ export default async function ProfessorPerformancePage() {
       </div>
 
       {/* تدریس، جلسات، نمرات */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">📚</span> بار تدریس ترم</h2>
-          <div className="flex justify-between text-xs text-slate-600"><span>کلاس ارائه‌شده</span><b className="font-mono">{fa(perf.teaching.offerings)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600"><span>دانشجو</span><b className="font-mono">{fa(perf.teaching.students)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600"><span>کد‌ها</span><b className="font-mono text-left">{perf.teaching.courses.join('، ') || '—'}</b></div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-black text-slate-900 whitespace-nowrap"><span aria-hidden="true">📚</span> بار تدریس ترم</h2>
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">{fa(perf.teaching.offerings)} کلاس · {fa(perf.teaching.students)} دانشجو</span>
+          </div>
+          <div className="flex justify-between gap-2 text-xs text-slate-600"><span className="shrink-0">کد‌ها</span><b className="min-w-0 truncate font-mono text-left" title={perf.teaching.courses.join('، ') || '—'}>{perf.teaching.courses.join('، ') || '—'}</b></div>
         </div>
 
-        <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">🗓️</span> جلسات کلاس</h2>
-          <div className="flex justify-between text-xs text-slate-600"><span>برگزارشده</span><b className="font-mono text-emerald-700">{fa(perf.sessions.held)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600"><span>برگزارنشده</span><b className="font-mono text-rose-600">{fa(perf.sessions.absent)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600"><span>جبرانی</span><b className="font-mono">{fa(perf.sessions.makeUp)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600">
-            <span>نرخ برگزاری</span>
-            <b className={`font-mono ${perf.sessions.heldRate != null && perf.sessions.heldRate >= perf.sessions.holdTarget ? 'text-emerald-700' : 'text-amber-600'}`}>
-              {fa(perf.sessions.heldRate)}٪ / هدف {fa(perf.sessions.holdTarget)}٪
-            </b>
+        <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="min-w-0 truncate text-sm font-black text-slate-900"><span aria-hidden="true">🗓️</span> جلسات کلاس برگزارشده</h2>
+            <span className="shrink-0 font-mono text-sm font-black text-emerald-700 whitespace-nowrap">{fa(perf.sessions.held)}</span>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
+            <span className="whitespace-nowrap">برگزارنشده: <b className="font-mono text-rose-600">{fa(perf.sessions.absent)}</b></span>
+            <span className="whitespace-nowrap">جبرانی: <b className="font-mono">{fa(perf.sessions.makeUp)}</b></span>
+            <span className="whitespace-nowrap">نرخ: <b className={`font-mono ${perf.sessions.heldRate != null && perf.sessions.heldRate >= perf.sessions.holdTarget ? 'text-emerald-700' : 'text-amber-600'}`}>{fa(perf.sessions.heldRate)}٪</b></span>
           </div>
         </div>
 
-        <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">📝</span> وضعیت نمرات</h2>
-          <div className="flex justify-between text-xs text-slate-600"><span>ثبت‌شده</span><b className="font-mono text-emerald-700">{fa(perf.grades.entered)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600"><span>در انتظار</span><b className="font-mono text-rose-600">{fa(perf.grades.pending)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600"><span>اعتراض باز</span><b className="font-mono">{fa(perf.grades.appealsOpen)}</b></div>
-          <div className="flex justify-between text-xs text-slate-600"><span>مهلت ثبت</span><b className="font-mono">{perf.grades.deadline ? formatJalaliDate(perf.grades.deadline) : '—'}</b></div>
+        <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="min-w-0 truncate text-sm font-black text-slate-900"><span aria-hidden="true">📝</span> وضعیت نمرات ثبت‌شده</h2>
+            <span className="shrink-0 font-mono text-sm font-black text-emerald-700 whitespace-nowrap">{fa(perf.grades.entered)}</span>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600">
+            <span className="whitespace-nowrap">در انتظار: <b className="font-mono text-rose-600">{fa(perf.grades.pending)}</b></span>
+            <span className="whitespace-nowrap">اعتراض باز: <b className="font-mono">{fa(perf.grades.appealsOpen)}</b></span>
+            <span className="whitespace-nowrap">مهلت: <b className="font-mono">{perf.grades.deadline ? formatJalaliDate(perf.grades.deadline) : '—'}</b></span>
+          </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
             <div className={`h-2 rounded-full ${perf.grades.pending === 0 && perf.grades.total > 0 ? 'bg-emerald-600' : 'bg-amber-500'}`}
               style={{ width: `${Math.max(2, perf.grades.completionPercent ?? 0)}%` }} />
@@ -173,31 +179,40 @@ export default async function ProfessorPerformancePage() {
           </Link>
         </div>
 
-        {/* پاداش بهره‌وری */}
-        <div className="card space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 text-white shadow-sm">
-          <h2 className="flex items-center gap-2 text-sm font-black text-amber-400"><span aria-hidden="true">🏆</span> مشوق بهره‌وری آموزشی</h2>
-          <p className="text-xs leading-relaxed text-slate-300">
-            طبق تنظیمات سامانه، اساتیدی که هم‌زمان پایبندی به مهلت پاسخگویی بالای {fa(perf.desk.slaTarget)}٪، نمرهٔ ارزشیابی
-            بالای {fa(perf.evaluation.evalTarget)}، نرخ برگزاری جلسات بالای {fa(perf.sessions.holdTarget)}٪ و
-            نمرهٔ ثبت‌نشدهٔ صفر داشته باشند، مشمول {fa(perf.incentive.percent)}٪ ضریب ترجیحی در حق‌الزحمهٔ پایان‌ترم می‌شوند.
-          </p>
-          <ul className="space-y-1 text-xs">
-            {(perf.incentive.eligible ? ['همهٔ شاخص‌ها در محدودهٔ هدف هستند'] : perf.incentive.reasons).map(r => (
-              <li key={r} className={perf.incentive.eligible ? 'text-emerald-400' : 'text-amber-300'}>
-                {perf.incentive.eligible ? '✓' : '•'} {r}
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-center justify-between border-t border-slate-800 pt-2">
-            <span className={`text-xs font-bold ${perf.incentive.eligible ? 'text-emerald-400' : 'text-slate-400'}`}>
-              {perf.incentive.eligible ? `✓ واجد دریافت ${fa(perf.incentive.percent)}٪ ضریب ترجیحی` : '✗ فعلاً واجد شرایط نیستید'}
+        {/* پاداش بهره‌وری — وقتی واجد شرایط نیست جمع می‌شود (بازخورد کاربر) */}
+        <details className="card group rounded-2xl border border-slate-800 bg-slate-900 p-4 text-white shadow-sm" open={perf.incentive.eligible}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+            <h2 className="flex min-w-0 items-center gap-2 text-sm font-black text-amber-400">
+              <span aria-hidden="true">🏆</span>
+              <span className="truncate">مشوق بهره‌وری آموزشی</span>
+            </h2>
+            <span className={`shrink-0 text-xs font-bold ${perf.incentive.eligible ? 'text-emerald-400' : 'text-slate-400'}`}>
+              {perf.incentive.eligible ? `✓ واجد ${fa(perf.incentive.percent)}٪` : '✗ واجد شرایط نیستید'}
             </span>
-            <Link prefetch={false} href="/professor/finance-documents" className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white shadow hover:bg-indigo-700">
-              
-              <span aria-hidden="true">💼</span> قرارداد و امور پرسنلی
-            </Link>
+          </summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-xs leading-relaxed text-slate-300">
+              طبق تنظیمات سامانه، اساتیدی که هم‌زمان پایبندی به مهلت پاسخگویی بالای {fa(perf.desk.slaTarget)}٪، نمرهٔ ارزشیابی
+              بالای {fa(perf.evaluation.evalTarget)}، نرخ برگزاری جلسات بالای {fa(perf.sessions.holdTarget)}٪ و
+              نمرهٔ ثبت‌نشدهٔ صفر داشته باشند، مشمول {fa(perf.incentive.percent)}٪ ضریب ترجیحی در حق‌الزحمهٔ پایان‌ترم می‌شوند.
+            </p>
+            <ul className="space-y-1 text-xs">
+              {(perf.incentive.eligible ? ['همهٔ شاخص‌ها در محدودهٔ هدف هستند'] : perf.incentive.reasons).map((r) => (
+                <li key={r} className={perf.incentive.eligible ? 'text-emerald-400' : 'text-amber-300'}>
+                  {perf.incentive.eligible ? '✓' : '•'} {r}
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
+              <span className={`text-xs font-bold ${perf.incentive.eligible ? 'text-emerald-400' : 'text-slate-400'}`}>
+                {perf.incentive.eligible ? `✓ واجد دریافت ${fa(perf.incentive.percent)}٪ ضریب ترجیحی` : '✗ فعلاً واجد شرایط نیستید'}
+              </span>
+              <Link prefetch={false} href="/professor/finance-documents" className="inline-flex min-h-[44px] items-center rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white shadow hover:bg-indigo-700">
+                <span aria-hidden="true">💼</span>&nbsp;قرارداد و امور پرسنلی
+              </Link>
+            </div>
           </div>
-        </div>
+        </details>
       </div>
     </div>
   );

@@ -13,29 +13,15 @@ import { logoutAction } from '@/app/login/actions';
 import type { TermScope } from '@/lib/term-scope';
 import type { SiblingAccount } from '@/lib/account-switch';
 
-export const NAV_ITEMS = [
-  { href: '/student', label: 'داشبورد هوشمند', icon: '📊', exact: true },
-  { href: '/student/enroll', label: 'انتخاب واحد دروس ارائه‌شده', icon: '🛒', exact: true, badge: 'Redis' },
-  { href: '/student/enroll-confirm', label: 'تأییدیهٔ انتخاب واحد', icon: '🧾', exact: false },
-  { href: '/student/exam-card', label: 'کارت آزمون و صندلی', icon: '📇', exact: false },
-  { href: '/student/online-exams', label: 'آزمون آنلاین', icon: '🧪', exact: false },
-  { href: '/student/transcript', label: 'کارنامه کامل', icon: '📜', exact: true },
-  { href: '/student/transcript/term', label: 'کارنامه نیمسال', icon: '🧾', exact: false },
-  { href: '/student/finance', label: 'امور مالی و شهریه', icon: '💳', exact: false },
-  { href: '/student/virtual-classes', label: 'کلاس آنلاین و LMS', icon: '💻', exact: false, badge: 'BBB' },
-  { href: '/student/schedule', label: 'برنامه هفتگی و آزمون', icon: '📅', exact: false },
-  { href: '/student/chart', label: 'چارت مصوب سرفصل', icon: '🗺️', exact: false },
-  { href: '/student/messages', label: 'پیام‌های من', icon: '✉️', exact: false },
-  { href: '/student/requests', label: 'میز خدمات و کمیسیون', icon: '📋', exact: false },
-  { href: '/student/polls', label: 'نظرسنجی و انتخابات', icon: '🗳️', exact: false },
-  { href: '/student/rank', label: 'رتبه و مقایسهٔ معدل', icon: '🏆', exact: false },
-  { href: '/student/welfare', label: 'خدمات رفاهی', icon: '🤝', exact: false },
-  { href: '/student/access', label: 'دسترسی‌ها و قواعد من', icon: '🔐', exact: false },
-  { href: '/student/documents', label: 'مدارک و بایگانی', icon: '📁', exact: false },
-  { href: '/student/graduation', label: 'فارغ‌التحصیلی من', icon: '🎓', exact: false },
-  { href: '/student/thesis-supervisor', label: 'انتخاب استاد راهنما', icon: '📋', exact: false },
-  { href: '/student/thesis-proposal', label: 'پایان‌نامه و پروپوزال من', icon: '🔬', exact: false },
-];
+type NavItemWithBadge = { href: string; label: string; icon: string; exact?: boolean; badge?: string };
+
+// منبع واحد منو: STUDENT_GROUPS در portal-nav.ts (هم‌راستا با دسکتاپ/PortalNav)
+// تا متن/آیکن/مقصد برای هر دانشجو در موبایل و دسکتاپ یکی باشد.
+const NAV_BADGES: Record<string, string> = {};
+export const NAV_ITEMS: NavItemWithBadge[] = STUDENT_GROUPS.flatMap((g) => g.items).map((n) => ({
+  ...n,
+  badge: NAV_BADGES[n.href],
+}));
 
 /** مقصد‌های نوار پایین موبایل — ۳–۵ مقصدِ پرتکرار ثابت + دکمهٔ «بیشتر»؛
  *  دکمهٔ شناور بالای راست هم همان شیت را باز می‌کند (الگوی یکسان موبایل
@@ -101,13 +87,13 @@ export default function StudentNav({
       title: g.title,
       items: g.items
         .map(i => navByHref.get(i.href))
-        .filter((n): n is (typeof NAV_ITEMS)[number] => !!n && !bottomHrefSet.has(n.href)),
+        .filter((n): n is NavItemWithBadge => !!n && !bottomHrefSet.has(n.href)),
     }))
     .filter(g => g.items.length > 0);
   const groupedHrefs = new Set(groupedNav.flatMap(g => g.items.map(n => n.href)));
   const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href) && !bottomHrefSet.has(n.href));
 
-  const renderSheetItem = (n: (typeof NAV_ITEMS)[number]) => {
+  const renderSheetItem = (n: NavItemWithBadge) => {
     const active = isActive(n);
     return (
       <Link prefetch={false}
@@ -170,7 +156,7 @@ export default function StudentNav({
       >
         <div className="max-w-md mx-auto flex items-stretch justify-around px-1 py-1.5">
           {BOTTOM_TAB_HREFS.map(href => NAV_ITEMS.find(n => n.href === href))
-            .filter((n): n is (typeof NAV_ITEMS)[number] => !!n)
+            .filter((n): n is NavItemWithBadge => !!n)
             .map(n => {
             const active = isActive(n);
             return (
@@ -221,12 +207,11 @@ export default function StudentNav({
       {open && (
         <div ref={sheetRef} className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی دانشجو">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
-          <aside className="absolute bottom-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-t-3xl bg-white shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom,0px)]">
+          <aside className="absolute top-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-b-3xl bg-white shadow-2xl flex flex-col pt-[env(safe-area-inset-top,0px)]">
             <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
             <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <div className="flex items-center gap-2">
-                <p className="font-extrabold text-slate-900 dark:text-white">منوی دانشجو</p>
-                <div className="flex items-center gap-1.5">
+              <p className="font-extrabold truncate text-slate-900 dark:text-white">منوی دانشجو</p>
+              <div className="flex items-center gap-1.5">
                   {/* P0-4 موبایل: ورودی مرکز اعلان در شیت (پیش‌تر فقط زیر lg) */}
                   <NotificationBell variant="panel" />
                   <div className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 bg-slate-100 transition-colors hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent">
@@ -246,16 +231,15 @@ export default function StudentNav({
                       </svg>
                     </button>
                   </form>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="بستن منو"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="بستن منو"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                ×
-              </button>
             </div>
             {/* نوار ابزار (الگوی یکسان با استاد): نیمسال و کارتابل در یک ردیف
                 تیره — روی موبایل سوییچرها در هدر پنهان‌اند و این‌جایند.

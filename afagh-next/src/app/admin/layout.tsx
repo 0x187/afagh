@@ -145,6 +145,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  redirect('/login?expired=1');
  }
  }
+ // برچسب نقش‌محور (درخواست: «منو و نوشته‌هاش متفاوت باید باشد برای هر کاربر»)
+ const primaryRole = user.roles.find((r) => ROLE_LABELS[r]) ?? user.roles[0] ?? 'USER';
+ const primaryRoleLabel = ROLE_LABELS[primaryRole] ?? primaryRole;
+ const isAdminLike = user.roles.includes('ADMIN') || user.roles.includes('EDU_EXPERT');
+ const shellTitleMobile = isAdminLike ? 'داشبورد مدیریت' : `کارپوشه ${primaryRoleLabel}`;
+ const shellTitleDesktop = isAdminLike ? `داشبورد مدیریت جامع ${curUni.title}` : `کارپوشه ${primaryRoleLabel} — ${curUni.title}`;
+ const navLabel = `منوی ${primaryRoleLabel}`;
+
  // سوییچر‌های سراسری (نقش/نیمسال) — در هدر دسکتاپ؛ در موبایل داخل شیتِ منو
  // (الگوی یکسان هر سه کارتابل: هدر موبایل فقط هویت، ابزارها در شیت).
  // سوییچر دانشگاه کنار ارم در ردیف ۱ می‌ماند و در همهٔ اندازه‌ها دیده می‌شود.

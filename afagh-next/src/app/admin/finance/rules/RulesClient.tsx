@@ -105,13 +105,15 @@ export default function RulesClient(props: {
 
   return (
     <div className="space-y-4">
-      <div className="card flex flex-wrap gap-1 border-b border-slate-100 pb-2">
+      {/* نوار تب‌ها — یک‌خطی و فشرده؛ در موبایل به‌جای شکستن، اسکرول افقی می‌شود */}
+      <div className="card flex items-center gap-1 overflow-x-auto pb-1.5 pt-1.5 [scrollbar-width:thin]">
         {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              tab === t.id ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            aria-current={tab === t.id ? 'page' : undefined}
+            className={`shrink-0 rounded-lg px-2.5 py-1.5 text-2xs font-bold transition-colors ${
+              tab === t.id ? 'bg-emerald-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
             {t.label}

@@ -184,9 +184,8 @@ export default function ProfessorNav({
             {/* ردیف بالا — ساختار یکسان با شیت دانشجو: عنوان «منوی استاد» +
                 دکمه‌های تم و خروج در یک سمت و × بستن در سمت دیگر. */}
             <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <div className="flex items-center gap-2">
-                <p className="font-extrabold text-slate-900 dark:text-white">منوی استاد</p>
-                <div className="flex items-center gap-1.5">
+              <p className="font-extrabold truncate text-slate-900 dark:text-white">منوی استاد</p>
+              <div className="flex items-center gap-1.5">
                 {/* P0-4 موبایل: ورودی مرکز اعلان در شیت استاد (پیش‌تر فقط زیر lg) */}
                 <NotificationBell variant="panel" />
                 {/* تم روشن/تیره — قاب ۴۴px هم‌اندازهٔ دکمهٔ خروج؛ خودِ دکمهٔ ThemeToggle
@@ -208,16 +207,15 @@ export default function ProfessorNav({
                     </svg>
                   </button>
                 </form>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="بستن منو"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="بستن منو"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                ×
-              </button>
             </div>
             {/* نوار ابزار: نیمسال و کارتابل‌ها کنار هم در یک ردیف (بازخورد موبایل:
                 کادر نیمسال کوچک‌تر شد تا سوییچر کارتابل هم کنارش جا شود).

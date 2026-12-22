@@ -57,7 +57,7 @@ function AccentBar() {
  );
 }
 
-export default function AdminNav({ roles, permissions, theme, mobileTools }: { roles: string[]; permissions?: string[]; theme?: UniTheme; mobileTools?: ReactNode }) {
+export default function AdminNav({ roles, permissions, theme, mobileTools, navLabel = 'منوی مدیریت' }: { roles: string[]; permissions?: string[]; theme?: UniTheme; mobileTools?: ReactNode; navLabel?: string }) {
  const th: UniTheme = theme ?? {
  header: 'bg-indigo-950', badge: 'bg-indigo-900/90 hover:bg-indigo-900 border-indigo-600/60',
  ring: 'border-indigo-700/60', soft: 'bg-indigo-900/80 text-indigo-200',
@@ -148,7 +148,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  {/* دکمهٔ ثابت بالا-راست (موبایل) */}
  <button
  onClick={() => setOpen(true)}
- aria-label="باز کردن منوی مدیریت"
+ aria-label={`باز کردن ${navLabel}`}
  aria-haspopup="dialog"
  aria-expanded={open}
  className={`lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl ${th.badge} px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors`}
@@ -238,7 +238,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  {/* پس‌زمینهٔ نیمه‌شفاف (فقط موبایل) */}
  <div className="absolute inset-0 bg-slate-950/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden />
  <aside
- className={`absolute bottom-0 inset-x-0 flex max-h-[82dvh] flex-col overflow-hidden rounded-t-3xl bg-white text-slate-800 shadow-2xl
+ className={`absolute top-0 inset-x-0 flex max-h-[82dvh] flex-col overflow-hidden rounded-b-3xl bg-white text-slate-800 shadow-2xl pt-[env(safe-area-inset-top,0px)]
  lg:static lg:inset-x-auto lg:bottom-auto lg:top-auto lg:right-auto lg:min-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:max-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:w-64 xl:w-72 lg:max-w-none lg:sticky lg:top-[var(--app-header-h)]
  lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-e1 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700`}
  >
@@ -248,7 +248,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  <div className={`${th.navPanel} flex items-center justify-between gap-2 px-3 py-2.5 border-b lg:rounded-t-[15px]`}>
  <p className="flex min-w-0 items-center gap-2 text-[13px] font-extrabold">
  <Icon emoji="🧭" className="h-4 w-4" />
- <span className="truncate">منوی مدیریت</span>
+ <span className="truncate">{navLabel}</span>
  </p>
  <div className="flex items-center gap-1.5">
  <div className="flex items-center gap-1.5 lg:hidden">
@@ -310,7 +310,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  هم عمداً خاموش است تا هیچ رندری در پس‌زمینه اجرا نشود. جست‌وجو باقی
  مانده تا مسیرِ «یک‌کلیکی» به ماژولِ خاص از دست نرود — نتیجهٔ جست‌وجو
  حداکثر چند لینک است، نه ۵۱. */}
- <nav aria-label="ناوبری کارتابل مدیریت" className="flex-1 min-h-0 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-2">
+ <nav aria-label={`ناوبری ${navLabel}`} className="flex-1 min-h-0 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-2">
  <Link
  href="/admin"
  prefetch={false}

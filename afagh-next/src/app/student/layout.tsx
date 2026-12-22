@@ -166,19 +166,6 @@ export default async function StudentLayout({ children }: { children: React.Reac
             {/* جای‌بین برای دکمهٔ منوی شناور «منو» (StudentNav: fixed top-3 right-3) — فقط موبایل */}
             <div aria-hidden className="w-20 shrink-0 lg:hidden" />
 
-            {/* نشان دانشگاه — در موبایل پنهان */}
-            {universityLogoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={universityLogoUrl}
-                alt="نشان دانشگاه"
-                className="hidden sm:block w-8 h-8 rounded-lg bg-white object-contain p-0.5 shadow-inner shrink-0"
-              />
-            ) : (
-              <div className="hidden sm:flex w-8 h-8 rounded-lg bg-emerald-600 items-center justify-center text-base shadow-inner shrink-0" title="دانشگاه" aria-hidden>
-                🎓
-              </div>
-            )}
             <UserAvatar userId={user.id} hasPhoto={!!userRow?.photoKey} name={user.name} className="w-6 h-6 sm:w-8 sm:h-8 shrink-0" fallbackClass="bg-emerald-700" />
 
             <div className="min-w-0 shrink-0 max-w-[42%] sm:max-w-[18rem] lg:max-w-[22rem]">
@@ -234,6 +221,19 @@ export default async function StudentLayout({ children }: { children: React.Reac
             </div>
           </div>
 
+            {/* نشان دانشگاه — در موبایل پنهان */}
+            {universityLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={universityLogoUrl}
+                alt="نشان دانشگاه"
+                className="hidden sm:block w-8 h-8 rounded-lg bg-white object-contain p-0.5 shadow-inner shrink-0"
+              />
+            ) : (
+              <div className="hidden sm:flex w-8 h-8 rounded-lg bg-emerald-600 items-center justify-center text-base shadow-inner shrink-0" title="دانشگاه" aria-hidden>
+                🎓
+              </div>
+            )}
           {/* ناحیهٔ چپ: ابزارها (فقط دسکتاپ؛ موبایل داخل منو) */}
           <div className="hidden lg:flex shrink-0 items-center gap-0.5">
             <NotificationBell />
