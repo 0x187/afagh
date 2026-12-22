@@ -561,6 +561,23 @@ console.log('\n— درخواست‌های زندهٔ UX —');
   ok(/className="mc-desktop /.test(adminExams) && /className="mc-list"/.test(adminExams),
     'جدول آزمون آنلاین ادمین mc-desktop و کارت جایگزین mc-list دارد');
   ok(/const faNum =/.test(adminExams), 'صفحهٔ آزمون آنلاین ادمین helper ارقام فارسی دارد');
+
+  // ۱۰) فهرست «همهٔ جلسات» پایین صفحهٔ حضور و غیاب: گروه‌های درس بر اساس نام مرتب‌اند
+  const sessionFilters = (attendance.match(/\.filter\(o => o\.sessions\.some\(s => s\.sessionDate\)\)/g) ?? []).length;
+  ok(/allSessionCourses\s*=\s*useMemo/.test(attendance)
+    && /normalizeRosterText\(a\.title\)\.localeCompare\(normalizeRosterText\(b\.title\), 'fa'\)/.test(attendance)
+    && sessionFilters === 1
+    && (attendance.match(/\{allSessionCourses\s*\n\s*\.map\(o => \{/g) ?? []).length === 2,
+    `گروه‌های درسِ فهرست «همهٔ جلسات» بر اساس نام درس مرتب می‌شوند (هر دو نمای دسکتاپ و موبایل؛ فیلتر باقی‌مانده: ${sessionFilters})`);
+
+  // ۱۱) جدول «فهرست تفکیکی دروس» در موبایل پنهان و کارت جایگزین با سه دکمهٔ عملیات
+  ok(/className="mc-desktop overflow-x-auto"/.test(schedule), 'جدول تفکیکی دروس در موبایل با mc-desktop پنهان می‌شود');
+  const mcListBlock = schedule.slice(schedule.indexOf('className="mc-list"'));
+  ok(mcListBlock.includes('className="mc-card"')
+    && mcListBlock.includes('/professor/attendance?offeringId=${item.id}')
+    && mcListBlock.includes('/professor/grades?offeringId=${item.id}')
+    && mcListBlock.includes('/professor/lesson-plan/${item.id}'),
+    'کارت جایگزین موبایل، سه دکمهٔ حضور و غیاب/ثبت نمره/طرح درس را دارد');
 }
 
 // ── انسجام P0 دسکتاپ (نقشهٔ اصلاح گزارش دسکتاپ؛ گاردهای «وجود» این‌ها را نمی‌گرفتند) ──

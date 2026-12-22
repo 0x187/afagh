@@ -353,6 +353,16 @@ export default function ProfessorAttendanceClient({
   };
 
   const allSessionsCount = allSessionsFlat.length;
+  /* گروه‌های درسِ نمای «همهٔ جلسات» (پایین صفحه) — مرتب‌شده بر اساس نام درس
+     (درخواست کاربر: همان مرتب‌سازی «نام» که روی فهرست دانشجویان اعمال شد
+     باید این‌جا هم دیده شود). پیش‌تر ترتیب، ترتیب طبیعی کوئری دیتابیس بود
+     (`course_offerings` بدون `order by`) پس درس‌ها به ترتیب id می‌آمدند. */
+  const allSessionCourses = useMemo(
+    () => offerings
+      .filter(o => o.sessions.some(s => s.sessionDate))
+      .sort((a, b) => normalizeRosterText(a.title).localeCompare(normalizeRosterText(b.title), 'fa')),
+    [offerings],
+  );
   // ── آکاردئون «همهٔ جلسات»: باز/بسته بودن هر درس (پیش‌فرض: همه باز) ──
   const [openCourses, setOpenCourses] = useState<Set<number>>(
     () => new Set(offerings.map(o => o.id)),
@@ -1076,8 +1086,7 @@ export default function ProfessorAttendanceClient({
             <span className="text-2xs text-slate-500 font-bold">برای ورود به هر جلسه، روی ردیف کلیک کنید</span>
           </div>
           <div className="divide-y divide-slate-200">
-            {offerings
-              .filter(o => o.sessions.some(s => s.sessionDate))
+            {allSessionCourses
               .map(o => {
                 const rows = allSessionsFlat.filter(r => r.offeringId === o.id);
                 if (!rows.length) return null;
@@ -1156,8 +1165,7 @@ export default function ProfessorAttendanceClient({
           جدولِ بالا در موبایل پنهان است و این کارت‌ها جانشین لمسی آن‌اند (P0-4). */}
       {viewMode === 'all' && allSessionsFlat.length > 0 && (
         <div className="space-y-3 md:hidden">
-          {offerings
-            .filter(o => o.sessions.some(s => s.sessionDate))
+          {allSessionCourses
             .map(o => {
               const rows = allSessionsFlat.filter(r => r.offeringId === o.id);
               if (!rows.length) return null;

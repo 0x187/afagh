@@ -386,7 +386,11 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
           </span>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* `mc-desktop`: در موبایل (≤۷۶۸px) این جدول ۱۰ ستونی پنهان می‌شود و
+            کارت‌های زیر جایگزینش می‌شوند تا اسکرول افقی لازم نباشد؛ دکمه‌های
+            «حضور و غیاب / ثبت نمره / طرح درس» که تنها دسترسی موبایل به این
+            عملیات‌اند، به پایین هر کارت منتقل شده‌اند. */}
+        <div className="mc-desktop overflow-x-auto">
           <table className="w-full border-collapse text-xs rt">
               <caption className="sr-only">جدول برنامه هفتگی استاد</caption>
             <thead>
@@ -467,6 +471,62 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* نمای موبایل جایگزین جدول تفکیکی: همان اطلاعات + سه دکمهٔ عملیات
+            (حضور و غیاب / ثبت نمره / طرح درس) در پایین هر کارت — فقط تا ۷۶۸px */}
+        <div className="mc-list" dir="rtl">
+          {uniqueOfferings.map((item, idx) => (
+            <article key={item.id} className="mc-card">
+              <div className="mc-card__head">
+                <div className="mc-card__head-main">
+                  <p className="mc-card__title">{faNum(idx + 1)}. {item.title}</p>
+                  <p className="mc-card__subtitle">
+                    کد {item.code} · گروه {faNum(item.groupNumber)} · {faNum(item.units)} واحد
+                    {item.isCoTaught ? ` · درس مشترک با ${item.coPartnerName}` : ''}
+                  </p>
+                </div>
+                <span className={`shrink-0 rounded px-2 py-0.5 text-3xs font-bold ${item.courseType === 'عملی' ? 'bg-amber-100 text-amber-900' : 'bg-blue-100 text-blue-900'}`}>
+                  {item.courseType}
+                </span>
+              </div>
+              <div className="mc-card__body">
+                <div className="mc-field">
+                  <span className="mc-field__label">روز و ساعت</span>
+                  <span className="mc-field__value">
+                    {item.dayName ? `${item.dayName} ${faNum(item.startTime)} الی ${faNum(item.endTime)}` : 'زمان‌بندی ثبت نشده'}
+                    {sessionsOf(item.id) > 1 ? ` · ${faNum(sessionsOf(item.id))} جلسه در هفته` : ''}
+                  </span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">محل برگزاری</span>
+                  <span className="mc-field__value">{item.roomName ? `${item.roomName}${item.buildingName ? ` (${item.buildingName})` : ''}` : 'ثبت نشده'}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">ثبت‌نامی</span>
+                  <span className="mc-field__value">{faNum(item.enrolledCount)} از {faNum(item.capacity)} نفر</span>
+                </div>
+              </div>
+              <div className="mc-card__foot">
+                <Link prefetch={false}
+                  href={`/professor/attendance?offeringId=${item.id}`}
+                  className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-emerald-100 px-2.5 font-bold text-emerald-900 transition hover:bg-emerald-200">
+                  <span aria-hidden="true">📋</span> حضور و غیاب
+                </Link>
+                <Link prefetch={false}
+                  href={`/professor/grades?offeringId=${item.id}`}
+                  className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-indigo-100 px-2.5 font-bold text-indigo-900 transition hover:bg-indigo-200">
+                  <span aria-hidden="true">📝</span> ثبت نمره
+                </Link>
+                <Link prefetch={false}
+                  href={`/professor/lesson-plan/${item.id}`}
+                  className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-amber-100 px-2.5 font-bold text-amber-900 transition hover:bg-amber-200">
+                  <span aria-hidden="true">📋</span> طرح درس
+                </Link>
+              </div>
+            </article>
+          ))}
+          {uniqueOfferings.length === 0 && <div className="mc-empty">درسی به شما تخصیص نیافته است.</div>}
         </div>
       </div>
       </>
