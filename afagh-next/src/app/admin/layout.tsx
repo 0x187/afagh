@@ -21,7 +21,7 @@ import UserAvatar from '@/components/UserAvatar';
 import AdminBackBar from '@/components/AdminBackBar';
 import { ADMIN_MODULES, canSeeModule } from '@/lib/admin-modules';
 import RoleTour from '@/components/tour/RoleTour';
-import DensityToggle from './DensityToggle';
+import DensityToggle from '@/components/ui/DensityToggle';
 import AdminShortcuts from './AdminShortcuts';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -167,7 +167,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  >
  <TermSwitcher terms={termScope.terms} selectedId={termScope.selectedId} />
  </div>
-      <DensityToggle />
+      <DensityToggle variant="header" />
       <AdminShortcuts />
 
  </>

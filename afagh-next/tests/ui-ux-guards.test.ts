@@ -497,6 +497,44 @@ console.log('\n— P2-2 دسکتاپ (caption/scope جدول‌ها + ارقام
   ok(thMissing === 0, `همهٔ th های TSX دارای scope هستند`);
   ok(/font-variant-numeric:\s*tabular-nums/.test(globals), 'جدول‌ها ارقام tabular-nums دارند (P2-2)');
 }
+
+// ── انسجام P0 دسکتاپ (نقشهٔ اصلاح گزارش دسکتاپ؛ گاردهای «وجود» این‌ها را نمی‌گرفتند) ──
+console.log('\n— انسجام P0 دسکتاپ —');
+{
+  // P0-2: فقط یک DensityToggle، با کلید و ویژگیِ واحد
+  const densityFiles: string[] = [];
+  const findDensity = (dir: string): void => {
+    for (const name of readdirSync(dir)) {
+      const p = path.join(dir, name);
+      if (statSync(p).isDirectory()) findDensity(p);
+      else if (name === 'DensityToggle.tsx') densityFiles.push(path.relative(ROOT, p).split(path.sep).join('/'));
+    }
+  };
+  findDensity(SRC);
+  ok(densityFiles.length === 1 && densityFiles[0] === 'src/components/ui/DensityToggle.tsx',
+    `تنها یک DensityToggle وجود دارد (${densityFiles.length ? densityFiles.join('، ') : 'هیچ'})`);
+  ok(!/html\[data-density/.test(globals), 'قاعدهٔ مردهٔ html[data-density] در globals.css حذف شده است (P0-2)');
+  const adminLayout = read(path.join(SRC, 'app', 'admin', 'layout.tsx'));
+  ok(/from '@\/components\/ui\/DensityToggle'/.test(adminLayout), 'سربرگ مدیریت از DensityToggle مشترک استفاده می‌کند (P0-2)');
+  ok(/afagh-table-density/.test(read(path.join(SRC, 'components', 'ui', 'DensityToggle.tsx'))), 'ذخیره‌ساز تراکم فقط کلید afagh-table-density است (P0-2)');
+
+  // P0-1: آفست سرستون چسبان از توکن ارتفاع سربرگ، نه top: 0
+  const dtHead = globals.match(/\.dt-head thead th\s*\{[^}]*\}/)?.[0] ?? '';
+  ok(/top:\s*var\(--app-header-h\)/.test(dtHead), 'سرستون چسبان dt-head از توکن --app-header-h می‌خواند، نه top: 0 (P0-1)');
+  const accountingSrc = read(path.join(SRC, 'app', 'admin', 'accounting', 'AccountingClient.tsx'));
+  ok(!/<thead[^>]*\bsticky\b/.test(accountingSrc), 'جداول حسابداری سازوکار چسبانی موازی درون‌خطی ندارند (P0-1)');
+
+  // P0-3: ظرف rt-wrap جدول‌های دارای سرستون چسبان در دسکتاپ ظرف اسکرول نیست
+  const mobileTables = read(path.join(SRC, 'styles', 'mobile-tables.css'));
+  ok(/\.rt-wrap:has\(>\s*\.dt-head\)\s*\{[^}]*overflow:\s*visible/.test(mobileTables),
+    'rt-wrap برای جدول‌های dt-head در دسکتاپ overflow: visible دارد تا سرستون بچسبد (P0-3)');
+
+  // P0-4: فقط یک قاعدهٔ کف تایپوگرافی (بدون !important موازی)
+  const floors = globals.match(/@media[^{]*min-width:\s*1024px[^{]*\{[\s\S]*?text-(2xs|3xs)[\s\S]*?\n\}/g) ?? [];
+  ok(/\.app-page \.text-2xs/.test(globals) && !/text-3xs\s*\{[^}]*!important/.test(globals),
+    `تنها یک قاعدهٔ کف تایپوگرافی باقی است (P0-4؛ بلوک‌های موازی: ${floors.length})`);
+}
+
 // ── متن مخدوش (mojibake): «????» یا U+FFFD جای متن فارسی ──
 // ریشهٔ باگ: چند کامیت متن فارسی را با تبدیل lossy ذخیره کردند (هر کاراکتر
 // غیر-ASCII ⇒ `؟`)؛ بدون این گارد دوباره بی‌صدا برمی‌گردد.

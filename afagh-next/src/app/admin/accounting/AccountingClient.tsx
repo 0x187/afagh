@@ -579,7 +579,7 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  <div className="rt-wrap">
  <table className="dt-head rt rt--scroll w-full text-xs">
  <caption className="sr-only">فهرست حساب‌های دفتر کل</caption>
- <thead className="sticky top-0 z-10">
+ <thead>
  <tr className="bg-slate-50 text-slate-600 shadow-[inset_0_-1px_0_#e2e8f0]">
  <th scope="col" className="px-2 py-2 text-right">کد</th>
  <th scope="col" className="px-2 py-2 text-right">نام</th>
@@ -718,7 +718,7 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  <div className="rt-wrap mt-2">
  <table className="dt-head rt rt--scroll w-full text-xs">
  <caption className="sr-only">قاعده‌های ثبت خودکار سند</caption>
- <thead className="sticky top-0 z-10">
+ <thead>
  <tr className="bg-slate-50 text-slate-600 shadow-[inset_0_-1px_0_#e2e8f0]">
  <th scope="col" className="px-2 py-2 text-right">رویداد (کلید ثابت)</th>
  <th scope="col" className="px-2 py-2 text-right">حساب بدهکار</th>
@@ -865,7 +865,7 @@ function PeriodsTab({ periods, canReopen }: { periods: PeriodRow[]; canReopen: b
  <div className="rt-wrap mt-2">
  <table className="dt-head rt rt--scroll w-full text-xs">
  <caption className="sr-only">دوره‌های مالی</caption>
- <thead className="sticky top-0 z-10">
+ <thead>
  <tr className="bg-slate-50 text-slate-600 shadow-[inset_0_-1px_0_#e2e8f0]">
  <th scope="col" className="px-2 py-2 text-right">عنوان دوره</th>
  <th scope="col" className="px-2 py-2 text-right">شروع</th>
@@ -1094,7 +1094,7 @@ function VouchersTab({
  <div className="rt-wrap">
  <table className="dt-head rt rt--scroll w-full text-xs">
  <caption className="sr-only">آخرین اسناد حسابداری</caption>
- <thead className="sticky top-0 z-10">
+ <thead>
  <tr className="bg-slate-50 text-slate-600 shadow-[inset_0_-1px_0_#e2e8f0]">
  <th scope="col" className="px-2 py-2 text-right">شماره</th>
  <th scope="col" className="px-2 py-2 text-right">تاریخ</th>
