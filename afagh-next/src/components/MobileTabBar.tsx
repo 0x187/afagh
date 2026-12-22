@@ -34,7 +34,11 @@ export default function MobileTabBar({
     >
       <div className="max-w-md mx-auto flex items-stretch justify-around px-1 py-1">
         {items.map(it => {
-          const active = it.exact ? pathname === it.href : pathname.startsWith(it.href);
+          // تطابقِ بخشی (segment-aware): بدون اسلشِ پایانی، مقصدی مثل
+          // `/student/enroll` روی مسیر `/student/enrollments` هم فعال می‌شد (P0-1).
+          const active = it.exact
+            ? pathname === it.href
+            : pathname === it.href || pathname.startsWith(it.href + '/');
           return (
             <Link prefetch={false}
               key={it.href}

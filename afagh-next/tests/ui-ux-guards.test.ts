@@ -219,7 +219,7 @@ ok(/e\."webcamRequired",/.test(engineSrc), 'کوئری فهرست دانشجو w
 ok(/conditionBadges/.test(studentExams), 'نشان شرط اجرا (قفل/وبکم/تایمردار) در فهرست آزمونها هست');
 ok(!/text-\[9px\]/.test(qrPage), 'صفحهٔ حضور QR: هیچ متن ۹px باقی نمانده است');
 ok(!/text-3xs/.test(qrPage), 'صفحهٔ حضور QR: پلهٔ ۱۱px حذف شده است');
-ok(/rounded-lg px-4 py-2\.5 shadow-sm/.test(qrPage), 'دکمههای «ثبت حضور» QR هدف لمسی کافی دارند (~۳۷px)');
+ok(/rounded-lg px-4 py-2\.5 shadow-sm/.test(qrPage), 'دکمههای «ثبت حضور» QR پدینگ لمسی دارند (بلندا با min-h-[44px] در گارد P0-2)');
 ok(/px-3 py-1 text-base/.test(examGuard), 'دکمهٔ بستن اعلان نظارت هدف لمسی کافی دارد');
 
 console.log('\n— حل تعارض پاسخ و مرکز اعلان آزمون (P1-E2/E3) —');
@@ -419,6 +419,37 @@ ok(!/hidden md:block overflow-x-auto/.test(rosterTabSrc) && /rt rt--scroll/.test
 const verifyDocSrc = read(path.join(SRC, 'app', 'verify', 'document', '[hash]', 'page.tsx'));
 ok(/<dl[\s>]/.test(verifyDocSrc) && !/<table[^>]*\brt\b/.test(verifyDocSrc),
   'صفحهٔ تأیید سند به‌جای جدول بدون thead از dl واکنش‌گرا استفاده می‌کند');
+
+console.log('\n— باقیمانده‌های P0 (تب فعال، هدف لمسی، کارت حضور، اسکرول تک) —');
+const navActiveFiles: [string, string][] = [
+  ['StudentNav.tsx', read(path.join(SRC, 'app', 'student', 'StudentNav.tsx'))],
+  ['ProfessorNav.tsx', read(path.join(SRC, 'app', 'professor', 'ProfessorNav.tsx'))],
+  ['MobileTabBar.tsx', read(path.join(SRC, 'components', 'MobileTabBar.tsx'))],
+  ['PortalNav.tsx', read(path.join(SRC, 'components', 'portal', 'PortalNav.tsx'))],
+  ['MobilePortalNav.tsx', read(path.join(SRC, 'components', 'portal', 'MobilePortalNav.tsx'))],
+  ['AdminNav.tsx', read(path.join(SRC, 'app', 'admin', 'AdminNav.tsx'))],
+];
+for (const [name, src] of navActiveFiles) {
+  ok(/startsWith\([^)]*\+ '\/'\)/.test(src) && !/startsWith\((href|it\.href|n\.href)\)/.test(src),
+    `${name}: تطابق تب فعال بخشی است (با اسلش) تا دو تب هم‌زمان فعال نشوند (P0-1)`);
+}
+ok(/@media screen and \(max-width: 768px\)[\s\S]*table\.rt button,[\s\S]*min-height: 44px/.test(mobileTables),
+  'کارت‌های موبایل جداول کف هدف لمسی ۴۴px دارند (P0-2؛ فقط صفحه، چاپ دست‌نخورده)');
+ok(((qrPage.match(/min-h-\[44px\][\s\S]{0,260}ثبت حضور/g) || []).length) >= 2,
+  'دکمه‌های «ثبت حضور» صفحهٔ QR دست‌کم ۴۴px بلندا دارند (P0-2)');
+ok(((qrPage.match(/<summary className="cursor-pointer list-none flex min-h-\[44px\]/g) || []).length) >= 2,
+  'سرفصل‌های بازشوندهٔ صفحهٔ QR هدف لمسی ۴۴px دارند (P0-2)');
+const profAttSrc = read(path.join(SRC, 'app', 'professor', 'attendance', 'ProfessorAttendanceClient.tsx'));
+ok(/نمای موبایل «همهٔ جلسات»/.test(profAttSrc) && /space-y-3 md:hidden/.test(profAttSrc)
+  && /openAllSession\(r\.offeringId, r\.sessionNo\)/.test(profAttSrc),
+  'نمای «همهٔ جلسات» حضور استاد در موبایل کارت لمسی دارد، نه جدول پنهان (P0-4)');
+for (const portal of ['student', 'professor', 'group-manager', 'proctor', 'alumni']) {
+  const layoutSrc = read(path.join(SRC, 'app', portal, 'layout.tsx'));
+  ok(!/overflow-y-auto/.test(layoutSrc) && /overflow-x-hidden/.test(layoutSrc),
+    `پوستهٔ ${portal}: اسکرول عمودی فقط صفحه است و ناوبری گم نمی‌شود (P0-5)`);
+}
+ok(!/text-xs/.test(attemptRunner),
+  'AttemptRunner: هیچ متن ۱۲px در جریان آزمون نمانده است (P0-E1)');
 
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

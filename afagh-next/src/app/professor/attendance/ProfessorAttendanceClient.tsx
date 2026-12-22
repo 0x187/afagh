@@ -1149,6 +1149,63 @@ export default function ProfessorAttendanceClient({
           </div>
         </div>
       )}
+      {/* نمای موبایل «همهٔ جلسات» — همان گروه‌بندی و باز/بستهٔ دسکتاپ؛
+          جدولِ بالا در موبایل پنهان است و این کارت‌ها جانشین لمسی آن‌اند (P0-4). */}
+      {viewMode === 'all' && allSessionsFlat.length > 0 && (
+        <div className="space-y-3 md:hidden">
+          {offerings
+            .filter(o => o.sessions.some(s => s.sessionDate))
+            .map(o => {
+              const rows = allSessionsFlat.filter(r => r.offeringId === o.id);
+              if (!rows.length) return null;
+              const open = openCourses.has(o.id);
+              return (
+                <section key={o.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => toggleCourse(o.id)}
+                    aria-expanded={open}
+                    className="flex min-h-[44px] w-full flex-wrap items-center gap-2 bg-indigo-50 px-3 py-2.5 text-right"
+                  >
+                    <span className="text-sm font-black text-slate-900">{o.title}</span>
+                    {o.merged ? (
+                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-black text-violet-800">
+                        <span aria-hidden="true">🔗</span> {faNum(o.memberCount ?? 2)} عرضه
+                      </span>
+                    ) : null}
+                    <span className="font-mono text-xs text-slate-500" dir="ltr">({o.code})</span>
+                    <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-black text-slate-600">گروه {faNum(o.groupNumber)}</span>
+                    <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-xs font-black text-indigo-700">{faNum(rows.length)} جلسه</span>
+                    <span className="mr-auto text-xs font-black text-slate-500">{open ? 'بستن' : 'باز کردن'}</span>
+                  </button>
+                  {open && (
+                    <div className="divide-y divide-slate-100">
+                      {rows.map(r => (
+                        <button
+                          key={`${r.offeringId}-${r.sessionNo}-${r.sessionDate}`}
+                          type="button"
+                          onClick={() => openAllSession(r.offeringId, r.sessionNo)}
+                          className="flex min-h-[44px] w-full flex-wrap items-center gap-2 px-3 py-2.5 text-right"
+                        >
+                          <span className="text-sm font-black text-indigo-900" dir="ltr">{faNum(r.sessionDate)}</span>
+                          <span className="text-sm font-bold text-slate-700">جلسه {faNum(r.sessionNo)}</span>
+                          <span className="text-xs text-slate-500" dir="ltr">{faNum(r.startTime)}–{faNum(r.endTime)}</span>
+                          <span className="text-xs text-slate-500">{r.roomName || '—'}</span>
+                          {r.isMakeUp ? (
+                            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-black text-amber-900">جبرانی</span>
+                          ) : r.isHeld ? (
+                            <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-xs font-black text-emerald-900">برگزار شده</span>
+                          ) : null}
+                          <span className="mr-auto text-xs font-black text-indigo-700">ورود ←</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+        </div>
+      )}
       {/* Toast */}
       {toastMessage && (
         <div role="status" className={`order-1 ${toastKind === 'error'
@@ -1480,135 +1537,56 @@ export default function ProfessorAttendanceClient({
 
         {/* ابزار ثبت گروهی و فهرست کارتی در موبایل — جدول پهن فقط در دسکتاپ
             و چاپ دیده می‌شود (`mc-desktop`) تا در موبایل اسکرول افقی نباشد. */}
-        <div className="grid grid-cols-4 gap-1.5 min-[769px]:!hidden" role="group" aria-label="ثبت گروهی وضعیت جلسه">
-          <button type="button" onClick={() => markAll('PRESENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-emerald-600 px-1 text-2xs font-bold text-white transition hover:bg-emerald-500">همه حاضر</button>
-          <button type="button" onClick={() => markAll('ABSENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-rose-600 px-1 text-2xs font-bold text-white transition hover:bg-rose-500">همه غایب</button>
-          <button type="button" onClick={() => markAll('EXCUSED')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-amber-500 px-1 text-2xs font-bold text-slate-950 transition hover:bg-amber-400">همه موجه</button>
-          <button type="button" onClick={() => markAll('LATE')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-sky-600 px-1 text-2xs font-bold text-white transition hover:bg-sky-500">همه تأخیر</button>
+        <div className="grid grid-cols-2 gap-2 min-[769px]:!hidden" role="group" aria-label="ثبت گروهی وضعیت جلسه">
+          <button type="button" onClick={() => markAll('PRESENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-emerald-600 px-2 text-sm font-bold text-white transition hover:bg-emerald-500">همه حاضر</button>
+          <button type="button" onClick={() => markAll('ABSENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-rose-600 px-2 text-sm font-bold text-white transition hover:bg-rose-500">همه غایب</button>
         </div>
-        <MobileCardList<StudentInfo>
-          rows={visibleStudents}
-          actionsFirst
-          getKey={st => st.id}
-          empty={<div className="mc-empty">دانشجویی با این جست‌وجو/فیلتر یافت نشد.</div>}
-          renderHeader={st => {
-            const recorded = currentSession.studentStatuses[st.id];
-            const priorAbsents = studentPriorAbsentsMap[st.id] || 0;
-            const totalAbsentsWithCurrent = priorAbsents + (recorded?.status === 'ABSENT' ? 1 : 0);
-            return (
-              <>
-                <p className="mc-card__title">{st.fullName}</p>
-                <p className="mc-card__subtitle">
-                  ردیف {faNum((rosterBaseOrder.get(st.id) ?? 0) + 1)} · <span className="font-mono" dir="ltr">{faNum(st.studentCode)}</span>
-                </p>
-                {totalAbsentsWithCurrent >= 3 && (
-                  <span className="mt-1 inline-block rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-3xs font-bold text-rose-800">
-                    <span aria-hidden>⚠️</span> ماده ۳/۱۶ (غیبت: {faNum(totalAbsentsWithCurrent)})
-                  </span>
-                )}
-              </>
-            );
-          }}
-          columns={[
-            {
-              key: 'prior',
-              label: 'جمع غیبت در سایر جلسات',
-              render: st => {
-                const priorAbsents = studentPriorAbsentsMap[st.id] || 0;
-                return (
-                  <span className={`rounded-full px-2 py-0.5 text-xs ${priorAbsents > 2 ? 'bg-rose-100 font-extrabold text-rose-900' : 'bg-slate-100 text-slate-800'}`}>
-                    {faNum(priorAbsents)} جلسه
-                  </span>
-                );
-              },
-            },
-            {
-              key: 'note',
-              label: 'توضیح کلاسی',
-              className: 'block',
-              render: st => {
+        {/* ??????: ?? ??? ??????? ?? ?????? + ?? ????? ????/???? (???? ?????? ????) */}
+        <div className="min-[769px]:!hidden rounded-2xl border border-slate-200 bg-white overflow-hidden" dir="rtl">
+          {visibleStudents.length === 0 ? (
+            <div className="p-6 text-center text-sm text-slate-500">???????? ?? ??? ???????/????? ???? ???.</div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {visibleStudents.map(st => {
                 const recorded = currentSession.studentStatuses[st.id];
                 const sessionAtt = recorded || { status: 'PRESENT' as const };
+                const isAbsent = sessionAtt.status === 'ABSENT';
+                const priorAbsents = studentPriorAbsentsMap[st.id] || 0;
+                const totalAbsentsWithCurrent = priorAbsents + (recorded?.status === 'ABSENT' ? 1 : 0);
+                const rowNo = (rosterBaseOrder.get(st.id) ?? 0) + 1;
                 return (
-                  <input
-                    type="text"
-                    aria-label={`توضیح کلاسی ${st.fullName}`}
-                    value={sessionAtt.note || ''}
-                    onChange={e => setStudentNote(st.id, e.target.value)}
-                    placeholder="ثبت توضیح..."
-                    className="mt-1 w-full min-h-[44px] rounded-lg border border-slate-300 p-2 text-xs text-slate-800"
-                  />
+                  <li key={st.id} className="flex items-center gap-2 px-3 py-2">
+                    <span className="w-6 shrink-0 text-center text-xs font-bold text-slate-400">{faNum(rowNo)}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-slate-900">{st.fullName}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs text-slate-500" dir="ltr">{faNum(st.studentCode)}</span>
+                        {totalAbsentsWithCurrent >= 3 && (
+                          <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-3xs font-bold text-rose-800" title="???? ?/??">
+                            {faNum(totalAbsentsWithCurrent)} ????
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={isAbsent}
+                      aria-label={(isAbsent ? '??? ???? ???? ' : '??? ???? ???? ') + st.fullName}
+                      onClick={() => setStudentStatus(st.id, isAbsent ? 'PRESENT' : 'ABSENT')}
+                      className={`inline-flex min-h-[44px] w-[84px] shrink-0 items-center justify-center rounded-xl px-2 text-sm font-black transition ${
+                        isAbsent
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-300'
+                      }`}
+                    >
+                      {isAbsent ? '????' : '????'}
+                    </button>
+                  </li>
                 );
-              },
-            },
-          ]}
-          renderActions={st => {
-            const recorded = currentSession.studentStatuses[st.id];
-            const sessionAtt = recorded || { status: 'PRESENT' as const };
-            return (
-              <>
-                <button
-                  type="button"
-                  aria-pressed={recorded?.status === 'PRESENT'}
-                  aria-label={`ثبت حاضر برای ${st.fullName}`}
-                  onClick={() => setStudentStatus(st.id, 'PRESENT')}
-                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl px-2 py-1.5 text-2xs font-bold transition ${
-                    recorded?.status === 'PRESENT' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <span aria-hidden>🟢</span>&nbsp;حاضر
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={recorded?.status === 'ABSENT'}
-                  aria-label={`ثبت غایب برای ${st.fullName}`}
-                  onClick={() => setStudentStatus(st.id, 'ABSENT')}
-                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl px-2 py-1.5 text-2xs font-bold transition ${
-                    recorded?.status === 'ABSENT' ? 'bg-rose-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <span aria-hidden>🔴</span>&nbsp;غایب
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={recorded?.status === 'EXCUSED'}
-                  aria-label={`ثبت موجه برای ${st.fullName}`}
-                  onClick={() => setStudentStatus(st.id, 'EXCUSED')}
-                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl px-2 py-1.5 text-2xs font-bold transition ${
-                    recorded?.status === 'EXCUSED' ? 'bg-amber-500 text-slate-950 shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <span aria-hidden>🟡</span>&nbsp;موجه
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={recorded?.status === 'LATE'}
-                  aria-label={`ثبت تأخیر برای ${st.fullName}`}
-                  onClick={() => setStudentStatus(st.id, 'LATE')}
-                  className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl px-2 py-1.5 text-2xs font-bold transition ${
-                    recorded?.status === 'LATE' ? 'bg-sky-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  <span aria-hidden>🔵</span>&nbsp;تأخیر
-                </button>
-                {recorded?.status === 'LATE' && (
-                  <span className="inline-flex flex-1 items-center justify-center gap-1">
-                    <input
-                      type="number"
-                      min={1}
-                      max={60}
-                      aria-label={`دقیقهٔ تأخیر ${st.fullName}`}
-                      value={sessionAtt.lateMinutes || 15}
-                      onChange={e => setStudentLateMinutes(st.id, Number(e.target.value))}
-                      className="min-h-[44px] w-16 rounded-lg border border-slate-300 p-1 text-center text-xs font-bold"
-                    />
-                    <span className="text-3xs text-slate-500">دقیقه</span>
-                  </span>
-                )}
-              </>
-            );
-          }}
-        />
+              })}
+            </ul>
+          )}
+        </div>
 
         <div className="mc-desktop rt-wrap">
           <table className="w-full border-collapse text-xs rt rt--scroll min-w-[980px]">

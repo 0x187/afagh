@@ -331,7 +331,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     return (
       <div className="mx-auto max-w-lg space-y-3 p-6" dir="rtl">
         <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">{loadErr}</div>
-        <Link prefetch={false} href="/student/online-exams" className="text-xs font-bold text-sky-700 underline">بازگشت به آزمون‌ها</Link>
+        <Link prefetch={false} href="/student/online-exams" className="text-sm font-bold text-sky-700 underline">بازگشت به آزمون‌ها</Link>
       </div>
     );
   }
@@ -347,9 +347,9 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           <div className="text-3xl"><span aria-hidden="true">✅</span></div>
           <h1 className="mt-2 font-black text-emerald-900">آزمون ثبت شد</h1>
           {done.needsManual ? (
-            <p className="mt-2 text-xs text-emerald-800">پاسخ‌های تشریحی در صف تصحیح است؛ نمره پس از تأیید اعلام می‌شود.</p>
+            <p className="mt-2 text-sm text-emerald-800">پاسخ‌های تشریحی در صف تصحیح است؛ نمره پس از تأیید اعلام می‌شود.</p>
           ) : !done.resultVisible ? (
-            <p className="mt-2 text-xs text-emerald-800">آزمون ثبت شد؛ نمره طبق سیاست آزمون پس از اعلام نمایش داده می‌شود.</p>
+            <p className="mt-2 text-sm text-emerald-800">آزمون ثبت شد؛ نمره طبق سیاست آزمون پس از اعلام نمایش داده می‌شود.</p>
           ) : (
             done.score != null && (
               <div className="mt-3 text-sm text-emerald-900">
@@ -378,7 +378,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="rounded-xl border border-slate-300 bg-white p-5 text-center text-sm">
           <p className="font-black">این تلاش بسته است.</p>
           {data.resultVisible && data.attempt.score != null && (
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-sm text-slate-600">
               نمره: <b>{data.attempt.score}</b> از <b>{data.attempt.maxScore}</b>
               {data.attempt.percentage != null && <span> · {data.attempt.percentage}٪</span>}
               {data.attempt.passed != null && <span> · {data.attempt.passed ? 'قبول' : 'مردود'}</span>}
@@ -407,7 +407,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="rounded-2xl border border-rose-300 bg-rose-50 p-5">
           <div className="text-2xl"><span aria-hidden="true">🔒</span></div>
           <h1 className="mt-1 text-base font-black text-rose-900">این آزمون فقط داخل Safe Exam Browser باز می‌شود</h1>
-          <p className="mt-2 text-xs text-rose-800">
+          <p className="mt-2 text-sm leading-7 text-rose-800">
             شما این صفحه را در مرورگر عادی باز کرده‌اید. تا آزمون را در SEB باز نکنید، پاسخ‌ها ذخیره نمی‌شوند
             و زمان آزمون همچنان می‌گذرد. اگر تازه تلاش را شروع کرده‌اید، همین حالا فایل کانفیگ را بگیرید.
           </p>

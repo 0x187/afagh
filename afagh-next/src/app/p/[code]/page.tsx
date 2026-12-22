@@ -159,7 +159,7 @@ export default async function RoomCheckinPage({
           <Notice kind="info" text="برای ثبت حضور باید با حساب استاد وارد سامانه شوید." />
           <Link prefetch={false}
             href={`/login?next=${encodeURIComponent(`/p/room-${roomId}`)}`}
-            className="block w-full py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-sm text-center shadow-md transition"
+            className="flex min-h-[44px] w-full items-center justify-center py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-sm text-center shadow-md transition"
           >
             ورود به سامانه
           </Link>
@@ -285,7 +285,7 @@ export default async function RoomCheckinPage({
   const ctrlCard = ctrlCan ? (
     <Card>
       <details open>
-        <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+        <summary className="cursor-pointer list-none flex min-h-[44px] items-center justify-between gap-2">
           <span className="text-sm font-black text-slate-900">کنترل حضور و غیاب این اتاق</span>
           <span className={`text-xs font-black rounded-full px-2 py-0.5 ${
             ctrlGroups.length > 0 && ctrlDone === ctrlGroups.length
@@ -351,7 +351,7 @@ export default async function RoomCheckinPage({
                       <input type="hidden" name="sessionId" value={r.sessionId} />
                       <button
                         type="submit"
-                        className="text-xs font-black text-white bg-indigo-700 hover:bg-indigo-800 rounded-lg px-4 py-2.5 shadow-sm"
+                        className="inline-flex min-h-[44px] items-center justify-center text-xs font-black text-white bg-indigo-700 hover:bg-indigo-800 rounded-lg px-4 py-2.5 shadow-sm"
                       >
                         ثبت حضور
                       </button>
@@ -474,7 +474,7 @@ export default async function RoomCheckinPage({
   const weeklyCard = (
     <Card>
       <details open>
-        <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+        <summary className="cursor-pointer list-none flex min-h-[44px] items-center justify-between gap-2">
           <span className="text-sm font-black text-slate-900">برنامهٔ هفتگی این اتاق</span>
           <span className="text-xs font-bold text-slate-500">
             {faDigits(weekly.length)} سانس در هفته
@@ -493,7 +493,7 @@ export default async function RoomCheckinPage({
                   <Link prefetch={false}
                     key={t.id}
                     href={`/p/room-${t.id}`}
-                    className="flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2"
+                    className="flex min-h-[44px] items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2"
                   >
                     <span className="text-sm font-black text-indigo-900">
                       اتاق {faDigits(room.name)} — رکورد #{faDigits(t.id)}
@@ -572,7 +572,7 @@ export default async function RoomCheckinPage({
                                   <input type="hidden" name="sessionId" value={recordSessionId} />
                                   <button
                                     type="submit"
-                                    className="text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg px-4 py-2.5 shadow-sm"
+                                    className="inline-flex min-h-[44px] items-center justify-center text-xs font-black text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg px-4 py-2.5 shadow-sm"
                                   >
                                     ثبت حضور
                                   </button>

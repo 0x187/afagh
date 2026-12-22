@@ -68,6 +68,25 @@
   }
 }
 
+/* کفِ هدف لمسی در کارت‌های موبایلِ جداول و کارت‌های MobileCardList (P0-2):
+   دکمه/پیوند/ورودیِ داخل جدول روی صفحهٔ کوچک دست‌کم ۴۴px بلندا می‌گیرد تا
+   لمسِ اشتباه رخ ندهد. فقط صفحه و فقط موبایل — چاپ و دسکتاپ دست‌نخورده می‌مانند.
+   چک‌باکس و رادیو مستثنا‌اند چون بلندا روی خودِ کنترل اثر بد می‌گذارد. */
+@media screen and (max-width: 768px) {
+  table.rt button,
+  table.rt a,
+  table.rt select,
+  table.rt textarea,
+  table.rt input:not([type="checkbox"]):not([type="radio"]),
+  .mc-card button,
+  .mc-card a,
+  .mc-card select,
+  .mc-card textarea,
+  .mc-card input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 44px;
+  }
+}
+
 /* مدل ۲ (اختیاری `rt rt--scroll`): اسکرول افقی + ستون اول چسبان.
    جدول باید داخل `.rt-wrap` باشد (یا کانتینرِ اسکرولِ موجود). */
 .rt-wrap {
