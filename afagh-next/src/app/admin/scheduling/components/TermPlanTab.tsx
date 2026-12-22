@@ -229,7 +229,8 @@ export default function TermPlanTab() {
           <h4 className="font-extrabold text-sm mb-2">کاندید‌های کارنامهٔ مرجع (پوشش ≥ ۶۰٪)</h4>
           <div className="overflow-x-auto">
             <table className="w-full text-xs rt rt--scroll">
-              <thead><tr className="text-slate-500 text-right"><th className="p-2">دانشجو</th><th className="p-2">ورودی</th><th className="p-2">پوشش</th><th className="p-2">معدل</th><th className="p-2"></th></tr></thead>
+              <caption className="sr-only">کاندیدهای کارنامهٔ مرجع</caption>
+              <thead><tr className="text-slate-500 text-right"><th scope="col" className="p-2">دانشجو</th><th scope="col" className="p-2">ورودی</th><th scope="col" className="p-2">پوشش</th><th scope="col" className="p-2">معدل</th><th scope="col" className="p-2"></th></tr></thead>
               <tbody>
                 {candidates.map(c => (
                   <tr key={c.studentId} className="border-t border-slate-100">

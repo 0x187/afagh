@@ -149,6 +149,7 @@ export default function GradeObjectionsClient(props: {
  <h2 className="font-black text-slate-900 text-sm">سوابق بررسی‌ها</h2>
  <div className="overflow-x-auto">
  <table className="w-full text-sm">
+ <caption className="sr-only">سوابق بررسی اعتراض‌ها</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b">
  <th scope="col" className="p-2 text-right">دانشجو</th>

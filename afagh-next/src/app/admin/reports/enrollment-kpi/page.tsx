@@ -505,6 +505,7 @@ export default async function EnrollmentKpiPage({
         ) : (
           <div className="rt-wrap overflow-x-auto">
             <table className="w-full border-collapse text-xs rt rt--scroll">
+              <caption className="sr-only">جزئیات ثبت‌نام به تفکیک دانشکده و رشته</caption>
               <thead>
                 <tr className="bg-slate-900 text-white text-center">
                   <th scope="col" className="p-2.5 border border-slate-800 text-right">دانشکده</th>

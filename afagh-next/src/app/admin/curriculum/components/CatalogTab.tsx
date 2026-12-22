@@ -33,6 +33,7 @@ export default function CatalogTab() {
  </div>
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">نسخه‌های کاتالوگ رشته</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800">کد نسخه</th>

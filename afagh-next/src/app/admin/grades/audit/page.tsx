@@ -110,6 +110,7 @@ export default async function GradeAuditPage({ searchParams }: { searchParams: P
  ) : (
  <div className="overflow-x-auto bg-white rounded-lg border border-amber-200">
  <table className="w-full text-right text-2xs rt rt--scroll">
+ <caption className="sr-only">درخواست‌های بازگشایی در انتظار بررسی</caption>
  <thead className="bg-amber-100 border-b border-amber-300 font-bold">
  <tr>
  <th scope="col" className="p-2">#</th>
@@ -147,6 +148,7 @@ export default async function GradeAuditPage({ searchParams }: { searchParams: P
  </form>
  <div className="border border-slate-300 rounded-lg overflow-x-auto bg-white">
  <table className="w-full text-right text-2xs rt rt--scroll">
+ <caption className="sr-only">درخواست‌های بازگشایی نمرات نهایی‌شده</caption>
  <thead className="bg-slate-100 border-b border-slate-300 font-bold">
  <tr>
  <th scope="col" className="p-2">#</th>

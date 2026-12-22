@@ -823,6 +823,7 @@ export default async function TranscriptView({
                       ستون «نام درس» کشسان است و عنوان در صورت نیاز می‌شکند. */}
                   <div className="mc-desktop overflow-x-auto">
                   <table className="tr-term-table w-full table-fixed text-right text-2xs border-collapse rt">
+                    <caption className="sr-only">دروس ترم</caption>
                     <colgroup>
                       <col className="w-6" />
                       <col className="w-[54px]" />

@@ -139,6 +139,7 @@ export default function TransferTab() {
  {!transfersLoading && transfers.length > 0 && (
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">انتقال و کپی کاتالوگ</caption>
  <thead>
  <tr className="bg-rose-900 text-white text-center">
  <th scope="col" className="p-2 border border-rose-800">کد نسخه</th>

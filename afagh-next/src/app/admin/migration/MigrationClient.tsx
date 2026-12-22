@@ -200,6 +200,7 @@ function HistoryTab() {
  <div className="card overflow-x-auto">
  <h3 className="mb-2 text-sm font-bold">تاریخچهٔ عملیات مهاجرت</h3>
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">تاریخچهٔ عملیات مهاجرت</caption>
  <thead><tr className="text-slate-500"><th scope="col" className="p-2">#</th><th scope="col" className="p-2">نوع</th><th scope="col" className="p-2">فایل</th><th scope="col" className="p-2">حالت</th><th scope="col" className="p-2">ردیف</th><th scope="col" className="p-2">ثبت</th><th scope="col" className="p-2">موجود/به‌روز</th><th scope="col" className="p-2">نامعتبر</th><th scope="col" className="p-2">زمان</th></tr></thead>
  <tbody>
  {runs.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-slate-400">هنوز عملیاتی اجرا نشده.</td></tr>}

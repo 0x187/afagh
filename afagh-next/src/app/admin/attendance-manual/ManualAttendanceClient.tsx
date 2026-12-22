@@ -148,6 +148,7 @@ export default function ManualAttendanceClient({
 
  <div className="overflow-x-auto rounded-xl border border-slate-300 bg-white">
  <table className="w-full text-xs rt rt--scroll">
+ <caption className="sr-only">حضور و تشکیل کلاس — تأیید دستی کارشناس</caption>
  <thead>
  <tr className="bg-slate-900 text-center text-2xs text-white">
  <th scope="col" className="p-2.5">جلسه</th>

@@ -449,6 +449,7 @@ export default function FinancialTranscriptFlat({
       {/* ساختار سند به سبک کارنامهٔ رسمی: table.tr-doc با thead/tfoot تا سربرگ
           و بلوک امضا در همهٔ صفحات چاپ تکرار شوند و ردیف‌ها بین دو صفحه نشکنند. */}
       <table className="tr-doc rt w-full max-w-full border-collapse" style={{ tableLayout: 'fixed' }}>
+        <caption className="sr-only">کارنامهٔ مالی دانشجو — نمای تخت</caption>
         <thead>
           <tr>
             <td className="tr-doc-cell">
@@ -649,6 +650,7 @@ export default function FinancialTranscriptFlat({
                       مبنای نرخ + کد گروه تعرفه در همین جدول میآید و چاپ میشود. */}
                   {terms.length > 0 && (
                     <table className="tr-term-meta w-full border-collapse text-[7.5pt]">
+                      <caption className="sr-only">مشخصات نیمسال‌ها</caption>
                       <colgroup>
                         <col style={{ width: '40%' }} />
                         <col style={{ width: '20%' }} />
@@ -681,6 +683,7 @@ export default function FinancialTranscriptFlat({
                     </p>
                   ) : (
                     <table className="tr-fin-table w-full border-collapse text-[7.5pt]">
+                      <caption className="sr-only">ریز شهریهٔ متغیر دروس</caption>
                       <colgroup>
                         <col style={{ width: '4%' }} />
                         <col style={{ width: '11%' }} />
@@ -743,6 +746,7 @@ export default function FinancialTranscriptFlat({
                     خلاصهٔ مالیِ ترم‌به‌ترم — به ریال
                   </h3>
                   <table className="tr-fin-table w-full border-collapse text-[7pt]">
+                    <caption className="sr-only">خلاصهٔ مالی ترم‌به‌ترم</caption>
                     <colgroup>
                       <col style={{ width: '13%' }} />
                       <col style={{ width: '8%' }} />
@@ -854,6 +858,7 @@ export default function FinancialTranscriptFlat({
                       دفترِ رویداد‌های مالی — به ریال
                     </h3>
                     <table className="tr-fin-table w-full border-collapse text-[7.5pt]">
+                      <caption className="sr-only">دفتر رویدادهای مالی</caption>
                       <colgroup>
                         <col style={{ width: '4%' }} />
                         <col style={{ width: '11%' }} />
@@ -958,6 +963,7 @@ export default function FinancialTranscriptFlat({
                     <div className="tr-fin-block break-inside-avoid">
                       <h3 className="tr-fin-block-title border-b-2 border-slate-900 pb-0.5 text-[8.5pt] font-black">چک‌های دانشجو</h3>
                       <table className="tr-fin-table w-full border-collapse text-center text-[7.5pt]">
+                        <caption className="sr-only">چک‌های دانشجو</caption>
                         <thead>
                           <tr className="bg-slate-100 text-slate-800">
                             <th scope="col" className="border border-slate-400 px-1 py-0.5 font-bold">شمارهٔ چک</th>
@@ -989,6 +995,7 @@ export default function FinancialTranscriptFlat({
                     <div className="tr-fin-block break-inside-avoid">
                       <h3 className="tr-fin-block-title border-b-2 border-slate-900 pb-0.5 text-[8.5pt] font-black">وام‌های دانشجو</h3>
                       <table className="tr-fin-table w-full border-collapse text-center text-[7.5pt]">
+                        <caption className="sr-only">وام‌های دانشجو</caption>
                         <thead>
                           <tr className="bg-slate-100 text-slate-800">
                             <th scope="col" className="border border-slate-400 px-1 py-0.5 font-bold">نوع وام</th>
@@ -1028,6 +1035,7 @@ export default function FinancialTranscriptFlat({
                       {scopeLabel || 'جمع کل دوره'} — به ریال
                     </h3>
                     <table className="tr-fin-totals w-full border-collapse text-center text-[8pt]">
+                      <caption className="sr-only">جمع مالی دوره</caption>
                       <thead>
                         <tr className="bg-slate-50 text-slate-700">
                           <th scope="col" className="border border-slate-300 px-1 py-1 font-bold">جمع شهریه</th>

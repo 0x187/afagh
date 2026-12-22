@@ -414,6 +414,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  <div>
  <h4 className="font-black text-slate-900 mb-2">فهرست دروس مصوب ابلاغ‌شده جهت تدریس:</h4>
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
+ <caption className="sr-only">فهرست دروس مصوب ابلاغ‌شده جهت تدریس</caption>
  <thead>
  <tr className="bg-slate-100 border-b">
  <th scope="col" className="p-2">کد درس</th>
@@ -548,6 +549,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  </h4>
  <div className="overflow-x-auto border border-slate-200 rounded-xl">
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
+ <caption className="sr-only">ریز دروس تدریس‌شده و واحدهای معادل</caption>
  <thead>
  <tr className="bg-slate-100 text-slate-800 border-b">
  <th scope="col" className="p-2">کد درس</th>

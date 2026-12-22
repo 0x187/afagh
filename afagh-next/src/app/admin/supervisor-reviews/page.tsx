@@ -123,6 +123,7 @@ export default async function SupervisorReviewsPage({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1100px] text-right text-2xs border-collapse">
+              <caption className="sr-only">فهرست بازبینی‌ها</caption>
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th scope="col" className="p-2">دانشجو</th>

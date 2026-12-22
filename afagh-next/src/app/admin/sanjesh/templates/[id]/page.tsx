@@ -107,6 +107,7 @@ export default async function TemplateEditorPage({
 
  <div className="max-h-[58vh] overflow-auto rounded-xl border border-slate-200">
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">ستون‌های قالب سنجش</caption>
  <thead className="sticky top-0 z-20 bg-slate-100 text-slate-600">
  <tr>
  <th scope="col" className="sticky right-0 z-30 w-12 bg-slate-100 p-2 font-medium shadow-[-2px_0_0_0_#cbd5e1]">#</th>

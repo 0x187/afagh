@@ -218,6 +218,7 @@ export default async function FacultyFinancialReportPage(props: {
         </div>
 
         <table className="ff-table">
+          <caption className="sr-only">گزارش مالی دانشکده‌ها</caption>
           <colgroup>
             <col style={{ width: '4%' }} /><col style={{ width: '14%' }} /><col style={{ width: '6%' }} />
             <col style={{ width: '5%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} />

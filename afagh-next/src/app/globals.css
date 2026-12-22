@@ -553,6 +553,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   }
 }
 
+/* P2-2 دسکتاپ: تراز یکسان ارقام در جدول‌ها (tabular numerals) */
+table th,
+table td {
+  font-variant-numeric: tabular-nums;
+}
+
 .skip-link {
   position: absolute;
   inset-inline-start: 8px;

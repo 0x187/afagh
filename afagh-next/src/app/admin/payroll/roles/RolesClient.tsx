@@ -209,6 +209,7 @@ export default function RolesClient(props: {
 
  <div className="overflow-x-auto">
  <table className="w-full text-sm rt rt--scroll">
+ <caption className="sr-only">کاتالوگ سمت‌های سازمانی</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b">
  <th scope="col" className="p-2 text-right">کد</th>
@@ -370,6 +371,7 @@ export default function RolesClient(props: {
 
  <div className="overflow-x-auto">
  <table className="w-full text-sm rt rt--scroll">
+ <caption className="sr-only">انتساب سمت به استاد در ترم</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b">
  <th scope="col" className="p-2 text-right">سمت</th>

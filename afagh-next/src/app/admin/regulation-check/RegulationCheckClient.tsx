@@ -164,6 +164,7 @@ export default function RegulationCheckClient() {
  {rows.length > 0 && (
  <div className="border border-slate-300 rounded-lg overflow-x-auto">
  <table className="w-full text-2xs text-right rt rt--scroll">
+ <caption className="sr-only">بررسی کدهای وضعیت نمرهٔ سما</caption>
  <thead className="bg-slate-100 border-b border-slate-300 font-bold">
  <tr>
  <th scope="col" className="p-2 w-8">
@@ -259,6 +260,7 @@ export default function RegulationCheckClient() {
  {statusRows.length > 0 && (
  <div className="border border-slate-300 rounded-lg overflow-x-auto">
  <table className="w-full text-2xs text-right rt rt--scroll">
+ <caption className="sr-only">مغایرت وضعیت فارغ‌التحصیلی</caption>
  <thead className="bg-slate-100 border-b border-slate-300 font-bold">
  <tr>
  <th scope="col" className="p-2">کد دانشجویی</th>

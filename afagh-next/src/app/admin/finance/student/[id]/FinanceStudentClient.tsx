@@ -202,6 +202,7 @@ export default function FinanceStudentClient(props: {
           {props.discounts.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">تخفیف‌های دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">نوع</th><th scope="col" className="p-2">ترم</th><th scope="col" className="p-2">مقدار</th>
@@ -315,6 +316,7 @@ export default function FinanceStudentClient(props: {
           {props.sponsorships.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">پوشش‌های بنیاد دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">بنیاد</th><th scope="col" className="p-2">ترم</th><th scope="col" className="p-2">پوشش</th>
@@ -404,6 +406,7 @@ export default function FinanceStudentClient(props: {
           {props.cheques.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">چک‌های دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">شماره</th><th scope="col" className="p-2">بانک</th><th scope="col" className="p-2">مبلغ</th>
@@ -534,6 +537,7 @@ export default function FinanceStudentClient(props: {
           {props.loans.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">وام‌های دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">نوع وام</th><th scope="col" className="p-2">پرداخت‌کننده</th><th scope="col" className="p-2">کد</th><th scope="col" className="p-2">مبلغ</th>

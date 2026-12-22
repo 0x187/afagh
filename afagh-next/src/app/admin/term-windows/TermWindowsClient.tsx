@@ -279,16 +279,17 @@ export default function TermWindowsClient({ universityName, terms, selectedTermI
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
+              <caption className="sr-only">پنجره‌های زمانی ترم</caption>
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
-                  <th className="text-right px-4 py-3 font-medium">نوع</th>
-                  <th className="text-right px-4 py-3 font-medium">عنوان</th>
-                  <th className="text-right px-4 py-3 font-medium">مخاطب</th>
-                  <th className="text-right px-4 py-3 font-medium">شروع</th>
-                  <th className="text-right px-4 py-3 font-medium">پایان</th>
-                  <th className="text-right px-4 py-3 font-medium">Override ادمین</th>
-                  <th className="text-right px-4 py-3 font-medium">وضعیت</th>
-                  <th className="text-right px-4 py-3 font-medium">عملیات</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">نوع</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">عنوان</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">مخاطب</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">شروع</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">پایان</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">Override ادمین</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">وضعیت</th>
+                  <th scope="col" className="text-right px-4 py-3 font-medium">عملیات</th>
                 </tr>
               </thead>
               <tbody>

@@ -162,6 +162,7 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full text-right text-xs">
+          <caption className="sr-only">آزمون‌های آنلاین</caption>
           <thead>
             <tr className="bg-slate-100 text-slate-600">
               <th scope="col" className="p-2.5">عنوان</th>

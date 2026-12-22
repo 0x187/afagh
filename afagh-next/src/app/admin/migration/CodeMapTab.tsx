@@ -174,6 +174,7 @@ export default function CodeMapTab({ domains, sourceCode }: { domains: DomainDef
  </div>
  </div>
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">نگاشت کدهای قدیمی به کدهای جدید</caption>
  <thead>
  <tr className="text-slate-500">
  <th scope="col" className="p-2">کد قدیمی</th><th scope="col" className="p-2">عنوان قدیمی</th>

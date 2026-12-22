@@ -163,6 +163,7 @@ export default function ArchiveClient(props: {
    {openRequests.length > 0 && (
      <div className="overflow-x-auto">
        <table className="w-full text-right text-xs rt rt--scroll">
+         <caption className="sr-only">درخواست‌های باز مدرک</caption>
          <thead><tr className="text-2xs text-slate-500">
            <th scope="col" className="p-2">دانشجو</th><th scope="col" className="p-2">مدرک درخواستی</th>
            <th scope="col" className="p-2">مهلت</th><th scope="col" className="p-2">وضعیت</th>
@@ -262,6 +263,7 @@ export default function ArchiveClient(props: {
 
  <div className="card overflow-x-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
+ <caption className="sr-only">فهرست درخواست‌های مدرک</caption>
  <thead><tr className="text-xs text-slate-500">
  <th scope="col" className="p-2">#</th><th scope="col" className="p-2">شخص</th><th scope="col" className="p-2">دسته/نوع</th>
  <th scope="col" className="p-2">فایل</th><th scope="col" className="p-2">کیفیت خودکار</th><th scope="col" className="p-2">زمان</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">اقدام</th>

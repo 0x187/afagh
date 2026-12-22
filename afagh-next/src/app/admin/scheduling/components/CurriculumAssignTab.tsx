@@ -67,6 +67,7 @@ export default function CurriculumAssignTab() {
 
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">چارت درسی رشته و انتساب استاد</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-3 border border-slate-800 w-12">ردیف</th>

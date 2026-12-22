@@ -268,6 +268,7 @@ export default function ReportPrint({
           </div>
 
           <table className="rp-table" data-rp-table>
+            <caption className="sr-only">جدول گزارش</caption>
             <colgroup>
               {renderCols.map((c, i) => (
                 <col key={c.key} style={{ width: `${(widths[i] ?? 0).toFixed(2)}%` }} />

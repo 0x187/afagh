@@ -108,6 +108,7 @@ export default async function SanjeshValuesPage({
  {field}
  </h3>
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">مقادیر سنجش برای این فیلد</caption>
  <thead className="bg-slate-100 text-slate-600">
  <tr>
  <th scope="col" className="p-1.5 font-medium">مقدار سنجش</th>

@@ -292,16 +292,17 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  </div>
  <div className="rt-wrap">
  <table className="rt rt--scroll w-full text-xs">
+ <caption className="sr-only">ناهمگامی شمارندهٔ صندلی</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th className="px-2 py-2 text-right">درس</th>
- <th className="px-2 py-2 text-right">ترم</th>
- <th className="px-2 py-2 text-center">گروه</th>
- <th className="px-2 py-2 text-center">ظرفیت</th>
- <th className="px-2 py-2 text-center">ذخیره‌شده</th>
- <th className="px-2 py-2 text-center">شمارش واقعی</th>
- <th className="px-2 py-2 text-center">اختلاف</th>
- <th className="px-2 py-2 text-center">اصلاح</th>
+ <th scope="col" className="px-2 py-2 text-right">درس</th>
+ <th scope="col" className="px-2 py-2 text-right">ترم</th>
+ <th scope="col" className="px-2 py-2 text-center">گروه</th>
+ <th scope="col" className="px-2 py-2 text-center">ظرفیت</th>
+ <th scope="col" className="px-2 py-2 text-center">ذخیره‌شده</th>
+ <th scope="col" className="px-2 py-2 text-center">شمارش واقعی</th>
+ <th scope="col" className="px-2 py-2 text-center">اختلاف</th>
+ <th scope="col" className="px-2 py-2 text-center">اصلاح</th>
  </tr>
  </thead>
  <tbody>
@@ -391,12 +392,13 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
 
  <div className="rt-wrap">
  <table className="rt rt--scroll w-full text-xs">
+ <caption className="sr-only">گروه‌های تکراری — ردیف‌های فعال</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th className="px-2 py-2 text-right">دانشجو</th>
- <th className="px-2 py-2 text-right">درس / ترم</th>
- <th className="px-2 py-2 text-right">ردیف‌های فعال</th>
- <th className="px-2 py-2 text-right">قاعدهٔ نگه‌داشتن</th>
+ <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
+ <th scope="col" className="px-2 py-2 text-right">درس / ترم</th>
+ <th scope="col" className="px-2 py-2 text-right">ردیف‌های فعال</th>
+ <th scope="col" className="px-2 py-2 text-right">قاعدهٔ نگه‌داشتن</th>
  </tr>
  </thead>
  <tbody>
@@ -457,12 +459,13 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  </div>
  <div className="rt-wrap">
  <table className="rt rt--scroll w-full text-xs">
+ <caption className="sr-only">نمونهٔ پلن پاک‌سازی گروه‌های تکراری</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th className="px-2 py-2 text-right">دانشجو</th>
- <th className="px-2 py-2 text-right">درس / ترم</th>
- <th className="px-2 py-2 text-right">می‌ماند</th>
- <th className="px-2 py-2 text-right">حذفِ نرم</th>
+ <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
+ <th scope="col" className="px-2 py-2 text-right">درس / ترم</th>
+ <th scope="col" className="px-2 py-2 text-right">می‌ماند</th>
+ <th scope="col" className="px-2 py-2 text-right">حذفِ نرم</th>
  </tr>
  </thead>
  <tbody>

@@ -714,6 +714,7 @@ export default function AdminWorkflowsClient({
 
  <div className="card overflow-x-auto">
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">فهرست پرونده‌های در انتظار رسیدگی</caption>
  <thead>
  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
  <th scope="col" className="p-3">کد رهگیری</th>
@@ -1309,18 +1310,19 @@ export default function AdminWorkflowsClient({
    <div className="overflow-x-auto border-t pt-3">
     <h3 className="text-xs font-bold text-slate-800 mb-2">نمای ماتریسی (همهٔ فرآیندها)</h3>
     <table className="w-full text-right text-2xs">
+     <caption className="sr-only">نمای ماتریسی همهٔ فرآیندها</caption>
      <thead>
       <tr className="bg-slate-50 border-b text-slate-600">
-       <th className="p-2">فرآیند</th>
-       <th className="p-2">بازه زمانی</th>
-       <th className="p-2">سقف تعداد/ترم</th>
-       <th className="p-2">سقف واحد</th>
-       <th className="p-2">هزینه ترم اول</th>
-       <th className="p-2">حداکثر نیمسال</th>
-       <th className="p-2">طول پیامک</th>
-       <th className="p-2">جلوگیری تکراری</th>
-       <th className="p-2">پیش‌نیاز</th>
-       <th className="p-2">وضعیت</th>
+       <th scope="col" className="p-2">فرآیند</th>
+       <th scope="col" className="p-2">بازه زمانی</th>
+       <th scope="col" className="p-2">سقف تعداد/ترم</th>
+       <th scope="col" className="p-2">سقف واحد</th>
+       <th scope="col" className="p-2">هزینه ترم اول</th>
+       <th scope="col" className="p-2">حداکثر نیمسال</th>
+       <th scope="col" className="p-2">طول پیامک</th>
+       <th scope="col" className="p-2">جلوگیری تکراری</th>
+       <th scope="col" className="p-2">پیش‌نیاز</th>
+       <th scope="col" className="p-2">وضعیت</th>
       </tr>
      </thead>
      <tbody>
@@ -1473,6 +1475,7 @@ export default function AdminWorkflowsClient({
 
  <div className="overflow-x-auto">
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">نقشهٔ حرارتی مراحل فرآیند</caption>
  <thead>
  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
  <th scope="col" className="p-2.5">فرآیند</th>
@@ -1557,6 +1560,7 @@ export default function AdminWorkflowsClient({
 
  <div className="overflow-x-auto">
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">ماتریس ارزیابی عملکرد پرسنل</caption>
  <thead>
  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
  <th scope="col" className="p-3">نام و مسئولیت</th>
@@ -1636,6 +1640,7 @@ export default function AdminWorkflowsClient({
  {detailReq.formData && Object.keys(detailReq.formData).length > 0 ? (
  <div className="rounded-xl border border-slate-200 overflow-x-auto">
  <table className="w-full min-w-[320px] text-right">
+ <caption className="sr-only">فیلدهای فرم درخواست</caption>
  <tbody>
  {Object.entries(detailReq.formData).map(([k, v]) => {
  const schema = processesList.find(p => p.code === detailReq.processCode)?.formSchema ?? null;

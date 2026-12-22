@@ -133,6 +133,7 @@ export default async function CourseTuitionPage({
         {rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-2xs">
+              <caption className="sr-only">نرخ‌های فعال شهریه</caption>
               <thead>
                 <tr className="bg-slate-100 text-slate-700">
                   <th scope="col" className="border-b border-slate-200 px-2 py-1 text-right font-bold">دانشجو</th>

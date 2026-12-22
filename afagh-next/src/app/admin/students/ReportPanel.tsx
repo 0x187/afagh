@@ -190,6 +190,7 @@ export default function ReportPanel({
             ) : (
               <div className="overflow-x-auto border border-slate-300 rounded">
                 <table className="w-full min-w-[900px] table-fixed text-right text-xs">
+                  <caption className="sr-only">فهرست دانشجویان</caption>
                   <colgroup>
                     <col style={{ width: 120 }} />
                     <col />

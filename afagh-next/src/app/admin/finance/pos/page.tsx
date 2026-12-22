@@ -49,6 +49,7 @@ export default async function PosPage() {
         <h2 className="mb-3 border-b border-slate-100 pb-2 font-bold text-slate-800">آخرین تراکنش‌های POS</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs rt">
+            <caption className="sr-only">آخرین تراکنش‌های پایانهٔ فروش</caption>
             <thead>
               <tr className="border-b border-slate-100 text-slate-500">
                 <th scope="col" className="pb-2">STAN</th>

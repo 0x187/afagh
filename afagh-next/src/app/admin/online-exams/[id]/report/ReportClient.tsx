@@ -150,11 +150,12 @@ export default function ReportClient({ examId }: { examId: number }) {
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-right text-2xs">
+                <caption className="sr-only">تحلیل سؤال‌های آزمون</caption>
                 <thead>
                   <tr className="bg-slate-100 text-slate-600">
-                    <th className="p-2">سؤال</th><th className="p-2">نوع</th><th className="p-2">بارم</th>
-                    <th className="p-2">پاسخ‌داده</th><th className="p-2">درست</th><th className="p-2">سختی</th>
-                    <th className="p-2">تمایز</th><th className="p-2">میانگین</th><th className="p-2">گزینه‌ها</th>
+                    <th scope="col" className="p-2">سؤال</th><th scope="col" className="p-2">نوع</th><th scope="col" className="p-2">بارم</th>
+                    <th scope="col" className="p-2">پاسخ‌داده</th><th scope="col" className="p-2">درست</th><th scope="col" className="p-2">سختی</th>
+                    <th scope="col" className="p-2">تمایز</th><th scope="col" className="p-2">میانگین</th><th scope="col" className="p-2">گزینه‌ها</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -88,6 +88,7 @@ export default async function ExamReviewsPage({ searchParams }: {
           {grants.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-right text-2xs border-collapse">
+                <caption className="sr-only">پنجره‌های بازبینی برگه</caption>
                 <thead>
                   <tr className="bg-white text-slate-600 border-b border-slate-200">
                     <th scope="col" className="p-1.5">دانشجو</th>

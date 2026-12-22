@@ -1590,6 +1590,7 @@ export default function ProfessorAttendanceClient({
 
         <div className="mc-desktop rt-wrap">
           <table className="w-full border-collapse text-xs rt rt--scroll min-w-[980px]">
+            <caption className="sr-only">دانشجویان جلسه و وضعیت حضور</caption>
             <thead>
               <tr className="bg-slate-900 text-white text-center">
                 <th scope="col" className="p-3 border border-slate-800 w-12 font-extrabold">ردیف</th>

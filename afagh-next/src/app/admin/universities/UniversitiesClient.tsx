@@ -44,6 +44,7 @@ export default function UniversitiesClient({ universities, connections }: { univ
  </button>
  </div>
  <table className="w-full text-xs rt rt--scroll">
+ <caption className="sr-only">فهرست دانشگاه‌ها</caption>
  <thead>
  <tr className="bg-slate-50 border-b text-slate-600">
  <th scope="col" className="px-2 py-2 text-right">کد</th>

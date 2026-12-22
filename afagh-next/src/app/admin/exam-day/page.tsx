@@ -229,6 +229,7 @@ export default async function ExamDayPage({ searchParams }: {
             <span className="text-2xs text-slate-500">{toFa(String(hallRows.length))} جلسه</span>
           </div>
           <table className="w-full min-w-[760px] text-right text-xs">
+            <caption className="sr-only">امتحانات حضوری پایان‌ترم</caption>
             <thead>
               <tr className="bg-slate-100 text-slate-600">
                 <th scope="col" className="p-2.5">ساعت</th>
@@ -279,6 +280,7 @@ export default async function ExamDayPage({ searchParams }: {
             <span className="text-2xs text-slate-500">{toFa(String(onlineRows.length))} آزمون</span>
           </div>
           <table className="w-full min-w-[900px] text-right text-xs">
+            <caption className="sr-only">امتحانات آنلاین</caption>
             <thead>
               <tr className="bg-slate-100 text-slate-600">
                 <th scope="col" className="p-2.5">ساعت</th>

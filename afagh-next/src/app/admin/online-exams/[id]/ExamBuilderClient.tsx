@@ -602,15 +602,16 @@ export default function ExamBuilderClient({
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
+            <caption className="sr-only">سؤال‌های آزمون</caption>
             <thead>
               <tr className="bg-slate-100 text-slate-600">
-                <th className="p-2">#</th>
-                <th className="p-2">صورت سؤال</th>
-                <th className="p-2">نوع</th>
-                <th className="p-2">بخش</th>
-                <th className="p-2">بارم</th>
-                <th className="p-2">منبع</th>
-                <th className="p-2 text-center">حذف</th>
+                <th scope="col" className="p-2">#</th>
+                <th scope="col" className="p-2">صورت سؤال</th>
+                <th scope="col" className="p-2">نوع</th>
+                <th scope="col" className="p-2">بخش</th>
+                <th scope="col" className="p-2">بارم</th>
+                <th scope="col" className="p-2">منبع</th>
+                <th scope="col" className="p-2 text-center">حذف</th>
               </tr>
             </thead>
             <tbody>
@@ -656,15 +657,16 @@ export default function ExamBuilderClient({
         <h2 className="mb-3 border-b border-slate-100 pb-2 font-black text-slate-900">استخر تصادفی</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
+            <caption className="sr-only">استخر تصادفی سؤال‌ها</caption>
             <thead>
               <tr className="bg-slate-100 text-slate-600">
-                <th className="p-2">برچسب</th>
-                <th className="p-2">نوع</th>
-                <th className="p-2">سختی</th>
-                <th className="p-2">تعداد</th>
-                <th className="p-2">بارم هر سؤال</th>
-                <th className="p-2">حالت</th>
-                <th className="p-2 text-center">حذف</th>
+                <th scope="col" className="p-2">برچسب</th>
+                <th scope="col" className="p-2">نوع</th>
+                <th scope="col" className="p-2">سختی</th>
+                <th scope="col" className="p-2">تعداد</th>
+                <th scope="col" className="p-2">بارم هر سؤال</th>
+                <th scope="col" className="p-2">حالت</th>
+                <th scope="col" className="p-2 text-center">حذف</th>
               </tr>
             </thead>
             <tbody>
@@ -717,10 +719,11 @@ export default function ExamBuilderClient({
         <p className="mb-2 text-2xs text-slate-500">در هر مرحله، چه چیزی به دانشجو نشان داده شود. پیش‌فرض: پس از بسته‌شدن، نمره و پاسخ صحیح.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-right text-2xs">
+            <caption className="sr-only">ماتریس بازخورد</caption>
             <thead>
               <tr className="bg-slate-100 text-slate-600">
-                <th className="p-2">قلم</th>
-                {REVIEW_PHASES.map(p => <th key={p} className="p-2">{REVIEW_PHASE_LABELS[p]}</th>)}
+                <th scope="col" className="p-2">قلم</th>
+                {REVIEW_PHASES.map(p => <th scope="col" key={p} className="p-2">{REVIEW_PHASE_LABELS[p]}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -896,6 +899,7 @@ export default function ExamBuilderClient({
             </div>
             <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
               <table className="w-full text-right text-2xs">
+                <caption className="sr-only">سؤال‌های بانک سؤال</caption>
                 <tbody>
                   {pickedList.map(b => (
                     <tr key={b.id} className="border-b border-slate-100 hover:bg-slate-50">

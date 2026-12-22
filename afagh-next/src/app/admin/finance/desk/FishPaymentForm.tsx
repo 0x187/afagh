@@ -132,6 +132,7 @@ export default function FishPaymentForm(props: {
               <p className="mt-1 text-3xs text-slate-500">رسید شمارهٔ {receipt.ledgerId} — {jalaliToday}</p>
             </div>
             <table className="w-full border-collapse text-2xs">
+              <caption className="sr-only">اقلام رسید پرداخت شهریه</caption>
               <tbody>
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">دانشجو</td><td className="py-1">{props.studentName || '—'}</td></tr>
                 <tr className="border-b border-slate-200"><td className="py-1 font-bold text-slate-500">شمارهٔ دانشجویی</td><td className="py-1">{props.studentCode || '—'}</td></tr>

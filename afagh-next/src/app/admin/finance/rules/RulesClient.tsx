@@ -196,6 +196,7 @@ export default function RulesClient(props: {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-right text-xs rt">
+                <caption className="sr-only">انواع تخفیف</caption>
                 <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نوع</th>
@@ -283,6 +284,7 @@ export default function RulesClient(props: {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt">
+                <caption className="sr-only">بنیادها و خیرین</caption>
                 <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">تسویه</th>
@@ -394,6 +396,7 @@ export default function RulesClient(props: {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt">
+                <caption className="sr-only">فرمول‌های شهریه</caption>
                 <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">اولویت</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">مقطع</th>
@@ -506,6 +509,7 @@ export default function RulesClient(props: {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt">
+                <caption className="sr-only">انواع وام</caption>
                 <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نهاد</th>
@@ -596,14 +600,15 @@ export default function RulesClient(props: {
             <h4 className="mb-2 text-xs font-bold text-slate-800"><span aria-hidden="true">🚪</span> شهریهٔ انصراف (به تفکیک مقطع)</h4>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse text-2xs">
+                <caption className="sr-only">شهریهٔ انصراف (به تفکیک مقطع)</caption>
                 <thead className="sticky top-0 z-10 bg-white">
                   <tr className="bg-slate-50 text-slate-600">
-                    <th className="border border-slate-200 p-1.5 text-right">مقطع</th>
-                    <th className="border border-slate-200 p-1.5">ضریب شهریهٔ ثابت</th>
-                    <th className="border border-slate-200 p-1.5">واحد نظری</th>
-                    <th className="border border-slate-200 p-1.5">واحد عملی</th>
-                    <th className="border border-slate-200 p-1.5">واحد عمومی</th>
-                    <th className="border border-slate-200 p-1.5">عمل</th>
+                    <th scope="col" className="border border-slate-200 p-1.5 text-right">مقطع</th>
+                    <th scope="col" className="border border-slate-200 p-1.5">ضریب شهریهٔ ثابت</th>
+                    <th scope="col" className="border border-slate-200 p-1.5">واحد نظری</th>
+                    <th scope="col" className="border border-slate-200 p-1.5">واحد عملی</th>
+                    <th scope="col" className="border border-slate-200 p-1.5">واحد عمومی</th>
+                    <th scope="col" className="border border-slate-200 p-1.5">عمل</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -792,6 +797,7 @@ function CoefficientTab(props: {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs rt">
+            <caption className="sr-only">ضرایب شهریه به تفکیک نیمسال</caption>
             <thead className="sticky top-0 z-10 bg-white">
               <tr className="border-b border-slate-200 text-2xs text-slate-500">
                 <th scope="col" className="p-2">نیمسال</th><th scope="col" className="p-2">ضریب متغیر</th><th scope="col" className="p-2">ضریب ثابت</th>
@@ -926,6 +932,7 @@ function SubjectFeeTab(props: {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs rt">
+            <caption className="sr-only">قواعد ثابت شهریه</caption>
             <thead className="sticky top-0 z-10 bg-white">
               <tr className="border-b border-slate-200 text-2xs text-slate-500">
                 <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نوع</th>

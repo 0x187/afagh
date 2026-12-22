@@ -128,18 +128,19 @@ export default async function OnlineExamMonitorReportsPage({
           {/* ── فهرست آزمون‌های هم‌دامنه ── */}
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
             <table className="w-full text-right text-xs">
+              <caption className="sr-only">فهرست آزمون‌های هم‌دامنه</caption>
               <thead>
                 <tr className="bg-slate-100 text-slate-600">
-                  <th className="p-2.5">آزمون</th>
-                  <th className="p-2.5">درس / گروه</th>
-                  <th className="p-2.5">ترم</th>
-                  <th className="p-2.5">استاد</th>
-                  <th className="p-2.5">وضعیت</th>
-                  <th className="p-2.5">سؤال</th>
-                  <th className="p-2.5">ثبت‌نامی</th>
-                  <th className="p-2.5">تلاش</th>
-                  <th className="p-2.5">در حال اجرا</th>
-                  <th className="p-2.5 text-center">گزارش</th>
+                  <th scope="col" className="p-2.5">آزمون</th>
+                  <th scope="col" className="p-2.5">درس / گروه</th>
+                  <th scope="col" className="p-2.5">ترم</th>
+                  <th scope="col" className="p-2.5">استاد</th>
+                  <th scope="col" className="p-2.5">وضعیت</th>
+                  <th scope="col" className="p-2.5">سؤال</th>
+                  <th scope="col" className="p-2.5">ثبت‌نامی</th>
+                  <th scope="col" className="p-2.5">تلاش</th>
+                  <th scope="col" className="p-2.5">در حال اجرا</th>
+                  <th scope="col" className="p-2.5 text-center">گزارش</th>
                 </tr>
               </thead>
               <tbody>

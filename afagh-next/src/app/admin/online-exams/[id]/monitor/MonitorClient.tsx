@@ -350,17 +350,18 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
       {/* جدول */}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full min-w-[900px] text-right text-2xs">
+          <caption className="sr-only">وضعیت لحظه‌ای دانشجویان در آزمون</caption>
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th className="p-2 font-bold">دانشجو</th>
-              <th className="p-2 font-bold">وضعیت</th>
-              <th className="p-2 font-bold">زمان</th>
-              <th className="p-2 font-bold">پاسخ</th>
-              <th className="p-2 font-bold">یکپارچگی</th>
-              <th className="p-2 font-bold">SEB</th>
-              <th className="p-2 font-bold">وب‌کم</th>
-              <th className="p-2 font-bold">آخرین رخداد</th>
-              <th className="p-2 font-bold">عملیات</th>
+              <th scope="col" className="p-2 font-bold">دانشجو</th>
+              <th scope="col" className="p-2 font-bold">وضعیت</th>
+              <th scope="col" className="p-2 font-bold">زمان</th>
+              <th scope="col" className="p-2 font-bold">پاسخ</th>
+              <th scope="col" className="p-2 font-bold">یکپارچگی</th>
+              <th scope="col" className="p-2 font-bold">SEB</th>
+              <th scope="col" className="p-2 font-bold">وب‌کم</th>
+              <th scope="col" className="p-2 font-bold">آخرین رخداد</th>
+              <th scope="col" className="p-2 font-bold">عملیات</th>
             </tr>
           </thead>
           <tbody>

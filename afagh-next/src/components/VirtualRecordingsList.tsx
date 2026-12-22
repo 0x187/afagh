@@ -54,6 +54,7 @@ export default function VirtualRecordingsList({ rows }: { rows: RecordingItem[] 
           </p>
         ) : (
           <table className="w-full text-xs rt border-collapse">
+            <caption className="sr-only">ضبط‌های جلسات کلاس مجازی</caption>
             <thead>
               <tr className="bg-slate-900 text-white text-center">
                 <th scope="col" className="p-2.5 border border-slate-800">عنوان جلسه</th>

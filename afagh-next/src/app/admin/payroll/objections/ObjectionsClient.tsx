@@ -112,6 +112,7 @@ export default function ObjectionsClient(props: {
  <h2 className="font-black text-slate-900 text-sm">سوابق اعتراض‌ها</h2>
  <div className="overflow-x-auto">
  <table className="w-full text-sm rt rt--scroll">
+ <caption className="sr-only">سوابق اعتراض‌های اساتید</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b">
  <th scope="col" className="p-2 text-right">استاد</th>

@@ -172,6 +172,7 @@ export default async function SemesterFinancialReportPage(props: {
         </div>
 
         <table className="ff-table">
+          <caption className="sr-only">گزارش مالی نیمسال</caption>
           <colgroup>
             <col style={{ width: '5%' }} /><col style={{ width: '7%' }} /><col style={{ width: '6%' }} />
             <col style={{ width: '10%' }} /><col style={{ width: '10%' }} /><col style={{ width: '10%' }} />

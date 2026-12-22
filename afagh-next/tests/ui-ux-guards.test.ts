@@ -22,6 +22,7 @@
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -451,5 +452,45 @@ for (const portal of ['student', 'professor', 'group-manager', 'proctor', 'alumn
 ok(!/text-xs/.test(attemptRunner),
   'AttemptRunner: هیچ متن ۱۲px در جریان آزمون نمانده است (P0-E1)');
 
+
+console.log('\n— P2-2 دسکتاپ (caption/scope جدول‌ها + ارقام جدولی) —');
+{
+  const req = createRequire(import.meta.url);
+  const tsmod = req('typescript');
+  let tableCount = 0;
+  let captionMissing = 0;
+  let thMissing = 0;
+  for (const f of tsxFiles) {
+    const src = read(f);
+    if (!src.includes('<table') && !src.includes('<th')) continue;
+    const sf = tsmod.createSourceFile(f, src, tsmod.ScriptTarget.Latest, true, tsmod.ScriptKind.TSX);
+    const stack = [sf];
+    while (stack.length) {
+      const n = stack.pop();
+      if (tsmod.isJsxElement(n)) {
+        const tag = n.openingElement.tagName.getText();
+        if (tag === 'table') {
+          tableCount++;
+          const hasCaption = n.children.some((c: any) => tsmod.isJsxElement(c) && c.openingElement.tagName.getText() === 'caption');
+          if (!hasCaption) captionMissing++;
+        }
+        if (tag === 'th') {
+          const hasScope = n.openingElement.attributes.properties.some((p: any) => tsmod.isJsxAttribute(p) && p.name.getText() === 'scope');
+          if (!hasScope) thMissing++;
+        }
+      } else if (tsmod.isJsxSelfClosingElement(n)) {
+        const tag = n.tagName.getText();
+        if (tag === 'th') {
+          const hasScope = n.attributes.properties.some((p: any) => tsmod.isJsxAttribute(p) && p.name.getText() === 'scope');
+          if (!hasScope) thMissing++;
+        }
+      }
+      tsmod.forEachChild(n, (c: any) => { stack.push(c); });
+    }
+  }
+  ok(captionMissing === 0, `همهٔ جدول‌های TSX دارای <caption> هستند (${tableCount} جدول)`);
+  ok(thMissing === 0, `همهٔ th های TSX دارای scope هستند`);
+  ok(/font-variant-numeric:\s*tabular-nums/.test(globals), 'جدول‌ها ارقام tabular-nums دارند (P2-2)');
+}
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

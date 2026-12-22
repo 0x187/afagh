@@ -200,6 +200,7 @@ export default function WelfareClient() {
           {selectedTitle} ({faNum(loanTotal)})
         </h2>
         <table className="w-full min-w-[760px] text-xs rt">
+          <caption className="sr-only">وام‌های متقاضیان</caption>
           <thead className="sticky top-0 z-10 bg-white">
             <tr className="border-b border-slate-200 text-slate-500">
               <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دانشجو</th>

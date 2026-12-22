@@ -380,6 +380,7 @@ export default function SemestersTab() {
  <div className="font-extrabold mb-1">خلاصهٔ دروس بر اساس نوع (تعداد دروس / واحد):</div>
  {typeSummary.length > 0 ? (
  <table className="w-full border-collapse">
+ <caption className="sr-only">خلاصهٔ دروس بر اساس نوع</caption>
  <thead>
  <tr>
  <th scope="col" className="border border-slate-400 px-1 py-0.5 text-center">نوع درس</th>

@@ -230,6 +230,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-2xs rt">
+                <caption className="sr-only">تاریخچهٔ تراکنش‌های پایانه</caption>
                 <thead>
                   <tr className="border-b border-slate-100 text-slate-500">
                     <th scope="col" className="pb-1">STAN</th>

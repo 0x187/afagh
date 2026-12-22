@@ -851,6 +851,7 @@ export default function AdmissionsClient({
  </div>
  <div className="max-h-64 overflow-auto">
  <table className="w-full text-right text-2xs">
+ <caption className="sr-only">داوطلبان قبلاً ثبت‌شده — اتصال خودکار</caption>
  <thead className="text-slate-500 sticky top-0 bg-white dark:bg-slate-900">
  <tr>
  <th scope="col" className="p-1.5 font-medium">نام</th>
@@ -952,6 +953,7 @@ export default function AdmissionsClient({
  <span className="font-bold">پرونده‌های موجود:</span>
  </div>
  <table className="w-full mt-1 text-right text-2xs">
+ <caption className="sr-only">پرونده‌های موجود در همان ورودی</caption>
  <thead className="text-slate-500">
  <tr>
  <th scope="col" className="p-1 font-medium">شماره</th>
@@ -1331,6 +1333,7 @@ export default function AdmissionsClient({
  ) : (
  <div className="mt-3 overflow-x-auto">
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">نگاشت رشته‌ها (کد رشتهٔ سنجش ← رشتهٔ دانشگاه)</caption>
  <thead className="bg-slate-50 text-slate-600">
  <tr>
  <th scope="col" className="p-2 font-bold">کد رشتهٔ سنجش</th>
@@ -1505,6 +1508,7 @@ export default function AdmissionsClient({
  ) : (
  <div className="overflow-auto max-h-[28rem] rounded-xl border border-slate-200">
  <table className="w-full text-right text-2xs">
+ <caption className="sr-only">بازبینی و تأیید نهایی</caption>
  <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700">
  <tr>
  {REVIEW_COLS.map(col => (
@@ -1607,6 +1611,7 @@ export default function AdmissionsClient({
  </div>
 
  <table className="w-full table-fixed text-right text-xs rt rt--scroll">
+ <caption className="sr-only">رکوردهای در صف ورود موقت</caption>
  <colgroup>
  <col style={{ width: 130 }} />
  <col style={{ width: 110 }} />
@@ -1940,6 +1945,7 @@ export default function AdmissionsClient({
 
  <div className="overflow-x-auto">
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">مدل‌های فرمول شمارهٔ دانشجویی</caption>
  <thead className="bg-slate-50 text-slate-600">
  <tr>
  <th scope="col" className="p-2 font-bold w-8">#</th>
@@ -2241,6 +2247,7 @@ export default function AdmissionsClient({
  </div>
 
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">لاگ ممیزی فراخوانی‌های سرویس</caption>
  <thead>
  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
  <th scope="col" className="p-3">سرویس</th>

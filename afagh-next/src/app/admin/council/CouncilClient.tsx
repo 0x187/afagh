@@ -158,6 +158,7 @@ export default function CouncilClient() {
  {tab === 'meetings' && (
  <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
  <table className="w-full text-sm rt rt--scroll">
+ <caption className="sr-only">جلسات شورای آموزشی</caption>
  <thead className="bg-slate-50 text-slate-600">
  <tr>
  <th scope="col" className="p-2 text-right">#</th>
@@ -228,6 +229,7 @@ export default function CouncilClient() {
 
  <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
  <table className="w-full text-sm rt rt--scroll">
+ <caption className="sr-only">مصوبات جلسات شورای آموزشی</caption>
  <thead className="bg-slate-50 text-slate-600">
  <tr>
  <th scope="col" className="p-2 text-right">#</th>

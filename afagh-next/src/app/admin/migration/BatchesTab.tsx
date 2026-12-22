@@ -153,6 +153,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  <div className="card overflow-x-auto">
  <h3 className="mb-2 text-sm font-bold">دسته‌های واردشده</h3>
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">دسته‌های واردشده</caption>
  <thead>
  <tr className="text-slate-500">
  <th scope="col" className="p-2">#</th><th scope="col" className="p-2">نوع</th><th scope="col" className="p-2">فایل / برگه</th>
@@ -223,6 +224,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  <p className="mb-1 text-xs font-bold text-slate-600">سطر‌های خطادار دستهٔ {openBatch} ({fmt(rows.length)})</p>
  {rows.length === 0 ? <p className="p-2 text-2xs text-slate-400">سطر خطاداری نمانده.</p> : (
  <table className="w-full text-right text-2xs rt rt--scroll">
+ <caption className="sr-only">سطرهای خطادار دسته</caption>
  <thead><tr className="text-slate-500"><th scope="col" className="p-1">خط</th><th scope="col" className="p-1">مشکلی پیش آمد</th><th scope="col" className="p-1">دادهٔ خام</th></tr></thead>
  <tbody>
  {rows.slice(0, 100).map(r => (
@@ -247,6 +249,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  کارهایی مثل «اعمال نمرات» یا «ثبت مانده اولیه» فایل ندارند، ولی همه‌شان سند دارند و برگشت‌پذیرند.
  </p>
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">عملیات واگردپذیر</caption>
  <thead><tr className="text-slate-500"><th scope="col" className="p-2">عملیات</th><th scope="col" className="p-2">دسته</th><th scope="col" className="p-2">تعداد نوشته</th><th scope="col" className="p-2">واگردپذیر</th><th scope="col" className="p-2">آخرین اجرا</th><th scope="col" className="p-2"></th></tr></thead>
  <tbody>
  {groups.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-slate-400">هنوز چیزی روی سامانه نوشته نشده.</td></tr>}
@@ -285,6 +288,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  {rollback.details.filter(d => d.result !== 'DELETED' && d.result !== 'RESTORED').length > 0 && (
  <div className="overflow-x-auto">
  <table className="w-full text-right text-2xs rt rt--scroll">
+ <caption className="sr-only">نتیجهٔ آخرین واگرد</caption>
  <thead><tr className="text-slate-500"><th scope="col" className="p-1">جدول</th><th scope="col" className="p-1">شناسه</th><th scope="col" className="p-1">نتیجه</th><th scope="col" className="p-1">توضیح</th></tr></thead>
  <tbody>
  {rollback.details.filter(d => d.result !== 'DELETED' && d.result !== 'RESTORED').slice(0, 50).map((d, i) => (

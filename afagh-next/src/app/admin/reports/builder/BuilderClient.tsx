@@ -531,6 +531,7 @@ export default function BuilderClient({
 
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
+              <caption className="sr-only">پیش‌نمایش نتیجه</caption>
               <thead className="text-2xs text-slate-500 border-b border-slate-200">
                 <tr>
                   {preview.columns.map(c => <th scope="col" key={c.key} className="p-2 whitespace-nowrap">{c.title}</th>)}

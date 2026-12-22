@@ -196,6 +196,7 @@ export default function StudentPicker({
       <div className="card overflow-hidden p-0">
         <div className="max-h-[70vh] overflow-auto">
           <table className="w-full text-right text-xs rt">
+            <caption className="sr-only">فهرست دانشجویان</caption>
             <thead className="sticky top-0 z-10">
               <tr className="border-b border-slate-200 bg-slate-50/95 text-slate-600 backdrop-blur">
                 <th scope="col" className="p-2.5 font-black">دانشجو</th>

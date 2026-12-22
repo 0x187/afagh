@@ -164,6 +164,7 @@ export default function OfficialTranscriptView({
   ) : (t.termStatusTitle || '—')} · <b className={t.probation ? 'text-red-700' : 'text-emerald-700'}>{t.probation ? 'مشروط' : 'عادی'}</b></span>
  </div>
  <table className="tr-term-table w-full text-[9px] rt rt--scroll" style={{ tableLayout: 'fixed' }}>
+ <caption className="sr-only">دروس ترم</caption>
  <colgroup>
  {/* کدِ درس باید یک‌خطی بماند: با ۱۵٪، کدِ ۷ رقمی می‌شکست و ردیف
  دوخطی می‌شد (شکایت کاربر). ۲٪ از «وضع» و ۱٪ از «نام» به کد
@@ -225,6 +226,7 @@ export default function OfficialTranscriptView({
  <div dir="rtl" className="tr-root tr-unverified-root relative border-2 border-slate-700 text-slate-900 bg-white">
  {/* کل کادر بالا (سربرگ + مشخصات) در thead است تا در همهٔ صفحات چاپ تکرار شود */}
  <table className="tr-doc rt rt--scroll">
+ <caption className="sr-only">کارنامهٔ رسمی تحصیلی</caption>
  <thead>
  <tr><td className="tr-doc-cell">
  {/* سربرگ سما */}
@@ -325,6 +327,7 @@ export default function OfficialTranscriptView({
  <div className="tr-breakdown border-t border-slate-300 pt-1">
  <p className="mb-1 text-2xs font-extrabold">جدول وضعیت دروس گذرانده (کاتالوگ رشته)</p>
  <table className="rt rt--scroll w-full border border-slate-400 text-3xs">
+ <caption className="sr-only">وضعیت دروس گذرانده به تفکیک نوع</caption>
  <thead>
  <tr className="border-b border-slate-300 bg-slate-100">
  <th scope="col" className="border-l border-slate-300 p-1">نوع درس</th>

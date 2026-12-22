@@ -190,11 +190,12 @@ export default function GradingClient({ examId }: { examId: number }) {
       {err && <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800">{err}</div>}
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full text-right text-xs">
+          <caption className="sr-only">صف تصحیح</caption>
           <thead>
             <tr className="bg-slate-100 text-slate-600">
-              <th className="p-2.5">دانشجو</th><th className="p-2.5">کد</th><th className="p-2.5">تلاش</th>
-              <th className="p-2.5">وضعیت</th><th className="p-2.5">نمره</th><th className="p-2.5">سطح</th>
-              <th className="p-2.5">در انتظار تصحیح</th><th className="p-2.5 text-center">عملیات</th>
+              <th scope="col" className="p-2.5">دانشجو</th><th scope="col" className="p-2.5">کد</th><th scope="col" className="p-2.5">تلاش</th>
+              <th scope="col" className="p-2.5">وضعیت</th><th scope="col" className="p-2.5">نمره</th><th scope="col" className="p-2.5">سطح</th>
+              <th scope="col" className="p-2.5">در انتظار تصحیح</th><th scope="col" className="p-2.5 text-center">عملیات</th>
             </tr>
           </thead>
           <tbody>

@@ -153,12 +153,13 @@ export default function MonitorReportView({ report }: { report: MonitorReport })
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-2xs">
+              <caption className="sr-only">غایبین آزمون</caption>
               <thead>
                 <tr className="bg-slate-100 text-slate-600">
-                  <th className="p-2">دانشجو</th>
-                  <th className="p-2">کد دانشجویی</th>
-                  <th className="p-2">دلیل غیاب</th>
-                  <th className="p-2">توضیح ابطال</th>
+                  <th scope="col" className="p-2">دانشجو</th>
+                  <th scope="col" className="p-2">کد دانشجویی</th>
+                  <th scope="col" className="p-2">دلیل غیاب</th>
+                  <th scope="col" className="p-2">توضیح ابطال</th>
                 </tr>
               </thead>
               <tbody>
@@ -188,16 +189,17 @@ export default function MonitorReportView({ report }: { report: MonitorReport })
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-right text-2xs">
+            <caption className="sr-only">وضعیت دانشجویان در آزمون</caption>
             <thead>
               <tr className="bg-slate-100 text-slate-600">
-                <th className="p-2">دانشجو</th>
-                <th className="p-2">کد</th>
-                <th className="p-2">وضعیت تلاش</th>
-                <th className="p-2">قفل نظارتی</th>
-                <th className="p-2">پاسخ / سؤال</th>
-                <th className="p-2">نمره</th>
-                <th className="p-2">شروع / ارسال</th>
-                <th className="p-2">مغایرت‌ها</th>
+                <th scope="col" className="p-2">دانشجو</th>
+                <th scope="col" className="p-2">کد</th>
+                <th scope="col" className="p-2">وضعیت تلاش</th>
+                <th scope="col" className="p-2">قفل نظارتی</th>
+                <th scope="col" className="p-2">پاسخ / سؤال</th>
+                <th scope="col" className="p-2">نمره</th>
+                <th scope="col" className="p-2">شروع / ارسال</th>
+                <th scope="col" className="p-2">مغایرت‌ها</th>
               </tr>
             </thead>
             <tbody>

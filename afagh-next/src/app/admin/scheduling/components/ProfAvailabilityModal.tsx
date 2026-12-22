@@ -117,6 +117,7 @@ export default function ProfAvailabilityModal() {
 
  <div className="overflow-x-auto border border-slate-200 rounded-xl">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">ماتریس دسترسی اساتید</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2 border border-slate-800 font-extrabold w-24">روز</th>

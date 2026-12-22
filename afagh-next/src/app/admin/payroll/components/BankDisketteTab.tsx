@@ -41,6 +41,7 @@ export default function BankDisketteTab({ state, api }: Props) {
 
  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
+ <caption className="sr-only">فهرست پرداخت‌های دیسکت بانکی</caption>
  <thead>
  <tr className="bg-slate-900 text-white">
  <th scope="col" className="p-2.5">ردیف</th>

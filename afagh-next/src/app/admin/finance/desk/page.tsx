@@ -429,6 +429,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
       <div className="card overflow-x-auto p-4">
         <h3 className="mb-3 text-sm font-black text-slate-800"><span aria-hidden="true">📅</span> تراز کل نیمسال‌ها</h3>
         <table className="w-full min-w-[820px] text-right text-2xs">
+          <caption className="sr-only">تراز نیمسال به نیمسال</caption>
           <thead>
             <tr className="border-b border-slate-200 text-slate-500">
               <th scope="col" className="px-2 py-1.5 font-bold">نیمسال</th>

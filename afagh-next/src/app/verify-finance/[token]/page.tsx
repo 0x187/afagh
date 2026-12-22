@@ -141,6 +141,7 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
           <h2 className="font-bold text-slate-300"><span aria-hidden="true">📋</span> ریز ترم‌به‌ترم:</h2>
           <div className="overflow-x-auto rounded-2xl border border-slate-800">
             <table className="w-full text-right rt">
+              <caption className="sr-only">ریز مالی ترم‌به‌ترم</caption>
               <thead className="bg-slate-950 text-slate-400">
                 <tr>
                   <th scope="col" className="p-2">نیمسال</th>

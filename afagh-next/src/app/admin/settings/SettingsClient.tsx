@@ -241,6 +241,7 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  <p className="text-sm text-slate-400">فایلی وجود ندارد.</p>
  ) : (
  <table className="dt-head w-full text-xs rt rt--scroll">
+ <caption className="sr-only">فایل‌های آرشیو</caption>
  <thead>
  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
  <th scope="col" className="text-right py-2 px-2 font-bold">کلید</th>

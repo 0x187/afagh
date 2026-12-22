@@ -277,6 +277,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
           </div>
         ) : (
           <table className="w-full min-w-[720px] text-xs rt">
+            <caption className="sr-only">{spec.title}</caption>
             <thead className="sticky top-0 z-10">
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
                 <th scope="col" className="px-2 py-2 text-right font-bold">#</th>

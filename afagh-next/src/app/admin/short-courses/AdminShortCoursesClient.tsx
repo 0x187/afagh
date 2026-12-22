@@ -399,6 +399,7 @@ export default function AdminShortCoursesClient({
  ) : (
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">فهرست فراگیران دوره</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-right">
  <th scope="col" className="p-3">ردیف</th>

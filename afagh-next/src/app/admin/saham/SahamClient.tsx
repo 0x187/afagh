@@ -294,6 +294,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
 
  <div className="card !p-0 overflow-hidden">
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">آمار کدهای سهام مؤسسه‌ها</caption>
  <thead className="bg-slate-100 text-slate-600">
  <tr>
  <th scope="col" className="p-2.5">دانشگاه / مؤسسه</th>

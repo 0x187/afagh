@@ -152,6 +152,7 @@ export default async function AdminEvaluationsPage({
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
+                  <caption className="sr-only">دوره‌های تعریف‌شده</caption>
                   <thead>
                     <tr className="border-b text-right text-slate-500">
                       <th scope="col" className="p-2">Ø¹Ù†ÙˆØ§Ù†</th>
@@ -253,13 +254,14 @@ export default async function AdminEvaluationsPage({
 
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-xs">
+                    <caption className="sr-only">بانک سؤال‌های ارزشیابی</caption>
                     <thead>
                       <tr className="border-b text-right text-slate-500">
-                        <th className="p-2">Ø³Ø¤Ø§Ù„</th>
-                        <th className="p-2">Ù†ÙˆØ¹</th>
-                        <th className="p-2">ÙˆØ²Ù†</th>
-                        <th className="p-2">Ú¯Ø²ÛŒÙ†Ù‡â€ŒÙ‡Ø§</th>
-                        <th className="p-2">Ø¹Ù…Ù„ÛŒØ§Øª</th>
+                        <th scope="col" className="p-2">Ø³Ø¤Ø§Ù„</th>
+                        <th scope="col" className="p-2">Ù†ÙˆØ¹</th>
+                        <th scope="col" className="p-2">ÙˆØ²Ù†</th>
+                        <th scope="col" className="p-2">Ú¯Ø²ÛŒÙ†Ù‡â€ŒÙ‡Ø§</th>
+                        <th scope="col" className="p-2">Ø¹Ù…Ù„ÛŒØ§Øª</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -359,14 +361,15 @@ export default async function AdminEvaluationsPage({
             <h2 className="mb-2 text-sm font-bold text-slate-800">ØªØ®ØµÛŒØµâ€ŒÙ‡Ø§ÛŒ Ø«Ø¨Øªâ€ŒØ´Ø¯Ù‡</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
+                <caption className="sr-only">تخصیص‌های ثبت‌شده</caption>
                 <thead>
                   <tr className="border-b text-right text-slate-500">
-                    <th className="p-2">ÙØ±Ù…</th>
-                    <th className="p-2">Ù‡Ø¯Ù</th>
-                    <th className="p-2">Ú¯Ø±ÙˆÙ‡ Ø¢Ù…ÙˆØ²Ø´ÛŒ</th>
-                    <th className="p-2">Ù†ÙˆØ¹ Ø¯Ø±Ø³</th>
-                    <th className="p-2">ÙÙ‚Ø· Ø¹Ù…Ù„ÛŒ</th>
-                    <th className="p-2">Ø¹Ù…Ù„ÛŒØ§Øª</th>
+                    <th scope="col" className="p-2">ÙØ±Ù…</th>
+                    <th scope="col" className="p-2">Ù‡Ø¯Ù</th>
+                    <th scope="col" className="p-2">Ú¯Ø±ÙˆÙ‡ Ø¢Ù…ÙˆØ²Ø´ÛŒ</th>
+                    <th scope="col" className="p-2">Ù†ÙˆØ¹ Ø¯Ø±Ø³</th>
+                    <th scope="col" className="p-2">ÙÙ‚Ø· Ø¹Ù…Ù„ÛŒ</th>
+                    <th scope="col" className="p-2">Ø¹Ù…Ù„ÛŒØ§Øª</th>
                   </tr>
                 </thead>
                 <tbody>

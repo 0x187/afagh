@@ -316,6 +316,7 @@ export default function LivePayrollClient({
 
  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
  <table className="w-full text-right text-xs rt rt--scroll">
+ <caption className="sr-only">حق‌التدریس ترم</caption>
  <thead className="bg-slate-50 text-slate-600">
  <tr>
  <th scope="col" className="p-2">استاد</th>
@@ -429,6 +430,7 @@ export default function LivePayrollClient({
  نرخ ساعتی: {money(slip.calc?.rate ?? 0)} · ساعت برگزارشده: {faNum(slip.calc?.totalHeldHours ?? 0)} · موظفی: {faNum(slip.calc?.dutyUnits ?? 0)} واحد · مالیات: {faNum(slip.calc?.taxRate ?? 0)}٪
  </div>
  <table className="w-full text-right rt rt--scroll">
+ <caption className="sr-only">ریز دروس فیش حقوقی</caption>
  <thead className="bg-slate-50">
  <tr>
  <th scope="col" className="p-2">درس</th><th scope="col" className="p-2">واحد</th><th scope="col" className="p-2">نقش</th>
@@ -820,6 +822,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
 
  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
+ <caption className="sr-only">ضرایب تدریس</caption>
  <thead>
  <tr className="bg-slate-900 text-white">
  <th scope="col" className="p-2.5">کد قانون</th>
@@ -906,6 +909,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
 
  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
  <table className="w-full text-right text-xs rt">
+ <caption className="sr-only">نرخ ساعتی حق‌التدریس این ترم (رتبه + پایه)</caption>
  <thead>
  <tr className="bg-slate-100 text-slate-600">
  <th scope="col" className="p-2.5">رتبه</th>
@@ -991,6 +995,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
 
  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
  <table className="w-full text-right text-xs rt">
+ <caption className="sr-only">مشخصات ترمی استاد (رتبه / پایه)</caption>
  <thead>
  <tr className="bg-slate-100 text-slate-600">
  <th scope="col" className="p-2.5">استاد</th>
@@ -1113,6 +1118,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  {/* لیست قوانین */}
  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
+ <caption className="sr-only">فهرست قوانین محاسبه</caption>
  <thead>
  <tr className="bg-slate-900 text-white">
  <th scope="col" className="p-2.5">شناسه</th>

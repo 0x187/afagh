@@ -393,6 +393,7 @@ export default function TuitionRulesClient({ rules, degrees, majors, equivFixedM
 
  <div className="overflow-x-auto">
  <table className="w-full min-w-[980px] text-sm rt">
+ <caption className="sr-only">فهرست قواعد شهریه</caption>
  <thead className="bg-slate-100 text-slate-600 text-xs">
  <tr>
  {['مقطع', 'رشته', 'نوع ترم', 'نوع درس', 'ثابت', 'هر واحد', 'از ورودی', 'وضعیت', 'یادداشت', ''].map(h => (

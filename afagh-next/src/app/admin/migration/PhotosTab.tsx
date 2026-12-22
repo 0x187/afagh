@@ -124,6 +124,7 @@ export default function PhotosTab() {
  <div className="overflow-x-auto">
  <p className="mb-1 text-xs font-bold text-slate-600">نمونهٔ تطبیق‌ها</p>
  <table className="w-full text-right text-2xs rt rt--scroll">
+ <caption className="sr-only">نمونهٔ تطبیق عکس افراد</caption>
  <thead><tr className="text-slate-500"><th scope="col" className="p-1">فایل</th><th scope="col" className="p-1">شخص</th><th scope="col" className="p-1">تطبیق بر پایهٔ</th><th scope="col" className="p-1">وضعیت</th></tr></thead>
  <tbody>
  {report.sample.map((s, i) => (

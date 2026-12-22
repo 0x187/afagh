@@ -203,6 +203,7 @@ export default function TariffClient({
  </div>
 
  <table className="w-full border-collapse text-2xs rt rt--scroll">
+ <caption className="sr-only">تعرفهٔ سالانهٔ شهریهٔ متغیر</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
  <th scope="col" className="border-t border-slate-200 px-2 py-1 text-right font-bold">نوع درس مالی</th>

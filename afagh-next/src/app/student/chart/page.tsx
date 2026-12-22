@@ -532,6 +532,7 @@ export default async function StudentCurriculumChartPage() {
               <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📋</span> جمع‌بندی نوع درس و پیشرفت شما</h4>
               <div className="overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
               <table className="w-full md:min-w-[520px] border-collapse text-xs rt">
+                <caption className="sr-only">جمع‌بندی نوع درس و پیشرفت دانشجو</caption>
                 <thead>
                   <tr className="bg-slate-100 text-center">
                     <th scope="col" className="p-2 border border-slate-300">نوع درس</th>

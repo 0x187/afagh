@@ -1531,6 +1531,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
             </div>
             <div className="overflow-x-auto rt-wrap">
               <table className="w-full min-w-[720px] text-right text-xs rt rt--scroll">
+                <caption className="sr-only">نتیجهٔ گزارش انتخاب‌شده</caption>
                 <thead className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 sticky top-0 z-20">
                   <tr>
                     {(() => {

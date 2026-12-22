@@ -408,16 +408,17 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
   const renderQuotaTable = (rows: Quota[], emptyText: string) => (
     <div className="card p-0 overflow-x-auto">
       <table className="w-full text-sm">
+        <caption className="sr-only">سهمیه‌های راهنمایی پایان‌نامه</caption>
         <thead className="bg-slate-50 text-slate-600">
           <tr>
-            <th className="p-3 text-right">استاد</th><th className="p-3 text-right">رشته</th>
-            <th className="p-3 whitespace-nowrap" title={board.quotaYearBasis === 'STUDENT_ENTRY_YEAR' ? 'سال ورودیِ دانشجویان — یک شناسهٔ دوره است، نه مبلغ' : 'سال تحصیلیِ سهمیه'}>
+            <th scope="col" className="p-3 text-right">استاد</th><th scope="col" className="p-3 text-right">رشته</th>
+            <th scope="col" className="p-3 whitespace-nowrap" title={board.quotaYearBasis === 'STUDENT_ENTRY_YEAR' ? 'سال ورودیِ دانشجویان — یک شناسهٔ دوره است، نه مبلغ' : 'سال تحصیلیِ سهمیه'}>
               {board.quotaYearBasis === 'STUDENT_ENTRY_YEAR' ? 'سال ورودی' : 'سال تحصیلی'}
             </th>
-            <th className="p-3">پیشنهادی</th><th className="p-3">تأییدشده</th>
-            <th className="p-3">مصرف</th><th className="p-3">باقی‌مانده</th>
-            <th className="p-3 whitespace-nowrap" title="تعدادِ پایان‌نامه‌هایی که این استاد در نقشِ راهنما/راهنمای دوم/مشاور دارد — مبنایِ محاسبهٔ حق‌الزحمه">راهنمایی‌شده</th>
-            <th className="p-3">وضعیت</th><th className="p-3">عملیات</th>
+            <th scope="col" className="p-3">پیشنهادی</th><th scope="col" className="p-3">تأییدشده</th>
+            <th scope="col" className="p-3">مصرف</th><th scope="col" className="p-3">باقی‌مانده</th>
+            <th scope="col" className="p-3 whitespace-nowrap" title="تعدادِ پایان‌نامه‌هایی که این استاد در نقشِ راهنما/راهنمای دوم/مشاور دارد — مبنایِ محاسبهٔ حق‌الزحمه">راهنمایی‌شده</th>
+            <th scope="col" className="p-3">وضعیت</th><th scope="col" className="p-3">عملیات</th>
           </tr>
         </thead>
         <tbody>
@@ -583,11 +584,12 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
           </div>
           <div className="card p-0 overflow-x-auto">
             <table className="w-full text-sm">
+              <caption className="sr-only">فهرست درخواست‌های پایان‌نامه</caption>
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="p-3 text-right">دانشجو</th><th className="p-3 text-right">استاد</th>
-                  <th className="p-3 text-right">عنوان</th><th className="p-3">وضعیت</th>
-                  <th className="p-3">تاریخ</th><th className="p-3">عملیات</th>
+                  <th scope="col" className="p-3 text-right">دانشجو</th><th scope="col" className="p-3 text-right">استاد</th>
+                  <th scope="col" className="p-3 text-right">عنوان</th><th scope="col" className="p-3">وضعیت</th>
+                  <th scope="col" className="p-3">تاریخ</th><th scope="col" className="p-3">عملیات</th>
                 </tr>
               </thead>
               <tbody>
@@ -656,17 +658,18 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
 
           <div className="card p-0 overflow-x-auto">
             <table className="w-full text-sm">
+              <caption className="sr-only">پوشش سهمیه به تفکیک رشته و ورودی</caption>
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="p-3 text-right">رشته</th>
-                  <th className="p-3 whitespace-nowrap">سال ورودی</th>
-                  <th className="p-3">فعال</th>
-                  <th className="p-3">درخواست داده</th>
-                  <th className="p-3">استاد تعیین شده</th>
-                  <th className="p-3">در انتظار</th>
-                  <th className="p-3">بدون اقدام</th>
-                  <th className="p-3">پوشش</th>
-                  <th className="p-3">فهرست</th>
+                  <th scope="col" className="p-3 text-right">رشته</th>
+                  <th scope="col" className="p-3 whitespace-nowrap">سال ورودی</th>
+                  <th scope="col" className="p-3">فعال</th>
+                  <th scope="col" className="p-3">درخواست داده</th>
+                  <th scope="col" className="p-3">استاد تعیین شده</th>
+                  <th scope="col" className="p-3">در انتظار</th>
+                  <th scope="col" className="p-3">بدون اقدام</th>
+                  <th scope="col" className="p-3">پوشش</th>
+                  <th scope="col" className="p-3">فهرست</th>
                 </tr>
               </thead>
               <tbody>

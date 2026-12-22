@@ -255,11 +255,12 @@ export default function SupervisionTeamModal({
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
+                <caption className="sr-only">اعضای تیم راهنمایی</caption>
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
-                    <th className="p-2 text-right">نقش</th>
-                    <th className="p-2 text-right">استاد</th>
-                    <th className="p-2 text-center">درصد مشارکت</th>
+                    <th scope="col" className="p-2 text-right">نقش</th>
+                    <th scope="col" className="p-2 text-right">استاد</th>
+                    <th scope="col" className="p-2 text-center">درصد مشارکت</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -344,12 +345,13 @@ export default function SupervisionTeamModal({
               )}
               {preview.length > 0 && (
                 <table className="mt-2 w-full text-xs">
+                  <caption className="sr-only">پیش‌نمایش سهم اعضای تیم</caption>
                   <thead className="text-slate-500">
                     <tr>
-                      <th className="p-1 text-right">عضو</th>
-                      <th className="p-1 text-right">نقش</th>
-                      <th className="p-1 text-center">درصد</th>
-                      <th className="p-1 text-left">سهم (ریال)</th>
+                      <th scope="col" className="p-1 text-right">عضو</th>
+                      <th scope="col" className="p-1 text-right">نقش</th>
+                      <th scope="col" className="p-1 text-center">درصد</th>
+                      <th scope="col" className="p-1 text-left">سهم (ریال)</th>
                     </tr>
                   </thead>
                   <tbody>

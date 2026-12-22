@@ -284,6 +284,7 @@ export default function ScheduleClient({
 
         <div className="overflow-x-auto rounded-xl border border-slate-300">
           <table className="w-full text-right text-xs border-collapse rt">
+            <caption className="sr-only">فهرست دروس ثبت‌نام‌شده</caption>
             <thead className="bg-slate-100 text-slate-800 border-b border-slate-300">
               <tr>
                 <th scope="col" className="p-2 border-l border-slate-300 text-center w-12">ردیف</th>

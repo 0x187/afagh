@@ -106,6 +106,7 @@ function FindingCard({ f }: { f: OpsFinding }) {
       {f.details.length > 0 && (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-right text-xs">
+            <caption className="sr-only">جزئیات موارد مشکوک مالی</caption>
             <thead>
               <tr className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">نوع ردیف</th>

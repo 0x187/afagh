@@ -87,6 +87,7 @@ export default function InsuranceAdvancesTab({ state, api }: Props) {
  {/* Table of Professors Settings */}
  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
+ <caption className="sr-only">تنظیمات بیمه و مساعدهٔ اساتید</caption>
  <thead>
  <tr className="bg-slate-900 text-white">
  <th scope="col" className="p-3">کد</th>

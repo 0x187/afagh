@@ -449,6 +449,7 @@ setForm(Object.fromEntries(editFields.map(f => {
 
  <div className="overflow-x-auto">
  <table className="w-full min-w-[720px] text-right text-xs rt rt--scroll">
+ <caption className="sr-only">فهرست کدهای مرجع</caption>
  <thead className="bg-slate-50 text-slate-500">
  <tr>
  <th scope="col" className="w-40 p-2.5">

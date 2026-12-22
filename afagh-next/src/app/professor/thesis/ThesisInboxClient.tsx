@@ -273,6 +273,7 @@ export default function ThesisInboxClient({
       >
         <div className="rt-wrap">
           <table className="rt w-full text-xs">
+            <caption className="sr-only">جلسات دفاع آینده</caption>
             <thead>
               <tr className="bg-slate-50 text-slate-600">
                 <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
@@ -318,6 +319,7 @@ export default function ThesisInboxClient({
         </p>
         <div className="rt-wrap">
           <table className="rt w-full text-xs">
+            <caption className="sr-only">نتایج جلسات دفاع گذشته</caption>
             <thead>
               <tr className="bg-slate-50 text-slate-600">
                 <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
@@ -353,6 +355,7 @@ export default function ThesisInboxClient({
       >
         <div className="rt-wrap">
           <table className="rt w-full text-xs">
+            <caption className="sr-only">بایگانی پایان‌نامه‌های بسته‌شده</caption>
             <thead>
               <tr className="bg-slate-50 text-slate-600">
                 <th scope="col" className="px-2 py-2 text-right">دانشجو</th>

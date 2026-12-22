@@ -203,6 +203,7 @@ export default function GroupContentPanel({
  </h4>
  <div className="mb-3 overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">دروس گروه</caption>
  <thead>
  <tr className="bg-slate-100 text-center text-slate-500">
  <th scope="col" className="w-10 border border-slate-200 p-2">
@@ -271,6 +272,7 @@ export default function GroupContentPanel({
  </h4>
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">رشته‌های گروه</caption>
  <thead>
  <tr className="bg-slate-100 text-center text-slate-500">
  <th scope="col" className="w-10 border border-slate-200 p-2">

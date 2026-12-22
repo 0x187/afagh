@@ -163,6 +163,7 @@ export default async function ReconciliationPage() {
           {sec.rows.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-xs rt">
+                <caption className="sr-only">{sec.title}</caption>
                 <thead>
                   <tr className="bg-slate-100 text-slate-700">
                     {sec.heads.map((h) => (

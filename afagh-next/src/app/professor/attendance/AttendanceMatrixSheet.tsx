@@ -58,6 +58,7 @@ export default function AttendanceMatrixSheet({
             <td className="tr-doc-cell">
               {/* ماتریس دانشجو × جلسه */}
               <table className="tr-term-table w-full table-fixed border-collapse text-center rt rt--scroll">
+                <caption className="sr-only">ماتریس دانشجو × جلسه</caption>
                 <colgroup>
                   <col style={{ width: '8mm' }} />
                   <col style={{ width: '24mm' }} />

@@ -358,16 +358,17 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full text-right text-xs">
+          <caption className="sr-only">بانک سؤال آزمون آنلاین</caption>
           <thead>
             <tr className="bg-slate-100 text-slate-600">
-              <th className="p-2.5">نوع</th>
-              <th className="p-2.5">صورت سؤال</th>
-              <th className="p-2.5">درس</th>
-              <th className="p-2.5">بارم</th>
-              <th className="p-2.5">سختی</th>
-              <th className="p-2.5">وضعیت</th>
-              <th className="p-2.5">استفاده</th>
-              <th className="p-2.5 text-center">عملیات</th>
+              <th scope="col" className="p-2.5">نوع</th>
+              <th scope="col" className="p-2.5">صورت سؤال</th>
+              <th scope="col" className="p-2.5">درس</th>
+              <th scope="col" className="p-2.5">بارم</th>
+              <th scope="col" className="p-2.5">سختی</th>
+              <th scope="col" className="p-2.5">وضعیت</th>
+              <th scope="col" className="p-2.5">استفاده</th>
+              <th scope="col" className="p-2.5 text-center">عملیات</th>
             </tr>
           </thead>
           <tbody>
@@ -681,13 +682,14 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                 )}
                 <div className="max-h-72 overflow-auto rounded-xl border border-slate-200">
                   <table className="w-full text-right text-2xs">
+                    <caption className="sr-only">پیش‌نمایش واردسازی انبوه سؤال</caption>
                     <thead className="sticky top-0 bg-slate-100 text-slate-600">
                       <tr>
-                        <th className="p-2">سطر</th>
-                        <th className="p-2">نوع</th>
-                        <th className="p-2">صورت سؤال</th>
-                        <th className="p-2">وضعیت</th>
-                        <th className="p-2">مشکلی پیش آمد</th>
+                        <th scope="col" className="p-2">سطر</th>
+                        <th scope="col" className="p-2">نوع</th>
+                        <th scope="col" className="p-2">صورت سؤال</th>
+                        <th scope="col" className="p-2">وضعیت</th>
+                        <th scope="col" className="p-2">مشکلی پیش آمد</th>
                       </tr>
                     </thead>
                     <tbody>

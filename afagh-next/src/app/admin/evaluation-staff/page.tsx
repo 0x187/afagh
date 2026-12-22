@@ -111,6 +111,7 @@ export default async function AdminEvaluationStaffPage({
 
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
+                <caption className="sr-only">گزارش چندمنبعی ارزشیابی</caption>
                 <thead>
                   <tr className="border-b text-right text-slate-500">
                     <th scope="col" className="p-2">Ù…Ù†Ø¨Ø¹</th>

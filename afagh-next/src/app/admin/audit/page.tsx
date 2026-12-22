@@ -209,6 +209,7 @@ export default async function AdminAuditPage({
           <p className="p-6 text-center text-sm text-slate-500">رویدادی یافت نشد.</p>
         ) : (
           <table className="dt-head w-full text-right text-xs rt">
+            <caption className="sr-only">تاریخچه ممیزی عملیات حساس</caption>
             <thead className="bg-slate-50 text-slate-600">
               <tr className="border-b border-slate-200">
                 <th scope="col" className="p-2 font-bold whitespace-nowrap">#</th>

@@ -145,6 +145,7 @@ export default function DisciplineClient() {
  {/* جدول */}
  <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
  <table className="w-full text-sm rt rt--scroll">
+ <caption className="sr-only">پرونده‌های تخلف دانشجویان</caption>
  <thead className="bg-slate-50 text-slate-600">
  <tr>
  <th scope="col" className="p-2 text-right">#</th>

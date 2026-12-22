@@ -152,6 +152,7 @@ export default function ExamPaymentsClient(props: {
  </p>
  <div className="overflow-x-auto">
  <table className="w-full text-xs rt rt--scroll">
+ <caption className="sr-only">استادان با اوراق بایگانی‌نشده</caption>
  <thead>
  <tr className="border-b border-amber-200 text-2xs text-amber-800">
  <th scope="col" className="p-1.5 text-right">استاد</th>
@@ -221,6 +222,7 @@ export default function ExamPaymentsClient(props: {
  </h2>
  <div className="overflow-x-auto">
  <table className="w-full text-sm rt rt--scroll">
+ <caption className="sr-only">فهرست پرداخت‌های امتحانات</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b">
  <th scope="col" className="p-2 text-right">استاد</th>

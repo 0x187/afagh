@@ -212,6 +212,7 @@ export default async function CourseFinancePage({
 
  <div className="overflow-x-auto">
  <table className="w-full min-w-[860px] text-right text-xs rt">
+            <caption className="sr-only">دروس و نرخ شهریهٔ متغیر</caption>
             <thead className="sticky top-0 z-10 bg-white">
               <tr className="border-b border-slate-200 text-slate-500">
  <th scope="col" className="whitespace-nowrap p-2 text-start">کد</th>

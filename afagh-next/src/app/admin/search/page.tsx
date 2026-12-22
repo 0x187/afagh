@@ -785,6 +785,7 @@ export default async function AdminAdvancedSearchPage({
           ) : plan.entity === 'student' ? (
             <div className="overflow-x-auto">
               <table className="dt-head w-full min-w-[760px] text-xs">
+                <caption className="sr-only">نتایج جست‌وجوی دانشجویان</caption>
                 <thead className="bg-slate-50 text-2xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                   <tr>
                     <th scope="col" className="px-3 py-2 text-start font-bold">نام و نام خانوادگی</th>
@@ -820,6 +821,7 @@ export default async function AdminAdvancedSearchPage({
           ) : plan.entity === 'course' ? (
             <div className="overflow-x-auto">
               <table className="dt-head w-full min-w-[720px] text-xs">
+                <caption className="sr-only">نتایج جست‌وجوی دروس</caption>
                 <thead className="bg-slate-50 text-2xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                   <tr>
                     <th scope="col" className="px-3 py-2 text-start font-bold">کد درس</th>
@@ -853,6 +855,7 @@ export default async function AdminAdvancedSearchPage({
           ) : (
             <div className="overflow-x-auto">
               <table className="dt-head w-full min-w-[760px] text-xs">
+                <caption className="sr-only">نتایج جست‌وجوی استادان</caption>
                 <thead className="bg-slate-50 text-2xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
                   <tr>
                     <th scope="col" className="px-3 py-2 text-start font-bold">نام و نام خانوادگی</th>

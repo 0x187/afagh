@@ -118,6 +118,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
           </div>
           {res.terms.length ? (
             <table className="w-full text-xs rt">
+              <caption className="sr-only">وضعیت ترم‌به‌ترم تحصیلی</caption>
               <thead>
                 <tr className="bg-slate-100 text-3xs text-slate-600">
                   <th scope="col" className="p-2 text-right">نیمسال</th>

@@ -217,6 +217,7 @@ export default function GraduationClient({
 
  <div className="overflow-x-auto">
  <table className="w-full text-2xs sm:text-xs rt rt--scroll">
+ <caption className="sr-only">پرونده‌های فارغ‌التحصیلی</caption>
  <thead className="bg-slate-50 text-slate-500">
  <tr>
  {['دانشجو', 'رشته / مقطع', 'واحد', 'معدل', 'مدیر گروه', 'ایرانداک', 'وضعیت', 'آخرین رویداد', ''].map(h => (
@@ -462,6 +463,7 @@ function DossierDrawer({ d, steps, pending, onClose, run }: {
 
  {!!d.degrees.length && (
  <table className="w-full text-3xs mt-2 rt rt--scroll">
+ <caption className="sr-only">مدارک پایانی و صدور</caption>
  <thead className="bg-slate-50 text-slate-500"><tr>
  {['نوع', 'سریال', 'کد استعلام', 'کد صحت', 'تاریخ', 'سند', 'تحویل'].map(h => <th scope="col" key={h} className="p-1 text-right font-black">{h}</th>)}
  </tr></thead>
@@ -512,6 +514,7 @@ function DossierDrawer({ d, steps, pending, onClose, run }: {
  )}
  {!!d.deliveries.length && (
  <table className="w-full text-3xs rt rt--scroll">
+ <caption className="sr-only">گزارش ارسال پیام‌ها</caption>
  <thead className="bg-slate-50 text-slate-500"><tr>
  {['رویداد', 'کانال', 'گیرنده', 'نتیجه', 'زمان'].map(h => <th scope="col" key={h} className="p-1 text-right font-black">{h}</th>)}
  </tr></thead>
@@ -565,6 +568,7 @@ function DeptsTab({ depts, onSave, onDelete, pending }: {
  <div className="card p-3 lg:col-span-2 overflow-x-auto">
  <h3 className="text-xs font-black text-slate-800 mb-2">دپارتمان‌های تسویه‌حساب (کاملاً قابل پیکربندی)</h3>
  <table className="w-full text-2xs rt rt--scroll">
+ <caption className="sr-only">دپارتمان‌های تسویه‌حساب</caption>
  <thead className="bg-slate-50 text-slate-500"><tr>
  {['کد', 'عنوان', 'بررسی خودکار', 'نقش مسئول', 'ترتیب', 'فعال', ''].map(h => <th scope="col" key={h} className="p-2 text-right font-black">{h}</th>)}
  </tr></thead>
@@ -670,6 +674,7 @@ function AlumniTab({ rows, services, pending, onFilter, onResolve }: {
             className="border border-slate-200 rounded-lg px-2 py-1 text-3xs flex-1 min-w-48" />
         </div>
         <table className="w-full text-2xs rt rt--scroll">
+          <caption className="sr-only">تعرفهٔ خدمات</caption>
           <thead className="bg-slate-50 text-slate-500"><tr>
             {['کد رهگیری', 'دانش‌آموخته', 'خدمت', 'مقصد', 'هزینه', 'وضعیت', 'تاریخ', 'اقدام'].map(h => <th scope="col" key={h} className="p-2 text-right font-black">{h}</th>)}
           </tr></thead>

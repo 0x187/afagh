@@ -46,6 +46,7 @@ export default async function SanjeshTemplatesPage({
 
  <div className="overflow-auto rounded-xl border border-slate-200">
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">فهرست قالب‌ها</caption>
  <thead className="bg-slate-100 text-slate-600">
  <tr>
  <th scope="col" className="p-2 font-medium">کلید</th>

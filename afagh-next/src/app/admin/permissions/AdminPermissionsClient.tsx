@@ -524,6 +524,7 @@ export default function AdminPermissionsClient({
  */}
  <div className="max-h-[72vh] overflow-auto rounded-xl border border-slate-200">
  <table className="w-full min-w-[720px] text-right text-xs border-collapse rt rt--scroll">
+ <caption className="sr-only">ماتریس نقش‌ها و مجوزها</caption>
  <thead>
  <tr className="bg-slate-900 text-white">
  <th scope="col" className="sticky top-0 right-0 z-40 w-64 min-w-64 max-w-64 bg-slate-900 p-3 shadow-[-2px_0_0_0_#334155]">عنوان مجوز و شرح دسترسی</th>
@@ -675,6 +676,7 @@ export default function AdminPermissionsClient({
 
  <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
  <table className="w-full min-w-[760px] text-right text-xs border-collapse">
+ <caption className="sr-only">اعتبار زمانی نقش کاربران</caption>
  <thead>
  <tr className="bg-slate-900 text-white">
  <th scope="col" className="sticky top-0 bg-slate-900 p-3">کاربر</th>

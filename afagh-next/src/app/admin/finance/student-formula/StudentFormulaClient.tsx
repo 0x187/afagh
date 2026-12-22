@@ -179,6 +179,7 @@ export default function StudentFormulaClient() {
 
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[860px] text-xs rt">
+          <caption className="sr-only">فرمول ویژهٔ شهریهٔ دانشجو</caption>
           <thead className="sticky top-0 z-10 bg-white">
             <tr className="border-b border-slate-200 text-slate-500">
               <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دانشجو</th>

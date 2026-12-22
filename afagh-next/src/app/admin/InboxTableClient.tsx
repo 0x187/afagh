@@ -72,6 +72,7 @@ export default function InboxTableClient({
 
       <div className="overflow-x-auto">
         <table className="w-full text-right text-sm rt rt--scroll">
+          <caption className="sr-only">کارتابل رسیدگی به درخواست‌های دانشجویی</caption>
           <thead>
             <tr className="text-xs text-slate-500 border-b border-slate-200">
               {sortHeader}

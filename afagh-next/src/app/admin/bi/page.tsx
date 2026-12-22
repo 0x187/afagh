@@ -85,6 +85,7 @@ export default async function AdminBiPage() {
  ) : (
  <div className="overflow-x-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
+ <caption className="sr-only">کیفیت تدریس اساتید — بدترین رکورد اول</caption>
  <thead className="text-xs text-slate-400">
  <tr className="border-b border-slate-700">
  <th scope="col" className="p-2">استاد</th>

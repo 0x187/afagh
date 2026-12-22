@@ -393,6 +393,7 @@ export default async function AttendanceListPage({ searchParams }: { searchParam
  <div className="attl-note">ستارهٔ (*) بالای شمارهٔ جلسه یعنی جلسهٔ جبرانی.</div>
  )}
  <table className="attl" style={{ marginTop: '4mm' }}>
+ <caption className="sr-only">امضای استاد درس و کارشناس آموزش</caption>
  <tbody>
  <tr className="attl-sign-row">
  <td style={{ width: '50%' }}>امضای استاد درس</td>

@@ -92,6 +92,7 @@ export default function AdminVirtualClassesClient({ terms, initialRows, initialE
 
  <div className="card overflow-x-auto">
  <table className="w-full text-xs rt rt--scroll border-collapse">
+ <caption className="sr-only">کلاس‌های مجازی</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800">درس</th>

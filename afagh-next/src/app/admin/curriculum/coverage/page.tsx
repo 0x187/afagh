@@ -380,6 +380,7 @@ export default async function CurriculumCoveragePage() {
 
  <div className="rt-wrap">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">پوشش چارت به تفکیک رشته و مقطع</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800 text-right">رشته</th>

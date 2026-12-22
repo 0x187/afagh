@@ -55,6 +55,7 @@ export default async function SamaSyncPage() {
  ) : (
  <div className="overflow-x-auto">
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">آخرین اجرا‌ها</caption>
  <thead>
  <tr className="text-slate-500">
  <th scope="col" className="p-2">#</th>

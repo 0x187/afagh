@@ -403,6 +403,7 @@ export default function SmartAssignTab() {
 
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">جدول هفتگی تخصیص</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-3 border border-slate-800 w-28 font-extrabold">روز هفته</th>

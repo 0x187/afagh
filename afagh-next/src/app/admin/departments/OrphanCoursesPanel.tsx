@@ -181,6 +181,7 @@ export default function OrphanCoursesPanel({
 
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">تعیین تکلیف دروس بی‌گروه</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2 border border-slate-800 w-10">

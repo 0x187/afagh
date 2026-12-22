@@ -266,6 +266,7 @@ export default async function StudentFinancePage({
  </form>
  <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
+ <caption className="sr-only">دانشجویان بدهکار (بیشترین بدهی)</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
  <th scope="col" className="sticky top-0 z-10 bg-white p-2">دانشجو</th>
@@ -298,6 +299,7 @@ export default async function StudentFinancePage({
  <h2 className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">پرونده‌های در انتظار اقدام مالی</h2>
  <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
+ <caption className="sr-only">در انتظار اقدام مالی</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
  <th scope="col" className="sticky top-0 z-10 bg-white p-2">کد رهگیری</th>
@@ -375,6 +377,7 @@ export default async function StudentFinancePage({
 
  <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
+ <caption className="sr-only">تفکیک وصولی بر اساس نوع واریز</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
  <th scope="col" className="sticky top-0 z-10 bg-white p-2">نوع واریز</th>
@@ -433,6 +436,7 @@ export default async function StudentFinancePage({
  <h2 className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">آخرین تراکنش‌های دفتر مالی</h2>
  <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
  <table className="w-full text-right text-sm rt rt--scroll">
+ <caption className="sr-only">آخرین تراکنش‌ها</caption>
  <thead>
  <tr className="text-xs text-slate-500 border-b border-slate-200">
  <th scope="col" className="sticky top-0 z-10 bg-white p-2">تاریخ</th>

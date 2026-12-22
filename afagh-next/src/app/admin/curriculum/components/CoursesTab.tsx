@@ -253,6 +253,7 @@ export default function CoursesTab() {
  )}
  <div className="overflow-x-auto rounded-xl border border-slate-200">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">دروس نسخهٔ کاتالوگ</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800 w-10">ردیف</th>
@@ -450,6 +451,7 @@ export default function CoursesTab() {
  <h5 className="font-extrabold text-slate-900 text-xs"><span aria-hidden="true">📊</span> جمع‌بندی نوع درس (ثبت‌شده در این نسخه)</h5>
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
+ <caption className="sr-only">جمع‌بندی نوع درس</caption>
  <thead>
  <tr className="bg-slate-900 text-white text-center">
  <th scope="col" className="p-2.5 border border-slate-800">نوع درس</th>

@@ -154,6 +154,7 @@ export default async function SanjeshFilesPage({
  ) : (
  <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">فایل‌های بارگذاری‌شدهٔ سنجش</caption>
  <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600">
  <tr>
  <th scope="col" className="p-2 font-medium">عنوان</th>

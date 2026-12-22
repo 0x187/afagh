@@ -94,6 +94,7 @@ export default async function SanjeshMatchedPage({
 
  <div className="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
  <table className="w-full text-right text-xs">
+ <caption className="sr-only">رکوردهای تطبیق‌داده‌شده</caption>
  <thead className="sticky top-0 z-10 bg-slate-100 text-slate-600">
  <tr>
  <th scope="col" className="sticky right-0 z-20 w-12 bg-slate-100 p-2 font-medium shadow-[-2px_0_0_0_#cbd5e1]">ردیف</th>

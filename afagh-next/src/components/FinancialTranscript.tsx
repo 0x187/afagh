@@ -435,6 +435,7 @@ export default function FinancialTranscript({
       {/* ساختار سند به سبک کارنامهٔ تحصیلی: table.tr-doc با thead/tfoot تا سربرگ
           و بلوک امضا در همهٔ صفحات چاپ تکرار شوند و ردیف‌ها بین دو صفحه نشکنند. */}
       <table className="tr-doc rt w-full max-w-full border-collapse" style={{ tableLayout: 'fixed' }}>
+        <caption className="sr-only">کارنامهٔ مالی دانشجو</caption>
         <thead>
           <tr>
             <td className="tr-doc-cell">
@@ -503,6 +504,7 @@ export default function FinancialTranscript({
         {/* ── مشخصات فشرده (۳ جفت در هر سطر) + عکس در سمت چپ (درخواست کاربر) ── */}
         <div className="flex items-stretch gap-1.5">
           <table className="tr-fin-info w-full border-collapse border border-slate-700 text-3xs rt">
+          <caption className="sr-only">مشخصات فردی و تحصیلی دانشجو</caption>
           <tbody>
             <tr>
               <td className="border border-slate-300 bg-slate-100 px-1.5 py-1 font-bold text-slate-700">نام و نام خانوادگی</td>
@@ -641,6 +643,7 @@ export default function FinancialTranscript({
                           <div className="border-t border-slate-200">
                             <p className="bg-slate-50 px-2 py-1 text-[9px] font-black text-slate-700">ریز شهریه متغیر دروس</p>
                             <table className="tr-term-table tr-fin-courses w-full border-collapse text-[9px] rt" style={{ tableLayout: 'fixed' }}>
+                              <caption className="sr-only">ریز شهریهٔ متغیر دروس</caption>
                               {/* ۱۱ ستون دقیقِ سند قدیمی سما — بدون «ردیف».
                                   جدول RTL است: اولین <th scope="col"> سمت راست قرار میگیرد،
                                   پس ترتیب زیر همان «راست به چپ» تأییدشدهٔ همکاران مالی است. */}
@@ -828,6 +831,7 @@ export default function FinancialTranscript({
           <div className="tr-breakdown break-inside-avoid">
             <h3 className="mb-1 border-b-2 border-slate-800 pb-1 text-[12px] font-black text-slate-900">چک‌های دانشجو</h3>
             <table className="tr-fin-list w-full border-collapse border border-slate-700 text-center text-3xs rt">
+              <caption className="sr-only">چک‌های دانشجو</caption>
               <thead>
                 <tr className="bg-slate-100 text-slate-700">
                   <th scope="col" className="border border-slate-300 px-1 py-1">شمارهٔ چک</th>
@@ -859,6 +863,7 @@ export default function FinancialTranscript({
           <div className="tr-breakdown break-inside-avoid">
             <h3 className="mb-1 border-b-2 border-slate-800 pb-1 text-[12px] font-black text-slate-900">وام‌های دانشجو</h3>
             <table className="tr-fin-list w-full border-collapse border border-slate-700 text-center text-3xs rt">
+              <caption className="sr-only">وام‌های دانشجو</caption>
               <thead>
                 <tr className="bg-slate-100 text-slate-700">
                   <th scope="col" className="border border-slate-300 px-1 py-1">نوع وام</th>
@@ -961,6 +966,7 @@ function TotalsBlock({
         {scopeLabel || 'جمع کل دوره'}
       </h3>
       <table className="tr-fin-totals w-full border-collapse text-center text-2xs rt">
+        <caption className="sr-only">جمع مالی دوره</caption>
         <thead>
           <tr className="bg-slate-100 text-slate-700">
             <th scope="col" className="border border-slate-300 px-1 py-1.5">جمع شهریه (ریال)</th>
@@ -1066,6 +1072,7 @@ function TermSummary({ t, priorBalance = 0 }: { t: TranscriptTermView; priorBala
 
   return (
     <table className="tr-fin-sum w-full border-collapse border border-slate-700 text-[9px] rt" style={{ tableLayout: 'fixed' }}>
+      <caption className="sr-only">خلاصهٔ مالی ترم</caption>
       <colgroup>
         {[0, 1, 2].map((i) => (
           <col key={i} style={{ width: '33.33%' }} />
@@ -1211,6 +1218,7 @@ export function TermCompactTable({
     <div className="tr-breakdown break-inside-avoid">
       <h3 className="mb-1 border-b-2 border-slate-800 pb-1 text-[12px] font-black text-slate-900">ریز جزئیات ترم‌ها — به ریال</h3>
       <table className="tr-fin-list w-full border-collapse border border-slate-700 text-center text-3xs rt" style={{ tableLayout: 'fixed' }}>
+        <caption className="sr-only">ریز جزئیات ترم‌ها</caption>
         <colgroup>
           {cols.map((c, i) => (
             <col key={i} style={{ width: c.w }} />

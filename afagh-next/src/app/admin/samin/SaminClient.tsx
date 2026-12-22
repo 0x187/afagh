@@ -98,6 +98,7 @@ export default function SaminClient({
  <h3 className="font-bold text-xs">صف ثمین (۵۰ اخیر)</h3>
  <div className="overflow-x-auto">
  <table className="w-full text-2xs rt rt--scroll">
+ <caption className="sr-only">صف ثمین (۵۰ اخیر)</caption>
  <thead><tr className="bg-slate-50 border-b"><th scope="col" className="px-2 py-1 text-right">person_pk</th><th scope="col" className="px-2 py-1">وضعیت</th><th scope="col" className="px-2 py-1">trace</th></tr></thead>
  <tbody>
  {staging.map(s => (
@@ -116,6 +117,7 @@ export default function SaminClient({
  <h3 className="font-bold text-xs">لاگ همگام‌سازی (۲۰ اخیر)</h3>
  <div className="overflow-x-auto">
  <table className="w-full text-2xs rt rt--scroll">
+ <caption className="sr-only">لاگ همگام‌سازی (۲۰ اخیر)</caption>
  <thead><tr className="bg-slate-50 border-b"><th scope="col" className="px-2 py-1">trace</th><th scope="col" className="px-2 py-1">وضعیت</th><th scope="col" className="px-2 py-1">نتیجه</th></tr></thead>
  <tbody>
  {logs.map(l => (
