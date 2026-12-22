@@ -6,42 +6,394 @@
     <meta name="theme-color" content="#4f46e5" />
     <title>آفلاین — سامانهٔ آفاق</title>
     <style>
-      html, body { margin: 0; height: 100%; }
-      body {
-        font-family: Vazirmatn, Tahoma, system-ui, sans-serif;
-        background: #f1f5f9; color: #1e293b;
-        display: flex; align-items: center; justify-content: center; padding: 24px;
-      }
-      .card {
-        background: #fff; border: 1px solid #e2e8f0; border-radius: 20px;
-        padding: 28px 24px; max-width: 380px; text-align: center;
-      }
-      .badge {
-        width: 56px; height: 56px; border-radius: 16px; background: #e0e7ff;
-        color: #4338ca; display: flex; align-items: center; justify-content: center;
-        margin: 0 auto 16px; font-size: 28px; font-weight: 700;
-      }
-      h1 { font-size: 18px; margin: 0 0 8px; }
-      p { font-size: 13px; line-height: 1.8; color: #64748b; margin: 0 0 18px; }
-      button {
-        border: 0; background: #4f46e5; color: #fff; font-weight: 700;
-        padding: 10px 22px; border-radius: 12px; font-size: 14px; cursor: pointer;
-        font-family: inherit;
+      :root {
+        color-scheme: light dark;
+        --bg: #f1f5f9;
+        --card: #ffffff;
+        --text: #1e293b;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --brand: #4f46e5;
+        --brand-soft: #e0e7ff;
+        --brand-text: #4338ca;
+        --warn-bg: #fffbeb;
+        --warn-border: #fcd34d;
+        --warn-text: #78350f;
       }
       @media (prefers-color-scheme: dark) {
-        body { background: #0f172a; color: #e2e8f0; }
-        .card { background: #1e293b; border-color: #334155; }
-        .badge { background: #312e81; color: #a5b4fc; }
-        p { color: #94a3b8; }
+        :root {
+          --bg: #0f172a;
+          --card: #1e293b;
+          --text: #e2e8f0;
+          --muted: #94a3b8;
+          --border: #334155;
+          --brand: #818cf8;
+          --brand-soft: #312e81;
+          --brand-text: #a5b4fc;
+          --warn-bg: #422006;
+          --warn-border: #92400e;
+          --warn-text: #fde68a;
+        }
       }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        font-family: Vazirmatn, Tahoma, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        padding: 16px;
+        line-height: 1.8;
+      }
+      .shell { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+      .top { display: flex; align-items: center; gap: 12px; }
+      .badge {
+        width: 48px; height: 48px; border-radius: 14px; background: var(--brand-soft);
+        color: var(--brand-text); display: flex; align-items: center; justify-content: center;
+        font-size: 24px; font-weight: 800; flex-shrink: 0;
+      }
+      h1 { font-size: 17px; margin: 0; }
+      h2 { font-size: 15px; margin: 0 0 10px; }
+      .sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+      .alert {
+        background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
+        border-radius: 14px; padding: 10px 14px; font-size: 12.5px; line-height: 1.9;
+      }
+      .card {
+        background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+        padding: 14px; margin-bottom: 12px;
+      }
+      .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+      .chip {
+        display: inline-block; background: var(--brand-soft); color: var(--brand-text);
+        border-radius: 999px; padding: 2px 10px; font-size: 11.5px; font-weight: 700;
+      }
+      .meta { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+      .empty { font-size: 13px; color: var(--muted); margin: 4px 0; }
+      ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+      .course { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+      .course-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+      .course-title { font-size: 14px; font-weight: 800; margin: 0; }
+      .course-meta { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+      .line { font-size: 12.5px; margin: 4px 0 0; }
+      .line b { font-weight: 700; }
+      .day-block { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+      .day-block:last-child { margin-bottom: 0; }
+      .day-title { font-size: 13px; font-weight: 800; margin: 0 0 6px; color: var(--brand-text); }
+      .slot { font-size: 12.5px; margin: 4px 0; }
+      .slot .time { font-weight: 700; }
+      .exam-row { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+      .exam-row:last-child { margin-bottom: 0; }
+      .exam-title { font-size: 13.5px; font-weight: 800; margin: 0; }
+      button {
+        border: 0; background: var(--brand); color: #fff; font-weight: 700;
+        padding: 11px 22px; border-radius: 12px; font-size: 14px; cursor: pointer;
+        font-family: inherit; width: 100%;
+      }
+      button.ready { background: #059669; }
+      .footnote { font-size: 11.5px; color: var(--muted); text-align: center; margin: 0; }
+      [hidden] { display: none !important; }
     </style>
   </head>
   <body>
-    <div class="card">
-      <div class="badge">آ</div>
-      <h1>اتصال اینترنت قطع است</h1>
-      <p>برای استفاده از سامانهٔ آفاق به اینترنت نیاز دارید. پس از برقراری اتصال، دوباره تلاش کنید.</p>
-      <button onclick="location.reload()">تلاش دوباره</button>
-    </div>
+    <main class="shell">
+      <header class="top">
+        <div class="badge" aria-hidden="true">آ</div>
+        <div>
+          <h1>سامانه جامع آفاق</h1>
+          <p class="sub" id="syncLine">در حال خواندن محتوای ذخیره‌شده…</p>
+        </div>
+      </header>
+
+      <div class="alert" role="status" id="offlineNotice">
+        اتصال اینترنت قطع است. این صفحه فقط محتوای ذخیره‌شدهٔ آخرین همگام‌سازی را نشان می‌دهد.
+        ثبت‌نام، آزمون و عملیات مالی در حالت آفلاین ممکن نیست و پس از اتصال دوباره در دسترس قرار می‌گیرد.
+      </div>
+
+      <section class="card" id="empty" hidden>
+        <h2>محتوایی برای نمایش آفلاین ذخیره نشده است</h2>
+        <p class="empty">
+          یک‌بار در حالت آنلاین وارد کارتابل دانشجو شوید تا دروس منتخب، برنامهٔ هفتگی و آزمون‌های
+          نیمسال روی همین دستگاه ذخیره شوند.
+        </p>
+      </section>
+
+      <div id="content" hidden>
+        <section class="card">
+          <div class="row-between">
+            <h2>دروس منتخب</h2>
+            <span class="chip" id="termChip"></span>
+          </div>
+          <p class="meta" id="studentLine"></p>
+          <ul id="courses"></ul>
+        </section>
+
+        <section class="card">
+          <h2>برنامهٔ هفتگی</h2>
+          <p class="meta">بر اساس وقت و روز ثبت‌شده برای هر درس</p>
+          <div id="week"></div>
+        </section>
+
+        <section class="card">
+          <h2>آزمون‌ها</h2>
+          <div id="exams"></div>
+        </section>
+      </div>
+
+      <button type="button" id="retry">تلاش دوباره</button>
+      <p class="footnote" id="footnote">محتوای ذخیره‌شده فقط روی همین دستگاه نگه‌داری می‌شود.</p>
+    </main>
+
+    <script>
+      (function () {
+        var KEY = 'afagh:offline-snapshot:v1';
+        var DAY_ORDER = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
+
+        function el(tag, cls, text) {
+          var node = document.createElement(tag);
+          if (cls) node.className = cls;
+          if (text !== undefined && text !== null) node.textContent = String(text);
+          return node;
+        }
+
+        function faNum(value) {
+          try {
+            return Number(value).toLocaleString('fa-IR');
+          } catch (e) {
+            return String(value);
+          }
+        }
+
+        function formatSync(iso) {
+          if (!iso) return '';
+          var d = new Date(iso);
+          if (isNaN(d.getTime())) return '';
+          try {
+            return new Intl.DateTimeFormat('fa-IR', {
+              year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
+            }).format(d);
+          } catch (e) {
+            return '';
+          }
+        }
+
+        function readSnapshot() {
+          try {
+            var raw = window.localStorage.getItem(KEY);
+            if (!raw) return null;
+            var data = JSON.parse(raw);
+            if (!data || typeof data !== 'object') return null;
+            if (data.version !== 1) return null;
+            if (!Array.isArray(data.courses) || !Array.isArray(data.exams)) return null;
+            return data;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function statusLabel(status) {
+          var v = String(status || '').toUpperCase();
+          if (v === 'WAITLISTED') return 'ذخیره';
+          if (v === 'PENDING_COUNCIL') return 'در انتظار شورا';
+          return 'ثبت نهایی';
+        }
+
+        function weekLabel(weekType) {
+          if (weekType === 'EVEN') return 'هفته زوج';
+          if (weekType === 'ODD') return 'هفته فرد';
+          return 'هر هفته';
+        }
+
+        function placeText(cls) {
+          var parts = [];
+          if (cls.room) parts.push(cls.room);
+          if (cls.building) parts.push(cls.building);
+          return parts.join(' — ');
+        }
+
+        function timeSpan(text) {
+          var s = el('span', 'time', text);
+          s.setAttribute('dir', 'ltr');
+          return s;
+        }
+
+        function renderCourses(courses, list) {
+          list.textContent = '';
+          if (!courses.length) {
+            list.appendChild(el('li', 'empty', 'برای این نیمسال درسی ثبت نشده است.'));
+            return;
+          }
+          courses.forEach(function (c) {
+            var li = el('li', 'course');
+            var head = el('div', 'course-head');
+            head.appendChild(el('p', 'course-title', c.title || '—'));
+            head.appendChild(el('span', 'chip', faNum(c.units || 0) + ' واحد'));
+            li.appendChild(head);
+
+            var metaParts = [];
+            if (c.code) metaParts.push('کد ' + c.code);
+            if (c.professor) metaParts.push('استاد ' + c.professor);
+            if (c.courseType) metaParts.push(c.courseType);
+            metaParts.push(statusLabel(c.status));
+            li.appendChild(el('p', 'course-meta', metaParts.join(' · ')));
+
+            var classes = Array.isArray(c.classes) ? c.classes : [];
+            if (!classes.length) {
+              li.appendChild(el('p', 'line', 'زمان کلاس ثبت نشده است.'));
+            } else {
+              classes.forEach(function (cls) {
+                var line = el('p', 'line');
+                line.appendChild(el('b', null, cls.dayName || 'روز نامشخص'));
+                line.appendChild(document.createTextNode(' · '));
+                var range = timeSpan((cls.startTime || '') + ' تا ' + (cls.endTime || ''));
+                line.appendChild(range);
+                var place = placeText(cls);
+                if (place) line.appendChild(document.createTextNode(' · ' + place));
+                if (cls.weekType && cls.weekType !== 'ALL') {
+                  line.appendChild(document.createTextNode(' · ' + weekLabel(cls.weekType)));
+                }
+                li.appendChild(line);
+              });
+            }
+
+            if (c.exam) {
+              var exLine = el('p', 'line');
+              exLine.appendChild(el('b', null, 'آزمون: '));
+              exLine.appendChild(document.createTextNode((c.exam.examDateLabel || c.exam.examDate || '') + ' · '));
+              exLine.appendChild(timeSpan((c.exam.startTime || '') + ' تا ' + (c.exam.endTime || '')));
+              if (c.exam.room) exLine.appendChild(document.createTextNode(' · ' + c.exam.room));
+              li.appendChild(exLine);
+            }
+            list.appendChild(li);
+          });
+        }
+
+        function renderWeek(courses, container) {
+          container.textContent = '';
+          var slots = [];
+          courses.forEach(function (c) {
+            var classes = Array.isArray(c.classes) ? c.classes : [];
+            classes.forEach(function (cls) {
+              slots.push({
+                day: cls.dayName || 'روز نامشخص',
+                startTime: cls.startTime || '',
+                endTime: cls.endTime || '',
+                title: c.title || '—',
+                code: c.code || '',
+                place: placeText(cls),
+                weekType: cls.weekType || 'ALL',
+              });
+            });
+          });
+          if (!slots.length) {
+            container.appendChild(el('p', 'empty', 'برنامهٔ کلاسی برای این نیمسال ثبت نشده است.'));
+            return;
+          }
+          var days = DAY_ORDER.slice();
+          slots.forEach(function (s) {
+            if (days.indexOf(s.day) === -1) days.push(s.day);
+          });
+          days.forEach(function (day) {
+            var daySlots = slots
+              .filter(function (s) { return s.day === day; })
+              .sort(function (a, b) { return a.startTime.localeCompare(b.startTime); });
+            if (!daySlots.length) return;
+            var block = el('div', 'day-block');
+            block.appendChild(el('p', 'day-title', day));
+            daySlots.forEach(function (s) {
+              var row = el('p', 'slot');
+              row.appendChild(timeSpan(s.startTime + ' تا ' + s.endTime));
+              row.appendChild(document.createTextNode(' · ' + s.title + (s.code ? ' (' + s.code + ')' : '')));
+              if (s.place) row.appendChild(document.createTextNode(' · ' + s.place));
+              if (s.weekType !== 'ALL') row.appendChild(document.createTextNode(' · ' + weekLabel(s.weekType)));
+              block.appendChild(row);
+            });
+            container.appendChild(block);
+          });
+        }
+
+        function renderExams(exams, container) {
+          container.textContent = '';
+          if (!exams.length) {
+            container.appendChild(el('p', 'empty', 'آزمونی برای این نیمسال ثبت نشده است.'));
+            return;
+          }
+          var sorted = exams.slice().sort(function (a, b) {
+            return String(a.examDate || '').localeCompare(String(b.examDate || '')) ||
+              String(a.startTime || '').localeCompare(String(b.startTime || ''));
+          });
+          sorted.forEach(function (ex) {
+            var row = el('div', 'exam-row');
+            row.appendChild(el('p', 'exam-title', ex.title || '—'));
+            var meta = el('p', 'course-meta');
+            if (ex.code) meta.appendChild(document.createTextNode('کد ' + ex.code + ' · '));
+            meta.appendChild(document.createTextNode(ex.examDateLabel || ex.examDate || ''));
+            meta.appendChild(document.createTextNode(' · '));
+            meta.appendChild(timeSpan((ex.startTime || '') + ' تا ' + (ex.endTime || '')));
+            meta.appendChild(document.createTextNode(' · ' + (ex.room || 'سالن اعلام نشده')));
+            row.appendChild(meta);
+            container.appendChild(row);
+          });
+        }
+
+        function render() {
+          var syncLine = document.getElementById('syncLine');
+          var empty = document.getElementById('empty');
+          var content = document.getElementById('content');
+          var snapshot = readSnapshot();
+
+          if (!snapshot) {
+            syncLine.textContent = 'محتوای آفلاین هنوز همگام‌سازی نشده است.';
+            empty.hidden = false;
+            content.hidden = true;
+            return;
+          }
+
+          var when = formatSync(snapshot.generatedAt);
+          syncLine.textContent = when ? 'آخرین همگام‌سازی: ' + when : 'محتوای ذخیره‌شده روی دستگاه';
+
+          var courses = snapshot.courses || [];
+          var exams = snapshot.exams || [];
+
+          var termChip = document.getElementById('termChip');
+          if (snapshot.term && snapshot.term.title) {
+            termChip.textContent = snapshot.term.title;
+            termChip.hidden = false;
+          } else {
+            termChip.hidden = true;
+          }
+
+          var studentLine = document.getElementById('studentLine');
+          var studentParts = [];
+          if (snapshot.student && snapshot.student.name) studentParts.push(snapshot.student.name);
+          if (snapshot.student && snapshot.student.studentCode) {
+            studentParts.push('شماره دانشجویی ' + snapshot.student.studentCode);
+          }
+          studentLine.textContent = studentParts.join(' · ') || 'دانشجو';
+          studentLine.hidden = studentParts.length === 0;
+
+          renderCourses(courses, document.getElementById('courses'));
+          renderWeek(courses, document.getElementById('week'));
+          renderExams(exams, document.getElementById('exams'));
+
+          empty.hidden = true;
+          content.hidden = false;
+        }
+
+        var retry = document.getElementById('retry');
+        retry.addEventListener('click', function () {
+          window.location.reload();
+        });
+        window.addEventListener('online', function () {
+          retry.textContent = 'اتصال برقرار شد — برای ادامه کلیک کنید';
+          retry.className = 'ready';
+          var note = document.getElementById('offlineNotice');
+          if (note) {
+            note.textContent = 'اتصال اینترنت برقرار شد. برای بازگشت به سامانه دکمهٔ زیر را بزنید.';
+          }
+        });
+
+        render();
+      })();
+    </script>
   </body>
 </html>

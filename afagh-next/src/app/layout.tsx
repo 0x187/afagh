@@ -4,6 +4,7 @@ import '../styles/mobile-tables.css';
 import PrintThemeGuard from '@/components/PrintThemeGuard';
 import MobileTableEnhancer from '@/components/MobileTableEnhancer';
 import PwaRegister from '@/components/PwaRegister';
+import PwaInstallPrompt from '@/components/PwaInstallPrompt';
 import VersionGuard from '@/components/VersionGuard';
 import RumCollector from '@/components/RumCollector';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PrintThemeGuard />
         <MobileTableEnhancer />
         <PwaRegister />
+        <PwaInstallPrompt />
         {/* تشخیص «باندل کهنه» بعد از هر deploy — بدون آن، دکمه‌ها بی‌صدا کار نمی‌کنند */}
         <VersionGuard />
         {/* سنجهٔ میدانی تجربهٔ کاربر (LCP/INP/CLS) — پیش‌فرض خاموش است و فقط

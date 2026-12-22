@@ -20,6 +20,7 @@ import UserAvatar from '@/components/UserAvatar';
 import BackToDashboard from '@/components/BackToDashboard';
 import RoleTour from '@/components/tour/RoleTour';
 import NotificationBell from '@/components/notifications/NotificationBell';
+import PwaOfflineSync from '@/components/PwaOfflineSync';
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   const user = await requireRole(['STUDENT']);
@@ -282,6 +283,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
         permissionCount={permissionCount}
         siblings={siblings}
       />
+      {/* همگام‌سازی محتوای آفلاین دانشجو + نشانگر قطعی اتصال (P2-1) */}
+      <PwaOfflineSync />
       <SessionLock name={user.name} timeoutMin={user.rememberDevice ? 0 : lockMin} initialLocked={lockOn} />
       {/* تور آشناییِ نخستین ورود — فقط صفحهٔ /student و فقط یک بار (نسخهٔ v1). */}
       <RoleTour surface="student" />
