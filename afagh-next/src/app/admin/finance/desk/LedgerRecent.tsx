@@ -68,16 +68,17 @@ export default function LedgerRecent({ rows }: { rows: LedgerRowView[] }) {
         </p>
       )}
       <table className="w-full min-w-[820px] text-right text-2xs">
+        <caption className="sr-only">آخرین تراکنش‌های دفترچه مالی</caption>
         <thead>
           <tr className="border-b border-slate-200 text-slate-500">
-            <th className="px-2 py-1.5 font-bold">ثبت</th>
-            <th className="px-2 py-1.5 font-bold">واریز</th>
-            <th className="px-2 py-1.5 font-bold">نوع</th>
-            <th className="px-2 py-1.5 font-bold">واریز از</th>
-            <th className="px-2 py-1.5 font-bold">مبلغ (ریال)</th>
-            <th className="px-2 py-1.5 font-bold">شرح</th>
-            <th className="px-2 py-1.5 font-bold">فیش / بانک</th>
-            <th className="px-2 py-1.5 font-bold">اقدام</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">ثبت</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">واریز</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">نوع</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">واریز از</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">مبلغ (ریال)</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">شرح</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">فیش / بانک</th>
+            <th scope="col" className="px-2 py-1.5 font-bold">اقدام</th>
           </tr>
         </thead>
         <tbody>
@@ -90,7 +91,7 @@ export default function LedgerRecent({ rows }: { rows: LedgerRowView[] }) {
                 <td className="px-2 py-1.5">{r.typeFa}</td>
                 <td className="px-2 py-1.5 text-slate-500">{r.depositFa || '—'}</td>
                 <td className={`px-2 py-1.5 font-bold tabular-nums ${r.amount < 0 ? 'text-rose-700' : 'text-emerald-700'}`}>{fa(r.amount)}</td>
-                <td className="max-w-[220px] truncate px-2 py-1.5 text-slate-600" title={r.description ?? ''}>{r.description || '—'}</td>
+                <td className="max-w-[220px] truncate px-2 py-1.5 text-slate-600" dir="auto" title={r.description ?? ''}>{r.description || '-'}</td>
                 <td className="px-2 py-1.5 text-slate-500">{r.receiptFa || '—'}</td>
                 <td className="px-2 py-1.5">
                   {canReverse ? (

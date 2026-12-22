@@ -2219,3 +2219,53 @@ html {
   .login-orb-c { display: none; }
   .login-pattern { opacity: calc(var(--lb-pattern-op) * 0.85); }
 }
+
+/* --------------------------------------------------------------------------
+   Desktop UX audit (appended) — typography floor, focus ring, dark-mode gaps,
+   density toggle. Scoped/safe: no existing rules removed.
+   -------------------------------------------------------------------------- */
+
+/* A) Desktop typography floor (P1-2): text-3xs/text-2xs are 11px/12px in
+   tailwind.config.ts; bump to >=13px on desktop only. Mobile unchanged. */
+@media (min-width: 1024px) {
+  .text-3xs { font-size: 0.8125rem !important; line-height: 1.4 !important; } /* 13px */
+  .text-2xs { font-size: 0.8125rem !important; line-height: 1.4 !important; } /* 13px */
+}
+
+/* B) Focus ring contrast (P2-3): consistent :focus-visible outline.
+   Low specificity via :where() so Tailwind ring/outline utilities win.
+   Colors chosen for >=3:1 contrast on light (#fff) and dark (#0f172a) surfaces. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+.dark :where(a, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible {
+  outline-color: #93c5fd;
+}
+
+/* C) Dark mode small gaps (P1-3): only clearly missing / low-contrast cases.
+   text-slate-400 maps to #64748b in dark (low on #1e293b); lift slightly. */
+.dark .text-slate-400 { color: #8b9eb5 !important; }
+/* placeholders: ensure readable on dark inputs/areas */
+.dark input::placeholder, .dark textarea::placeholder { color: #94a3b8; opacity: 1; }
+/* divide utilities (border-color on children) not covered by .border-* rules */
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .divide-slate-300 > :not([hidden]) ~ :not([hidden]) { border-color: #475569 !important; }
+/* common missing bg-white opacity variants */
+.dark .bg-white\/95 { background-color: #1e293b !important; }
+.dark .bg-white\/40 { background-color: rgba(30, 41, 59, 0.4) !important; }
+.dark .bg-white\/30 { background-color: rgba(30, 41, 59, 0.3) !important; }
+.dark .bg-white\/20 { background-color: rgba(30, 41, 59, 0.2) !important; }
+/* slate-50/100 with opacity used in some panels */
+.dark .bg-slate-50\/80 { background-color: #1e293b !important; }
+.dark .bg-slate-200\/50 { background-color: rgba(51, 65, 85, 0.5) !important; }
+/* ring color on dark for common slate rings */
+.dark .ring-slate-200 { --tw-ring-color: #475569 !important; }
+.dark .ring-slate-300 { --tw-ring-color: #64748b !important; }
+
+/* D) Density toggle (P2-4): compact table padding when html[data-density="compact"] */
+html[data-density="compact"] .dt-head th,
+html[data-density="compact"] .dt-head td,
+html[data-density="compact"] .rt th,
+html[data-density="compact"] .rt td { padding-top: .25rem; padding-bottom: .25rem; }

@@ -170,8 +170,8 @@ export default async function StudentDashboardPage() {
           نوار — کلاسِ زنده، پیامِ خوانده‌نشده یا درسِ در فهرست انتظار. */}
       {(runningVc || unreadCount > 0 || waitlistedCount > 0) && (
         <div className="card flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 sm:p-4">
-          <p className="min-w-0 text-sm font-bold text-emerald-950">
-            📌 وظیفهٔ بعدی:{' '}
+          <p className="min-w-0 max-w-[70ch] text-sm font-bold text-emerald-950">
+            <span aria-hidden="true">📌 </span>وظیفهٔ بعدی:{' '}
             {runningVc ? (
               <>کلاس <span dir="auto" className="font-black">«{runningVc.courseTitle}»</span> هم‌اکنون در حال برگزاری است.</>
             ) : unreadCount > 0 ? (
@@ -229,7 +229,7 @@ export default async function StudentDashboardPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
-                📇
+                <span aria-hidden="true">📇</span>
               </div>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
@@ -267,7 +267,7 @@ export default async function StudentDashboardPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
-                📜
+                <span aria-hidden="true">📜</span>
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">
                 رسمی
@@ -289,7 +289,7 @@ export default async function StudentDashboardPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
-                💻
+                <span aria-hidden="true">💻</span>
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-bold animate-pulse">
                 BBB زنده
@@ -455,7 +455,7 @@ export default async function StudentDashboardPage() {
         <div className="card bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3.5 xl:col-span-2">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
-              <span className="text-xl">💻</span>
+              <span className="text-xl" aria-hidden="true">💻</span>
               <div>
                 <h3 className="font-black text-slate-900 text-sm">
                   کلاس‌های آنلاین و جلسات وبینار LMS (امروز)

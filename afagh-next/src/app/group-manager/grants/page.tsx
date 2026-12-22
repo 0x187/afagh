@@ -184,6 +184,7 @@ export default async function GrantsPage({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs rt">
+              <caption className="sr-only">فهرست دانشجویان گروه برای نقشه درسی</caption>
               <thead>
                 <tr className="border-b text-right text-slate-500">
                   <th scope="col" className="p-2">نام</th>
@@ -195,7 +196,7 @@ export default async function GrantsPage({
               <tbody>
                 {studentRows.map(s => (
                   <tr key={s.id} className={`border-b last:border-0 ${s.id === selectedStudentId ? 'bg-teal-50' : ''}`}>
-                    <td className="p-2 font-bold text-slate-800">{s.firstName} {s.lastName}</td>
+                    <td className="p-2 font-bold text-slate-800" dir="auto">{s.firstName} {s.lastName}</td>
                     <td className="p-2 dir-ltr text-right font-mono text-slate-600">{s.studentCode}</td>
                     <td className="p-2 text-slate-600">{faNum(s.entryYear)}{s.entryTerm === 2 ? '/۲' : ''}</td>
                     <td className="p-2">
@@ -238,6 +239,7 @@ export default async function GrantsPage({
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-xs rt">
+                  <caption className="sr-only">نمودار درسی ترم‌به‌ترم دانشجو</caption>
                   <thead>
                     <tr className="border-b text-right text-slate-500">
                       <th scope="col" className="p-2">کد</th>

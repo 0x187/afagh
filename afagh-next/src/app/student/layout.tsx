@@ -19,6 +19,7 @@ import { STUDENT_GROUPS } from '@/lib/portal-nav';
 import UserAvatar from '@/components/UserAvatar';
 import BackToDashboard from '@/components/BackToDashboard';
 import RoleTour from '@/components/tour/RoleTour';
+import NotificationBell from '@/components/notifications/NotificationBell';
 
 export default async function StudentLayout({ children }: { children: React.ReactNode }) {
   const user = await requireRole(['STUDENT']);
@@ -234,6 +235,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
 
           {/* ناحیهٔ چپ: ابزارها (فقط دسکتاپ؛ موبایل داخل منو) */}
           <div className="hidden lg:flex shrink-0 items-center gap-0.5">
+            <NotificationBell />
             <TermSwitcher
               terms={termScope.terms}
               selectedId={termScope.selectedId}

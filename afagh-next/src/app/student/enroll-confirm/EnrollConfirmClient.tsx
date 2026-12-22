@@ -166,6 +166,7 @@ export default function EnrollConfirmClient(props: {
 
         <div className="enroll-confirm-scroll overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
         <table className="w-full md:min-w-[680px] text-right text-xs rt">
+              <caption className="sr-only">جدول تأییدیه انتخاب واحد</caption>
           <colgroup>
             <col className="w-[4%]" />
             <col className="w-[22%]" />

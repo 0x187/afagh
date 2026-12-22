@@ -428,16 +428,16 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
         <table className="w-full min-w-[820px] text-right text-2xs">
           <thead>
             <tr className="border-b border-slate-200 text-slate-500">
-              <th className="px-2 py-1.5 font-bold">نیمسال</th>
-              <th className="px-2 py-1.5 font-bold">وضعیت</th>
-              <th className="px-2 py-1.5 font-bold">شارژ</th>
-              <th className="px-2 py-1.5 font-bold">تخفیف</th>
-              <th className="px-2 py-1.5 font-bold">پوشش</th>
-              <th className="px-2 py-1.5 font-bold">وصولی</th>
-              <th className="px-2 py-1.5 font-bold">چک (وصول/جاری)</th>
-              <th className="px-2 py-1.5 font-bold">وام</th>
-              <th className="px-2 py-1.5 font-bold">مانده</th>
-              <th className="px-2 py-1.5 font-bold">تسویه</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">نیمسال</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">وضعیت</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">شارژ</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">تخفیف</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">پوشش</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">وصولی</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">چک (وصول/جاری)</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">وام</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">مانده</th>
+              <th scope="col" className="px-2 py-1.5 font-bold">تسویه</th>
             </tr>
           </thead>
           <tbody>

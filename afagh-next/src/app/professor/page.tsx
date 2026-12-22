@@ -260,8 +260,8 @@ export default async function ProfessorHome() {
           باشد و ادعای «کلاسِ بعدی» با آن درست از آب درنمی‌آید. */}
       {(runningSession || unreadCount > 0 || (!demo && signatureStatus === 'PENDING') || (!demo && term && availabilityCount === 0)) && (
         <div className="order-4 card flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 sm:p-4">
-          <p className="min-w-0 text-sm font-bold text-indigo-950">
-            📌 وظیفهٔ بعدی:{' '}
+          <p className="min-w-0 max-w-[70ch] text-sm font-bold text-indigo-950">
+            <span aria-hidden="true">📌 </span>وظیفهٔ بعدی:{' '}
             {runningSession ? (
               <>کلاس <span dir="auto" className="font-black">«{runningSession.courseTitle}»</span> هم‌اکنون در حال برگزاری است.</>
             ) : unreadCount > 0 ? (

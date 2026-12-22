@@ -129,6 +129,7 @@ export default async function StudentWelfarePage({
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm rt">
+              <caption className="sr-only">جدول تسهیلات رفاهی</caption>
               <thead>
                 <tr className="border-b bg-slate-50 text-right text-slate-600">
                   <th scope="col" className="p-3 font-medium whitespace-nowrap min-w-[56px]">#</th>

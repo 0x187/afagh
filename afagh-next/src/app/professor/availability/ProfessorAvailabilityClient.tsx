@@ -195,7 +195,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             <span className="text-xl">✅</span>
             <span>{toastMessage}</span>
           </div>
-          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs">✕</button>
+          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs" aria-label="بستن"><span aria-hidden="true">✕</span></button>
         </div>
       )}
 
@@ -316,6 +316,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         {/* Matrix Grid — در موبایل عرض کمتر + خانه‌های فشرده */}
         <div className="overflow-x-auto rt-wrap -mx-1 px-1">
           <table className="w-full border-collapse text-xs rt rt--scroll min-w-[520px] sm:min-w-[760px]">
+              <caption className="sr-only">جدول ساعات حضور استاد</caption>
             <thead>
               <tr className="bg-slate-900 text-white text-center">
                 <th scope="col" className="p-2 sm:p-3 border border-slate-800 w-16 sm:w-28 font-extrabold text-2xs sm:text-xs">روز هفته</th>

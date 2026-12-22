@@ -164,13 +164,13 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
         <table className="w-full text-right text-xs">
           <thead>
             <tr className="bg-slate-100 text-slate-600">
-              <th className="p-2.5">عنوان</th>
-              <th className="p-2.5">درس</th>
-              <th className="p-2.5">نوع</th>
-              <th className="p-2.5">وضعیت</th>
-              <th className="p-2.5">زمان شروع</th>
-              <th className="p-2.5">سؤال</th>
-              <th className="p-2.5 text-center">عملیات</th>
+              <th scope="col" className="p-2.5">عنوان</th>
+              <th scope="col" className="p-2.5">درس</th>
+              <th scope="col" className="p-2.5">نوع</th>
+              <th scope="col" className="p-2.5">وضعیت</th>
+              <th scope="col" className="p-2.5">زمان شروع</th>
+              <th scope="col" className="p-2.5">سؤال</th>
+              <th scope="col" className="p-2.5 text-center">عملیات</th>
             </tr>
           </thead>
           <tbody>

@@ -115,6 +115,7 @@ export default function PlanView({ offeringId, data }: { offeringId: number; dat
           <h3 className="font-extrabold text-slate-900 text-base">بارم‌بندی ارزشیابی</h3>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs rt">
+              <caption className="sr-only">جدول اطلاعات</caption>
               <thead>
                 <tr className="bg-slate-900 text-white text-center">
                   <th scope="col" className="p-2.5 border border-slate-800">عنوان</th>

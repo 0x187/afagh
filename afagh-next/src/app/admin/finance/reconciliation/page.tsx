@@ -166,7 +166,7 @@ export default async function ReconciliationPage() {
                 <thead>
                   <tr className="bg-slate-100 text-slate-700">
                     {sec.heads.map((h) => (
-                      <th key={h} className="whitespace-nowrap border-b border-slate-200 px-2 py-1 text-right font-bold">{h}</th>
+                      <th scope="col" key={h} className="whitespace-nowrap border-b border-slate-200 px-2 py-1 text-right font-bold">{h}</th>
                     ))}
                   </tr>
                 </thead>

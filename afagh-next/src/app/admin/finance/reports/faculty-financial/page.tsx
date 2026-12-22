@@ -226,17 +226,17 @@ export default async function FacultyFinancialReportPage(props: {
           </colgroup>
           <thead>
             <tr>
-              <th>کد</th>
-              <th>دانشکده</th>
-              <th><Stack top="ترم" bottom="ورود" /></th>
-              <th><Stack top="تعداد" bottom="دانشجو" /></th>
-              <th><Stack top="شهریه متغیر" bottom="شهریه ثابت" /></th>
-              <th><Stack top="تخفیفات متغیر" bottom="تخفیفات ثابت" /></th>
-              <th><Stack top="تخفیفات مبلغی" bottom="پرداختی ها" /></th>
-              <th><Stack top="مساعده" bottom="مبالغ موضوعی" /></th>
-              <th><Stack top="جمع بدهکار" bottom="جمع بستانکار" /></th>
-              <th><Stack top="مانده بدهکار" bottom="مانده بستانکار" /></th>
-              <th colSpan={2}>مانده</th>
+              <th scope="col">کد</th>
+              <th scope="col">دانشکده</th>
+              <th scope="col"><Stack top="ترم" bottom="ورود" /></th>
+              <th scope="col"><Stack top="تعداد" bottom="دانشجو" /></th>
+              <th scope="col"><Stack top="شهریه متغیر" bottom="شهریه ثابت" /></th>
+              <th scope="col"><Stack top="تخفیفات متغیر" bottom="تخفیفات ثابت" /></th>
+              <th scope="col"><Stack top="تخفیفات مبلغی" bottom="پرداختی ها" /></th>
+              <th scope="col"><Stack top="مساعده" bottom="مبالغ موضوعی" /></th>
+              <th scope="col"><Stack top="جمع بدهکار" bottom="جمع بستانکار" /></th>
+              <th scope="col"><Stack top="مانده بدهکار" bottom="مانده بستانکار" /></th>
+              <th scope="col" colSpan={2}>مانده</th>
             </tr>
           </thead>
           <tbody>

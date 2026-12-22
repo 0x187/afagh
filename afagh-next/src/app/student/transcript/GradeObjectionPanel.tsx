@@ -157,11 +157,12 @@ export default function GradeObjectionPanel({
         {terms.map(t => (
           <div key={t.termCode} className="rounded-xl border border-slate-200 overflow-hidden">
             <div className="bg-slate-100 px-3 py-1.5 font-bold text-slate-800 text-[12px] flex items-center justify-between">
-              <span>📚 {t.termTitle}{t.isCurrent ? ' · جاری' : ''}</span>
+              <span><span aria-hidden="true">📚 </span>{t.termTitle}{t.isCurrent ? ' · جاری' : ''}</span>
               <span className="font-mono text-slate-500 text-3xs" dir="ltr">{t.termCode}</span>
             </div>
             <div className="overflow-x-auto">
             <table className="w-full text-right text-2xs border-collapse rt">
+              <caption className="sr-only">دروس نیمسال برای اعتراض یا بازبینی نمره</caption>
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th scope="col" className="p-1.5 text-center w-16">کد درس</th>
@@ -182,7 +183,7 @@ export default function GradeObjectionPanel({
                   return (
                     <tr key={r.enrollmentId} className="border-b border-slate-100 last:border-0 align-top">
                       <td className="p-1.5 text-center font-mono text-3xs" dir="ltr">{r.code}</td>
-                      <td className="p-1.5 font-semibold text-slate-900">
+                      <td className="p-1.5 font-semibold text-slate-900" dir="auto">
                         {r.title}
                         {r.hasGrade && !r.isFinalized && (
                           <span className="ms-1 inline-block text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 rounded px-1">
@@ -200,7 +201,7 @@ export default function GradeObjectionPanel({
                               {objBadge.label}
                             </span>
                             {st.objection?.professorReply && (
-                              <p className="mt-1 text-3xs text-slate-600 leading-4">پاسخ استاد: {st.objection.professorReply}</p>
+                              <p className="mt-1 text-3xs text-slate-600 leading-4" dir="auto">پاسخ استاد: {st.objection.professorReply}</p>
                             )}
                           </div>
                         )}
@@ -210,10 +211,10 @@ export default function GradeObjectionPanel({
                               {revBadge.label}
                             </span>
                             {st.review?.status === 'REJECTED' && st.review.councilNote && (
-                              <p className="mt-1 text-3xs text-rose-800 leading-4">دلیل رد: {st.review.councilNote}</p>
+                              <p className="mt-1 text-3xs text-rose-800 leading-4" dir="auto">دلیل رد: {st.review.councilNote}</p>
                             )}
                             {st.review?.regradeNote && ['COUNCIL', 'NO_CHANGE', 'RESOLVED'].includes(st.review.status) && (
-                              <p className="mt-1 text-3xs text-slate-600 leading-4">نتیجهٔ بازبینی مصحح دوم: {st.review.regradeNote}</p>
+                              <p className="mt-1 text-3xs text-slate-600 leading-4" dir="auto">نتیجهٔ بازبینی مصحح دوم: {st.review.regradeNote}</p>
                             )}
                             {st.review?.status === 'COUNCIL' && st.review.proposedTotal != null && (
                               <p className="mt-1 text-3xs text-slate-600 leading-4">

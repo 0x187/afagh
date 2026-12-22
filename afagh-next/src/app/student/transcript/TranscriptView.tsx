@@ -580,6 +580,7 @@ export default async function TranscriptView({
           </div>
           <div className="mc-desktop overflow-x-auto">
           <table className="w-full min-w-[560px] text-right text-2xs border-collapse rt">
+            <caption className="sr-only">مشخصات فردی و تحصیلی دانشجو</caption>
             <tbody>
               <tr className="border-b border-slate-300">
                 <td className="p-1.5 bg-slate-50 font-medium text-slate-600 w-1/6 border-l border-slate-300">نام و نام خانوادگی:</td>
@@ -843,7 +844,7 @@ export default async function TranscriptView({
                           <tr key={row.id} className="border-b border-slate-200 hover:bg-slate-50">
                             <td className="p-1 border-l border-slate-200 text-center text-slate-600">{rIdx + 1}</td>
                             <td className="p-1 border-l border-slate-200 text-center font-mono text-3xs break-all leading-tight" dir="ltr">{row.code}</td>
-                            <td className="p-1 border-l border-slate-200 font-semibold text-slate-900 break-words leading-snug">
+                            <td className="p-1 border-l border-slate-200 font-semibold text-slate-900 break-words leading-snug" dir="auto">
                               {row.title}
                             </td>
                             <td className="p-1 border-l border-slate-200 text-center font-bold font-mono">{totalU}</td>
@@ -867,7 +868,7 @@ export default async function TranscriptView({
                       <div key={row.id} className="mc-card">
                         <div className="mc-card__head">
                           <div className="mc-card__head-main">
-                            <p className="mc-card__title">{row.title}</p>
+                            <p className="mc-card__title" dir="auto">{row.title}</p>
                             <p className="mc-card__subtitle">
                               کد درس: <span className="font-mono" dir="ltr">{row.code}</span>
                             </p>
@@ -916,6 +917,7 @@ export default async function TranscriptView({
           </div>
           <div className="mc-desktop overflow-x-auto">
           <table className="w-full min-w-[560px] text-center text-2xs border-collapse font-bold rt">
+            <caption className="sr-only">خلاصه وضعیت تحصیلی</caption>
             <tbody>
               <tr className="bg-slate-100 border-b border-slate-400 text-slate-700">
                 <td className="p-2 border-l border-slate-300">{isTermView ? 'واحد‌های اخذشده' : 'کل واحد‌های اخذشده'}</td>

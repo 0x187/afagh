@@ -1,4 +1,4 @@
-﻿import Link from 'next/link';
+import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { listReviews } from '@/lib/supervisor-review-server';
 import {
@@ -125,13 +125,13 @@ export default async function SupervisorReviewsPage({
             <table className="w-full min-w-[1100px] text-right text-2xs border-collapse">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                  <th className="p-2">دانشجو</th>
-                  <th className="p-2">درس / گروه</th>
-                  <th className="p-2">استاد ارائه‌دهنده</th>
-                  <th className="p-2">وضعیت</th>
-                  <th className="p-2">بازبین / زمان</th>
-                  <th className="p-2">توضیح</th>
-                  <th className="p-2">تغییر وضعیت</th>
+                  <th scope="col" className="p-2">دانشجو</th>
+                  <th scope="col" className="p-2">درس / گروه</th>
+                  <th scope="col" className="p-2">استاد ارائه‌دهنده</th>
+                  <th scope="col" className="p-2">وضعیت</th>
+                  <th scope="col" className="p-2">بازبین / زمان</th>
+                  <th scope="col" className="p-2">توضیح</th>
+                  <th scope="col" className="p-2">تغییر وضعیت</th>
                 </tr>
               </thead>
               <tbody>

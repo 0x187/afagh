@@ -106,6 +106,7 @@ export default function ProfVirtualClassesClient({ rows: initial }: { rows: Prof
 
       <div className="card overflow-x-auto">
         <table className="w-full text-xs rt border-collapse">
+              <caption className="sr-only">جدول کلاس‌های مجازی</caption>
           <thead>
             <tr className="bg-slate-900 text-white text-center">
               <th scope="col" className="p-2.5 border border-slate-800">درس / گروه</th>
@@ -157,7 +158,7 @@ export default function ProfVirtualClassesClient({ rows: initial }: { rows: Prof
                         <button disabled={pending} onClick={() => save(r.offeringId)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
                           {pending ? '…' : '💾 ذخیره'}
                         </button>
-                        <button disabled={pending} onClick={() => setEditId(null)} className="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-2xs">✕</button>
+                        <button disabled={pending} onClick={() => setEditId(null)} className="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-2xs" aria-label="بستن"> <span aria-hidden="true">✕</span> </button>
                       </>
                     ) : (
                       <>

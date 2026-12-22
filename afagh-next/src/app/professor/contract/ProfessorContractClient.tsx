@@ -117,7 +117,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
             <span>✅</span>
             <span>{toastMessage}</span>
           </div>
-          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs">✕</button>
+          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs" aria-label="بستن"><span aria-hidden="true">✕</span></button>
         </div>
       )}
 
@@ -243,6 +243,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
 
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs rt">
+              <caption className="sr-only">جدول سرفصل‌های قرارداد</caption>
               <thead>
                 <tr className="bg-slate-900 text-white text-center">
                   <th scope="col" className="p-2.5 border border-slate-800 w-12">ردیف</th>

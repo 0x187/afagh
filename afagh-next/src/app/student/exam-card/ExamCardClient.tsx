@@ -452,6 +452,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
           {/* Exams Timetable on the Card */}
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs border-collapse border border-slate-400 rt">
+              <caption className="sr-only">فهرست دروس و اطلاعات آزمون کارت ورود به جلسه</caption>
               <thead>
                 <tr className="bg-slate-900 text-white">
                   <th scope="col" className="p-2 border border-slate-700 text-center w-10">ردیف</th>
@@ -469,11 +470,11 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
                   <tr key={c.enrollmentId} className="border-b border-slate-300 hover:bg-slate-50 transition">
                     <td className="p-2 border border-slate-300 text-center font-bold">{idx + 1}</td>
                     <td className="p-2 border border-slate-300 font-mono font-bold text-slate-700 text-center whitespace-nowrap tabular-nums" dir="ltr">{c.courseCode}</td>
-                    <td className="p-2 border border-slate-300 font-black text-slate-900">{c.courseTitle} ({c.units} واحد)</td>
-                    <td className="p-2 border border-slate-300 text-slate-800 font-bold">{c.professorName ?? '—'}</td>
+                    <td className="p-2 border border-slate-300 font-black text-slate-900" dir="auto">{c.courseTitle} ({c.units} واحد)</td>
+                    <td className="p-2 border border-slate-300 text-slate-800 font-bold" dir="auto">{c.professorName ?? '—'}</td>
                     <td className="p-2 border border-slate-300 text-center font-mono font-black text-slate-900 bg-slate-100/60 whitespace-nowrap tabular-nums">{toShamsi(c.examDate)}</td>
                     <td className="p-2 border border-slate-300 text-center font-mono text-slate-700 whitespace-nowrap tabular-nums">{c.examTime}</td>
-                    <td className="p-2 border border-slate-300 font-bold text-slate-900">🏛️ {c.examHall ?? 'تخصیص نیافته'}</td>
+                    <td className="p-2 border border-slate-300 font-bold text-slate-900" dir="auto"><span aria-hidden="true">🏛️ </span>{c.examHall ?? 'تخصیص نیافته'}</td>
                     <td className="p-2 border border-slate-300 text-center bg-indigo-50/80">
                       <span className="px-2.5 py-0.5 rounded-lg bg-indigo-950 text-white font-mono font-black text-xs">
                         {c.seatNumber != null ? `صندلی ${c.seatNumber}` : '—'}

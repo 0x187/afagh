@@ -47,7 +47,7 @@ export default function ChangePasswordPage() {
     <main className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4" aria-busy={busy}>
         <div className="text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-xl font-bold text-white">!</div>
+          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-xl font-bold text-white" aria-hidden="true">!</div>
           <h1 className="text-lg font-bold">تغییر رمز عبور</h1>
           <p className="text-xs text-slate-500">برای امنیت حساب شما، لازم است یک رمز جدید انتخاب کنید.</p>
         </div>

@@ -249,7 +249,7 @@ export default function ScheduleClient({
                     <td className="p-2 border-l border-slate-200 text-center font-mono whitespace-nowrap tabular-nums" dir="ltr">
                       {c.code}
                     </td>
-                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900">
+                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900" dir="auto">
                       {c.title}
                       {/* خوشهٔ عملیاتِ ردیف — flex-wrap تا در ۳۶۰px دکمه زیرِ
                           لینک برود و ستون را به اسکرول افقی نکشد. */}
@@ -258,7 +258,7 @@ export default function ScheduleClient({
                           href={`/student/lesson-plan/${c.offeringId}`}
                           className="inline-block px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-3xs transition"
                         >
-                          📋 مشاهده طرح درس
+                          <span aria-hidden="true">📋 </span>مشاهده طرح درس
                         </Link>
                         <DropCourseButton
                           enrollmentId={c.enrollmentId}
@@ -274,7 +274,7 @@ export default function ScheduleClient({
                       {faNum(c.units)}
                     </td>
                     <td className="p-2 border-l border-slate-200 text-slate-600">{c.courseType}</td>
-                    <td className="p-2 border-l border-slate-200 font-medium">{c.professor}</td>
+                    <td className="p-2 border-l border-slate-200 font-medium" dir="auto">{c.professor}</td>
                     <td className="p-2 border-l border-slate-200 text-slate-700">
                       {c.classes.length === 0 ? (
                         <span className="text-2xs text-slate-400">زمان‌بندی ثبت نشده</span>
@@ -307,6 +307,7 @@ export default function ScheduleClient({
 
         <div className="overflow-x-auto rounded-xl border border-slate-300">
           <table className="w-full text-right text-xs border-collapse rt">
+            <caption className="sr-only">برنامه امتحانات پایان‌نیمسال دانشجو</caption>
             <thead className="bg-slate-100 text-slate-800 border-b border-slate-300">
               <tr>
                 <th scope="col" className="p-2 border-l border-slate-300 text-center w-12">ردیف</th>
@@ -335,11 +336,11 @@ export default function ScheduleClient({
                     <td className="p-2 border-l border-slate-200 text-center font-bold text-slate-800 font-mono whitespace-nowrap tabular-nums">
                       {faNum(ex.startTime)} الی {faNum(ex.endTime)}
                     </td>
-                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900">{ex.title}</td>
+                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900" dir="auto">{ex.title}</td>
                     <td className="p-2 border-l border-slate-200 text-center font-bold">
                       گروه {faNum(ex.group)}
                     </td>
-                    <td className="p-2 border-l border-slate-200">{ex.professor}</td>
+                    <td className="p-2 border-l border-slate-200" dir="auto">{ex.professor}</td>
                     <td className="p-2 border-l border-slate-200 font-bold text-emerald-800">
                       {ex.room || '—'}
                     </td>

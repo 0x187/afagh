@@ -101,16 +101,17 @@ export default function PaymentsClient({ rows, gateways }: { rows: Row[]; gatewa
         </div>
         <div className="mt-3 overflow-x-auto max-h-[70vh] overflow-y-auto">
           <table className="w-full min-w-[920px] text-right text-xs">
+            <caption className="sr-only">فهرست پرداخت‌های آنلاین</caption>
             <thead className="text-slate-700">
               <tr>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">#</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">دانشجو</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">توضیح</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold text-end">مبلغ (ریال)</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">وضعیت</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">کد پیگیری</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">تاریخ ثبت</th>
-                <th className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">اقدام</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">#</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">دانشجو</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">توضیح</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold text-end">مبلغ (ریال)</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">وضعیت</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">کد پیگیری</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">تاریخ ثبت</th>
+                <th scope="col" className="sticky top-0 z-10 bg-slate-50 p-2 font-bold">اقدام</th>
               </tr>
             </thead>
             <tbody>

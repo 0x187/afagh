@@ -17,6 +17,7 @@ import ProfessorNav from './ProfessorNav';
 import PortalNav from '@/components/portal/PortalNav';
 import { PROFESSOR_GROUPS } from '@/lib/portal-nav';
 import RoleTour from '@/components/tour/RoleTour';
+import NotificationBell from '@/components/notifications/NotificationBell';
 import { professorTermFilter } from '@/lib/professor-term-filter';
 import { getSetting } from '@/lib/settings';
 import { countPendingSupervisorRequests } from '@/lib/thesis/request-engine';
@@ -155,7 +156,9 @@ export default async function ProfessorLayout({ children }: { children: React.Re
           </div>
 
           {/* ناحیهٔ چپ: ابزارها (فقط دسکتاپ) */}
-          <div className="hdr-controls hidden lg:flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1">
+            <div className="hdr-controls hidden lg:flex shrink-0 flex-wrap items-center gap-2">
+            <NotificationBell />
             <TermSwitcher
               terms={termScope.terms}
               selectedId={termScope.selectedId}
@@ -174,6 +177,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
               }
             />
             <HeaderActions helpHref="/help/professor" pdfHref="/help/pdfs/professor.pdf" />
+            </div>
           </div>
         </div>
       </header>

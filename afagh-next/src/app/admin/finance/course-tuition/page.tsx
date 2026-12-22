@@ -135,13 +135,13 @@ export default async function CourseTuitionPage({
             <table className="w-full text-2xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-700">
-                  <th className="border-b border-slate-200 px-2 py-1 text-right font-bold">دانشجو</th>
-                  <th className="border-b border-slate-200 px-2 py-1 text-right font-bold">شماره</th>
-                  <th className="border-b border-slate-200 px-2 py-1 text-right font-bold">درس</th>
-                  <th className="border-b border-slate-200 px-2 py-1 text-right font-bold">ترم</th>
-                  <th className="border-b border-slate-200 px-2 py-1 text-right font-bold">هر واحد</th>
-                  <th className="border-b border-slate-200 px-2 py-1 text-right font-bold">دلیل</th>
-                  <th className="border-b border-slate-200 px-2 py-1" />
+                  <th scope="col" className="border-b border-slate-200 px-2 py-1 text-right font-bold">دانشجو</th>
+                  <th scope="col" className="border-b border-slate-200 px-2 py-1 text-right font-bold">شماره</th>
+                  <th scope="col" className="border-b border-slate-200 px-2 py-1 text-right font-bold">درس</th>
+                  <th scope="col" className="border-b border-slate-200 px-2 py-1 text-right font-bold">ترم</th>
+                  <th scope="col" className="border-b border-slate-200 px-2 py-1 text-right font-bold">هر واحد</th>
+                  <th scope="col" className="border-b border-slate-200 px-2 py-1 text-right font-bold">دلیل</th>
+                  <th scope="col" className="border-b border-slate-200 px-2 py-1" />
                 </tr>
               </thead>
               <tbody>

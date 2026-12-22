@@ -296,6 +296,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
           {/* فهرست داوطلبان نشسته در این سالن — جدول با `rt` در موبایل کارتی می‌شود */}
           <div className="overflow-x-auto">
             <table className="w-full text-xs rt">
+              <caption className="sr-only">فهرست حضور و غیاب داوطلبان جلسه آزمون</caption>
               <thead>
                 <tr className="bg-slate-900 text-white text-center text-2xs">
                   <th scope="col" className="p-2.5">صندلی</th>
@@ -329,15 +330,15 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
                         {r.blockKey ? <span className="mt-0.5 block text-3xs text-slate-400">بلوک {r.blockKey}</span> : null}
                       </td>
                       <td className="p-2.5">
-                        <div className="font-black text-slate-900">{r.studentName}</div>
+                        <div className="font-black text-slate-900" dir="auto">{r.studentName}</div>
                         <div className="text-3xs text-slate-500 sm:hidden" dir="ltr">{r.studentCode}</div>
                       </td>
                       <td className="p-2.5 font-mono text-slate-600" dir="ltr">{r.studentCode}</td>
                       <td className="p-2.5 font-mono text-slate-500" dir="ltr">{r.nationalCodeMasked}</td>
-                      <td className="p-2.5 text-slate-600 font-bold">{r.majorTitle}</td>
+                      <td className="p-2.5 text-slate-600 font-bold" dir="auto">{r.majorTitle}</td>
                       <td className="p-2.5">
-                        <span className="font-black text-indigo-950">{r.courseCode}</span>
-                        <span className="block text-xs text-slate-500">{r.courseTitle}</span>
+                        <span className="font-black text-indigo-950" dir="ltr">{r.courseCode}</span>
+                        <span className="block text-xs text-slate-500" dir="auto">{r.courseTitle}</span>
                       </td>
                       {/* هدف لمسی ۴۴px: خودِ چک‌باکس ۲۴px است (کف WCAG 2.5.8)
                           و label دورش ناحیهٔ قابل لمس ۴۴×۴۴ می‌سازد. */}

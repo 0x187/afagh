@@ -199,6 +199,7 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs rt">
+              <caption className="sr-only">فهرست کلاس‌های گروه</caption>
               <thead>
                 <tr className="text-2xs text-slate-500">
                   <th scope="col" className="p-2 font-normal">نام کلاس</th>
@@ -214,7 +215,7 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
                   const list = byRoom.get(r.id) ?? [];
                   return (
                     <tr key={r.id} className="border-t border-slate-100 align-top">
-                      <td className="p-2 font-bold text-slate-800">
+                      <td className="p-2 font-bold text-slate-800" dir="auto">
                         {r.name}
                         {r.isActive === 0 && <span className="ms-1 rounded-md bg-rose-100 px-1 py-0.5 text-3xs font-normal text-rose-700">غیرفعال</span>}
                         {r.floor && <span className="ms-1 text-3xs font-normal text-slate-400">طبقه {r.floor}</span>}

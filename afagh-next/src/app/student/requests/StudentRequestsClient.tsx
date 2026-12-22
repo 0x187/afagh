@@ -877,7 +877,7 @@ export default function StudentRequestsClient({
                           disabled={cancelingId !== null}
                           className="px-3 py-1 rounded-xl bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-extrabold shadow-sm flex items-center gap-1 transition disabled:opacity-50"
                         >
-                          <span>🗑️</span>
+                          <span aria-hidden="true">🗑️</span>
                           <span>{cancelingId === req.id ? 'در حال لغو...' : 'لغو درخواست'}</span>
                         </button>
                       )}
@@ -888,7 +888,7 @@ export default function StudentRequestsClient({
                           onClick={() => setViewingCertificate(req)}
                           className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow flex items-center gap-1 transition"
                         >
-                          <span>📜</span>
+                          <span aria-hidden="true">📜</span>
                           <span>مشاهده و چاپ سند</span>
                         </button>
                       )}
@@ -900,7 +900,7 @@ export default function StudentRequestsClient({
                           prefetch={false}
                           className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow flex items-center gap-1 transition"
                         >
-                          <span>🧾</span>
+                          <span aria-hidden="true">🧾</span>
                           <span>مشاهدهٔ کارنامهٔ مالی تأییدشده</span>
                         </Link>
                       )}

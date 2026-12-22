@@ -360,6 +360,7 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-right text-xs rt">
+              <caption className="sr-only">جدول اطلاعات</caption>
                       <thead>
                         <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
                           <th scope="col" className="p-2 text-center w-8" title="تیک گذرانده‌ها">✓</th>

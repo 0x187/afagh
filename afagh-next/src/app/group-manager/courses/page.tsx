@@ -124,6 +124,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
             FormData همان است، بدون جاوااسکریپت هم کار می‌کند).
           */}
           <table className="w-full text-right text-xs rt">
+            <caption className="sr-only">فهرست درس‌های گروه</caption>
             <thead>
               <tr className="text-slate-500">
                 <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">تئوری</th>

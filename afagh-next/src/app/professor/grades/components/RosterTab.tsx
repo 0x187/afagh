@@ -506,6 +506,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
       {/* جدول دسکتاپ */}
       <div className="rt-wrap overflow-x-auto">
         <table className="w-full border-collapse text-xs rt rt--scroll">
+              <caption className="sr-only">جدول اطلاعات</caption>
           <thead>
             <tr className="bg-slate-900 text-white text-center">
               <th scope="col" className="p-2.5 border border-slate-800 w-12 font-bold">ردیف</th>

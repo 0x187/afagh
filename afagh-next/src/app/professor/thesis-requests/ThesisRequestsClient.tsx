@@ -216,6 +216,7 @@ export default function ThesisRequestsClient({
         ) : (
           <div className="overflow-auto">
             <table className="w-full text-sm rt">
+              <caption className="sr-only">جدول درخواست‌های پایان‌نامه</caption>
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
                   <th scope="col" className="p-2 text-right">دانشجو</th>

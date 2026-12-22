@@ -220,6 +220,7 @@ export default function ThesisInboxClient({
       >
         <div className="rt-wrap">
           <table className="rt w-full text-xs">
+              <caption className="sr-only">جدول صندوق پایان‌نامه</caption>
             <thead>
               <tr className="bg-slate-50 text-slate-600">
                 <th scope="col" className="px-2 py-2 text-right">دانشجو</th>

@@ -86,6 +86,7 @@ export default function ResearchAreasClient({ quotas, areas, onCreate, onUpdate,
 
       <div className="card p-0 overflow-x-auto">
         <table className="w-full text-sm rt">
+              <caption className="sr-only">جدول حوزه‌های پژوهشی</caption>
           <thead className="bg-slate-50 text-slate-600">
             <tr><th scope="col" className="p-3 text-right">عنوان</th><th scope="col" className="p-3 text-right">توضیح/کلیدواژه</th><th scope="col" className="p-3">وضعیت</th><th scope="col" className="p-3">عملیات</th></tr>
           </thead>

@@ -343,6 +343,7 @@ export default async function StudentCurriculumChartPage() {
 
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs rt">
+              <caption className="sr-only">جدول چارت درسی</caption>
             <thead>
               <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
                 <th scope="col" className="p-2 text-center w-8" title="دروس گذرانده‌شده تیک ثابت دارند؛ دروس پاس‌نشده را می‌توانید برای نسخهٔ چاپی تیک بزنید">✓</th>

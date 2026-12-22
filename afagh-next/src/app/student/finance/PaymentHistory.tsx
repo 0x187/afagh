@@ -44,6 +44,7 @@ export default function PaymentHistory({
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-right text-xs rt">
+              <caption className="sr-only">جدول سابقه پرداخت‌ها</caption>
             <thead className="bg-slate-50 text-slate-700">
               <tr>
                 <th scope="col" className="p-2 font-bold">تاریخ</th>

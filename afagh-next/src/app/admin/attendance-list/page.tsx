@@ -334,6 +334,7 @@ export default async function AttendanceListPage({ searchParams }: { searchParam
  .attl-note { margin-top: 4px; font-size: 7.5pt; font-weight: 700; color: #475569; text-align: right; }
  `}</style>
  <table className="attl">
+          <caption className="sr-only">لیست حضور و غیاب کلاس</caption>
  {/* colgroup عرض‌ها را صریح میدهد — چون ردیف اول thead یک colSpan است، بدون آن fixed layout
  همهٔ ستونها را مساوی میکند و نام/کد به اندازهٔ ستون جلسه له میشود.
  ستون جلسه shrink (=7mm) و نام بدون عرض ثابت = بقیهٔ فضای صفحه. */}
@@ -347,21 +348,21 @@ export default async function AttendanceListPage({ searchParams }: { searchParam
  {photos && <col style={{ width: '18mm' }} />}
  </colgroup>
  <thead>
- <tr><th colSpan={photos ? 4 + shownCols.length + (extraCols > 0 ? 1 : 0) + 1 : 3 + shownCols.length + (extraCols > 0 ? 1 : 0)} className="attl-headcell">{headerBox}</th></tr>
+ <tr><th scope="col" colSpan={photos ? 4 + shownCols.length + (extraCols > 0 ? 1 : 0) + 1 : 3 + shownCols.length + (extraCols > 0 ? 1 : 0)} className="attl-headcell">{headerBox}</th></tr>
  <tr>
- <th>#</th>
- {photos && <th>عکس</th>}
- <th>نام و نام خانوادگی</th>
- <th>شماره دانشجویی</th>
+ <th scope="col">#</th>
+ {photos && <th scope="col">عکس</th>}
+ <th scope="col">نام و نام خانوادگی</th>
+ <th scope="col">شماره دانشجویی</th>
  {shownCols.map((c, i) => (
- <th key={c.key}>
+ <th scope="col" key={c.key}>
  {photos ? faDigits(String(c.sessionNo ?? i + 1)) : `ج${faDigits(String(c.sessionNo ?? i + 1))}`}
  <br />
  <span style={{ fontWeight: 700, fontSize: '6pt' }}>{faDigits(jalaliShort(c.sessionDate))}{c.isMakeUp ? '*' : ''}</span>
  </th>
  ))}
- {extraCols > 0 && <th>…</th>}
- {photos && <th>امضا</th>}
+ {extraCols > 0 && <th scope="col">…</th>}
+ {photos && <th scope="col">امضا</th>}
  </tr>
  </thead>
  <tbody>

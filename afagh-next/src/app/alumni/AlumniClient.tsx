@@ -156,15 +156,16 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
         <h2 className="text-sm font-black text-slate-800 mb-2">پیگیری درخواست‌های من</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-2xs rt">
+          <caption className="sr-only">فهرست درخواست‌های تسهیلات فارغ‌التحصیل</caption>
           <thead className="bg-slate-50 text-slate-500"><tr>
             {['کد رهگیری', 'خدمت', 'مقصد', 'هزینه', 'وضعیت', 'تاریخ', 'اقدام'].map(h => <th scope="col" key={h} className="p-2 text-right font-black">{h}</th>)}
           </tr></thead>
           <tbody>
             {requests.map(r => (
               <tr key={r.id} className="border-t border-slate-100">
-                <td className="p-2 font-mono">{r.trackingCode}</td>
-                <td className="p-2 font-bold">{services.find(s => s.code === r.requestType)?.title ?? r.requestType}</td>
-                <td className="p-2">{r.destination ?? '—'}</td>
+                <td className="p-2 font-mono" dir="ltr">{r.trackingCode}</td>
+                <td className="p-2 font-bold" dir="auto">{services.find(s => s.code === r.requestType)?.title ?? r.requestType}</td>
+                <td className="p-2" dir="auto">{r.destination ?? '-'}</td>
                 <td className="p-2 font-mono">{r.fee ? money(r.fee) : 'رایگان'}</td>
                 <td className="p-2">
                   <span className={`px-2 py-0.5 rounded font-black text-3xs ${STATUS_STYLE[r.status] ?? 'bg-slate-100'}`}>

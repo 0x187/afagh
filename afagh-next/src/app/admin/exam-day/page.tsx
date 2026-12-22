@@ -231,11 +231,11 @@ export default async function ExamDayPage({ searchParams }: {
           <table className="w-full min-w-[760px] text-right text-xs">
             <thead>
               <tr className="bg-slate-100 text-slate-600">
-                <th className="p-2.5">ساعت</th>
-                <th className="p-2.5">درس (کد · عنوان · گروه)</th>
-                <th className="p-2.5">استاد(ها)</th>
-                <th className="p-2.5">سالن</th>
-                <th className="p-2.5">ثبتنامی</th>
+                <th scope="col" className="p-2.5">ساعت</th>
+                <th scope="col" className="p-2.5">درس (کد · عنوان · گروه)</th>
+                <th scope="col" className="p-2.5">استاد(ها)</th>
+                <th scope="col" className="p-2.5">سالن</th>
+                <th scope="col" className="p-2.5">ثبتنامی</th>
               </tr>
             </thead>
             <tbody>
@@ -281,14 +281,14 @@ export default async function ExamDayPage({ searchParams }: {
           <table className="w-full min-w-[900px] text-right text-xs">
             <thead>
               <tr className="bg-slate-100 text-slate-600">
-                <th className="p-2.5">ساعت</th>
-                <th className="p-2.5">درس (کد · عنوان · گروه)</th>
-                <th className="p-2.5">استاد(ها)</th>
-                <th className="p-2.5">بارگذاری سؤال</th>
-                <th className="p-2.5">ثبتنامی</th>
-                <th className="p-2.5">حاضر / غایب</th>
-                <th className="p-2.5">وضعیت</th>
-                <th className="p-2.5 text-center">عملیات</th>
+                <th scope="col" className="p-2.5">ساعت</th>
+                <th scope="col" className="p-2.5">درس (کد · عنوان · گروه)</th>
+                <th scope="col" className="p-2.5">استاد(ها)</th>
+                <th scope="col" className="p-2.5">بارگذاری سؤال</th>
+                <th scope="col" className="p-2.5">ثبتنامی</th>
+                <th scope="col" className="p-2.5">حاضر / غایب</th>
+                <th scope="col" className="p-2.5">وضعیت</th>
+                <th scope="col" className="p-2.5 text-center">عملیات</th>
               </tr>
             </thead>
             <tbody>

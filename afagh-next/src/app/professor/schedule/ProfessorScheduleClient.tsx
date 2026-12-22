@@ -287,6 +287,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
 
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-xs rt">
+              <caption className="sr-only">جدول برنامه هفتگی استاد</caption>
             <thead>
               <tr className="bg-slate-900 text-white text-center">
                 <th scope="col" className="p-2.5 border border-slate-800 w-12">ردیف</th>

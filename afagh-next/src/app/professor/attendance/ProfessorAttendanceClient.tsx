@@ -1101,6 +1101,7 @@ export default function ProfessorAttendanceClient({
                     {openCourses.has(o.id) && (
                     <div>
                       <table className="w-full text-xs rt">
+              <caption className="sr-only">جدول حضور و غیاب</caption>
                         <thead className="bg-white text-slate-500">
                           <tr>
                             <th scope="col" className="p-1.5 text-right font-black w-24">تاریخ</th>
@@ -1811,7 +1812,7 @@ export default function ProfessorAttendanceClient({
               <h3 className="font-extrabold text-base text-slate-900">
                 ➕ ایجاد و تخصیص کلاس جلسه جبرانی
               </h3>
-              <button onClick={() => setShowMakeupModal(false)} className="text-slate-400 hover:text-slate-700">✕</button>
+              <button onClick={() => setShowMakeupModal(false)} className="text-slate-400 hover:text-slate-700" aria-label="بستن"><span aria-hidden="true">✕</span></button>
             </div>
 
             <p className="text-xs text-slate-600 leading-5">

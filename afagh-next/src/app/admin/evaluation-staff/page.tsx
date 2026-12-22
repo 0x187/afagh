@@ -1,4 +1,4 @@
-﻿import { requireStaffEvalRole, listStaffEvalOfferings, listStaffEvalPeriods, getStaffEvaluationBreakdown } from '@/lib/evaluation-staff-server';
+import { requireStaffEvalRole, listStaffEvalOfferings, listStaffEvalPeriods, getStaffEvaluationBreakdown } from '@/lib/evaluation-staff-server';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getEvaluationWindow } from '@/lib/evaluation-window';
 import { submitStaffEvaluationAction } from './actions';
@@ -113,11 +113,11 @@ export default async function AdminEvaluationStaffPage({
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b text-right text-slate-500">
-                    <th className="p-2">Ù…Ù†Ø¨Ø¹</th>
-                    <th className="p-2">ØªØ¹Ø¯Ø§Ø¯ Ù¾Ø§Ø³Ø®â€ŒØ¯Ù‡Ù†Ø¯Ù‡ (Ù†Ø§Ø´Ù†Ø§Ø³)</th>
-                    <th className="p-2">ØªØ¹Ø¯Ø§Ø¯ Ù¾Ø§Ø³Ø®</th>
-                    <th className="p-2">Ù…ÛŒØ§Ù†Ú¯ÛŒÙ† Ø§Ù…ØªÛŒØ§Ø²</th>
-                    <th className="p-2">ÙˆØ²Ù† Ù…Ù†Ø¨Ø¹</th>
+                    <th scope="col" className="p-2">Ù…Ù†Ø¨Ø¹</th>
+                    <th scope="col" className="p-2">ØªØ¹Ø¯Ø§Ø¯ Ù¾Ø§Ø³Ø®â€ŒØ¯Ù‡Ù†Ø¯Ù‡ (Ù†Ø§Ø´Ù†Ø§Ø³)</th>
+                    <th scope="col" className="p-2">ØªØ¹Ø¯Ø§Ø¯ Ù¾Ø§Ø³Ø®</th>
+                    <th scope="col" className="p-2">Ù…ÛŒØ§Ù†Ú¯ÛŒÙ† Ø§Ù…ØªÛŒØ§Ø²</th>
+                    <th scope="col" className="p-2">ÙˆØ²Ù† Ù…Ù†Ø¨Ø¹</th>
                   </tr>
                 </thead>
                 <tbody>

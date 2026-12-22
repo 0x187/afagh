@@ -33,6 +33,7 @@ export default function AttendanceMatrixSheet({
   return (
     <div className="transcript-print-area tr-root overflow-x-auto bg-white border-2 border-slate-800 shadow-sm text-xs text-slate-800">
       <table className="tr-doc rt rt--scroll min-w-[980px]">
+              <caption className="sr-only">جدول ماتریس حضور و غیاب</caption>
         <thead>
           <tr>
             <td className="tr-doc-cell">

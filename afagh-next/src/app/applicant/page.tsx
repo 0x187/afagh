@@ -125,7 +125,7 @@ export default async function ApplicantPage({
                 </div>
                 <label className="block">
                   <span className="mb-1 block text-2xs font-bold text-slate-600">شمارهٔ موبایل</span>
-                  <Input name="mobile" dir="ltr" inputMode="numeric" maxLength={11} placeholder={view.maskedMobile} />
+                  <Input name="mobile" dir="ltr" inputMode="numeric" maxLength={11} defaultValue={(view.form as { mobile?: string | null }).mobile ?? ''} placeholder={view.maskedMobile} />
                 </label>
                 <PrimaryButton>ذخیره و ادامه</PrimaryButton>
               </form>

@@ -108,13 +108,13 @@ function FindingCard({ f }: { f: OpsFinding }) {
           <table className="w-full min-w-[560px] border-collapse text-right text-xs">
             <thead>
               <tr className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                <th className="border border-slate-200 px-2 py-1 dark:border-slate-700">نوع ردیف</th>
-                <th className="border border-slate-200 px-2 py-1 dark:border-slate-700">شناسه</th>
-                <th className="border border-slate-200 px-2 py-1 dark:border-slate-700">وضعیت/نوع</th>
-                <th className="border border-slate-200 px-2 py-1 dark:border-slate-700">مبلغ (ریال)</th>
-                <th className="border border-slate-200 px-2 py-1 dark:border-slate-700">تاریخ</th>
-                <th className="border border-slate-200 px-2 py-1 dark:border-slate-700">مرجع</th>
-                <th className="border border-slate-200 px-2 py-1 dark:border-slate-700">توضیح</th>
+                <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">نوع ردیف</th>
+                <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">شناسه</th>
+                <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">وضعیت/نوع</th>
+                <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">مبلغ (ریال)</th>
+                <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">تاریخ</th>
+                <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">مرجع</th>
+                <th scope="col" className="border border-slate-200 px-2 py-1 dark:border-slate-700">توضیح</th>
               </tr>
             </thead>
             <tbody>
