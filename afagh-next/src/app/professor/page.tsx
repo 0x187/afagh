@@ -296,7 +296,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="🗓️" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">برنامه هفتگی</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده برنامه هفتگی و جزئیات کلاس‌ها</p>
@@ -309,7 +309,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📡" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">کلاس آنلاین</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مدیریت و ورود به کلاس‌های برخط</p>
@@ -321,7 +321,7 @@ export default async function ProfessorHome() {
           className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📋" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">حضور و غیاب</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت حضور و غیاب و پیگیری جلسات</p>
@@ -334,7 +334,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📝" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ثبت نمرات</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت و نهایی‌سازی نمرات دانشجویان</p>
@@ -347,7 +347,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="🔬" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پایان‌نامه‌های من</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">بررسی و پیگیری پرونده‌های پایان‌نامه</p>
@@ -360,7 +360,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📑" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">قرارداد، مالی و اسناد</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده احکام، فیش‌ها و اسناد مالی</p>
@@ -373,7 +373,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="⏰" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ساعات حضور</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">اعلام زمان‌های در دسترس برای برنامه‌ریزی</p>
@@ -386,7 +386,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📊" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">عملکرد و ارزشیابی</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده نتایج ارزیابی و بازخوردها</p>
@@ -399,7 +399,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📣" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پیام به کلاس</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ارسال پیام گروهی به دانشجویان کلاس</p>
@@ -412,7 +412,7 @@ export default async function ProfessorHome() {
         >
           <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
               <Icon emoji="📖" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">?</span></div>
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">راهنما</h3>
             <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">راهنمای استفاده از پنل استاد</p>

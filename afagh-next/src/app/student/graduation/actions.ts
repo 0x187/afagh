@@ -63,7 +63,7 @@ export async function saveChannelAction(channel: string, address: string) {
     revalidatePath('/student/graduation');
     const rows = await listUserChannels(user.id);
     return { ok: true as const, mine: rows.map(r => ({ channel: r.channel, address: r.address })) };
-  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
+  } catch (e) { return actionFail(e, { message: 'ذخیرهٔ کانال ارتباطی انجام نشد؛ لطفاً دوباره تلاش کنید.' }); }
 }
 
 export async function testChannelAction(channel: string) {
@@ -71,7 +71,7 @@ export async function testChannelAction(channel: string) {
   try {
     const r = await sendTestMessage(user.id, channel as Channel);
     return { ok: true as const, status: r.status, error: 'error' in r ? r.error : undefined };
-  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
+  } catch (e) { return actionFail(e, { message: 'ذخیرهٔ کانال ارتباطی انجام نشد؛ لطفاً دوباره تلاش کنید.' }); }
 }
 
 export async function trackerAction() {
@@ -86,7 +86,7 @@ export async function attachPhotoAction(auditId: number, documentId: number) {
     await setFinalPhoto(auditId, documentId);
     revalidatePath('/student/graduation');
     return { ok: true as const, tracker: await getStudentTracker(studentId) };
-  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
+  } catch (e) { return actionFail(e, { message: 'ذخیرهٔ کانال ارتباطی انجام نشد؛ لطفاً دوباره تلاش کنید.' }); }
 }
 
 /** ثبت کد رهگیری درخواست «کد صحت» که دانشجو در سامانهٔ سجاد گرفته است */
@@ -97,7 +97,7 @@ export async function submitSajjadAction(auditId: number, code: string) {
     await submitSajjadRequest(auditId, code);
     revalidatePath('/student/graduation');
     return { ok: true as const, tracker: await getStudentTracker(studentId) };
-  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
+  } catch (e) { return actionFail(e, { message: 'ذخیرهٔ کانال ارتباطی انجام نشد؛ لطفاً دوباره تلاش کنید.' }); }
 }
 
 /**
@@ -117,5 +117,5 @@ export async function payStampAction(auditId: number) {
       ok: false as const,
       error: 'پرداخت هزینهٔ تمبر باید از طریق واحد مالی (یا درگاه بانکی) انجام و تأیید شود. لطفاً به واحد مالی مراجعه کنید.',
     };
-  } catch (e) { return actionFail(e, { message: '?? ????? ??? ?????? ????? ??? ???. ????? ?????? ???? ????.' }); }
+  } catch (e) { return actionFail(e, { message: 'ذخیرهٔ کانال ارتباطی انجام نشد؛ لطفاً دوباره تلاش کنید.' }); }
 }

@@ -323,22 +323,22 @@ export default async function FinanceWorklistPage(props: {
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-e1 lg:col-span-1">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-2xs font-black text-slate-500">????? (?????? ????)</p>
+                  <p className="text-2xs font-black text-slate-500">ماندهٔ بدهی</p>
                   <span className={`rounded-full px-2 py-0.5 text-3xs font-black ${summary.balance > 0 ? 'bg-rose-50 text-rose-700' : summary.balance < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                    {summary.balance > 0 ? '??????' : summary.balance < 0 ? '????????' : '?????'}
+                    {summary.balance > 0 ? 'بدهکار' : summary.balance < 0 ? 'بستانکار' : 'تسویه'}
                   </span>
                 </div>
                 <p className={`mt-2 flex items-baseline gap-2 text-3xl font-black leading-none tracking-tight tabular-nums sm:text-4xl ${summary.balance > 0 ? 'text-rose-700' : summary.balance < 0 ? 'text-emerald-700' : 'text-slate-800'}`} dir="ltr">
                   <span>{fa(Math.abs(summary.balance))}</span>
-                  <span className="text-xs font-bold text-slate-500">????</span>
+                  <span className="text-xs font-bold text-slate-500">ریال</span>
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-2xs">
                   <div className="rounded-lg bg-slate-50 px-2 py-1.5">
-                    <p className="text-slate-500">{onlyDebtors ? '??????? ??????' : '??????? ????????'}</p>
+                    <p className="text-slate-500">{onlyDebtors ? 'دانشجوی بدهکار' : 'دانشجوی فیلتر‌شده'}</p>
                     <p className="mt-0.5 font-black tabular-nums text-slate-800" dir="ltr">{fa(count)}</p>
                   </div>
                   <div className="rounded-lg bg-rose-50/60 px-2 py-1.5">
-                    <p className="text-rose-700/80">??????</p>
+                    <p className="text-rose-700/80">بدهکار</p>
                     <p className="mt-0.5 font-black tabular-nums text-rose-700" dir="ltr">{fa(summary.debtorCount)}</p>
                   </div>
                 </div>
@@ -364,7 +364,6 @@ export default async function FinanceWorklistPage(props: {
 
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-e1">
-                <h3 className="mb-2 text-2xs font-black text-slate-600">???? / ???????</h3>
                 <h3 className="mb-2 text-2xs font-black text-slate-600">بدهی / مطالبات</h3>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <Kpi icon="🧾" label="شهریهٔ ناخالص (ریال)" value={fa(summary.charges)} tone="rose" />
@@ -373,7 +372,6 @@ export default async function FinanceWorklistPage(props: {
                 </div>
               </div>
               <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-e1">
-                <h3 className="mb-2 text-2xs font-black text-slate-600">?????</h3>
                 <h3 className="mb-2 text-2xs font-black text-slate-600">وصولی</h3>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <Kpi icon="💰" label="پرداخت نقدی (ریال)" value={fa(summary.payments)} tone="emerald" sub={`وام: ${fa(summary.loans)}`} />

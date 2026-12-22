@@ -214,9 +214,9 @@ export default function StaffTable({
  <tr key={r.userId} className={'border-t ' + (r.active === 1 ? 'border-slate-100' : 'border-slate-100 opacity-55') + (heads.has(r.userId) ? ' bg-teal-50' : '')}>
  <td className="p-2 font-medium truncate" dir="auto" title={`${r.name} ${r.family}`.trim()}>{r.name} {r.family}</td>
  <td className="p-2 font-mono whitespace-nowrap tabular-nums" dir="ltr">{r.staffCode}</td>
- <td className="p-2 truncate" dir="auto" title={r.dept ?? ''}>{r.dept ?? '�?"'}</td>
- <td className="p-2 truncate" dir="auto" title={r.rank ?? r.type ?? ''}>{r.rank ?? r.type ?? '�?"'}</td>
- <td className="p-2 text-slate-600 truncate" dir="auto" title={(ledBy[r.userId] ?? []).join('، ') || ''}>{(ledBy[r.userId] ?? []).join('، ') || '�?"'}</td>
+ <td className="p-2 truncate" dir="auto" title={r.dept ?? ''}>{r.dept ?? '—'}</td>
+ <td className="p-2 truncate" dir="auto" title={r.rank ?? r.type ?? ''}>{r.rank ?? r.type ?? '—'}</td>
+ <td className="p-2 text-slate-600 truncate" dir="auto" title={(ledBy[r.userId] ?? []).join('، ') || ''}>{(ledBy[r.userId] ?? []).join('، ') || '—'}</td>
  <td className="p-2">
  <form action={toggleActiveAction}>
  <input type="hidden" name="staffId" value={r.staffId} />

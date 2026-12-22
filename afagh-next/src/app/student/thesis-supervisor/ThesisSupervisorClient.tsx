@@ -103,7 +103,7 @@ export default function ThesisSupervisorClient({ studentUserId, quotaEnabled, el
       titleFa, titleEn: titleEn || undefined, abstractText: abstractText || undefined, keywords: keywords || undefined,
       attachments: atts.length ? atts : undefined,
     });
-    if (!res.ok) return notify(((res.error || '?????? ????? ???.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : ' لطفاً دوباره تلاش کنید.')), 'error');
+    if (!res.ok) return notify(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : ' لطفاً دوباره تلاش کنید.')), 'error');
     if ('warning' in res && res.warning) notify(`درخواست ثبت شد ولی پیوست‌ها ثبت نشدند: ${res.warning}`, 'error');
     notify('درخواست ثبت شد و برای استاد ارسال شد.', 'success');
     window.location.reload();
@@ -113,7 +113,7 @@ export default function ThesisSupervisorClient({ studentUserId, quotaEnabled, el
     const ok = await askConfirm({ title: 'درخواست لغو شود؟ ظرفیت رزروشده آزاد می‌شود. (پس از تأیید استاد، لغو ممکن نیست)' });
     if (!ok) return;
     const res = await onCancel({ requestId: r.id });
-    if (!res.ok) return notify(((res.error || '?????? ????? ???.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : ' لطفاً دوباره تلاش کنید.')), 'error');
+    if (!res.ok) return notify(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : ' لطفاً دوباره تلاش کنید.')), 'error');
     notify('درخواست لغو شد.', 'success');
     window.location.reload();
   });
@@ -135,7 +135,7 @@ export default function ThesisSupervisorClient({ studentUserId, quotaEnabled, el
       abstractText: reviseAbstract || undefined,
       attachments: atts,
     });
-    if (!res.ok) return notify(((res.error || '?????? ????? ???.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : ' لطفاً دوباره تلاش کنید.')), 'error');
+    if (!res.ok) return notify(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : ' لطفاً دوباره تلاش کنید.')), 'error');
     notify('اصلاحات ثبت شد و درخواست برای استاد ارسال مجدد شد.', 'success');
     window.location.reload();
   });

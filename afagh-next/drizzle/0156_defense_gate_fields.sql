@@ -1,4 +1,4 @@
--- Defense/deadline gate support (???? ??/??)
+-- Defense/deadline gate support (سقف تلاش دفاع)
 ALTER TABLE "thesis_progress" ADD COLUMN IF NOT EXISTS "defenseAttemptCount" integer DEFAULT 0;
 ALTER TABLE "thesis_progress" ADD COLUMN IF NOT EXISTS "scientificOutputApproved" integer DEFAULT 0;
 ALTER TABLE "thesis_progress" ADD COLUMN IF NOT EXISTS "scientificOutputNote" text;

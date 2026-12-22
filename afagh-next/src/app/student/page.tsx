@@ -196,11 +196,11 @@ export default async function StudentDashboardPage() {
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
-              <span>?????? ???? ?? ????? ? ?????? ??????</span>
+              <span>دسترسی سریع به درگاه‌ها و خدمات آموزشی</span>
             </h2>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5">?????? ??????? ?? ?? ????? ???? ????? ????.</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5">برای ورود به هر خدمت، روی کارت مربوطه بزنید.</p>
           </div>
-          <span className="hidden sm:inline text-xs text-slate-500 font-bold">????????</span>
+          <span className="hidden sm:inline text-xs text-slate-500 font-bold">سامانه یکپارچهٔ آفاق</span>
         </div>
 
         <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4">
@@ -212,7 +212,7 @@ export default async function StudentDashboardPage() {
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🛒" className="h-5 w-5" />
               </div>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-emerald-900 transition">
@@ -231,7 +231,7 @@ export default async function StudentDashboardPage() {
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 <span aria-hidden="true">📇</span>
               </div>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
@@ -250,7 +250,7 @@ export default async function StudentDashboardPage() {
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-lime-100 text-lime-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🖨️" className="h-5 w-5" />
               </div>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-lime-900 transition">
@@ -272,7 +272,7 @@ export default async function StudentDashboardPage() {
               <span className="hidden sm:inline-flex text-3xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">
                 رسمی
               </span>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-indigo-900 transition">
@@ -294,7 +294,7 @@ export default async function StudentDashboardPage() {
               <span className="hidden sm:inline-flex text-3xs bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-bold animate-pulse">
                 BBB زنده
               </span>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-sky-900 transition">
@@ -316,7 +316,7 @@ export default async function StudentDashboardPage() {
               <span className="hidden sm:inline-flex text-3xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
                 تقویم شمسی
               </span>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-amber-900 transition">
@@ -338,7 +338,7 @@ export default async function StudentDashboardPage() {
               <span className="hidden sm:inline-flex text-3xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-bold">
                 سجاد BPM
               </span>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-purple-900 transition">
@@ -360,7 +360,7 @@ export default async function StudentDashboardPage() {
               <span className="hidden sm:inline-flex text-3xs bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-bold">
                 سرفصل‌ها
               </span>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-rose-900 transition">
@@ -428,7 +428,7 @@ export default async function StudentDashboardPage() {
               <span className="hidden sm:inline-flex text-3xs bg-slate-100 text-slate-800 px-2 py-0.5 rounded-full font-bold">
                 بایگانی
               </span>
-              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-slate-900 transition">

@@ -497,5 +497,30 @@ console.log('\n— P2-2 دسکتاپ (caption/scope جدول‌ها + ارقام
   ok(thMissing === 0, `همهٔ th های TSX دارای scope هستند`);
   ok(/font-variant-numeric:\s*tabular-nums/.test(globals), 'جدول‌ها ارقام tabular-nums دارند (P2-2)');
 }
+// ── متن مخدوش (mojibake): «????» یا U+FFFD جای متن فارسی ──
+// ریشهٔ باگ: چند کامیت متن فارسی را با تبدیل lossy ذخیره کردند (هر کاراکتر
+// غیر-ASCII ⇒ `؟`)؛ بدون این گارد دوباره بی‌صدا برمی‌گردد.
+console.log('\n— متن مخدوش (mojibake) —');
+{
+  const bad: string[] = [];
+  const scanDir = (dir: string): void => {
+    if (!existsSync(dir)) return;
+    for (const name of readdirSync(dir)) {
+      const p = path.join(dir, name);
+      if (statSync(p).isDirectory()) { scanDir(p); continue; }
+      if (!/\.(ts|tsx|css|sql)$/.test(name)) continue;
+      const src = read(p);
+      const rel = path.relative(ROOT, p).split(path.sep).join('/');
+      if (src.includes('\uFFFD')) bad.push(`${rel} (U+FFFD)`);
+      src.split('\n').forEach((line, i) => {
+        if (/\?{3,}/.test(line)) bad.push(`${rel}:${i + 1}`);
+      });
+    }
+  };
+  scanDir(SRC);
+  scanDir(path.join(ROOT, 'drizzle'));
+  ok(bad.length === 0, `هیچ متن مخدوش (???? / U+FFFD) در src و drizzle نیست${bad.length ? ` — ${bad.slice(0, 6).join('، ')}` : ''}`);
+}
+
 console.log(`\n${fail === 0 ? '✓' : '✗'} ${pass} قبول / ${fail} رد`);
 if (fail > 0) process.exit(1);

@@ -1541,10 +1541,10 @@ export default function ProfessorAttendanceClient({
           <button type="button" onClick={() => markAll('PRESENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-emerald-600 px-2 text-sm font-bold text-white transition hover:bg-emerald-500">همه حاضر</button>
           <button type="button" onClick={() => markAll('ABSENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-rose-600 px-2 text-sm font-bold text-white transition hover:bg-rose-500">همه غایب</button>
         </div>
-        {/* ??????: ?? ??? ??????? ?? ?????? + ?? ????? ????/???? (???? ?????? ????) */}
+        {/* فهرست کارتی موبایل: فقط زیر ۷۶۹px دیده می‌شود + ثبت گروهی حاضر/غایب */}
         <div className="min-[769px]:!hidden rounded-2xl border border-slate-200 bg-white overflow-hidden" dir="rtl">
           {visibleStudents.length === 0 ? (
-            <div className="p-6 text-center text-sm text-slate-500">???????? ?? ??? ???????/????? ???? ???.</div>
+            <div className="p-6 text-center text-sm text-slate-500">دانشجویی با این جست‌وجو/فیلتر یافت نشد.</div>
           ) : (
             <ul className="divide-y divide-slate-100">
               {visibleStudents.map(st => {
@@ -1562,8 +1562,8 @@ export default function ProfessorAttendanceClient({
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs text-slate-500" dir="ltr">{faNum(st.studentCode)}</span>
                         {totalAbsentsWithCurrent >= 3 && (
-                          <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-3xs font-bold text-rose-800" title="???? ?/??">
-                            {faNum(totalAbsentsWithCurrent)} ????
+                          <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-3xs font-bold text-rose-800" title="تعداد جلسات غیبت">
+                            {faNum(totalAbsentsWithCurrent)} غیبت
                           </span>
                         )}
                       </div>
@@ -1571,7 +1571,7 @@ export default function ProfessorAttendanceClient({
                     <button
                       type="button"
                       aria-pressed={isAbsent}
-                      aria-label={(isAbsent ? '??? ???? ???? ' : '??? ???? ???? ') + st.fullName}
+                      aria-label={(isAbsent ? 'ثبت حاضر برای ' : 'ثبت غایب برای ') + st.fullName}
                       onClick={() => setStudentStatus(st.id, isAbsent ? 'PRESENT' : 'ABSENT')}
                       className={`inline-flex min-h-[44px] w-[84px] shrink-0 items-center justify-center rounded-xl px-2 text-sm font-black transition ${
                         isAbsent
@@ -1579,7 +1579,7 @@ export default function ProfessorAttendanceClient({
                           : 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-300'
                       }`}
                     >
-                      {isAbsent ? '????' : '????'}
+                      {isAbsent ? 'حاضر' : 'غایب'}
                     </button>
                   </li>
                 );
