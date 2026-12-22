@@ -229,7 +229,7 @@ const filteredCatalog = useMemo(() => {
  return (
  <div className="space-y-4" dir="rtl">
  <div className="card">
- <h1 className="font-black text-base">📝 ثبت‌نام به‌جای دانشجو (کارشناس آموزش)</h1>
+ <h1 className="font-black text-base"><span aria-hidden="true">📝</span> ثبت‌نام به‌جای دانشجو (کارشناس آموزش)</h1>
  <p className="text-xs text-slate-500 mt-1">تک‌ثبت‌نام، ثبت‌نام/حذف دسته‌جمعی با امکان نادیده‌گرفتن آیین‌نامه (با دلیل) — همه با ردگیری «چه کسی، چه زمانی، چرا».</p>
  </div>
 
@@ -289,10 +289,10 @@ const filteredCatalog = useMemo(() => {
  {/* ── پنل اخطار‌های آیین‌نامه (مشروطی/سنوات/مالی) برای صدور مجوز ── */}
  {selStudent && warnings.length > 0 && (
  <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3 space-y-1">
- <p className="text-xs font-black text-amber-900">⚠️ اخطار‌های آیین‌نامهٔ این دانشجو:</p>
+ <p className="text-xs font-black text-amber-900"><span aria-hidden="true">⚠️</span> اخطار‌های آیین‌نامهٔ این دانشجو:</p>
  {warnings.map((w, i) => (
  <p key={i} className={'text-2xs font-bold ' + (w.level === 'block' ? 'text-red-700' : 'text-amber-800')}>
- {w.level === 'block' ? '❌' : '⚠'} {w.title}: {w.detail}
+ {w.level === 'block' ? <><span aria-hidden="true">{"❌"}</span></> : <><span aria-hidden="true">{"⚠"}</span></>} {w.title}: {w.detail}
  </p>
  ))}
  <p className="text-3xs text-amber-800">برای صدور مجوز با وجود اخطار، تیک «نادیده‌گرفتن» را فعال و دلیل را بنویس — اخطار‌های نادیده‌گرفته‌شده در تاریخچه ثبت می‌شوند.</p>
@@ -303,13 +303,14 @@ const filteredCatalog = useMemo(() => {
  {(selStudent || selOffering) && (
  <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
  <div className="flex items-center justify-between gap-2">
- <h3 className="text-xs font-black text-indigo-900">📚 چارت و کاتالوگِ {selStudent?.name || 'دانشجو'} — درس‌های خودِ دانشجو در ترم {catalogLoading && '(در حال بارگذاری…)'}</h3>
+ <h3 className="text-xs font-black text-indigo-900"><span aria-hidden="true">📚</span> چارت و کاتالوگِ {selStudent?.name || 'دانشجو'} — درس‌های خودِ دانشجو در ترم {catalogLoading && '(در حال بارگذاری…)'}</h3>
  <input value={catalogQuery} onChange={e => setCatalogQuery(e.target.value)} placeholder="جست‌وجوی کد/نام درس…" className="w-48 border border-slate-300 rounded-lg px-2 py-1 text-xs" />
  </div>
 
  {catalogErr && (
  <div className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-2xs font-black text-rose-800">
- ⚠ خطا در بارگذاری کاتالوگ: {catalogErr}
+ 
+ <span aria-hidden="true">⚠</span> خطا در بارگذاری کاتالوگ: {catalogErr}
  </div>
  )}
 
@@ -318,25 +319,25 @@ const filteredCatalog = useMemo(() => {
  <div className="rounded-lg bg-white border border-indigo-200 p-2 text-2xs space-y-1">
  <p className="font-black text-indigo-900">
  {chartInfo.versionCode ? `چارت ${chartInfo.versionCode}${chartInfo.title ? ` «${chartInfo.title}»` : ''}` : 'چارت رشته'}
- {' — '}🗂 کل چارت: {(chartInfo.chartTotalCount ?? chartInfo.chartCount).toLocaleString('fa-IR')}
+ {' — '}<span aria-hidden="true">🗂</span> کل چارت: {(chartInfo.chartTotalCount ?? chartInfo.chartCount).toLocaleString('fa-IR')}
  {' '}درس (در این ترم ارائه: {(chartInfo.chartOfferedCount ?? chartInfo.chartCount).toLocaleString('fa-IR')})
- {' · '}🌐 مشترک: {chartInfo.commonCount.toLocaleString('fa-IR')}
- {' · '}📦 خارج از چارت: {chartInfo.otherCount.toLocaleString('fa-IR')} <span className="text-slate-400">(پنهان)</span>
+ {' · '}<span aria-hidden="true">🌐</span> مشترک: {chartInfo.commonCount.toLocaleString('fa-IR')}
+ {' · '}<span aria-hidden="true">📦</span> خارج از چارت: {chartInfo.otherCount.toLocaleString('fa-IR')} <span className="text-slate-400">(پنهان)</span>
  </p>
  {chartInfo.effectiveMaxUnits != null && (
  <p className={'font-black ' + (chartInfo.currentUnits >= chartInfo.effectiveMaxUnits ? 'text-rose-700' : 'text-slate-700')}>
  سقف واحد: {chartInfo.currentUnits}/{chartInfo.effectiveMaxUnits}
- {chartInfo.currentUnits >= chartInfo.effectiveMaxUnits && ' — ⚠ به سقف رسیده؛ افزودن نیازمند نادیده‌گرفتن با دلیل است.'}
+ {chartInfo.currentUnits >= chartInfo.effectiveMaxUnits && <>{" — "}<span aria-hidden="true">{"⚠"}</span>{" به سقف رسیده؛ افزودن نیازمند نادیده‌گرفتن با دلیل است."}</>}
  </p>
  )}
- {chartInfo.message && <p className="text-amber-700 font-bold">⚠ {chartInfo.message}</p>}
+ {chartInfo.message && <p className="text-amber-700 font-bold"><span aria-hidden="true">⚠</span> {chartInfo.message}</p>}
  </div>
  )}
 
  {/* ── درس‌های ثبت‌شدهٔ فعلی دانشجو (قابل حذف/اصلاح) ── */}
  {enrolled.length > 0 && (
  <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-2 space-y-1">
- <p className="text-2xs font-black text-rose-900">✅ درس‌های ثبت‌شدهٔ این ترم ({enrolled.length}) — برای اصلاح/حذف:</p>
+ <p className="text-2xs font-black text-rose-900"><span aria-hidden="true">✅</span> درس‌های ثبت‌شدهٔ این ترم ({enrolled.length}) — برای اصلاح/حذف:</p>
  {enrolled.map(e => (
  <div key={e.enrollmentId} className="flex flex-wrap items-center gap-2 text-2xs">
  <span className="font-bold text-slate-800">{e.code} {e.title} <span className="text-slate-500">(گ{e.groupNumber})</span></span>
@@ -361,13 +362,14 @@ const filteredCatalog = useMemo(() => {
  <button onClick={() => setScopeFilter(scopeFilter === 'other' ? 'mine' : 'other')}
  title="درس‌های خارج از چارتِ رشتهٔ دانشجو (رشته/مقطع دیگر) — ثبتشان نیازمند نادیده‌گرفتن آیین‌نامه با دلیل است"
  className={`px-2.5 py-1 rounded-lg text-2xs font-black transition border ${scopeFilter === 'other' ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'}`}>
- ⚠ خارج از چارت {chartInfo?.otherCount ? `(${chartInfo.otherCount.toLocaleString('fa-IR')})` : ''}
+ 
+ <span aria-hidden="true">⚠</span> خارج از چارت {chartInfo?.otherCount ? `(${chartInfo.otherCount.toLocaleString('fa-IR')})` : ''}
  </button>
  </div>
 
  {scopeFilter === 'other' && (
  <div className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-2xs font-black text-rose-800 space-y-1">
- <p>⛔ حالت «خارج از چارت» روشن است: این درس‌ها در برنامهٔ درسی رشتهٔ این دانشجو نیستند.</p>
+ <p><span aria-hidden="true">⛔</span> حالت «خارج از چارت» روشن است: این درس‌ها در برنامهٔ درسی رشتهٔ این دانشجو نیستند.</p>
  <p className="font-bold">برای ثبتشان باید تیک «نادیده‌گرفتن آیین‌نامه» را با دلیل روشن بزنید؛ نام کاربر، دلیل و درس در تاریخچه ثبت می‌شود. برای برگشتن، دوباره همین دکمه را بزن.</p>
  </div>
  )}
@@ -400,7 +402,7 @@ const filteredCatalog = useMemo(() => {
  {c.scope === 'chart' ? 'چارت' : c.scope === 'common' ? 'مشترک' : 'خارج'}
  </span>
  {c.prereq && !c.prereqMissing && <span className="text-3xs text-amber-700 font-bold">پیش‌نیاز: {c.prereq}</span>}
- {c.prereqMissing && <span className="text-3xs font-black text-rose-700 rounded-full bg-rose-100 px-2 py-0.5">⛔ پیش‌نیاز ناقص: {c.prereqMissing}</span>}
+ {c.prereqMissing && <span className="text-3xs font-black text-rose-700 rounded-full bg-rose-100 px-2 py-0.5"><span aria-hidden="true">⛔</span> پیش‌نیاز ناقص: {c.prereqMissing}</span>}
  {c.conflicts && c.conflicts.length > 0 && (
  <span className="text-3xs font-black text-rose-700 rounded-full bg-rose-100 px-2 py-0.5">تداخل: {c.conflicts[0]}</span>
  )}
@@ -410,7 +412,7 @@ const filteredCatalog = useMemo(() => {
  <p className="p-3 text-xs text-slate-400">
  {scopeFilter === 'other'
  ? 'درسی خارج از چارت در این ترم ارائه نشده است.'
- : 'در این فیلتر چیزی نیست — «فقط چارت» یا «⚠ خارج از چارت» را امتحان کنید.'}
+ : <>{"در این فیلتر چیزی نیست — «فقط چارت» یا «"}<span aria-hidden="true">{"⚠"}</span>{" خارج از چارت» را امتحان کنید."}</>}
  </p>
  )}
  </div>
@@ -455,7 +457,7 @@ const filteredCatalog = useMemo(() => {
 
  {/* ── انتخاب صریح دانشجو (اختیاری — مقدم بر فیلتر گروهی) ── */}
  <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-2 space-y-1.5">
- <p className="text-2xs font-black text-indigo-900">🎯 انتخاب دانشجو (اختیاری): اگر دانشجویی اضافه کنی، فقط همان‌ها در عملیات لحاظ می‌شوند و فیلتر‌های بالا نادیده گرفته می‌شود.</p>
+ <p className="text-2xs font-black text-indigo-900"><span aria-hidden="true">🎯</span> انتخاب دانشجو (اختیاری): اگر دانشجویی اضافه کنی، فقط همان‌ها در عملیات لحاظ می‌شوند و فیلتر‌های بالا نادیده گرفته می‌شود.</p>
  <div className="flex gap-1.5">
  <input value={bulkStudentQ} onChange={e => setBulkStudentQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && searchBulkStudents()} placeholder="شماره دانشجویی یا نام…" className={sel + ' flex-1'} />
  <button onClick={searchBulkStudents} className="shrink-0 px-3 rounded-xl bg-slate-800 text-white text-xs font-black">جست‌وجو</button>
@@ -496,7 +498,7 @@ const filteredCatalog = useMemo(() => {
  {filters.entryCohorts.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
  </select>
  </label>
- <button onClick={() => countBulk()} disabled={busy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white disabled:opacity-50">🔍 شمارش</button>
+ <button onClick={() => countBulk()} disabled={busy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white disabled:opacity-50"><span aria-hidden="true">🔍</span> شمارش</button>
  {bulkCount !== null && <span className="text-xs font-black text-indigo-800">{bulkCount.toLocaleString('fa-IR')} دانشجو</span>}
  </div>
  <div className="rounded-xl border border-slate-200 p-2 max-h-64 overflow-y-auto space-y-1">
@@ -510,8 +512,8 @@ const filteredCatalog = useMemo(() => {
  </div>
  <ManualControls override={override} setOverride={setOverride} reason={reason} setReason={setReason} />
  <div className="flex flex-wrap gap-2">
- <button onClick={() => doBulk('enroll')} disabled={busy} className="flex-1 py-2.5 rounded-xl bg-emerald-700 text-white font-black text-xs disabled:opacity-50">➕ ثبت‌نام دسته‌جمعی</button>
- <button onClick={() => doBulk('drop')} disabled={busy} className="flex-1 py-2.5 rounded-xl bg-rose-700 text-white font-black text-xs disabled:opacity-50">➖ حذف دسته‌جمعی</button>
+ <button onClick={() => doBulk('enroll')} disabled={busy} className="flex-1 py-2.5 rounded-xl bg-emerald-700 text-white font-black text-xs disabled:opacity-50"><span aria-hidden="true">➕</span> ثبت‌نام دسته‌جمعی</button>
+ <button onClick={() => doBulk('drop')} disabled={busy} className="flex-1 py-2.5 rounded-xl bg-rose-700 text-white font-black text-xs disabled:opacity-50"><span aria-hidden="true">➖</span> حذف دسته‌جمعی</button>
  </div>
  </div>
  )}
@@ -545,7 +547,7 @@ const filteredCatalog = useMemo(() => {
  </label>
  </div>
  <div className="flex flex-wrap items-center gap-2">
- <button onClick={() => countBulk(activateFilter())} disabled={busy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white disabled:opacity-50">🔍 شمارش</button>
+ <button onClick={() => countBulk(activateFilter())} disabled={busy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white disabled:opacity-50"><span aria-hidden="true">🔍</span> شمارش</button>
  {bulkCount !== null && <span className="text-xs font-black text-indigo-800">{bulkCount.toLocaleString('fa-IR')} دانشجو</span>}
  <button disabled={busy} className="rounded-xl bg-emerald-700 px-5 py-2 text-white font-black text-xs disabled:opacity-50"
  onClick={async () => {
@@ -555,7 +557,7 @@ const filteredCatalog = useMemo(() => {
  const r = await a;
  setMsg(r.ok ? { kind: 'ok', text: `✅ فعال‌سازی ترم: ${r.updated} دانشجو` } : { kind: 'err', text: r.error ?? '' });
  setBusy(false);
- }}>🔋 فعال‌سازی در ترم</button>
+ }}><span aria-hidden="true">🔋</span> فعال‌سازی در ترم</button>
  <button disabled={busy} className="rounded-xl bg-rose-700 px-5 py-2 text-white font-black text-xs disabled:opacity-50"
  onClick={async () => {
  if (!(await askConfirm({ title: `غیرفعال‌سازی ${bulkCount ?? '?'} دانشجو در ترم؟` }))) return;
@@ -563,14 +565,14 @@ const filteredCatalog = useMemo(() => {
  const r = await activateTermForFilter(activateFilter(), false).catch(() => ({ ok: false as const, error: 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' }));
  setMsg(r.ok ? { kind: 'ok', text: `✅ غیرفعال‌سازی: ${r.updated} دانشجو` } : { kind: 'err', text: r.error ?? '' });
  setBusy(false);
- }}>➖ غیرفعال‌سازی در ترم</button>
+ }}><span aria-hidden="true">➖</span> غیرفعال‌سازی در ترم</button>
  </div>
  </div>
  )}
 
  {tab === 'history' && (
  <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
- <div className="p-3 border-b bg-slate-50 font-black text-sm">🗂️ ثبت‌نام‌های انجام‌شده توسط کارشناس (آخرین ۵۰)</div>
+ <div className="p-3 border-b bg-slate-50 font-black text-sm"><span aria-hidden="true">🗂️</span> ثبت‌نام‌های انجام‌شده توسط کارشناس (آخرین ۵۰)</div>
  <div className="max-h-[30rem] overflow-y-auto">
  <table className="w-full text-xs rt rt--scroll">
  <thead className="sticky top-0 bg-slate-100 text-slate-600"><tr>

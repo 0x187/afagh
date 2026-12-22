@@ -99,12 +99,12 @@ export default async function GradeAuditPage({ searchParams }: { searchParams: P
  return (
  <div className="space-y-4 p-4" dir="rtl">
  <div className="flex items-center justify-between">
- <h1 className="font-extrabold text-lg">📜 لاگ سراسری تغییرات نمرات (Audit Trail)</h1>
+ <h1 className="font-extrabold text-lg"><span aria-hidden="true">📜</span> لاگ سراسری تغییرات نمرات (Audit Trail)</h1>
  <Link prefetch={false} href="/admin/students" className="text-xs font-bold text-indigo-700 hover:underline">← بازگشت به پرونده‌ها</Link>
  </div>
  {/* ── درخواست‌های بازگشایی در انتظار بررسی (دومرحله‌ای) ── */}
  <div className="border border-amber-300 rounded-lg bg-amber-50 p-3 space-y-2">
- <h2 className="font-black text-sm text-amber-900">🔓 درخواست‌های بازگشایی نمرات نهایی‌شده ({openUnfinalize.length.toLocaleString('fa-IR')})</h2>
+ <h2 className="font-black text-sm text-amber-900"><span aria-hidden="true">🔓</span> درخواست‌های بازگشایی نمرات نهایی‌شده ({openUnfinalize.length.toLocaleString('fa-IR')})</h2>
  {openUnfinalize.length === 0 ? (
  <p className="text-2xs text-amber-800 font-bold">درخواست بازی وجود ندارد.</p>
  ) : (
@@ -131,7 +131,7 @@ export default async function GradeAuditPage({ searchParams }: { searchParams: P
  <td className="p-2 font-bold">{r.requesterFirstName || r.requesterLastName ? `${r.requesterFirstName ?? ''} ${r.requesterLastName ?? ''}`.trim() : '—'}</td>
  <td className="p-2 max-w-xs truncate" title={r.reason}>{r.reason}</td>
  <td className="p-2 font-mono" dir="ltr">{r.createdAt ? formatJalaliDateTime(r.createdAt as unknown as string) : '—'}</td>
- <td className="p-2">{r.status === 'PENDING' ? <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-bold text-3xs">مرحلهٔ ۱ ⏳</span> : <span className="px-2 py-0.5 rounded bg-indigo-200 text-indigo-900 font-bold text-3xs">در انتظار معاون آموزشی</span>}</td>
+ <td className="p-2">{r.status === 'PENDING' ? <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-bold text-3xs">مرحلهٔ ۱ <span aria-hidden="true">⏳</span></span> : <span className="px-2 py-0.5 rounded bg-indigo-200 text-indigo-900 font-bold text-3xs">در انتظار معاون آموزشی</span>}</td>
  <td className="p-2"><UnfinalizeReviewClient requestId={r.id} currentStage={r.status as 'PENDING' | 'REVIEWED'} canFinalApprove={canFinalApprove} /></td>
  </tr>
  ))}

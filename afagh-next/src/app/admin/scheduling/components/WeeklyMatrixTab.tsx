@@ -29,7 +29,7 @@ export default function WeeklyMatrixTab() {
  <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
  <div className="flex items-center gap-3">
- <span className="text-2xl p-2.5 rounded-2xl bg-purple-100 text-purple-900">👨‍🏫</span>
+ <span className="text-2xl p-2.5 rounded-2xl bg-purple-100 text-purple-900"><span aria-hidden="true">👨‍🏫</span></span>
  <div>
  <label className="text-xs font-bold text-slate-500 block mb-0.5">انتخاب استاد جهت بررسی و کنترل برنامه هفتگی:</label>
  <select
@@ -51,10 +51,11 @@ export default function WeeklyMatrixTab() {
  onClick={() => handleOpenEditProfAvailability(inspectorProfId)}
  className="px-3.5 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-xs shadow flex items-center gap-1.5"
  >
- <span>✏️ ویرایش ساعات حضور این استاد</span>
+ <span><span aria-hidden="true">✏️</span> ویرایش ساعات حضور این استاد</span>
  </button>
  <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300">
- ✅ وضعیت تداخل: صفر
+ 
+ <span aria-hidden="true">✅</span> وضعیت تداخل: صفر
  </span>
  </div>
  </div>
@@ -106,7 +107,8 @@ export default function WeeklyMatrixTab() {
  <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
  <h3 className="font-extrabold text-slate-900 text-base">
- 🗓️ جدول برنامه هفتگی اختصاصی: {inspectorProf.name}
+ 
+ <span aria-hidden="true">🗓️</span> جدول برنامه هفتگی اختصاصی: {inspectorProf.name}
  </h3>
  <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg">
  سناریوی محاسباتی: {currentScenario.title.split(':')[0]}
@@ -175,11 +177,11 @@ export default function WeeklyMatrixTab() {
   </div>
   </div>
   <div className="text-2xs text-slate-600 flex items-center justify-between font-bold">
-  <span>🎓 {offering.programTitle}</span>
+  <span><span aria-hidden="true">🎓</span> {offering.programTitle}</span>
   <span className="text-3xs text-indigo-700 font-mono">{offering.cohortTitle.split('(')[1]?.replace(')', '') || offering.cohortTitle}</span>
   </div>
   <div className="text-2xs font-extrabold text-emerald-800 flex items-center justify-between pt-1 border-t border-slate-100">
-  <span>🏛️ {schedule.roomName}</span>
+  <span><span aria-hidden="true">🏛️</span> {schedule.roomName}</span>
   <span className="text-3xs text-slate-500 font-normal">{faNum(offering.units)} واحد</span>
   </div>
   </div>
@@ -192,8 +194,8 @@ export default function WeeklyMatrixTab() {
   availabilityStatus === 'PREF' ? 'text-emerald-700' :
   availabilityStatus === 'AVAIL' ? 'text-amber-700' : 'text-slate-400'
   }`}>
-  {availabilityStatus === 'PREF' ? '🟩 اولویت استاد' :
-  availabilityStatus === 'AVAIL' ? '🟨 قابل حضور (اعلام استاد)' : '☁️ اعلام نشده — بدون قید'}
+  {availabilityStatus === 'PREF' ? <><span aria-hidden="true">{"🟩"}</span>{" اولویت استاد"}</> :
+  availabilityStatus === 'AVAIL' ? <><span aria-hidden="true">{"🟨"}</span>{" قابل حضور (اعلام استاد)"}</> : <><span aria-hidden="true">{"☁️"}</span>{" اعلام نشده — بدون قید"}</>}
   </span>
  </div>
  )}
@@ -211,7 +213,8 @@ export default function WeeklyMatrixTab() {
  {unmatchedOfferings.length > 0 && (
  <div className="bg-white rounded-2xl p-5 shadow-sm border border-amber-200 space-y-2">
  <h3 className="font-extrabold text-slate-900 text-sm">
- ⏱️ درس‌های خارج از زنگ‌های تعریف‌شده ({faNum(unmatchedOfferings.length)})
+ 
+ <span aria-hidden="true">⏱️</span> درس‌های خارج از زنگ‌های تعریف‌شده ({faNum(unmatchedOfferings.length)})
  </h3>
  <p className="text-2xs text-slate-500">
  ساعت این کلاس‌ها داخل بازهٔ زنگ‌های تنظیم‌شده (۰۸:۰۰–۱۹:۳۰) نمی‌افتد؛ برای دیده‌شدن در جدول،

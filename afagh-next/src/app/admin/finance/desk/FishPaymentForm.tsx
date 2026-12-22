@@ -150,7 +150,8 @@ export default function FishPaymentForm(props: {
           </div>
           <div className="flex justify-center print:hidden">
             <button type="button" onClick={() => window.print()} className="rounded-lg bg-slate-700 hover:bg-slate-800 px-4 py-1.5 text-xs font-bold text-white">
-              🖨️ چاپ رسید #{receipt.ledgerId}
+              
+              <span aria-hidden="true">🖨️</span> چاپ رسید #{receipt.ledgerId}
             </button>
           </div>
         </>
@@ -158,7 +159,7 @@ export default function FishPaymentForm(props: {
 
       <form onSubmit={submit} className="card space-y-3 print:hidden">
       <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-        <h3 className="text-sm font-black text-slate-800">🧾 ثبت پرداخت / فیش بانکی</h3>
+        <h3 className="text-sm font-black text-slate-800"><span aria-hidden="true">🧾</span> ثبت پرداخت / فیش بانکی</h3>
         <span className="text-3xs text-slate-500">فیلد‌های ستاره‌دار الزامی‌اند</span>
       </div>
 

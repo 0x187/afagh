@@ -133,7 +133,7 @@ export default function GradeObjectionPanel({
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden print:hidden">
       <div className="bg-slate-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-extrabold text-sm">📑 کارنامه نیمسال، اعتراض به نمره و بازبینی برگه</h3>
+        <h3 className="font-extrabold text-sm"><span aria-hidden="true">📑</span> کارنامه نیمسال، اعتراض به نمره و بازبینی برگه</h3>
         <span className="text-2xs font-bold text-slate-200">
           دو مسیر جدا بر اساس وضعیت نمره
         </span>
@@ -255,17 +255,20 @@ export default function GradeObjectionPanel({
                         )}
                         {r.isEquivRow && r.hasGrade && (
                           <p className="text-3xs text-teal-800 bg-teal-50 border border-teal-200 rounded px-1.5 py-0.5 font-bold leading-4">
-                            📎 معادل‌سازی/میهمانی — برگه در دانشگاه میزبان است و بازبینی با همان دانشگاه انجام می‌شود.
+                            
+                            <span aria-hidden="true">📎</span> معادل‌سازی/میهمانی — برگه در دانشگاه میزبان است و بازبینی با همان دانشگاه انجام می‌شود.
                           </p>
                         )}
                         {winBlocked && r.hasGrade && (
                           <p className="text-3xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 font-bold leading-4" title="طبق آیین‌نامه، استاد برگه را تا یک نیمسال نگه میدارد">
-                            ⏳ برگهٔ این نیمسال در مهلت نگهداری ({faNum(win?.windowTerms ?? 1)} نیمسال) نیست؛ برای موارد خاص از آموزش بخواهید پنجرهٔ بازبینی باز کند.
+                            
+                            <span aria-hidden="true">⏳</span> برگهٔ این نیمسال در مهلت نگهداری ({faNum(win?.windowTerms ?? 1)} نیمسال) نیست؛ برای موارد خاص از آموزش بخواهید پنجرهٔ بازبینی باز کند.
                           </p>
                         )}
                         {win?.granted && r.hasGrade && r.isFinalized && !st.review && (
                           <p className="text-3xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5 font-bold leading-4">
-                            🔓 پنجرهٔ بازبینی توسط آموزش تا {win.grantUntil ? formatJalaliDate(win.grantUntil) : '—'} باز شده است.
+                            
+                            <span aria-hidden="true">🔓</span> پنجرهٔ بازبینی توسط آموزش تا {win.grantUntil ? formatJalaliDate(win.grantUntil) : '—'} باز شده است.
                           </p>
                         )}
                         {!r.hasGrade && (
@@ -300,7 +303,7 @@ export default function GradeObjectionPanel({
               </p>
             ) : (
               <div className="rounded-lg border border-rose-300 bg-rose-50 p-2 text-2xs leading-5 text-rose-900 space-y-1.5">
-                <p className="font-extrabold">⚠️ توجه:</p>
+                <p className="font-extrabold"><span aria-hidden="true">⚠️</span> توجه:</p>
                 <p>
                   اگر در بازبینی برگه نمره تغییر کند، نمرهٔ جدید <b>با حکم شورای آموزشی</b> اعمال خواهد شد؛
                   <b> حتی اگر نمرهٔ کمتری به دست آید، همان نمرهٔ کمتر در کارنامهٔ شما اعمال می‌شود.</b>
@@ -340,8 +343,8 @@ export default function GradeObjectionPanel({
       {done && (
         <div className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-2xs font-bold text-emerald-900">
           {done.mode === 'OBJECTION'
-            ? '✅ اعتراض شما ثبت شد و برای بررسی به استاد درس ارسال شد.'
-            : '✅ درخواست بازبینی برگه ثبت شد و برای بررسی به مدیرگروه ارسال شد.'}
+            ? <><span aria-hidden="true">{"✅"}</span>{" اعتراض شما ثبت شد و برای بررسی به استاد درس ارسال شد."}</>
+            : <><span aria-hidden="true">{"✅"}</span>{" درخواست بازبینی برگه ثبت شد و برای بررسی به مدیرگروه ارسال شد."}</>}
         </div>
       )}
     </div>

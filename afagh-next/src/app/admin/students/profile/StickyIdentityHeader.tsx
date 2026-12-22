@@ -118,7 +118,8 @@ export default function StickyIdentityHeader({
  className="rounded border border-slate-400 bg-white px-2 py-1 text-2xs font-bold hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
  title="پروندهٔ قبلی"
  >
- قبلی ▶
+ 
+ قبلی <span aria-hidden="true">▶</span>
  </button>
  )}
  {onNext && (
@@ -129,7 +130,8 @@ export default function StickyIdentityHeader({
  className="rounded border border-slate-400 bg-white px-2 py-1 text-2xs font-bold hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
  title="پروندهٔ بعدی"
  >
- ◀ بعدی
+ 
+ <span aria-hidden="true">◀</span> بعدی
  </button>
  )}
 
@@ -144,7 +146,8 @@ export default function StickyIdentityHeader({
  className="rounded bg-indigo-700 px-3 py-1.5 text-2xs font-bold text-white shadow-sm hover:bg-indigo-800"
  title="ویرایش پرونده"
  >
- ✏️ ویرایش
+ 
+ <span aria-hidden="true">✏️</span> ویرایش
  </button>
  ) : (
  <>
@@ -155,7 +158,8 @@ export default function StickyIdentityHeader({
  className="rounded bg-emerald-700 px-3 py-1.5 text-2xs font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-50"
  title="ذخیرهٔ تغییرات"
  >
- 💾 {saving ? 'در حال ذخیره…' : 'ذخیره'}
+ 
+ <span aria-hidden="true">💾</span> {saving ? 'در حال ذخیره…' : 'ذخیره'}
  </button>
  <button
  type="button"
@@ -164,7 +168,8 @@ export default function StickyIdentityHeader({
  className="rounded border border-slate-400 bg-white px-3 py-1.5 text-2xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
  title="انصراف و بازگشت به مقادیر ذخیره‌شده"
  >
- ↩ انصراف
+ 
+ <span aria-hidden="true">↩</span> انصراف
  </button>
  </>
  )}

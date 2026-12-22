@@ -115,12 +115,12 @@ export default function TuitionTab({ sourceCode, formulas, runs, financialCount 
  />
  <ReportBox report={report} />
  <div className="flex flex-wrap gap-2">
- <a className="btn-ghost" href={`/api/admin/migration/export?kind=legacy-financial&sourceCode=${encodeURIComponent(sourceCode)}`}>⬇ خروجی اکسل داده‌های مالی و فرمول‌ها</a>
+ <a className="btn-ghost" href={`/api/admin/migration/export?kind=legacy-financial&sourceCode=${encodeURIComponent(sourceCode)}`}><span aria-hidden="true">⬇</span> خروجی اکسل داده‌های مالی و فرمول‌ها</a>
  <button className="btn-ghost" disabled={!!busy} onClick={applyFormulas}>
- {busy === 'apply' ? '…' : '⤴ اعمال فرمول‌ها روی قواعد مالی ترم'}
+ {busy === 'apply' ? '…' : <><span aria-hidden="true">{"⤴"}</span>{" اعمال فرمول‌ها روی قواعد مالی ترم"}</>}
  </button>
  <button className="btn-ghost" disabled={!!busy || !financialCount} onClick={() => acceptBalance('all')}>
- {busy === 'bal' ? '…' : '💠 پذیرش تراز قدیمی به‌عنوان مانده اولیه'}
+ {busy === 'bal' ? '…' : <><span aria-hidden="true">{"💠"}</span>{" پذیرش تراز قدیمی به‌عنوان مانده اولیه"}</>}
  </button>
  </div>
  <Msg kind="info">
@@ -148,7 +148,7 @@ export default function TuitionTab({ sourceCode, formulas, runs, financialCount 
  <input className="input md:col-span-3" placeholder="کد ترم (خالی = همهٔ ترم‌ها)" value={termCode} onChange={e => setTermCode(e.target.value)} />
  <input className="input md:col-span-3" type="number" min={0} placeholder="رواداری (ریال)" value={tolerance} onChange={e => setTolerance(e.target.value)} />
  <button className="btn-primary md:col-span-3" disabled={!!busy || !financialCount} onClick={compare}>
- {busy === 'cmp' ? '…' : '🔍 مقایسهٔ فرمول با دادهٔ قدیمی'}
+ {busy === 'cmp' ? '…' : <><span aria-hidden="true">{"🔍"}</span>{" مقایسهٔ فرمول با دادهٔ قدیمی"}</>}
  </button>
  <p className="md:col-span-3 text-2xs text-slate-400">
  {fmt(formulas.length)} فرمول · {fmt(financialCount)} ردیف مالی قدیمی
@@ -170,7 +170,7 @@ export default function TuitionTab({ sourceCode, formulas, runs, financialCount 
  <Stat label="اختلاف کل (ریال)" value={summary.sumDiff} tone={summary.sumDiff === 0 ? 'green' : 'red'} />
  </div>
  <div className="flex flex-wrap gap-2">
- <a className="btn-ghost" href={`/api/admin/migration/export?kind=tuition-compare&runId=${summary.runId}`}>⬇ خروجی اکسل این مقایسه</a>
+ <a className="btn-ghost" href={`/api/admin/migration/export?kind=tuition-compare&runId=${summary.runId}`}><span aria-hidden="true">⬇</span> خروجی اکسل این مقایسه</a>
  {(summary.mismatched > 0 || summary.unresolved > 0) && (
  <button className="btn-ghost" disabled={!!busy} onClick={() => acceptBalance('mismatch')}>
  {busy === 'bal' ? '…' : `💠 پذیرش تراز قدیمی برای ${fmt(summary.mismatched + summary.unresolved)} ردیف مغایر`}

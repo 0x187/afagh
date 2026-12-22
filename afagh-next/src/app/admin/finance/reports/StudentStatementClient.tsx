@@ -212,7 +212,7 @@ export default function StudentStatementClient({
   /** چاپ: همان منطق کارنامهٔ تحصیلی (کپی ایزولهٔ .transcript-print-area + A4) */
   const printStatement = () => doPrintTranscript('landscape');
 
-  if (loading) return <div className="card p-6 text-center text-slate-500">⏳ در حال بارگذاری صورت حساب...</div>;
+  if (loading) return <div className="card p-6 text-center text-slate-500"><span aria-hidden="true">⏳</span> در حال بارگذاری صورت حساب...</div>;
 
   const totals = data.reduce(
     (acc, d) => ({
@@ -236,34 +236,35 @@ export default function StudentStatementClient({
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-l from-slate-800 via-indigo-900 to-indigo-700 p-4 text-white shadow-lg print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-black sm:text-lg">📄 صورت‌حساب مالی — {studentName}</h1>
+            <h1 className="text-base font-black sm:text-lg"><span aria-hidden="true">📄</span> صورت‌حساب مالی — {studentName}</h1>
             <p className="mt-1 text-2xs text-indigo-100/90">
               شمارهٔ دانشجویی: <span dir="ltr" className="font-mono">{studentCode}</span> — ۹ مشخصهٔ سما (ثابت/متغیر/پرداختی/تخفیف ثابت/متغیر/موضوعی + و − /بنیاد/وام)
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={printStatement} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm">
-              🖨️ چاپ / PDF رسمی
+              
+              <span aria-hidden="true">🖨️</span> چاپ / PDF رسمی
             </button>
             <button
               onClick={() => setViewMode(v => v === 'table' ? 'chart' : 'table')}
               className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
             >
-              {viewMode === 'table' ? '📊 نمودار روند' : '📊 بستن نمودار'}
+              {viewMode === 'table' ? <><span aria-hidden="true">{"📊"}</span>{" نمودار روند"}</> : <><span aria-hidden="true">{"📊"}</span>{" بستن نمودار"}</>}
             </button>
             <button
               onClick={exportCSV}
               disabled={exporting === 'csv'}
               className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
             >
-              {exporting === 'csv' ? '⏳…' : '📥 CSV'}
+              {exporting === 'csv' ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📥"}</span>{" CSV"}</>}
             </button>
             <button
               onClick={exportText}
               disabled={exporting === 'txt'}
               className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
             >
-              {exporting === 'txt' ? '⏳…' : '📥 متن'}
+              {exporting === 'txt' ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📥"}</span>{" متن"}</>}
             </button>
           </div>
         </div>

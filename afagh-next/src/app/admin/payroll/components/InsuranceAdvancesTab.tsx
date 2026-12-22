@@ -25,7 +25,8 @@ export default function InsuranceAdvancesTab({ state, api }: Props) {
  <div>
  <div className="flex items-center gap-2">
  <h2 className="font-black text-slate-900 text-base">
- 🏥 مدیریت هوشمند بیمه روزانه تامین اجتماعی، مالیات تکلیفی و مساعده‌های میان‌ترم
+ 
+ <span aria-hidden="true">🏥</span> مدیریت هوشمند بیمه روزانه تامین اجتماعی، مالیات تکلیفی و مساعده‌های میان‌ترم
  </h2>
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-emerald-100 text-emerald-900 border border-emerald-200">
  قانون یک روز بیمه به ازای هر روز حضور
@@ -159,7 +160,7 @@ export default function InsuranceAdvancesTab({ state, api }: Props) {
  : 'bg-slate-100 text-slate-400 border border-slate-200'
  }`}
  >
- {prof.canRequestAdvance ? '🔓 منو در پنل فعال است' : '🔒 پنهان از دید استاد'}
+ {prof.canRequestAdvance ? <><span aria-hidden="true">{"🔓"}</span>{" منو در پنل فعال است"}</> : <><span aria-hidden="true">{"🔒"}</span>{" پنهان از دید استاد"}</>}
  </button>
  </td>
 
@@ -192,7 +193,8 @@ export default function InsuranceAdvancesTab({ state, api }: Props) {
  }}
  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-3xs shadow-xs"
  >
- پرداخت علی‌الحساب 💳
+ 
+ پرداخت علی‌الحساب <span aria-hidden="true">💳</span>
  </button>
  )}
  </td>

@@ -59,7 +59,7 @@ export default async function ExamReviewsPage({ searchParams }: {
       {privileged && (
         <section className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
           <div>
-            <h2 className="font-black text-slate-900">🔓 پنجرهٔ بازبینی برگه برای دانشجوی خاص (موارد خاص)</h2>
+            <h2 className="font-black text-slate-900"><span aria-hidden="true">🔓</span> پنجرهٔ بازبینی برگه برای دانشجوی خاص (موارد خاص)</h2>
             <p className="mt-1 text-2xs leading-5 text-slate-600">
               طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است و «درخواست بازبینی برگه» فقط برای نیمسال جاری و نیمسال قبل پذیرفته می‌شود.
               برای موارد خاص (مثلاً درس‌های دو نیمسال قبل)، تا تاریخ مشخصی برای این دانشجو پنجره باز کنید؛ دانشجو تا آن تاریخ می‌تواند درخواست بازبینی بدهد.

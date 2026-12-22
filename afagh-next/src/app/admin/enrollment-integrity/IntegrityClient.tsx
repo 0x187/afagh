@@ -308,7 +308,8 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  {!drift.length ? (
  <tr>
  <td colSpan={8} className="px-2 py-6 text-center text-slate-500">
- شمارندهٔ همهٔ ارائه‌ها با شمارش واقعی یکی است. 🎉
+ 
+ شمارندهٔ همهٔ ارائه‌ها با شمارش واقعی یکی است. <span aria-hidden="true">🎉</span>
  </td>
  </tr>
  ) : (
@@ -402,7 +403,8 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  {!duplicates.length ? (
  <tr>
  <td colSpan={4} className="px-2 py-6 text-center text-slate-500">
- هیچ گروه تکراریِ فعالی در این دانشگاه نیست. 🎉
+ 
+ هیچ گروه تکراریِ فعالی در این دانشگاه نیست. <span aria-hidden="true">🎉</span>
  </td>
  </tr>
  ) : (

@@ -73,7 +73,8 @@ export default function GradeObjectionsClient(props: {
  </h2>
  {open.length === 0 ? (
  <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
- اعتراض بازی نیست ✅
+ 
+ اعتراض بازی نیست <span aria-hidden="true">✅</span>
  </div>
  ) : (
  <div className="space-y-3">

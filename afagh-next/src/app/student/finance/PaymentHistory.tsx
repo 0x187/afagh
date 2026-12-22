@@ -38,7 +38,7 @@ export default function PaymentHistory({
 
   return (
     <section className="card print:hidden mt-4 p-4">
-      <h2 className="font-extrabold text-slate-800 text-sm">🧾 تراکنش‌های پرداخت آنلاین من</h2>
+      <h2 className="font-extrabold text-slate-800 text-sm"><span aria-hidden="true">🧾</span> تراکنش‌های پرداخت آنلاین من</h2>
       {rows.length === 0 ? (
         <p className="mt-2 text-xs text-slate-500">هنوز پرداخت آنلاینی ثبت نشده است.</p>
       ) : (

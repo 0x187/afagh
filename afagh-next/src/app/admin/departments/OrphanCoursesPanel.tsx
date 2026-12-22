@@ -125,13 +125,14 @@ export default function OrphanCoursesPanel({
  <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
  <div className="flex items-center justify-between">
  <h3 className="font-extrabold text-slate-900 text-sm">
- 🧩 تعیین تکلیف بی‌گروه‌ها ({faNum(count)} درس{ mcount !== null ? ` · ${faNum(mcount)} رشته` : ''})
+ 
+ <span aria-hidden="true">🧩</span> تعیین تکلیف بی‌گروه‌ها ({faNum(count)} درس{ mcount !== null ? ` · ${faNum(mcount)} رشته` : ''})
  </h3>
  <button
  onClick={toggleOpen}
  className="px-4 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs"
  >
- {open ? 'بستن فهرست' : '👁 نمایش'}
+ {open ? 'بستن فهرست' : <><span aria-hidden="true">{"👁"}</span>{" نمایش"}</>}
  </button>
  </div>
 
@@ -193,7 +194,7 @@ export default function OrphanCoursesPanel({
  <tbody>
  {rows.length === 0 && (
  <tr><td colSpan={mode === 'courses' ? 4 : 3} className="p-6 text-center text-slate-400 font-bold">
- {pending ? '⏳ در حال بارگذاری…' : 'ردیفی یافت نشد.'}
+ {pending ? <><span aria-hidden="true">{"⏳"}</span>{" در حال بارگذاری…"}</> : 'ردیفی یافت نشد.'}
  </td></tr>
  )}
  {mode === 'courses' && crows.map(r => (
@@ -220,9 +221,9 @@ export default function OrphanCoursesPanel({
  </div>
 
  <div className="flex items-center justify-center gap-2 text-xs">
- <button disabled={page <= 1 || pending} onClick={() => load(mode, page - 1, q)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40">قبلی ▶</button>
+ <button disabled={page <= 1 || pending} onClick={() => load(mode, page - 1, q)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40">قبلی <span aria-hidden="true">▶</span></button>
  <span className="font-bold">صفحه {faNum(page)} از {faNum(pages)}</span>
- <button disabled={page >= pages || pending} onClick={() => load(mode, page + 1, q)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40">◀ بعدی</button>
+ <button disabled={page >= pages || pending} onClick={() => load(mode, page + 1, q)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40"><span aria-hidden="true">◀</span> بعدی</button>
  </div>
  </>
  )}

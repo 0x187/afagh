@@ -151,7 +151,7 @@ export default function GroupContentPanel({
  return (
  <div className="rounded-2xl border-2 border-slate-300 bg-white p-4">
  <div className="mb-2 flex items-center justify-between">
- <h3 className="text-sm font-bold text-slate-800">📖 دروس و رشته‌های گروه {dept.name}</h3>
+ <h3 className="text-sm font-bold text-slate-800"><span aria-hidden="true">📖</span> دروس و رشته‌های گروه {dept.name}</h3>
  <button onClick={onClose} className="text-xs text-slate-500 hover:underline">
  بستن
  </button>
@@ -198,7 +198,8 @@ export default function GroupContentPanel({
  </div>
 
  <h4 className="mb-1 text-xs font-bold text-slate-700">
- 📖 دروس ({courses.length.toLocaleString('fa-IR')})
+ 
+ <span aria-hidden="true">📖</span> دروس ({courses.length.toLocaleString('fa-IR')})
  </h4>
  <div className="mb-3 overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
@@ -221,7 +222,8 @@ export default function GroupContentPanel({
  {content === null && (
  <tr>
  <td colSpan={4} className="p-4 text-center text-slate-400">
- ⏳ در حال بارگذاری…
+ 
+ <span aria-hidden="true">⏳</span> در حال بارگذاری…
  </td>
  </tr>
  )}
@@ -253,7 +255,8 @@ export default function GroupContentPanel({
  className="text-red-500 hover:text-red-700 disabled:opacity-50"
  title="جدا کردن از گروه"
  >
- ❌
+ 
+ <span aria-hidden="true">❌</span>
  </button>
  </td>
  </tr>
@@ -263,7 +266,8 @@ export default function GroupContentPanel({
  </div>
 
  <h4 className="mb-1 text-xs font-bold text-slate-700">
- 🎓 رشته‌ها ({majors.length.toLocaleString('fa-IR')})
+ 
+ <span aria-hidden="true">🎓</span> رشته‌ها ({majors.length.toLocaleString('fa-IR')})
  </h4>
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
@@ -286,7 +290,8 @@ export default function GroupContentPanel({
  {content === null && (
  <tr>
  <td colSpan={4} className="p-4 text-center text-slate-400">
- ⏳ در حال بارگذاری…
+ 
+ <span aria-hidden="true">⏳</span> در حال بارگذاری…
  </td>
  </tr>
  )}
@@ -318,7 +323,8 @@ export default function GroupContentPanel({
  className="text-red-500 hover:text-red-700 disabled:opacity-50"
  title="جدا کردن از گروه"
  >
- ❌
+ 
+ <span aria-hidden="true">❌</span>
  </button>
  </td>
  </tr>

@@ -230,7 +230,7 @@ export default function ThesisClient(props: {
  </div>
  <div className="flex items-center gap-1 shrink-0">
  <button onClick={() => (openId === s.id ? setOpenId(null) : openDraws(s.id))} className="px-2 py-1 text-indigo-600 hover:bg-indigo-50 rounded text-2xs font-bold">
- {openId === s.id ? 'بستن ✕' : '📥 برداشت‌ها'}
+ {openId === s.id ? 'بستن ✕' : <><span aria-hidden="true">{"📥"}</span>{" برداشت‌ها"}</>}
  </button>
  {s.status === 'ONGOING' ? (
  <button onClick={() => doStatus(s.id, 'COMPLETED')} disabled={pending} className="px-2 py-1 text-emerald-600 hover:bg-emerald-50 rounded text-2xs font-bold">تکمیل</button>
@@ -238,7 +238,7 @@ export default function ThesisClient(props: {
  {s.status !== 'CANCELLED' ? (
  <button onClick={() => doStatus(s.id, 'CANCELLED')} disabled={pending} className="px-2 py-1 text-amber-600 hover:bg-amber-50 rounded text-2xs font-bold">لغو</button>
  ) : null}
- <button onClick={() => doDelete(s.id)} disabled={pending} className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-2xs font-bold">🗑️</button>
+ <button onClick={() => doDelete(s.id)} disabled={pending} className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-2xs font-bold"><span aria-hidden="true">🗑️</span></button>
  </div>
  </div>
 

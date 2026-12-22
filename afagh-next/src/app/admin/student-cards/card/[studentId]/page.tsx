@@ -111,7 +111,7 @@ export default async function StudentCardPrintPage({ params }: { params: Promise
  return (
  <div className="mx-auto max-w-3xl space-y-4 p-4" dir="rtl">
  <div className="flex items-center justify-between print:hidden">
- <h1 className="text-sm font-black text-slate-800">🪪 کارت دانشجویی — {row.firstName} {row.lastName}</h1>
+ <h1 className="text-sm font-black text-slate-800"><span aria-hidden="true">🪪</span> کارت دانشجویی — {row.firstName} {row.lastName}</h1>
  <div className="flex gap-2">
  <Link prefetch={false} href="/admin/student-cards" className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700">بازگشت</Link>
  <PrintButton />

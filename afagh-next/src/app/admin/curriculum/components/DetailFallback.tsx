@@ -26,7 +26,7 @@ export default function DetailFallback() {
 
  return (
  <div className="bg-white rounded-2xl shadow-sm border border-rose-200 p-6 text-center space-y-3">
- <div className="text-2xl">⚠️</div>
+ <div className="text-2xl"><span aria-hidden="true">⚠️</span></div>
  <h4 className="font-extrabold text-slate-900 text-sm">جزئیات این نسخه بارگذاری نشد</h4>
  <p className="text-2xs font-bold text-slate-600 max-w-xl mx-auto leading-relaxed">
  {detailError
@@ -38,13 +38,15 @@ export default function DetailFallback() {
  onClick={() => { if (selectedVersionId != null) reloadDetail(selectedVersionId); }}
  className="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-2xs transition-colors"
  >
- 🔁 تلاش دوباره
+ 
+ <span aria-hidden="true">🔁</span> تلاش دوباره
  </button>
  <button
  onClick={() => { if (typeof window !== 'undefined') window.location.reload(); }}
  className="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-2xs transition-colors"
  >
- 🔄 بارگذاری مجدد صفحه
+ 
+ <span aria-hidden="true">🔄</span> بارگذاری مجدد صفحه
  </button>
  </div>
  </div>

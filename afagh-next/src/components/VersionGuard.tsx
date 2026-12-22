@@ -67,7 +67,8 @@ export default function VersionGuard() {
       className="fixed inset-x-0 bottom-0 z-[9999] flex flex-wrap items-center justify-between gap-2 border-t border-amber-300 bg-amber-50 px-4 py-2.5 text-xs shadow-[0_-4px_16px_rgba(0,0,0,0.08)] print:hidden"
     >
       <span className="font-bold text-amber-900">
-        🔄 نسخهٔ جدید سامانه منتشر شده است. تا صفحه بازخوانی نشود، دکمه‌ها و ذخیره‌سازی‌ها کار نمی‌کنند.
+        
+        <span aria-hidden="true">🔄</span> نسخهٔ جدید سامانه منتشر شده است. تا صفحه بازخوانی نشود، دکمه‌ها و ذخیره‌سازی‌ها کار نمی‌کنند.
       </span>
       <span className="flex items-center gap-2">
         <button

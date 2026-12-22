@@ -19,14 +19,15 @@ export default async function LoginShowcasePage() {
  <div className="card">
  <div className="flex flex-wrap items-center justify-between gap-2">
  <div>
- <h2 className="font-bold text-sm">🖼️ ویترین صفحه ورود</h2>
+ <h2 className="font-bold text-sm"><span aria-hidden="true">🖼️</span> ویترین صفحه ورود</h2>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  اطلاعیه‌ها و اسلاید‌های صفحه ورود + ارم و نام دانشگاه‌ها — همه از همین‌جا مدیریت می‌شود.
  «سراسری» یعنی برای همه دانشگاه‌ها نمایش داده می‌شود.
  </p>
  </div>
  <a href="/login" target="_blank" rel="noopener noreferrer" className="btn-primary text-xs">
- 👁️ پیش‌نمایش صفحه ورود
+ 
+ <span aria-hidden="true">👁️</span> پیش‌نمایش صفحه ورود
  </a>
  </div>
  </div>

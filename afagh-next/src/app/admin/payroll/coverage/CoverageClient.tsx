@@ -140,7 +140,7 @@ export default function CoverageClient() {
  <div className="text-2xl font-bold">{loaded ? rows.length : '—'}</div>
  </div>
  <div className="border rounded-lg p-3 bg-emerald-50 border-emerald-200">
- <div className="text-xs text-emerald-700">با فرمول سفارشی ✅</div>
+ <div className="text-xs text-emerald-700">با فرمول سفارشی <span aria-hidden="true">✅</span></div>
  <div className="text-2xl font-bold text-emerald-800">{loaded ? rows.length - customMissing.length : '—'}</div>
  </div>
  <div className="border rounded-lg p-3 bg-sky-50 border-sky-200">
@@ -206,7 +206,7 @@ export default function CoverageClient() {
  <div className="font-medium">{r.courseTitle}</div>
  <div className="text-xs text-gray-500">
  {r.courseCode} · گروه {r.groupNumber ?? '—'}
- {r.merged && <span className="text-indigo-600"> · 🔗 ادغامی ({r.memberCount})</span>}
+ {r.merged && <span className="text-indigo-600">  · <span aria-hidden="true">🔗</span> ادغامی ({r.memberCount})</span>}
  {r.nth > 1 && <span className="text-amber-700"> · تکرار {r.nth}اُم</span>}
  </div>
  </td>
@@ -221,7 +221,7 @@ export default function CoverageClient() {
  )}
  </td>
  <td className="p-2 text-center">{r.enrolled}</td>
- <td className="p-2 text-center">{r.hasClass ? '✅' : '—'}</td>
+ <td className="p-2 text-center">{r.hasClass ? <><span aria-hidden="true">{"✅"}</span></> : '—'}</td>
  <td className="p-2">
  {r.ruleId != null ? (
  <div>
@@ -259,7 +259,7 @@ export default function CoverageClient() {
  : rows.length === 0
  ? 'برای این ترم هیچ ارائه‌ای ثبت نشده است.'
  : onlyMissing
- ? 'همهٔ ارائه‌های این ترم قانون سفارشی دارند ✅'
+ ? <>{"همهٔ ارائه‌های این ترم قانون سفارشی دارند "}<span aria-hidden="true">{"✅"}</span></>
  : 'موردی با این فیلتر پیدا نشد.'}
  </td></tr>
  )}

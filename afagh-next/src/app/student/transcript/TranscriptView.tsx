@@ -492,7 +492,8 @@ export default async function TranscriptView({
       {/* راهنمای چاپ — جلوگیری از دامهای رایجِ پنجرهٔ چاپ مرورگر */}
       <details className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 print:hidden">
         <summary className="cursor-pointer font-bold">
-          ⚠️ چاپ یا ذخیرهٔ PDF درست انجام نمیشود؟ (راهنما)
+          
+          <span aria-hidden="true">⚠️</span> چاپ یا ذخیرهٔ PDF درست انجام نمیشود؟ (راهنما)
         </summary>
         <ul className="mt-2 list-inside list-disc space-y-1 leading-6">
           <li>
@@ -563,12 +564,12 @@ export default async function TranscriptView({
             تا تأیید کارشناس، سند استنادی نیست و نسخهٔ معتبر از مسیر درخواست صادر می‌شود. */}
         {transcriptQr ? (
           <div className="tr-verified-band mb-3 flex flex-wrap items-center justify-between gap-2 border-2 border-emerald-700 bg-emerald-50 px-3 py-1.5 text-3xs font-black text-emerald-950">
-            <span>✅ این کارنامه <u>معتبر</u> است — درخواست شما تأیید شده و رمز تایید (QR) دارد.</span>
+            <span><span aria-hidden="true">✅</span> این کارنامه <u>معتبر</u> است — درخواست شما تأیید شده و رمز تایید (QR) دارد.</span>
             <span className="shrink-0 font-mono text-xs text-emerald-900">نسخهٔ استنادی — با QR</span>
           </div>
         ) : (
           <div className="tr-unverified-band mb-3 flex flex-wrap items-center justify-between gap-2 border-2 border-amber-700 bg-amber-50 px-3 py-1.5 text-3xs font-black text-amber-950">
-            <span>⚠️ این کارنامه تا تأیید کارشناس امور آموزشی <u>غیرقابل استناد</u> است.</span>
+            <span><span aria-hidden="true">⚠️</span> این کارنامه تا تأیید کارشناس امور آموزشی <u>غیرقابل استناد</u> است.</span>
             <span className="shrink-0 font-mono text-xs text-amber-900">نسخهٔ مشاهده‌ای — بدون رمز تایید</span>
           </div>
         )}
@@ -695,10 +696,11 @@ export default async function TranscriptView({
             {/* هدر سال تحصیلی — بلوک معادل‌سازی اول کارنامه با عنوان خودش */}
             <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-800 text-white rounded-xl px-4 py-2.5 font-extrabold text-sm border border-indigo-700">
               {yearGroup.academicYear === EQUIVALENCE_GROUP_YEAR ? (
-                <span>📚 {yearGroup.displayYear}</span>
+                <span><span aria-hidden="true">📚</span> {yearGroup.displayYear}</span>
               ) : (
                 <span>
-                  📅 سال تحصیلی{' '}
+                  
+                  <span aria-hidden="true">📅</span> سال تحصیلی{' '}
                   <bdi dir="ltr" style={{ unicodeBidi: 'isolate' }} className="font-mono">
                     {yearGroup.displayYear}
                   </bdi>
@@ -793,7 +795,7 @@ export default async function TranscriptView({
                       <div className="bg-slate-200/90 px-3 py-1.5 flex items-center justify-between border-b border-slate-700 font-bold">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-slate-950 text-xs inline-flex items-center gap-1.5 flex-wrap">
-                            <span className="whitespace-nowrap">📚 {termDisplayTitle}</span>
+                            <span className="whitespace-nowrap"><span aria-hidden="true">📚</span> {termDisplayTitle}</span>
                             {termItem.normalized.termType === 'EQUIVALENCE' && (
                               <span className="text-2xs bg-amber-100 text-amber-800 font-bold px-1 py-0.2 rounded whitespace-nowrap">معادل‌سازی</span>
                             )}
@@ -977,7 +979,7 @@ export default async function TranscriptView({
           </div>
           {!isTermView && officialGpaData.excludedCount > 0 && (
             <div className="bg-emerald-50 px-3 py-1.5 border-t border-emerald-200 text-3xs text-emerald-900 font-medium flex items-center justify-between">
-              <span>✨ {officialGpaData.policy === 'EXCLUDE_ALWAYS'
+              <span><span aria-hidden="true">✨</span> {officialGpaData.policy === 'EXCLUDE_ALWAYS'
                 ? <>تعداد <b>{officialGpaData.excludedCount} نمره مردودی</b> طبق دادنامهٔ هیئت عمومی دیوان عدالت اداری و بخشنامهٔ ۲/۲۱/۲۸۳۴۲۸ از معدل کل حذف شد؛ در ریزنمرات و میانگین نیمسال باقی است.</>
                 : <>تعداد <b>{officialGpaData.excludedCount} نمره مردودی</b> پس از قبولی مجدد در درس، طبق آیین‌نامهٔ ملاک از مخرج و صورت معدل کل کسر گردید.</>}</span>
               <span className="font-bold text-emerald-950">آیین‌نامه ملاک عمل</span>
@@ -1044,14 +1046,14 @@ export default async function TranscriptView({
       <div className="space-y-3 print:hidden">
         {transcriptQr ? (
           <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm">
-            <h3 className="font-extrabold text-emerald-900 text-sm mb-1">✅ کارنامهٔ معتبر (پس از تأیید کارشناس)</h3>
+            <h3 className="font-extrabold text-emerald-900 text-sm mb-1"><span aria-hidden="true">✅</span> کارنامهٔ معتبر (پس از تأیید کارشناس)</h3>
             <p className="text-xs text-emerald-800 leading-relaxed">
               این کارنامه دارای اعتبار اداری است و <b>رمز تایید (QR)</b> آن در پایینِ خودِ سند (کنار محل امضا) درج شده و در نسخهٔ چاپی هم می‌آید. اعتبار رمز محدود است؛ برای استعلام، QR را با دوربینِ گوشی اسکن کنید.
             </p>
           </div>
         ) : (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm">
-            <h3 className="font-extrabold text-amber-900 text-sm mb-1">⚠️ این کارنامه غیرقابل استناد است</h3>
+            <h3 className="font-extrabold text-amber-900 text-sm mb-1"><span aria-hidden="true">⚠️</span> این کارنامه غیرقابل استناد است</h3>
             <p className="text-xs text-amber-800 leading-relaxed mb-3">
               کارنامهٔ نمایش‌داده‌شده در پرتال صرفاً جهت مشاهدهٔ شخصی است و فاقد اعتبار اداری می‌باشد. برای دریافت <b>کارنامهٔ معتبر با رمز تایید (QR)</b> که در مراجع رسمی معتبر باشد، باید از بخش درخواست‌ها اقدام کنید.
             </p>
@@ -1061,7 +1063,8 @@ export default async function TranscriptView({
               </div>
             ) : null}
             <a href="/student/requests" className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold shadow">
-              📨 درخواست کارنامه معتبر (با QR)
+              
+              <span aria-hidden="true">📨</span> درخواست کارنامه معتبر (با QR)
             </a>
           </div>
         )}

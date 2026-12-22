@@ -14,7 +14,7 @@ export default async function AdminPermissionsPage() {
   if (!workspace.ok) {
     return (
       <div dir="rtl" className="bg-white rounded-2xl shadow-sm border border-rose-200 p-6 max-w-xl mx-auto text-center space-y-2">
-        <div className="text-2xl">⚠️</div>
+        <div className="text-2xl"><span aria-hidden="true">⚠️</span></div>
         <h2 className="font-extrabold text-slate-900">بارگذاری ماتریس دسترسی ناموفق بود</h2>
         <p className="text-xs text-slate-600 font-bold">{workspace.error}</p>
       </div>

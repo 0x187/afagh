@@ -58,7 +58,8 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
       {/* راهنمای فیلترِ ستونی — بدون این توضیح، کاربر فکر می‌کند فیلترِ ستونی
           روی کلِ کارتابل اثر دارد، حال آنکه فقط همین صفحه را می‌گردد. */}
       <p className="mb-2 text-2xs text-slate-500 print:hidden">
-        💡 فیلتر و مرتب‌سازیِ داخلِ جدول فقط روی <b>همین صفحه</b> اثر دارد؛ برای فیلترِ
+        
+        <span aria-hidden="true">💡</span> فیلتر و مرتب‌سازیِ داخلِ جدول فقط روی <b>همین صفحه</b> اثر دارد؛ برای فیلترِ
         کلِ کارتابل از فیلتر‌های بالای صفحه استفاده کنید.
       </p>
 
@@ -132,7 +133,8 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
                         title="کارنامهٔ مالی دانشجو"
                         className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-px text-3xs font-black text-emerald-700 transition hover:bg-emerald-100 print:hidden"
                       >
-                        📄 کارنامهٔ مالی
+                        
+                        <span aria-hidden="true">📄</span> کارنامهٔ مالی
                       </Link>
                     </span>
                   </span>
@@ -216,7 +218,8 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
       getKey={(s) => s.studentId}
       renderActions={(s) => (
         <Link prefetch={false} href={`/admin/finance/student/${s.studentId}`} title="کارنامهٔ مالی دانشجو" className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-px text-3xs font-black text-emerald-700 transition hover:bg-emerald-100">
-          📄 کارنامهٔ مالی
+          
+          <span aria-hidden="true">📄</span> کارنامهٔ مالی
         </Link>
       )}
       empty={<div className="p-8 text-center text-xs text-slate-500">دانشجویی با این فیلتر‌ها یافت نشد.</div>}

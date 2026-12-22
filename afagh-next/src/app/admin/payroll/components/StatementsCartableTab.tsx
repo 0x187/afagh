@@ -37,7 +37,7 @@ export default function StatementsCartableTab({ state, api }: Props) {
  onClick={handleBatchSettle}
  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow flex items-center gap-1.5 transition active:scale-95"
  >
- <span>✅ تسویه و واریز کلیه فیش‌های تاییدشده</span>
+ <span><span aria-hidden="true">✅</span> تسویه و واریز کلیه فیش‌های تاییدشده</span>
  </button>
  </div>
  </div>
@@ -45,7 +45,7 @@ export default function StatementsCartableTab({ state, api }: Props) {
  {/* Payment Policy Selector Banner */}
  <div className="p-3.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
  <div className="space-y-0.5">
- <span className="text-amber-300 font-bold block">⚖️ شیوه و خط‌مشی پرداخت حق‌التدریس دانشگاه:</span>
+ <span className="text-amber-300 font-bold block"><span aria-hidden="true">⚖️</span> شیوه و خط‌مشی پرداخت حق‌التدریس دانشگاه:</span>
  <p className="text-indigo-200 text-2xs">
  {paymentPolicy === 'FULL_TERM_END'
  ? 'سیاست فعلی: پرداخت ۱۰۰٪ حق‌التدریس در پایان ترم پس از تایید نمرات و تحویل فیزیکی اوراق به بایگانی'
@@ -195,10 +195,10 @@ export default function StatementsCartableTab({ state, api }: Props) {
  <td className="p-2.5 text-center">
  <div className="flex flex-col gap-0.5 text-[9px] font-bold">
  <span className={rec.gradesFinalized ? 'text-emerald-700' : 'text-rose-600'}>
- {rec.gradesFinalized ? '✓ نمرات نهایی' : '⚠️ نمرات باز'}
+ {rec.gradesFinalized ? '✓ نمرات نهایی' : <><span aria-hidden="true">{"⚠️"}</span>{" نمرات باز"}</>}
  </span>
  <span className={rec.contractSigned ? 'text-emerald-700' : 'text-rose-600'}>
- {rec.contractSigned ? '✓ امضای قرارداد' : '⚠️ فاقد امضا'}
+ {rec.contractSigned ? '✓ امضای قرارداد' : <><span aria-hidden="true">{"⚠️"}</span>{" فاقد امضا"}</>}
  </span>
  </div>
  </td>
@@ -227,7 +227,8 @@ export default function StatementsCartableTab({ state, api }: Props) {
  onClick={() => setDetailedPayslipRecord(rec)}
  className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-black text-2xs transition"
  >
- 📄 فیش تفصیلی
+ 
+ <span aria-hidden="true">📄</span> فیش تفصیلی
  </button>
  {rec.status !== 'FINANCE_SETTLED' && (
  <button

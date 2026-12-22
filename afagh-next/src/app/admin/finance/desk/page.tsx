@@ -159,7 +159,7 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
     <div className="space-y-4" dir="rtl">
       {/* سربرگ */}
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg sm:p-5">
-        <h1 className="text-lg font-black sm:text-xl">🎯 میز کار مالی کارشناس</h1>
+        <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🎯</span> میز کار مالی کارشناس</h1>
         <p className="mt-1 text-xs text-emerald-50/90">
           با شمارهٔ دانشجویی، کد ملی یا نام جستجو کنید تا کل پروندهٔ مالی دانشجو یکجا باز شود.
         </p>
@@ -172,7 +172,8 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
             autoFocus
           />
           <button type="submit" className="shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-black text-emerald-800 hover:bg-emerald-50">
-            🔍 جستجو
+            
+            <span aria-hidden="true">🔍</span> جستجو
           </button>
         </form>
       </div>
@@ -204,8 +205,8 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
                   </p>
                 </Link>
                 <div className="mt-2 flex gap-1.5">
-                  <Link prefetch={false} href={`/admin/finance/desk?student=${c.id}`} className="rounded border border-slate-200 px-2 py-0.5 text-3xs font-bold text-slate-600 hover:bg-slate-50">📂 پروندهٔ کامل</Link>
-                  <Link prefetch={false} href={`/admin/finance/desk?pay=${c.id}`} className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-3xs font-bold text-emerald-700 hover:bg-emerald-100">💵 پرداخت سریع</Link>
+                  <Link prefetch={false} href={`/admin/finance/desk?student=${c.id}`} className="rounded border border-slate-200 px-2 py-0.5 text-3xs font-bold text-slate-600 hover:bg-slate-50"><span aria-hidden="true">📂</span> پروندهٔ کامل</Link>
+                  <Link prefetch={false} href={`/admin/finance/desk?pay=${c.id}`} className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-3xs font-bold text-emerald-700 hover:bg-emerald-100"><span aria-hidden="true">💵</span> پرداخت سریع</Link>
                 </div>
               </div>
             ))}
@@ -221,7 +222,7 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
 function SettingsTiles() {
   return (
     <div className="card p-4 print:hidden">
-      <h3 className="mb-3 text-sm font-black text-slate-800">⚙️ تنظیمات و ماژول‌های مالی</h3>
+      <h3 className="mb-3 text-sm font-black text-slate-800"><span aria-hidden="true">⚙️</span> تنظیمات و ماژول‌های مالی</h3>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {SETTINGS_TILES.map((t) => (
           <Link
@@ -267,7 +268,7 @@ async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: nu
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-black sm:text-lg">💵 ثبت پرداخت سریع — {student.fullName}</h1>
+            <h1 className="text-base font-black sm:text-lg"><span aria-hidden="true">💵</span> ثبت پرداخت سریع — {student.fullName}</h1>
             <p className="mt-0.5 text-xs text-emerald-50/90">
               {student.studentCode ? `کد دانشجویی ${student.studentCode}` : 'بدون شمارهٔ دانشجویی'}
               {student.majorTitle ? ` — ${student.majorTitle}` : ''}
@@ -275,8 +276,8 @@ async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: nu
             </p>
           </div>
           <div className="flex gap-2">
-            <Link prefetch={false} href="/admin/finance/desk" className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25">🔍 جستجوی جدید</Link>
-            <Link prefetch={false} href={`/admin/finance/desk?student=${studentId}`} className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25">📂 پروندهٔ کامل</Link>
+            <Link prefetch={false} href="/admin/finance/desk" className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"><span aria-hidden="true">🔍</span> جستجوی جدید</Link>
+            <Link prefetch={false} href={`/admin/finance/desk?student=${studentId}`} className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"><span aria-hidden="true">📂</span> پروندهٔ کامل</Link>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
@@ -371,10 +372,12 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link prefetch={false} href="/admin/finance/desk" className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25">
-              🔍 جستجوی جدید
+              
+              <span aria-hidden="true">🔍</span> جستجوی جدید
             </Link>
             <Link prefetch={false} href={`/admin/finance/student/${studentId}`} className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25">
-              📄 کارنامهٔ مالی چاپی
+              
+              <span aria-hidden="true">📄</span> کارنامهٔ مالی چاپی
             </Link>
           </div>
         </div>
@@ -410,7 +413,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
 
       {/* تراز کلی */}
       <div className="card p-4">
-        <h3 className="mb-3 text-sm font-black text-slate-800">💰 تراز کل دوره</h3>
+        <h3 className="mb-3 text-sm font-black text-slate-800"><span aria-hidden="true">💰</span> تراز کل دوره</h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           <Kpi label="ناخالص شهریه" value={fa(totals.charges)} />
           <Kpi label="تخفیف" value={fa(totals.discounts)} tone="text-violet-700" />
@@ -424,7 +427,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
 
       {/* تراز نیمسال به نیمسال */}
       <div className="card overflow-x-auto p-4">
-        <h3 className="mb-3 text-sm font-black text-slate-800">📅 تراز کل نیمسال‌ها</h3>
+        <h3 className="mb-3 text-sm font-black text-slate-800"><span aria-hidden="true">📅</span> تراز کل نیمسال‌ها</h3>
         <table className="w-full min-w-[820px] text-right text-2xs">
           <thead>
             <tr className="border-b border-slate-200 text-slate-500">
@@ -454,7 +457,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
                 <td className={`px-2 py-1.5 font-bold tabular-nums ${t.balance > 0 ? 'text-rose-700' : t.balance < 0 ? 'text-emerald-700' : 'text-slate-600'}`}>
                   {fa(t.balance)}
                 </td>
-                <td className="px-2 py-1.5">{clearedTermIds[t.termId] ? '✅' : '—'}</td>
+                <td className="px-2 py-1.5">{clearedTermIds[t.termId] ? <><span aria-hidden="true">{"✅"}</span></> : '—'}</td>
               </tr>
             ))}
           </tbody>

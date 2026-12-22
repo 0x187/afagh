@@ -90,7 +90,8 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
             onClick={() => window.print()}
             className="print:hidden px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow transition whitespace-nowrap"
           >
-            🖨 چاپ برنامه
+            
+            <span aria-hidden="true">🖨</span> چاپ برنامه
           </button>
         </div>
       </div>

@@ -148,7 +148,8 @@ export default function AttendanceControlClient({
  </div>
 
  <div className="text-3xs font-bold text-slate-500 leading-6">
- کلاس‌های ادغامی (چند عرضه در یک جلسه با یک استاد) فقط یک ردیف با نشان 🔗 دیده می‌شوند و ثبتِ
+ 
+ کلاس‌های ادغامی (چند عرضه در یک جلسه با یک استاد) فقط یک ردیف با نشان <span aria-hidden="true">🔗</span> دیده می‌شوند و ثبتِ
  آن روی همهٔ عرضه‌ها اعمال می‌شود.
  </div>
 
@@ -211,7 +212,8 @@ export default function AttendanceControlClient({
 
  {note ? (
  <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-2xs font-bold text-indigo-900">
- 🔗 {note}
+ 
+ <span aria-hidden="true">🔗</span> {note}
  </div>
  ) : null}
  </div>
@@ -229,7 +231,8 @@ export default function AttendanceControlClient({
  <div key={roomId} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
  <div className="flex items-center justify-between gap-2 bg-slate-50 px-4 py-2.5 border-b border-slate-200">
  <div className="text-xs font-black text-slate-800">
- 🚪 {list[0].roomName}
+ 
+ <span aria-hidden="true">🚪</span> {list[0].roomName}
  {list[0].buildingName ? <span className="text-slate-400 font-bold"> — {list[0].buildingName}</span> : null}
  </div>
  <div className="text-3xs font-bold text-slate-500">
@@ -257,7 +260,8 @@ export default function AttendanceControlClient({
  title={`این کلاس از ${faNum(r.memberCount)} عرضه تشکیل شده: ${r.memberTitles}`}
  className="shrink-0 text-[9px] font-black rounded-full px-1.5 py-0.5 bg-violet-100 text-violet-800 border border-violet-200"
  >
- 🔗 {mergeBadgeText(r.memberCount)}
+ 
+ <span aria-hidden="true">🔗</span> {mergeBadgeText(r.memberCount)}
  </span>
  ) : null}
  </div>

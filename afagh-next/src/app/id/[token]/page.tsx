@@ -47,7 +47,8 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
               </p>
             </div>
             <div className="rounded-2xl border border-rose-800 bg-rose-950/40 p-3 text-xs font-bold text-rose-200">
-              ⛔ ورود به محوطهٔ دانشگاه و اماکن آموزشی مجاز نیست.
+              
+              <span aria-hidden="true">⛔</span> ورود به محوطهٔ دانشگاه و اماکن آموزشی مجاز نیست.
             </div>
           </div>
           <div className="pt-4 text-center">
@@ -82,7 +83,7 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
         <div className={`overflow-hidden rounded-3xl border-2 bg-slate-900 shadow-2xl ${tone}`}>
           {/* بنر وضعیت */}
           <div className={`flex items-center justify-center gap-2 p-4 text-center text-sm font-black text-white ${res.allowed ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-            <span className="text-xl">{res.allowed ? '✓' : '⛔'}</span>
+            <span className="text-xl">{res.allowed ? '✓' : <><span aria-hidden="true">{"⛔"}</span></>}</span>
             <span>{res.reason}</span>
           </div>
 
@@ -141,7 +142,8 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
 
             {!res.allowed && (
               <div className="rounded-2xl border border-rose-700/80 bg-rose-950/70 p-3 text-xs font-bold leading-5 text-rose-200">
-                ⚠️ <b>علت ممانعت سیستمی:</b> {res.reason}
+                
+                <span aria-hidden="true">⚠️</span> <b>علت ممانعت سیستمی:</b> {res.reason}
               </div>
             )}
 

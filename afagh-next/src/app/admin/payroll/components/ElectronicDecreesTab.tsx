@@ -25,7 +25,8 @@ export default function ElectronicDecreesTab({ state, api }: Props) {
  <div>
  <div className="flex items-center gap-2">
  <h2 className="font-black text-slate-900 text-base">
- 📜 مدیریت و صدور ابلاغیه‌های رسمی تدریس (Teaching Appointment Decrees)
+ 
+ <span aria-hidden="true">📜</span> مدیریت و صدور ابلاغیه‌های رسمی تدریس (Teaching Appointment Decrees)
  </h2>
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-indigo-100 text-indigo-900 border border-indigo-200">
  سامانه ۱۰۰٪ بدون کاغذ (Paperless)
@@ -41,7 +42,7 @@ export default function ElectronicDecreesTab({ state, api }: Props) {
  onClick={handleBatchGenerateDecrees}
  className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-800 to-indigo-950 hover:from-indigo-900 text-white font-extrabold text-xs shadow flex items-center gap-1.5 transition active:scale-95"
  >
- <span>🚀 صدور دسته‌جمعی ابلاغیه‌های ترم</span>
+ <span><span aria-hidden="true">🚀</span> صدور دسته‌جمعی ابلاغیه‌های ترم</span>
  </button>
  </div>
  </div>
@@ -101,14 +102,16 @@ export default function ElectronicDecreesTab({ state, api }: Props) {
  onClick={() => setSelectedDecreeForView(decree)}
  className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-black text-2xs transition"
  >
- 📜 مشاهده ابلاغیه
+ 
+ <span aria-hidden="true">📜</span> مشاهده ابلاغیه
  </button>
  {decree.signatureStatus === 'PENDING' && (
  <button
  onClick={() => handleSendDecreeReminder(decree.profName)}
  className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 font-black text-3xs transition"
  >
- 📲 پیامک یادآوری
+ 
+ <span aria-hidden="true">📲</span> پیامک یادآوری
  </button>
  )}
  </div>

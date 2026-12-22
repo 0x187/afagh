@@ -100,7 +100,7 @@ export default function StaffEvalForm({ action, periods, offerings, defaultPerio
           maxLength={2000}
           rows={3}
           className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
-          placeholder="Ù†Ø¸Ø± Ø®ÙˆØ¯ Ø±Ø§ Ø¨Ù†ÙˆÛŒØ³ÛŒØ¯..."
+          placeholder="Ù†Ø¸Ø± ØÙˆØ¯ Ø±Ø§ Ø¨Ù†ÙˆÛŒØ³ÛŒØ¯..."
         />
       </label>
 

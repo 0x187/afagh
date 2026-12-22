@@ -22,7 +22,7 @@ export default async function BroadcastPage() {
  return (
  <div className="max-w-4xl mx-auto space-y-4 p-4" dir="rtl">
  <div className="card">
- <h1 className="font-black text-base sm:text-lg">📣 ارسال پیام همگانی</h1>
+ <h1 className="font-black text-base sm:text-lg"><span aria-hidden="true">📣</span> ارسال پیام همگانی</h1>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  به دانشجویان یا اساتید یک رشته، گروه، دانشکده یا ورودی خاص پیام بفرستید.
  پیام در همهٔ کانال‌های انتخابی می‌رود و تحویل هر نفر ثبت می‌شود.

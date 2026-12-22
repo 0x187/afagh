@@ -81,14 +81,15 @@ export default async function ProfessorEvaluationPage() {
     <div className="space-y-5 p-4" dir="rtl">
       {crossUniversity && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900">
-          ⚠ موتار ارزشیابی برای این صفحه ترم «{panel.term}» را نگه داشته است، در حالی که نیمسال جاری دانشگاه شما
+          
+          <span aria-hidden="true">⚠</span> موتار ارزشیابی برای این صفحه ترم «{panel.term}» را نگه داشته است، در حالی که نیمسال جاری دانشگاه شما
           «{myTerm.title}» است. پس از همگام‌سازی ترم موتور، داده‌های نیمسال جاری نمایش داده می‌شود.
         </div>
       )}
 
       {!hasAnyData && (
         <div className="card p-10 text-center space-y-2">
-          <div className="text-4xl">📈</div>
+          <div className="text-4xl"><span aria-hidden="true">📈</span></div>
           <h2 className="text-lg font-bold">هنوز داده‌ای ثبت نشده است</h2>
           <p className="text-sm text-gray-500 leading-7">
             تا این لحظه هیچ پرسش‌نامهٔ ارزشیابی تدریس برای شما اجرا نشده و هیچ پاسخی از دانشجویان ثبت نشده است.
@@ -98,7 +99,7 @@ export default async function ProfessorEvaluationPage() {
       )}
 
       <div className="rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl">
-        <h1 className="text-xl font-extrabold">📈 کارنامهٔ ارزشیابی من</h1>
+        <h1 className="text-xl font-extrabold"><span aria-hidden="true">📈</span> کارنامهٔ ارزشیابی من</h1>
         <p className="mt-1 text-sm text-indigo-200">
           {panel.name}{panel.rank ? ` — ${panel.rank}` : ''}{panel.department ? ` · ${panel.department}` : ''} · ترم {panel.term}
           {panel.period ? ` · دوره: ${panel.period}` : ''}
@@ -118,14 +119,15 @@ export default async function ProfessorEvaluationPage() {
         </div>
         {panel.flagged && (
           <p className="mt-3 rounded-xl bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
-            ⚠ نمرهٔ شما زیر آستانهٔ {panel.threshold} است؛ کارگروه کیفیت تدریس برای دورهٔ بعد برنامهٔ پشتیبانی تعیین می‌کند.
+            
+            <span aria-hidden="true">⚠</span> نمرهٔ شما زیر آستانهٔ {panel.threshold} است؛ کارگروه کیفیت تدریس برای دورهٔ بعد برنامهٔ پشتیبانی تعیین می‌کند.
           </p>
         )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-700 bg-slate-900 p-4">
-          <h2 className="mb-2 font-bold text-white">🎯 شاخص‌های تدریس (من در برابر گروه آموزشی)</h2>
+          <h2 className="mb-2 font-bold text-white"><span aria-hidden="true">🎯</span> شاخص‌های تدریس (من در برابر گروه آموزشی)</h2>
           <Radar axes={panel.axes} />
           <div className="mt-2 space-y-1 text-xs">
             {panel.axes.map(a => (
@@ -141,7 +143,7 @@ export default async function ProfessorEvaluationPage() {
 
         <section className="space-y-4">
           <div className="rounded-2xl border border-slate-700 bg-slate-900 p-4">
-            <h2 className="mb-3 font-bold text-white">📉 روند دوره‌ای</h2>
+            <h2 className="mb-3 font-bold text-white"><span aria-hidden="true">📉</span> روند دوره‌ای</h2>
             {panel.trend.length === 0 ? (
               <p className="text-sm text-slate-400">هنوز داده‌ای ثبت نشده است — سابقهٔ ارزشیابی برای شما وجود ندارد.</p>
             ) : (
@@ -163,7 +165,7 @@ export default async function ProfessorEvaluationPage() {
           </div>
 
           <div className="rounded-2xl border border-slate-700 bg-slate-900 p-4">
-            <h2 className="mb-2 font-bold text-white">💬 ابر کلمات نظرات دانشجویان</h2>
+            <h2 className="mb-2 font-bold text-white"><span aria-hidden="true">💬</span> ابر کلمات نظرات دانشجویان</h2>
             <p className="mb-3 text-2xs text-slate-500">
               واژه‌ها داخل خود PostgreSQL استخراج می‌شوند (بدون نام دانشجو) و نتیجه کش می‌شود.
             </p>

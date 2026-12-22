@@ -299,7 +299,7 @@ export default function AdminPermissionsClient({
  }`}
  >
  <div className="flex items-center gap-2">
- <span>{toast.type === 'ok' ? '✅' : '⛔'}</span>
+ <span>{toast.type === 'ok' ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⛔"}</span></>}</span>
  <span>{toast.text}</span>
  </div>
  <button onClick={() => setToast(null)} className="text-white/60 hover:text-white text-xs">
@@ -357,7 +357,8 @@ export default function AdminPermissionsClient({
  {isDirty ? (
  <>
  <div className="text-amber-900">
- ✏️ {faNum(dirtyRoleIds.length)} نقش تغییر <u>ذخیره‌نشده</u> دارد:{' '}
+ 
+ <span aria-hidden="true">✏️</span> {faNum(dirtyRoleIds.length)} نقش تغییر <u>ذخیره‌نشده</u> دارد:{' '}
  <span className="font-black">
  {dirtyRoleIds.map(id => roles.find(r => r.id === id)?.title).filter(Boolean).join('، ')}
  </span>
@@ -368,10 +369,11 @@ export default function AdminPermissionsClient({
  </>
  ) : lastSave ? (
  <div className="text-slate-600">
- ✅ ذخیره شد. اگر اشتباه بود، «بازگردانی» دسترسی {faNum(lastSave.roleIds.length)} نقش را به حالت قبل برمی‌گرداند.
+ 
+ <span aria-hidden="true">✅</span> ذخیره شد. اگر اشتباه بود، «بازگردانی» دسترسی {faNum(lastSave.roleIds.length)} نقش را به حالت قبل برمی‌گرداند.
  </div>
  ) : (
- <span className="text-slate-500">✅ ماتریس با آخرین وضعیت ثبت‌شده در دیتابیس یکسان است.</span>
+ <span className="text-slate-500"><span aria-hidden="true">✅</span> ماتریس با آخرین وضعیت ثبت‌شده در دیتابیس یکسان است.</span>
  )}
  </div>
 
@@ -383,7 +385,8 @@ export default function AdminPermissionsClient({
  title="بازگردانی آخرین ذخیره — دسترسی نقش‌های همان ذخیره به حالت قبل برمی‌گردد"
  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow disabled:opacity-40"
  >
- ↩️ بازگردانی
+ 
+ <span aria-hidden="true">↩️</span> بازگردانی
  </button>
  )}
  <button
@@ -398,7 +401,7 @@ export default function AdminPermissionsClient({
  disabled={!isDirty || pending}
  className="px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs shadow disabled:opacity-40 disabled:cursor-not-allowed"
  >
- {pending ? '⏳ در حال ثبت…' : '✅ ذخیرهٔ تغییر دسترسی‌ها'}
+ {pending ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ثبت…"}</> : <><span aria-hidden="true">{"✅"}</span>{" ذخیرهٔ تغییر دسترسی‌ها"}</>}
  </button>
  </div>
  </div>
@@ -408,7 +411,7 @@ export default function AdminPermissionsClient({
  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
  <div className="flex items-center gap-2 text-indigo-900 font-black">
- <span>🎓</span>
+ <span><span aria-hidden="true">🎓</span></span>
  <span>تفکیک وظایف:</span>
  </div>
  <p className="text-slate-600 leading-5">
@@ -419,7 +422,7 @@ export default function AdminPermissionsClient({
 
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
  <div className="flex items-center gap-2 text-emerald-900 font-black">
- <span>🧾</span>
+ <span><span aria-hidden="true">🧾</span></span>
  <span>ردپای ممیزی:</span>
  </div>
  <p className="text-slate-600 leading-5">
@@ -430,7 +433,7 @@ export default function AdminPermissionsClient({
 
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
  <div className="flex items-center gap-2 text-amber-900 font-black">
- <span>🔒</span>
+ <span><span aria-hidden="true">🔒</span></span>
  <span>گارد قفل‌شدن سامانه:</span>
  </div>
  <p className="text-slate-600 leading-5">
@@ -533,7 +536,8 @@ export default function AdminPermissionsClient({
  <th scope="col" key={r.id} className={`sticky top-0 z-30 p-3 text-center min-w-[120px] ${changed ? 'bg-amber-700' : 'bg-slate-900'}`}>
  <div className="font-black">{r.title}</div>
  <div className="text-3xs text-slate-200 mt-0.5">
- 👤 {faNum(r.userCount)} کاربر
+ 
+ <span aria-hidden="true">👤</span> {faNum(r.userCount)} کاربر
  {r.isSystem ? <span className="ms-1 text-amber-200">· سیستمی</span> : null}
  </div>
  {/*
@@ -663,7 +667,8 @@ export default function AdminPermissionsClient({
  disabled={pending}
  className="px-4 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-xs disabled:opacity-40"
  >
- 🔍 جست‌وجو
+ 
+ <span aria-hidden="true">🔍</span> جست‌وجو
  </button>
  </div>
  </div>
@@ -742,7 +747,7 @@ export default function AdminPermissionsClient({
  title="ذخیرهٔ بازهٔ اعتبار این نقش"
  className="px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-black text-3xs shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
  >
- {savingKey === key ? '⏳ در حال ثبت…' : 'ذخیره'}
+ {savingKey === key ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ثبت…"}</> : 'ذخیره'}
  </button>
  </td>
  </tr>

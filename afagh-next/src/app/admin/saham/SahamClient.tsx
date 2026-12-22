@@ -150,7 +150,8 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  <div className="space-y-3">
  {err && (
  <div role="alert" className="rounded-xl border border-red-300 bg-red-50/70 p-3 text-xs font-bold text-red-800">
- ❌ {err.length > 500 ? err.slice(0, 500) + '…' : err}
+ 
+ <span aria-hidden="true">❌</span> {err.length > 500 ? err.slice(0, 500) + '…' : err}
  </div>
  )}
  {warn && (
@@ -241,7 +242,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  disabled={counting || needTerm || !rows.length}
  className="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white shadow hover:bg-indigo-800 disabled:opacity-40"
  >
- {counting ? '⏳ در حال محاسبه…' : '🔎 اعمال فیلتر و محاسبهٔ تعداد'}
+ {counting ? <><span aria-hidden="true">{"⏳"}</span>{" در حال محاسبه…"}</> : <><span aria-hidden="true">{"🔎"}</span>{" اعمال فیلتر و محاسبهٔ تعداد"}</>}
  </button>
  <button
  onClick={() => download('all')}
@@ -249,7 +250,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  title="یک فایل اکسل برای همهٔ مؤسسه‌های انتخاب‌شده"
  className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white shadow hover:bg-emerald-800 disabled:opacity-40"
  >
- {busy === 'all' ? '⏳ در حال ساخت…' : `⬇️ دانلود اکسل یک‌فایلی (${fa(rows.length)} مؤسسه)`}
+ {busy === 'all' ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ساخت…"}</> : `⬇️ دانلود اکسل یک‌فایلی (${fa(rows.length)} مؤسسه)`}
  </button>
  <button onClick={reset} className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100">
  ↺ پاک‌کردن فیلتر‌ها
@@ -261,11 +262,13 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  {applied && (
  fresh ? (
  <div className="mt-2 rounded-xl border border-emerald-300 bg-emerald-50/70 p-2 text-2xs font-bold text-emerald-800">
- ✅ فیلتر اعمال شد — جمع: {fa(applied.total)} رکورد در {fa(rows.length)} مؤسسه
+ 
+ <span aria-hidden="true">✅</span> فیلتر اعمال شد — جمع: {fa(applied.total)} رکورد در {fa(rows.length)} مؤسسه
  </div>
  ) : (
  <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50/70 p-2 text-2xs font-bold text-amber-800">
- ⚠️ فیلتر‌ها تغییر کرده‌اند؛ برای اعداد به‌روز دوباره «اعمال فیلتر و محاسبهٔ تعداد» را بزنید.
+ 
+ <span aria-hidden="true">⚠️</span> فیلتر‌ها تغییر کرده‌اند؛ برای اعداد به‌روز دوباره «اعمال فیلتر و محاسبهٔ تعداد» را بزنید.
  </div>
  )
  )}
@@ -352,7 +355,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  title={needTerm ? 'اول نیمسال را انتخاب کنید' : 'خروجی این مؤسسه'}
  className="rounded bg-indigo-700 px-3 py-1.5 text-2xs font-bold text-white hover:bg-indigo-800 disabled:opacity-40"
  >
- {busy === s.universityId ? '⏳…' : '⬇️ اکسل'}
+ {busy === s.universityId ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"⬇️"}</span>{" اکسل"}</>}
  </button>
  </td>
  </tr>
@@ -371,7 +374,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  <li>برای فایل بزرگ‌تر، فیلتر را تنگ‌تر کنید (وضعیت/رشته/ورودی) یا چند نوبت بگیرید.</li>
  </ul>
  <div className="mt-2 flex flex-wrap gap-3">
- <Link prefetch={false} href="/admin/saham/settings" className="font-bold text-indigo-700 underline">⚙️ تنظیمات کد‌های مؤسسه (استان/شهر استقرار)</Link>
+ <Link prefetch={false} href="/admin/saham/settings" className="font-bold text-indigo-700 underline"><span aria-hidden="true">⚙️</span> تنظیمات کد‌های مؤسسه (استان/شهر استقرار)</Link>
  <Link prefetch={false} href="/admin/migration" className="font-bold text-indigo-700 underline">تکمیل کد‌ها و نگاشت‌ها</Link>
  <Link prefetch={false} href="/admin/students" className="font-bold text-indigo-700 underline">پروندهٔ دانشجویان</Link>
  </div>

@@ -47,7 +47,8 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black text-lg shadow-md shadow-indigo-600/30">
-            📡
+            
+            <span aria-hidden="true">📡</span>
           </div>
           <div>
             <h3 className="font-black text-slate-900 text-sm sm:text-base">
@@ -135,16 +136,16 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
                   >
                     {isJoiningThis ? (
                       <>
-                        <span className="animate-spin text-xs">⏳</span>
+                        <span className="animate-spin text-xs"><span aria-hidden="true">⏳</span></span>
                         <span>اتصال به سرور بیگ‌بلوباتن...</span>
                       </>
                     ) : user.role === 'PROFESSOR' ? (
                       <>
-                        <span>🔴 شروع جلسه (اتاق فرمان / Moderator)</span>
+                        <span><span aria-hidden="true">🔴</span> شروع جلسه (اتاق فرمان / Moderator)</span>
                       </>
                     ) : (
                       <>
-                        <span>🟢 ورود به کلاس آنلاین (Attendee)</span>
+                        <span><span aria-hidden="true">🟢</span> ورود به کلاس آنلاین (Attendee)</span>
                       </>
                     )}
                   </button>
@@ -154,7 +155,8 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
                       onClick={() => setActiveModalRoom(sess.meetingId)}
                       className="w-full py-1 text-3xs text-indigo-900 hover:text-indigo-950 font-bold text-center block"
                     >
-                      🎥 مشاهده آرشیو ویدیو‌های ضبط‌شده ({faNum(sess.recordingsCount)} جلسه)
+                      
+                      <span aria-hidden="true">🎥</span> مشاهده آرشیو ویدیو‌های ضبط‌شده ({faNum(sess.recordingsCount)} جلسه)
                     </button>
                   )}
                 </div>
@@ -196,7 +198,8 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
                       onClick={() => notify('در حال بازپخش ویدیوی جلسه…', 'info')}
                       className="px-3 py-1.5 rounded-xl bg-indigo-900 text-white font-bold text-2xs"
                     >
-                      پخش آنلاین ▶
+                      
+                      پخش آنلاین <span aria-hidden="true">▶</span>
                     </button>
                   </div>
                 ))

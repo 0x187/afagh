@@ -124,7 +124,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              🗓️ برنامه هفتگی تدریس و زمان‌بندی کلاس‌ها
+              
+              <span aria-hidden="true">🗓️</span> برنامه هفتگی تدریس و زمان‌بندی کلاس‌ها
             </h1>
           </div>
 
@@ -133,19 +134,21 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
               onClick={handlePrint}
               className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5"
             >
-              <span>🖨️ چاپ برنامه هفتگی</span>
+              <span><span aria-hidden="true">🖨️</span> چاپ برنامه هفتگی</span>
             </button>
             <Link prefetch={false}
               href="/professor/attendance"
               className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition"
             >
-              📋 ثبت حضور و غیاب
+              
+              <span aria-hidden="true">📋</span> ثبت حضور و غیاب
             </Link>
             <Link prefetch={false}
               href="/professor/grades"
               className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow transition"
             >
-              📝 بارم‌بندی و ثبت نمرات
+              
+              <span aria-hidden="true">📝</span> بارم‌بندی و ثبت نمرات
             </Link>
           </div>
         </div>
@@ -175,7 +178,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:hidden">
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-extrabold text-lg">
-            📚
+            
+            <span aria-hidden="true">📚</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">تعداد کلاس‌های ترم</div>
@@ -185,7 +189,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-extrabold text-lg">
-            ⚡
+            
+            <span aria-hidden="true">⚡</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">مجموع واحد‌های تدریس</div>
@@ -195,7 +200,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-extrabold text-lg">
-            👥
+            
+            <span aria-hidden="true">👥</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">تعداد کل دانشجویان</div>
@@ -205,7 +211,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold text-lg">
-            📅
+            
+            <span aria-hidden="true">📅</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">روز‌های حضور در هفته</div>
@@ -216,7 +223,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
 
       {totalClasses === 0 ? (
         <div className="card text-center p-10 space-y-2">
-          <div className="text-4xl">📅</div>
+          <div className="text-4xl"><span aria-hidden="true">📅</span></div>
           <h2 className="font-extrabold text-slate-800 text-lg">
             {termTitle ? `در نیمسال «${termTitle}» کلاسی برای شما ثبت نشده است` : 'هنوز داده‌ای ثبت نشده است'}
           </h2>
@@ -311,7 +318,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
                     <div>{item.title}</div>
                     {item.isCoTaught && (
                       <div className="text-3xs text-purple-700 font-bold">
-                        👥 درس مشترک با {item.coPartnerName} ({item.coRole === 'THEORY' ? 'بخش تئوری' : 'بخش عملی'})
+                        
+                        <span aria-hidden="true">👥</span> درس مشترک با {item.coPartnerName} ({item.coRole === 'THEORY' ? 'بخش تئوری' : 'بخش عملی'})
                       </div>
                     )}
                   </td>
@@ -342,19 +350,22 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
                         href={`/professor/attendance?offeringId=${item.id}`}
                         className="min-h-[44px] inline-flex items-center justify-center px-2.5 py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-3xs transition"
                       >
-                        📋 حضور و غیاب
+                        
+                        <span aria-hidden="true">📋</span> حضور و غیاب
                       </Link>
                       <Link prefetch={false}
                         href={`/professor/grades?offeringId=${item.id}`}
                         className="min-h-[44px] inline-flex items-center justify-center px-2.5 py-2 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-3xs transition"
                       >
-                        📝 ثبت نمره
+                        
+                        <span aria-hidden="true">📝</span> ثبت نمره
                       </Link>
                       <Link prefetch={false}
                         href={`/professor/lesson-plan/${item.id}`}
                         className="min-h-[44px] inline-flex items-center justify-center px-2.5 py-2 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-3xs transition"
                       >
-                        📋 طرح درس
+                        
+                        <span aria-hidden="true">📋</span> طرح درس
                       </Link>
                     </div>
                   </td>

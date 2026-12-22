@@ -33,7 +33,7 @@ export default async function CodeHubPage() {
  return (
  <div className="space-y-4" dir="rtl">
  <div className="card">
- <h1 className="font-black text-lg">🧩 کد‌ها و وضعیت نمره</h1>
+ <h1 className="font-black text-lg"><span aria-hidden="true">🧩</span> کد‌ها و وضعیت نمره</h1>
  <p className="text-xs text-slate-500 mt-1">
  سه ابزار کُدگذاری در یک جا جمع شدند تا شبکهٔ داشبورد خلوت بماند؛ هر کدام مستقیم از منوی
  مدیریت هم در دسترس‌اند.

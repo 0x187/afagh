@@ -104,7 +104,7 @@ export default function ManualAttendanceClient({
  return (
  <div className="space-y-4" dir="rtl">
  <div className="overflow-hidden rounded-2xl border border-indigo-900/20 bg-gradient-to-l from-indigo-800 via-indigo-700 to-slate-900 p-4 text-white shadow-lg">
- <h1 className="text-lg font-black">🧑‍🏫 حضور و تشکیل کلاس — تأیید دستی کارشناس</h1>
+ <h1 className="text-lg font-black"><span aria-hidden="true">🧑‍🏫</span> حضور و تشکیل کلاس — تأیید دستی کارشناس</h1>
  <p className="mt-1 text-xs text-indigo-50/90">
  دو کار در یک صفحه: (۱) <b>تیک «تشکیل کلاس»</b> به‌صورت زنده — همان چیزی که استاد در کارتابل خودش
  می‌زند و مبنای شمارش جلسات برگزارشده در حق‌الزحمه است؛ (۲) <b>تأیید دستی حضور استاد</b> وقتی سامانهٔ
@@ -182,7 +182,8 @@ export default function ManualAttendanceClient({
  title={`این کلاس از ${faNum(r.memberCount ?? 2)} عرضه تشکیل شده و ثبت روی همهٔ آن‌ها اعمال می‌شود.`}
  className="mt-0.5 inline-block rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black text-violet-800 border border-violet-200"
  >
- 🔗 {r.memberTitles ?? 'کلاس ادغامی'}
+ 
+ <span aria-hidden="true">🔗</span> {r.memberTitles ?? 'کلاس ادغامی'}
  </span>
  ) : null}
  </td>

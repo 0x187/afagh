@@ -25,7 +25,8 @@ export default function BiometricChainTab({ state, api }: Props) {
  <div>
  <div className="flex items-center gap-2">
  <h2 className="font-black text-slate-900 text-base">
- 🧬 موتور تطبیق هوشمند اثر انگشت گیت ورودی و پیوستگی کلاس‌ها (Chain Matching)
+ 
+ <span aria-hidden="true">🧬</span> موتور تطبیق هوشمند اثر انگشت گیت ورودی و پیوستگی کلاس‌ها (Chain Matching)
  </h2>
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-emerald-100 text-emerald-900 border border-emerald-200">
  اتصال به گیت‌های سخت‌افزاری ZKTeco / Suprema
@@ -38,7 +39,8 @@ export default function BiometricChainTab({ state, api }: Props) {
 
  <div className="flex items-center gap-2">
  <span className="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs">
- 📶 وضعیت وب‌هوک گیت ورودی: برخط (Live)
+ 
+ <span aria-hidden="true">📶</span> وضعیت وب‌هوک گیت ورودی: برخط (Live)
  </span>
  </div>
  </div>
@@ -48,25 +50,25 @@ export default function BiometricChainTab({ state, api }: Props) {
  <div className="p-3 bg-indigo-50 rounded-2xl border border-indigo-200">
  <span className="text-indigo-800 text-2xs block font-bold">تطبیق با گیت ورودی (۰۷:۴۵):</span>
  <span className="text-base font-black text-indigo-950 font-mono">
- {biometricLogs.filter(l => l.verificationMethod === 'GATE_FINGERPRINT').length} جلسه (کلاس اول) 🧬
+ {biometricLogs.filter(l => l.verificationMethod === 'GATE_FINGERPRINT').length}  جلسه (کلاس اول) <span aria-hidden="true">🧬</span>
  </span>
  </div>
  <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 dark:border-emerald-800 dark:bg-emerald-950">
  <span className="text-emerald-800 text-2xs block font-bold dark:text-emerald-200">پیوستگی زنجیره‌ای (Chain Match):</span>
  <span className="text-base font-black text-emerald-950 font-mono">
- {biometricLogs.filter(l => l.verificationMethod === 'CHAIN_MATCHING_CONTINUOUS').length} جلسه (کلاس‌های متوالی) 🔗
+ {biometricLogs.filter(l => l.verificationMethod === 'CHAIN_MATCHING_CONTINUOUS').length}  جلسه (کلاس‌های متوالی) <span aria-hidden="true">🔗</span>
  </span>
  </div>
  <div className="p-3 bg-blue-50 rounded-2xl border border-blue-200">
  <span className="text-blue-800 text-2xs block font-bold">لاگین سیستم تریبون کلاس (SSO):</span>
  <span className="text-base font-black text-blue-950 font-mono">
- {biometricLogs.filter(l => l.verificationMethod === 'CLASS_PC_LOGIN').length} جلسه تاییدشده 🖥️
+ {biometricLogs.filter(l => l.verificationMethod === 'CLASS_PC_LOGIN').length}  جلسه تاییدشده <span aria-hidden="true">🖥️</span>
  </span>
  </div>
  <div className="p-3 bg-rose-50 rounded-2xl border border-rose-200">
  <span className="text-rose-800 text-2xs block font-bold">غیبت غیرموجه قطعی (کسر از حقوق):</span>
  <span className="text-base font-black text-rose-950 font-mono">
- {biometricLogs.filter(l => l.verificationMethod === 'UNJUSTIFIED_ABSENCE').length} جلسه ⚠️
+ {biometricLogs.filter(l => l.verificationMethod === 'UNJUSTIFIED_ABSENCE').length}  جلسه <span aria-hidden="true">⚠️</span>
  </span>
  </div>
  </div>
@@ -74,7 +76,8 @@ export default function BiometricChainTab({ state, api }: Props) {
  {/* Logic Explanation Box */}
  <div className="p-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl space-y-2 text-xs">
  <h4 className="font-black text-amber-300 text-xs">
- 💡 نحوه عملکرد منطق پیوستگی زنجیره‌ای (Chain Matching Logic) برای کلاس‌های پشت‌سرهم:
+ 
+ <span aria-hidden="true">💡</span> نحوه عملکرد منطق پیوستگی زنجیره‌ای (Chain Matching Logic) برای کلاس‌های پشت‌سرهم:
  </h4>
  <p className="text-indigo-100 leading-5">
  اگر استادی در یک روز دو کلاس متوالی داشته باشد (مثلاً کلاس اول ۰۸:۰۰ الی ۱۰:۰۰ و کلاس دوم ۱۰:۰۰ الی ۱۲:۰۰):
@@ -126,22 +129,26 @@ export default function BiometricChainTab({ state, api }: Props) {
  <td className="p-2.5 text-center">
  {log.verificationMethod === 'GATE_FINGERPRINT' && (
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-indigo-100 text-indigo-900">
- 🧬 اثر انگشت گیت
+ 
+ <span aria-hidden="true">🧬</span> اثر انگشت گیت
  </span>
  )}
  {log.verificationMethod === 'CHAIN_MATCHING_CONTINUOUS' && (
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-emerald-100 text-emerald-900">
- 🔗 پیوستگی زنجیره‌ای (پشت‌سرهم)
+ 
+ <span aria-hidden="true">🔗</span> پیوستگی زنجیره‌ای (پشت‌سرهم)
  </span>
  )}
  {log.verificationMethod === 'CLASS_PC_LOGIN' && (
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-blue-100 text-blue-900">
- 🖥️ ورود به سیستم کلاس
+ 
+ <span aria-hidden="true">🖥️</span> ورود به سیستم کلاس
  </span>
  )}
  {log.verificationMethod === 'UNJUSTIFIED_ABSENCE' && (
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-rose-600 text-white">
- ⚠️ غیبت غیرموجه قطعی
+ 
+ <span aria-hidden="true">⚠️</span> غیبت غیرموجه قطعی
  </span>
  )}
  </td>

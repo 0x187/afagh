@@ -603,7 +603,8 @@ export default function AdminWorkflowsClient({
  : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
  }`}
  >
- 📥 کارتابل پرونده‌ها ({inboxList.length})
+ 
+ <span aria-hidden="true">📥</span> کارتابل پرونده‌ها ({inboxList.length})
  </button>
  <button
  onClick={() => setActiveTab('DESIGNER')}
@@ -613,7 +614,8 @@ export default function AdminWorkflowsClient({
  : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
  }`}
  >
- ⚙️ طراح فرآیند‌ها و سطح خدمت
+ 
+ <span aria-hidden="true">⚙️</span> طراح فرآیند‌ها و سطح خدمت
  </button>
  <button
  onClick={() => setActiveTab('ANALYTICS')}
@@ -623,7 +625,8 @@ export default function AdminWorkflowsClient({
  : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
  }`}
  >
- 📊 تحلیل گلوگاه‌ها و شاخص پرسنل
+ 
+ <span aria-hidden="true">📊</span> تحلیل گلوگاه‌ها و شاخص پرسنل
  </button>
  </div>
  </div>
@@ -675,7 +678,8 @@ export default function AdminWorkflowsClient({
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
  <div>
  <h2 className="text-sm font-extrabold text-slate-800">
- 📥 فهرست پرونده‌های در انتظار رسیدگی
+ 
+ <span aria-hidden="true">📥</span> فهرست پرونده‌های در انتظار رسیدگی
  </h2>
  <p className="text-xs text-slate-500">
  بررسی مستندات، تایید مراحل، ارجاع مدیریتی و کنترل مهلت قانونی
@@ -687,7 +691,7 @@ export default function AdminWorkflowsClient({
  disabled={isProcessing}
  className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow flex items-center gap-1.5 transition disabled:opacity-50"
  >
- <span>⏱️</span>
+ <span><span aria-hidden="true">⏱️</span></span>
  <span>اجرای ارزیابی خودکار ضرب‌الاجل</span>
  </button>
  </div>
@@ -750,7 +754,8 @@ export default function AdminWorkflowsClient({
  rel="noopener noreferrer"
  className="mt-1 inline-flex min-h-9 items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-sky-800 transition hover:bg-sky-100"
  >
- 📄 مشاهدهٔ کارنامهٔ مالی
+ 
+ <span aria-hidden="true">📄</span> مشاهدهٔ کارنامهٔ مالی
  </a>
  ) : null}
  </td>
@@ -772,7 +777,7 @@ export default function AdminWorkflowsClient({
  : 'bg-emerald-100 text-emerald-900 border border-emerald-300 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
  }`}
  >
- {req.isBreached ? '⚠️ تأخیر از مهلت' : '✓ در مهلت مجاز'}
+ {req.isBreached ? <><span aria-hidden="true">{"⚠️"}</span>{" تأخیر از مهلت"}</> : '✓ در مهلت مجاز'}
  </span>
  <p className="text-3xs text-slate-400 font-mono">
  {req.hoursElapsed} ساعت از {req.slaHours || 48} ساعت
@@ -903,7 +908,8 @@ export default function AdminWorkflowsClient({
  onClick={startCreate}
  className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-2xs font-bold"
  >
- ➕ فرایند جدید
+ 
+ <span aria-hidden="true">➕</span> فرایند جدید
  </button>
  </div>
  {processesList.map(proc => (
@@ -934,7 +940,7 @@ export default function AdminWorkflowsClient({
  {/* ── ویرایشگر فرآیند (جدید/ویرایش) ── */}
  <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
  <h2 className="text-base font-black text-slate-900">
- {draft.id ? '✏️ ویرایش فرآیند' : '➕ تعریف فرآیند جدید'}
+ {draft.id ? <><span aria-hidden="true">{"✏️"}</span>{" ویرایش فرآیند"}</> : <><span aria-hidden="true">{"➕"}</span>{" تعریف فرآیند جدید"}</>}
  </h2>
  <div className="flex items-center gap-2">
  <button
@@ -943,14 +949,15 @@ export default function AdminWorkflowsClient({
  disabled={designerSaving}
  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
  >
- {designerSaving ? '⏳ در حال ذخیره…' : '💾 ذخیره فرآیند'}
+ {designerSaving ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ذخیره…"}</> : <><span aria-hidden="true">{"💾"}</span>{" ذخیره فرآیند"}</>}
  </button>
  <button
  type="button"
  onClick={() => setDraft(null)}
  className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700"
  >
- ↩ انصراف
+ 
+ <span aria-hidden="true">↩</span> انصراف
  </button>
  </div>
  </div>
@@ -1011,7 +1018,7 @@ export default function AdminWorkflowsClient({
  <div className="space-y-2 border-t pt-3">
  <div className="flex items-center justify-between">
  <h3 className="text-xs font-black text-slate-800">گام‌های گردش کار *</h3>
- <button type="button" onClick={addStep} className="min-h-9 px-3 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold">➕ افزودن گام</button>
+ <button type="button" onClick={addStep} className="min-h-9 px-3 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold"><span aria-hidden="true">➕</span> افزودن گام</button>
  </div>
  {draft.steps.map((s, i) => (
  <div key={i} className="rounded-xl border-2 border-slate-200 bg-slate-50/70 p-3 space-y-2">
@@ -1075,7 +1082,7 @@ export default function AdminWorkflowsClient({
  <div className="space-y-2 border-t pt-3">
  <div className="flex items-center justify-between">
  <h3 className="text-xs font-black text-slate-800">فیلد‌های فرم پویا</h3>
- <button type="button" onClick={addField} className="min-h-9 px-3 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold">➕ افزودن فیلد</button>
+ <button type="button" onClick={addField} className="min-h-9 px-3 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold"><span aria-hidden="true">➕</span> افزودن فیلد</button>
  </div>
  {(draft.formSchema || []).map((f: any, i: number) => (
  <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs items-end">
@@ -1116,7 +1123,8 @@ export default function AdminWorkflowsClient({
  <div className="flex items-center justify-between border-b pb-4">
  <div>
  <h2 className="text-base font-black text-slate-900">
- ⚙️ پیکربندی مراحل و قوانین زمان‌بندی: {selectedProcess.title}
+ 
+ <span aria-hidden="true">⚙️</span> پیکربندی مراحل و قوانین زمان‌بندی: {selectedProcess.title}
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  تعیین نقش‌های تأییدکننده، مهلت مجاز هر گام و اقدام در صورت انقضا
@@ -1128,7 +1136,8 @@ export default function AdminWorkflowsClient({
  onClick={() => startEdit(selectedProcess)}
  className="min-h-9 px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold"
  >
- ✏️ ویرایش این فرآیند
+ 
+ <span aria-hidden="true">✏️</span> ویرایش این فرآیند
  </button>
  </div>
  </div>
@@ -1156,7 +1165,8 @@ export default function AdminWorkflowsClient({
 
  <div className="flex items-center gap-2">
  <span className="text-xs font-mono font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-lg border border-amber-300">
- ⏱️ مهلت مجاز: {step.slaHours} ساعت
+ 
+ <span aria-hidden="true">⏱️</span> مهلت مجاز: {step.slaHours} ساعت
  </span>
  </div>
  </div>
@@ -1166,14 +1176,16 @@ export default function AdminWorkflowsClient({
  <div>
  <span className="text-slate-500 block mb-1">نقش متولی اقدام:</span>
  <span className="font-bold text-indigo-950 bg-white p-2 rounded-xl border border-slate-200 block">
- 👤 {roleLabel(step.roleCode)}
+ 
+ <span aria-hidden="true">👤</span> {roleLabel(step.roleCode)}
  </span>
  </div>
 
  <div>
  <span className="text-slate-500 block mb-1">اقدام در صورت انقضا:</span>
  <span className="font-bold text-red-900 bg-red-50 p-2 rounded-xl border border-red-200 block dark:border-red-800 dark:bg-red-950 dark:text-red-200">
- ⚡ {timeoutActionFa[step.timeoutAction] ?? 'بستن خودکار پرونده'}
+ 
+ <span aria-hidden="true">⚡</span> {timeoutActionFa[step.timeoutAction] ?? 'بستن خودکار پرونده'}
  </span>
  </div>
 
@@ -1216,7 +1228,7 @@ export default function AdminWorkflowsClient({
   <div className="card p-5 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4">
    <div className="flex items-center justify-between gap-3 border-b pb-3">
     <div>
-     <h2 className="text-sm font-black text-slate-900">🧭 ماتریس سیاست ثبت درخواست</h2>
+     <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">🧭</span> ماتریس سیاست ثبت درخواست</h2>
      <p className="text-xs text-slate-500 mt-0.5">محدودیت‌های ثبت درخواست به‌ازای هر فرآیند (دامنه: دانشگاه فعال). پیش‌فرض = بدون محدودیت.</p>
     </div>
     {selectedProcess && (
@@ -1287,7 +1299,7 @@ export default function AdminWorkflowsClient({
       <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
        <p className="text-2xs text-slate-500">خالی گذاشتن هر فیلد یعنی «بدون محدودیت». پیش‌نیاز باید کد فرآیند موجود باشد.</p>
        <button type="button" onClick={() => savePolicy(selectedProcess.id)} disabled={saving} className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50">
-        {saving ? '⏳ در حال ذخیره…' : '💾 ذخیرهٔ سیاست این فرآیند'}
+        {saving ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ذخیره…"}</> : <><span aria-hidden="true">{"💾"}</span>{" ذخیرهٔ سیاست این فرآیند"}</>}
        </button>
       </div>
      </div>
@@ -1349,7 +1361,8 @@ export default function AdminWorkflowsClient({
  <div className="flex items-center gap-2">
  <span className="w-3 h-3 rounded-full bg-red-500 animate-ping" />
  <h2 className="text-sm font-black text-white">
- 🚨 پایش زنده پرونده‌های بحرانی و در آستانهٔ انقضا
+ 
+ <span aria-hidden="true">🚨</span> پایش زنده پرونده‌های بحرانی و در آستانهٔ انقضا
  </h2>
  </div>
  <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-red-600/80 text-white">
@@ -1381,7 +1394,7 @@ export default function AdminWorkflowsClient({
  : 'bg-amber-400 text-slate-950'
  }`}
  >
- {uc.isBreached ? '⚠️ نقض مهلت' : `⏳ ${uc.hoursRemaining} ساعت باقی‌مانده`}
+ {uc.isBreached ? <><span aria-hidden="true">{"⚠️"}</span>{" نقض مهلت"}</> : `⏳ ${uc.hoursRemaining} ساعت باقی‌مانده`}
  </span>
  <span className="text-3xs text-slate-300 font-mono">
  سپری‌شده: {uc.hoursElapsed}h / {uc.slaHours}h
@@ -1399,7 +1412,7 @@ export default function AdminWorkflowsClient({
  <div className="border-b pb-3 flex items-center justify-between">
  <div>
  <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
- <span>🏛️ گزارش مقایسه‌ای عملکرد دانشکده‌ها</span>
+ <span><span aria-hidden="true">🏛️</span> گزارش مقایسه‌ای عملکرد دانشکده‌ها</span>
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  مقایسه سرعت پاسخگویی، پایبندی به مهلت و رضایت دانشجویی بین دانشکده‌های دانشگاه آفاق
@@ -1451,7 +1464,7 @@ export default function AdminWorkflowsClient({
  <div className="card p-5 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4">
  <div>
  <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
- <span>🔥 نقشه حرارتی مراحل و شناسایی گلوگاه‌ها (Process Step Heatmap)</span>
+ <span><span aria-hidden="true">🔥</span> نقشه حرارتی مراحل و شناسایی گلوگاه‌ها (Process Step Heatmap)</span>
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  مقایسه میانگین زمان توقف واقعی در هر گام اداری در مقایسه با استاندارد مجاز
@@ -1490,7 +1503,7 @@ export default function AdminWorkflowsClient({
  : 'bg-emerald-100 text-emerald-900'
  }`}
  >
- {item.statusLevel === 'BOTTLENECK' ? '🚨 گلوگاه حاد' : item.statusLevel === 'WARNING' ? '⚠️ هشدار تاخیر' : '✓ روان و بهینه'}
+ {item.statusLevel === 'BOTTLENECK' ? <><span aria-hidden="true">{"🚨"}</span>{" گلوگاه حاد"}</> : item.statusLevel === 'WARNING' ? <><span aria-hidden="true">{"⚠️"}</span>{" هشدار تاخیر"}</> : '✓ روان و بهینه'}
  </span>
  </td>
  </tr>
@@ -1504,7 +1517,8 @@ export default function AdminWorkflowsClient({
  <div className="card p-5 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4">
  <div>
  <h2 className="text-sm font-black text-slate-900">
- 📊 پایش طول صف کارتابل ادارات و دوایر دانشگاه (Queue Length Monitor)
+ 
+ <span aria-hidden="true">📊</span> پایش طول صف کارتابل ادارات و دوایر دانشگاه (Queue Length Monitor)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  تعداد درخواست‌های انباشته‌شده و مدت زمان معطلی قدیمی‌ترین پرونده در هر بخش
@@ -1533,7 +1547,8 @@ export default function AdminWorkflowsClient({
  <div className="card p-5 bg-white border border-slate-200 rounded-2xl shadow-sm space-y-4">
  <div>
  <h2 className="text-sm font-black text-slate-900">
- 🏆 ماتریس ارزیابی شاخص‌های عملکرد کلیدی کارکنان و اساتید (Staff KPI Matrix)
+ 
+ <span aria-hidden="true">🏆</span> ماتریس ارزیابی شاخص‌های عملکرد کلیدی کارکنان و اساتید (Staff KPI Matrix)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  سنجش سرعت اقدام، نرخ پایبندی به مهلت‌ها، حجم خروجی، نرخ ارجاع خودکار و رضایت دانشجویان

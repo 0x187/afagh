@@ -334,7 +334,7 @@ export default function GradeCodesClient({
  {/* هدر */}
  <div className="bg-gradient-to-l from-amber-900 to-orange-900 rounded-2xl p-5 text-white shadow-lg">
  <div className="flex items-center gap-3">
- <span className="text-3xl">🏷️</span>
+ <span className="text-3xl"><span aria-hidden="true">🏷️</span></span>
  <div>
  <h1 className="text-lg font-extrabold">مدیریت دروس و کد‌های وضعیت نمره</h1>
  <p className="text-xs text-amber-200 mt-0.5">تعریف، ویرایش و کدگذاری وضعیت نمره دروس بانک و چارت</p>
@@ -346,16 +346,20 @@ export default function GradeCodesClient({
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
  <div className="flex border-b border-slate-200">
  <button onClick={() => setTab('bank')} className={`flex-1 px-4 py-3 text-sm font-extrabold transition-colors ${tab === 'bank' ? 'bg-amber-50 text-amber-900 border-b-2 border-amber-600' : 'text-slate-500 hover:bg-slate-50'}`}>
- 📘 بانک دروس
+ 
+ <span aria-hidden="true">📘</span> بانک دروس
  </button>
  <button onClick={() => setTab('grade')} className={`flex-1 px-4 py-3 text-sm font-extrabold transition-colors ${tab === 'grade' ? 'bg-amber-50 text-amber-900 border-b-2 border-amber-600' : 'text-slate-500 hover:bg-slate-50'}`}>
- 🏷️ کد‌های وضعیت نمره در چارت
+ 
+ <span aria-hidden="true">🏷️</span> کد‌های وضعیت نمره در چارت
  </button>
  <button onClick={() => setTab('qual')} className={`flex-1 px-4 py-3 text-sm font-extrabold transition-colors ${tab === 'qual' ? 'bg-amber-50 text-amber-900 border-b-2 border-amber-600' : 'text-slate-500 hover:bg-slate-50'}`}>
- 🎓 نمره کیفی (عالی/خوب/مردود)
+ 
+ <span aria-hidden="true">🎓</span> نمره کیفی (عالی/خوب/مردود)
  </button>
  <button onClick={() => setTab('offered')} className={`flex-1 px-4 py-3 text-sm font-extrabold transition-colors ${tab === 'offered' ? 'bg-amber-50 text-amber-900 border-b-2 border-amber-600' : 'text-slate-500 hover:bg-slate-50'}`}>
- 📅 دروس ارائه‌شده در نیمسال
+ 
+ <span aria-hidden="true">📅</span> دروس ارائه‌شده در نیمسال
  </button>
  </div>
 
@@ -462,7 +466,7 @@ export default function GradeCodesClient({
  {selectedVersion && (
  <div className="space-y-3">
  <div className="flex items-center justify-between">
- <h3 className="font-extrabold text-slate-900 text-sm">📖 دروس نسخه ({filtered.length} درس)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📖</span> دروس نسخه ({filtered.length} درس)</h3>
  {loading && <span className="text-xs text-slate-400 font-bold">بارگذاری...</span>}
  </div>
  {filtered.length === 0 && !loading && <div className="p-6 text-center text-xs text-slate-400 font-bold">درسی یافت نشد.</div>}
@@ -510,7 +514,8 @@ export default function GradeCodesClient({
  )}
 
  <div className="rounded-xl bg-amber-50/80 p-3.5 text-xs text-amber-900 border border-amber-200">
- 💡 <b>راهنما:</b> کد قبولی و مردودی هر درس را از لیست کشویی انتخاب کنید. تغییرات فوراً ذخیره می‌شوند.
+ 
+ <span aria-hidden="true">💡</span> <b>راهنما:</b> کد قبولی و مردودی هر درس را از لیست کشویی انتخاب کنید. تغییرات فوراً ذخیره می‌شوند.
  </div>
  </div>
  )}
@@ -539,7 +544,7 @@ export default function GradeCodesClient({
  {qualDegreeLevel && (
  <div className="space-y-3">
  <div className="flex items-center justify-between">
- <h3 className="font-extrabold text-slate-900 text-sm">🎓 آستانه‌های نمره کیفی</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🎓</span> آستانه‌های نمره کیفی</h3>
  <button onClick={() => setQualThresholds([...qualThresholds, { label: '', minValue: '0', maxValue: '20', passed: true }])} className="text-xs bg-amber-600 text-white px-3 py-1.5 rounded-lg font-bold">
  + افزودن ردیف
  </button>
@@ -587,7 +592,8 @@ export default function GradeCodesClient({
  </button>
 
  <div className="rounded-xl bg-blue-50/80 p-3.5 text-xs text-blue-900 border border-blue-200">
- 💡 <b>راهنما:</b> برای هر مقطع، آستانه‌های نمره کیفی را تعریف کنید. نمرات عددی دانشجویان بر اساس این آستانه‌ها به درجه کیفی تبدیل می‌شوند.
+ 
+ <span aria-hidden="true">💡</span> <b>راهنما:</b> برای هر مقطع، آستانه‌های نمره کیفی را تعریف کنید. نمرات عددی دانشجویان بر اساس این آستانه‌ها به درجه کیفی تبدیل می‌شوند.
  <br />مثال: ارشد — عالی (۱۸-۲۰)، خیلی خوب (۱۶-۱۷.۹۹)، خوب (۱۴-۱۵.۹۹)، مردود (۰-۱۳.۹۹)
  </div>
  </div>
@@ -623,7 +629,7 @@ export default function GradeCodesClient({
  </div>
  </div>
 
- {offeredLoading && <div className="text-center py-8 text-amber-600 font-bold text-sm">⏳ در حال بارگذاری...</div>}
+ {offeredLoading && <div className="text-center py-8 text-amber-600 font-bold text-sm"><span aria-hidden="true">⏳</span> در حال بارگذاری...</div>}
 
  {!offeredLoading && offeredCourses.length === 0 && (
  <div className="text-center py-12 text-slate-400 text-sm">درس ارائه‌شده‌ای یافت نشد.</div>
@@ -864,7 +870,7 @@ export default function GradeCodesClient({
  />
  <p className="mt-1 text-3xs text-slate-500 leading-5">
  <b>|</b> یعنی «یا» (دروس هم‌ارز — یکی کافی است) · <b>&amp;</b> یا <b>کاما</b> یعنی «و» (همه لازم‌اند) · پرانتز مجاز است.
- بعد از ذخیره، در ماژول «برنامهٔ درسی» دکمهٔ <b>♻️ بازسازی قواعد</b> را بزن تا در چارت‌ها اعمال شود.
+ بعد از ذخیره، در ماژول «برنامهٔ درسی» دکمهٔ <b><span aria-hidden="true">♻️</span> بازسازی قواعد</b> را بزن تا در چارت‌ها اعمال شود.
  </p>
  </div>
 

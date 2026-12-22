@@ -41,7 +41,7 @@ export default async function HelpRolePage(props: { params: Promise<{ role: stri
         </div>
 
         <section aria-label="کارهای پرتکرار" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="text-base font-black text-slate-900">⚡ کارهای پرتکرار</h2>
+          <h2 className="text-base font-black text-slate-900"><span aria-hidden="true">⚡</span> کارهای پرتکرار</h2>
           <p className="mt-1 text-xs leading-6 text-slate-500">شروع سریع از موضوع‌های مهم این نقش.</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {g.quickTasks.map(q => (

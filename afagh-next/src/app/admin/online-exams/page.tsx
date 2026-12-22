@@ -181,9 +181,9 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
                   {e.course} · گروه {e.groupNumber}
                   {e.code ? <span className="mr-1 text-slate-400">({e.code})</span> : null}
                   {e.linkedCount > 1 ? (
-                    <span title="آزمون مشترک — چند گروه" className="mr-1 font-bold text-indigo-700">🔗 مشترک ({e.linkedCount} گروه)</span>
+                    <span title="آزمون مشترک — چند گروه" className="mr-1 font-bold text-indigo-700"><span aria-hidden="true">🔗</span> مشترک ({e.linkedCount} گروه)</span>
                   ) : isMergedOfferingKey(e.mergeKey) ? (
-                    <span title="درس ادغامی" className="mr-1">🔗</span>
+                    <span title="درس ادغامی" className="mr-1"><span aria-hidden="true">🔗</span></span>
                   ) : null}
                   <div className="text-slate-400">ثبتنامی: {e.enrolled}</div>
                 </td>

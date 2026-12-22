@@ -344,7 +344,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-5 text-center">
-          <div className="text-3xl">✅</div>
+          <div className="text-3xl"><span aria-hidden="true">✅</span></div>
           <h1 className="mt-2 font-black text-emerald-900">آزمون ثبت شد</h1>
           {done.needsManual ? (
             <p className="mt-2 text-xs text-emerald-800">پاسخ‌های تشریحی در صف تصحیح است؛ نمره پس از تأیید اعلام می‌شود.</p>
@@ -405,7 +405,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
         <div className="rounded-2xl border border-rose-300 bg-rose-50 p-5">
-          <div className="text-2xl">🔒</div>
+          <div className="text-2xl"><span aria-hidden="true">🔒</span></div>
           <h1 className="mt-1 text-base font-black text-rose-900">این آزمون فقط داخل Safe Exam Browser باز می‌شود</h1>
           <p className="mt-2 text-xs text-rose-800">
             شما این صفحه را در مرورگر عادی باز کرده‌اید. تا آزمون را در SEB باز نکنید، پاسخ‌ها ذخیره نمی‌شوند
@@ -628,7 +628,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
                 placeholder="پاسخ تشریحی…" />
               <div className="flex flex-wrap items-center gap-2">
                 <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700">
-                  {uploading ? 'در حال آپلود…' : '📎 افزودن عکس / فایل'}
+                  {uploading ? 'در حال آپلود…' : <><span aria-hidden="true">{"📎"}</span>{" افزودن عکس / فایل"}</>}
                   <input type="file" className="hidden" accept="image/*,application/pdf,.doc,.docx"
                     onChange={e => void onUpload(e.target)} disabled={uploading} />
                 </label>
@@ -642,7 +642,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
                     <li key={f.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm">
                       {previewUrls[f.id] && isImageName(f.name)
                         ? <img src={previewUrls[f.id]} alt={f.name} className="h-12 w-12 rounded object-cover" />
-                        : <span>📄</span>}
+                        : <span><span aria-hidden="true">📄</span></span>}
                       <span className="flex-1 truncate">{f.name}</span>
                       <button onClick={() => removeFile(fi)} className="font-bold text-rose-600">حذف</button>
                     </li>
@@ -660,7 +660,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             {q.options.map(o => (
               <div key={o.label} className="flex items-center gap-2">
                 <span className="w-40 text-sm">{o.body}</span>
-                <span className="text-slate-400">↔</span>
+                <span className="text-slate-400"><span aria-hidden="true">↔</span></span>
                 <select
                   value={ans?.kind === 'MATCH' ? ans.pairs[o.label] ?? '' : ''}
                   onChange={e => {

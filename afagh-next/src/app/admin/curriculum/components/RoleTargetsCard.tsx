@@ -25,7 +25,7 @@ export default function RoleTargetsCard({ showHint = true }: { showHint?: boolea
  return (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2">
- <h4 className="font-extrabold text-slate-900 text-sm">🎯 سهم واحد هر نوع درس (مقرر این نسخه)</h4>
+ <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🎯</span> سهم واحد هر نوع درس (مقرر این نسخه)</h4>
  <span className="text-3xs font-bold text-slate-400">
  {Object.keys(roleTargets ?? {}).length} نوع تعیین‌شده
  </span>

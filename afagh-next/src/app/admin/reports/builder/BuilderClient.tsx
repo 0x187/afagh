@@ -488,12 +488,13 @@ export default function BuilderClient({
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => runPreview(1)} disabled={busy || !cols.length} className="btn btn-ghost">
-            {busy ? 'در حال اجرا…' : '👁 پیش‌نمایش'}
+            {busy ? 'در حال اجرا…' : <><span aria-hidden="true">{"👁"}</span>{" پیش‌نمایش"}</>}
           </button>
           <button type="button" onClick={save} disabled={busy || !cols.length || !name.trim()} className="btn btn-primary">
-            💾 {initial ? 'ذخیرهٔ تغییرات' : 'ذخیرهٔ گزارش'}
+            
+            <span aria-hidden="true">💾</span> {initial ? 'ذخیرهٔ تغییرات' : 'ذخیرهٔ گزارش'}
           </button>
-          <Link prefetch={false} href="/admin/reports/saved" className="btn btn-ghost">📂 گزارش‌های ذخیره‌شده</Link>
+          <Link prefetch={false} href="/admin/reports/saved" className="btn btn-ghost"><span aria-hidden="true">📂</span> گزارش‌های ذخیره‌شده</Link>
           {msg && (
             <span className={`text-xs font-medium ${msg.kind === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>{msg.text}</span>
           )}

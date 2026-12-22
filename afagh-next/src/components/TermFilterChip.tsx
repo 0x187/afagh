@@ -16,7 +16,7 @@ export default function TermFilterChip({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs print:hidden">
-      <span className="font-bold text-indigo-900">🗓 نیمسال: {title}</span>
+      <span className="font-bold text-indigo-900"><span aria-hidden="true">🗓</span> نیمسال: {title}</span>
       <span className="text-indigo-700/80">همهٔ نما‌های این صفحه به همین نیمسال محدود شده‌اند.</span>
       <form action="/api/scope/term" method="post" className="mr-auto">
         <input type="hidden" name="termId" value="" />

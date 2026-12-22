@@ -144,7 +144,8 @@ export default function RoleTargetsEditor({ initial, unitsByRole, countsByRole, 
  disabled={disabled}
  className="px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- 💾 ذخیره سهم‌ها و اعتبارسنجی مجدد
+ 
+ <span aria-hidden="true">💾</span> ذخیره سهم‌ها و اعتبارسنجی مجدد
  </button>
  </div>
  </div>

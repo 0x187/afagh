@@ -740,13 +740,13 @@ export default async function DoorSignPrint({
  <div className={`ds-card${e.courseType === 'عملی' ? ' lab' : ''}`}>
  {showCode && e.code ? <div className="ds-code">{fa(e.code)}</div> : null}
  <div className="ds-t" style={{ fontSize: `${fitTitlePt(e.title, cardMm, cardHmm, lines, detail, badgeEmOf(e.weekType))}pt`, WebkitLineClamp: lines }}>
- {e.title}{e.merged ? ' 🔗' : ''}
+ {e.title}{e.merged ? <>{" "}<span aria-hidden="true">{"🔗"}</span></> : ''}
  <WeekBadge weekType={e.weekType} />
  </div>
  {e.professorName ? <div className="ds-p">{e.professorName}</div> : null}
  <div className="ds-h"><span dir="ltr">{fa(e.startTime)} – {fa(e.endTime)}</span></div>
  {printCount && (e.enrolledCount != null || e.capacity != null) ? (
- <div className="ds-cnt"><span dir="ltr">👥 {fa(e.enrolledCount ?? '—')}/{fa(e.capacity ?? '—')}</span></div>
+ <div className="ds-cnt"><span dir="ltr"><span aria-hidden="true">👥</span> {fa(e.enrolledCount ?? '—')}/{fa(e.capacity ?? '—')}</span></div>
  ) : null}
  </div>
  </div>
@@ -817,13 +817,13 @@ export default async function DoorSignPrint({
  <div className={`ds-card${e.courseType === 'عملی' ? ' lab' : ''}`}>
  {showCode && e.code ? <div className="ds-code">{fa(e.code)}</div> : null}
  <div className="ds-t" style={{ fontSize: `${fitTitlePt(e.title, cardMm, cardHmm, lines, detail, badgeEmOf(e.weekType))}pt`, WebkitLineClamp: lines }}>
- {e.title}{e.merged ? ' 🔗' : ''}
+ {e.title}{e.merged ? <>{" "}<span aria-hidden="true">{"🔗"}</span></> : ''}
  <WeekBadge weekType={e.weekType} />
  </div>
  {e.professorName ? <div className="ds-p">{e.professorName}</div> : null}
  <div className="ds-h"><span dir="ltr">{fa(e.startTime)} – {fa(e.endTime)}</span></div>
  {printCount && (e.enrolledCount != null || e.capacity != null) ? (
- <div className="ds-cnt"><span dir="ltr">👥 {fa(e.enrolledCount ?? '—')}/{fa(e.capacity ?? '—')}</span></div>
+ <div className="ds-cnt"><span dir="ltr"><span aria-hidden="true">👥</span> {fa(e.enrolledCount ?? '—')}/{fa(e.capacity ?? '—')}</span></div>
  ) : null}
  </div>
  </div>

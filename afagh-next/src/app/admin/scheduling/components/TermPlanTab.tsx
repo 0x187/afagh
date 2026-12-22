@@ -139,7 +139,7 @@ export default function TermPlanTab() {
     <div className="space-y-4">
       <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
         <div>
-          <h3 className="font-extrabold text-slate-900 text-base">🧩 برنامه‌ریزی ترم و تخصیص به نیمسال ورود</h3>
+          <h3 className="font-extrabold text-slate-900 text-base"><span aria-hidden="true">🧩</span> برنامه‌ریزی ترم و تخصیص به نیمسال ورود</h3>
           <p className="text-xs text-slate-500 mt-1">
             برای چارت‌های «فهرست بدون ترم‌بندی»، مدیر گروه درس‌ها را می‌چیند و هر ارائه را به رشته/نیمسال ورود تخصیص می‌دهد. این تابلو وضعیت پوشش دروس قرارداد در ترم انتخاب‌شده را نشان می‌دهد.
           </p>

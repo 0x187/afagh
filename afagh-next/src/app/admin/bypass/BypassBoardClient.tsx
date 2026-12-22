@@ -128,7 +128,8 @@ function Card({
  onClick={onApprove}
  className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
  >
- ✅ تأیید و ثبت درس
+ 
+ <span aria-hidden="true">✅</span> تأیید و ثبت درس
  </button>
  <button
  type="button"
@@ -136,7 +137,8 @@ function Card({
  onClick={() => setOpenReject(true)}
  className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50"
  >
- ❌ رد درخواست
+ 
+ <span aria-hidden="true">❌</span> رد درخواست
  </button>
  {canReturn && (
  <>
@@ -146,7 +148,8 @@ function Card({
  onClick={() => onReturn('MANAGER')}
  className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 disabled:opacity-50"
  >
- ↩︎ بازگرداندن به مدیر گروه
+ 
+ <span aria-hidden="true">↩</span>︎ بازگرداندن به مدیر گروه
  </button>
  <button
  type="button"
@@ -154,7 +157,8 @@ function Card({
  onClick={() => onReturn('EXPERT')}
  className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 disabled:opacity-50"
  >
- ↩︎ ارجاع دوباره به کارشناس
+ 
+ <span aria-hidden="true">↩</span>︎ ارجاع دوباره به کارشناس
  </button>
  </>
  )}

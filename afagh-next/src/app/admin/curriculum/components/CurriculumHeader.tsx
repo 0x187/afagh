@@ -47,14 +47,15 @@ export default function CurriculumHeader() {
  <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">ماژول برنامهٔ درسی</span>
  <span className="text-xs text-indigo-200">{faNum(majorVersions.length)} نسخه در {majors.find(m => m.id === selectedMajorId)?.name ?? '—'}</span>
  </div>
- <h1 className="text-2xl font-extrabold tracking-tight">📚 مدیریت نسخه‌های برنامهٔ درسی (چرخهٔ حیات مصوب)</h1>
+ <h1 className="text-2xl font-extrabold tracking-tight"><span aria-hidden="true">📚</span> مدیریت نسخه‌های برنامهٔ درسی (چرخهٔ حیات مصوب)</h1>
  </div>
  <div className="flex flex-wrap items-center gap-2 print:hidden">
  <button
  onClick={() => setModal('NEW_VERSION')}
  className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-slate-950 font-extrabold text-xs shadow-md transition"
  >
- ➕ نسخهٔ جدید
+ 
+ <span aria-hidden="true">➕</span> نسخهٔ جدید
  </button>
  <PrintChartButton />
  <SyncRequisitesButton />
@@ -93,7 +94,7 @@ export default function CurriculumHeader() {
  <input
  value={majorQuery}
  onChange={e => setMajorQuery(e.target.value)}
- placeholder="🔍 جستجوی رشته: کد، نام، دانشکده یا گروه…"
+ placeholder="جستجوی رشته: کد، نام، دانشکده یا گروه…"
  className="mb-1 w-full bg-slate-900/90 text-white placeholder:text-indigo-300/60 border border-indigo-400/50 rounded-lg px-2.5 py-1.5 text-2xs font-bold"
  />
  <select

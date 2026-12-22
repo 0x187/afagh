@@ -215,14 +215,15 @@ export default async function StudentFinancePage({
  <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
  <div className="flex flex-wrap items-center justify-between gap-3">
  <div>
- <h1 className="text-lg font-black sm:text-xl">💳 امور مالی دانشجویان</h1>
+ <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">💳</span> امور مالی دانشجویان</h1>
  <p className="mt-1 text-xs text-emerald-50/90">شهریه، دفتر مالی دانشجویان و پرونده‌های در انتظار اقدام مالی</p>
  </div>
  <Link prefetch={false}
  href="/admin/finance/reports"
  className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
  >
- 📊 مرکز گزارش‌ها
+ 
+ <span aria-hidden="true">📊</span> مرکز گزارش‌ها
  </Link>
  </div>
  </div>
@@ -360,13 +361,15 @@ export default async function StudentFinancePage({
 
  {missingDateCount > 0 ? (
  <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-2xs font-bold leading-5 text-amber-900">
- ⚠️ از پرداخت‌های این بازه، <b className="font-mono">{fa(missingDateCount)}</b> ردیف تاریخِ واریز ندارند
+ 
+ <span aria-hidden="true">⚠️</span> از پرداخت‌های این بازه، <b className="font-mono">{fa(missingDateCount)}</b> ردیف تاریخِ واریز ندارند
  (بقیه تاریخِ واقعی دارند). نوع واریز از متنِ شرحِ ردیف‌های منتقل‌شده استخراج شده است؛
  جزئیاتِ چک و پرداخت آنلاین برای ردیف‌های قدیمی خالی است.
  </p>
  ) : (
  <p className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-2xs font-bold leading-5 text-emerald-900">
- ✅ همهٔ پرداخت‌های این بازه تاریخِ واقعی واریز دارند.
+ 
+ <span aria-hidden="true">✅</span> همهٔ پرداخت‌های این بازه تاریخِ واقعی واریز دارند.
  </p>
  )}
 

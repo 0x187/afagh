@@ -326,7 +326,8 @@ export default async function RoomCheckinPage({
                           title={`این کلاس از ${g.members.length} عرضه تشکیل شده: ${memberTitles}`}
                           className="shrink-0 text-xs font-black rounded-full px-1.5 py-0.5 bg-violet-100 text-violet-800 border border-violet-200"
                         >
-                          🔗 {mergeBadgeText(g.members.length)}
+                          
+                          <span aria-hidden="true">🔗</span> {mergeBadgeText(g.members.length)}
                         </span>
                       ) : null}
                     </div>
@@ -639,7 +640,8 @@ export default async function RoomCheckinPage({
                     title={`این کلاس از ${focusGroup.members.length} عرضه تشکیل شده: ${focusMemberTitles}`}
                     className="shrink-0 text-xs font-black rounded-full px-1.5 py-0.5 bg-violet-100 text-violet-800 border border-violet-200"
                   >
-                    🔗 {mergeBadgeText(focusGroup.members.length)}
+                    
+                    <span aria-hidden="true">🔗</span> {mergeBadgeText(focusGroup.members.length)}
                   </span>
                 ) : null}
               </div>
@@ -658,7 +660,7 @@ export default async function RoomCheckinPage({
 
             {focus.recorded ? (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-center space-y-1">
-                <div className="text-2xl">✅</div>
+                <div className="text-2xl"><span aria-hidden="true">✅</span></div>
                 <div className="text-sm font-black text-emerald-800">حضور شما ثبت شده است</div>
                 {focus.recorded.recordedAt ? (
                   <div className="text-xs font-bold text-emerald-700">

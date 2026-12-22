@@ -192,7 +192,8 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  <button className="text-slate-500 hover:underline" disabled={!!busy} onClick={() => reprocess(b.id, true)}>پردازش کل دسته</button>
  {b.auditOpen > 0 && (
  <button className="font-bold text-red-600 hover:underline" disabled={!!busy} onClick={() => doRollback({ batchId: b.id })}>
- ↩ واگرد این دسته
+ 
+ <span aria-hidden="true">↩</span> واگرد این دسته
  </button>
  )}
  <button className="text-slate-400 hover:underline" disabled={!!busy} onClick={() => removeBatch(b.id)}>حذف</button>
@@ -260,7 +261,8 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  {g.revertable > 0 && (
  <button className="font-bold text-red-600 hover:underline" disabled={!!busy}
  onClick={() => doRollback(g.batchId ? { batchId: g.batchId } : { opGroup: g.opGroup })}>
- ↩ واگرد
+ 
+ <span aria-hidden="true">↩</span> واگرد
  </button>
  )}
  </td>

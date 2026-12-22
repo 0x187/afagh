@@ -40,7 +40,8 @@ export default function VerifyDegreeIndexPage() {
             type="submit"
             className="w-full min-h-[44px] py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-md transition lg:min-h-0"
           >
-            🎓 استعلام دانشنامه / گواهینامهٔ موقت
+            
+            <span aria-hidden="true">🎓</span> استعلام دانشنامه / گواهینامهٔ موقت
           </button>
         </form>
 

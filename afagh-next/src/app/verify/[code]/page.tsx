@@ -66,7 +66,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
     return (
       <TrustShell logo={logo} title="سامانه استعلام مدارک و گواهینامه‌ها" subtitle="دانشگاه غیرانتفاعی آفاق ارومیه · مرکز آموزش‌های آزاد">
         <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl space-y-3">
-          <p className="text-4xl">⏳</p>
+          <p className="text-4xl"><span aria-hidden="true">⏳</span></p>
           <h2 className="text-lg font-black text-slate-900">تعداد استعلام‌ها بیش از حد مجاز شد</h2>
           <p className="text-xs text-slate-500 font-bold">لطفاً دقایقی دیگر دوباره تلاش کنید.</p>
           <Link prefetch={false} href="/" className="inline-flex min-h-[44px] items-center text-xs font-bold text-indigo-700 underline lg:min-h-0">بازگشت به صفحهٔ اصلی</Link>
@@ -111,7 +111,8 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
               کاتالوگ دوره‌های معتبر
             </Link>
             <Link prefetch={false} href="/verify-certificate" className="inline-flex min-h-[44px] items-center justify-center px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs transition lg:min-h-0">
-              🔍 استعلام با شمارهٔ سریال رسمی
+              
+              <span aria-hidden="true">🔍</span> استعلام با شمارهٔ سریال رسمی
             </Link>
           </div>
         </div>
@@ -120,7 +121,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
       {(isTampered || isRevoked) && data && (
         <div className="bg-white p-8 rounded-3xl shadow-xl border border-slate-200 border-t-4 border-t-amber-500 text-center animate-fadeIn space-y-4">
           <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto shadow-inner text-4xl">
-            {isRevoked ? '🚫' : '⚠️'}
+            {isRevoked ? <><span aria-hidden="true">{"🚫"}</span></> : <><span aria-hidden="true">{"⚠️"}</span></>}
           </div>
           <h2 className="text-xl font-black text-slate-900">{isRevoked ? 'این گواهینامه باطل شده است' : 'هشدار: اثر انحراف امنیتی گواهینامه مشاهده شد'}</h2>
           <p className="text-xs text-slate-600 leading-6">{data.message}</p>
@@ -145,7 +146,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
 
           <div className="p-6 sm:p-7 space-y-6 text-xs">
             <div>
-              <h3 className="text-2xs font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2 mb-3">👤 مشخصات هویتی فراگیر</h3>
+              <h3 className="text-2xs font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2 mb-3"><span aria-hidden="true">👤</span> مشخصات هویتی فراگیر</h3>
               <div className="grid grid-cols-2 gap-4">
                 <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
                   <p className="text-2xs text-slate-500 font-bold">نام و نام خانوادگی:</p>
@@ -160,7 +161,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
             </div>
 
             <div>
-              <h3 className="text-2xs font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2 mb-3">📜 مشخصات دوره و ارزیابی</h3>
+              <h3 className="text-2xs font-black text-slate-400 uppercase tracking-wider border-b border-slate-100 pb-2 mb-3"><span aria-hidden="true">📜</span> مشخصات دوره و ارزیابی</h3>
               <div className="space-y-2.5">
                 <div className="bg-indigo-50/70 p-3 rounded-2xl border border-indigo-100">
                   <p className="text-2xs text-indigo-950 font-bold">عنوان دورهٔ تخصصی:</p>
@@ -189,7 +190,7 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
           </div>
 
           <div className="bg-slate-50 p-4 text-center text-2xs text-slate-500 border-t border-slate-200 space-y-1 font-bold">
-            <p>🔒 اثر انگشت امنیتی: <span className="font-mono" dir="ltr">{String(data.verificationHash).slice(0, 20)}…</span></p>
+            <p><span aria-hidden="true">🔒</span> اثر انگشت امنیتی: <span className="font-mono" dir="ltr">{String(data.verificationHash).slice(0, 20)}…</span></p>
             <p>این استعلام به‌صورت برخط و مستقیماً از پایگاه دادهٔ امن دانشگاه آفاق صادر شده است.</p>
           </div>
         </div>

@@ -115,7 +115,7 @@ export default function StaffProfilePanel({
  code={staff.staffCode}
  status={(
  <span className={`rounded-full px-2 py-0.5 text-3xs font-bold ${active ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
- {active ? `✅ ${engageLabel}` : '⛔ غیرفعال'}
+ {active ? `✅ ${engageLabel}` : <><span aria-hidden="true">{"⛔"}</span>{" غیرفعال"}</>}
  </span>
  )}
  editing={editing}
@@ -132,26 +132,26 @@ export default function StaffProfilePanel({
  className="rounded bg-indigo-700 px-2.5 py-1.5 text-2xs font-bold text-white hover:bg-indigo-800"
  title={rolesTitle}
  >
- {roleCount > 0 ? `⚙ ${faNum(roleCount, 0)} نقش` : '⚙ نقش‌ها'}
+ {roleCount > 0 ? `⚙ ${faNum(roleCount, 0)} نقش` : <><span aria-hidden="true">{"⚙"}</span>{" نقش‌ها"}</>}
  </button>
  ) : undefined}
  />
 
  {/* ⚡ دسترسی سریع کارشناس به پرونده‌های مرتبط با همین استاد */}
  <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 print:hidden">
- <p className="mb-2 text-2xs font-black text-indigo-900">⚡ دسترسی سریع</p>
+ <p className="mb-2 text-2xs font-black text-indigo-900"><span aria-hidden="true">⚡</span> دسترسی سریع</p>
  <div className="flex flex-wrap gap-2">
- <Link prefetch={false} href={`/admin/weekly-board?q=${encodeURIComponent(`${staff.firstName} ${staff.lastName}`.trim())}`} className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">📅 برنامهٔ هفتگی ترم جاری</Link>
- <Link prefetch={false} href="/admin/payroll?tab=live" className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100" title="فیش و حکم حق‌التدریس، قرارداد و مرحلهٔ پرداخت">💰 حق‌التدریس و قرارداد</Link>
- <Link prefetch={false} href="/admin/evaluations" className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">📊 گزارش ارزشیابی</Link>
- <Link prefetch={false} href={`/admin/reports?kind=staff-timetable`} className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">🖨️ گزارش برنامهٔ استاد</Link>
+ <Link prefetch={false} href={`/admin/weekly-board?q=${encodeURIComponent(`${staff.firstName} ${staff.lastName}`.trim())}`} className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100"><span aria-hidden="true">📅</span> برنامهٔ هفتگی ترم جاری</Link>
+ <Link prefetch={false} href="/admin/payroll?tab=live" className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100" title="فیش و حکم حق‌التدریس، قرارداد و مرحلهٔ پرداخت"><span aria-hidden="true">💰</span> حق‌التدریس و قرارداد</Link>
+ <Link prefetch={false} href="/admin/evaluations" className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100"><span aria-hidden="true">📊</span> گزارش ارزشیابی</Link>
+ <Link prefetch={false} href={`/admin/reports?kind=staff-timetable`} className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100"><span aria-hidden="true">🖨️</span> گزارش برنامهٔ استاد</Link>
  </div>
  <p className="mt-1.5 text-3xs text-indigo-700/80">این لینک‌ها همان ماژول‌های موجودند؛ برای دیدن پروندهٔ همین استاد، در هر صفحه نامش را جست‌وجو کنید.</p>
  </div>
  <div key={`prof-${staff.id}`} className="space-y-3 rounded-b-md border border-slate-400 bg-white p-3 sm:p-5">
  {/* ── ۱) آموزشی و سازمانی ── */}
  <section className="space-y-2">
- <h4 className="font-bold text-slate-800">🎓 اطلاعات آموزشی و سازمانی</h4>
+ <h4 className="font-bold text-slate-800"><span aria-hidden="true">🎓</span> اطلاعات آموزشی و سازمانی</h4>
  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
  <ReadOnlyField label="کد استاد" value={staff.staffCode} dir="ltr" mono align="right" />
  <ReadOnlyField
@@ -178,7 +178,7 @@ export default function StaffProfilePanel({
  disabled={deptSaving}
  className="rounded-lg bg-indigo-700 px-2.5 py-1 text-2xs font-bold text-white disabled:opacity-60"
  >
- {deptSaving ? '⏳ در حال ذخیره…' : '💾 ذخیرهٔ گروه آموزشی'}
+ {deptSaving ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ذخیره…"}</> : <><span aria-hidden="true">{"💾"}</span>{" ذخیرهٔ گروه آموزشی"}</>}
  </button>
  )}
  {deptMsg && <p className="text-3xs font-bold text-indigo-700">{deptMsg}</p>}
@@ -205,7 +205,7 @@ export default function StaffProfilePanel({
 
  {/* ── ۲) استخدامی و حقوق ── */}
  <section className="space-y-2 border-t border-slate-200 pt-3">
- <h4 className="font-bold text-slate-800">📑 اطلاعات استخدامی</h4>
+ <h4 className="font-bold text-slate-800"><span aria-hidden="true">📑</span> اطلاعات استخدامی</h4>
  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
  <TextField label="مدرک تحصیلی" value={String(draft.degree ?? '')} onChange={bind('degree')} />
  <TextField label="نوع همکاری" value={String(draft.cooperationType ?? '')} onChange={bind('cooperationType')} />
@@ -227,7 +227,7 @@ export default function StaffProfilePanel({
 
  {/* ── ۳) فردی و حساب وب ── */}
  <section className="space-y-2 border-t border-slate-200 pt-3">
- <h4 className="font-bold text-slate-800">👤 اطلاعات فردی</h4>
+ <h4 className="font-bold text-slate-800"><span aria-hidden="true">👤</span> اطلاعات فردی</h4>
  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
  <TextField label="نام" value={String(draft.firstName ?? '')} onChange={bind('firstName')} />
  <TextField label="نام خانوادگی" value={String(draft.lastName ?? '')} onChange={bind('lastName')} />
@@ -278,9 +278,9 @@ export default function StaffProfilePanel({
  {canEdit && (
  <div className="rounded border border-slate-200 bg-slate-50 p-2.5">
  <div className="flex flex-wrap items-center gap-2">
- <span className="font-bold">🔐 حساب وب استاد:</span>
+ <span className="font-bold"><span aria-hidden="true">🔐</span> حساب وب استاد:</span>
  <span className={`rounded-full px-2 py-0.5 text-3xs font-bold ${(staff.userIsActive ?? 1) === 0 ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
- {(staff.userIsActive ?? 1) === 0 ? '⛔ غیرفعال' : '✅ فعال'}
+ {(staff.userIsActive ?? 1) === 0 ? <><span aria-hidden="true">{"⛔"}</span>{" غیرفعال"}</> : <><span aria-hidden="true">{"✅"}</span>{" فعال"}</>}
  </span>
  <div className="mr-auto flex flex-wrap gap-1.5">
  <button
@@ -297,7 +297,8 @@ export default function StaffProfilePanel({
  className="rounded bg-slate-700 px-2.5 py-1 text-2xs font-bold text-white hover:bg-slate-800"
  title="تغییر رمز عبور استاد (فقط مدیر سیستم)"
  >
- 🔑 تغییر رمز
+ 
+ <span aria-hidden="true">🔑</span> تغییر رمز
  </button>
  </div>
  </div>

@@ -102,9 +102,9 @@ export default function GradesTab({ sourceCode, stats }: { sourceCode: string; s
  <h3 className="text-sm font-bold">مقایسه و اعمال</h3>
  <div className="grid gap-2 md:grid-cols-12 md:items-center">
  <input className="input md:col-span-3" placeholder="کد ترم (خالی = همه)" value={termCode} onChange={e => setTermCode(e.target.value)} />
- <button className="btn-ghost md:col-span-3" disabled={!!busy || !staged} onClick={compare}>{busy === 'cmp' ? '…' : '🔍 مقایسه با سامانه'}</button>
- <button className="btn-primary md:col-span-3" disabled={!!busy || !cmp} onClick={apply}>{busy === 'apply' ? '…' : '⤴ اعمال نمرات'}</button>
- <a className="btn-ghost md:col-span-3 text-center" href={`/api/admin/migration/export?kind=grades&sourceCode=${encodeURIComponent(sourceCode)}${termCode ? `&termCode=${encodeURIComponent(termCode)}` : ''}`}>⬇ خروجی اکسل نمرات</a>
+ <button className="btn-ghost md:col-span-3" disabled={!!busy || !staged} onClick={compare}>{busy === 'cmp' ? '…' : <><span aria-hidden="true">{"🔍"}</span>{" مقایسه با سامانه"}</>}</button>
+ <button className="btn-primary md:col-span-3" disabled={!!busy || !cmp} onClick={apply}>{busy === 'apply' ? '…' : <><span aria-hidden="true">{"⤴"}</span>{" اعمال نمرات"}</>}</button>
+ <a className="btn-ghost md:col-span-3 text-center" href={`/api/admin/migration/export?kind=grades&sourceCode=${encodeURIComponent(sourceCode)}${termCode ? `&termCode=${encodeURIComponent(termCode)}` : ''}`}><span aria-hidden="true">⬇</span> خروجی اکسل نمرات</a>
  </div>
  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
  <label className="flex items-center gap-2">

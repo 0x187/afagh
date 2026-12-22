@@ -48,7 +48,7 @@ export default function AddCourseModal() {
  <Modal
  open={modal === 'ADD_COURSE'}
  onClose={handleClose}
- title="➕ افزودن درس از بانک دروس"
+ title="افزودن درس از بانک دروس"
  size="md"
  footer={
  <div className="flex w-full flex-wrap justify-end gap-2">
@@ -185,7 +185,8 @@ export default function AddCourseModal() {
  </select>
  </label>
  <p className="text-2xs text-slate-500 font-bold leading-relaxed">
- نوع هر ردیف به‌صورت پیش‌فرض از بانک خوانده می‌شود (•) و تکی قابل تغییر است. دروس بدون ترم افزوده می‌شوند؛ ترم‌بندی در مرحلهٔ بعد — تب «📅 ترم‌بندی چارت».
+ 
+ نوع هر ردیف به‌صورت پیش‌فرض از بانک خوانده می‌شود (•) و تکی قابل تغییر است. دروس بدون ترم افزوده می‌شوند؛ ترم‌بندی در مرحلهٔ بعد — تب «<span aria-hidden="true">📅</span> ترم‌بندی چارت».
  </p>
  </div>
  </Modal>

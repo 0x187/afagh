@@ -269,7 +269,8 @@ export default function ThesisProposalClient({
               </p>
               {p.proposalStatus === 'PRIOR_REJECTED' && (
                 <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-                  ⛔ پیشینهٔ عنوان قبلی رد شد (همانندجویی {faNum(p.irandocPriorSimilarity)}٪). عنوان دیگری ثبت کنید.
+                  
+                  <span aria-hidden="true">⛔</span> پیشینهٔ عنوان قبلی رد شد (همانندجویی {faNum(p.irandocPriorSimilarity)}٪). عنوان دیگری ثبت کنید.
                 </div>
               )}
               <div className="grid sm:grid-cols-2 gap-2">
@@ -289,7 +290,8 @@ export default function ThesisProposalClient({
               )}
               {requestFlowEnabled && p.proposalStatus === 'PRIOR_REJECTED' && (
                 <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-                  ⛔ پیشینهٔ عنوان قبلی رد شد (همانندجویی {faNum(p.irandocPriorSimilarity)}٪). عنوان دیگری ثبت کنید.
+                  
+                  <span aria-hidden="true">⛔</span> پیشینهٔ عنوان قبلی رد شد (همانندجویی {faNum(p.irandocPriorSimilarity)}٪). عنوان دیگری ثبت کنید.
                 </div>
               )}
               <Input label="عنوان فارسی پایان‌نامه" value={titleFa} onChange={setTitleFa}
@@ -320,7 +322,8 @@ export default function ThesisProposalClient({
           </p>
           {p.proposalStatus === 'SIMILARITY_HIGH' && (
             <div className="text-xs font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              ⚠️ همانندجویی نسخهٔ قبلی {faNum(p.proposalSimilarity)}٪ و بالاتر از سقف مجاز بود؛ نسخهٔ اصلاح‌شده را بارگذاری کنید.
+              
+              <span aria-hidden="true">⚠️</span> همانندجویی نسخهٔ قبلی {faNum(p.proposalSimilarity)}٪ و بالاتر از سقف مجاز بود؛ نسخهٔ اصلاح‌شده را بارگذاری کنید.
             </div>
           )}
           {p.titleFa && (
@@ -350,7 +353,8 @@ export default function ThesisProposalClient({
           </div>
           {p.proposalStatus === 'REJECTED' && (
             <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-              ⛔ پروپوزال شما توسط کارشناس آموزش رد شد. برای اصلح و ارسال مجدد به کارشناس فارغ‌التحصیلی رشتهٔ خود مراجعه کنید.
+              
+              <span aria-hidden="true">⛔</span> پروپوزال شما توسط کارشناس آموزش رد شد. برای اصلح و ارسال مجدد به کارشناس فارغ‌التحصیلی رشتهٔ خود مراجعه کنید.
             </div>
           )}
         </section>
@@ -365,7 +369,8 @@ export default function ThesisProposalClient({
           </p>
           {p.defenseRequestStatus === 'SUPERVISOR_REJECTED' && (
             <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-              ⛔ استاد راهنما درخواست دفاع را نپذیرفت؛ پس از اصلاح، می‌توانید دوباره ثبت کنید.
+              
+              <span aria-hidden="true">⛔</span> استاد راهنما درخواست دفاع را نپذیرفت؛ پس از اصلاح، می‌توانید دوباره ثبت کنید.
             </div>
           )}
           <button onClick={askDefense} disabled={pending}
@@ -421,7 +426,7 @@ export default function ThesisProposalClient({
 
       {phase === 'DONE' && (
         <section className="card p-4 border-2 border-emerald-300 bg-emerald-50/60 space-y-2">
-          <h2 className="text-sm font-black text-emerald-900">پایان‌نامهٔ نهایی تحویل و تأیید شد ✅</h2>
+          <h2 className="text-sm font-black text-emerald-900">پایان‌نامهٔ نهایی تحویل و تأیید شد <span aria-hidden="true">✅</span></h2>
           <p className="text-xs text-emerald-900 leading-6">
             استعلام نهایی ایرانداک با درصد همانندجویی {faNum(p.finalIrandocSimilarity)}٪ قبول شده و پروندهٔ شما به مرحلهٔ صدور مدرک ارجاع گرفت.
           </p>

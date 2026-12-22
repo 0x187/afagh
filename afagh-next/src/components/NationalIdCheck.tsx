@@ -55,7 +55,8 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
   return (
     <div className={wrap}>
       <p className={`mb-2 font-bold ${dark ? 'text-slate-300' : 'text-slate-700'}`}>
-        🔎 تأیید کد ملی (بدون نمایش کد در سند)
+        
+        <span aria-hidden="true">🔎</span> تأیید کد ملی (بدون نمایش کد در سند)
       </p>
       <p className={`mb-2 leading-5 ${label}`}>
         کد ملی روی این صفحه نمایش داده نمی‌شود تا لینک استعلام به «پروندهٔ هویتی کامل» تبدیل نشود.

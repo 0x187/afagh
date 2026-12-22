@@ -822,15 +822,15 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
             {card?.title ?? 'گزارش'}
           </span>
           <button onClick={() => run(1)} disabled={loading || !card} title={!card ? 'ابتدا یک گزارش را انتخاب کنید' : undefined} className="px-4 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded disabled:opacity-50">
-            {loading ? '⏳ در حال اجرا...' : 'اجرای گزارش ◀'}
+            {loading ? <><span aria-hidden="true">{"⏳"}</span>{" در حال اجرا..."}</> : <>{"اجرای گزارش "}<span aria-hidden="true">{"◀"}</span></>}
           </button>
           {res && res.rows.length > 0 && (
             <>
               <button onClick={doExport} disabled={exporting || staleResult} title={staleResult ? 'ابتدا گزارش را اجرا کنید' : undefined} className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded disabled:opacity-50 mr-auto">
-                {exporting ? '⏳...' : '📥 خروجی CSV'}
+                {exporting ? <><span aria-hidden="true">{"⏳"}</span>{"..."}</> : <><span aria-hidden="true">{"📥"}</span>{" خروجی CSV"}</>}
               </button>
               <button onClick={() => runExport('xls')} disabled={exporting || staleResult} title={staleResult ? 'ابتدا گزارش را اجرا کنید' : 'خروجی صفحه‌گسترده با پسوند XLS'} className="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold rounded disabled:opacity-50">
-                {exporting ? '⏳...' : '📊 خروجی XLS'}
+                {exporting ? <><span aria-hidden="true">{"⏳"}</span>{"..."}</> : <><span aria-hidden="true">{"📊"}</span>{" خروجی XLS"}</>}
               </button>
               <ReportPrint
                 title={card?.title ?? 'گزارش'}
@@ -877,7 +877,8 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                     ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
                     : 'border-slate-300 bg-white text-slate-700 hover:border-indigo-300'}`}
                 >
-                  🧩 ستون‌ها{hiddenEffective.size ? ` (${faNum(shownColumns.length)}/${faNum(selectableColumns.length)})` : ''}
+                  
+                  <span aria-hidden="true">🧩</span> ستون‌ها{hiddenEffective.size ? ` (${faNum(shownColumns.length)}/${faNum(selectableColumns.length)})` : ''}
                 </button>
                 {colPanelOpen && (
                   <>
@@ -890,7 +891,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                       <input
                         value={colQuery}
                         onChange={e => setColQuery(e.target.value)}
-                        placeholder="🔍 جست‌وجوی ستون…"
+                        placeholder="جست‌وجوی ستون…"
                         className="w-full rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs"
                       />
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -965,7 +966,8 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                         return (
                           <div className="mt-2 border-t border-slate-200 pt-2">
                             <p className="flex items-center gap-1.5 text-2xs font-extrabold text-slate-700">
-                              ➕ ستون‌های بیشترِ این گزارش
+                              
+                              <span aria-hidden="true">➕</span> ستون‌های بیشترِ این گزارش
                               {extraCols.length > 0 && (
                                 <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-2xs font-bold text-indigo-800">
                                   {faNum(extraCols.length)} انتخاب‌شده
@@ -1389,7 +1391,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                     onClick={() => setStudentListOpen(v => !v)}
                     className="px-2 py-1 bg-white border border-slate-300 rounded font-bold text-2xs hover:border-indigo-300"
                   >
-                    {studentListOpen ? '▾' : '▸'} 📋 فیلترِ لیست دانشجویان
+                    {studentListOpen ? '▾' : '▸'}  <span aria-hidden="true">📋</span> فیلترِ لیست دانشجویان
                     {studentCodes ? ` (${faNum(studentCodes.split(',').length)} کد)` : ''}
                   </button>
                   {studentCodes && (
@@ -1428,7 +1430,8 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                         onClick={applyStudentList}
                         className="px-3 py-1 bg-indigo-700 hover:bg-indigo-800 text-white rounded font-bold text-2xs"
                       >
-                        ✔ اعمال لیست
+                        
+                        <span aria-hidden="true">✔</span> اعمال لیست
                       </button>
                       <button
                         type="button"
@@ -1468,7 +1471,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
             <input
               value={q} onChange={e => setQ(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && run(1)}
-              placeholder="🔍 شماره/نام/کد ملی..."
+              placeholder="شماره/نام/کد ملی..."
               className="bg-slate-50 border border-slate-300 rounded px-2 py-1.5 w-full sm:w-48"
             />
           </div>
@@ -1478,7 +1481,8 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
       {/* هشدار «نتیجهٔ کهنه»: فیلتر‌ها بعد از اجرا عوض شده‌اند */}
       {staleResult && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 print:hidden">
-          نتیجهٔ نمایش‌داده‌شده مربوط به فیلتر‌های قبلی است. برای اعمال فیلتر‌های جدید، «اجرای گزارش ◀» را بزنید.
+          
+          نتیجهٔ نمایش‌داده‌شده مربوط به فیلتر‌های قبلی است. برای اعمال فیلتر‌های جدید، «اجرای گزارش <span aria-hidden="true">◀</span>» را بزنید.
         </p>
       )}
 
@@ -1497,7 +1501,8 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
           <p role="alert" className="p-8 text-center text-rose-700 bg-rose-50 text-sm font-bold">خطا: {err}</p>
         ) : loading ? (
           <p className="p-8 text-center text-slate-600 text-sm font-bold" role="status" aria-live="polite">
-            ⏳ در حال اجرای گزارش «{card?.title}»…
+            
+            <span aria-hidden="true">⏳</span> در حال اجرای گزارش «{card?.title}»…
           </p>
         ) : !res ? (
           <p className="p-8 text-center text-slate-500 text-sm">
@@ -1639,9 +1644,9 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
             </div>
             {res.totalPages > 1 && (
               <div className="flex items-center justify-center gap-2 p-3 text-xs border-t border-slate-200">
-                <button disabled={loading || res.page <= 1} onClick={() => void run(res.page - 1)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40">قبلی ▶</button>
+                <button disabled={loading || res.page <= 1} onClick={() => void run(res.page - 1)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40">قبلی <span aria-hidden="true">▶</span></button>
                 <span className="font-bold">صفحه {res.page.toLocaleString('fa-IR')} از {res.totalPages.toLocaleString('fa-IR')} ({res.total.toLocaleString('fa-IR')} رکورد)</span>
-                <button disabled={loading || res.page >= res.totalPages} onClick={() => void run(res.page + 1)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40">◀ بعدی</button>
+                <button disabled={loading || res.page >= res.totalPages} onClick={() => void run(res.page + 1)} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40"><span aria-hidden="true">◀</span> بعدی</button>
               </div>
             )}
           </>
@@ -1654,7 +1659,7 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
           onClick={() => setShowLinks(v => !v)}
           className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-extrabold text-slate-600 hover:bg-slate-50"
         >
-          <span>🔗 پیوند‌های سریع به میز‌های تخصصی ({LINK_CARDS.length})</span>
+          <span><span aria-hidden="true">🔗</span> پیوند‌های سریع به میز‌های تخصصی ({LINK_CARDS.length})</span>
           <span>{showLinks ? '▲ بستن' : '▼ نمایش'}</span>
         </button>
         {showLinks && (

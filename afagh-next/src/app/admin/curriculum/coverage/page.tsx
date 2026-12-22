@@ -79,7 +79,7 @@ export default async function CurriculumCoveragePage() {
  return (
  <div dir="rtl" className="min-h-[60vh] flex items-center justify-center p-6">
  <div className="bg-white rounded-2xl shadow-sm border border-rose-200 p-6 max-w-md text-center space-y-2">
- <div className="text-2xl">🔒</div>
+ <div className="text-2xl"><span aria-hidden="true">🔒</span></div>
  <h2 className="font-extrabold text-slate-900">دانشگاه فعال مشخص نیست</h2>
  <p className="text-xs text-slate-600 font-bold leading-relaxed">
  برای دیدن پوشش چارت رشته‌ها باید یک دانشگاه فعالِ مجاز انتخاب شود.
@@ -285,7 +285,7 @@ export default async function CurriculumCoveragePage() {
  </span>
  <span className="text-xs text-indigo-200">{university.title}</span>
  </div>
- <h1 className="text-2xl font-extrabold tracking-tight">🧭 از کدام رشته باید انتشار چارت را شروع کنیم؟</h1>
+ <h1 className="text-2xl font-extrabold tracking-tight"><span aria-hidden="true">🧭</span> از کدام رشته باید انتشار چارت را شروع کنیم؟</h1>
  <p className="mt-1 text-xs text-indigo-200 font-bold leading-relaxed">
  {faNum(rows.length)} رشته/مقطع · {faNum(totalStudents)} دانشجوی فعال ·{' '}
  {faNum(totalPublished)} نسخهٔ منتشرشده
@@ -339,7 +339,8 @@ export default async function CurriculumCoveragePage() {
  {/* ═══ توضیح کهربایی + مسیر انتشار ═══ */}
  <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2">
  <p className="text-xs font-extrabold text-amber-900 leading-relaxed">
- ⚠️ دانشجو تا وقتی چارت رشته‌اش منتشر نشده، در صفحهٔ انتخاب واحد هیچ درسی نمی‌بیند.
+ 
+ <span aria-hidden="true">⚠️</span> دانشجو تا وقتی چارت رشته‌اش منتشر نشده، در صفحهٔ انتخاب واحد هیچ درسی نمی‌بیند.
  </p>
  <div className="flex flex-wrap items-center gap-1.5 text-2xs font-black text-amber-900">
  <span className="px-2.5 py-1 rounded-lg bg-white border border-amber-300">۱. پیش‌نویس</span>
@@ -359,7 +360,7 @@ export default async function CurriculumCoveragePage() {
  {/* ═══ جدول پوشش ═══ */}
  {rows.length === 0 ? (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center space-y-1">
- <div className="text-2xl">🗂️</div>
+ <div className="text-2xl"><span aria-hidden="true">🗂️</span></div>
  <h3 className="font-extrabold text-slate-900 text-sm">هنوز رشته یا دانشجویی برای این دانشگاه ثبت نشده است</h3>
  <p className="text-xs text-slate-500 font-bold leading-relaxed">
  وقتی رشته‌ها و دانشجویان فعال در این دانشگاه ثبت شوند، وضعیت پوشش چارت همین‌جا نمایش داده می‌شود.
@@ -369,7 +370,8 @@ export default async function CurriculumCoveragePage() {
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2">
  <h3 className="font-extrabold text-slate-900 text-sm">
- 🧭 پوشش چارت به تفکیک رشته و مقطع
+ 
+ <span aria-hidden="true">🧭</span> پوشش چارت به تفکیک رشته و مقطع
  </h3>
  <span className="text-2xs text-slate-500 font-bold">
  مرتب‌شده بر اساس «دانشجوی بدون چارت» (بیشترین اول)
@@ -405,7 +407,7 @@ export default async function CurriculumCoveragePage() {
  >
  <td className="p-2.5 border border-slate-200 text-right">
  <div className="flex items-center gap-1.5 justify-end">
- {isCovered && <span title="همهٔ دانشجویان این گروه چارت منتشرشده دارند">✅</span>}
+ {isCovered && <span title="همهٔ دانشجویان این گروه چارت منتشرشده دارند"><span aria-hidden="true">✅</span></span>}
  <span className="font-extrabold text-slate-800">{r.majorName}</span>
  {r.majorCode && (
  <span className="font-mono text-3xs text-slate-400">{faNum(r.majorCode)}</span>

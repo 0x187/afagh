@@ -29,7 +29,7 @@ export default function StatementLinkButton({ studentId }: { studentId: number }
         disabled={busy}
         className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50"
       >
-        {busy ? 'در حال صدور…' : '🔗 لینک استعلام رسمی'}
+        {busy ? 'در حال صدور…' : <><span aria-hidden="true">{"🔗"}</span>{" لینک استعلام رسمی"}</>}
       </button>
       {url && (
         <a
@@ -38,7 +38,8 @@ export default function StatementLinkButton({ studentId }: { studentId: number }
           rel="noreferrer"
           className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
         >
-          باز کردن برگهٔ رسمی (چاپ با QR) ↗
+          
+          باز کردن برگهٔ رسمی (چاپ با QR) <span aria-hidden="true">↗</span>
         </a>
       )}
       {error && <span className="text-2xs text-rose-600">خطا: {error}</span>}

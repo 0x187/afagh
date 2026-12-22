@@ -48,7 +48,8 @@ export default async function StudentVirtualClassesPage() {
             prefetch={false}
             className="inline-block mt-2 px-3 py-1.5 rounded-lg bg-emerald-800 text-white font-bold text-2xs"
           >
-            🎬 آرشیو ضبط‌های کلاس‌های من
+            
+            <span aria-hidden="true">🎬</span> آرشیو ضبط‌های کلاس‌های من
           </Link>
         </div>
         {/* کارت «وضعیت پیکربندی LMS/BBB» حذف شد — پیکربندی سرور کار مدیر

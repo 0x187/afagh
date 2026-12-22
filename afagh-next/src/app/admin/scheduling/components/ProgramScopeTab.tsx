@@ -28,7 +28,7 @@ export default function ProgramScopeTab() {
  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
  <div>
  <div className="flex items-center gap-2">
- <span className="text-xl">🎯</span>
+ <span className="text-xl"><span aria-hidden="true">🎯</span></span>
  <h3 className="font-extrabold text-slate-900 text-base">
  فاز ۰ — انتخاب رشته و ترم چارت برای برنامه‌ریزی
  </h3>
@@ -59,7 +59,7 @@ export default function ProgramScopeTab() {
  }}
  className="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-xs shadow disabled:opacity-50"
  >
- {allocating ? '⏳ در حال تخصیص…' : '🏛️ تخصیص سهمیهٔ سالن‌ها'}
+ {allocating ? <><span aria-hidden="true">{"⏳"}</span>{" در حال تخصیص…"}</> : <><span aria-hidden="true">{"🏛️"}</span>{" تخصیص سهمیهٔ سالن‌ها"}</>}
  </button>
  {msg && <span className="text-xs font-bold text-slate-700">{msg}</span>}
  </div>
@@ -93,7 +93,7 @@ export default function ProgramScopeTab() {
  >
  <div className="flex items-start justify-between gap-2 mb-3">
  <div className="min-w-0">
- <h4 className="font-extrabold text-slate-900 text-sm truncate" title={p.title}>🎓 {p.title}{p.code ? <span className="text-slate-500 font-mono text-xs"> ({p.code})</span> : null}</h4>
+ <h4 className="font-extrabold text-slate-900 text-sm truncate" title={p.title}><span aria-hidden="true">🎓</span> {p.title}{p.code ? <span className="text-slate-500 font-mono text-xs"> ({p.code})</span> : null}</h4>
  <p className="text-2xs font-bold text-slate-500 mt-0.5">
  {/* درسِ متمایز مبناست؛ گروه‌ها جداگانه آمده تا چندگروهی گم نشود */}
  {(() => {
@@ -107,7 +107,8 @@ export default function ProgramScopeTab() {
  </div>
  {p.semesters.length > 0 && p.semesters.every(s => s.complete) && (
  <span className="shrink-0 px-2 py-1 rounded-lg bg-emerald-600 text-white text-3xs font-black">
- ✅ برنامهٔ این رشته کامل است
+ 
+ <span aria-hidden="true">✅</span> برنامهٔ این رشته کامل است
  </span>
  )}
  </div>
@@ -140,7 +141,7 @@ export default function ProgramScopeTab() {
  : 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
  }`}
  >
- {s.complete ? '✅' : '⏳'} {label}
+ {s.complete ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⏳"}</span></>} {label}
  <span className="block text-[9px] font-bold opacity-80">
  {s.total > s.courses ? `${faNum(s.courses)} درس · ${faNum(s.total)} گروه` : `${faNum(s.courses)} درس`}
  </span>

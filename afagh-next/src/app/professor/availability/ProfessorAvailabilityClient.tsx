@@ -174,7 +174,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
     return (
       <div className="space-y-5" dir="rtl">
         <div className="card p-10 text-center space-y-2">
-          <div className="text-4xl">🗓️</div>
+          <div className="text-4xl"><span aria-hidden="true">🗓️</span></div>
           <h2 className="text-lg font-bold">هنوز داده‌ای ثبت نشده است</h2>
           <p className="text-sm text-gray-500 leading-7">
             برای دانشگاه شما هیچ نیمسالی تعریف نشده است. پس از ثبت نیمسال‌ها توسط اداره آموزش،
@@ -192,7 +192,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
       {toastMessage && (
         <div className="p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn">
           <div className="flex items-center gap-3">
-            <span className="text-xl">✅</span>
+            <span className="text-xl"><span aria-hidden="true">✅</span></span>
             <span>{toastMessage}</span>
           </div>
           <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs" aria-label="بستن"><span aria-hidden="true">✕</span></button>
@@ -221,7 +221,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
           href="/professor/schedule"
           className="px-4 py-2 rounded-xl bg-white text-indigo-950 font-extrabold text-xs shadow hover:bg-sky-50 transition shrink-0 flex items-center gap-1.5"
         >
-          <span>🗓️ برنامه هفتگی تدریس</span>
+          <span><span aria-hidden="true">🗓️</span> برنامه هفتگی تدریس</span>
           <span>←</span>
         </Link>
       </div>
@@ -232,14 +232,16 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight">
-              🗓️ فرم اعلام ساعات حضور و اولویت‌های تدریس
+              
+              <span aria-hidden="true">🗓️</span> فرم اعلام ساعات حضور و اولویت‌های تدریس
             </h1>
             <p className="hidden sm:block mt-1 text-xs text-indigo-200">ساعات حضور خود را برای نیمسال انتخاب‌شده ثبت کنید تا در برنامه‌ریزی دروس لحاظ شود.</p>
           </div>
 
           <div className="flex items-center gap-2">
             <Link prefetch={false} href="/professor/schedule" className="px-3.5 py-2 rounded-xl bg-indigo-700/80 hover:bg-indigo-600 text-white font-bold text-xs border border-indigo-500/50 transition">
-              🗓️ برنامه هفتگی من
+              
+              <span aria-hidden="true">🗓️</span> برنامه هفتگی من
             </Link>
           </div>
         </div>
@@ -299,18 +301,18 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             ماتریس اعلام ساعات حضور هفتگی برای {currentTerm?.title}
           </h3>
           <p className="text-2xs sm:text-xs text-slate-500 mt-0.5">
-            روی هر خانه کلیک کنید تا وضعیت آن بین <b>🟩 اولویت اصلی (سبز)</b>، <b>🟨 در صورت نیاز (زرد)</b> و <b>🟥 عدم امکان حضور (قرمز)</b> تغییر کند.
+            روی هر خانه کلیک کنید تا وضعیت آن بین <b><span aria-hidden="true">🟩</span> اولویت اصلی (سبز)</b>، <b><span aria-hidden="true">🟨</span> در صورت نیاز (زرد)</b> و <b><span aria-hidden="true">🟥</span> عدم امکان حضور (قرمز)</b> تغییر کند.
           </p>
         </div>
 
         {/* Presets — یک ردیفِ ثابت؛ در نمایشگرِ باریک اسکرول افقی */}
         <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto">
-            <button onClick={() => applyPreset('ALL_PREF')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-bold text-2xs hover:bg-emerald-200 transition whitespace-nowrap">🟢 حضور کامل</button>
-            <button onClick={() => applyPreset('MORNING_ONLY')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-2xs hover:bg-amber-200 transition whitespace-nowrap">☀️ فقط صبح‌ها</button>
-            <button onClick={() => applyPreset('AFTERNOON_ONLY')} className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 font-bold text-2xs hover:bg-blue-200 transition whitespace-nowrap">🌆 فقط بعدازظهر‌ها</button>
-            <button onClick={() => applyPreset('EVEN_DAYS')} className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 font-bold text-2xs hover:bg-purple-200 transition whitespace-nowrap">📅 روز‌های زوج</button>
-            <button onClick={() => applyPreset('ODD_DAYS')} className="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-900 font-bold text-2xs hover:bg-violet-200 transition whitespace-nowrap">🗓️ روز‌های فرد</button>
-            <button onClick={() => applyPreset('CLEAR')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 font-bold text-2xs hover:bg-rose-200 transition whitespace-nowrap">🔴 مسدودسازی</button>
+            <button onClick={() => applyPreset('ALL_PREF')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-bold text-2xs hover:bg-emerald-200 transition whitespace-nowrap"><span aria-hidden="true">🟢</span> حضور کامل</button>
+            <button onClick={() => applyPreset('MORNING_ONLY')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-2xs hover:bg-amber-200 transition whitespace-nowrap"><span aria-hidden="true">☀️</span> فقط صبح‌ها</button>
+            <button onClick={() => applyPreset('AFTERNOON_ONLY')} className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 font-bold text-2xs hover:bg-blue-200 transition whitespace-nowrap"><span aria-hidden="true">🌆</span> فقط بعدازظهر‌ها</button>
+            <button onClick={() => applyPreset('EVEN_DAYS')} className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 font-bold text-2xs hover:bg-purple-200 transition whitespace-nowrap"><span aria-hidden="true">📅</span> روز‌های زوج</button>
+            <button onClick={() => applyPreset('ODD_DAYS')} className="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-900 font-bold text-2xs hover:bg-violet-200 transition whitespace-nowrap"><span aria-hidden="true">🗓️</span> روز‌های فرد</button>
+            <button onClick={() => applyPreset('CLEAR')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 font-bold text-2xs hover:bg-rose-200 transition whitespace-nowrap"><span aria-hidden="true">🔴</span> مسدودسازی</button>
         </div>
 
         {/* Matrix Grid — در موبایل عرض کمتر + خانه‌های فشرده */}
@@ -360,7 +362,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
                             ? 'bg-amber-100 text-amber-900 border-amber-300'
                             : 'bg-rose-100 text-rose-900 border-rose-300'
                         }`}>
-                          <span>{status === 'PREF' ? '🟩 اولویت اصلی' : status === 'AVAIL' ? '🟨 در صورت لزوم' : '🟥 عدم حضور'}</span>
+                          <span>{status === 'PREF' ? <><span aria-hidden="true">{"🟩"}</span>{" اولویت اصلی"}</> : status === 'AVAIL' ? <><span aria-hidden="true">{"🟨"}</span>{" در صورت لزوم"}</> : <><span aria-hidden="true">{"🟥"}</span>{" عدم حضور"}</>}</span>
                           <span className="hidden sm:block text-[9px] opacity-80">
                             {status === 'PREF' ? 'اولویت تدریس' : status === 'AVAIL' ? 'ساعت آزاد' : 'خارج از دانشگاه'}
                           </span>
@@ -402,7 +404,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             disabled={saving || loadingAvail || !selectedTermId}
             className="w-full sm:w-auto justify-center px-6 py-3 sm:py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 hover:to-emerald-900 text-white font-extrabold text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-50"
           >
-            <span>{saving ? 'در حال ذخیره…' : '🚀 ثبت ماتریس ساعات حضور (پایگاه داده)'}</span>
+            <span>{saving ? 'در حال ذخیره…' : <><span aria-hidden="true">{"🚀"}</span>{" ثبت ماتریس ساعات حضور (پایگاه داده)"}</>}</span>
           </button>
         </div>
       </div>

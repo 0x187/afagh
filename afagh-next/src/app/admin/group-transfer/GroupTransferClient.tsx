@@ -164,7 +164,7 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  return (
  <div className="space-y-4" dir="rtl">
  <div className="card">
- <h1 className="font-black text-base">🔀 انتقال دانشجو بین گروه‌های یک درس</h1>
+ <h1 className="font-black text-base"><span aria-hidden="true">🔀</span> انتقال دانشجو بین گروه‌های یک درس</h1>
  <p className="text-xs text-slate-500 mt-1">
  فهرست دانشجویانِ گروه مبدأ را ببین و آن‌ها را به گروه دیگری از <b>همان درس</b> منتقل کن —
  با همهٔ گیت‌های سخت موتور ثبت‌نام (ظرفیت، تداخل کلاس/امتحان، مشروطیت/سنوات، مالی) و امکان «انتقال با دلیل» برای تخطی.
@@ -229,7 +229,8 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  <div className="rounded-2xl border border-indigo-200 bg-white overflow-hidden flex flex-col">
  <div className="p-3 border-b border-indigo-100 bg-indigo-50/60 flex items-center justify-between gap-2">
  <p className="text-xs font-black text-indigo-900">
- 👥 دانشجویان گروه مبدأ {offer ? `· ${offer.courseCode} ${offer.courseTitle} (گ${offer.groupNumber})` : ''}
+ 
+ <span aria-hidden="true">👥</span> دانشجویان گروه مبدأ {offer ? `· ${offer.courseCode} ${offer.courseTitle} (گ${offer.groupNumber})` : ''}
  </p>
  {offer && (
  <span className="text-3xs text-indigo-700 font-bold">
@@ -275,7 +276,8 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  onClick={() => doOne(row.enrollmentId)}
  className="shrink-0 rounded-lg bg-cyan-700 px-2.5 py-1 text-2xs font-black text-white disabled:opacity-40 hover:bg-cyan-800"
  >
- 🔀 انتقال
+ 
+ <span aria-hidden="true">🔀</span> انتقال
  </button>
  </div>
  ))}
@@ -287,7 +289,7 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
 
  {/* ══ RIGHT: انتخاب گروه مقصد + دکمهٔ انتقال ══ */}
  <div className="rounded-2xl border border-cyan-200 bg-white p-4 space-y-3 flex flex-col">
- <p className="text-xs font-black text-cyan-900">🎯 گروه مقصد (همان درس، همین ترم)</p>
+ <p className="text-xs font-black text-cyan-900"><span aria-hidden="true">🎯</span> گروه مقصد (همان درس، همین ترم)</p>
 
  {targets.length > 0 && (
  <label className="text-xs font-bold text-slate-600">
@@ -349,14 +351,14 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  <span className="font-black text-xs text-slate-800">{res.name}</span>
  <span className="text-3xs text-slate-400">{res.code}</span>
  {res.ok
- ? <span className="rounded-full bg-emerald-200 text-emerald-900 px-2 py-0.5 text-3xs font-black">✅ منتقل شد</span>
- : <span className="rounded-full bg-rose-200 text-rose-900 px-2 py-0.5 text-3xs font-black">⛔ انتقال نشد</span>}
+ ? <span className="rounded-full bg-emerald-200 text-emerald-900 px-2 py-0.5 text-3xs font-black"><span aria-hidden="true">✅</span> منتقل شد</span>
+ : <span className="rounded-full bg-rose-200 text-rose-900 px-2 py-0.5 text-3xs font-black"><span aria-hidden="true">⛔</span> انتقال نشد</span>}
  </div>
 
  {res.ok && res.warnings.length > 0 && (
  <ul className="space-y-1">
  {res.warnings.map((w, i) => (
- <li key={i} className="text-2xs font-bold text-amber-800">⚠️ {w}</li>
+ <li key={i} className="text-2xs font-bold text-amber-800"><span aria-hidden="true">⚠️</span> {w}</li>
  ))}
  </ul>
  )}
@@ -366,15 +368,15 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  {res.blocks.length > 0 ? (
  <ul className="space-y-1">
  {res.blocks.map((b, i) => (
- <li key={i} className="text-2xs font-bold text-rose-800">❌ {b}</li>
+ <li key={i} className="text-2xs font-bold text-rose-800"><span aria-hidden="true">❌</span> {b}</li>
  ))}
  </ul>
  ) : res.error ? (
- <p className="text-2xs font-bold text-rose-800">❌ {res.error}</p>
+ <p className="text-2xs font-bold text-rose-800"><span aria-hidden="true">❌</span> {res.error}</p>
  ) : null}
  {res.blocks.length > 0 && (
  <div className="rounded-xl border border-rose-200 bg-white p-2 space-y-2">
- <p className="text-3xs font-black text-rose-800">🔓 انتقال با دلیل (نادیده‌گرفتن آیین‌نامه):</p>
+ <p className="text-3xs font-black text-rose-800"><span aria-hidden="true">🔓</span> انتقال با دلیل (نادیده‌گرفتن آیین‌نامه):</p>
  <textarea
  value={reason}
  onChange={e => setReasonBy(p => ({ ...p, [res.enrollmentId]: e.target.value }))}
@@ -387,7 +389,8 @@ export default function GroupTransferClient({ terms }: { terms: { id: number; ti
  onClick={() => doOneWithReason(res.enrollmentId)}
  className="w-full rounded-lg bg-amber-700 py-2 text-white font-black text-xs disabled:opacity-40 hover:bg-amber-800"
  >
- 🔓 انتقال با دلیل
+ 
+ <span aria-hidden="true">🔓</span> انتقال با دلیل
  </button>
  </div>
  )}

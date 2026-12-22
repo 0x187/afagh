@@ -144,7 +144,7 @@ export default function LessonPlansClient({
  <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
  {universityTitle}
  </span>
- <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1">📋 پایش طرح درس ارائه‌ها</h1>
+ <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1"><span aria-hidden="true">📋</span> پایش طرح درس ارائه‌ها</h1>
  <p className="text-xs text-indigo-200 mt-1">
  {faNum(submitted)} از {faNum(total)} ارائه ثبت نهایی شده‌اند ({faNum(pct)}٪)
  </p>

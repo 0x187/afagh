@@ -123,7 +123,8 @@ export default function ThesisRequestsClient({
         {r.attachments.map((a) => (
           <a key={a.documentId} href={`/api/archive/${a.documentId}`} target="_blank" rel="noreferrer"
             className="inline-block mr-1 mb-1 px-2 py-0.5 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200">
-            📎 {a.label || a.fileName}
+            
+            <span aria-hidden="true">📎</span> {a.label || a.fileName}
           </a>
         ))}
       </div>

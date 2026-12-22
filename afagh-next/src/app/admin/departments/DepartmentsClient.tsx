@@ -106,7 +106,8 @@ export default function DepartmentsClient({
 
  {(noCode > 0 || noFacCode > 0) && (
  <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs leading-6 text-sky-900">
- 🔑 <b>کد، سند اصالت است.</b> انتقال داده اول با کد تطبیق می‌دهد و فقط اگر کد نبود سراغ نام می‌رود؛
+ 
+ <span aria-hidden="true">🔑</span> <b>کد، سند اصالت است.</b> انتقال داده اول با کد تطبیق می‌دهد و فقط اگر کد نبود سراغ نام می‌رود؛
  نامِ تنها وقتی دو گروه هم‌نام در دو دانشکده باشند، خطای تطبیق می‌سازد.
  {noCode > 0 && <> هم‌اکنون <b>{noCode.toLocaleString('fa-IR')} گروه</b> بدون «کد گروه» است.</>}
  {noFacCode > 0 && <> <b>{noFacCode.toLocaleString('fa-IR')} دانشکده</b> بدون «کد دانشکده» است.</>}
@@ -115,7 +116,7 @@ export default function DepartmentsClient({
 
  {(noHead > 0 || orphanCourses > 0) && (
  <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs leading-6 text-amber-900">
- {noHead > 0 && <p>⚠️ {noHead.toLocaleString('fa-IR')} گروه فعال هنوز مدیر ندارد؛ دروس آن‌ها در پنل مدیر گروه دیده نمی‌شود.</p>}
+ {noHead > 0 && <p><span aria-hidden="true">⚠️</span> {noHead.toLocaleString('fa-IR')} گروه فعال هنوز مدیر ندارد؛ دروس آن‌ها در پنل مدیر گروه دیده نمی‌شود.</p>}
  {orphanCourses > 0 && (
  <form
  onSubmit={e => {
@@ -124,7 +125,7 @@ export default function DepartmentsClient({
  }}
  className="flex flex-wrap items-center gap-2"
  >
- <span>⚠️ {orphanCourses.toLocaleString('fa-IR')} درس به هیچ گروهی وصل نیست. انتقال همه به گروه:</span>
+ <span><span aria-hidden="true">⚠️</span> {orphanCourses.toLocaleString('fa-IR')} درس به هیچ گروهی وصل نیست. انتقال همه به گروه:</span>
  <select name="deptId" className="rounded-lg border border-amber-300 bg-white p-1.5 text-xs" defaultValue="">
  <option value="" disabled>انتخاب گروه…</option>
  {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -302,7 +303,7 @@ function DeptForm({
  </select>
  </label>
  <label className="text-xs">
- <span className="mb-1 block font-bold text-slate-600">کد گروه 🔑</span>
+ <span className="mb-1 block font-bold text-slate-600">کد گروه <span aria-hidden="true">🔑</span></span>
  <input name="code" defaultValue={dept?.code ?? ''} dir="ltr" className="w-full rounded-lg border border-slate-300 p-2 font-mono" placeholder="مثلاً ۱۲" />
  <span className="mt-0.5 block text-3xs leading-4 text-slate-400">
  یکتا در کل سامانه. انتقال داده اول با همین کد تطبیق می‌دهد.
@@ -494,7 +495,8 @@ function FacultyCodes({
  const missing = faculties.filter(f => !f.code).length;
  return (
  <button onClick={() => setOpen(true)} className="text-xs text-indigo-600 hover:underline">
- 🔑 کد‌های دانشکده{missing > 0 && ` (${missing.toLocaleString('fa-IR')} دانشکده بدون کد)`}
+ 
+ <span aria-hidden="true">🔑</span> کد‌های دانشکده{missing > 0 && ` (${missing.toLocaleString('fa-IR')} دانشکده بدون کد)`}
  </button>
  );
  }

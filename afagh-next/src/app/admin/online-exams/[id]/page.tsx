@@ -202,18 +202,21 @@ export default async function ExamBuilderPage({ params, searchParams }: {
         <span className="px-1 text-2xs font-black text-slate-700">ابزارهای گروه‌دهی:</span>
         <a href="#linked-groups"
           className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-2xs font-bold text-emerald-800 hover:bg-emerald-100">
-          🧩 گروه‌های این آزمون ({linked.length})
+          
+          <span aria-hidden="true">🧩</span> گروه‌های این آزمون ({linked.length})
         </a>
         {linkGroups.length > 0 && (
           <a href="#link-exam"
             className="rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">
-            🔗 آزمون مشترک (یک آزمون، چند گروه)
+            
+            <span aria-hidden="true">🔗</span> آزمون مشترک (یک آزمون، چند گروه)
           </a>
         )}
         {!contentLocked && copyGroups.length > 0 && (
           <a href="#copy-exam"
             className="rounded-lg border border-sky-300 bg-sky-50 px-2 py-1 text-2xs font-bold text-sky-800 hover:bg-sky-100">
-            📋 کپی آزمون (زمان/گروه دیگر)
+            
+            <span aria-hidden="true">📋</span> کپی آزمون (زمان/گروه دیگر)
           </a>
         )}
         {contentLocked && (
@@ -225,7 +228,8 @@ export default async function ExamBuilderPage({ params, searchParams }: {
 
       <section id="linked-groups" dir="rtl" className="scroll-mt-24 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3">
         <h2 className="text-xs font-black text-emerald-900">
-          🧩 گروه‌های این آزمون ({linked.length})
+          
+          <span aria-hidden="true">🧩</span> گروه‌های این آزمون ({linked.length})
           {linked.length > 1 && <span className="mr-1 font-bold text-emerald-700">— آزمون مشترک</span>}
         </h2>
         <p className="mt-0.5 text-2xs text-slate-600">
@@ -240,7 +244,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           {linked.map(l => (
             <div key={l.id} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-2xs">
               <span className="font-bold">{l.title}</span> · گروه {l.groupNumber}
-              {isMergedOfferingKey(l.mergeKey) && <span title="ادغامی"> 🔗</span>}
+              {isMergedOfferingKey(l.mergeKey) && <span title="ادغامی">  <span aria-hidden="true">🔗</span></span>}
               {l.isPrimary ? (
                 <span className="mr-2 rounded bg-emerald-100 px-1.5 py-0.5 text-2xs font-bold text-emerald-800">ارائهٔ اصلی</span>
               ) : (
@@ -258,23 +262,24 @@ export default async function ExamBuilderPage({ params, searchParams }: {
       </section>
       {siblings.length > 0 && (
         <section dir="rtl" className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3">
-          <h2 className="text-xs font-black text-indigo-900">🔗 دروس ادغامی و گروههای همدرسِ این ترم</h2>
+          <h2 className="text-xs font-black text-indigo-900"><span aria-hidden="true">🔗</span> دروس ادغامی و گروههای همدرسِ این ترم</h2>
           <p className="mt-0.5 text-2xs text-slate-600">
             برای دروس ادغامی/هم‌جلسه، گروه را به همین آزمون «متصل» کنید تا با یک آزمون مشترک شرکت کنند — بدون کپی و بدون آزمون دوم.
           </p>
           {!contentLocked && linkEditable && linkGroups.length > 0 && (
             <a href="#link-exam"
               className="mt-2 inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-2xs font-bold text-sky-800 hover:bg-sky-50">
-              🔗 رفتن به مدیریت گروه‌های آزمون
+              
+              <span aria-hidden="true">🔗</span> رفتن به مدیریت گروه‌های آزمون
             </a>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             {siblings.map(s => (
               <div key={s.id} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-2xs">
                 <span className="font-bold">{s.title}</span> · گروه {s.groupNumber}
-                {isMergedOfferingKey(s.mergeKey) && <span title="ادغامی (همجلسه)"> 🔗</span>}
+                {isMergedOfferingKey(s.mergeKey) && <span title="ادغامی (همجلسه)">  <span aria-hidden="true">🔗</span></span>}
                 {linkedIds.has(s.id) ? (
-                  <span className="mr-2 font-bold text-emerald-700">✅ متصل به همین آزمون</span>
+                  <span className="mr-2 font-bold text-emerald-700"><span aria-hidden="true">✅</span> متصل به همین آزمون</span>
                 ) : (
                   <>
                     {s.examId != null ? (
@@ -291,7 +296,8 @@ export default async function ExamBuilderPage({ params, searchParams }: {
                         <input type="hidden" name="offeringId" value={s.id} />
                         <button type="submit" title="همین گروه هم در این آزمون شرکت کند"
                           className="rounded bg-indigo-600 px-1.5 py-0.5 text-2xs font-bold text-white hover:bg-indigo-700">
-                          🔗 اتصال
+                          
+                          <span aria-hidden="true">🔗</span> اتصال
                         </button>
                       </form>
                     )}
@@ -371,7 +377,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           className="grid scroll-mt-24 grid-cols-1 items-end gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 md:grid-cols-4">
           <input type="hidden" name="examId" value={examId} />
           <div className="md:col-span-2">
-            <div className="text-xs font-black text-slate-800">🔗 افزودن گروه به این آزمون (مشترک)</div>
+            <div className="text-xs font-black text-slate-800"><span aria-hidden="true">🔗</span> افزودن گروه به این آزمون (مشترک)</div>
             <p className="mt-1 text-2xs leading-5 text-slate-500">
               آزمون یکی می‌ماند و گروه انتخاب‌شده هم در همین آزمون شرکت می‌کند — بدون ساخت آزمون جدید.
               فقط تا پیش از انتشار/اجرا امکان‌پذیر است.
@@ -405,7 +411,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           className="grid scroll-mt-24 grid-cols-1 items-end gap-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-4 md:grid-cols-4">
           <input type="hidden" name="examId" value={examId} />
           <div className="md:col-span-1">
-            <div className="text-xs font-black text-slate-800">📋 کپی آزمون به گروه/درس دیگر</div>
+            <div className="text-xs font-black text-slate-800"><span aria-hidden="true">📋</span> کپی آزمون به گروه/درس دیگر</div>
             <p className="mt-1 text-2xs leading-5 text-slate-500">
               کل آزمون — سؤال‌ها با همان بارم‌بندی، بخش‌ها و استخر تصادفی — در ارائهٔ دیگری
               به‌صورت <b>پیش‌نویس</b> ساخته می‌شود (زمان/تاریخ را بعداً تنظیم کنید).

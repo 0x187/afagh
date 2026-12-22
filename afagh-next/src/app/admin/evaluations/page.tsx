@@ -305,7 +305,7 @@ export default async function AdminEvaluationsPage({
                   </label>
                   <label className="space-y-1 text-2xs font-bold text-slate-700">
                     <span className="block">ØªØ±ØªÛŒØ¨</span>
-                    <input name="orderIndex" placeholder="Ø§Ø®ØªÛŒØ§Ø±ÛŒ" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                    <input name="orderIndex" placeholder="Ø§ØØªÛŒØ§Ø±ÛŒ" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
                   </label>
                   <div className="flex items-end">
                     <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">Ø§ÙØ²ÙˆØ¯Ù† Ø³Ø¤Ø§Ù„</button>

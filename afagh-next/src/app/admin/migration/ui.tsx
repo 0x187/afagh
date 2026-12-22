@@ -138,7 +138,7 @@ export function Uploader({
  <div className="flex flex-wrap items-stretch gap-2">
  {mappable && (
  <button className="btn-ghost whitespace-nowrap" disabled={!!busy} onClick={doInspect}>
- {busy === 'inspect' ? '…' : '🔎 بررسی ستون‌ها'}
+ {busy === 'inspect' ? '…' : <><span aria-hidden="true">{"🔎"}</span>{" بررسی ستون‌ها"}</>}
  </button>
  )}
  {actions.map(a => (
@@ -150,7 +150,8 @@ export function Uploader({
  ))}
  {templateKind && (
  <a className="btn-ghost whitespace-nowrap" href={`/api/admin/migration/template?kind=${templateKind}`}>
- ⬇ قالب اکسل
+ 
+ <span aria-hidden="true">⬇</span> قالب اکسل
  </a>
  )}
  </div>

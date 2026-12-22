@@ -77,7 +77,8 @@ export default async function ReviewCasePage({ params }: {
         )}
         {d.request.graderPayHours != null && d.request.graderPayHours > 0 && (
           <p className="mt-2 text-2xs font-bold text-amber-900">
-            💰 حق‌التدریس اصلاح مصحح دوم: {d.request.graderPayHours} ساعت (ثبت‌شده هنگام تخصیص)
+            
+            <span aria-hidden="true">💰</span> حق‌التدریس اصلاح مصحح دوم: {d.request.graderPayHours} ساعت (ثبت‌شده هنگام تخصیص)
           </p>
         )}
         {d.request.councilNote && (
@@ -109,7 +110,7 @@ export default async function ReviewCasePage({ params }: {
       {/* اجزای نمره — برای سنجش نسبی مدیرگروه/مصحح دوم */}
       {d.components && (
         <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-          <h2 className="text-xs font-black text-amber-900">📊 سایر اجزای نمرهٔ این درس</h2>
+          <h2 className="text-xs font-black text-amber-900"><span aria-hidden="true">📊</span> سایر اجزای نمرهٔ این درس</h2>
           <div className="mt-2 flex flex-wrap gap-2 text-2xs">
             {Object.entries(COMPONENT_LABELS).map(([k, label]) => {
               const v = (d.components as unknown as Record<string, number | null>)[k];
@@ -166,7 +167,8 @@ export default async function ReviewCasePage({ params }: {
 
       {d.request.source === 'OFFLINE' && (
         <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
-          📄 این پرونده برای امتحان کاغذی است — مصحح دوم برگهٔ فیزیکی را از آموزش دریافت و بازبینی میکند و
+          
+          <span aria-hidden="true">📄</span> این پرونده برای امتحان کاغذی است — مصحح دوم برگهٔ فیزیکی را از آموزش دریافت و بازبینی میکند و
           فقط نمرهٔ پیشنهادی را در همین سامانه ثبت میکند.
         </p>
       )}

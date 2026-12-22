@@ -215,7 +215,8 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  <div className="bg-white rounded-xl border border-slate-200 p-5">
  <h3 className="font-black text-slate-800 mb-3">بازیابی دیتابیس</h3>
  <p className="text-sm text-rose-600 mb-4">
- ⚠️ بازیابی تمام داده‌های فعلی را جایگزین میکند. ابتدا پشتیبان بگیرید.
+ 
+ <span aria-hidden="true">⚠️</span> بازیابی تمام داده‌های فعلی را جایگزین میکند. ابتدا پشتیبان بگیرید.
  پشتیبان‌های جدید (DR کامل) ساختار دیتابیس را هم بازسازی میکنند و فقط از
  خط فرمان <code className="mx-1 text-xs bg-slate-100 px-1 rounded">psql</code> قابل بازیابیاند؛
  این دکمه فقط برای دامپ‌های قدیمی کوچک است.
@@ -416,7 +417,8 @@ export default function SettingsClient({ settings, groups, baseData }: Props) {
  : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'
  }`}
  >
- 🏫 داده‌های پایه (کلاس‌ها)
+ 
+ <span aria-hidden="true">🏫</span> داده‌های پایه (کلاس‌ها)
  </button>
  )}
  <button

@@ -87,7 +87,7 @@ function InboxTh({
  >
  {label}{' '}
  <span className="inline-block w-4 text-center">
- {active ? (sortDir === 'asc' ? '▲' : '▼') : <span className="opacity-30">↕</span>}
+ {active ? (sortDir === 'asc' ? '▲' : '▼') : <span className="opacity-30"><span aria-hidden="true">↕</span></span>}
  </span>
  </Link>
  </th>
@@ -302,7 +302,7 @@ async function GradeLiveSection({ roles }: { roles: string[] }) {
  return (
  <div className="card border-red-300">
  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
- <h2 className="text-sm font-extrabold text-slate-900">🔴 فعالیت زندهٔ نمرات</h2>
+ <h2 className="text-sm font-extrabold text-slate-900"><span aria-hidden="true">🔴</span> فعالیت زندهٔ نمرات</h2>
  <span className="ui-chip !border-red-200 !bg-red-50 !text-red-700 dark:!border-red-900 dark:!bg-red-950 dark:!text-red-200">
  {gradeLive.length} تغییر در ۳۰ دقیقهٔ اخیر
  </span>

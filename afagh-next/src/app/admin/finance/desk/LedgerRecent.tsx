@@ -61,7 +61,7 @@ export default function LedgerRecent({ rows }: { rows: LedgerRowView[] }) {
 
   return (
     <div className="card overflow-x-auto p-4" dir="rtl">
-      <h3 className="mb-3 text-sm font-black text-slate-800">🧮 دفتر مالی — ۳۰ ردیف آخر</h3>
+      <h3 className="mb-3 text-sm font-black text-slate-800"><span aria-hidden="true">🧮</span> دفتر مالی — ۳۰ ردیف آخر</h3>
       {msg && (
         <p className={`mb-2 rounded-lg px-3 py-2 text-xs font-bold ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
           {msg.text}
@@ -106,7 +106,8 @@ export default function LedgerRecent({ rows }: { rows: LedgerRowView[] }) {
                         title="برگشتی این ردیف — باید توسط کاربری متفاوت از ثبت‌کننده انجام شود"
                         className="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-3xs font-bold text-rose-700 hover:bg-rose-100"
                       >
-                        ↩ برگشتی
+                        
+                        <span aria-hidden="true">↩</span> برگشتی
                       </button>
                     )
                   ) : (
@@ -136,7 +137,8 @@ export default function LedgerRecent({ rows }: { rows: LedgerRowView[] }) {
             className="mt-3 rounded-lg border border-rose-200 bg-rose-50/40 p-3"
           >
             <h4 className="mb-2 text-xs font-black text-rose-800">
-              ↩ برگشتی ردیف #{row.id} — {row.typeFa} · مبلغ اصل {fa(row.amount)} ریال
+              
+              <span aria-hidden="true">↩</span> برگشتی ردیف #{row.id} — {row.typeFa} · مبلغ اصل {fa(row.amount)} ریال
             </h4>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <label className="flex flex-col gap-1 text-2xs font-medium text-slate-600">

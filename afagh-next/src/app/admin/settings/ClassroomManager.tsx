@@ -152,7 +152,7 @@ function AddForm({ faculties, departments }: { faculties: FacultyOption[]; depar
  <button className="rounded-xl bg-indigo-700 px-5 py-2 text-sm font-black text-white disabled:opacity-60" disabled={pending}>
  {pending ? 'در حال افزودن…' : 'افزودن کلاس'}
  </button>
- {state.err && <p className="col-span-full text-2xs font-bold text-rose-600">⛔ {state.err}</p>}
+ {state.err && <p className="col-span-full text-2xs font-bold text-rose-600"><span aria-hidden="true">⛔</span> {state.err}</p>}
  {state.msg && <p className="col-span-full text-2xs font-bold text-emerald-700">✓ {state.msg}</p>}
  </form>
  );
@@ -311,7 +311,7 @@ function RowForm({
  </Cell>
 
  {state.err && (
- <p className="col-span-full text-2xs font-bold text-rose-600">⛔ {state.err}</p>
+ <p className="col-span-full text-2xs font-bold text-rose-600"><span aria-hidden="true">⛔</span> {state.err}</p>
  )}
  {state.msg && (
  <p className="col-span-full text-2xs font-bold text-emerald-700">✓ {state.msg}</p>

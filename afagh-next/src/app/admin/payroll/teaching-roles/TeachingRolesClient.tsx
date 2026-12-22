@@ -161,7 +161,7 @@ export default function TeachingRolesClient() {
  {/* کاتالوگ نقش‌ها */}
  <section className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-700 pb-3">
- <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950 flex items-center justify-center text-xl">🎭</div>
+ <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950 flex items-center justify-center text-xl"><span aria-hidden="true">🎭</span></div>
  <div>
  <h2 className="font-black text-slate-900 dark:text-slate-100 text-base">کاتالوگ نقش‌های تدریس</h2>
  <p className="text-xs text-slate-500 dark:text-slate-400">نقش‌هایی که مدیر تعریف می‌کند (مثل کمک‌استاد، استاد خودخوان) و در قوانین فرمول و محاسبه به کار می‌روند.</p>
@@ -197,7 +197,7 @@ export default function TeachingRolesClient() {
  {/* نقش و فرمول هر درس */}
  <section className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-700 pb-3">
- <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center text-xl">📚</div>
+ <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center text-xl"><span aria-hidden="true">📚</span></div>
  <div>
  <h2 className="font-black text-slate-900 dark:text-slate-100 text-base">نقش و فرمول هر درس</h2>
  <p className="text-xs text-slate-500 dark:text-slate-400">نقش هر ارائه (تشخیص خودکار یا دستی) و اینکه کدام قانون فرمول روی آن نشسته است.</p>
@@ -229,7 +229,7 @@ export default function TeachingRolesClient() {
  <tr key={`${r.staffId}-${r.offeringId}`} className="border-b border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50">
  <td className="p-2.5">
  <div className="font-medium text-slate-900 dark:text-slate-100">{r.courseTitle}</div>
- <div className="text-3xs text-slate-400">{r.courseCode} · گروه {r.groupNumber ?? '—'}{r.merged && <span className="text-indigo-600"> · 🔗 ادغامی</span>}</div>
+ <div className="text-3xs text-slate-400">{r.courseCode} · گروه {r.groupNumber ?? '—'}{r.merged && <span className="text-indigo-600">  · <span aria-hidden="true">🔗</span> ادغامی</span>}</div>
  </td>
  <td className="p-2.5 text-slate-700 dark:text-slate-200">{r.staffName}</td>
  <td className="p-2.5">

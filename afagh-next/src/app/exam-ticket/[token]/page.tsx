@@ -29,7 +29,7 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
         <div className="w-full max-w-lg">
           <div className={`space-y-4 rounded-3xl border-2 p-6 text-center shadow-2xl ${tone === 'amber' ? 'border-amber-500 bg-slate-900' : 'border-rose-500 bg-slate-900'}`}>
             <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl ${tone === 'amber' ? 'bg-amber-950 text-amber-300' : 'bg-rose-950 text-rose-400'}`}>
-              {tone === 'amber' ? '⚠' : '✕'}
+              {tone === 'amber' ? <><span aria-hidden="true">{"⚠"}</span></> : '✕'}
             </div>
             <div>
               <h2 className={`text-xl font-black ${tone === 'amber' ? 'text-amber-300' : 'text-rose-400'}`}>

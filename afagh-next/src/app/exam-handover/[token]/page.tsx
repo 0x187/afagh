@@ -52,7 +52,7 @@ export default async function ExamHandoverPage({ params }: { params: Promise<{ t
     <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 font-sans" dir="rtl">
       <div className="w-full max-w-xl space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="text-center">
-          <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full border-2 border-indigo-500 bg-indigo-50 text-2xl">🧾</div>
+          <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full border-2 border-indigo-500 bg-indigo-50 text-2xl"><span aria-hidden="true">🧾</span></div>
           <h1 className="text-lg font-black text-slate-900">{res.title}</h1>
           <p className="mt-1 text-xs font-bold text-indigo-700">{stepLabel}</p>
         </div>

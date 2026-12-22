@@ -53,17 +53,17 @@ export type ProfessorCalendarOrientation = 'days-columns' | 'days-rows';
 function WeekBadge({ weekType }: { weekType: ProfessorCalendarWeekType }) {
   if (weekType === 'BOTH') {
     return (
-      <span className="prof-week-badge px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 font-bold border border-violet-300 whitespace-nowrap">🔷🔶 زوج و فرد</span>
+      <span className="prof-week-badge px-1.5 py-0.5 rounded bg-violet-100 text-violet-900 font-bold border border-violet-300 whitespace-nowrap"><span aria-hidden="true">🔷</span><span aria-hidden="true">🔶</span> زوج و فرد</span>
     );
   }
   if (weekType === 'EVEN') {
     return (
-      <span className="prof-week-badge px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-900 font-bold border border-cyan-300 whitespace-nowrap">🔷 هفته زوج</span>
+      <span className="prof-week-badge px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-900 font-bold border border-cyan-300 whitespace-nowrap"><span aria-hidden="true">🔷</span> هفته زوج</span>
     );
   }
   if (weekType === 'ODD') {
     return (
-      <span className="prof-week-badge px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold border border-amber-300 whitespace-nowrap">🔶 هفته فرد</span>
+      <span className="prof-week-badge px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold border border-amber-300 whitespace-nowrap"><span aria-hidden="true">🔶</span> هفته فرد</span>
     );
   }
   return (
@@ -126,7 +126,7 @@ function ProfessorCalendarCard({
           {doorPrint ? (
             <>
               <div className="prof-door-title">
-                <span className="prof-door-name">{e.title}{e.merged ? ' 🔗' : ''}</span>
+                <span className="prof-door-name">{e.title}{e.merged ? <>{" "}<span aria-hidden="true">{"🔗"}</span></> : ''}</span>
                 {e.weekType === 'EVEN' ? <span className="prof-door-wk">زوج</span> : null}
                 {e.weekType === 'ODD' ? <span className="prof-door-wk">فرد</span> : null}
                 {e.weekType === 'BOTH' ? <span className="prof-door-wk">فرد و زوج</span> : null}
@@ -134,12 +134,12 @@ function ProfessorCalendarCard({
               <div className="prof-door-prof">{e.professorName || '—'}</div>
               <div className="prof-door-time"><span dir="ltr">{professorCalendarEntryTime(e)}</span></div>
               {printCount && e.enrolledCount != null ? (
-                <div className="prof-door-count">👥 {faNum(e.enrolledCount)}{e.capacity != null ? `/${faNum(e.capacity)}` : ''}</div>
+                <div className="prof-door-count"><span aria-hidden="true">👥</span> {faNum(e.enrolledCount)}{e.capacity != null ? `/${faNum(e.capacity)}` : ''}</div>
               ) : null}
             </>
           ) : (
             <>
-              <div className="prof-print-title text-[8.5pt] font-black leading-[1.15] truncate">{e.title}{e.merged ? ' 🔗' : ''}</div>
+              <div className="prof-print-title text-[8.5pt] font-black leading-[1.15] truncate">{e.title}{e.merged ? <>{" "}<span aria-hidden="true">{"🔗"}</span></> : ''}</div>
               <div className="prof-print-meta text-[5.8pt] leading-[1.15] truncate">
                 {showCode ? `${e.code} · ` : ''}گروه {professorCalendarEntryGroup(e)}{printCount && e.enrolledCount != null ? ` · 👥 ${faNum(e.enrolledCount)}${e.capacity != null ? `/${faNum(e.capacity)}` : ''}` : ''}
               </div>
@@ -165,7 +165,8 @@ function ProfessorCalendarCard({
         </div>
         {e.merged && (
           <div className="prof-week-badge print:hidden mt-0.5 inline-block px-1.5 py-0.5 rounded bg-teal-100 text-teal-950 font-bold border border-teal-300 text-3xs whitespace-nowrap">
-            🔗 کلاس ادغامی
+            
+            <span aria-hidden="true">🔗</span> کلاس ادغامی
           </div>
         )}
         {e.professorName && !hideProfessorPill ? (
@@ -178,12 +179,13 @@ function ProfessorCalendarCard({
         ) : null}
         {e.isCoTaught && (
           <div className="prof-week-detail print:hidden mt-0.5 px-1 py-0.5 rounded bg-purple-100 text-purple-900 text-3xs font-bold border border-purple-200 leading-4 truncate" title={e.coPartnerName ? `مشترک · ${e.coPartnerName}` : 'مشترک'}>
-            👥 مشترک{e.coPartnerName ? ` · ${e.coPartnerName}` : ''}
+            
+            <span aria-hidden="true">👥</span> مشترک{e.coPartnerName ? ` · ${e.coPartnerName}` : ''}
           </div>
         )}
         <div className="print:hidden flex items-center justify-between gap-1 text-3xs pt-0.5 mt-0.5 border-t border-slate-200/60">
           <span className="prof-week-detail font-bold text-slate-600 whitespace-nowrap">
-            {e.enrolledCount != null ? `👥 ${faNum(e.enrolledCount)}/${faNum(e.capacity)}` : '👥'}
+            {e.enrolledCount != null ? `👥 ${faNum(e.enrolledCount)}/${faNum(e.capacity)}` : <><span aria-hidden="true">{"👥"}</span></>}
           </span>
           <WeekBadge weekType={e.weekType} />
         </div>
@@ -250,9 +252,9 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
     <div className="prof-week-legend flex flex-wrap items-center gap-1.5 text-3xs font-bold">
       <span className="text-slate-500">راهنمای هفته‌ها:</span>
       {hasAll && <span className="prof-week-badge px-2 py-0.5 rounded-lg bg-slate-200 text-slate-800">هر هفته — همه هفته‌ها</span>}
-      {hasEven && <span className="prof-week-badge px-2 py-0.5 rounded-lg bg-cyan-100 text-cyan-900 border border-cyan-300">🔷 هفته زوج — فقط هفته‌های زوج</span>}
-      {hasOdd && <span className="prof-week-badge px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300">🔶 هفته فرد — فقط هفته‌های فرد</span>}
-      {hasBoth && <span className="prof-week-badge px-2 py-0.5 rounded-lg bg-violet-100 text-violet-900 border border-violet-300">🔷🔶 زوج و فرد — همه هفته‌ها</span>}
+      {hasEven && <span className="prof-week-badge px-2 py-0.5 rounded-lg bg-cyan-100 text-cyan-900 border border-cyan-300"><span aria-hidden="true">🔷</span> هفته زوج — فقط هفته‌های زوج</span>}
+      {hasOdd && <span className="prof-week-badge px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300"><span aria-hidden="true">🔶</span> هفته فرد — فقط هفته‌های فرد</span>}
+      {hasBoth && <span className="prof-week-badge px-2 py-0.5 rounded-lg bg-violet-100 text-violet-900 border border-violet-300"><span aria-hidden="true">🔷</span><span aria-hidden="true">🔶</span> زوج و فرد — همه هفته‌ها</span>}
     </div>
   );
 

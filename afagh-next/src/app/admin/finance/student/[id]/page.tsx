@@ -131,7 +131,7 @@ const fin = await getStudentFinance(studentId, {
         <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-lg font-black sm:text-xl">📄 کارنامهٔ مالی دانشجو</h1>
+              <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📄</span> کارنامهٔ مالی دانشجو</h1>
               <p className="mt-1 text-xs text-emerald-50/90">
                 {student.fullName} — {student.studentCode || 'بدون شمارهٔ دانشجویی'}
               </p>
@@ -160,7 +160,7 @@ const fin = await getStudentFinance(studentId, {
           <span className={`rounded-lg border px-2.5 py-1.5 text-2xs font-bold ${approval ? 'border-emerald-400/50 bg-emerald-400/20 text-emerald-100' : 'border-amber-400/50 bg-amber-400/20 text-amber-100'}`}>
             {approval
               ? `✅ تأییدشده برای چاپ معتبر${approval.trackingCode ? ` — ${approval.trackingCode}` : ''}`
-              : '⏳ بدون تأیید کارشناس مالی (QR برای دانشجو غیرفعال)'}
+              : <><span aria-hidden="true">{"⏳"}</span>{" بدون تأیید کارشناس مالی (QR برای دانشجو غیرفعال)"}</>}
           </span>
           <ExportWordButton
             targetSelector=".print-area"
@@ -198,7 +198,8 @@ const fin = await getStudentFinance(studentId, {
                   شهریهٔ ترم جاری با ضریب افزایشی
                   {enhancedTuition.overrideId !== null && (
                     <span className="mr-2 rounded-full bg-violet-100 px-2 py-0.5 text-3xs text-violet-800">
-                      🎯 فرمول ویژه
+                      
+                      <span aria-hidden="true">🎯</span> فرمول ویژه
                     </span>
                   )}
                 </h4>

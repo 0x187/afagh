@@ -153,7 +153,7 @@ export default async function GrantsPage({
       </div>
 
       {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {sp.msg}</p>}
-      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">⛔ {sp.err}</p>}
+      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800"><span aria-hidden="true">⛔</span> {sp.err}</p>}
 
       {/* گام ۱: انتخاب رشته و ورودی */}
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -229,7 +229,8 @@ export default async function GrantsPage({
 
           {!scope?.resolved ? (
             <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-              ⚠️ برای این دانشجو چارت منتشرشده‌ای حل نشده است — تخصیص فقط برای دروس داخل چارت معنا دارد.
+              
+              <span aria-hidden="true">⚠️</span> برای این دانشجو چارت منتشرشده‌ای حل نشده است — تخصیص فقط برای دروس داخل چارت معنا دارد.
               ابتدا چارت این رشته را در بخش برنامهٔ درسی منتشر کنید.
             </p>
           ) : (

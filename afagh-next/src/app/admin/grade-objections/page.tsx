@@ -365,7 +365,7 @@ export default async function GradeObjectionsPage({
  <p className="rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-sm text-slate-800">اعتراض رد شد.</p>
  ) : null}
  {errMsg ? (
- <p className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-sm text-rose-800">⛔ {errMsg}</p>
+ <p className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-sm text-rose-800"><span aria-hidden="true">⛔</span> {errMsg}</p>
  ) : null}
 
  {/* ── صف بررسی ── */}
@@ -375,7 +375,8 @@ export default async function GradeObjectionsPage({
  </h2>
  {open.length === 0 ? (
  <div className="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
- اعتراض بازی نیست ✅
+ 
+ اعتراض بازی نیست <span aria-hidden="true">✅</span>
  </div>
  ) : (
  <div className="space-y-3">

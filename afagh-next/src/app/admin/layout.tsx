@@ -213,7 +213,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  <img src={uniLogoUrl} alt="نشان دانشگاه" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5 shadow-inner shrink-0" />
  ) : (
  <div className={`w-9 h-9 shrink-0 rounded-xl ${th.badge} flex items-center justify-center text-base shadow-inner`} title={curUni.title} aria-label={curUni.title}>
- 🏛️
+ 
+ <span aria-hidden="true">🏛️</span>
  </div>
  )}
  <UserAvatar userId={user.id} hasPhoto={!!photoRow?.photoKey} name={user.name} className="w-9 h-9 shrink-0" fallbackClass="bg-indigo-600" />

@@ -59,7 +59,7 @@ export default async function AdminPaymentsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-base font-extrabold text-slate-800 sm:text-lg">💳 تراکنش‌های پرداخت آنلاین و درگاه‌ها</h1>
+        <h1 className="text-base font-extrabold text-slate-800 sm:text-lg"><span aria-hidden="true">💳</span> تراکنش‌های پرداخت آنلاین و درگاه‌ها</h1>
         <p className="mt-1 text-xs text-slate-500">
           سیاست قفل مالی انتخاب واحد: <b>{PAYMENT_POLICY_LABELS[policyRaw]}</b>
           {' · '}درگاهِ تنظیمات: <b>{provider || 'پیکربندی نشده'}</b>

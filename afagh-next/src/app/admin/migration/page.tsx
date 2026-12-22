@@ -58,7 +58,8 @@ export default async function MigrationPage() {
 
  {missingCodes.length > 0 && (
  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs leading-6 text-amber-900">
- 🔑 <b>پیش از انتقال، کد‌ها را کامل کنید.</b> این جدول‌ها رکورد بدون کد دارند:{' '}
+ 
+ <span aria-hidden="true">🔑</span> <b>پیش از انتقال، کد‌ها را کامل کنید.</b> این جدول‌ها رکورد بدون کد دارند:{' '}
  {missingCodes.map(m => `${m.table} (${m.missing.toLocaleString('fa-IR')})`).join('، ')}.
  تطبیق اول با کد انجام می‌شود؛ رکورد بی‌کد فقط با نام تطبیق می‌خورد و اگر نام تکراری باشد، آن ردیف وصل
  نمی‌شود و خطا می‌گیرد.{' '}

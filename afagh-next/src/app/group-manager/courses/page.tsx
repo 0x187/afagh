@@ -55,7 +55,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       />
 
       {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {sp.msg}</p>}
-      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">⛔ {sp.err}</p>}
+      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800"><span aria-hidden="true">⛔</span> {sp.err}</p>}
 
       <div className="card space-y-3" id="create-course">
         <h2 className="font-bold">تعریف درس جدید — گروه {dept?.name ?? deptId}</h2>

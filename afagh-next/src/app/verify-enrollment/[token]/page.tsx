@@ -125,7 +125,7 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
 
         {/* فهرست دروس */}
         <div className="space-y-2 text-xs">
-          <h2 className="font-bold text-slate-300">📋 دروس ثبت‌شده در {res.termTitle}:</h2>
+          <h2 className="font-bold text-slate-300"><span aria-hidden="true">📋</span> دروس ثبت‌شده در {res.termTitle}:</h2>
           <div className="overflow-x-auto rounded-2xl border border-slate-800">
             <table className="w-full text-right rt">
               <thead className="bg-slate-950 text-slate-400">

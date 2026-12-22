@@ -139,7 +139,7 @@ export default function TrackerClient({ initial, userId }: { initial: Tracker; u
             <li key={s.code} className={`flex items-start gap-3 p-2 rounded-xl border ${
               s.state === 'DONE' ? 'bg-emerald-50 border-emerald-200'
                 : s.state === 'CURRENT' ? 'bg-amber-50 border-amber-300' : 'bg-white border-slate-200'}`}>
-              <span className="text-base">{s.state === 'DONE' ? '✅' : s.state === 'CURRENT' ? '⏳' : '⚪'}</span>
+              <span className="text-base">{s.state === 'DONE' ? <><span aria-hidden="true">{"✅"}</span></> : s.state === 'CURRENT' ? <><span aria-hidden="true">{"⏳"}</span></> : <><span aria-hidden="true">{"⚪"}</span></>}</span>
               <div>
                 <div className="text-xs font-black text-slate-800">{s.title}</div>
                 <div className="text-3xs text-slate-500">مسئول این مرحله: {s.actor}</div>
@@ -149,7 +149,8 @@ export default function TrackerClient({ initial, userId }: { initial: Tracker; u
         </ol>
         {a.workflowStatus === 'ON_HOLD' && (
           <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-            ⛔ پروندهٔ شما موقتاً متوقف شده است: {a.note}
+            
+            <span aria-hidden="true">⛔</span> پروندهٔ شما موقتاً متوقف شده است: {a.note}
           </div>
         )}
         <button onClick={() => refresh('وضعیت به‌روزرسانی شد.')} disabled={pending}
@@ -165,7 +166,7 @@ export default function TrackerClient({ initial, userId }: { initial: Tracker; u
               <div key={c.id} className="border border-slate-200 rounded-xl p-2 bg-white">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black text-slate-800">{c.title}</span>
-                  <span className="text-sm">{CLEAR_ICON[c.status] ?? '⏳'}</span>
+                  <span className="text-sm">{CLEAR_ICON[c.status] ?? <><span aria-hidden="true">{"⏳"}</span></>}</span>
                 </div>
                 <div className="text-3xs font-bold text-slate-500">{CLEAR_LABEL[c.status] ?? c.status}{c.autoChecked ? ' — بررسی خودکار سیستم' : ''}</div>
                 {!!c.amountDue && <div className="text-3xs font-black text-rose-700">بدهی: {money(c.amountDue)}</div>}
@@ -187,7 +188,8 @@ export default function TrackerClient({ initial, userId }: { initial: Tracker; u
           </p>
           <a href={t.sajjadPortal} target="_blank" rel="noreferrer"
             className="inline-block px-3 py-1.5 rounded-lg bg-indigo-800 text-white text-xs font-black">
-            ورود به سامانهٔ سجاد ↗
+            
+            ورود به سامانهٔ سجاد <span aria-hidden="true">↗</span>
           </a>
           <div className="flex flex-wrap gap-2 items-center">
             <input value={sajjadCode} onChange={e => setSajjadCode(e.target.value)}
@@ -204,7 +206,7 @@ export default function TrackerClient({ initial, userId }: { initial: Tracker; u
       {a.sajjadRequestCode && (
         <div className="card p-3 text-2xs font-bold text-slate-600">
           کد رهگیری سجاد ثبت‌شدهٔ شما: <span className="font-mono text-slate-900">{a.sajjadRequestCode}</span>
-          {a.sajjadStatus === 'CONFIRMED' ? ' — کد صحت از وزارت علوم دریافت شد ✅' : ' — در انتظار دریافت کد صحت'}
+          {a.sajjadStatus === 'CONFIRMED' ? <>{" — کد صحت از وزارت علوم دریافت شد "}<span aria-hidden="true">{"✅"}</span></> : ' — در انتظار دریافت کد صحت'}
         </div>
       )}
 

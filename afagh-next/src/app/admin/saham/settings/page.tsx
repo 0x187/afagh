@@ -37,7 +37,7 @@ export default async function SahamSettingsPage() {
  return (
  <div className="space-y-4">
  <div className="card">
- <h2 className="font-bold">⚙️ اطلاعات اولیهٔ مؤسسات برای سهام</h2>
+ <h2 className="font-bold"><span aria-hidden="true">⚙️</span> اطلاعات اولیهٔ مؤسسات برای سهام</h2>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  کد ۱۲ رقمی واحد/دانشکده، نام رسمی، و استان/شهر محل استقرار را <b>برای هر دانشگاه جدا</b> اینجا وارد کنید.
  همین اطلاعات در خروجی هر سه گزارش سهام استفاده می‌شود؛ اگر دانشکده‌ای کد نداشته باشد، ستون کد آن

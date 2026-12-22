@@ -75,7 +75,7 @@ export default function EditVersionModal() {
  این نسخه «{(STATUS_UI[editingVersion?.status ?? ''] ?? { label: editingVersion?.status ?? '' }).label}» است؛
  فقط «ورودی از/تا» قابل تغییر است. علتش این است که اگر «ورودی تا» نامشخص بماند و بعد چارت جدید بیاید،
  دو نسخه روی یک ورودی منطبق می‌شوند و نیم‌سال‌ها تداخل می‌کنند. برای تغییر کد/عنوان/واحد‌ها یا دروس،
- «🔁 ایجاد نسخهٔ جدید (R+1)» را بزنید.
+ «<span aria-hidden="true">🔁</span> ایجاد نسخهٔ جدید (R+1)» را بزنید.
  </p>
  )}
  <div className="space-y-2 text-xs">
@@ -116,7 +116,8 @@ export default function EditVersionModal() {
  {/* ── دروس این نسخه ── */}
  <div className="border-t border-slate-200 pt-3 space-y-2">
  <h4 className="font-extrabold text-slate-900 text-xs">
- 📖 دروس این نسخه{courses ? ` (${faNum(courses.length)} درس)` : ' — در حال بارگذاری…'}
+ 
+ <span aria-hidden="true">📖</span> دروس این نسخه{courses ? ` (${faNum(courses.length)} درس)` : ' — در حال بارگذاری…'}
  </h4>
  {courses && courses.length > 0 && (
  <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
@@ -132,7 +133,8 @@ export default function EditVersionModal() {
  title="برداشتن تخصیص این درس از نسخه"
  className="rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 px-2 py-0.5 font-extrabold text-3xs disabled:opacity-50 shrink-0"
  >
- ❌ برداشتن
+ 
+ <span aria-hidden="true">❌</span> برداشتن
  </button>
  )}
  </div>
@@ -145,7 +147,7 @@ export default function EditVersionModal() {
 
  {isDraft && (
  <div className="space-y-2 rounded-xl bg-emerald-50/60 border border-emerald-100 p-2.5">
- <div className="font-extrabold text-emerald-900 text-2xs">➕ افزودن درس از بانک</div>
+ <div className="font-extrabold text-emerald-900 text-2xs"><span aria-hidden="true">➕</span> افزودن درس از بانک</div>
  <div className="grid grid-cols-2 gap-2">
  <input
  value={bankQuery}

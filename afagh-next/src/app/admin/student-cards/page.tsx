@@ -163,7 +163,7 @@ export default async function AdminStudentCardsPage({
  <div className="card !p-4 bg-white border-slate-300 shadow-sm">
  <div className="flex flex-wrap items-start justify-between gap-3">
  <div>
- <h1 className="text-base font-extrabold text-slate-900">🪪 صدور و مدیریت کارت دانشجویی</h1>
+ <h1 className="text-base font-extrabold text-slate-900"><span aria-hidden="true">🪪</span> صدور و مدیریت کارت دانشجویی</h1>
  <p className="text-xs text-slate-500 mt-0.5">
  توکن امنیتی چاپ‌شده روی کارت، همان چیزی است که گیت حراست در <span className="font-mono">/id/[token]</span> استعلام می‌کند.
  </p>
@@ -173,7 +173,8 @@ export default async function AdminStudentCardsPage({
  href="/admin/student-cards/design"
  className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
  >
- 🎨 طراحی کارت
+ 
+ <span aria-hidden="true">🎨</span> طراحی کارت
  </Link>
  </div>
  <div className="mt-2 flex flex-wrap gap-2 text-2xs font-bold">
@@ -181,7 +182,7 @@ export default async function AdminStudentCardsPage({
  اعتبار پیش‌فرض کارت: {fa(validDays)} روز (از تنظیمات سامانه)
  </span>
  <span className={`rounded-lg px-2 py-1 border ${secretSet ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-rose-50 text-rose-900 border-rose-300'}`}>
- {secretSet ? '✓ کلید امضای توکن (TICKET_TOKEN_SECRET) تنظیم شده' : '⚠️ کلید امضای توکن تنظیم نشده — کارت ورود به جلسه صادر نمی‌شود'}
+ {secretSet ? '✓ کلید امضای توکن (TICKET_TOKEN_SECRET) تنظیم شده' : <><span aria-hidden="true">{"⚠️"}</span>{" کلید امضای توکن تنظیم نشده — کارت ورود به جلسه صادر نمی‌شود"}</>}
  </span>
  </div>
  </div>

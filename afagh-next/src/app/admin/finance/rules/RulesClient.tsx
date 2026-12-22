@@ -576,7 +576,7 @@ export default function RulesClient(props: {
           </div>
 
           <div className="rounded-lg border border-slate-200 p-3">
-            <h4 className="mb-2 text-xs font-bold text-slate-800">📋 شهریهٔ نیمسال مرخصی</h4>
+            <h4 className="mb-2 text-xs font-bold text-slate-800"><span aria-hidden="true">📋</span> شهریهٔ نیمسال مرخصی</h4>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className={labelCls}>ضریب شهریهٔ ثابت (۰ تا ۵)
                 <input type="number" step="0.05" min={0} max={5} value={leave.fixedCoefficient}
@@ -593,7 +593,7 @@ export default function RulesClient(props: {
           </div>
 
           <div className="rounded-lg border border-slate-200 p-3">
-            <h4 className="mb-2 text-xs font-bold text-slate-800">🚪 شهریهٔ انصراف (به تفکیک مقطع)</h4>
+            <h4 className="mb-2 text-xs font-bold text-slate-800"><span aria-hidden="true">🚪</span> شهریهٔ انصراف (به تفکیک مقطع)</h4>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse text-2xs">
                 <thead className="sticky top-0 z-10 bg-white">
@@ -673,7 +673,8 @@ export default function RulesClient(props: {
               )}
               className={btnCls}
             >
-              💾 ذخیرهٔ قواعد مرخصی و انصراف
+              
+              <span aria-hidden="true">💾</span> ذخیرهٔ قواعد مرخصی و انصراف
             </button>
           </div>
         </div>

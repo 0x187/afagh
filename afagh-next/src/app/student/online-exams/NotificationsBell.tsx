@@ -81,7 +81,8 @@ export default function NotificationsBell() {
         aria-expanded={open}
         className="relative rounded-full border border-slate-200 bg-white p-2.5 text-lg leading-none hover:bg-slate-50"
       >
-        🔔
+        
+        <span aria-hidden="true">🔔</span>
         {unread > 0 && (
           <span className="absolute -left-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 py-0.5 text-center text-xs font-black text-white">
             {unread > 9 ? '۹+' : unread}

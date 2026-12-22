@@ -119,7 +119,8 @@ export default function EnrollConfirmClient(props: {
           onClick={() => window.print()}
           className="min-h-11 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 self-start sm:self-auto"
         >
-          🖨️ چاپ تأییدیه
+          
+          <span aria-hidden="true">🖨️</span> چاپ تأییدیه
         </button>
       </div>
 

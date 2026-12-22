@@ -90,7 +90,7 @@ export default async function EnrollmentKpiPage({
     return (
       <div dir="rtl" className="min-h-[60vh] flex items-center justify-center p-6">
         <div className="bg-white rounded-2xl shadow-sm border border-rose-200 p-6 max-w-md text-center space-y-2">
-          <div className="text-2xl">🔒</div>
+          <div className="text-2xl"><span aria-hidden="true">🔒</span></div>
           <h2 className="font-extrabold text-slate-900">دانشگاه فعال مشخص نیست</h2>
           <p className="text-xs text-slate-600 font-bold leading-relaxed">
             برای دیدن آمار ثبت‌نام ترم باید یک دانشگاه فعالِ مجاز انتخاب شود.
@@ -325,7 +325,7 @@ export default async function EnrollmentKpiPage({
               </span>
               <span className="text-xs text-indigo-200">{university.title}</span>
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight">📊 آمار ثبت‌نام ترم</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight"><span aria-hidden="true">📊</span> آمار ثبت‌نام ترم</h1>
             <p className="mt-1 text-xs text-indigo-200 font-bold leading-relaxed">
               {termLabel} · {fa(summary.total)} ثبت‌نام · {fa(summary.uniqueStudents)} دانشجو ·{' '}
               {fa(summary.uniqueOfferings)} ارائه
@@ -435,12 +435,14 @@ export default async function EnrollmentKpiPage({
       {/* ═══ هشدارها ═══ */}
       {loadError && (
         <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-xs font-extrabold text-rose-800 leading-relaxed">
-          ⚠️ خطا در خواندن ردیف‌های ثبت‌نام. اعداد زیر صفر هستند و قابل اتکا نیستند؛ دوباره تلاش کنید.
+          
+          <span aria-hidden="true">⚠️</span> خطا در خواندن ردیف‌های ثبت‌نام. اعداد زیر صفر هستند و قابل اتکا نیستند؛ دوباره تلاش کنید.
         </div>
       )}
       {truncated && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs font-extrabold text-amber-900 leading-relaxed">
-          ⚠️ تعداد ردیف‌های خام به سقف {fa(MAX_ROWS)} رسید و ادامهٔ ردیف‌ها خوانده نشد. برای دقت بیشتر ترم، دانشکده، رشته یا مقطع را فیلتر کنید.
+          
+          <span aria-hidden="true">⚠️</span> تعداد ردیف‌های خام به سقف {fa(MAX_ROWS)} رسید و ادامهٔ ردیف‌ها خوانده نشد. برای دقت بیشتر ترم، دانشکده، رشته یا مقطع را فیلتر کنید.
         </div>
       )}
 
@@ -457,7 +459,7 @@ export default async function EnrollmentKpiPage({
 
       {/* ═══ تفکیک وضعیت ═══ */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-        <h2 className="text-sm font-extrabold text-slate-900 mb-2">🧾 خلاصه به تفکیک وضعیت</h2>
+        <h2 className="text-sm font-extrabold text-slate-900 mb-2"><span aria-hidden="true">🧾</span> خلاصه به تفکیک وضعیت</h2>
         {statusBreakdown.length === 0 ? (
           <p className="text-2xs font-bold text-slate-400">برای فیلترهای انتخابی هیچ ثبت‌نامی یافت نشد.</p>
         ) : (
@@ -484,7 +486,8 @@ export default async function EnrollmentKpiPage({
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-extrabold text-slate-900 text-sm">
-            📋 جدول ثبت‌نام به تفکیک دانشکده، رشته و مقطع
+            
+            <span aria-hidden="true">📋</span> جدول ثبت‌نام به تفکیک دانشکده، رشته و مقطع
           </h2>
           <span className="text-2xs text-slate-500 font-bold">
             مرتب‌شده بر اساس بیشترین تعداد ثبت‌نام · {termLabel}
@@ -493,7 +496,7 @@ export default async function EnrollmentKpiPage({
 
         {table.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center space-y-1">
-            <div className="text-2xl">🗂️</div>
+            <div className="text-2xl"><span aria-hidden="true">🗂️</span></div>
             <h3 className="font-extrabold text-slate-800 text-sm">برای این فیلترها ثبت‌نامی یافت نشد</h3>
             <p className="text-2xs text-slate-500 font-bold leading-relaxed">
               ترم یا یکی از فیلترهای دانشکده/رشته/مقطع/وضعیت را تغییر دهید یا فیلترها را پاک کنید.

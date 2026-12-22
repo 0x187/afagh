@@ -141,7 +141,7 @@ export default function ArchiveClient(props: {
  {/* ── درخواست مدرک از دانشجو ── */}
  <section className="card space-y-3">
    <div>
-     <h3 className="font-bold text-sm">📩 درخواست مدرک از دانشجو</h3>
+     <h3 className="font-bold text-sm"><span aria-hidden="true">📩</span> درخواست مدرک از دانشجو</h3>
      <p className="mt-1 text-2xs leading-5 text-slate-500">
        سندی را از دانشجو بخواهید؛ دانشجو از کارتابل خود بارگذاری می‌کند، کیفیت فایل (ابعاد/وضوح/حجم) خودکار سنجیده می‌شود
        و پس از تأیید کارشناس بایگانی، سند در بایگانی اصلی می‌نشیند.

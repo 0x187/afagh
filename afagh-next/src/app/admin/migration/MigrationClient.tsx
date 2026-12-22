@@ -50,7 +50,7 @@ export default function MigrationClient(props: {
  <div className="card border-indigo-200 bg-indigo-50/40">
  <div className="flex flex-wrap items-center gap-3">
  <div>
- <h3 className="text-sm font-black text-indigo-900">🏛️ انتقال برای کدام دانشگاه است؟</h3>
+ <h3 className="text-sm font-black text-indigo-900"><span aria-hidden="true">🏛️</span> انتقال برای کدام دانشگاه است؟</h3>
  <p className="mt-0.5 text-2xs leading-5 text-indigo-800/80">
  {uniList.length > 1
  ? 'سامانه چنددانشگاهی است — پیش از هر انتقال، دانشگاه مقصد را انتخاب کنید. تطبیق رشته و ثبت رکورد‌ها فقط داخل همین دانشگاه انجام می‌شود.'
@@ -70,7 +70,8 @@ export default function MigrationClient(props: {
  </select>
  {universityId === '' && uniList.length > 1 && (
  <span className="rounded-lg bg-amber-100 px-2 py-1 text-2xs font-bold text-amber-900">
- ⚠️ الزامی است
+ 
+ <span aria-hidden="true">⚠️</span> الزامی است
  </span>
  )}
  </div>
@@ -137,7 +138,8 @@ function CoreTab({ entities, sourceCode, universityId }: { entities: Entity[]; s
  <div className="md:col-span-9">
  {universityId === '' && (
  <p className="mb-2 rounded-lg bg-amber-100 px-2 py-1.5 text-2xs font-bold text-amber-900">
- ⚠️ اول از بالای صفحه «دانشگاه مقصد» را انتخاب کنید؛ تا آن موقع انتقال غیرفعال است.
+ 
+ <span aria-hidden="true">⚠️</span> اول از بالای صفحه «دانشگاه مقصد» را انتخاب کنید؛ تا آن موقع انتقال غیرفعال است.
  </p>
  )}
  <Uploader
@@ -155,7 +157,7 @@ function CoreTab({ entities, sourceCode, universityId }: { entities: Entity[]; s
  <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-2">
  <input type="checkbox" className="mt-1" checked={rewriteCodes} onChange={e => setRewriteCodes(e.target.checked)} />
  <span className="text-2xs leading-6 text-slate-600">
- <b>🔁 جایگزینی کد قدیمی با کد جدید هنگام ثبت</b> — کد‌هایی که در سربرگ «تطبیق کد‌ها» برایشان
+ <b><span aria-hidden="true">🔁</span> جایگزینی کد قدیمی با کد جدید هنگام ثبت</b> — کد‌هایی که در سربرگ «تطبیق کد‌ها» برایشان
  <b> کد جدید</b> ثبت و وضعیتشان <b>تأییدشده</b> است، در لحظهٔ انتقال با کد جدید ذخیره می‌شوند
  (فایل قدیمی دست‌نخورده می‌ماند). نگاشت‌های تأییدنشده هیچ اثری ندارند.
  فهرست جایگزینی‌های انجام‌شده در هشدار‌های گزارش می‌آید.

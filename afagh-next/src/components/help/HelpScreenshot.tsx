@@ -48,7 +48,7 @@ export default function HelpScreenshot({ role, slug, n, caption, alt }: Props) {
           role="img"
           aria-label={alt}
         >
-          <span className="text-2xl">🖼️</span>
+          <span className="text-2xl"><span aria-hidden="true">🖼️</span></span>
           <span className="text-xs font-black text-slate-500">تصویر این مرحله</span>
           <span className="max-w-md text-2xs leading-relaxed text-slate-400">{caption}</span>
         </div>

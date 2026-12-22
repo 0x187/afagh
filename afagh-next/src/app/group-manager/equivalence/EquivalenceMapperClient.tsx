@@ -117,7 +117,7 @@ export default function EquivalenceMapperClient({ requests, ourCourses }: { requ
                     {selected.transcriptAttachment ? (
                       <p className="text-emerald-700 text-2xs mt-0.5">✓ کارنامه ممهور پیوست شده: {selected.transcriptAttachment.name}</p>
                     ) : (
-                      <p className="text-rose-600 text-2xs mt-0.5">⚠️ کارنامه ممهور پیوست نشده است</p>
+                      <p className="text-rose-600 text-2xs mt-0.5"><span aria-hidden="true">⚠️</span> کارنامه ممهور پیوست نشده است</p>
                     )}
                   </div>
                 </div>

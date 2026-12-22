@@ -88,7 +88,7 @@ export default function MakeupInboxClient({ initialRows, rooms }: Props) {
  </span>
  )}
  </span>
- <span className="shrink-0 text-2xs font-black text-indigo-700">مشاهده ◀</span>
+ <span className="shrink-0 text-2xs font-black text-indigo-700">مشاهده <span aria-hidden="true">◀</span></span>
  </button>
  );
  }
@@ -98,7 +98,8 @@ export default function MakeupInboxClient({ initialRows, rooms }: Props) {
  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
  <div className="flex items-center gap-2.5">
  <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-xl shadow-xs">
- 🏛️
+ 
+ <span aria-hidden="true">🏛️</span>
  </div>
  <div>
  <div className="flex items-center gap-2">
@@ -176,7 +177,7 @@ export default function MakeupInboxClient({ initialRows, rooms }: Props) {
  : isApproved ? 'bg-emerald-200 text-emerald-900 border border-emerald-300 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
  : 'bg-rose-200 text-rose-900 border border-rose-300 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200'
  }`}>
- {isPending ? '⏳ نیازمند تخصیص کلاس آموزش' : isApproved ? '✓ تایید و ابلاغ رسمی شده' : '✕ رد شده'}
+ {isPending ? <><span aria-hidden="true">{"⏳"}</span>{" نیازمند تخصیص کلاس آموزش"}</> : isApproved ? '✓ تایید و ابلاغ رسمی شده' : '✕ رد شده'}
  </span>
  </div>
 
@@ -199,7 +200,8 @@ export default function MakeupInboxClient({ initialRows, rooms }: Props) {
 
  {isApproved && (
  <div className="p-2.5 bg-emerald-100/80 border border-emerald-300 rounded-xl text-xs text-emerald-900 font-bold dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
- 🏛️ کلاس تخصیص‌یافته: <strong>{req.roomName ?? '—'}</strong>
+ 
+ <span aria-hidden="true">🏛️</span> کلاس تخصیص‌یافته: <strong>{req.roomName ?? '—'}</strong>
  </div>
  )}
 
@@ -212,7 +214,7 @@ export default function MakeupInboxClient({ initialRows, rooms }: Props) {
 
  {isPending && (
  <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-xs flex flex-col gap-2 min-w-[280px]">
- <label className="text-2xs font-bold text-slate-700">🏢 انتخاب کلاس خالی دانشگاه در این سانس:</label>
+ <label className="text-2xs font-bold text-slate-700"><span aria-hidden="true">🏢</span> انتخاب کلاس خالی دانشگاه در این سانس:</label>
  <select
  value={selectedRooms[req.id] ?? rooms[0]?.id ?? ''}
  onChange={e => setSelectedRooms({ ...selectedRooms, [req.id]: Number(e.target.value) })}
@@ -231,7 +233,7 @@ export default function MakeupInboxClient({ initialRows, rooms }: Props) {
  disabled={busy === req.id}
  className="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-xs transition disabled:opacity-50"
  >
- <span>{busy === req.id ? '⏳…' : '✓ تایید و تخصیص کلاس'}</span>
+ <span>{busy === req.id ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : '✓ تایید و تخصیص کلاس'}</span>
  </button>
  <button
  onClick={() => { setRejectingId(req.id); setRejectionText(''); }}
@@ -257,7 +259,7 @@ export default function MakeupInboxClient({ initialRows, rooms }: Props) {
  <div className="flex justify-end gap-2">
  <button onClick={() => setRejectingId(null)} className="px-3 py-1 rounded bg-slate-200 text-slate-700 text-xs font-bold">انصراف</button>
  <button onClick={() => reject(req.id)} disabled={busy === req.id} className="px-4 py-1 rounded bg-rose-700 hover:bg-rose-800 text-white text-xs font-extrabold shadow-xs disabled:opacity-50">
- {busy === req.id ? '⏳…' : 'ثبت رد درخواست'}
+ {busy === req.id ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : 'ثبت رد درخواست'}
  </button>
  </div>
  </div>

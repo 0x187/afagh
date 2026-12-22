@@ -43,7 +43,7 @@ export default function ClearanceForm(props: {
 
   return (
     <form onSubmit={(e) => run(e, true)} className="rounded-lg border border-slate-200 p-3 print:hidden">
-      <h4 className="mb-2 text-xs font-bold text-slate-800">🏦 تسویهٔ مالی نیمسال</h4>
+      <h4 className="mb-2 text-xs font-bold text-slate-800"><span aria-hidden="true">🏦</span> تسویهٔ مالی نیمسال</h4>
       {msg && (
         <p className={`mb-2 rounded-lg px-3 py-2 text-xs font-bold ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
           {msg.text}

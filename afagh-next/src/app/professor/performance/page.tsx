@@ -122,14 +122,14 @@ export default async function ProfessorPerformancePage() {
       {/* تدریس، جلسات، نمرات */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-black text-slate-900">📚 بار تدریس ترم</h2>
+          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">📚</span> بار تدریس ترم</h2>
           <div className="flex justify-between text-xs text-slate-600"><span>کلاس ارائه‌شده</span><b className="font-mono">{fa(perf.teaching.offerings)}</b></div>
           <div className="flex justify-between text-xs text-slate-600"><span>دانشجو</span><b className="font-mono">{fa(perf.teaching.students)}</b></div>
           <div className="flex justify-between text-xs text-slate-600"><span>کد‌ها</span><b className="font-mono text-left">{perf.teaching.courses.join('، ') || '—'}</b></div>
         </div>
 
         <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-black text-slate-900">🗓️ جلسات کلاس</h2>
+          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">🗓️</span> جلسات کلاس</h2>
           <div className="flex justify-between text-xs text-slate-600"><span>برگزارشده</span><b className="font-mono text-emerald-700">{fa(perf.sessions.held)}</b></div>
           <div className="flex justify-between text-xs text-slate-600"><span>برگزارنشده</span><b className="font-mono text-rose-600">{fa(perf.sessions.absent)}</b></div>
           <div className="flex justify-between text-xs text-slate-600"><span>جبرانی</span><b className="font-mono">{fa(perf.sessions.makeUp)}</b></div>
@@ -142,7 +142,7 @@ export default async function ProfessorPerformancePage() {
         </div>
 
         <div className="card space-y-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-sm font-black text-slate-900">📝 وضعیت نمرات</h2>
+          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">📝</span> وضعیت نمرات</h2>
           <div className="flex justify-between text-xs text-slate-600"><span>ثبت‌شده</span><b className="font-mono text-emerald-700">{fa(perf.grades.entered)}</b></div>
           <div className="flex justify-between text-xs text-slate-600"><span>در انتظار</span><b className="font-mono text-rose-600">{fa(perf.grades.pending)}</b></div>
           <div className="flex justify-between text-xs text-slate-600"><span>اعتراض باز</span><b className="font-mono">{fa(perf.grades.appealsOpen)}</b></div>
@@ -157,7 +157,7 @@ export default async function ProfessorPerformancePage() {
       {/* مقایسه با همکاران + ارزشیابی */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="card space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="flex items-center gap-2 text-sm font-black text-slate-900">📈 مقایسهٔ شما با میانگین همکاران (ترم جاری)</h2>
+          <h2 className="flex items-center gap-2 text-sm font-black text-slate-900"><span aria-hidden="true">📈</span> مقایسهٔ شما با میانگین همکاران (ترم جاری)</h2>
           <div className="space-y-3">
             <CompareBar label="پایبندی به مهلت پاسخگویی" mine={perf.desk.slaOnTimePercent} peers={perf.peers.avgSlaOnTimePercent} unit="٪" max={100} />
             <CompareBar label="نمرهٔ ارزشیابی دانشجویان" mine={perf.evaluation.score} peers={perf.peers.avgEvalScore} unit="" max={5} />
@@ -168,13 +168,14 @@ export default async function ProfessorPerformancePage() {
             {perf.evaluation.respondents > 0 ? ` نمرهٔ ارزشیابی شما از ${fa(perf.evaluation.respondents)} پاسخ دانشجویی محاسبه شده است.` : ''}
           </p>
           <Link prefetch={false} href="/professor/performance-evaluation?tab=evaluation" className="inline-block rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800">
-            📈 کارنامهٔ تفصیلی ارزشیابی
+            
+            <span aria-hidden="true">📈</span> کارنامهٔ تفصیلی ارزشیابی
           </Link>
         </div>
 
         {/* پاداش بهره‌وری */}
         <div className="card space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 text-white shadow-sm">
-          <h2 className="flex items-center gap-2 text-sm font-black text-amber-400">🏆 مشوق بهره‌وری آموزشی</h2>
+          <h2 className="flex items-center gap-2 text-sm font-black text-amber-400"><span aria-hidden="true">🏆</span> مشوق بهره‌وری آموزشی</h2>
           <p className="text-xs leading-relaxed text-slate-300">
             طبق تنظیمات سامانه، اساتیدی که هم‌زمان پایبندی به مهلت پاسخگویی بالای {fa(perf.desk.slaTarget)}٪، نمرهٔ ارزشیابی
             بالای {fa(perf.evaluation.evalTarget)}، نرخ برگزاری جلسات بالای {fa(perf.sessions.holdTarget)}٪ و
@@ -192,7 +193,8 @@ export default async function ProfessorPerformancePage() {
               {perf.incentive.eligible ? `✓ واجد دریافت ${fa(perf.incentive.percent)}٪ ضریب ترجیحی` : '✗ فعلاً واجد شرایط نیستید'}
             </span>
             <Link prefetch={false} href="/professor/finance-documents" className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white shadow hover:bg-indigo-700">
-              💼 قرارداد و امور پرسنلی
+              
+              <span aria-hidden="true">💼</span> قرارداد و امور پرسنلی
             </Link>
           </div>
         </div>

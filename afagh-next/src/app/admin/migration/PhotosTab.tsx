@@ -55,7 +55,7 @@ export default function PhotosTab() {
  <div className="space-y-4">
  <div className="card space-y-3">
  <div>
- <h3 className="font-bold">🖼 عکس افراد (استادان، دانشجویان، کارکنان)</h3>
+ <h3 className="font-bold"><span aria-hidden="true">🖼</span> عکس افراد (استادان، دانشجویان، کارکنان)</h3>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  همهٔ عکس‌ها را در یک فایل <b>ZIP</b> بگذارید و اینجا بدهید. سامانه هر عکس را با این
  ترتیب به صاحبش وصل می‌کند:

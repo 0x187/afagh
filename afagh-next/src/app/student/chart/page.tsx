@@ -336,7 +336,8 @@ export default async function StudentCurriculumChartPage() {
               href="/student/enroll"
               className="text-2xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition-colors print:hidden"
             >
-              ⚡ انتخاب هوشمند این ترم
+              
+              <span aria-hidden="true">⚡</span> انتخاب هوشمند این ترم
             </Link>
           )}
         </div>
@@ -395,15 +396,18 @@ export default async function StudentCurriculumChartPage() {
                     <td className="p-2 text-left">
                       {isPassed ? (
                         <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-3xs">
-                          ✅ گذرانده‌شده
+                          
+                          <span aria-hidden="true">✅</span> گذرانده‌شده
                         </span>
                       ) : isInProgress ? (
                         <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-3xs">
-                          ⏳ در حال گذران (ترم جاری)
+                          
+                          <span aria-hidden="true">⏳</span> در حال گذران (ترم جاری)
                         </span>
                       ) : opts?.unassigned ? (
                         <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium text-3xs">
-                          📎 خارج از چارت
+                          
+                          <span aria-hidden="true">📎</span> خارج از چارت
                         </span>
                       ) : isPastSemester ? (
                         <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-3xs">
@@ -411,7 +415,8 @@ export default async function StudentCurriculumChartPage() {
                         </span>
                       ) : (
                         <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium text-3xs">
-                          🔒 ترم‌های بعد
+                          
+                          <span aria-hidden="true">🔒</span> ترم‌های بعد
                         </span>
                       )}
                     </td>
@@ -438,13 +443,13 @@ export default async function StudentCurriculumChartPage() {
           رشته: {major?.name || '—'} · مقطع: {level?.title || '—'} · سال ورود: {faNum(me.entryYear)}
           {versionFull ? ` · نسخهٔ چارت: ${versionFull.versionCode} (${faNum(chartUnitsTotal)} واحد)` : ''}
         </div>
-        <div>☑ = درس گذرانده‌شده · ☐ = پاس‌نشده</div>
+        <div><span aria-hidden="true">☑</span> = درس گذرانده‌شده · ☐ = پاس‌نشده</div>
       </div>
       {/* هدر راهنمای چارت */}
       <div className="card !p-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white border-0 shadow-md print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-extrabold">🗺️ چارت تحصیلی و کاتالوگ سرفصل دروس مصوب</h1>
+            <h1 className="text-base font-extrabold"><span aria-hidden="true">🗺️</span> چارت تحصیلی و کاتالوگ سرفصل دروس مصوب</h1>
             <p className="text-xs text-emerald-200 mt-0.5">
               رشته: {major?.name || '—'} — مقطع: {level?.title || '—'}
               {versionFull
@@ -457,7 +462,7 @@ export default async function StudentCurriculumChartPage() {
               href="/student/enroll"
               className="text-xs bg-white text-emerald-900 font-bold px-3 py-2 rounded-xl hover:bg-emerald-50 transition-colors shadow-sm inline-flex items-center gap-1.5"
             >
-              <span>🛒</span>
+              <span><span aria-hidden="true">🛒</span></span>
               <span>ورود به انتخاب واحد</span>
             </Link>
           )}
@@ -513,16 +518,18 @@ export default async function StudentCurriculumChartPage() {
           </div>
 
           <div className="rounded-xl bg-amber-50/80 p-3.5 text-xs text-amber-900 border border-amber-200">
-            💡 <b>راهنمای سرفصل:</b> بر اساس چارت مصوب رشته، در صورت تمایل به اخذ دروس ترم‌های بالاتر، رعایت تمامی پیش‌نیاز‌ها و سقف واحد‌های ترم الزامی است.
+            
+            <span aria-hidden="true">💡</span> <b>راهنمای سرفصل:</b> بر اساس چارت مصوب رشته، در صورت تمایل به اخذ دروس ترم‌های بالاتر، رعایت تمامی پیش‌نیاز‌ها و سقف واحد‌های ترم الزامی است.
             <span className="block mt-1 text-2xs text-emerald-800">
-              🔒 تیک دروس <b>گذرانده‌شده</b> ثابت و غیرقابل برداشتن است؛ تیک دروس پاس‌نشده فقط برای نسخهٔ چاپی و یادآوری شماست.
+              
+              <span aria-hidden="true">🔒</span> تیک دروس <b>گذرانده‌شده</b> ثابت و غیرقابل برداشتن است؛ تیک دروس پاس‌نشده فقط برای نسخهٔ چاپی و یادآوری شماست.
             </span>
           </div>
 
           {/* جمع‌بندی نوع درس + چک‌لیست پیشرفت دانشجو — فقط از دروسِ ترم‌بندی‌شدهٔ چارت */}
           {effectiveRows.length > 0 && (
             <div className="card !p-4 bg-white shadow-sm space-y-3">
-              <h4 className="font-extrabold text-slate-900 text-sm">📋 جمع‌بندی نوع درس و پیشرفت شما</h4>
+              <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📋</span> جمع‌بندی نوع درس و پیشرفت شما</h4>
               <div className="overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
               <table className="w-full md:min-w-[520px] border-collapse text-xs rt">
                 <thead>
@@ -577,7 +584,7 @@ export default async function StudentCurriculumChartPage() {
           {showUnassignedAtBottom && (
             <div className="space-y-2 pt-1">
               <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-3.5 py-2.5 text-2xs leading-5 text-slate-600">
-                <b className="text-slate-800">📎 دروس بدون ترم ({faNum(unassignedRows.length)} درس، {faNum(unassignedUnits)} واحد)</b> —
+                <b className="text-slate-800"><span aria-hidden="true">📎</span> دروس بدون ترم ({faNum(unassignedRows.length)} درس، {faNum(unassignedUnits)} واحد)</b> —
                 این دروس در چارت ترم‌بندی‌شده جایگاه مشخصی ندارند و در «واحدهای مورد نیاز» و جمع‌بندی بالا حساب نمی‌شوند؛ فقط برای اطلاع شما اینجا در انتهای صفحه آمده‌اند.
                 اگر یکی از آن‌ها را با کد یا درسِ هم‌ارز دیگری گذرانده‌اید، در ستون «وضعیت شما» به‌صورت «گذرانده‌شده» مشخص می‌شود.
               </div>

@@ -140,7 +140,7 @@ export default function GradingClient({ examId }: { examId: number }) {
                         className="rounded-lg border border-slate-200 p-1 text-2xs hover:border-sky-400">
                         {/\.(jpe?g|png|webp)$/i.test(f.name) && f.url
                           ? <img src={f.url} alt={f.name} className="h-24 w-24 rounded object-cover" />
-                          : <span className="block px-2 py-3">📄 {f.name}</span>}
+                          : <span className="block px-2 py-3"><span aria-hidden="true">📄</span> {f.name}</span>}
                       </a>
                     ))}
                   </div>

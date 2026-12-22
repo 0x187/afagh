@@ -259,7 +259,8 @@ export default function DocTemplatesClient({
           </div>
           <div className="flex flex-wrap gap-2">
             <Link prefetch={false} href="/admin/documents/print/ENROLLMENT_CERT" className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black">
-              🖨️ چاپ گواهی اشتغال به تحصیل
+              
+              <span aria-hidden="true">🖨️</span> چاپ گواهی اشتغال به تحصیل
             </Link>
             <Link prefetch={false} href="/admin/graduation" className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black">
               ← میز فارغ‌التحصیلی
@@ -369,7 +370,7 @@ export default function DocTemplatesClient({
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadDocx(f); }}
                     className="text-2xs" />
                   <a href={`/api/admin/doc-template?kind=${active}&mode=sample`}
-                    className="px-2 py-1 rounded bg-slate-100 font-black text-slate-700">⬇️ قالب نمونه Word</a>
+                    className="px-2 py-1 rounded bg-slate-100 font-black text-slate-700"><span aria-hidden="true">⬇️</span> قالب نمونه Word</a>
                   {docxInfo.name && (
                     <a href={`/api/admin/doc-template?kind=${active}&mode=current`}
                       className="px-2 py-1 rounded bg-slate-100 font-black text-slate-700">دانلود قالب فعلی</a>
@@ -493,10 +494,10 @@ export default function DocTemplatesClient({
             <>
             <div className="flex flex-wrap gap-2 mb-2 print:hidden">
               <button type="button" onClick={() => { const doc = iframeRef.current?.contentDocument; if (doc?.body) { doc.body.contentEditable = directEdit ? 'false' : 'true'; setDirectEdit(!directEdit); } }} className={`px-2.5 py-1 rounded-lg text-2xs font-black border ${directEdit ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-indigo-700 border-indigo-300 hover:bg-indigo-50'}`}>
-                {directEdit ? '✏️ حالت ویرایش فعال — متن را در پیش‌نمایش تغییر دهید' : '✏️ ویرایش مستقیم پیش‌نمایش'}
+                {directEdit ? <><span aria-hidden="true">{"✏️"}</span>{" حالت ویرایش فعال — متن را در پیش‌نمایش تغییر دهید"}</> : <><span aria-hidden="true">{"✏️"}</span>{" ویرایش مستقیم پیش‌نمایش"}</>}
               </button>
               {directEdit && (
-                <button type="button" onClick={applyDirectEdit} className="px-2.5 py-1 rounded-lg text-2xs font-black bg-emerald-700 text-white hover:bg-emerald-800">✅ انتقال ویرایش به قالب</button>
+                <button type="button" onClick={applyDirectEdit} className="px-2.5 py-1 rounded-lg text-2xs font-black bg-emerald-700 text-white hover:bg-emerald-800"><span aria-hidden="true">✅</span> انتقال ویرایش به قالب</button>
               )}
             </div>
             <iframe ref={iframeRef} title="پیش‌نمایش سند" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-slate-200 bg-slate-100" />

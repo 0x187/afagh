@@ -51,14 +51,14 @@ export default async function HelpTopicPage(props: { params: Promise<{ role: str
         </header>
 
         <section aria-label="در این صفحه چه می‌بینید" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <h2 className="text-sm font-black text-slate-900">👁️ در این صفحه چه می‌بینید</h2>
+          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">👁️</span> در این صفحه چه می‌بینید</h2>
           {t.intro.map((p, i) => (
             <p key={i} className="mt-2 text-[13px] leading-loose text-slate-700">{p}</p>
           ))}
         </section>
 
         <section aria-label="مراحل انجام کار" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <h2 className="text-sm font-black text-slate-900">🧭 مراحل انجام کار</h2>
+          <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">🧭</span> مراحل انجام کار</h2>
           <ol className="mt-3 space-y-4">
             {t.steps.map((s, i) => (
               <li key={i} className="rounded-xl border border-slate-100 bg-slate-50/60 p-3">
@@ -109,7 +109,7 @@ export default async function HelpTopicPage(props: { params: Promise<{ role: str
 
         {(t.shots ?? []).length > 0 && (
           <section aria-label="تصاویر راهنما" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-            <h2 className="text-sm font-black text-slate-900">🖼️ تصاویر راهنما</h2>
+            <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">🖼️</span> تصاویر راهنما</h2>
             {(t.shots ?? []).map(sh => (
               <HelpScreenshot key={sh.n} role={g.role} slug={t.slug} n={sh.n} caption={sh.caption} alt={sh.alt} />
             ))}
@@ -117,7 +117,7 @@ export default async function HelpTopicPage(props: { params: Promise<{ role: str
         )}
 
         <section aria-label="اگر مشکل داشتید" className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 shadow-sm sm:p-6 dark:border-amber-800 dark:bg-amber-950/60">
-          <h2 className="text-sm font-black text-amber-900 dark:text-amber-200">🛟 اگر مشکل داشتید</h2>
+          <h2 className="text-sm font-black text-amber-900 dark:text-amber-200"><span aria-hidden="true">🛟</span> اگر مشکل داشتید</h2>
           <ul className="mt-2 space-y-1.5">
             {t.troubleshooting.map((x, i) => (
               <li key={i} className="flex items-start gap-2 text-xs leading-loose text-amber-950 dark:text-amber-200">
@@ -130,7 +130,7 @@ export default async function HelpTopicPage(props: { params: Promise<{ role: str
 
         {(t.related ?? []).length > 0 && (
           <section aria-label="پیوند‌های مرتبط" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-            <h2 className="text-sm font-black text-slate-900">🔗 صفحات مرتبط</h2>
+            <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">🔗</span> صفحات مرتبط</h2>
             <div className="mt-2 flex flex-wrap gap-2">
               {(t.related ?? []).map(r => (
                 <Link prefetch={false} key={r.href} href={r.href} className="rounded-xl bg-indigo-700 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-600" title={r.note}>{r.title} ←</Link>

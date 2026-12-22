@@ -230,7 +230,7 @@ export default function ReportPrint({
         title="چاپ / ذخیرهٔ PDF — فقط سند گزارش، بدون منو و سربرگ مرورگر"
         className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded print:hidden disabled:opacity-60"
       >
-        {fetching ? '⏳ آماده‌سازی همهٔ ردیف‌ها…' : '🖨️ چاپ گزارش'}
+        {fetching ? <><span aria-hidden="true">{"⏳"}</span>{" آماده‌سازی همهٔ ردیف‌ها…"}</> : <><span aria-hidden="true">{"🖨️"}</span>{" چاپ گزارش"}</>}
       </button>
 
       {/* الگوی چاپی: روی صفحه پنهان است؛ هنگام چاپ کلون شده به ریشهٔ body میرود.

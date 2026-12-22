@@ -77,7 +77,7 @@ export default function RequestTargetAssigner({ requestId, currentTargets, major
             : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
         }`}
       >
-        {hasAnyTarget ? '🎯 تخصیص هدف ✓' : '🎯 تخصیص هدف'}
+        {hasAnyTarget ? <><span aria-hidden="true">{"🎯"}</span>{" تخصیص هدف ✓"}</> : <><span aria-hidden="true">{"🎯"}</span>{" تخصیص هدف"}</>}
       </button>
     );
   }
@@ -86,7 +86,7 @@ export default function RequestTargetAssigner({ requestId, currentTargets, major
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 space-y-4 dark:bg-slate-800">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">🎯 تخصیص هدف درخواست</h3>
+          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100"><span aria-hidden="true">🎯</span> تخصیص هدف درخواست</h3>
           <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-slate-600 text-xl">×</button>
         </div>
 

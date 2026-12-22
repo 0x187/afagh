@@ -195,10 +195,11 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
       </PanelHero>
 
       {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">✓ {sp.msg}</p>}
-      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert">⛔ {sp.err}</p>}
+      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert"><span aria-hidden="true">⛔</span> {sp.err}</p>}
       {!requireChart && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">
-          ⚠️ چارت تحصیلی در انتخاب واحد الزامی <b>نیست</b>؛ بنابراین هدف‌گیریِ هر ارائه (رشته مجاز + بازهٔ ورودی) تعیین‌کنندهٔ این است که کدام دانشجو آن را می‌بیند. تعیین «رشتهٔ مجاز» و «ورودی مجاز از» هنگام ایجاد/ویرایش ارائه <b>الزامی</b> است.
+          
+          <span aria-hidden="true">⚠️</span> چارت تحصیلی در انتخاب واحد الزامی <b>نیست</b>؛ بنابراین هدف‌گیریِ هر ارائه (رشته مجاز + بازهٔ ورودی) تعیین‌کنندهٔ این است که کدام دانشجو آن را می‌بیند. تعیین «رشتهٔ مجاز» و «ورودی مجاز از» هنگام ایجاد/ویرایش ارائه <b>الزامی</b> است.
         </div>
       )}
 

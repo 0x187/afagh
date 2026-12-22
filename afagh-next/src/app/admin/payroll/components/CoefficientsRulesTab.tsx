@@ -183,14 +183,14 @@ function ExpressionEditor({
  {/* وضعیت اعتبارسنجی زنده */}
  {debounced.trim() !== '' && (
  validationError ? (
- <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">⚠ {validationError}</div>
+ <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200"><span aria-hidden="true">⚠</span> {validationError}</div>
  ) : (
- <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">✔ فرمول معتبر است</div>
+ <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><span aria-hidden="true">✔</span> فرمول معتبر است</div>
  )
  )}
  {/* آزمون زندهٔ محاسبه */}
  <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
- <summary className="cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200">🧪 آزمون زندهٔ فرمول</summary>
+ <summary className="cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200"><span aria-hidden="true">🧪</span> آزمون زندهٔ فرمول</summary>
  <div className="grid grid-cols-3 md:grid-cols-5 gap-2 mt-3">
  {FORMULA_VAR_HELP.map(h => (
  <label key={h.v} className="text-3xs text-slate-600">
@@ -513,7 +513,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  {/* بخش ۱: ضرایب تدریس (teaching_coefficients) */}
  <div className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
- <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-xl">⚙️</div>
+ <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-xl"><span aria-hidden="true">⚙️</span></div>
  <div>
  <h2 className="font-black text-slate-900 text-base">ضرایب تدریس (Teaching Coefficients)</h2>
  <p className="text-xs text-slate-500">این ضرایب بر روی واحد‌های معادل دروس نظری اعمال می‌شوند. مقادیر از جدول teaching_coefficients خوانده می‌شوند.</p>
@@ -570,7 +570,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  {/* بخش ۲: قوانین محاسبه حق‌التدریس (payroll_calculation_rules) */}
  <div className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
- <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-xl">📐</div>
+ <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-xl"><span aria-hidden="true">📐</span></div>
  <div>
  <h2 className="font-black text-slate-900 text-base">قوانین محاسبه حق‌التدریس (Calculation Rules)</h2>
  <p className="text-xs text-slate-500">قوانین فرمول‌ساز برای موارد خاص (پایان‌نامه، معرفی به استاد، تدریس ارشد/دکتری). خاص‌ترین قانون (بیشترین فیلد‌های پرشده) برنده می‌شود.</p>
@@ -579,7 +579,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
 
  {/* فرم افزودن قانون جدید */}
  <form onSubmit={handleCreateRule} className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
- <h3 className="font-bold text-slate-800">➕ افزودن قانون جدید <span className="text-2xs font-normal text-slate-500">(هر بُعد خالی = همهٔ موارد)</span></h3>
+ <h3 className="font-bold text-slate-800"><span aria-hidden="true">➕</span> افزودن قانون جدید <span className="text-2xs font-normal text-slate-500">(هر بُعد خالی = همهٔ موارد)</span></h3>
  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
  <select
  value={newRule.offeringType}
@@ -733,14 +733,15 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  className="px-2 py-1 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950 rounded text-2xs font-bold"
  title="ویرایش قانون"
  >
- {isEditing ? 'بستن ✕' : '✏️ ویرایش'}
+ {isEditing ? 'بستن ✕' : <><span aria-hidden="true">{"✏️"}</span>{" ویرایش"}</>}
  </button>
  <button
  onClick={() => handleRuleDelete(rule.id)}
  className="px-2 py-1 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950 rounded text-2xs font-bold"
  title="حذف قانون"
  >
- 🗑️
+ 
+ <span aria-hidden="true">🗑️</span>
  </button>
  </>
  )}
@@ -791,7 +792,7 @@ export default function CoefficientsRulesTab({ state, api }: Props) {
  disabled={saving === `rule-${rule.id}`}
  className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50"
  >
- {saving === `rule-${rule.id}` ? '⟳ در حال ذخیره...' : '💾 ذخیره تغییرات'}
+ {saving === `rule-${rule.id}` ? '⟳ در حال ذخیره...' : <><span aria-hidden="true">{"💾"}</span>{" ذخیره تغییرات"}</>}
  </button>
  <button
  onClick={() => setEditingId(null)}

@@ -11,7 +11,7 @@ export default async function ProfVirtualClassesPage() {
   return (
     <div className="max-w-5xl mx-auto space-y-4" dir="rtl">
       <div className="card">
-        <h1 className="font-black text-base sm:text-lg">📡 کلاس‌های آنلاین من (بیگ‌بلوباتن)</h1>
+        <h1 className="font-black text-base sm:text-lg"><span aria-hidden="true">📡</span> کلاس‌های آنلاین من (بیگ‌بلوباتن)</h1>
         <p className="mt-1 text-xs leading-6 text-slate-500">
           فقط کلاس‌های <b>نیم‌سال انتخاب‌شده در سوئیچر بالا</b> نمایش داده می‌شوند. برای هر ارائه، یک کلاس آنلاین
           تعریف کنید تا دانشجویان آن را در داشبورد خود ببینند و با یک کلیک وارد شوند. «شروع جلسه» اتاق مدیریت
@@ -22,7 +22,8 @@ export default async function ProfVirtualClassesPage() {
           prefetch={false}
           className="inline-block mt-2 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-900 font-bold text-2xs"
         >
-          🎬 آرشیو ضبط‌های کلاس‌های من
+          
+          <span aria-hidden="true">🎬</span> آرشیو ضبط‌های کلاس‌های من
         </Link>
       </div>
       {res.ok ? (

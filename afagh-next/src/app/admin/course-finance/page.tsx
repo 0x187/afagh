@@ -266,7 +266,7 @@ export default async function CourseFinancePage({
  {rows.length === 0 && (
  <tr>
  <td colSpan={7} className="p-4 text-center text-slate-400">
- {onlyMissing ? 'هیچ درس تعیین‌نشده‌ای نمانده است. 🎉' : 'درسی یافت نشد.'}
+ {onlyMissing ? <>{"هیچ درس تعیین‌نشده‌ای نمانده است. "}<span aria-hidden="true">{"🎉"}</span></> : 'درسی یافت نشد.'}
  </td>
  </tr>
  )}

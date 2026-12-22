@@ -81,10 +81,11 @@ export default function AdminVirtualClassesClient({ terms, initialRows, initialE
  </select>
  </div>
  <button disabled={pending} onClick={syncAll} className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-2xs disabled:opacity-50">
- {pending ? '…' : '🔄 همگام‌سازی وضعیت از BBB'}
+ {pending ? '…' : <><span aria-hidden="true">{"🔄"}</span>{" همگام‌سازی وضعیت از BBB"}</>}
  </button>
  <button disabled={pending} onClick={syncRecordings} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
- 🎬 همگام‌سازی ضبط‌ها
+ 
+ <span aria-hidden="true">🎬</span> همگام‌سازی ضبط‌ها
  </button>
  <span className="text-2xs text-slate-500 mr-auto">{faNum(filtered.length)} کلاس</span>
  </div>

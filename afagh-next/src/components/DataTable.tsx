@@ -205,7 +205,7 @@ export function ExportButtons({
         disabled={pending || busy}
         className="min-h-[44px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold rounded disabled:opacity-50 sm:min-h-0"
       >
-        {busy ? 'در حال آماده‌سازی…' : '📤 خروجی'}
+        {busy ? 'در حال آماده‌سازی…' : <><span aria-hidden="true">{"📤"}</span>{" خروجی"}</>}
       </button>
       {open && (
         <div className="absolute left-0 top-full mt-1 z-30 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-300 bg-white p-3 shadow-xl space-y-2">

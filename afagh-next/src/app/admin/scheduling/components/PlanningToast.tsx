@@ -15,7 +15,7 @@ export default function PlanningToast() {
  'bg-amber-900 text-amber-100 border-amber-700'
  }`}>
  <div className="flex items-center gap-2">
- <span>{toastMessage.type === 'success' ? '✅' : toastMessage.type === 'info' ? 'ℹ️' : '⚠️'}</span>
+ <span>{toastMessage.type === 'success' ? <><span aria-hidden="true">{"✅"}</span></> : toastMessage.type === 'info' ? <><span aria-hidden="true">{"ℹ️"}</span></> : <><span aria-hidden="true">{"⚠️"}</span></>}</span>
  <span>{toastMessage.text}</span>
  </div>
  <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs">✕</button>

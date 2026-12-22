@@ -20,7 +20,8 @@ export default function PrintChartButton() {
  title="چاپ یا ذخیرهٔ PDF از چارت ترم‌بندی"
  className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs border border-white/20 transition"
  >
- 🖨️ چاپ چارت
+ 
+ <span aria-hidden="true">🖨️</span> چاپ چارت
  </button>
  );
 }

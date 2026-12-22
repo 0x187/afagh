@@ -48,7 +48,7 @@ export default async function HelpLandingPage(props: { searchParams: Promise<{ t
         <div className="flex flex-col gap-4 rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
             <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-slate-950">مرکز راهنمای سامانه دانشگاهی آفاق</span>
-            <h1 className="mt-2 text-xl font-black sm:text-3xl">📖 راهنمای قدم‌به‌قدم، مخصوص نقش شما</h1>
+            <h1 className="mt-2 text-xl font-black sm:text-3xl"><span aria-hidden="true">📖</span> راهنمای قدم‌به‌قدم، مخصوص نقش شما</h1>
             <p className="mt-1 text-xs text-indigo-200 sm:text-sm">واردشده به‌نام {user.name} · نقش پیشنهادی شما: {allRoleGuides().find(g => g.role === def)?.title}</p>
           </div>
           <HelpSearch index={index} />
@@ -68,7 +68,7 @@ export default async function HelpLandingPage(props: { searchParams: Promise<{ t
         </section>
 
         <section aria-label="کارهای پرتکرار" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          <h2 className="text-base font-black text-slate-800">⚡ کارهای پرتکرار</h2>
+          <h2 className="text-base font-black text-slate-800"><span aria-hidden="true">⚡</span> کارهای پرتکرار</h2>
           <p className="mt-1 text-xs leading-6 text-slate-500">میانبر مستقیم به موضوع‌هایی که بیشتر استفاده می‌شوند.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {quick.map(q => (

@@ -156,7 +156,7 @@ export default function ProfVirtualClassesClient({ rows: initial }: { rows: Prof
                           className="border border-slate-300 rounded-lg px-2 py-1 text-2xs font-bold w-44"
                         />
                         <button disabled={pending} onClick={() => save(r.offeringId)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
-                          {pending ? '…' : '💾 ذخیره'}
+                          {pending ? '…' : <><span aria-hidden="true">{"💾"}</span>{" ذخیره"}</>}
                         </button>
                         <button disabled={pending} onClick={() => setEditId(null)} className="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-2xs" aria-label="بستن"> <span aria-hidden="true">✕</span> </button>
                       </>
@@ -167,18 +167,20 @@ export default function ProfVirtualClassesClient({ rows: initial }: { rows: Prof
                           onClick={() => { setEditId(r.offeringId); setEditName(r.classroom?.name ?? `${r.courseCode} — ${r.courseTitle}`); }}
                           className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-2xs disabled:opacity-50"
                         >
-                          {r.classroom ? '✏️ ویرایش' : '➕ تعریف کلاس آنلاین'}
+                          {r.classroom ? <><span aria-hidden="true">{"✏️"}</span>{" ویرایش"}</> : <><span aria-hidden="true">{"➕"}</span>{" تعریف کلاس آنلاین"}</>}
                         </button>
                         {r.classroom && (
                           <>
                             <button disabled={pending} onClick={() => join(r.classroom!.meetingId)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
-                              {pending ? '…' : '🎥 ورود / شروع جلسه'}
+                              {pending ? '…' : <><span aria-hidden="true">{"🎥"}</span>{" ورود / شروع جلسه"}</>}
                             </button>
                             <button disabled={pending} onClick={() => syncOne(r.classroom!.id)} className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-2xs disabled:opacity-50" title="خواندن وضعیت از سرور کلاس مجازی">
-                              🔄 همگام‌سازی
+                              
+                              <span aria-hidden="true">🔄</span> همگام‌سازی
                             </button>
                             <button disabled={pending} onClick={() => remove(r.classroom!.id)} className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-extrabold text-2xs disabled:opacity-50">
-                              🗑 حذف
+                              
+                              <span aria-hidden="true">🗑</span> حذف
                             </button>
                           </>
                         )}

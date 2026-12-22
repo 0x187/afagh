@@ -247,7 +247,7 @@ export default function StaffTable({
  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-300 text-2xs"
  title={`نقش‌های فعلی: ${myRoles.map(roleTitle).join('، ') || 'هیچ'}`}
  >
- {myRoles.length > 0 ? `⚙ ${myRoles.length} نقش` : '⚙ نقش‌ها'}
+ {myRoles.length > 0 ? `⚙ ${myRoles.length} نقش` : <><span aria-hidden="true">{"⚙"}</span>{" نقش‌ها"}</>}
  </button>
  </td>
  </tr>
@@ -299,7 +299,7 @@ export default function StaffTable({
  className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-300 text-2xs"
  title={`نقش‌های فعلی: ${myRoles.map(roleTitle).join('، ') || 'هیچ'}`}
  >
- {myRoles.length > 0 ? `⚙ ${myRoles.length} نقش` : '⚙ نقش‌ها'}
+ {myRoles.length > 0 ? `⚙ ${myRoles.length} نقش` : <><span aria-hidden="true">{"⚙"}</span>{" نقش‌ها"}</>}
  </button>
  </>
  );
@@ -317,7 +317,7 @@ export default function StaffTable({
  <div className="ms-auto flex items-center gap-2">
  <button type="button" onClick={closeRolesModal} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg">انصراف</button>
  <button type="button" disabled={saving} onClick={save} className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-400 text-white font-bold rounded-lg">
- {saving ? 'در حال ثبت…' : '💾 ثبت نقش‌ها'}
+ {saving ? 'در حال ثبت…' : <><span aria-hidden="true">{"💾"}</span>{" ثبت نقش‌ها"}</>}
  </button>
  </div>
  )}
@@ -356,7 +356,7 @@ export default function StaffTable({
  <div className="ms-auto flex items-center gap-2">
  <button type="button" onClick={closeCreateModal} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg">انصراف</button>
  <button type="submit" form="staff-create-form" disabled={creating} className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-400 text-white font-bold rounded-lg">
- {creating ? 'در حال ثبت…' : '💾 ثبت حساب'}
+ {creating ? 'در حال ثبت…' : <><span aria-hidden="true">{"💾"}</span>{" ثبت حساب"}</>}
  </button>
  </div>
  )}

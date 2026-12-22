@@ -31,7 +31,7 @@ export default function TransferTab() {
  {/* انتقال کاتالوگ — تب: انتقال کاتالوگ */}
  {activeTab === 'TRANSFER' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
- <h4 className="font-extrabold text-slate-900 text-sm">🔄 انتقال / کپی عمیق کاتالوگ «{selectedVersion.versionCode}»</h4>
+ <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🔄</span> انتقال / کپی عمیق کاتالوگ «{selectedVersion.versionCode}»</h4>
  <p className="text-2xs text-slate-500 font-bold leading-relaxed">
  کپی عمیق = کل چارت (دروس + پیش‌نیاز‌ها + هم‌نیاز‌ها + ترمبندی + نمره‌ها + سقف واحد) به یک نسخهٔ جدید منتقل میشود؛ هیچ دادهٔ مشترکی بین دو نسخه باقی نمیماند.
  </p>
@@ -45,7 +45,8 @@ export default function TransferTab() {
  disabled={busy}
  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs disabled:opacity-50"
  >
- 🔁 ایجاد نسخهٔ جدید R+1
+ 
+ <span aria-hidden="true">🔁</span> ایجاد نسخهٔ جدید R+1
  </button>
  </div>
 
@@ -94,26 +95,29 @@ export default function TransferTab() {
  </p>
  {terms.length === 0 && (
  <p className="text-3xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
- ⚠️ فهرست نیم‌سال‌ها خالی است — هنوز هیچ نیم‌سال مالی در سیستم تعریف نشده است.
- ابتدا از بخش «📅 نیمسال‌ها» در پنل مدیریت نیم‌سال‌ها را تعریف کنید تا این فهرست پر شود.
+ 
+ <span aria-hidden="true">⚠️</span> فهرست نیم‌سال‌ها خالی است — هنوز هیچ نیم‌سال مالی در سیستم تعریف نشده است.
+ ابتدا از بخش «<span aria-hidden="true">📅</span> نیمسال‌ها» در پنل مدیریت نیم‌سال‌ها را تعریف کنید تا این فهرست پر شود.
  </p>
  )}
  </div>
  </div>
 
  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-2xs font-bold text-amber-900">
- 💡 همچنین میتوانید از دکمهٔ «➕ نسخهٔ جدید» در بالای صفحه استفاده کنید و «کپی عمیق از نسخهٔ دیگر» را انتخاب نمایید.
+ 
+ <span aria-hidden="true">💡</span> همچنین میتوانید از دکمهٔ «<span aria-hidden="true">➕</span> نسخهٔ جدید» در بالای صفحه استفاده کنید و «کپی عمیق از نسخهٔ دیگر» را انتخاب نمایید.
  </div>
  {/* ── لغو انتقال: بازگرداندن رشتهٔ مقصد به وضعیت قبل ── */}
  <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 space-y-2">
  <div className="flex items-center justify-between gap-2">
- <span className="font-black text-xs text-rose-900">↩️ لغو انتقال — بازگرداندن رشتهٔ مقصد</span>
+ <span className="font-black text-xs text-rose-900"><span aria-hidden="true">↩️</span> لغو انتقال — بازگرداندن رشتهٔ مقصد</span>
  <button
  onClick={reloadTransfers}
  disabled={transfersLoading}
  className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-800 font-extrabold text-3xs hover:bg-rose-100 disabled:opacity-50"
  >
- 🔄 به‌روزرسانی
+ 
+ <span aria-hidden="true">🔄</span> به‌روزرسانی
  </button>
  </div>
  <p className="text-2xs text-rose-900/80 font-bold leading-relaxed">
@@ -123,7 +127,7 @@ export default function TransferTab() {
  </p>
 
  {transfersLoading && (
- <p className="text-2xs font-bold text-rose-700">⏳ در حال خواندن انتقال‌های اخیر…</p>
+ <p className="text-2xs font-bold text-rose-700"><span aria-hidden="true">⏳</span> در حال خواندن انتقال‌های اخیر…</p>
  )}
 
  {!transfersLoading && transfers.length === 0 && (
@@ -160,7 +164,8 @@ export default function TransferTab() {
  title="حذف نسخهٔ کپی‌شده و بازگشت رشتهٔ مقصد به وضعیت قبل از انتقال"
  className="px-3 py-1.5 rounded-lg font-extrabold text-2xs bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-40"
  >
- ↩️ لغو انتقال
+ 
+ <span aria-hidden="true">↩️</span> لغو انتقال
  </button>
  </td>
  </tr>

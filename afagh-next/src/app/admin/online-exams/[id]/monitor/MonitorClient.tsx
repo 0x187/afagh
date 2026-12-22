@@ -282,7 +282,8 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
           <button onClick={onExtendAll} disabled={busy}
             className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 disabled:opacity-50"
             title="تمدید زمان برای همهٔ تلاشهای در جریان + پنجرهٔ آزمون">
-            ⏱ تمدید کل آزمون
+            
+            <span aria-hidden="true">⏱</span> تمدید کل آزمون
           </button>
           <select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}
             className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-2xs font-bold text-slate-700">

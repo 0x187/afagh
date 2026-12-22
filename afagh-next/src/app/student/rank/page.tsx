@@ -30,7 +30,7 @@ function MySummary({ snap }: { snap: RankSnapshot }) {
     <section className="card !p-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white border-0 shadow-md space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-extrabold">📊 رتبه و مقایسهٔ معدل</h2>
+          <h2 className="text-base font-extrabold"><span aria-hidden="true">📊</span> رتبه و مقایسهٔ معدل</h2>
           <p className="text-xs text-emerald-200 mt-0.5">
             معدل شما بر پایهٔ واحد درس و فقط بر اساس نمرات نهاییِ ثبت‌شده محاسبه می‌شود.
           </p>
@@ -101,7 +101,8 @@ export default async function StudentRankPage() {
 
       {/* حریم خصوصی: فقط آمار تجمیعی؛ هیچ نام/نمره‌ای از دیگران */}
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-2xs leading-6 text-slate-600">
-        🔒 <b className="text-slate-800">حریم خصوصی:</b> این صفحه فقط آمار تجمیعیِ گروه (میانگین، تعداد، رتبه و درصدک)
+        
+        <span aria-hidden="true">🔒</span> <b className="text-slate-800">حریم خصوصی:</b> این صفحه فقط آمار تجمیعیِ گروه (میانگین، تعداد، رتبه و درصدک)
         را نشان می‌دهد؛ نام، شمارهٔ دانشجویی یا نمرهٔ هیچ دانشجوی دیگری در محاسبه یا نمایش افشا نمی‌شود.
         رتبه‌ها با تساویِ معدل، رتبهٔ مشترک می‌گیرند (مثلاً دو نفر با معدل یکسان هر دو رتبهٔ ۲ را می‌گیرند).
       </div>

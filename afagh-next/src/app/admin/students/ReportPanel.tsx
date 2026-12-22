@@ -44,7 +44,7 @@ export default function ReportPanel({
   return (
     <details className="card !p-0 overflow-hidden bg-white border-slate-300 shadow-sm" open={ran}>
       <summary className="cursor-pointer select-none px-4 py-3 flex flex-wrap items-center gap-2 hover:bg-slate-50">
-        <span className="text-sm font-extrabold text-slate-900">📊 گزارش‌گیری از فهرست دانشجویان</span>
+        <span className="text-sm font-extrabold text-slate-900"><span aria-hidden="true">📊</span> گزارش‌گیری از فهرست دانشجویان</span>
         <span className="text-2xs text-slate-500">
           بر اساس ورودی، رشته، مقطع و وضعیت — با خروجی Excel
         </span>
@@ -133,7 +133,8 @@ export default function ReportPanel({
             type="submit"
             className="min-h-9 px-4 py-2 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded"
           >
-            ▶ اجرای گزارش
+            
+            <span aria-hidden="true">▶</span> اجرای گزارش
           </button>
 
           {ran && (
@@ -142,7 +143,8 @@ export default function ReportPanel({
               className="min-h-9 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded flex items-center"
               title="خروجی کامل با همین فیلتر‌ها (قابل باز شدن در Excel)"
             >
-              ⬇ دریافت Excel (CSV)
+              
+              <span aria-hidden="true">⬇</span> دریافت Excel (CSV)
             </a>
           )}
 
@@ -151,7 +153,8 @@ export default function ReportPanel({
               href="/admin/students?rep=1"
               className="min-h-9 px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs rounded flex items-center"
             >
-              ✖ پاک‌کردن فیلتر‌ها
+              
+              <span aria-hidden="true">✖</span> پاک‌کردن فیلتر‌ها
             </a>
           )}
         </form>

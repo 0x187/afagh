@@ -37,7 +37,7 @@ export default async function AdminCurriculumPage({
  return (
  <div dir="rtl" className="min-h-screen bg-sky-50/70 flex items-center justify-center p-6">
  <div className="bg-white rounded-2xl shadow-sm border border-rose-200 p-6 max-w-md text-center space-y-2">
- <div className="text-2xl">⚠️</div>
+ <div className="text-2xl"><span aria-hidden="true">⚠️</span></div>
  <h2 className="font-extrabold text-slate-900">بارگذاری ماژول برنامهٔ درسی ناموفق بود</h2>
  <p className="text-xs text-slate-600 font-bold">{overview.error}</p>
  </div>
@@ -89,7 +89,8 @@ export default async function AdminCurriculumPage({
  prefetch={false}
  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-2xs font-extrabold text-indigo-900 shadow-sm hover:bg-indigo-50 transition"
  >
- 🧭 پوشش چارت رشته‌ها
+ 
+ <span aria-hidden="true">🧭</span> پوشش چارت رشته‌ها
  </Link>
  </div>
  <CurriculumManagerClient

@@ -303,7 +303,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <div className={`fixed top-4 left-4 right-4 sm:right-auto sm:left-6 z-50 p-4 rounded-xl shadow-2xl border text-sm font-bold ${
  toast.type === 'success' ? 'bg-emerald-900 text-emerald-100 border-emerald-700' : 'bg-rose-900 text-rose-100 border-rose-700'
  }`}>
- {toast.type === 'success' ? '✅' : '⚠️'} {toast.text}
+ {toast.type === 'success' ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⚠️"}</span></>} {toast.text}
  </div>
  )}
 
@@ -315,7 +315,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">ماژول امتحانات — اداره آموزش</span>
  <span className="text-xs text-indigo-200">{currentTerm?.title}{isLoading ? ' — در حال بارگذاری…' : ''}</span>
  </div>
- <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">📝 کارتابل یکپارچهٔ مدیریت و تخصیص امتحانات</h1>
+ <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight"><span aria-hidden="true">📝</span> کارتابل یکپارچهٔ مدیریت و تخصیص امتحانات</h1>
  </div>
  <label className="text-xs font-bold text-indigo-200 block">
  نیمسال تحصیلی:
@@ -355,7 +355,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {/* ── تب ۱: جدول سشن‌ها ── */}
  {activeTab === 'SCHEDULE_TABLE' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
- <h3 className="font-extrabold text-slate-900 text-sm">📅 سشن‌های امتحان این نیمسال</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📅</span> سشن‌های امتحان این نیمسال</h3>
  {sessions.length === 0 && (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  برای این نیمسال هیچ سشن امتحانی در exam_sessions ثبت نشده است.
@@ -403,7 +403,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  disabled={busySessionId === s.id}
  className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- {busySessionId === s.id ? '⏳…' : '📤 صدور حضور و غیاب'}
+ {busySessionId === s.id ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📤"}</span>{" صدور حضور و غیاب"}</>}
  </button>
  </td>
  </tr>
@@ -417,7 +417,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {/* ── تب ۲: دروس امتحانی ── */}
  {activeTab === 'EXAM_COURSES' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
- <h3 className="font-extrabold text-slate-900 text-sm">📖 دروس دارای برنامهٔ امتحان (schedules نوع EXAM)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📖</span> دروس دارای برنامهٔ امتحان (schedules نوع EXAM)</h3>
  {courses.length === 0 && (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  هیچ درس امتحانی در این نیمسال ثبت نشده است.
@@ -476,7 +476,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {/* ── تب ۳: سالن‌ها ── */}
  {activeTab === 'EXAM_HALLS' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
- <h3 className="font-extrabold text-slate-900 text-sm">🏛️ سالن‌های امتحان دانشگاه (exam_halls)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🏛️</span> سالن‌های امتحان دانشگاه (exam_halls)</h3>
  {halls.length === 0 && (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  هیچ سالن امتحانی ثبت نشده است.
@@ -504,7 +504,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {/* ── تب ۴: مراقبین ── */}
  {activeTab === 'PROCTORS' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
- <h3 className="font-extrabold text-slate-900 text-sm">🧑‍🏫 تخصیص مراقبین به سشن‌ها (invigilators)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🧑‍🏫</span> تخصیص مراقبین به سشن‌ها (invigilators)</h3>
  {sessions.every(s => s.proctors.length === 0) && (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  هیچ مراقبی به سشن‌های این نیمسال تخصیص نیافته است.
@@ -522,14 +522,16 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  disabled={busySessionId === s.id}
  className="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-3xs disabled:opacity-50"
  >
- 🕐 ورود مراقبین
+ 
+ <span aria-hidden="true">🕐</span> ورود مراقبین
  </button>
  <button
  onClick={() => handleChainOverview(s.id)}
  disabled={busySessionId === s.id}
  className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-extrabold text-3xs disabled:opacity-50"
  >
- 🔗 زنجیرهٔ تحویل
+ 
+ <span aria-hidden="true">🔗</span> زنجیرهٔ تحویل
  </button>
  </div>
  </div>
@@ -549,7 +551,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {/* ── تب ۵: سشن‌های هم‌زمان ── */}
  {activeTab === 'CONFLICT_CHECKER' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
- <h3 className="font-extrabold text-slate-900 text-sm">⚠️ بررسی سشن‌های هم‌زمان (تداخل زمانی)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">⚠️</span> بررسی سشن‌های هم‌زمان (تداخل زمانی)</h3>
  {(() => {
  const groups = sessionsWithConflict();
  if (groups.length === 0) {
@@ -564,7 +566,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {groups.map(([key, list]) => (
  <div key={key} className="p-3.5 rounded-xl border border-amber-300 bg-amber-50/60 space-y-1">
  <div className="flex items-center justify-between">
- <span className="font-black text-amber-900 text-xs">⏱️ {faNum(list[0].examDate)} ساعت {faNum(list[0].startTime)}</span>
+ <span className="font-black text-amber-900 text-xs"><span aria-hidden="true">⏱️</span> {faNum(list[0].examDate)} ساعت {faNum(list[0].startTime)}</span>
  <span className="text-3xs font-bold text-amber-700">{faNum(list.length)} درس هم‌زمان</span>
  </div>
  {list.map(c => (
@@ -586,13 +588,14 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {/* زون‌بندی */}
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
  <div className="flex items-center justify-between flex-wrap gap-2">
- <h3 className="font-extrabold text-slate-900 text-sm">📆 زون‌بندی تقویم امتحانات (قانون ۱–۳: ارشد = کل ۳ هفته؛ عمومی = هفتهٔ اول؛ تخصصی = هفتهٔ ۲ و ۳)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📆</span> زون‌بندی تقویم امتحانات (قانون ۱–۳: ارشد = کل ۳ هفته؛ عمومی = هفتهٔ اول؛ تخصصی = هفتهٔ ۲ و ۳)</h3>
  <button
  onClick={handleGenerateSeats}
  disabled={busyPlanning}
  className="px-3 py-2 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- 🪑 تخصیص صندلی همهٔ سشن‌ها (فاز ۱۰)
+ 
+ <span aria-hidden="true">🪑</span> تخصیص صندلی همهٔ سشن‌ها (فاز ۱۰)
  </button>
  </div>
  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
@@ -614,7 +617,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  disabled={busyPlanning}
  className="w-full px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs disabled:opacity-50"
  >
- 💾 ذخیرهٔ بازه‌ها
+ 
+ <span aria-hidden="true">💾</span> ذخیرهٔ بازه‌ها
  </button>
  </div>
  </div>
@@ -622,7 +626,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
 
  {/* رادار ظرفیت */}
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
- <h3 className="font-extrabold text-slate-900 text-sm">📡 رادار ظرفیت امتحانی — تقاضا در برابر {faNum(planning?.totalCapacity ?? 0)} صندلی سالن‌ها</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📡</span> رادار ظرفیت امتحانی — تقاضا در برابر {faNum(planning?.totalCapacity ?? 0)} صندلی سالن‌ها</h3>
  {!planning || planning.radar.length === 0 ? (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  هنوز شیفت امتحانی رزرو نشده است.
@@ -657,10 +661,11 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <td className="p-2.5 border border-slate-200 text-center">
  {r.status === 'OVERFLOW' ? (
  <span className="text-3xs font-black text-rose-700">
- 🔴 سرریز — {r.splitOptions.length > 0 ? r.splitOptions.map(o => o.label).join(' / ') : 'شیفت‌بندی دستی لازم است'}
+ 
+ <span aria-hidden="true">🔴</span> سرریز — {r.splitOptions.length > 0 ? r.splitOptions.map(o => o.label).join(' / ') : 'شیفت‌بندی دستی لازم است'}
  </span>
  ) : (
- <span className="text-3xs font-black text-emerald-700">🟢 ظرفیت کافی</span>
+ <span className="text-3xs font-black text-emerald-700"><span aria-hidden="true">🟢</span> ظرفیت کافی</span>
  )}
  </td>
  </tr>
@@ -673,7 +678,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
 
  {/* رزرو شیفت دروس + پیشنهاد هوشمند */}
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
- <h3 className="font-extrabold text-slate-900 text-sm">🎯 رزرو شیفت امتحان دروس (گیت زون‌بندی + قفل ظرفیت + پیشنهاد ۴تایی طلایی)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🎯</span> رزرو شیفت امتحان دروس (گیت زون‌بندی + قفل ظرفیت + پیشنهاد ۴تایی طلایی)</h3>
  {courses.length === 0 ? (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  ابتدا درس‌های امتحانی (schedules نوع EXAM) ثبت شوند.
@@ -692,7 +697,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  disabled={busyPlanning}
  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-3xs disabled:opacity-50"
  >
- 💡 ۴ پیشنهاد طلایی
+ 
+ <span aria-hidden="true">💡</span> ۴ پیشنهاد طلایی
  </button>
  </div>
  {suggestions[c.offeringId] && (
@@ -739,7 +745,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  disabled={busyPlanning}
  className="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- 📌 رزرو شیفت
+ 
+ <span aria-hidden="true">📌</span> رزرو شیفت
  </button>
  </div>
  </div>
@@ -750,7 +757,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
 
  {/* امتحان تجمیعی خوشه‌های هم‌ارز */}
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
- <h3 className="font-extrabold text-slate-900 text-sm">🧩 امتحان تجمیعی خوشه‌های هم‌ارز (یک آزمون واحد برای دروس هم‌محتوا)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🧩</span> امتحان تجمیعی خوشه‌های هم‌ارز (یک آزمون واحد برای دروس هم‌محتوا)</h3>
  {!planning || planning.clusters.length === 0 ? (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  هیچ خوشهٔ هم‌ارزی با ارائهٔ فعال در این ترم نیست.
@@ -786,7 +793,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  disabled={busyPlanning}
  className="px-3.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- 🧩 ثبت امتحان تجمیعی
+ 
+ <span aria-hidden="true">🧩</span> ثبت امتحان تجمیعی
  </button>
  </div>
  </div>

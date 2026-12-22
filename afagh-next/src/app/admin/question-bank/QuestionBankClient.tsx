@@ -527,7 +527,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
             {showMatch && (
               <div className="mt-3">
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="text-2xs font-bold text-slate-600">جفت‌ها (چپ ↔ راست)</span>
+                  <span className="text-2xs font-bold text-slate-600">جفت‌ها (چپ <span aria-hidden="true">↔</span> راست)</span>
                   <button onClick={addOption} className="text-2xs font-bold text-sky-700">+ جفت</button>
                 </div>
                 <div className="space-y-1.5">
@@ -535,7 +535,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                     <div key={i} className="flex items-center gap-2">
                       <input value={o.body} onChange={e => updateOption(i, { body: e.target.value })}
                         placeholder="مورد چپ" className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
-                      <span className="text-slate-400">↔</span>
+                      <span className="text-slate-400"><span aria-hidden="true">↔</span></span>
                       <input value={o.matchKey} onChange={e => updateOption(i, { matchKey: e.target.value })}
                         placeholder="مورد راست" className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
                       <button onClick={() => removeOption(i)} className="text-2xs text-rose-600">حذف</button>

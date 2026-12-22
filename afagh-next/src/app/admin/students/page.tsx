@@ -453,7 +453,7 @@ const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).l
  <div className="space-y-4">
  <div className="card !p-4 bg-white border-slate-300 shadow-sm flex items-center justify-between">
  <div>
- <h1 className="text-base font-extrabold text-slate-900">🎓 سامانه جامع مدیریت پذیرش و پرونده تحصیلی/پرسنلی</h1>
+ <h1 className="text-base font-extrabold text-slate-900"><span aria-hidden="true">🎓</span> سامانه جامع مدیریت پذیرش و پرونده تحصیلی/پرسنلی</h1>
  <p className="text-xs text-slate-500 mt-0.5">
  {Number(total).toLocaleString('fa-IR')} پرونده دانشجویی — جست‌وجو و صفحه‌بندی سمت سرور
  </p>

@@ -208,20 +208,22 @@ export default async function FinanceWorklistPage(props: {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-5 text-white shadow-lg print:hidden">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-lg font-black sm:text-xl">🗂️ کارتابل کارشناس مالی</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🗂️</span> کارتابل کارشناس مالی</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               فهرست کامل دانشجویان با ماندهٔ مالی — فیلتر رشته، مقطع و ورودی؛ ورود مستقیم به کارنامهٔ مالی هر دانشجو
             </p>
             {/* دامنهٔ فعال: دانشگاه × نیمسال — تا معلوم باشد اعداد متعلق به کدام بازه‌اند */}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
-                🏛️ {currentUniversity ? currentUniversity.title : 'بدون دانشگاه'}
+                
+                <span aria-hidden="true">🏛️</span> {currentUniversity ? currentUniversity.title : 'بدون دانشگاه'}
               </span>
               <span
                 className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold"
                 title="همهٔ اعداد این صفحه فقط از این نیمسال خوانده می‌شوند"
               >
-                🗓 {scopeTermTitle ?? 'همهٔ نیمسال‌ها'}
+                
+                <span aria-hidden="true">🗓</span> {scopeTermTitle ?? 'همهٔ نیمسال‌ها'}
               </span>
               {scopeAll && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/25 px-2.5 py-0.5 text-2xs font-bold text-amber-50">
@@ -232,7 +234,8 @@ export default async function FinanceWorklistPage(props: {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Link prefetch={false} href="/admin/c/fin" className={toolsCtaCls}>
-              🧰 ابزار‌های مالی
+              
+              <span aria-hidden="true">🧰</span> ابزار‌های مالی
             </Link>
           </div>
         </div>
@@ -248,7 +251,7 @@ export default async function FinanceWorklistPage(props: {
       <form method="get" className="card print:hidden">
         <input type="hidden" name="run" value="1" />
         <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
-          <h2 className="text-xs font-black text-slate-700">🔍 فیلتر‌ها</h2>
+          <h2 className="text-xs font-black text-slate-700"><span aria-hidden="true">🔍</span> فیلتر‌ها</h2>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
               <input type="hidden" name="all" value="0" />

@@ -199,9 +199,9 @@ function TempWeeklySchedule({ cart }: { cart: CartItem[] }) {
   return (
     <div className="card !p-4 bg-white border border-slate-200 shadow-sm rounded-2xl space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-        <h2 className="font-extrabold text-sm sm:text-base text-slate-900">🗓️ برنامه هفتگی موقت سبد شما</h2>
+        <h2 className="font-extrabold text-sm sm:text-base text-slate-900"><span aria-hidden="true">🗓️</span> برنامه هفتگی موقت سبد شما</h2>
         <span className={`text-2xs font-bold px-2.5 py-1 rounded-lg ${anyConflict ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
-          {anyConflict ? '⚠️ دارای تداخل زمانی' : '✓ بدون تداخل زمانی'}
+          {anyConflict ? <><span aria-hidden="true">{"⚠️"}</span>{" دارای تداخل زمانی"}</> : '✓ بدون تداخل زمانی'}
         </span>
       </div>
       <p className="text-2xs text-slate-500">
@@ -223,7 +223,7 @@ function TempWeeklySchedule({ cart }: { cart: CartItem[] }) {
                   {faNum(e.start)}–{faNum(e.end)}
                 </p>
                 <p className="leading-4 mt-0.5">{e.title}</p>
-                {e.room && <p className="text-[9px] text-slate-500 mt-0.5">🏛️ {e.room}</p>}
+                {e.room && <p className="text-[9px] text-slate-500 mt-0.5"><span aria-hidden="true">🏛️</span> {e.room}</p>}
               </div>
             ))}
           </div>
@@ -742,7 +742,7 @@ export default function EnrollClient(props: {
       {isBlockedCommission && (
         <div className="p-5 bg-rose-50 border-2 border-rose-500 rounded-2xl text-rose-950 space-y-3 shadow-md animate-pulse">
           <div className="flex items-center gap-3">
-            <span className="text-2xl">⛔</span>
+            <span className="text-2xl"><span aria-hidden="true">⛔</span></span>
             <div>
               <h3 className="font-black text-base text-rose-900">
                 وضعیت تحصیلی شما مسدود است (ارجاع به کمیسیون موارد خاص)
@@ -753,7 +753,7 @@ export default function EnrollClient(props: {
             </div>
           </div>
           <div className="bg-white/80 p-3.5 rounded-xl border border-rose-200 text-xs space-y-1.5">
-            <p className="font-bold text-rose-950">📌 مراحل رفع مسدودی:</p>
+            <p className="font-bold text-rose-950"><span aria-hidden="true">📌</span> مراحل رفع مسدودی:</p>
             <ol className="list-decimal list-inside space-y-1 text-slate-700 leading-relaxed">
               <li>
                 ورود به <b>سامانه ملی سجاد</b> به نشانی{' '}
@@ -773,7 +773,8 @@ export default function EnrollClient(props: {
               href="/student/requests"
               className="bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs px-4 py-2 rounded-xl transition-all shadow"
             >
-              📝 ارسال رای کمیسیون و پیگیری در میز خدمات
+              
+              <span aria-hidden="true">📝</span> ارسال رای کمیسیون و پیگیری در میز خدمات
             </Link>
             <a
               href={sajjadHref}
@@ -781,7 +782,8 @@ export default function EnrollClient(props: {
               rel="noreferrer"
               className="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-4 py-2 rounded-xl transition-all shadow"
             >
-              🌐 ورود مستقیم به سامانهٔ سجاد
+              
+              <span aria-hidden="true">🌐</span> ورود مستقیم به سامانهٔ سجاد
             </a>
           </div>
         </div>
@@ -790,7 +792,7 @@ export default function EnrollClient(props: {
       {/* بنر اعمال چارت تحصیلی (فیلتر کاتالوگ بر اساس سرفصل و ترم دانشجو) */}
       {props.curriculumScoped ? (
         <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-start gap-2">
-          <span className="text-base leading-none">🗺️</span>
+          <span className="text-base leading-none"><span aria-hidden="true">🗺️</span></span>
           <span>
             کاتالوگ بر اساس <b>چارت تحصیلی مصوب</b> شما
             {props.curriculumVersionLabel ? ` (نسخهٔ ${faNum(props.curriculumVersionLabel)})` : ''}
@@ -800,7 +802,7 @@ export default function EnrollClient(props: {
         </div>
       ) : props.curriculumRequired ? (
         <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-medium flex items-start gap-2">
-          <span className="text-base leading-none">⚠️</span>
+          <span className="text-base leading-none"><span aria-hidden="true">⚠️</span></span>
           <span>
             <b>دانشجوی گرامی جهت تخصیص چارت دروس به مدیرگروه مراجعه کنید.</b> تا زمان انتشار چارت تحصیلی مصوب،
             لیست دروس انتخاب واحد خالی نمایش داده می‌شود.
@@ -808,7 +810,7 @@ export default function EnrollClient(props: {
         </div>
       ) : (
         <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-medium flex items-start gap-2">
-          <span className="text-base leading-none">ℹ️</span>
+          <span className="text-base leading-none"><span aria-hidden="true">ℹ️</span></span>
           <span>
             چارت تحصیلی در انتخاب واحد الزامی نیست؛ کاتالوگ بر اساس <b>هدف‌گیریِ رشته و ورودیِ هر ارائه</b> نمایش داده می‌شود.
           </span>
@@ -821,21 +823,21 @@ export default function EnrollClient(props: {
           {/* نوار وضعیت آیین‌نامه — هم‌راستا در قالب کارت‌های یک‌دست */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-xl bg-slate-800/70 border border-slate-700 px-3 py-2">
-              <p className="text-3xs text-indigo-300 font-bold mb-1">📜 مقطع تحصیلی</p>
+              <p className="text-3xs text-indigo-300 font-bold mb-1"><span aria-hidden="true">📜</span> مقطع تحصیلی</p>
               <p className="text-sm font-black text-white">{props.degreeLevelTitle || '—'}</p>
             </div>
             <div className="rounded-xl bg-slate-800/70 border border-slate-700 px-3 py-2">
-              <p className="text-3xs text-indigo-300 font-bold mb-1">🎯 سقف مجاز انتخاب واحد</p>
+              <p className="text-3xs text-indigo-300 font-bold mb-1"><span aria-hidden="true">🎯</span> سقف مجاز انتخاب واحد</p>
               <p className="text-sm font-black text-emerald-300">{faNum(effectiveMaxUnits)} واحد</p>
             </div>
             {props.regulationStatus.minAllowedUnits > 0 && (
               <div className="rounded-xl bg-slate-800/70 border border-slate-700 px-3 py-2">
-                <p className="text-3xs text-indigo-300 font-bold mb-1">⬇️ حداقل واحد این ترم</p>
+                <p className="text-3xs text-indigo-300 font-bold mb-1"><span aria-hidden="true">⬇️</span> حداقل واحد این ترم</p>
                 <p className="text-sm font-black text-white">{faNum(props.regulationStatus.minAllowedUnits)} واحد</p>
               </div>
             )}
             <div className="rounded-xl bg-slate-800/70 border border-slate-700 px-3 py-2">
-              <p className="text-3xs text-indigo-300 font-bold mb-1">📊 پیشرفت تحصیلی</p>
+              <p className="text-3xs text-indigo-300 font-bold mb-1"><span aria-hidden="true">📊</span> پیشرفت تحصیلی</p>
               <p className="text-xs font-bold text-slate-200 font-mono leading-relaxed">
                 {faNum(props.regulationStatus.passedUnits)}/{faNum(props.regulationStatus.totalRequiredUnits)} واحد
                 <span className="text-slate-400"> · {faNum(props.regulationStatus.remainingUnits)} باقی</span>
@@ -845,22 +847,26 @@ export default function EnrollClient(props: {
           <div className="flex flex-wrap items-center gap-2">
             {props.regulationStatus.isGraduating && (
               <span className="bg-amber-500 text-slate-950 font-black px-2.5 py-1 rounded-lg">
-                🎓 دانشجوی ترم آخر
+                
+                <span aria-hidden="true">🎓</span> دانشجوی ترم آخر
               </span>
             )}
             {props.regulationStatus.isProbatedLastTerm && (
               <span className="bg-rose-600 text-white font-bold px-2.5 py-1 rounded-lg">
-                ⚠️ وضعیت مشروط
+                
+                <span aria-hidden="true">⚠️</span> وضعیت مشروط
               </span>
             )}
             {props.regulationStatus.isHonors && !props.regulationStatus.isProbatedLastTerm && (
               <span className="bg-yellow-400 text-slate-950 font-black px-2.5 py-1 rounded-lg">
-                ⭐ شاگرد ممتاز
+                
+                <span aria-hidden="true">⭐</span> شاگرد ممتاز
               </span>
             )}
             {props.term.isSummer && (
               <span className="bg-orange-600 text-white font-bold px-2.5 py-1 rounded-lg">
-                ☀️ ترم تابستان
+                
+                <span aria-hidden="true">☀️</span> ترم تابستان
               </span>
             )}
             {(props.regulationStatus.compensatoryUnits ?? 0) > 0 && (
@@ -874,7 +880,7 @@ export default function EnrollClient(props: {
       {props.bypassRequests && props.bypassRequests.length > 0 && (
         <div className="card !p-4 rounded-2xl border border-amber-300 bg-amber-50 space-y-2">
           <h3 className="font-extrabold text-amber-950 text-sm flex items-center gap-2">
-            <span>⏳</span>
+            <span><span aria-hidden="true">⏳</span></span>
             <span>درخواست‌های در انتظار تصمیم</span>
           </h3>
           <p className="text-2xs text-amber-800">
@@ -919,7 +925,7 @@ export default function EnrollClient(props: {
       >
         <div>
           <h3 className="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
-            <span>💻</span>
+            <span><span aria-hidden="true">💻</span></span>
             <span>کلاس آنلاین و جلسات وبینار LMS</span>
           </h3>
           <p className="text-xs text-sky-200 mt-0.5">
@@ -927,7 +933,7 @@ export default function EnrollClient(props: {
           </p>
         </div>
         <span className="bg-sky-500 hover:bg-sky-400 text-sky-950 font-black text-xs px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 inline-flex items-center gap-1.5">
-          <span>🚪</span>
+          <span><span aria-hidden="true">🚪</span></span>
           <span>ورود به کلاس آنلاین</span>
         </span>
       </Link>
@@ -993,7 +999,8 @@ export default function EnrollClient(props: {
           className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 border border-amber-200 space-y-1"
         >
           <p className="font-extrabold">
-            ⛔ {windowHeading}
+            
+            <span aria-hidden="true">⛔</span> {windowHeading}
           </p>
           <p className="text-xs leading-relaxed">
             «{props.term.title || '—'}» — {windowClosedMessage}
@@ -1016,7 +1023,7 @@ export default function EnrollClient(props: {
           }`}
         >
           <div className="flex items-center gap-2 text-xs font-bold">
-            <span>⏱️</span>
+            <span><span aria-hidden="true">⏱️</span></span>
             <span>زمان تقریبی ساخت سبد (صندلی فقط هنگام «ثبت نهایی» رزرو می‌شود):</span>
           </div>
           <div className="flex items-center gap-3">
@@ -1031,7 +1038,7 @@ export default function EnrollClient(props: {
       {hasAnyConflict && (
         <div className="p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl text-xs text-amber-900 space-y-1 shadow-sm">
           <div className="font-extrabold text-sm text-amber-950 flex items-center gap-2">
-            <span>⚠️</span>
+            <span><span aria-hidden="true">⚠️</span></span>
             <span>هشدار تداخل زمانی در سبد انتخاب واحد:</span>
           </div>
           <p>
@@ -1059,7 +1066,7 @@ export default function EnrollClient(props: {
       <div className="card !p-4 bg-white border border-slate-200 shadow-sm rounded-2xl space-y-3">
         <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
           <div className="flex items-center gap-3">
-            <h2 className="font-extrabold text-base text-slate-900">🛒 سبد انتخاب واحد</h2>
+            <h2 className="font-extrabold text-base text-slate-900"><span aria-hidden="true">🛒</span> سبد انتخاب واحد</h2>
             <span
               className={`text-xs px-3 py-1 rounded-full font-bold inline-flex flex-wrap items-center gap-1.5 ${
                 overMaxUnits
@@ -1083,7 +1090,7 @@ export default function EnrollClient(props: {
               disabled={busy}
               className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-xl font-bold transition-colors flex items-center gap-1"
             >
-              <span>🗑️</span>
+              <span><span aria-hidden="true">🗑️</span></span>
               <span>حذف همه (خالی کردن سبد)</span>
             </button>
           )}
@@ -1147,7 +1154,8 @@ export default function EnrollClient(props: {
                         const isFull = cartOffering ? (lv ? lv.remaining <= 0 : cartOffering.enrolled >= cartOffering.capacity) : false;
                         return isFull ? (
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold mr-1">
-                            ⏳ اتاق انتظار — ظرفیت تکمیل
+                            
+                            <span aria-hidden="true">⏳</span> اتاق انتظار — ظرفیت تکمیل
                           </span>
                         ) : null;
                       })()}
@@ -1181,7 +1189,7 @@ export default function EnrollClient(props: {
                   {/* جزئیات زمان‌بندی کلاس و امتحان در کارت سبد با برچسب‌های تفکیک‌شده و اعداد فارسی */}
                   <div className="text-xs text-slate-700 flex flex-wrap items-center gap-x-4 gap-y-1 bg-white/80 p-2.5 rounded-lg border border-slate-200">
                     <div className="flex items-center gap-1">
-                      <span>📅</span>
+                      <span><span aria-hidden="true">📅</span></span>
                       <span className="font-bold">جلسات هفتگی:</span>
                       <span className="text-slate-600 font-medium">
                         {c.classSchedules.length > 0
@@ -1191,7 +1199,7 @@ export default function EnrollClient(props: {
                     </div>
                     {c.classSchedules.some(cs => cs.room) && (
                       <div className="flex items-center gap-1 border-r border-slate-200 pr-3 mr-1 font-bold text-indigo-950">
-                        <span>🏛️</span>
+                        <span><span aria-hidden="true">🏛️</span></span>
                         <span>محل کلاس:</span>
                         <span className="bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
                           {c.classSchedules.map(cs => cs.room).filter(Boolean).join('، ')}
@@ -1200,7 +1208,7 @@ export default function EnrollClient(props: {
                     )}
                     {c.examSchedule && (
                       <div className="flex items-center gap-1 border-r border-slate-200 pr-3 mr-1">
-                        <span>📝</span>
+                        <span><span aria-hidden="true">📝</span></span>
                         <span className="font-bold">امتحان پایان‌ترم:</span>
                         <span className="text-slate-600 font-medium">
                           تاریخ {faNum(c.examSchedule.examDate)} ساعت {faNum(c.examSchedule.startTime)}
@@ -1213,10 +1221,10 @@ export default function EnrollClient(props: {
                   {isConflicted && (
                     <div className="space-y-1 text-xs text-rose-800 bg-rose-50 p-2.5 rounded-lg border border-rose-200 font-medium">
                       {conf.classConflicts.map((cc, i) => (
-                        <p key={i}>⚠️ {cc}</p>
+                        <p key={i}><span aria-hidden="true">⚠️</span> {cc}</p>
                       ))}
                       {conf.examConflicts.map((ec, i) => (
-                        <p key={i}>⚠️ {ec}</p>
+                        <p key={i}><span aria-hidden="true">⚠️</span> {ec}</p>
                       ))}
                     </div>
                   )}
@@ -1228,14 +1236,14 @@ export default function EnrollClient(props: {
 
         {overMaxUnits && (
           <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-800 font-bold flex items-center gap-2">
-            <span>⛔</span>
+            <span><span aria-hidden="true">⛔</span></span>
             <span>تعداد واحد‌های سبد ({faNum(totalUnits)} واحد) بیش از سقف مجاز ترمیک ({faNum(effectiveMaxUnits)} واحد) است. لطفاً حداقل {faNum(totalUnits - effectiveMaxUnits)} واحد را حذف کنید.</span>
           </div>
         )}
 
         {underMinUnits && (
           <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl text-xs text-amber-900 font-bold flex items-center gap-2">
-            <span>⚠️</span>
+            <span><span aria-hidden="true">⚠️</span></span>
             <span>تعداد واحد‌های سبد ({faNum(totalUnits)} واحد) کمتر از حداقل مجاز این ترم ({faNum(minAllowedUnits)} واحد) است؛ حداقل {faNum(minAllowedUnits - totalUnits)} واحد دیگر اضافه کنید.</span>
           </div>
         )}
@@ -1255,7 +1263,7 @@ export default function EnrollClient(props: {
       {props.enrolled.length > 0 && (
         <div className="card !p-4 bg-white border border-slate-200 shadow-sm rounded-2xl space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <h2 className="font-extrabold text-sm text-slate-900">📚 دروس ثبت‌شدهٔ این نیمسال</h2>
+            <h2 className="font-extrabold text-sm text-slate-900"><span aria-hidden="true">📚</span> دروس ثبت‌شدهٔ این نیمسال</h2>
             <span className="text-2xs font-bold text-slate-500">
               {faNum(props.enrolled.length)} درس ·{' '}
               {faNum(props.enrolled.reduce((sum, e) => sum + e.units, 0))} واحد
@@ -1294,10 +1302,10 @@ export default function EnrollClient(props: {
       {conflictModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg p-5 space-y-4">
-            <h3 className="font-extrabold text-slate-900 text-sm">⚠️ تداخل امتحانی در سبد شما شناسایی شد</h3>
+            <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">⚠️</span> تداخل امتحانی در سبد شما شناسایی شد</h3>
             {conflictModal.hard.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-black text-rose-700">⛔ تداخل قطعی (همان روز و همان ساعت) — امکان اخذ این درس‌ها وجود ندارد:</p>
+                <p className="text-xs font-black text-rose-700"><span aria-hidden="true">⛔</span> تداخل قطعی (همان روز و همان ساعت) — امکان اخذ این درس‌ها وجود ندارد:</p>
                 {conflictModal.hard.map((c, i) => (
                   <div key={i} className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-2xs font-bold text-rose-900">
                     {c.courseCode} — {c.title} در {c.examDate} ساعت {c.startTime} هم‌زمان با {c.withCourse}
@@ -1307,7 +1315,7 @@ export default function EnrollClient(props: {
             )}
             {conflictModal.soft.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs font-black text-amber-700">🌗 تداخل نرم (همان روز، ساعت‌های متفاوت) — با تأییدیهٔ دیجیتال قابل ثبت است:</p>
+                <p className="text-xs font-black text-amber-700"><span aria-hidden="true">🌗</span> تداخل نرم (همان روز، ساعت‌های متفاوت) — با تأییدیهٔ دیجیتال قابل ثبت است:</p>
                 {conflictModal.soft.map((c, i) => (
                   <div key={i} className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-2xs font-bold text-amber-900">
                     {c.courseCode} — {c.title} در {c.examDate} ساعت {c.startTime} (با {c.withCourse} هم‌روز است)
@@ -1350,12 +1358,12 @@ export default function EnrollClient(props: {
           {result.ok && result.registered.length > 0 && (
             <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900 border border-emerald-300 font-bold space-y-2 shadow-sm">
               <div className="flex items-center justify-between">
-                <span>🎉 ثبت قطعی شد: {result.registered.join('، ')}</span>
+                <span><span aria-hidden="true">🎉</span> ثبت قطعی شد: {result.registered.join('، ')}</span>
                 <Link prefetch={false}
                   href="/student/schedule"
                   className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black px-4 py-2 rounded-xl shadow transition-all inline-flex items-center gap-1.5"
                 >
-                  <span>📄</span>
+                  <span><span aria-hidden="true">📄</span></span>
                   <span>مشاهده و چاپ تاییدیه انتخاب واحد و برنامه هفتگی</span>
                 </Link>
               </div>
@@ -1378,12 +1386,13 @@ export default function EnrollClient(props: {
           )}
           {result.hardErrors.map((e, i) => (
             <p key={i} className="rounded-xl bg-red-50 p-3 text-sm text-red-800 border border-red-200 font-bold">
-              ⛔ {e}
+              
+              <span aria-hidden="true">⛔</span> {e}
             </p>
           ))}
           {result.softErrors.map((e, i) => (
             <div key={i} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 border border-amber-200 flex items-center justify-between">
-              <span>⚠️ {e.msg}</span>
+              <span><span aria-hidden="true">⚠️</span> {e.msg}</span>
               <div className="flex flex-wrap items-center gap-1.5 mr-2">
                 {e.msg.startsWith('تداخل نرم امتحان') && (
                   <button
@@ -1414,7 +1423,8 @@ export default function EnrollClient(props: {
         <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-2">
           <div>
             <h2 className="font-extrabold text-sm sm:text-base text-slate-900">
-              📚 دروس و گروه‌های ارائه‌شده در نیمسال جاری — {props.term.title}
+              
+              <span aria-hidden="true">📚</span> دروس و گروه‌های ارائه‌شده در نیمسال جاری — {props.term.title}
             </h2>
             <p className="text-2xs text-slate-500 mt-0.5">
               نمایش گروه‌های درسی موازی با زمان‌بندی کلاس، تاریخ امتحان و کنترل زندهٔ ظرفیت.
@@ -1484,7 +1494,7 @@ export default function EnrollClient(props: {
         <div className="space-y-2.5">
           {props.offerings.length === 0 ? (
             <div className="flex flex-col items-center justify-center text-center py-16 px-4 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60">
-              <div className="text-4xl mb-3">🗂️</div>
+              <div className="text-4xl mb-3"><span aria-hidden="true">🗂️</span></div>
               {props.curriculumRequired ? (
                 <>
                   <p className="font-extrabold text-slate-700 text-sm">فهرست دروس انتخاب واحد خالی است</p>
@@ -1505,7 +1515,7 @@ export default function EnrollClient(props: {
             </div>
           ) : filteredOfferings.length === 0 ? (
             <div role="status" aria-live="polite" className="flex flex-col items-center justify-center text-center py-12 px-4 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 space-y-2">
-              <div className="text-4xl">🔍</div>
+              <div className="text-4xl"><span aria-hidden="true">🔍</span></div>
               <p className="font-extrabold text-slate-700 text-sm">درسی با این جست‌وجو یا فیلتر‌ها پیدا نشد.</p>
               <p className="text-xs text-slate-500 max-w-md leading-relaxed">
                 عبارت جست‌وجو را کوتاه‌تر کنید یا فیلتر‌های «ظرفیت دارد» و «بدون تداخل با سبد» را بردارید تا همهٔ گروه‌های این نیمسال دیده شود.
@@ -1564,7 +1574,8 @@ export default function EnrollClient(props: {
                     {/* شهریه */}
                     {o.tuitionTotal > 0 && (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
-                        💰 {faNum(o.tuitionTotal)} ریال
+                        
+                        <span aria-hidden="true">💰</span> {faNum(o.tuitionTotal)} ریال
                       </span>
                     )}
                   </div>
@@ -1572,19 +1583,22 @@ export default function EnrollClient(props: {
                   {/* زمان‌بندی کلاس و امتحان و شماره کلاس */}
                   <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span>
-                      🕒 <b>جلسات هفتگی:</b>{' '}
+                      
+                      <span aria-hidden="true">🕒</span> <b>جلسات هفتگی:</b>{' '}
                       {o.classSchedules.length > 0
                         ? o.classSchedules.map(cs => `${cs.dayName} ساعت ${faNum(cs.startTime)} الی ${faNum(cs.endTime)}`).join(' و ')
                         : 'اعلام نشده'}
                     </span>
                     {o.classSchedules.some(cs => cs.room) && (
                       <span className="font-bold text-indigo-950 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200 inline-flex items-center gap-1">
-                        🏛️ <b>محل و شماره کلاس:</b> {o.classSchedules.map(cs => cs.room).filter(Boolean).join('، ')}
+                        
+                        <span aria-hidden="true">🏛️</span> <b>محل و شماره کلاس:</b> {o.classSchedules.map(cs => cs.room).filter(Boolean).join('، ')}
                       </span>
                     )}
                     {o.examSchedule && (
                       <span>
-                        📝 <b>امتحان پایان‌ترم:</b> تاریخ {faNum(o.examSchedule.examDate)} ساعت {faNum(o.examSchedule.startTime)}
+                        
+                        <span aria-hidden="true">📝</span> <b>امتحان پایان‌ترم:</b> تاریخ {faNum(o.examSchedule.examDate)} ساعت {faNum(o.examSchedule.startTime)}
                       </span>
                     )}
                   </div>
@@ -1593,11 +1607,13 @@ export default function EnrollClient(props: {
                   <div className="text-xs">
                     {full ? (
                       <span className="text-rose-600 font-bold">
-                        ⛔ ظرفیت تکمیل ({faNum(o.enrolled)}/{faNum(o.capacity)}) — ورود به اتاق انتظار در صورت اخذ
+                        
+                        <span aria-hidden="true">⛔</span> ظرفیت تکمیل ({faNum(o.enrolled)}/{faNum(o.capacity)}) — ورود به اتاق انتظار در صورت اخذ
                       </span>
                     ) : (
                       <span className="text-emerald-700 font-bold">
-                        ✅ ظرفیت باقی‌مانده: {faNum(remainingSeats)} از {faNum(o.capacity)} صندلی
+                        
+                        <span aria-hidden="true">✅</span> ظرفیت باقی‌مانده: {faNum(remainingSeats)} از {faNum(o.capacity)} صندلی
                       </span>
                     )}
                   </div>
@@ -1665,7 +1681,8 @@ export default function EnrollClient(props: {
 
                   {openPrereqRequest && (
                     <span className="text-2xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
-                      ⏳ در انتظار تصمیم
+                      
+                      <span aria-hidden="true">⏳</span> در انتظار تصمیم
                     </span>
                   )}
                 </div>
@@ -1682,7 +1699,7 @@ export default function EnrollClient(props: {
         <div className="card !p-4 bg-white border border-indigo-200 shadow-sm rounded-2xl space-y-3">
           <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-2 gap-2">
             <div>
-              <h2 className="font-extrabold text-sm sm:text-base text-indigo-950">⬆️ دروس ترم‌های بالاتر — درخواست اخذ</h2>
+              <h2 className="font-extrabold text-sm sm:text-base text-indigo-950"><span aria-hidden="true">⬆️</span> دروس ترم‌های بالاتر — درخواست اخذ</h2>
               <p className="text-2xs text-slate-500 mt-0.5">
                 این دروس در چارت شما برای ترم‌های بعد تعریف شده‌اند. در صورت فراهم‌بودن شرایط، با زدن دکمهٔ کنار درس، درخواست اخذ به‌صورت خودکار ثبت و برای بررسی مدیر گروه / کارشناس آموزش ارسال می‌شود.
               </p>
@@ -1731,7 +1748,8 @@ export default function EnrollClient(props: {
             </div>
             {props.higherTermEligibility.graduating && (
               <p className="text-2xs font-bold bg-white/70 border border-emerald-300 rounded-lg px-2.5 py-1.5 inline-block">
-                🎓 دانشجوی ترم آخر هستید ({faNum(props.higherTermEligibility.remainingUnitsToGraduate)} واحد تا فراغت) — از شرایط «معدل»، «گذراندن کامل ترم‌های قبل» و «اخذ کامل ترم جاری» معافید؛ فقط پیش‌نیاز، تداخل کلاسی/امتحانی، ظرفیت و سقف واحد برای هر درس بررسی می‌شود.
+                
+                <span aria-hidden="true">🎓</span> دانشجوی ترم آخر هستید ({faNum(props.higherTermEligibility.remainingUnitsToGraduate)} واحد تا فراغت) — از شرایط «معدل»، «گذراندن کامل ترم‌های قبل» و «اخذ کامل ترم جاری» معافید؛ فقط پیش‌نیاز، تداخل کلاسی/امتحانی، ظرفیت و سقف واحد برای هر درس بررسی می‌شود.
               </p>
             )}
             {props.higherTermEligibility.reasons.length > 0 && (
@@ -1771,29 +1789,32 @@ export default function EnrollClient(props: {
                         {faNum(o.units)} واحد
                       </span>
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
-                        ⬆️ ترم پیشنهادی: {faNum(o.recommendedSemester)}
+                        
+                        <span aria-hidden="true">⬆️</span> ترم پیشنهادی: {faNum(o.recommendedSemester)}
                       </span>
                     </div>
 
                     <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1">
                       <span>
-                        🕒 <b>جلسات هفتگی:</b>{' '}
+                        
+                        <span aria-hidden="true">🕒</span> <b>جلسات هفتگی:</b>{' '}
                         {o.classSchedules.length > 0
                           ? o.classSchedules.map(cs => `${cs.dayName} ساعت ${faNum(cs.startTime)} الی ${faNum(cs.endTime)}`).join(' و ')
                           : 'اعلام نشده'}
                       </span>
                       {o.examSchedule && (
                         <span>
-                          📝 <b>امتحان پایان‌ترم:</b> تاریخ {faNum(o.examSchedule.examDate)} ساعت {faNum(o.examSchedule.startTime)}
+                          
+                          <span aria-hidden="true">📝</span> <b>امتحان پایان‌ترم:</b> تاریخ {faNum(o.examSchedule.examDate)} ساعت {faNum(o.examSchedule.startTime)}
                         </span>
                       )}
                     </div>
 
                     <div className="text-xs">
                       {o.capacityFull ? (
-                        <span className="text-rose-600 font-bold">⛔ ظرفیت تکمیل ({faNum(o.enrolled)}/{faNum(o.capacity)})</span>
+                        <span className="text-rose-600 font-bold"><span aria-hidden="true">⛔</span> ظرفیت تکمیل ({faNum(o.enrolled)}/{faNum(o.capacity)})</span>
                       ) : (
-                        <span className="text-emerald-700 font-bold">✅ ظرفیت باقی‌مانده: {faNum(o.capacity - o.enrolled)} از {faNum(o.capacity)} صندلی</span>
+                        <span className="text-emerald-700 font-bold"><span aria-hidden="true">✅</span> ظرفیت باقی‌مانده: {faNum(o.capacity - o.enrolled)} از {faNum(o.capacity)} صندلی</span>
                       )}
                     </div>
 
@@ -1802,7 +1823,7 @@ export default function EnrollClient(props: {
                     {localReasons.length > 0 && !o.alreadyRequested && (
                       <div className="space-y-1 text-2xs text-rose-800 bg-rose-50 p-2 rounded-lg border border-rose-200 font-medium">
                         {localReasons.map((r, i) => (
-                          <p key={i}>⚠️ {r}</p>
+                          <p key={i}><span aria-hidden="true">⚠️</span> {r}</p>
                         ))}
                       </div>
                     )}
@@ -1811,7 +1832,8 @@ export default function EnrollClient(props: {
                   <div className="flex flex-wrap items-center gap-2 mt-2 sm:mt-0">
                     {o.alreadyRequested ? (
                       <span className="text-2xs font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5">
-                        ⏳ درخواست ثبت شده — در انتظار تصمیم
+                        
+                        <span aria-hidden="true">⏳</span> درخواست ثبت شده — در انتظار تصمیم
                       </span>
                     ) : (
                       <button

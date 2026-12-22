@@ -17,7 +17,7 @@ export default function CurriculumToast() {
  : toast.type === 'error' ? 'bg-rose-900 text-rose-100 border-rose-700'
  : 'bg-blue-900 text-blue-100 border-blue-700'
  }`}>
- {toast.type === 'success' ? '✅' : toast.type === 'error' ? '⚠️' : 'ℹ️'} {toast.text}
+ {toast.type === 'success' ? <><span aria-hidden="true">{"✅"}</span></> : toast.type === 'error' ? <><span aria-hidden="true">{"⚠️"}</span></> : <><span aria-hidden="true">{"ℹ️"}</span></>} {toast.text}
  </div>
  )}
  </>

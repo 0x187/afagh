@@ -125,7 +125,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
               tab === t ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            {t === 'sale' && '💳 فروش'}, {t === 'void' && '↩️ ویدی'}, {t === 'history' && '📋 تاریخچه'}
+            {t === 'sale' && <><span aria-hidden="true">{"💳"}</span>{" فروش"}</>}, {t === 'void' && <><span aria-hidden="true">{"↩️"}</span>{" ویدی"}</>}, {t === 'history' && <><span aria-hidden="true">{"📋"}</span>{" تاریخچه"}</>}
           </button>
         ))}
       </div>
@@ -133,7 +133,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
       <div className="flex items-center justify-between text-xs text-slate-500">
         <span className="font-medium text-slate-700">{terminal.title}</span>
         <span className={terminal.lastHeartbeatAt ? 'text-emerald-600' : 'text-rose-600'}>
-          {terminal.lastHeartbeatAt ? `🟢 آنلاین (${formatJalaliDateTime(terminal.lastHeartbeatAt)})` : '🔴 آفلاین'}
+          {terminal.lastHeartbeatAt ? `🟢 آنلاین (${formatJalaliDateTime(terminal.lastHeartbeatAt)})` : <><span aria-hidden="true">{"🔴"}</span>{" آفلاین"}</>}
         </span>
       </div>
       <p className="text-2xs text-slate-500">مکان: {terminal.location ?? 'تعیین نشده'} | TID: {terminal.terminalId} | MID: {terminal.merchantId}</p>
@@ -192,7 +192,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
             </label>
           </div>
           <button type="submit" disabled={pending} className={`${btnCls} w-full sm:w-auto`}>
-            {pending ? '⏳ در حال ثبت...' : '✅ ثبت پرداخت'}
+            {pending ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ثبت..."}</> : <><span aria-hidden="true">{"✅"}</span>{" ثبت پرداخت"}</>}
           </button>
         </form>
       )}
@@ -201,7 +201,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
       {tab === 'void' && (
         <form onSubmit={e => { e.preventDefault(); handleVoid(); }} className="space-y-3">
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs text-amber-800 mb-3">⚠️ ویدی تراکنش: مبلغ از حساب دانشجو کسر و تراکنش اصلی باطل می‌شود. فقط در همان روز و با مجوز مدیر صندوق انجام دهید.</p>
+            <p className="text-xs text-amber-800 mb-3"><span aria-hidden="true">⚠️</span> ویدی تراکنش: مبلغ از حساب دانشجو کسر و تراکنش اصلی باطل می‌شود. فقط در همان روز و با مجوز مدیر صندوق انجام دهید.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className={labelCls}>
                 STAN تراکنش اصلی *
@@ -213,7 +213,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
               </label>
             </div>
             <button type="submit" disabled={pending} className={`${dangerBtn} w-full sm:w-auto`}>
-              {pending ? '⏳ در حال ویدی...' : '↩️ ویدی تراکنش'}
+              {pending ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ویدی..."}</> : <><span aria-hidden="true">{"↩️"}</span>{" ویدی تراکنش"}</>}
             </button>
           </div>
         </form>
@@ -223,7 +223,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
       {tab === 'history' && (
         <div className="space-y-3">
           <button onClick={loadHistory} disabled={pending} className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
-            {pending ? '⏳ بارگذاری...' : '🔄 بارگذاری مجدد'}
+            {pending ? <><span aria-hidden="true">{"⏳"}</span>{" بارگذاری..."}</> : <><span aria-hidden="true">{"🔄"}</span>{" بارگذاری مجدد"}</>}
           </button>
           {history.length === 0 ? (
             <p className="text-center text-slate-500 py-4 text-xs">تراکنشی یافت نشد</p>

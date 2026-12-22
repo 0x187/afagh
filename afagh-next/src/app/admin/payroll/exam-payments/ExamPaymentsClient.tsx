@@ -39,7 +39,8 @@ function ReadinessBadge({ deliveries, pending }: { deliveries: number; pending: 
  }
  return (
  <span className="rounded-full bg-rose-100 px-2 py-0.5 text-2xs font-black text-rose-800" title="تا بازگشت اوراق به بایگانی، پرداخت حقالزحمهٔ تصحیح مجاز نیست">
- ⛔ {faNum(pending)} درس در انتظار بایگانی
+ 
+ <span aria-hidden="true">⛔</span> {faNum(pending)} درس در انتظار بایگانی
  </span>
  );
 }
@@ -144,7 +145,7 @@ export default function ExamPaymentsClient(props: {
 
  {notReady.length > 0 ? (
  <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2">
- <h2 className="text-sm font-black text-amber-900">⛔ شرط پرداخت برقرار نیست — اوراق به بایگانی برنگشته</h2>
+ <h2 className="text-sm font-black text-amber-900"><span aria-hidden="true">⛔</span> شرط پرداخت برقرار نیست — اوراق به بایگانی برنگشته</h2>
  <p className="text-xs text-amber-800">
  پرداخت حقالزحمهٔ تصحیح مشروط به بازگشت اوراق اصلاحشده به بایگانی است (تحویل استاد → بایگان با QR).
  تا آن زمان این استادان آمادهٔ پرداخت نیستند:

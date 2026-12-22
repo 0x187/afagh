@@ -69,7 +69,8 @@ export default function SemestersTab() {
  aria-label={`حذف کامل ${c.code} از کاتالوگ`}
  className="print:hidden text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded px-1 font-black text-3xs disabled:opacity-40"
  >
- 🗑
+ 
+ <span aria-hidden="true">🗑</span>
  </button>
  ) : null
  );
@@ -170,7 +171,7 @@ export default function SemestersTab() {
  </div>
  <div className="print:hidden flex flex-wrap items-center justify-between gap-3">
  <div>
- <h4 className="font-extrabold text-slate-900 text-sm">🗺️ ترمبندی چارت — {selectedVersion.title}</h4>
+ <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🗺️</span> ترمبندی چارت — {selectedVersion.title}</h4>
  <p className="text-2xs text-slate-500 font-bold mt-0.5">
  چارت {faNum(chartTermCount)} ترمه (مقطع: {degreeMajor?.degreeTitle ?? '—'}{degreeMajor?.degreeIsGraduate === 1 ? ' · تکمیلی' : ''}) + تابستان؛
  موتور انتخاب واحد و تطبیق فارغ‌التحصیلی بر اساس همین ترمبندی عمل میکنند.
@@ -181,7 +182,8 @@ export default function SemestersTab() {
  {detail.version.maxUnitsPerTerm != null ? ` · سقف هر ترم: ${faNum(detail.version.maxUnitsPerTerm)} واحد` : ''}
  {!isCourseList && unassignedUnits > 0 && (
  <span className="block mt-0.5 text-rose-700 font-bold">
- ⚠️ {faNum(unassignedCourses.length)} درس بدون ترم ({faNum(unassignedUnits)} واحد) — در مجموع واحدهای چارت حساب نمی‌شود.
+ 
+ <span aria-hidden="true">⚠️</span> {faNum(unassignedCourses.length)} درس بدون ترم ({faNum(unassignedUnits)} واحد) — در مجموع واحدهای چارت حساب نمی‌شود.
  </span>
  )}
  </div>
@@ -189,8 +191,9 @@ export default function SemestersTab() {
 
  {!isDraft && (
  <div className="print:hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-2xs font-bold text-slate-600">
- ⚠️ این نسخه «{(STATUS_UI[selectedVersion.status] ?? { label: selectedVersion.status }).label}» است و فقط مشاهده مجاز است؛ برای تغییر ترمبندی از «🔁 ایجاد نسخهٔ جدید (R+1)» یک پیشنویس بسازید.
- {canRemove ? ' (حذف کامل درس‌های اشتباه با دکمهٔ 🗑 تا پیش از انتشار مجاز است.)' : ''}
+ 
+ <span aria-hidden="true">⚠️</span> این نسخه «{(STATUS_UI[selectedVersion.status] ?? { label: selectedVersion.status }).label}» است و فقط مشاهده مجاز است؛ برای تغییر ترمبندی از «<span aria-hidden="true">🔁</span> ایجاد نسخهٔ جدید (R+1)» یک پیشنویس بسازید.
+ {canRemove ? <>{" (حذف کامل درس‌های اشتباه با دکمهٔ "}<span aria-hidden="true">{"🗑"}</span>{" تا پیش از انتشار مجاز است.)"}</> : ''}
  </div>
  )}
 
@@ -199,7 +202,7 @@ export default function SemestersTab() {
  <input
  value={query}
  onChange={(e) => setQuery(e.target.value)}
- placeholder="🔍 جست‌وجوی کد یا نام درس…"
+ placeholder="جست‌وجوی کد یا نام درس…"
  className="flex-1 min-w-[180px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-2xs font-bold outline-none focus:border-indigo-500"
  />
  <select
@@ -259,7 +262,7 @@ export default function SemestersTab() {
  >
  <div className="flex items-center justify-between">
  <span className="font-black text-emerald-950 text-xs">
- {summer ? '☀️ تابستان' : `ترم ${faNum(sem)}`}
+ {summer ? <><span aria-hidden="true">{"☀️"}</span>{" تابستان"}</> : `ترم ${faNum(sem)}`}
  {overflow && <span className="mr-1 rounded bg-slate-200 px-1.5 py-0.5 text-[9px] text-slate-600">خارج چارت</span>}
  </span>
  <span className={`text-3xs font-black px-2 py-0.5 rounded-full ${over ? 'bg-rose-200 text-rose-900' : summer ? 'bg-amber-200 text-amber-900' : 'bg-emerald-200 text-emerald-900'}`}>
@@ -271,8 +274,8 @@ export default function SemestersTab() {
  (نمایش {faNum(list.length)} از {faNum(all.length)})
  </div>
  )}
- {over && <div className="text-3xs font-bold text-rose-700">⚠️ بیش از سقف ترم!</div>}
- {list.length === 0 && <div className="text-3xs text-slate-400 font-bold py-2 text-center">{isDropHere ? '⬇ رها کنید' : all.length > 0 ? 'هیچ درسی با فیلتر فعلی مطابقت ندارد.' : '— بدون درس —'}</div>}
+ {over && <div className="text-3xs font-bold text-rose-700"><span aria-hidden="true">⚠️</span> بیش از سقف ترم!</div>}
+ {list.length === 0 && <div className="text-3xs text-slate-400 font-bold py-2 text-center">{isDropHere ? <><span aria-hidden="true">{"⬇"}</span>{" رها کنید"}</> : all.length > 0 ? 'هیچ درسی با فیلتر فعلی مطابقت ندارد.' : '— بدون درس —'}</div>}
  <div className="space-y-1.5 min-h-[28px]">
  {list.map(c => (
  <div key={c.courseId} className="space-y-1.5">
@@ -293,7 +296,7 @@ export default function SemestersTab() {
  type="button"
  onClick={() => handleAssignSemester(c.courseId, null)}
  disabled={isCourseBusy(c.courseId)}
- title="خارج کردن از این ترم (انتقال به «بدون ترم») — برای حذف کامل از کاتالوگ، 🗑 را بزنید"
+ title="خارج کردن از این ترم (انتقال به «بدون ترم») — برای حذف کامل از کاتالوگ،  را بزنید"
  aria-label={`خارج کردن ${c.code} از این ترم`}
  className="text-rose-500 hover:text-rose-700 font-black px-1 disabled:opacity-40"
  >
@@ -318,14 +321,14 @@ export default function SemestersTab() {
  className={`rounded-xl border-2 bg-slate-50 p-3 space-y-2 transition-colors ${isDraft && dropTarget === 'pool' ? '!border-indigo-500 !bg-indigo-50 shadow-lg' : 'border-slate-200'}`}
  >
  <div className="flex flex-wrap items-center justify-between gap-2">
- <span className="font-black text-slate-800 text-xs">🌫️ دروس بدون ترم (نامشخص) — {faNum(unassignedCourses.length)} درس</span>
+ <span className="font-black text-slate-800 text-xs"><span aria-hidden="true">🌫️</span> دروس بدون ترم (نامشخص) — {faNum(unassignedCourses.length)} درس</span>
  <span className="text-3xs text-slate-400 font-bold">
  {isDraft
  ? `بکشید و روی ترم موردنظر رها کنید — یا از منوی هر درس ترم بدهید${canRemove ? ' · حذف کامل از کاتالوگ: دکمهٔ 🗑' : ''}`
  : `با انتخاب «ترم» از منوی هر درس، به ترم‌بندی اضافه می‌شود${canRemove ? ' · حذف درس اشتباهی تا پیش از انتشار با 🗑 مجاز است' : ''}`}
  </span>
  </div>
- {unassignedCourses.length === 0 && <div className="text-3xs text-slate-400 font-bold py-2 text-center">{isDraft && dropTarget === 'pool' ? '⬇ اینجا رها کنید تا از ترم خارج شود' : 'همهٔ دروس ترمبندی شدهاند. ✓'}</div>}
+ {unassignedCourses.length === 0 && <div className="text-3xs text-slate-400 font-bold py-2 text-center">{isDraft && dropTarget === 'pool' ? <><span aria-hidden="true">{"⬇"}</span>{" اینجا رها کنید تا از ترم خارج شود"}</> : 'همهٔ دروس ترمبندی شدهاند. ✓'}</div>}
  {unassignedCourses.length > 0 && unassignedShown.length !== unassignedCourses.length && (
  <div className="print:hidden text-3xs font-bold text-slate-500">
  (نمایش {faNum(unassignedShown.length)} از {faNum(unassignedCourses.length)})

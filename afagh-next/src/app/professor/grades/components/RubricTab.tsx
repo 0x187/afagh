@@ -97,7 +97,8 @@ export default function RubricTab({ offering, dispatch }: RubricTabProps) {
 
       {!valid && (
         <p className="text-2xs font-black text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
-          ⚠ مجموع بارم‌بندی برابر {faNum(total)} است و باید دقیقاً ۲۰ باشد. تا قبل از اصلاح، امکان «ثبت موقت» و «قفل قطعی» وجود ندارد.
+          
+          <span aria-hidden="true">⚠</span> مجموع بارم‌بندی برابر {faNum(total)} است و باید دقیقاً ۲۰ باشد. تا قبل از اصلاح، امکان «ثبت موقت» و «قفل قطعی» وجود ندارد.
         </p>
       )}
     </div>

@@ -33,11 +33,11 @@ export default function VerifyTab() {
  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
  <div>
  <div className="flex items-center gap-2 flex-wrap">
- <h3 className="font-extrabold text-slate-900 text-base">📄 {selectedVersion.title}</h3>
+ <h3 className="font-extrabold text-slate-900 text-base"><span aria-hidden="true">📄</span> {selectedVersion.title}</h3>
  <span className={`px-2.5 py-0.5 rounded-full text-3xs font-black ${(STATUS_UI[selectedVersion.status] ?? { cls: 'bg-slate-200 text-slate-800' }).cls}`}>
  {(STATUS_UI[selectedVersion.status] ?? { label: selectedVersion.status }).label}
  </span>
- {isDraft && <span className="px-2 py-0.5 rounded-full text-3xs font-black bg-emerald-100 text-emerald-800">✏️ قابل ویرایش</span>}
+ {isDraft && <span className="px-2 py-0.5 rounded-full text-3xs font-black bg-emerald-100 text-emerald-800"><span aria-hidden="true">✏️</span> قابل ویرایش</span>}
  </div>
  <p className="text-2xs text-slate-500 mt-1">
  کد {selectedVersion.versionCode} · ورودی {faNum(selectedVersion.entryYearFrom)}{selectedVersion.entryYearTo ? ` تا ${faNum(selectedVersion.entryYearTo)}` : ' به بعد'}
@@ -58,7 +58,8 @@ export default function VerifyTab() {
  </div>
  <div className="flex flex-wrap items-center gap-1.5">
  <button onClick={handleValidate} disabled={busy} className="px-3 py-2 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-extrabold text-2xs disabled:opacity-50">
- 🔍 اعتبارسنجی کامل
+ 
+ <span aria-hidden="true">🔍</span> اعتبارسنجی کامل
  </button>
  {selectedVersion.status === 'DRAFT' && (
  <button
@@ -66,7 +67,8 @@ export default function VerifyTab() {
  disabled={busy}
  className="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-2xs disabled:opacity-50"
  >
- 📤 ارجاع به بازبینی (REVIEW)
+ 
+ <span aria-hidden="true">📤</span> ارجاع به بازبینی (REVIEW)
  </button>
  )}
  {selectedVersion.status === 'REVIEW' && (
@@ -81,17 +83,20 @@ export default function VerifyTab() {
  )}
  {selectedVersion.status === 'APPROVED' && (
  <button onClick={handlePublish} disabled={busy} className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-2xs disabled:opacity-50">
- 🚀 انتشار (PUBLISHED)
+ 
+ <span aria-hidden="true">🚀</span> انتشار (PUBLISHED)
  </button>
  )}
  {selectedVersion.status === 'PUBLISHED' && (
  <button onClick={handleArchive} disabled={busy} className="px-3 py-2 rounded-lg bg-slate-600 hover:bg-slate-700 text-white font-extrabold text-2xs disabled:opacity-50">
- 🗃️ بایگانی (ARCHIVED)
+ 
+ <span aria-hidden="true">🗃️</span> بایگانی (ARCHIVED)
  </button>
  )}
  {(selectedVersion.status === 'APPROVED' || selectedVersion.status === 'PUBLISHED' || selectedVersion.status === 'ARCHIVED') && (
  <button onClick={handleCreateRevision} disabled={busy} className="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-2xs disabled:opacity-50">
- 🔁 ایجاد نسخهٔ جدید (R+1)
+ 
+ <span aria-hidden="true">🔁</span> ایجاد نسخهٔ جدید (R+1)
  </button>
  )}
  </div>
@@ -106,7 +111,7 @@ export default function VerifyTab() {
  {/* Checks — تب: بررسی و خاتمه */}
  {activeTab === 'VERIFY' && detail && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
- <h4 className="font-extrabold text-slate-900 text-sm">🧪 نتایج اعتبارسنجی (Validator — از موتور واقعی)</h4>
+ <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🧪</span> نتایج اعتبارسنجی (Validator — از موتور واقعی)</h4>
  {detail.checks.length === 0 && (
  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs font-bold text-emerald-800">
  بدون یافته — برنامهٔ درسی سالم است. ✓
@@ -122,7 +127,7 @@ export default function VerifyTab() {
  >
  <div className="flex items-start justify-between gap-2">
  <span className="font-black text-slate-900">
- {c.severity === 'ERROR' ? '⛔' : '⚠️'} {c.check}
+ {c.severity === 'ERROR' ? <><span aria-hidden="true">{"⛔"}</span></> : <><span aria-hidden="true">{"⚠️"}</span></>} {c.check}
  </span>
  <span className={`px-2 py-0.5 rounded-full text-3xs font-black shrink-0 ${
  c.severity === 'ERROR' ? 'bg-rose-200 text-rose-900' : 'bg-amber-200 text-amber-900'

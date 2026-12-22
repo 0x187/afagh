@@ -114,7 +114,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
       {toastMessage && (
         <div className="p-4 bg-emerald-900 print:hidden text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn">
           <div className="flex items-center gap-2">
-            <span>✅</span>
+            <span><span aria-hidden="true">✅</span></span>
             <span>{toastMessage}</span>
           </div>
           <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs" aria-label="بستن"><span aria-hidden="true">✕</span></button>
@@ -125,7 +125,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs print:hidden">
         <div>
           <h1 className="font-extrabold text-slate-900 text-lg sm:text-xl">
-            📑 فرم و متن رسمی قرارداد تدریس حق‌التدریس دانشگاه
+            
+            <span aria-hidden="true">📑</span> فرم و متن رسمی قرارداد تدریس حق‌التدریس دانشگاه
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             {contract.termTitle} · شماره قرارداد: {faNum(contract.contractNo)}
@@ -137,7 +138,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
             onClick={handlePrint}
             className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition flex items-center gap-1.5"
           >
-            <span>🖨️ چاپ قرارداد</span>
+            <span><span aria-hidden="true">🖨️</span> چاپ قرارداد</span>
           </button>
 
           {contract.signatureStatus === 'PENDING' ? (
@@ -145,7 +146,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
               onClick={openSignModal}
               className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-extrabold text-xs shadow-md transition flex items-center gap-1.5"
             >
-              <span>✍️ امضای الکترونیکی قرارداد</span>
+              <span><span aria-hidden="true">✍️</span> امضای الکترونیکی قرارداد</span>
             </button>
           ) : (
             <span className="px-3 py-2 rounded-xl bg-emerald-100 text-emerald-900 font-extrabold text-xs flex items-center gap-1.5 border border-emerald-300">
@@ -178,7 +179,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
               <img src={universityLogoUrl} alt="" width={48} height={48} className="mx-auto mb-1 h-12 w-12 object-contain" />
             ) : (
               <div className="w-12 h-12 bg-slate-900 text-white rounded-2xl flex items-center justify-center text-xl font-bold mx-auto mb-1">
-                🏛️
+                
+                <span aria-hidden="true">🏛️</span>
               </div>
             )}
             <h2 className="font-extrabold text-base sm:text-lg">جمهوری اسلامی ایران</h2>
@@ -379,7 +381,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
             <p className="font-extrabold text-slate-900">طرف اول: معاونت آموزشی و ریاست دانشکده</p>
             <div className="h-16 flex items-center justify-center">
               <div className="px-4 py-2 border-2 border-dashed border-indigo-500 rounded-xl text-indigo-900 font-extrabold text-2xs bg-indigo-50/50">
-                🏛️ مهر و امضای دیجیتال دانشگاه
+                
+                <span aria-hidden="true">🏛️</span> مهر و امضای دیجیتال دانشگاه
                 <div className="text-[9px] font-mono text-slate-500">
                   {demo ? DEMO_CONTRACT_UNIVERSITY_SEAL_CODE : 'در انتظار تأیید اداره آموزش'}
                 </div>
@@ -401,7 +404,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
                   onClick={openSignModal}
                   className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow transition print:hidden"
                 >
-                  ✍️ جهت امضای دیجیتال کلیک کنید
+                  
+                  <span aria-hidden="true">✍️</span> جهت امضای دیجیتال کلیک کنید
                 </button>
               )}
             </div>
@@ -415,7 +419,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
           <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4 animate-scaleUp text-slate-900">
             <div className="w-12 h-12 bg-indigo-100 text-indigo-800 rounded-2xl flex items-center justify-center text-2xl mx-auto">
-              ✍️
+              
+              <span aria-hidden="true">✍️</span>
             </div>
             <div className="text-center space-y-1">
               <h3 className="font-extrabold text-base text-slate-900">

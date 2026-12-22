@@ -153,7 +153,7 @@ export default function CourseRulesModal() {
  const trees = (detail?.rules ?? []).filter(r => r.courseId === ruleCourse.courseId && (r.ruleType === 'PREREQ' || r.ruleType === 'COREQ'));
  const complex = trees.some(t => leafTotalOf(t.logicTree) !== leafCourseCodesOf(t.logicTree).length);
  if (!complex) return null;
- return <p className="text-2xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">⚠️ قاعدهٔ فعلی این درس شرط ترکیبی/واحدی دارد؛ با «ثبت»، کل درخت با انتخاب‌های زیر جایگزین می‌شود.</p>;
+ return <p className="text-2xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2"><span aria-hidden="true">⚠️</span> قاعدهٔ فعلی این درس شرط ترکیبی/واحدی دارد؛ با «ثبت»، کل درخت با انتخاب‌های زیر جایگزین می‌شود.</p>;
  })()}
  <div className="rounded-xl border border-slate-200 p-3 space-y-2">
  <div className="flex items-center justify-between gap-2">
@@ -169,7 +169,7 @@ export default function CourseRulesModal() {
  selected={ruleForm.pre}
  excludeId={ruleCourse.courseId}
  onToggle={(code) => toggleRuleCode('pre', code)}
- placeholder="🔍 کد یا نام درس پیش‌نیاز را تایپ کنید…"
+ placeholder="کد یا نام درس پیش‌نیاز را تایپ کنید…"
  tone="rose"
  />
  {ruleForm.pre.length > 0 && <p className="text-3xs font-black text-rose-700">{faNum(ruleForm.pre.length)} درس به‌عنوان پیش‌نیاز انتخاب شد.</p>}
@@ -220,7 +220,7 @@ export default function CourseRulesModal() {
  selected={ruleForm.co}
  excludeId={ruleCourse.courseId}
  onToggle={(code) => toggleRuleCode('co', code)}
- placeholder="🔍 کد یا نام درس هم‌نیاز را تایپ کنید…"
+ placeholder="کد یا نام درس هم‌نیاز را تایپ کنید…"
  tone="indigo"
  />
  {ruleForm.co.length > 0 && <p className="text-3xs font-black text-indigo-700">{faNum(ruleForm.co.length)} درس به‌عنوان هم‌نیاز انتخاب شد.</p>}

@@ -754,7 +754,7 @@ export default async function WeeklyBoardPage({ searchParams }: {
  {depts.filter(d => !facultyId || d.facultyId === facultyId).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
  </FilterSelect>
  </label>
- <label className="text-xs font-bold">🚪 کلاس (پوستر درب)
+ <label className="text-xs font-bold"><span aria-hidden="true">🚪</span> کلاس (پوستر درب)
  <FilterSelect name="room" defaultValue={effRoomId || ''} className="block mt-1 border border-teal-500 rounded-xl px-3 py-2 text-sm bg-teal-50 font-black">
  <option value="">همهٔ کلاس‌ها (تابلوی کلی)</option>
  {rooms.map(r => <option key={r.id} value={r.id}>{r.name}{r.buildingName ? ` — ${r.buildingName}` : ''}</option>)}
@@ -866,7 +866,8 @@ export default async function WeeklyBoardPage({ searchParams }: {
  )}
  {boardSkipped > 0 && boardEntries.length > 0 && (
  <p className="print:hidden text-2xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
- ⏰ {faDigits(boardSkipped)} سانس بدون روز/ساعت معتبر در جدول نمایش داده نمی‌شود.
+ 
+ <span aria-hidden="true">⏰</span> {faDigits(boardSkipped)} سانس بدون روز/ساعت معتبر در جدول نمایش داده نمی‌شود.
  </p>
  )}
  </div>
@@ -915,7 +916,8 @@ export default async function WeeklyBoardPage({ searchParams }: {
  )}
  {personSkipped > 0 && personEntries.length > 0 && (
  <p className="print:hidden text-2xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
- ⏰ {faDigits(personSkipped)} سانس بدون روز/ساعت معتبر در جدول نمایش داده نمی‌شود.
+ 
+ <span aria-hidden="true">⏰</span> {faDigits(personSkipped)} سانس بدون روز/ساعت معتبر در جدول نمایش داده نمی‌شود.
  </p>
  )}
  </div>

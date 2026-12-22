@@ -83,7 +83,7 @@ export default async function MessengerOnboardBanner() {
     return (
       <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 text-xs leading-6 text-indigo-900" dir="rtl">
         <p>
-          <span className="font-black">✅ اتصال {doneNames} فعال است.</span>
+          <span className="font-black"><span aria-hidden="true">✅</span> اتصال {doneNames} فعال است.</span>
           {' '}می‌خواهید اعلان‌ها را در پیام‌رسان دیگری هم بگیرید؟ در
           {missing.map((c, i) => (
             <span key={c.key}>{i > 0 ? ' یا' : ''}{addr(c.key, c.label)}</span>
@@ -106,7 +106,7 @@ export default async function MessengerOnboardBanner() {
     <div className="rounded-2xl border border-indigo-300 bg-indigo-50/80 p-4 text-xs leading-6 text-indigo-900" dir="rtl">
       {hasAny ? (
         <>
-          <p className="font-black">📩 اتصال پیام‌رسان شما ناقص است — فقط کد صحت‌سنجی مانده:</p>
+          <p className="font-black"><span aria-hidden="true">📩</span> اتصال پیام‌رسان شما ناقص است — فقط کد صحت‌سنجی مانده:</p>
           <p className="mt-1 text-indigo-800">
             در صفحهٔ اتصال، کد یک‌بارمصرف بگیرید و در بات بفرستید، بعد همان‌جا تأیید کنید.
           </p>
@@ -119,7 +119,7 @@ export default async function MessengerOnboardBanner() {
         </>
       ) : (
         <>
-          <p className="font-black">🔔 اعلان‌های مهم (نمره، کلاس، فیش) را در پیام‌رسان بگیرید:</p>
+          <p className="font-black"><span aria-hidden="true">🔔</span> اعلان‌های مهم (نمره، کلاس، فیش) را در پیام‌رسان بگیرید:</p>
           <ol className="mt-1 list-decimal space-y-0.5 pr-5 text-indigo-800">
             <li>
               در پیام‌رسان عضو بات شوید:

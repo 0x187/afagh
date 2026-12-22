@@ -231,14 +231,16 @@ export default function StudentCardsClient({
  target="_blank"
  className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-3xs font-bold text-emerald-800 hover:bg-emerald-100"
  >
- 🖨 چاپ کارت (QR)
+ 
+ <span aria-hidden="true">🖨</span> چاپ کارت (QR)
  </Link>
  <Link prefetch={false}
  href={`/id/${r.card.token}`}
  target="_blank"
  className="rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-3xs font-bold text-indigo-800 hover:bg-indigo-100"
  >
- تست گیت ↗
+ 
+ تست گیت <span aria-hidden="true">↗</span>
  </Link>
  <button
  disabled={busy === r.studentId}

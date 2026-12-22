@@ -239,7 +239,8 @@ export default async function ProfessorThesisPage() {
           className="block rounded-xl border border-amber-300 bg-amber-50 p-3 transition hover:bg-amber-100"
         >
           <span className="text-sm font-extrabold text-amber-900">
-            📥 {pendingSupervisorRequests.toLocaleString('fa-IR')} درخواستِ راهنمایی در انتظارِ پاسخِ شماست
+            
+            <span aria-hidden="true">📥</span> {pendingSupervisorRequests.toLocaleString('fa-IR')} درخواستِ راهنمایی در انتظارِ پاسخِ شماست
           </span>
           <span className="mr-2 text-xs text-amber-800">برای دیدن و تأیید/رد کردن، به «درخواست‌های راهنمایی» بروید.</span>
         </Link>
@@ -249,7 +250,7 @@ export default async function ProfessorThesisPage() {
           prefetch={false}
           className="block rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:bg-slate-100"
         >
-          <span className="text-sm font-bold text-slate-700">📥 درخواست‌های راهنمایی</span>
+          <span className="text-sm font-bold text-slate-700"><span aria-hidden="true">📥</span> درخواست‌های راهنمایی</span>
           <span className="mr-2 text-xs text-slate-500">درخواست‌هایی که دانشجویان برای راهنماییِ شما فرستاده‌اند.</span>
         </Link>
       )}

@@ -34,7 +34,8 @@ export default async function TuitionRulesPage() {
  href="/admin/tuition/tariff"
  className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-black text-white transition hover:bg-sky-800"
  >
- 📐 تعریف تعرفهٔ سالانهٔ شهریهٔ متغیر (نرخ هر نوع درس)
+ 
+ <span aria-hidden="true">📐</span> تعریف تعرفهٔ سالانهٔ شهریهٔ متغیر (نرخ هر نوع درس)
  </a>
  <span className="text-2xs text-sky-900">
  نرخ شهریهٔ متغیر سالانه است و به «نوع درس مالی» گره خورده؛ سال‌های بعد را از همان صفحه با «کپی از سال قبل» تعریف کنید.

@@ -34,7 +34,8 @@ export default function CertificateTab({ offering, termTitle, professorName, uni
             <img src={universityLogoUrl} alt="" width={56} height={56} className="w-14 h-14 object-contain" />
           ) : (
             <div className="w-14 h-14 rounded-2xl bg-slate-950 text-white flex items-center justify-center text-2xl shadow-md" title="لوگوی دانشگاه در سامانه ثبت نشده است">
-              🏛️
+              
+              <span aria-hidden="true">🏛️</span>
             </div>
           )}
           <div>
@@ -51,14 +52,14 @@ export default function CertificateTab({ offering, termTitle, professorName, uni
             onClick={() => window.print()}
             className="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow flex items-center gap-1.5"
           >
-            <span>🖨️ چاپ و ذخیره صورت‌جلسه (PDF)</span>
+            <span><span aria-hidden="true">🖨️</span> چاپ و ذخیره صورت‌جلسه (PDF)</span>
           </button>
           {!offering.isArchived ? (
             <button
               onClick={handleArchive}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow flex items-center gap-1.5"
             >
-              <span>📁 ثبت امضای دیجیتال و بایگانی اسناد</span>
+              <span><span aria-hidden="true">📁</span> ثبت امضای دیجیتال و بایگانی اسناد</span>
             </button>
           ) : (
             <span className="px-4 py-2 rounded-xl bg-emerald-100 text-emerald-950 font-black text-xs border border-emerald-300 flex items-center gap-1.5">

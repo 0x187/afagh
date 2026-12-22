@@ -122,7 +122,7 @@ export default function WelfareClient() {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">🤝 صندوق رفاه دانشجویان</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🤝</span> صندوق رفاه دانشجویان</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               صندوق‌ها به‌عنوان مفهوم جدا + انتساب هر وام به یک صندوق (پوشش شکاف سما)
             </p>
@@ -150,7 +150,7 @@ export default function WelfareClient() {
                 : 'border-slate-200 hover:bg-slate-50'
             }`}
           >
-            <div className="font-medium text-slate-800">📥 وام‌های بدون صندوق</div>
+            <div className="font-medium text-slate-800"><span aria-hidden="true">📥</span> وام‌های بدون صندوق</div>
             <div className="text-2xs text-slate-500">انتساب‌نیافته‌ها</div>
           </button>
           {funds.map((f) => (

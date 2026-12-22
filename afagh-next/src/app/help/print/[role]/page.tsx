@@ -54,7 +54,7 @@ export default async function HelpPrintPage(props: { params: Promise<{ role: str
               ))}
             </ol>
           )}
-          {s.note && <div className="note">💡 {s.note}</div>}
+          {s.note && <div className="note"><span aria-hidden="true">💡</span> {s.note}</div>}
           {s.links && (
             <div className="links">
               پیوند‌ها در سامانه: {s.links.map(l => `${l.label} (${l.href})`).join(' · ')}

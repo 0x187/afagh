@@ -133,7 +133,7 @@ export default function BypassInboxClient({ rows }: { rows: BypassRequestRow[] }
                 onClick={() => run(r.id, () => approveBypassAction(r.id))}
                 className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
               >
-                {busyId === r.id ? 'در حال ثبت…' : '✅ تأیید و ثبت درس'}
+                {busyId === r.id ? 'در حال ثبت…' : <><span aria-hidden="true">{"✅"}</span>{" تأیید و ثبت درس"}</>}
               </button>
               <button
                 type="button"
@@ -141,7 +141,8 @@ export default function BypassInboxClient({ rows }: { rows: BypassRequestRow[] }
                 onClick={() => { setRejecting(r.id); setReasonCode('LOW_GPA_PREV_TERM'); setReasonText(''); }}
                 className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50"
               >
-                ❌ رد درخواست
+                
+                <span aria-hidden="true">❌</span> رد درخواست
               </button>
             </div>
           )}

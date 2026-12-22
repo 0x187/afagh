@@ -254,7 +254,7 @@ export default function LivePayrollClient({
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>📊 نمای کلی و فیش‌ها</span>
+ <span><span aria-hidden="true">📊</span> نمای کلی و فیش‌ها</span>
  </button>
  <button
  onClick={() => setActiveTab('coefficients_rules')}
@@ -264,7 +264,7 @@ export default function LivePayrollClient({
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>⚙️ ضرایب و قوانین محاسبه</span>
+ <span><span aria-hidden="true">⚙️</span> ضرایب و قوانین محاسبه</span>
  </button>
  </div>
 
@@ -811,7 +811,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  {/* بخش ۱: ضرایب تدریس (teaching_coefficients) */}
  <div className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
- <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-xl">⚙️</div>
+ <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center text-xl"><span aria-hidden="true">⚙️</span></div>
  <div>
  <h2 className="font-black text-slate-900 text-base">ضرایب تدریس (Teaching Coefficients)</h2>
  <p className="text-xs text-slate-500">این ضرایب بر روی واحد‌های معادل دروس نظری اعمال می‌شوند. مقادیر از جدول teaching_coefficients خوانده می‌شوند.</p>
@@ -868,7 +868,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  {/* بخش ۱٫۵: نرخ ساعتی حق‌التدریس این ترم (teaching_term_rates) */}
  <div className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
- <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-xl">⏱️</div>
+ <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-xl"><span aria-hidden="true">⏱️</span></div>
  <div>
  <h2 className="font-black text-slate-900 text-base">نرخ ساعتی حق‌التدریس این ترم (رتبه + پایه)</h2>
  <p className="text-xs text-slate-500">
@@ -943,7 +943,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  {/* بخش ۱٫۶: مشخصات ترمی استاد (professor_term_profiles) */}
  <div className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
- <div className="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center text-xl">🧑‍🏫</div>
+ <div className="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center text-xl"><span aria-hidden="true">🧑‍🏫</span></div>
  <div>
  <h2 className="font-black text-slate-900 text-base">مشخصات ترمی استاد (رتبه / پایه)</h2>
  <p className="text-xs text-slate-500">
@@ -1031,7 +1031,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  {/* بخش ۲: قوانین محاسبه حق‌التدریس (payroll_calculation_rules) */}
  <div className="card space-y-4">
  <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
- <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-xl">📐</div>
+ <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-xl"><span aria-hidden="true">📐</span></div>
  <div>
  <h2 className="font-black text-slate-900 text-base">قوانین محاسبه حق‌التدریس (Calculation Rules)</h2>
  <p className="text-xs text-slate-500">قوانین فرمول‌ساز برای موارد خاص (پایان‌نامه، معرفی به استاد، تدریس ارشد/دکتری). خاص‌ترین قانون (بیشترین فیلد‌های پرشده) برنده می‌شود.</p>
@@ -1040,7 +1040,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
 
  {/* فرم افزودن قانون جدید */}
  <form onSubmit={handleCreateRule} className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
- <h3 className="font-bold text-slate-800">➕ افزودن قانون جدید</h3>
+ <h3 className="font-bold text-slate-800"><span aria-hidden="true">➕</span> افزودن قانون جدید</h3>
  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
  <select
  value={newRule.offeringType}
@@ -1162,14 +1162,16 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  className="px-2 py-1 text-emerald-600 hover:bg-emerald-50 rounded text-3xs font-bold"
  title="ذخیره تغییرات"
  >
- 💾
+ 
+ <span aria-hidden="true">💾</span>
  </button>
  <button
  onClick={() => handleRuleDelete(rule.id)}
  className="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded text-3xs font-bold"
  title="حذف قانون"
  >
- 🗑️
+ 
+ <span aria-hidden="true">🗑️</span>
  </button>
  </>
  )}

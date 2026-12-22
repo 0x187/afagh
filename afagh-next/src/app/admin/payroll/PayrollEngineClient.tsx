@@ -156,7 +156,8 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
  <div className="flex items-center gap-3.5">
  <div className="w-12 h-12 rounded-2xl bg-indigo-700/80 border border-indigo-400/30 flex items-center justify-center text-3xl shadow-inner">
- 💼
+ 
+ <span aria-hidden="true">💼</span>
  </div>
  <div>
  <div className="flex items-center gap-2">
@@ -178,19 +179,19 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  onClick={handleRecalculateAll}
  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-slate-950 font-black text-xs shadow-md flex items-center gap-1.5 transition active:scale-95"
  >
- <span>🔄 بازمحاسبه آنلاین کلیه فیش‌ها</span>
+ <span><span aria-hidden="true">🔄</span> بازمحاسبه آنلاین کلیه فیش‌ها</span>
  </button>
  <button
  onClick={handleExportBankDiskette}
  className="px-3.5 py-2 rounded-xl bg-indigo-800/80 hover:bg-indigo-700 text-indigo-100 font-bold text-xs border border-indigo-600/50 flex items-center gap-1.5 transition"
  >
- <span>💾 دریافت دیسکت بانکی (شبا)</span>
+ <span><span aria-hidden="true">💾</span> دریافت دیسکت بانکی (شبا)</span>
  </button>
  <Link prefetch={false}
  href="/admin/exams"
  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600/50 flex items-center gap-1.5 transition"
  >
- <span>📝 ماژول امتحانات و صورتجلسات ←</span>
+ <span><span aria-hidden="true">📝</span> ماژول امتحانات و صورتجلسات ←</span>
  </Link>
  </div>
  </div>
@@ -234,7 +235,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  {toastMessage && (
  <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
  <div className="flex items-center gap-2">
- <span className="text-lg">📢</span>
+ <span className="text-lg"><span aria-hidden="true">📢</span></span>
  <span>{toastMessage}</span>
  </div>
  <button onClick={() => setToastMessage(null)} className="text-emerald-700 font-black">✕</button>
@@ -251,7 +252,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>📋 کارتابل فیش‌های حق‌التدریس اساتید</span>
+ <span><span aria-hidden="true">📋</span> کارتابل فیش‌های حق‌التدریس اساتید</span>
  </button>
 
  <button
@@ -262,7 +263,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>🧬 پایش تردد بیومتریک و پیوستگی کلاس‌ها (Chain Matching)</span>
+ <span><span aria-hidden="true">🧬</span> پایش تردد بیومتریک و پیوستگی کلاس‌ها (Chain Matching)</span>
  </button>
 
  <button
@@ -273,7 +274,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>📜 ابلاغیه‌ها و صدور احکام تدریس (E-Sign)</span>
+ <span><span aria-hidden="true">📜</span> ابلاغیه‌ها و صدور احکام تدریس (E-Sign)</span>
  </button>
 
  <button
@@ -284,7 +285,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>🏥 بیمه تامین اجتماعی، مالیات و مساعده</span>
+ <span><span aria-hidden="true">🏥</span> بیمه تامین اجتماعی، مالیات و مساعده</span>
  </button>
 
  <button
@@ -295,7 +296,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>📦 تجمیع اوراق امتحانی و بایگانی (No Sheet, No Pay)</span>
+ <span><span aria-hidden="true">📦</span> تجمیع اوراق امتحانی و بایگانی (No Sheet, No Pay)</span>
  </button>
 
  <button
@@ -306,7 +307,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>🏷️ جدول تعرفه پایه مرتبه علمی</span>
+ <span><span aria-hidden="true">🏷️</span> جدول تعرفه پایه مرتبه علمی</span>
  </button>
 
  <button
@@ -317,7 +318,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>⚙️ موتور ضرایب پویا (تئوری/عملی/ارشد/دکتری)</span>
+ <span><span aria-hidden="true">⚙️</span> موتور ضرایب پویا (تئوری/عملی/ارشد/دکتری)</span>
  </button>
 
  <button
@@ -328,7 +329,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>📝 قرارداد‌ها و سقف موظفی</span>
+ <span><span aria-hidden="true">📝</span> قرارداد‌ها و سقف موظفی</span>
  </button>
 
  <button
@@ -339,7 +340,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>💳 صدور دیسکت پرداخت بانکی (شبا)</span>
+ <span><span aria-hidden="true">💳</span> صدور دیسکت پرداخت بانکی (شبا)</span>
  </button>
 
  <button
@@ -350,7 +351,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  : 'text-slate-600 hover:bg-slate-100'
  }`}
  >
- <span>⚙️ ضرایب و قوانین محاسبه</span>
+ <span><span aria-hidden="true">⚙️</span> ضرایب و قوانین محاسبه</span>
  </button>
  </div>
 
@@ -379,7 +380,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in">
  <div className="p-4 bg-indigo-950 text-white flex items-center justify-between print:hidden">
  <div className="flex items-center gap-2">
- <span className="text-xl">📜</span>
+ <span className="text-xl"><span aria-hidden="true">📜</span></span>
  <div>
  <h3 className="font-extrabold text-sm sm:text-base">
  ابلاغیه رسمی تدریس{universityTitle ? ` — ${universityTitle}` : ''}
@@ -472,7 +473,8 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  onClick={() => window.print()}
  className="px-6 py-2 rounded-xl bg-indigo-900 text-white font-black text-xs shadow"
  >
- 🖨️ پرینت حکم
+ 
+ <span aria-hidden="true">🖨️</span> پرینت حکم
  </button>
  </div>
  </div>
@@ -541,7 +543,8 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  {/* Course Breakdown Table */}
  <div>
  <h4 className="font-black text-slate-900 text-xs mb-2">
- 📚 ریز دروس تدریس‌شده و محاسبه واحد‌های معادل (Coefficients & Equivalent Units):
+ 
+ <span aria-hidden="true">📚</span> ریز دروس تدریس‌شده و محاسبه واحد‌های معادل (Coefficients & Equivalent Units):
  </h4>
  <div className="overflow-x-auto border border-slate-200 rounded-xl">
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
@@ -584,7 +587,8 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  {/* Earnings */}
  <div className="p-4 bg-emerald-50/50 rounded-2xl border border-emerald-200 space-y-2">
  <h4 className="font-black text-emerald-950 text-xs border-b border-emerald-200 pb-1.5">
- 💵 کارکرد و حق‌التدریس ناخالص:
+ 
+ <span aria-hidden="true">💵</span> کارکرد و حق‌التدریس ناخالص:
  </h4>
  <div className="flex justify-between text-xs">
  <span className="text-slate-600">مجموع کل واحد‌های معادل تدریس:</span>
@@ -613,7 +617,8 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  {/* Deductions */}
  <div className="p-4 bg-rose-50/50 rounded-2xl border border-rose-200 space-y-2">
  <h4 className="font-black text-rose-950 text-xs border-b border-rose-200 pb-1.5">
- 📉 کسورات قانونی، انضباطی و مالیاتی:
+ 
+ <span aria-hidden="true">📉</span> کسورات قانونی، انضباطی و مالیاتی:
  </h4>
  <div className="flex justify-between text-xs">
  <span className="text-slate-600">مالیات تکلیفی ۱۰٪ (ماده ۸۶ ق.م.م):</span>
@@ -702,7 +707,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  }}
  className="px-6 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow flex items-center gap-1.5"
  >
- <span>🖨️ پرینت رسمی فیش حقوقی</span>
+ <span><span aria-hidden="true">🖨️</span> پرینت رسمی فیش حقوقی</span>
  </button>
  </div>
  </div>

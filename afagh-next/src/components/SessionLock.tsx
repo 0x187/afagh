@@ -132,7 +132,7 @@ export default function SessionLock({ name, timeoutMin = 15, initialLocked = fal
           (با رمز خالی → «رمز عبور را وارد کنید»). */}
       <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full border border-slate-300 overflow-hidden">
         <div className="bg-slate-900 text-white px-5 py-4 text-center">
-          <div className="text-3xl">🔒</div>
+          <div className="text-3xl"><span aria-hidden="true">🔒</span></div>
           <h3 className="font-extrabold text-sm mt-1">صفحه به‌علت بیکاری قفل شد</h3>
           <p className="text-2xs text-slate-300 mt-1">{name} — برای ادامه رمز عبور را وارد کنید.</p>
         </div>
@@ -154,7 +154,7 @@ export default function SessionLock({ name, timeoutMin = 15, initialLocked = fal
             disabled={busy}
             className="w-full rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-black text-sm py-2.5"
           >
-            {busy ? 'در حال بررسی…' : '🔓 بازگشایی'}
+            {busy ? 'در حال بررسی…' : <><span aria-hidden="true">{"🔓"}</span>{" بازگشایی"}</>}
           </button>
         </form>
         {/* خروج از حساب — فرم جدا (فرم تودرتو نامعتبر است): نشست می‌بندد و به /login می‌رود.
@@ -167,7 +167,8 @@ export default function SessionLock({ name, timeoutMin = 15, initialLocked = fal
             type="submit"
             className="w-full rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-black text-xs py-2 transition-colors"
           >
-            🚪 خروج از حساب کاربری
+            
+            <span aria-hidden="true">🚪</span> خروج از حساب کاربری
           </button>
         </form>
       </div>

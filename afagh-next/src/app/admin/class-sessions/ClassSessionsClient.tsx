@@ -104,7 +104,7 @@ export default function ClassSessionsClient({
  return (
  <div className="space-y-4" dir="rtl">
  <div className="overflow-hidden rounded-2xl border border-slate-800/20 bg-gradient-to-l from-slate-900 via-slate-800 to-indigo-900 p-4 text-white shadow-lg">
- <h1 className="text-lg font-black">📅 مدیریت جلسات درس</h1>
+ <h1 className="text-lg font-black"><span aria-hidden="true">📅</span> مدیریت جلسات درس</h1>
  <p className="mt-1 text-xs text-slate-200/90">
  انتخاب نیمسال و درس → جدول کامل جلسات با پرچم‌های «تعطیل / فوق‌برنامه / فعال»، مهر‌های زمانی ممیزی،
  و میان‌بر «لیست دانشجویان» برای حضور و غیاب همان درس.
@@ -180,7 +180,8 @@ export default function ClassSessionsClient({
  href={`/admin/reports?kind=attendance-list&term=${encodeURIComponent(termCode)}&courseCode=${encodeURIComponent(selected.code)}`}
  className="rounded-lg bg-indigo-700 px-3 py-1.5 text-2xs font-black text-white hover:bg-indigo-800"
  >
- 👥 لیست دانشجویان (حضور و غیاب)
+ 
+ <span aria-hidden="true">👥</span> لیست دانشجویان (حضور و غیاب)
  </a>
  </div>
  )}

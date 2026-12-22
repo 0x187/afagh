@@ -136,7 +136,7 @@ export default function StudentFormulaClient() {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">🎯 فرمول ویژهٔ شهریهٔ دانشجو</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🎯</span> فرمول ویژهٔ شهریهٔ دانشجو</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               مبلغ ثابت و نرخ واحد اختصاصی که جایگزین قاعدهٔ عمومی شهریه می‌شود (اولویت: ترم خاص، بعد همهٔ ترم‌ها)
             </p>

@@ -134,7 +134,7 @@ export default function CodeMapTab({ domains, sourceCode }: { domains: DomainDef
  <option value="IGNORED">نادیده‌گرفته</option>
  </select>
  <input className="input md:col-span-3" placeholder="جست‌وجو در کد یا عنوان…" value={q} onChange={e => setQ(e.target.value)} />
- <button className="btn-ghost md:col-span-2" disabled={!!busy} onClick={runAuto}>{busy === 'auto' ? '…' : '✨ پیشنهاد خودکار'}</button>
+ <button className="btn-ghost md:col-span-2" disabled={!!busy} onClick={runAuto}>{busy === 'auto' ? '…' : <><span aria-hidden="true">{"✨"}</span>{" پیشنهاد خودکار"}</>}</button>
  <button className="btn-primary md:col-span-2" disabled={!!busy} onClick={confirmAll}>{busy === 'confirm' ? '…' : '✓ تأیید همهٔ پیشنهادها'}</button>
  </div>
 
@@ -158,8 +158,8 @@ export default function CodeMapTab({ domains, sourceCode }: { domains: DomainDef
  onDone={r => { setReport(r); load(); }}
  />
  <div className="flex flex-wrap gap-2">
- <a className="btn-ghost" href={`/api/admin/migration/export?kind=codes&sourceCode=${encodeURIComponent(sourceCode)}`}>⬇ خروجی اکسل همهٔ نگاشت‌ها</a>
- <a className="btn-ghost" href={`/api/admin/migration/export?kind=codes&sourceCode=${encodeURIComponent(sourceCode)}&domain=${domain}`}>⬇ خروجی همین دامنه</a>
+ <a className="btn-ghost" href={`/api/admin/migration/export?kind=codes&sourceCode=${encodeURIComponent(sourceCode)}`}><span aria-hidden="true">⬇</span> خروجی اکسل همهٔ نگاشت‌ها</a>
+ <a className="btn-ghost" href={`/api/admin/migration/export?kind=codes&sourceCode=${encodeURIComponent(sourceCode)}&domain=${domain}`}><span aria-hidden="true">⬇</span> خروجی همین دامنه</a>
  </div>
  <ReportBox report={report} />
  </div>
@@ -178,7 +178,7 @@ export default function CodeMapTab({ domains, sourceCode }: { domains: DomainDef
  <tr className="text-slate-500">
  <th scope="col" className="p-2">کد قدیمی</th><th scope="col" className="p-2">عنوان قدیمی</th>
  <th scope="col" className="p-2">معادل در سامانهٔ جدید</th>
- <th scope="col" className="p-2">🔁 کد جدید (جایگزین می‌شود)</th>
+ <th scope="col" className="p-2"><span aria-hidden="true">🔁</span> کد جدید (جایگزین می‌شود)</th>
  <th scope="col" className="p-2">اطمینان</th>
  <th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2"></th>
  </tr>

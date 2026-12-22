@@ -35,7 +35,7 @@ export default function BankDisketteTab({ state, api }: Props) {
  onClick={handleExportBankDiskette}
  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 text-white font-extrabold text-xs shadow flex items-center gap-1.5 transition"
  >
- <span>💾 بارگیری مستقیم فایل دیسکت بانکی (CSV/TXT)</span>
+ <span><span aria-hidden="true">💾</span> بارگیری مستقیم فایل دیسکت بانکی (CSV/TXT)</span>
  </button>
  </div>
 

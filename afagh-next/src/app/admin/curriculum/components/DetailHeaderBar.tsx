@@ -25,7 +25,7 @@ export default function DetailHeaderBar() {
  <div className="bg-indigo-900/95 text-white rounded-2xl shadow-sm border border-indigo-700/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
  <div>
  <div className="flex items-center gap-2 flex-wrap">
- <span className="font-extrabold">📄 {selectedVersion.title}</span>
+ <span className="font-extrabold"><span aria-hidden="true">📄</span> {selectedVersion.title}</span>
  <span className={`px-2.5 py-0.5 rounded-full text-3xs font-black ${(STATUS_UI[selectedVersion.status] ?? { cls: 'bg-slate-200 text-slate-800' }).cls}`}>
  {(STATUS_UI[selectedVersion.status] ?? { label: selectedVersion.status }).label}
  </span>
@@ -43,7 +43,8 @@ export default function DetailHeaderBar() {
  disabled={busy}
  className="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- 🔁 ایجاد نسخهٔ جدید (R+1)
+ 
+ <span aria-hidden="true">🔁</span> ایجاد نسخهٔ جدید (R+1)
  </button>
  </div>
  )}

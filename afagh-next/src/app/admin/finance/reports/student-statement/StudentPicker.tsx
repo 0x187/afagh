@@ -111,12 +111,13 @@ export default function StudentPicker({
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-5 text-white shadow-lg">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">📄 صورت‌حساب / کارنامهٔ مالی دانشجو</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📄</span> صورت‌حساب / کارنامهٔ مالی دانشجو</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               دانشجو را جستجو کنید؛ سند رسمی ترم‌به‌ترم با امکان چاپ A4 باز می‌شود
             </p>
             <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
-              🏛️ {universityTitle}
+              
+              <span aria-hidden="true">🏛️</span> {universityTitle}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -124,13 +125,15 @@ export default function StudentPicker({
               href="/admin/finance/reports"
               className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
             >
-              ↩️ مرکز گزارش‌ها
+              
+              <span aria-hidden="true">↩️</span> مرکز گزارش‌ها
             </Link>
             <Link prefetch={false}
               href="/admin/finance"
               className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
             >
-              🗂️ کارتابل مالی
+              
+              <span aria-hidden="true">🗂️</span> کارتابل مالی
             </Link>
           </div>
         </div>
@@ -153,7 +156,7 @@ export default function StudentPicker({
       <div className="card flex flex-wrap items-center gap-2 p-3">
         <form action="/admin/finance/reports/student-statement" method="get" className="min-w-[220px] flex-1">
           <div className="relative">
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><span aria-hidden="true">🔍</span></span>
             <input
               name="q"
               value={query}
@@ -172,7 +175,8 @@ export default function StudentPicker({
               : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
           }`}
         >
-          ⚠️ فقط بدهکاران
+          
+          <span aria-hidden="true">⚠️</span> فقط بدهکاران
         </button>
         <select
           value={sort}
@@ -246,7 +250,8 @@ export default function StudentPicker({
                         href={`/admin/finance/reports/student-statement?studentId=${s.studentId}`}
                         className="inline-block rounded-lg bg-gradient-to-l from-emerald-600 to-teal-700 px-3 py-1.5 text-2xs font-black text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-800"
                       >
-                        📄 صورت حساب
+                        
+                        <span aria-hidden="true">📄</span> صورت حساب
                       </Link>
                     </td>
                   </tr>
@@ -255,7 +260,7 @@ export default function StudentPicker({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="p-10 text-center text-slate-400">
-                    <div className="text-3xl">🔎</div>
+                    <div className="text-3xl"><span aria-hidden="true">🔎</span></div>
                     <div className="mt-2 text-xs font-bold">دانشجویی با این جستجو یافت نشد</div>
                   </td>
                 </tr>

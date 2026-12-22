@@ -12,7 +12,7 @@ export default async function ProfVirtualClassRecordingsPage() {
     <div className="max-w-5xl mx-auto space-y-4" dir="rtl">
       <div className="card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-black text-base sm:text-lg">🎬 ضبط‌های کلاس‌های آنلاین من</h1>
+          <h1 className="font-black text-base sm:text-lg"><span aria-hidden="true">🎬</span> ضبط‌های کلاس‌های آنلاین من</h1>
           <p className="mt-1 text-xs leading-6 text-slate-500">
             فقط ضبط‌های کلاس‌های آنلاین ارائه‌هایی نمایش داده می‌شوند که استاد آن‌ها هستید.
             باز کردن هر ضبط در تاریخچهٔ ممیزی ثبت می‌شود.

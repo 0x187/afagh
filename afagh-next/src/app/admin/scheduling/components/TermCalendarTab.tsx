@@ -23,7 +23,8 @@ export default function TermCalendarTab() {
  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
  <div>
  <h3 className="font-extrabold text-slate-900 text-base">
- 📅 تعریف بازه نیمسال و تقویم آموزشی دانشگاه (تولید خودکار جلسات)
+ 
+ <span aria-hidden="true">📅</span> تعریف بازه نیمسال و تقویم آموزشی دانشگاه (تولید خودکار جلسات)
  </h3>
  <p className="text-xs text-slate-500 mt-0.5">
  از روی سطر‌های واقعی جدول schedules (روز هفته، ساعت، سالن) و تاریخ شروع نیمسال، تاریخ جلسات شمسی ساخته و در class_sessions ثبت می‌شود؛ پیش از تولید، گیت قیود سخت (تداخل استاد/سالن) اجرا می‌گردد.
@@ -32,7 +33,8 @@ export default function TermCalendarTab() {
 
  {isDeptScope ? (
  <span className="px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-600 font-bold text-xs">
- 🔒 تولید جلسات ترم برای کل دانشگاه در اختیار مدیر آموزش است
+ 
+ <span aria-hidden="true">🔒</span> تولید جلسات ترم برای کل دانشگاه در اختیار مدیر آموزش است
  </span>
  ) : (
  <button
@@ -40,7 +42,7 @@ export default function TermCalendarTab() {
  disabled={isGeneratingSessions}
  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 text-white font-extrabold text-xs shadow-md flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-wait"
  >
- <span>{isGeneratingSessions ? '⏳ در حال تولید جلسات از برنامهٔ مصوب…' : `⚡ تولید و زمان‌بندی خودکار ${faNum(calendarConfig.sessionsCount)} جلسه ترم برای کلیه دروس`}</span>
+ <span>{isGeneratingSessions ? <><span aria-hidden="true">{"⏳"}</span>{" در حال تولید جلسات از برنامهٔ مصوب…"}</> : `⚡ تولید و زمان‌بندی خودکار ${faNum(calendarConfig.sessionsCount)} جلسه ترم برای کلیه دروس`}</span>
  </button>
  )}
  </div>
@@ -124,7 +126,8 @@ export default function TermCalendarTab() {
  <div className="pt-4 border-t border-slate-200 space-y-3">
  <div className="flex items-center justify-between">
  <h4 className="font-extrabold text-slate-900 text-sm">
- 🏛️ کارتابل اداره آموزش: جلسات جبرانی ثبت‌شدهٔ این نیمسال
+ 
+ <span aria-hidden="true">🏛️</span> کارتابل اداره آموزش: جلسات جبرانی ثبت‌شدهٔ این نیمسال
  </h4>
  <span className="text-xs text-slate-500 font-bold">
  (منبع: class_sessions با isMakeUpSession = ۱)

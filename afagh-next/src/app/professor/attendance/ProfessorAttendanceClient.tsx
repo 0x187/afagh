@@ -814,7 +814,7 @@ export default function ProfessorAttendanceClient({
           </div>
         )}
         <div className="card p-8 text-center space-y-3">
-          <div className="text-4xl">📋</div>
+          <div className="text-4xl"><span aria-hidden="true">📋</span></div>
           <h2 className="text-lg font-bold">درسی برای حضوروغیاب یافت نشد</h2>
           {offerings.length === 0 ? (
             <p className="text-sm text-gray-400 leading-7">
@@ -964,13 +964,14 @@ export default function ProfessorAttendanceClient({
         onClick={() => setShowMakeupModal(true)}
         className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow transition inline-flex items-center gap-1.5"
       >
-        <span>➕ ایجاد جلسه جدید جبرانی</span>
+        <span><span aria-hidden="true">➕</span> ایجاد جلسه جدید جبرانی</span>
       </button>
       <Link prefetch={false}
         href="/professor/schedule"
         className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
       >
-        🗓️ برنامه هفتگی
+        
+        <span aria-hidden="true">🗓️</span> برنامه هفتگی
       </Link>
       <PrintTranscriptButton
         orientation="landscape"
@@ -1045,7 +1046,8 @@ export default function ProfessorAttendanceClient({
               : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50'
           }`}
         >
-          🗂️ جلسات این درس
+          
+          <span aria-hidden="true">🗂️</span> جلسات این درس
         </button>
         <button
           onClick={() => setViewMode('all')}
@@ -1055,7 +1057,8 @@ export default function ProfessorAttendanceClient({
               : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50'
           }`}
         >
-          📅 همهٔ جلسات {allSessionsFlat.length > 0 && `(${faNum(allSessionsFlat.length)})`}
+          
+          <span aria-hidden="true">📅</span> همهٔ جلسات {allSessionsFlat.length > 0 && `(${faNum(allSessionsFlat.length)})`}
         </button>
         {viewMode === 'all' && allSessionsFlat.length === 0 && (
           <span className="text-xs text-slate-500 font-bold">هنوز جلسه‌ای تولید نشده است.</span>
@@ -1066,7 +1069,7 @@ export default function ProfessorAttendanceClient({
       {viewMode === 'all' && allSessionsFlat.length > 0 && (
         <div className="hidden md:block rounded-2xl border border-slate-200 bg-white overflow-hidden">
           <div className="p-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900">📅 همهٔ جلسات کلاس‌های شما — به تفکیک درس</h3>
+            <h3 className="text-sm font-black text-slate-900"><span aria-hidden="true">📅</span> همهٔ جلسات کلاس‌های شما — به تفکیک درس</h3>
             <span className="text-2xs text-slate-500 font-bold">برای ورود به هر جلسه، روی ردیف کلیک کنید</span>
           </div>
           <div className="divide-y divide-slate-200">
@@ -1087,7 +1090,8 @@ export default function ProfessorAttendanceClient({
                           title={`این کلاس از ${faNum(o.memberCount ?? 2)} عرضه تشکیل شده؛ ثبت حضور روی همهٔ آن‌ها اعمال می‌شود.`}
                           className="text-3xs rounded-full px-2 py-0.5 font-black bg-violet-100 text-violet-800 border border-violet-200"
                         >
-                          🔗 {faNum(o.memberCount ?? 2)} عرضه
+                          
+                          <span aria-hidden="true">🔗</span> {faNum(o.memberCount ?? 2)} عرضه
                         </span>
                       ) : null}
                       <span className="text-3xs font-mono text-slate-500">({o.code})</span>
@@ -1120,7 +1124,7 @@ export default function ProfessorAttendanceClient({
                               className={`cursor-pointer border-t border-slate-100 hover:bg-indigo-50 transition ${r.isMakeUp ? 'bg-amber-50/60' : ''}`}
                             >
                               <td className="p-1.5 font-bold whitespace-nowrap text-indigo-900" dir="ltr">{faNum(r.sessionDate)}</td>
-                              <td className="p-1.5 text-center font-black">{faNum(r.sessionNo)}{r.isMakeUp ? ' 🔷' : ''}</td>
+                              <td className="p-1.5 text-center font-black">{faNum(r.sessionNo)}{r.isMakeUp ? <>{" "}<span aria-hidden="true">{"🔷"}</span></> : ''}</td>
                               <td className="p-1.5 text-center whitespace-nowrap" dir="ltr">{faNum(r.startTime)}–{faNum(r.endTime)}</td>
                               <td className="p-1.5 text-slate-600">{r.roomName || '—'}</td>
                               <td className="p-1.5 text-center">
@@ -1151,7 +1155,7 @@ export default function ProfessorAttendanceClient({
           ? 'p-4 bg-rose-900 text-rose-100 rounded-2xl shadow-xl border border-rose-700 font-bold text-sm flex items-center justify-between animate-fadeIn'
           : 'p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn'}`}>
           <div className="flex items-center gap-2">
-            <span>{toastKind === 'error' ? '⛔' : '✅'}</span>
+            <span>{toastKind === 'error' ? <><span aria-hidden="true">{"⛔"}</span></> : <><span aria-hidden="true">{"✅"}</span></>}</span>
             <span>{toastMessage}</span>
           </div>
           <button onClick={() => { if (toastTimer.current) { clearTimeout(toastTimer.current); toastTimer.current = null; } setToastMessage(null); }} className="text-white/60 hover:text-white text-xs shrink-0">✕ بستن</button>
@@ -1161,13 +1165,14 @@ export default function ProfessorAttendanceClient({
       {/* Header Bar — در موبایل فقط انتخابگر فشردهٔ بازشونده و ابزارهای جمع‌شده؛
           تا لیست دانشجویان بلافاصله بعد از آن دیده شود (بدون اسکرول طولانی). */}
       <div className="order-2 bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-3 md:p-5 shadow-lg border border-indigo-700/50 space-y-2 md:space-y-4">
-        <h1 className="sr-only md:hidden">📋 ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی</h1>
+        <h1 className="sr-only md:hidden"><span aria-hidden="true">📋</span> ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی</h1>
 
         {/* موبایل: انتخاب کلاس/جلسه/تاریخ — جمع‌شده با خلاصهٔ انتخاب فعلی */}
         <details className="md:hidden group">
           <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs">
             <span className="min-w-0 truncate font-bold">
-              📚 {currentOffering.title} · جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}
+              
+              <span aria-hidden="true">📚</span> {currentOffering.title} · جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}
             </span>
             <span className="shrink-0 rounded-lg bg-indigo-700 px-2 py-1 text-2xs font-black">تغییر ▾</span>
           </summary>
@@ -1179,7 +1184,7 @@ export default function ProfessorAttendanceClient({
         {/* موبایل: ابزارهای ثانویه (جلسه جبرانی، برنامه هفتگی، چاپ) — جمع‌شده */}
         <details className="md:hidden group">
           <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs font-bold">
-            <span>🧰 ابزارها: جلسه جبرانی، برنامه هفتگی، چاپ</span>
+            <span><span aria-hidden="true">🧰</span> ابزارها: جلسه جبرانی، برنامه هفتگی، چاپ</span>
             <span className="shrink-0 text-2xs text-indigo-200">باز کردن ▾</span>
           </summary>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -1200,7 +1205,8 @@ export default function ProfessorAttendanceClient({
                 </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                📋 ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
+                
+                <span aria-hidden="true">📋</span> ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
               </h1>
             </div>
 
@@ -1222,7 +1228,8 @@ export default function ProfessorAttendanceClient({
         <div className="p-3.5 bg-slate-900 text-white rounded-2xl border border-indigo-500/40 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-indigo-700/80 border border-indigo-400/40 flex items-center justify-center text-lg shrink-0">
-              🧬
+              
+              <span aria-hidden="true">🧬</span>
             </div>
             <div className="space-y-0.5">
               {demo ? (
@@ -1295,10 +1302,10 @@ export default function ProfessorAttendanceClient({
                   ? 'bg-purple-700 text-white'
                   : 'bg-slate-300 text-slate-800'
               }`}>
-                {currentSession.professorStatus === 'VERIFIED_PRESENT' && '🟢 حضور استاد تایید شده'}
-                {currentSession.professorStatus === 'ABSENT' && '🔴 غیبت استاد در جلسه'}
-                {currentSession.professorStatus === 'APPROVED_MAKEUP' && '🔷 جلسه جبرانی مصوب'}
-                {currentSession.professorStatus === 'UPCOMING' && '⏳ در انتظار تشکیل'}
+                {currentSession.professorStatus === 'VERIFIED_PRESENT' && <><span aria-hidden="true">{"🟢"}</span>{" حضور استاد تایید شده"}</>}
+                {currentSession.professorStatus === 'ABSENT' && <><span aria-hidden="true">{"🔴"}</span>{" غیبت استاد در جلسه"}</>}
+                {currentSession.professorStatus === 'APPROVED_MAKEUP' && <><span aria-hidden="true">{"🔷"}</span>{" جلسه جبرانی مصوب"}</>}
+                {currentSession.professorStatus === 'UPCOMING' && <><span aria-hidden="true">{"⏳"}</span>{" در انتظار تشکیل"}</>}
               </span>
               <span className="text-xs font-bold text-slate-600">
                 {currentSession.verificationDetail}
@@ -1307,7 +1314,8 @@ export default function ProfessorAttendanceClient({
 
             {currentSession.professorStatus === 'ABSENT' && (
               <p className="text-xs text-rose-800 font-extrabold leading-5">
-                ⚠️ اخطار آموزش: عدم حضور استاد در این جلسه از روی عدم ثبت اثر انگشت در گیت ورود تایید شده است. طبق ماده ۱۰ آیین‌نامه، ملزم به تعریف و برگزاری جلسه جبرانی می‌باشید.
+                
+                <span aria-hidden="true">⚠️</span> اخطار آموزش: عدم حضور استاد در این جلسه از روی عدم ثبت اثر انگشت در گیت ورود تایید شده است. طبق ماده ۱۰ آیین‌نامه، ملزم به تعریف و برگزاری جلسه جبرانی می‌باشید.
               </p>
             )}
 
@@ -1328,7 +1336,7 @@ export default function ProfessorAttendanceClient({
               }}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow transition shrink-0 flex items-center gap-1.5"
             >
-              <span>➕ ثبت جلسه جبرانی برای این غیبت</span>
+              <span><span aria-hidden="true">➕</span> ثبت جلسه جبرانی برای این غیبت</span>
             </button>
           )}
         </div>
@@ -1339,13 +1347,16 @@ export default function ProfessorAttendanceClient({
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
           <div className="flex items-center gap-3">
             <span className="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-950 font-extrabold text-xs">
-              🏛️ {currentSession.roomName}
+              
+              <span aria-hidden="true">🏛️</span> {currentSession.roomName}
             </span>
             <span className="text-xs text-slate-600 font-bold">
-              ⏰ ساعت {currentSession.startTime} الی {currentSession.endTime}
+              
+              <span aria-hidden="true">⏰</span> ساعت {currentSession.startTime} الی {currentSession.endTime}
             </span>
             <span className="text-xs text-slate-600 font-bold">
-              📚 {faNum(currentOffering.units)} واحد
+              
+              <span aria-hidden="true">📚</span> {faNum(currentOffering.units)} واحد
             </span>
           </div>
 
@@ -1355,7 +1366,7 @@ export default function ProfessorAttendanceClient({
               onClick={() => markAll('PRESENT')}
               className="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs transition flex items-center gap-1"
             >
-              <span>🟢 حضور همه در جلسه {faNum(currentSession.sessionNo)}</span>
+              <span><span aria-hidden="true">🟢</span> حضور همه در جلسه {faNum(currentSession.sessionNo)}</span>
             </button>
             <button
               onClick={() => markAll('ABSENT')}
@@ -1384,7 +1395,8 @@ export default function ProfessorAttendanceClient({
       <div className="order-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-extrabold text-lg">
-            👥
+            
+            <span aria-hidden="true">👥</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">کل دانشجویان کلاس</div>
@@ -1416,7 +1428,8 @@ export default function ProfessorAttendanceClient({
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold text-lg">
-            ⏳
+            
+            <span aria-hidden="true">⏳</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">غیبت‌های موجه</div>
@@ -1447,14 +1460,14 @@ export default function ProfessorAttendanceClient({
             disabled={savingSession}
             className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:from-slate-400 disabled:to-slate-500 disabled:cursor-wait text-white font-extrabold text-xs shadow transition inline-flex items-center justify-center gap-1.5"
           >
-            <span>{savingSession ? '⏳ در حال ذخیره…' : `💾 ثبت و تایید نهایی جلسه ${faNum(currentSession.sessionNo)}`}</span>
+            <span>{savingSession ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ذخیره…"}</> : `💾 ثبت و تایید نهایی جلسه ${faNum(currentSession.sessionNo)}`}</span>
           </button>
         </div>
 
         {/* فیلترها در موبایل پیش‌فرض جمع‌اند تا لیست اسمها بالا بیاید */}
         <details className="md:hidden rounded-2xl border border-slate-200 bg-slate-50">
           <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 px-3 text-xs font-bold text-slate-700">
-            <span>🔍 جست‌وجو، فیلتر و مرتب‌سازی</span>
+            <span><span aria-hidden="true">🔍</span> جست‌وجو، فیلتر و مرتب‌سازی</span>
             <span className="shrink-0 text-2xs text-slate-500">باز کردن ▾</span>
           </summary>
           <div className="p-2 pt-0 flex flex-col gap-2">
@@ -1641,7 +1654,8 @@ export default function ProfessorAttendanceClient({
                         <span className="whitespace-nowrap">{st.fullName}</span>
                         {is3AbsencesWarning && (
                           <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-3xs border border-rose-300">
-                            ⚠️ ماده ۳/۱۶ (غیبت: {faNum(totalAbsentsWithCurrent)})
+                            
+                            <span aria-hidden="true">⚠️</span> ماده ۳/۱۶ (غیبت: {faNum(totalAbsentsWithCurrent)})
                           </span>
                         )}
                       </div>
@@ -1662,7 +1676,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🟢 حاضر
+                          
+                          <span aria-hidden="true">🟢</span> حاضر
                         </button>
                         <button
                           type="button"
@@ -1673,7 +1688,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🔴 غایب
+                          
+                          <span aria-hidden="true">🔴</span> غایب
                         </button>
                         <button
                           type="button"
@@ -1684,7 +1700,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🟡 موجه
+                          
+                          <span aria-hidden="true">🟡</span> موجه
                         </button>
                         <button
                           type="button"
@@ -1695,7 +1712,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🔵 تاخیر
+                          
+                          <span aria-hidden="true">🔵</span> تاخیر
                         </button>
 
                         {recorded?.status === 'LATE' && (
@@ -1742,7 +1760,8 @@ export default function ProfessorAttendanceClient({
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
           <div>
             <h3 className="font-extrabold text-slate-900 text-base">
-              📑 وضعیت و تاریخچه جلسات جبرانی ثبت‌شده
+              
+              <span aria-hidden="true">📑</span> وضعیت و تاریخچه جلسات جبرانی ثبت‌شده
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               جلساتی که مستقیماً در کلاس خالی ثبت شده یا جهت تعیین سالن ویژه به آموزش ارجاع داده شده‌اند.
@@ -1778,7 +1797,8 @@ export default function ProfessorAttendanceClient({
                       </span>
                     ) : (
                       <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-black text-xs border border-amber-300 animate-pulse">
-                        ⏳ در انتظار تخصیص کلاس توسط آموزش
+                        
+                        <span aria-hidden="true">⏳</span> در انتظار تخصیص کلاس توسط آموزش
                       </span>
                     )}
                   </div>
@@ -1791,7 +1811,7 @@ export default function ProfessorAttendanceClient({
                   </div>
                   <div>
                     <span className="text-slate-500 block">محل تشکیل:</span>
-                    <span className="font-extrabold text-indigo-950">🏛️ {req.roomName}</span>
+                    <span className="font-extrabold text-indigo-950"><span aria-hidden="true">🏛️</span> {req.roomName}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">سرفصل تدریس:</span>
@@ -1810,7 +1830,8 @@ export default function ProfessorAttendanceClient({
           <div className="bg-white rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 space-y-4 animate-scaleUp text-slate-900">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-extrabold text-base text-slate-900">
-                ➕ ایجاد و تخصیص کلاس جلسه جبرانی
+                
+                <span aria-hidden="true">➕</span> ایجاد و تخصیص کلاس جلسه جبرانی
               </h3>
               <button onClick={() => setShowMakeupModal(false)} className="text-slate-400 hover:text-slate-700" aria-label="بستن"><span aria-hidden="true">✕</span></button>
             </div>
@@ -1866,7 +1887,8 @@ export default function ProfessorAttendanceClient({
               {/* Free Classrooms Selector */}
               <div>
                 <label className="font-extrabold text-slate-900 block mb-1">
-                  🏛️ انتخاب کلاس (لیست واقعی کلاس‌های دانشگاه — هماهنگی نهایی با آموزش):
+                  
+                  <span aria-hidden="true">🏛️</span> انتخاب کلاس (لیست واقعی کلاس‌های دانشگاه — هماهنگی نهایی با آموزش):
                 </label>
                 <select
                   value={selectedRoomOptionId}
@@ -1913,7 +1935,7 @@ export default function ProfessorAttendanceClient({
                 onClick={handleCreateMakeupSession}
                 className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 text-white font-extrabold text-xs transition shadow-md"
               >
-                {selectedRoomOptionId !== 0 ? '✓ ثبت و تخصیص مستقیم کلاس جبرانی' : '🚀 ارسال به آموزش جهت تخصیص سالن'}
+                {selectedRoomOptionId !== 0 ? '✓ ثبت و تخصیص مستقیم کلاس جبرانی' : <><span aria-hidden="true">{"🚀"}</span>{" ارسال به آموزش جهت تخصیص سالن"}</>}
               </button>
               <button
                 onClick={() => setShowMakeupModal(false)}
@@ -1930,7 +1952,8 @@ export default function ProfessorAttendanceClient({
       <div className="order-8 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <h3 className="text-sm font-black text-slate-900">
-            🖨️ برگهٔ حضور کل جلسات — همهٔ جلسات در یک برگه (افقی)
+            
+            <span aria-hidden="true">🖨️</span> برگهٔ حضور کل جلسات — همهٔ جلسات در یک برگه (افقی)
           </h3>
           <PrintTranscriptButton orientation="landscape" label="چاپ / ذخیره PDF" />
         </div>

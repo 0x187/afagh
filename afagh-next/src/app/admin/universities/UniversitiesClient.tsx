@@ -39,7 +39,8 @@ export default function UniversitiesClient({ universities, connections }: { univ
  <div className="flex items-center justify-between px-1 py-0.5">
  <span className="text-xs text-slate-500">{universities.length} دانشگاه</span>
  <button onClick={() => { if (editing) setEditing(null); setShowAdd(s => !s); if (!showAdd) setTimeout(() => addCodeRef.current?.focus(), 0); }} className="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded shadow text-xs font-bold">
- ➕ {showAdd ? 'بستن فرم افزودن' : 'افزودن دانشگاه جدید'}
+ 
+ <span aria-hidden="true">➕</span> {showAdd ? 'بستن فرم افزودن' : 'افزودن دانشگاه جدید'}
  </button>
  </div>
  <table className="w-full text-xs rt rt--scroll">

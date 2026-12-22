@@ -247,7 +247,7 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
-          <h1 className="font-extrabold text-slate-800 text-base sm:text-lg">💳 امور مالی من</h1>
+          <h1 className="font-extrabold text-slate-800 text-base sm:text-lg"><span aria-hidden="true">💳</span> امور مالی من</h1>
           <p className="text-xs text-slate-500 mt-1">کارنامهٔ مالی ترم‌به‌ترم، چک‌ها و وام‌ها</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -259,13 +259,15 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
       <div className={`print:hidden rounded-xl border p-3 text-xs ${approval ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
         {approval ? (
           <p className="font-bold leading-6">
-            ✅ این کارنامه <b>تأیید کارشناس امور مالی</b> را دارد و نسخهٔ دارای رمز استعلام (QR) در چاپ شما درج می‌شود.
+            
+            <span aria-hidden="true">✅</span> این کارنامه <b>تأیید کارشناس امور مالی</b> را دارد و نسخهٔ دارای رمز استعلام (QR) در چاپ شما درج می‌شود.
             {approval.trackingCode ? <span className="font-mono text-2xs"> (کد رهگیری: {approval.trackingCode})</span> : null}
           </p>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-bold leading-6">
-              ⚠️ این نسخه <b>غیرقابل استناد</b> است. برای چاپ معتبر با رمز استعلام (QR)، درخواست تأیید کارنامهٔ مالی ثبت کنید تا کارشناس امور مالی آن را تأیید کند.
+              
+              <span aria-hidden="true">⚠️</span> این نسخه <b>غیرقابل استناد</b> است. برای چاپ معتبر با رمز استعلام (QR)، درخواست تأیید کارنامهٔ مالی ثبت کنید تا کارشناس امور مالی آن را تأیید کند.
             </p>
             <a
               href="/student/requests?process=FINANCE_STATEMENT"
@@ -289,7 +291,7 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
       {/* ═══ هشهاد سررسید چک — بیرون از بخش چاپی تا همیشه دیده شود ═══ */}
       {dueSoon.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 print:hidden">
-          <p className="text-sm font-bold text-amber-900">⚠️ چک در شرف سررسید</p>
+          <p className="text-sm font-bold text-amber-900"><span aria-hidden="true">⚠️</span> چک در شرف سررسید</p>
           <ul className="mt-1.5 space-y-1 text-xs text-amber-900">
             {dueSoon.map((c) => (
               <li key={c.id}>

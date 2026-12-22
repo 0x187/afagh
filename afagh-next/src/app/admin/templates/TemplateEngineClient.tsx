@@ -610,7 +610,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
  <div className="flex items-center gap-3.5">
  <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-3xl shadow-inner">
- 📨
+ 
+ <span aria-hidden="true">📨</span>
  </div>
  <div>
  <div className="flex items-center gap-2">
@@ -632,7 +633,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  href="/admin/exams"
  className="px-3.5 py-2 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-white font-bold text-xs border border-indigo-600/50 flex items-center gap-1.5 transition"
  >
- <span>📝 بازگشت به امتحانات ←</span>
+ <span><span aria-hidden="true">📝</span> بازگشت به امتحانات ←</span>
  </Link>
  </div>
  </div>
@@ -647,7 +648,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
  }`}
  >
- <span>📨 ۱. قالب‌های هوشمند پیامک و اعلانات</span>
+ <span><span aria-hidden="true">📨</span> ۱. قالب‌های هوشمند پیامک و اعلانات</span>
  </button>
 
  <button
@@ -658,7 +659,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
  }`}
  >
- <span>🤖 ۲. تنظیمات بات‌های پیام‌رسان (بله، ایتا، تلگرام، SMS)</span>
+ <span><span aria-hidden="true">🤖</span> ۲. تنظیمات بات‌های پیام‌رسان (بله، ایتا، تلگرام، SMS)</span>
  </button>
 
  <button
@@ -669,7 +670,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
  }`}
  >
- <span>💻 ۳. تنظیمات کلاس مجازی (BigBlueButton & Moodle)</span>
+ <span><span aria-hidden="true">💻</span> ۳. تنظیمات کلاس مجازی (BigBlueButton & Moodle)</span>
  </button>
 
  <button
@@ -680,7 +681,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
  }`}
  >
- <span>💳 ۴. تنظیمات درگاه پرداخت الکترونیک شاپرک</span>
+ <span><span aria-hidden="true">💳</span> ۴. تنظیمات درگاه پرداخت الکترونیک شاپرک</span>
  </button>
  </div>
  </div>
@@ -689,7 +690,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  {toastMessage && (
  <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in">
  <div className="flex items-center gap-2">
- <span className="text-lg">📢</span>
+ <span className="text-lg"><span aria-hidden="true">📢</span></span>
  <span>{toastMessage}</span>
  </div>
  <button onClick={() => setToastMessage(null)} className="text-emerald-700 font-black">✕</button>
@@ -705,7 +706,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="lg:col-span-4 card space-y-3">
  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
  <h3 className="font-black text-slate-900 text-sm">
- 📋 کاتالوگ رویداد‌های اطلاع‌رسانی
+ 
+ <span aria-hidden="true">📋</span> کاتالوگ رویداد‌های اطلاع‌رسانی
  </h3>
  <span className="text-3xs text-slate-500 font-bold">انتخاب جهت ویرایش</span>
  </div>
@@ -745,7 +747,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
 
  <div className="flex items-center justify-between text-3xs mt-2 pt-1 border-t border-white/10">
  <span className={isSelected ? 'text-indigo-300' : 'text-slate-400'}>
- کانال: 📲 چندکاناله (SMS + Bale + Eitaa)
+ 
+ کانال: <span aria-hidden="true">📲</span> چندکاناله (SMS + Bale + Eitaa)
  </span>
  <span className={isSelected ? 'text-emerald-300 font-bold' : 'text-emerald-700 font-bold'}>
  ✓ فعال
@@ -781,7 +784,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  disabled={savingTemplate}
  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow flex items-center gap-1.5 transition disabled:opacity-50"
  >
- <span>💾 {savingTemplate ? 'در حال ذخیره…' : 'ذخیره قالب در دیتابیس'}</span>
+ <span><span aria-hidden="true">💾</span> {savingTemplate ? 'در حال ذخیره…' : 'ذخیره قالب در دیتابیس'}</span>
  </button>
  </div>
 
@@ -789,26 +792,30 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  {selectedEventCode === 'EXAM_ABSENCE' && (
  <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 space-y-2 text-xs">
  <span className="font-black text-amber-950 block">
- 💡 الگو‌های آماده جهت اعمال سریع لحن پیامک:
+ 
+ <span aria-hidden="true">💡</span> الگو‌های آماده جهت اعمال سریع لحن پیامک:
  </span>
  <div className="flex flex-wrap items-center gap-2">
  <button
  onClick={() => handleApplyAbsenceTone('HELPFUL')}
  className="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300 shadow-xs"
  >
- ۱. لحن راهنما (گواهی پزشکی در پرتال) 🏥
+ 
+ ۱. لحن راهنما (گواهی پزشکی در پرتال) <span aria-hidden="true">🏥</span>
  </button>
  <button
  onClick={() => handleApplyAbsenceTone('WARNING')}
  className="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-100 text-rose-900 font-bold text-xs border border-rose-300 shadow-xs"
  >
- ۲. لحن اخطار و ارجاع به کمیسیون ⚠️
+ 
+ ۲. لحن اخطار و ارجاع به کمیسیون <span aria-hidden="true">⚠️</span>
  </button>
  <button
  onClick={() => handleApplyAbsenceTone('COMPACT')}
  className="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-100 text-indigo-900 font-bold text-xs border border-indigo-300 shadow-xs"
  >
- ۳. لحن خلاصه و کم‌هزینه (تک‌پارت) ✂️
+ 
+ ۳. لحن خلاصه و کم‌هزینه (تک‌پارت) <span aria-hidden="true">✂️</span>
  </button>
  </div>
  </div>
@@ -818,7 +825,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs">
  <div className="flex items-center justify-between">
  <span className="font-black text-slate-800">
- 🏷️ جعبه متغیر‌های پویا (جهت درج در متن، روی تگ کلیک کنید):
+ 
+ <span aria-hidden="true">🏷️</span> جعبه متغیر‌های پویا (جهت درج در متن، روی تگ کلیک کنید):
  </span>
  <span className="text-2xs text-slate-500">جایگذاری خودکار اطلاعات دانشجو</span>
  </div>
@@ -831,7 +839,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-50 border-2 border-indigo-300 text-indigo-950 font-mono font-bold text-xs shadow-xs transition hover:scale-105 flex items-center gap-1"
  title={`نمونه مقدار: ${v.sampleValue}`}
  >
- <span>➕</span>
+ <span><span aria-hidden="true">➕</span></span>
  <span>{v.tag}</span>
  <span className="text-3xs text-slate-500 font-sans font-normal">({v.label})</span>
  </button>
@@ -850,7 +858,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <input value={newVarSample} onChange={e => setNewVarSample(e.target.value)} placeholder="دکتر احمدی" className="mt-1 w-32 rounded border px-2 py-1.5 text-xs" />
  </label>
  <button onClick={handleAddVariable} className="rounded-lg bg-indigo-700 px-3 py-1.5 text-2xs font-black text-white hover:bg-indigo-800">
- ➕ افزودن متغیر
+ 
+ <span aria-hidden="true">➕</span> افزودن متغیر
  </button>
  </div>
  </div>
@@ -875,7 +884,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="bg-slate-900 text-white p-4 rounded-3xl border-4 border-slate-800 shadow-xl space-y-3">
  <div className="flex items-center justify-between border-b border-slate-800 pb-2">
  <div className="flex items-center gap-1.5 text-xs text-slate-400">
- <span>📱 پیام دریافتی روی تلفن همراه</span>
+ <span><span aria-hidden="true">📱</span> پیام دریافتی روی تلفن همراه</span>
  </div>
  <span className="text-3xs font-mono text-emerald-400">سامانه جامع آفاق</span>
  </div>
@@ -895,7 +904,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="p-4 bg-indigo-50/70 rounded-3xl border border-indigo-200 space-y-3 text-xs flex flex-col justify-between">
  <div className="space-y-2">
  <h4 className="font-black text-indigo-950 text-xs sm:text-sm">
- 📲 تست زنده ارسال پیام به کانال‌های ارتباطی:
+ 
+ <span aria-hidden="true">📲</span> تست زنده ارسال پیام به کانال‌های ارتباطی:
  </h4>
 
  {/* Channel Selector */}
@@ -910,7 +920,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  : 'bg-white text-slate-700 border border-slate-300'
  }`}
  >
- {ch === 'SMS' ? '📲 پیامک' : ch === 'BALE' ? '🟢 بله' : ch === 'EITAA' ? '🟠 ایتا' : ch === 'TELEGRAM' ? '🔵 تلگرام' : '🟣 سروش'}
+ {ch === 'SMS' ? <><span aria-hidden="true">{"📲"}</span>{" پیامک"}</> : ch === 'BALE' ? <><span aria-hidden="true">{"🟢"}</span>{" بله"}</> : ch === 'EITAA' ? <><span aria-hidden="true">{"🟠"}</span>{" ایتا"}</> : ch === 'TELEGRAM' ? <><span aria-hidden="true">{"🔵"}</span>{" تلگرام"}</> : <><span aria-hidden="true">{"🟣"}</span>{" سروش"}</>}
  </button>
  ))}
  </div>
@@ -933,7 +943,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  disabled={isSendingTest}
  className="w-full py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-xs shadow transition flex items-center justify-center gap-1.5"
  >
- <span>🚀 {isSendingTest ? 'در حال ارسال تست…' : `ارسال آزمایشی از طریق ${testChannel}`}</span>
+ <span><span aria-hidden="true">🚀</span> {isSendingTest ? 'در حال ارسال تست…' : `ارسال آزمایشی از طریق ${testChannel}`}</span>
  </button>
  </div>
  </div>
@@ -949,7 +959,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="card space-y-5">
  <div className="border-b border-slate-200 pb-3">
  <h2 className="text-base font-black text-slate-900">
- 🤖 پیکربندی بات‌های پیام‌رسان‌های ایرانی و پیامک (Bale, Eitaa, Telegram, Soroush & SMS)
+ 
+ <span aria-hidden="true">🤖</span> پیکربندی بات‌های پیام‌رسان‌های ایرانی و پیامک (Bale, Eitaa, Telegram, Soroush & SMS)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  تنظیم کلید‌های دسترسی API، وب‌هوک‌ها و ارسال مستقیم اعلانات، غیبت‌ها، نمرات و یادآوری‌ها به حساب کاربری دانشجویان و اساتید
@@ -1187,7 +1198,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  onClick={handleSaveBots}
  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow flex items-center gap-1.5"
  >
- <span>💾 ذخیره تنظیمات بات‌ها و پیام‌رسان‌ها</span>
+ <span><span aria-hidden="true">💾</span> ذخیره تنظیمات بات‌ها و پیام‌رسان‌ها</span>
  </button>
  </div>
  </div>
@@ -1201,7 +1212,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
  <div>
  <h2 className="text-base font-black text-slate-900">
- 💻 پیکربندی وب‌سرویس کلاس‌های مجازی (BigBlueButton API & Moodle WS)
+ 
+ <span aria-hidden="true">💻</span> پیکربندی وب‌سرویس کلاس‌های مجازی (BigBlueButton API & Moodle WS)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  محل تنظیم آدرس سرور BBB، کد امنیتی Salt، اتصال Moodle SSO و هدایت خودکار دانشجو و استاد به جلسات آنلاین
@@ -1213,7 +1225,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  disabled={isTestingBbb}
  className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-black text-xs shadow flex items-center gap-1.5"
  >
- <span>{isTestingBbb ? 'در حال تست ارتباط…' : '🔍 تست اتصال زنده سرور BBB'}</span>
+ <span>{isTestingBbb ? 'در حال تست ارتباط…' : <><span aria-hidden="true">{"🔍"}</span>{" تست اتصال زنده سرور BBB"}</>}</span>
  </button>
  </div>
 
@@ -1227,7 +1239,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  {/* BigBlueButton URL & Secret */}
  <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
  <h3 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
- <span>📡</span>
+ <span><span aria-hidden="true">📡</span></span>
  <span>تنظیمات هسته BigBlueButton Server</span>
  </h3>
 
@@ -1267,7 +1279,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  {/* Moodle LMS Bridge */}
  <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
  <h3 className="font-black text-slate-900 text-sm flex items-center gap-1.5">
- <span>🎓</span>
+ <span><span aria-hidden="true">🎓</span></span>
  <span>تنظیمات اتصال به سامانه Moodle LMS</span>
  </h3>
 
@@ -1304,7 +1316,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  onClick={handleSaveBbb}
  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow flex items-center gap-1.5"
  >
- <span>💾 ذخیره تنظیمات کلاس‌های مجازی</span>
+ <span><span aria-hidden="true">💾</span> ذخیره تنظیمات کلاس‌های مجازی</span>
  </button>
  </div>
  </div>
@@ -1318,7 +1330,8 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
  <div>
  <h2 className="text-base font-black text-slate-900">
- 💳 پیکربندی درگاه پرداخت اینترنتی شبکه شاپرک (Iranian PSP Gateway)
+ 
+ <span aria-hidden="true">💳</span> پیکربندی درگاه پرداخت اینترنتی شبکه شاپرک (Iranian PSP Gateway)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  تنظیم ترمینال‌های پذیرندگی بانکی، کلید‌های تراکنش و تست پرداخت آنلاین شهریه و هزینه‌های تحصیلی
@@ -1330,7 +1343,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  disabled={isTestingShaparak}
  className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-black text-xs shadow flex items-center gap-1.5"
  >
- <span>{isTestingShaparak ? 'در حال دریافت توکن شاپرک…' : '🔍 تست صدور توکن تراکنش'}</span>
+ <span>{isTestingShaparak ? 'در حال دریافت توکن شاپرک…' : <><span aria-hidden="true">{"🔍"}</span>{" تست صدور توکن تراکنش"}</>}</span>
  </button>
  </div>
 
@@ -1418,7 +1431,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  onClick={handleSavePay}
  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow flex items-center gap-1.5"
  >
- <span>💾 ذخیره تنظیمات درگاه شاپرک</span>
+ <span><span aria-hidden="true">💾</span> ذخیره تنظیمات درگاه شاپرک</span>
  </button>
  </div>
  </div>

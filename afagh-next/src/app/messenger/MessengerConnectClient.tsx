@@ -144,7 +144,7 @@ export default function MessengerConnectClient() {
       </label>
 
       <button onClick={mint} disabled={busy} className="w-full rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-black text-white hover:bg-indigo-800 disabled:opacity-40">
-        {busy ? '⏳…' : '🎫 صدور کد اتصال یک‌بارمصرف'}
+        {busy ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"🎫"}</span>{" صدور کد اتصال یک‌بارمصرف"}</>}
       </button>
 
       {code && (
@@ -160,7 +160,7 @@ export default function MessengerConnectClient() {
           >
             <span id="link-code">/start {code}</span>
             <span className="mr-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-              {copied ? '✅ کپی شد' : '📋 کپی'}
+              {copied ? <><span aria-hidden="true">{"✅"}</span>{" کپی شد"}</> : <><span aria-hidden="true">{"📋"}</span>{" کپی"}</>}
             </span>
           </button>
           {waiting && (

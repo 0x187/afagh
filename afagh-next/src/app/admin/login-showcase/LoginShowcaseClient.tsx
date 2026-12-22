@@ -110,7 +110,7 @@ export default function LoginShowcaseClient({ universities, notices, slides }: {
  فعال و قابل نمایش در صفحه ورود
  </label>
  <div className="flex gap-2">
- <button disabled={busy} className="btn-primary text-xs" onClick={() => run(() => saveNoticeAction(editN as any), 'اطلاعیه ذخیره شد.')}>💾 ذخیره</button>
+ <button disabled={busy} className="btn-primary text-xs" onClick={() => run(() => saveNoticeAction(editN as any), 'اطلاعیه ذخیره شد.')}><span aria-hidden="true">💾</span> ذخیره</button>
  <button disabled={busy} className="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:underline" onClick={() => setEditN(null)}>انصراف</button>
  </div>
  </div>
@@ -173,7 +173,8 @@ export default function LoginShowcaseClient({ universities, notices, slides }: {
  <div className="flex flex-wrap items-center gap-2">
  <input className={`${inputCls} flex-1 min-w-52`} dir="ltr" value={editS.imageUrl ?? ''} onChange={e => setEditS({ ...editS, imageUrl: e.target.value })} placeholder="https://… یا /uploads/…" />
  <label className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">
- 📤 آپلود تصویر
+ 
+ <span aria-hidden="true">📤</span> آپلود تصویر
  <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" disabled={busy}
  onChange={e => { const f = e.target.files?.[0]; if (f) uploadSlideImage(f, url => setEditS(s => ({ ...(s ?? {}), imageUrl: url }))); e.target.value = ''; }} />
  </label>
@@ -190,7 +191,7 @@ export default function LoginShowcaseClient({ universities, notices, slides }: {
  فعال و قابل نمایش در صفحه ورود
  </label>
  <div className="flex gap-2">
- <button disabled={busy} className="btn-primary text-xs" onClick={() => run(() => saveSlideAction(editS as any), 'اسلاید ذخیره شد.')}>💾 ذخیره</button>
+ <button disabled={busy} className="btn-primary text-xs" onClick={() => run(() => saveSlideAction(editS as any), 'اسلاید ذخیره شد.')}><span aria-hidden="true">💾</span> ذخیره</button>
  <button disabled={busy} className="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:underline" onClick={() => setEditS(null)}>انصراف</button>
  </div>
  </div>
@@ -200,7 +201,7 @@ export default function LoginShowcaseClient({ universities, notices, slides }: {
  <div className="flex items-center gap-3 min-w-0">
  {s.imageUrl
  ? <img src={s.imageUrl} alt="" className="h-14 w-24 object-cover rounded-lg border shrink-0" />
- : <div className="h-14 w-24 rounded-lg bg-gradient-to-l from-emerald-700 to-teal-900 flex items-center justify-center text-white text-lg shrink-0">🖼️</div>}
+ : <div className="h-14 w-24 rounded-lg bg-gradient-to-l from-emerald-700 to-teal-900 flex items-center justify-center text-white text-lg shrink-0"><span aria-hidden="true">🖼️</span></div>}
  <div className="min-w-0">
  <p className="text-sm font-extrabold text-slate-900 truncate">{s.title}</p>
  <p className="text-xs text-slate-500 truncate">{s.subtitle || '—'}</p>
@@ -252,7 +253,8 @@ export default function LoginShowcaseClient({ universities, notices, slides }: {
  <form action={async fd => { await run(async () => { await uploadShowcaseLogoAction(fd); }, `ارم ${u.code} ذخیره شد.`); }} className="flex items-center gap-2">
  <input type="hidden" name="universityId" value={u.id} />
  <label className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold cursor-pointer">
- 📤 {u.logoUrl ? 'تعویض ارم' : 'آپلود ارم'}
+ 
+ <span aria-hidden="true">📤</span> {u.logoUrl ? 'تعویض ارم' : 'آپلود ارم'}
  <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" className="hidden"
  onChange={e => (e.target.form as HTMLFormElement | null)?.requestSubmit()} />
  </label>

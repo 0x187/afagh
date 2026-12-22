@@ -29,7 +29,7 @@ export default async function AdminReportsPage({
     <div className="space-y-4">
       <div className="card !p-4 bg-white border-slate-300 shadow-sm flex items-center justify-between">
         <div>
-          <h1 className="text-base font-extrabold text-slate-900">📑 مرکز گزارش‌های آموزشی (سما)</h1>
+          <h1 className="text-base font-extrabold text-slate-900"><span aria-hidden="true">📑</span> مرکز گزارش‌های آموزشی (سما)</h1>
           <p className="text-xs text-slate-500 mt-0.5">فعال ترم، خلاصه وضعیت، تفکیک دانشکده/رشته، مشروطی، برترها، تکمیلی... — همه صفحه‌بندی‌شده با خروجی Excel</p>
         </div>
         <Link
@@ -37,7 +37,8 @@ export default async function AdminReportsPage({
           prefetch={false}
           className="shrink-0 rounded-xl bg-indigo-700 hover:bg-indigo-800 px-3 py-2 text-xs font-extrabold text-white shadow-sm transition"
         >
-          📊 KPI آمار ثبت‌نام ترم
+          
+          <span aria-hidden="true">📊</span> KPI آمار ثبت‌نام ترم
         </Link>
       </div>
       <ReportsClient

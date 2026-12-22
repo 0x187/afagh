@@ -82,7 +82,7 @@ export default async function PayrollPage(props: { searchParams: Promise<{ tab?:
           href="/admin/student-finance"
           className="flex items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-sm text-emerald-900 hover:bg-emerald-100 transition-colors"
         >
-          <span className="font-bold">💳 امور مالی دانشجویان — شهریه، دفتر مالی و بدهی دانشجویان</span>
+          <span className="font-bold"><span aria-hidden="true">💳</span> امور مالی دانشجویان — شهریه، دفتر مالی و بدهی دانشجویان</span>
           <span className="font-extrabold">←</span>
         </Link>
       )}

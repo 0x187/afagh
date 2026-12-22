@@ -102,7 +102,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
 
       {offering.appeals.length === 0 ? (
         <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
-          <div className="text-4xl mb-2">✅</div>
+          <div className="text-4xl mb-2"><span aria-hidden="true">✅</span></div>
           <p className="font-black text-slate-700 text-sm">اعتراضی برای این درس ثبت نشده است.</p>
         </div>
       ) : (
@@ -145,7 +145,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
               </div>
 
               <p className="leading-6 text-xs text-slate-700 bg-white border border-slate-200 rounded-xl p-3">
-                <span className="font-black text-slate-900">📩 متن اعتراض: </span>
+                <span className="font-black text-slate-900"><span aria-hidden="true">📩</span> متن اعتراض: </span>
                 {appeal.studentMessage}
               </p>
 
@@ -167,7 +167,8 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
                     onClick={() => openModal(appeal)}
                     className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs transition"
                   >
-                    ✍️ رسیدگی و بازبینی نمره
+                    
+                    <span aria-hidden="true">✍️</span> رسیدگی و بازبینی نمره
                   </button>
                   <button
                     onClick={() => onOpenAppeal(appeal)}
@@ -305,7 +306,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
             </div>
 
             {appealState?.error && (
-              <p className="text-2xs font-bold text-rose-600">⚠ {appealState.error}</p>
+              <p className="text-2xs font-bold text-rose-600"><span aria-hidden="true">⚠</span> {appealState.error}</p>
             )}
           </div>
         </div>

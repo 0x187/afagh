@@ -483,13 +483,13 @@ export default function FinancialTranscript({
           متن + کادر ضخیم (نه فقط پس‌زمینه) تا در چاپ سیاه‌وسفید هم خوانده شود. */}
       {!isFinance && !official && (
         <div className="tr-unverified-band mx-4 mb-2 mt-1.5 flex flex-wrap items-center justify-between gap-2 border-2 border-amber-700 bg-amber-50 px-2 py-1 text-3xs font-black text-amber-950">
-          <span>⚠️ این کارنامه تا تأیید و مهر کارشناس امور مالی <u>غیرقابل استناد</u> است.</span>
+          <span><span aria-hidden="true">⚠️</span> این کارنامه تا تأیید و مهر کارشناس امور مالی <u>غیرقابل استناد</u> است.</span>
           <span className="shrink-0 font-mono text-[9px] text-amber-900">وضعیت: در انتظار تأیید</span>
         </div>
       )}
       {!isFinance && official && (
         <div className="tr-official-band mx-4 mb-2 mt-1.5 flex flex-wrap items-center justify-between gap-2 border-2 border-emerald-700 bg-emerald-50 px-2 py-1 text-3xs font-black text-emerald-950">
-          <span>✅ این کارنامه با تأیید کارشناس امور مالی، دارای <u>رمز استعلام اصالت (QR)</u> است.</span>
+          <span><span aria-hidden="true">✅</span> این کارنامه با تأیید کارشناس امور مالی، دارای <u>رمز استعلام اصالت (QR)</u> است.</span>
           <span className="shrink-0 font-mono text-[9px] text-emerald-900">وضعیت: تأییدشده</span>
         </div>
       )}
@@ -1025,7 +1025,7 @@ function TotalsBlock({
                   ? `بستانکاری دانشجو: ${fa(Math.abs(totals.balance))} ریال`
                   : 'حساب تسویه است'}
               {totals.chequesPending > 0 && (
-                <span className="text-amber-700"> — ⚠️ {fa(totals.chequesPending)} ریال چک وصول‌نشده در مانده لحاظ نشده است</span>
+                <span className="text-amber-700">  — <span aria-hidden="true">⚠️</span> {fa(totals.chequesPending)} ریال چک وصول‌نشده در مانده لحاظ نشده است</span>
               )}
             </td>
           </tr>

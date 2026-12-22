@@ -266,7 +266,7 @@ export default function OfficialTranscriptView({
  </div>
  {printOptions.unverified && (
  <div className="tr-unverified-band flex flex-wrap items-center justify-between gap-2 border-b-2 border-rose-700 bg-rose-50 px-3 py-1 text-2xs font-black text-rose-950">
- <span>⚠️ نسخهٔ غیرقابل استناد — فاقد اعتبار اداری (بدون رمز تایید)</span>
+ <span><span aria-hidden="true">⚠️</span> نسخهٔ غیرقابل استناد — فاقد اعتبار اداری (بدون رمز تایید)</span>
  <span className="shrink-0 text-[9px] font-bold text-rose-800">واترمارک فعال است</span>
  </div>
  )}

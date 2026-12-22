@@ -77,7 +77,7 @@ export default function VirtualRecordingsList({ rows }: { rows: RecordingItem[] 
                       onClick={() => open(r.id)}
                       className="px-3 py-1.5 rounded-lg bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-2xs disabled:opacity-50"
                     >
-                      {openingId === r.id ? '… در حال آماده‌سازی' : '▶ پخش ضبط'}
+                      {openingId === r.id ? '… در حال آماده‌سازی' : <><span aria-hidden="true">{"▶"}</span>{" پخش ضبط"}</>}
                     </button>
                   </td>
                 </tr>

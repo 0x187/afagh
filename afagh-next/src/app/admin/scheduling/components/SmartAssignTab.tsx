@@ -54,7 +54,8 @@ export default function SmartAssignTab() {
  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
  <div className="space-y-1">
  <h2 className="font-extrabold text-sm sm:text-base">
- 🧠 پیشنهاد هوشمند موتور زمان‌بندی (واقعی — روی سرور)
+ 
+ <span aria-hidden="true">🧠</span> پیشنهاد هوشمند موتور زمان‌بندی (واقعی — روی سرور)
  </h2>
  <p className="text-xs text-indigo-200 leading-relaxed">
  اسلات‌های پیشنهادی از روی <b>درٔ دسترس بودنِ اعلام‌شدهٔ استاد</b> (پنل استاد)، <b>اشغال واقعی سالن‌ها</b>،
@@ -68,14 +69,14 @@ export default function SmartAssignTab() {
  disabled={suggestLoading || !displayedDemands.length}
  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition shadow flex items-center gap-1.5 disabled:opacity-50"
  >
- <span>{suggestLoading ? '⏳ در حال محاسبه…' : '⚡ دریافت پیشنهاد موتور'}</span>
+ <span>{suggestLoading ? <><span aria-hidden="true">{"⏳"}</span>{" در حال محاسبه…"}</> : <><span aria-hidden="true">{"⚡"}</span>{" دریافت پیشنهاد موتور"}</>}</span>
  </button>
  <button
  onClick={handleRunHealth}
  disabled={healthLoading || !selectedTermId}
  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-extrabold transition border border-white/20 disabled:opacity-50"
  >
- <span>{healthLoading ? '⏳ …' : '🩺 عارضه‌یابی برنامه (Health)'}</span>
+ <span>{healthLoading ? <><span aria-hidden="true">{"⏳"}</span>{" …"}</> : <><span aria-hidden="true">{"🩺"}</span>{" عارضه‌یابی برنامه (Health)"}</>}</span>
  </button>
  </div>
  </div>
@@ -102,7 +103,8 @@ export default function SmartAssignTab() {
  </span>
  {isDeptScope ? (
  <span className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-2xs font-bold text-indigo-100">
- 🔒 گذار فاز در اختیار مدیر آموزش است
+ 
+ <span aria-hidden="true">🔒</span> گذار فاز در اختیار مدیر آموزش است
  </span>
  ) : (
  <>
@@ -123,7 +125,7 @@ export default function SmartAssignTab() {
  className="px-3.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-extrabold disabled:opacity-50"
  title={hardConflictCount > 0 ? 'ابتدا تداخل‌های سخت را رفع کنید' : ''}
  >
- {phaseBusy ? '…' : '🚀 انتشار برنامهٔ نهایی'}
+ {phaseBusy ? '…' : <><span aria-hidden="true">{"🚀"}</span>{" انتشار برنامهٔ نهایی"}</>}
  </button>
  )}
  </>
@@ -192,10 +194,10 @@ export default function SmartAssignTab() {
 
  {/* پیشنهادهای موتور */}
  {suggestLoading ? (
- <div className="text-center py-8 text-xs font-bold text-slate-500">⏳ موتور در حال محاسبهٔ اسلات‌های ممکن است…</div>
+ <div className="text-center py-8 text-xs font-bold text-slate-500"><span aria-hidden="true">⏳</span> موتور در حال محاسبهٔ اسلات‌های ممکن است…</div>
  ) : suggestions.length === 0 ? (
  <div className="text-center py-8 text-xs font-bold text-slate-500 space-y-1">
- <div>📭 هنوز پیشنهادی محاسبه نشده است.</div>
+ <div><span aria-hidden="true">📭</span> هنوز پیشنهادی محاسبه نشده است.</div>
  <div className="text-3xs text-slate-400">یک درس انتخاب کنید؛ اگر استاد درٔ دسترس بودن اعلام نکرده باشد، موتور صادقانه هیچ پیشنهادی برمی‌گرداند.</div>
  </div>
  ) : (
@@ -213,7 +215,8 @@ export default function SmartAssignTab() {
  </span>
  </div>
  <div className="text-2xs text-slate-600 font-bold">
- 🏫 {slot.classroomName} (ظرفیت {faNum(slot.classroomCapacity)})
+ 
+ <span aria-hidden="true">🏫</span> {slot.classroomName} (ظرفیت {faNum(slot.classroomCapacity)})
  </div>
  <div className="flex flex-wrap gap-1">
  {slot.reasons.map((r, i) => (
@@ -225,7 +228,7 @@ export default function SmartAssignTab() {
  disabled={supplying || !d?.preferredProfId}
  className="w-full py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-xs shadow disabled:opacity-40"
  >
- {supplying ? '⏳ در حال ثبت در سرور…' : '📦 عرضهٔ گروه از این پیشنهاد (درج واقعی در DB)'}
+ {supplying ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ثبت در سرور…"}</> : <><span aria-hidden="true">{"📦"}</span>{" عرضهٔ گروه از این پیشنهاد (درج واقعی در DB)"}</>}
  </button>
  </div>
  );
@@ -239,7 +242,8 @@ export default function SmartAssignTab() {
  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-200">
  <div>
  <h3 className="font-extrabold text-slate-900 text-base">
- 🧩 مدل‌های چیدمان هوشمند ({faNum(AUTO_SCHEDULE_MODELS.length)} مدل)
+ 
+ <span aria-hidden="true">🧩</span> مدل‌های چیدمان هوشمند ({faNum(AUTO_SCHEDULE_MODELS.length)} مدل)
  </h3>
  <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
  هر مدل یک‌بار روی <b>ارائه‌های واقعیِ همین ترم</b> در سرور اجرا می‌شود؛ اعداد کارت‌ها از همان اجرا
@@ -252,7 +256,7 @@ export default function SmartAssignTab() {
  disabled={loadingPreviews || !selectedTermId}
  className="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white text-xs font-extrabold shadow disabled:opacity-50 shrink-0"
  >
- {loadingPreviews ? '⏳ در حال محاسبهٔ ۴ مدل…' : '🔄 پیش‌نمایش هر ۴ مدل'}
+ {loadingPreviews ? <><span aria-hidden="true">{"⏳"}</span>{" در حال محاسبهٔ ۴ مدل…"}</> : <><span aria-hidden="true">{"🔄"}</span>{" پیش‌نمایش هر ۴ مدل"}</>}
  </button>
  </div>
 
@@ -271,7 +275,7 @@ export default function SmartAssignTab() {
  >
  <div className="flex items-start justify-between gap-2">
  <div className="text-xs font-extrabold text-slate-900 leading-relaxed">{model.label}</div>
- {locked && <span className="text-sm" title="فقط مدیرگروه / مدیر آموزش">🔒</span>}
+ {locked && <span className="text-sm" title="فقط مدیرگروه / مدیر آموزش"><span aria-hidden="true">🔒</span></span>}
  </div>
  <p className="text-3xs text-slate-500 font-bold leading-relaxed">{model.hint}</p>
 
@@ -319,7 +323,7 @@ export default function SmartAssignTab() {
  className="flex-1 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-3xs disabled:opacity-40"
  title={!preview ? 'ابتدا پیش‌نمایش بگیرید' : preview.sessions === 0 ? 'موتور برای این مدل جلسه‌ای نیافت' : ''}
  >
- {applyingModelId === model.id ? '⏳ در حال ثبت…' : 'اعمال'}
+ {applyingModelId === model.id ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ثبت…"}</> : 'اعمال'}
  </button>
  </div>
  )}
@@ -374,7 +378,8 @@ export default function SmartAssignTab() {
  onClick={() => setActiveMainTab('DEPT_ROOMS')}
  className="mt-1 px-3 py-1 rounded-lg bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-3xs shadow"
  >
- 🏛️ مدیریت سهمیهٔ سالن‌ها
+ 
+ <span aria-hidden="true">🏛️</span> مدیریت سهمیهٔ سالن‌ها
  </button>
  </div>
  </div>
@@ -392,7 +397,7 @@ export default function SmartAssignTab() {
  onClick={() => setActiveMainTab('APPROVED')}
  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs shadow-md flex items-center gap-1.5 transition"
  >
- <span>📋 رفتن به گام ۶ (برنامهٔ مصوب و ثبت نهایی)</span>
+ <span><span aria-hidden="true">📋</span> رفتن به گام ۶ (برنامهٔ مصوب و ثبت نهایی)</span>
  </button>
  </div>
 

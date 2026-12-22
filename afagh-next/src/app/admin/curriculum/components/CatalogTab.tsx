@@ -28,7 +28,7 @@ export default function CatalogTab() {
  {activeTab === 'CATALOG' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
  <div className="flex items-center justify-between">
- <h3 className="font-extrabold text-slate-900 text-sm">🗂️ نسخه‌های این رشته</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🗂️</span> نسخه‌های این رشته</h3>
  <span className="text-2xs text-slate-500 font-bold">{isDraft ? 'حالت پیش‌نویس: ویرایش فعال' : 'حالت فقط‌خواندنی (بسته به وضعیت)'}</span>
  </div>
  <div className="overflow-x-auto">
@@ -82,7 +82,8 @@ export default function CatalogTab() {
  title="ویرایش کد/عنوان/ورودی/واحد الزامی/سقف ترم"
  className="px-3 py-1.5 rounded-lg font-extrabold text-2xs transition bg-amber-100 text-amber-900 hover:bg-amber-200"
  >
- ✏️ ویرایش
+ 
+ <span aria-hidden="true">✏️</span> ویرایش
  </button>
  ) : (
  <button
@@ -90,7 +91,8 @@ export default function CatalogTab() {
  title="پس از انتشار فقط «ورودی از/تا» قابل ویرایش است — برای تغییر محتوا نسخهٔ R+1 بسازید"
  className="px-3 py-1.5 rounded-lg font-extrabold text-2xs transition bg-slate-100 text-slate-700 hover:bg-slate-200"
  >
- 🗓️ ورودی
+ 
+ <span aria-hidden="true">🗓️</span> ورودی
  </button>
  )}
  {v.status === 'DRAFT' && (
@@ -104,7 +106,7 @@ export default function CatalogTab() {
  title="تغییر بین چارت ترم‌به‌ترم و فهرست دروس بدون ترم‌بندی"
  className="px-3 py-1.5 rounded-lg font-extrabold text-2xs transition bg-sky-100 text-sky-900 hover:bg-sky-200"
  >
- {v.planningMode === 'COURSE_LIST' ? '↔ ترم‌به‌ترم' : '↔ بدون ترم'}
+ {v.planningMode === 'COURSE_LIST' ? <><span aria-hidden="true">{"↔"}</span>{" ترم‌به‌ترم"}</> : <><span aria-hidden="true">{"↔"}</span>{" بدون ترم"}</>}
  </button>
  )}
 <Link
@@ -113,7 +115,8 @@ export default function CatalogTab() {
   className="px-3 py-1.5 rounded-lg font-extrabold text-2xs transition bg-violet-100 text-violet-900 hover:bg-violet-200"
    title="پیشنهاد چیدمان ترم از کارنامه فارغ‌التحصیل و برنامه‌ریزی ارائه"
  >
-   🧩 پیشنهاد از کارنامه
+   
+   <span aria-hidden="true">🧩</span> پیشنهاد از کارنامه
  </Link>
  {/* حذف برای هر کاتالوگی که **هنوز منتشر نشده** (پیش‌نویس/در بازبینی/
  تأییدشده). نسخهٔ منتشرشده و بایگانی‌شده حذف نمی‌شوند — بایگانی می‌شوند.
@@ -125,7 +128,8 @@ export default function CatalogTab() {
  title="حذف کامل این کاتالوگ منتشرنشده (دروس + قواعد) — برگشت‌ناپذیر"
  className="px-3 py-1.5 rounded-lg font-extrabold text-2xs transition bg-rose-100 text-rose-800 hover:bg-rose-200 disabled:opacity-40"
  >
- 🗑️ حذف
+ 
+ <span aria-hidden="true">🗑️</span> حذف
  </button>
  )}
  </div>

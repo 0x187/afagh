@@ -91,7 +91,7 @@ export default function ProfAvailabilityModal() {
  disabled={saving || !selectedTermId}
  className="px-4 py-1.5 rounded-lg bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-xs disabled:opacity-50"
  >
- {saving ? 'در حال ذخیره…' : '💾 ذخیرهٔ برنامهٔ استاد'}
+ {saving ? 'در حال ذخیره…' : <><span aria-hidden="true">{"💾"}</span>{" ذخیرهٔ برنامهٔ استاد"}</>}
  </button>
  </div>
  </div>
@@ -103,15 +103,15 @@ export default function ProfAvailabilityModal() {
  <div className="space-y-3 text-xs">
  <p className="text-2xs text-slate-600 font-bold">
  مدیر گروه می‌تواند این ماتریس را به‌نام استاد اصلاح کند. روی هر خانه کلیک کنید:
- <b className="text-emerald-700"> 🟩 اولویت</b> · <b className="text-amber-700"> 🟨 در صورت نیاز</b> · <b className="text-rose-700"> 🟥 عدم حضور</b>
+ <b className="text-emerald-700">  <span aria-hidden="true">🟩</span> اولویت</b> · <b className="text-amber-700">  <span aria-hidden="true">🟨</span> در صورت نیاز</b> · <b className="text-rose-700">  <span aria-hidden="true">🟥</span> عدم حضور</b>
  </p>
 
  {/* انتخاب همه — یک کلیک برای کل ماتریس */}
  <div className="flex flex-wrap items-center gap-1.5">
  <span className="text-3xs font-black text-slate-500">انتخاب همه:</span>
- <button type="button" onClick={() => applyAll('PREF')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-bold text-2xs hover:bg-emerald-200">🟩 همه اولویت</button>
- <button type="button" onClick={() => applyAll('AVAIL')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-2xs hover:bg-amber-200">🟨 همه در صورت نیاز</button>
- <button type="button" onClick={() => applyAll('UNAVAIL')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 font-bold text-2xs hover:bg-rose-200">🟥 همه عدم حضور</button>
+ <button type="button" onClick={() => applyAll('PREF')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-bold text-2xs hover:bg-emerald-200"><span aria-hidden="true">🟩</span> همه اولویت</button>
+ <button type="button" onClick={() => applyAll('AVAIL')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-2xs hover:bg-amber-200"><span aria-hidden="true">🟨</span> همه در صورت نیاز</button>
+ <button type="button" onClick={() => applyAll('UNAVAIL')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 font-bold text-2xs hover:bg-rose-200"><span aria-hidden="true">🟥</span> همه عدم حضور</button>
  <button type="button" onClick={() => setGrid({})} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-2xs hover:bg-slate-200">↺ بازگردانی</button>
  </div>
 
@@ -145,7 +145,7 @@ export default function ProfAvailabilityModal() {
  onClick={() => toggle(d, s.id)}
  className={`w-full py-2 rounded-lg border font-extrabold text-3xs ${cls}`}
  >
- {st === 'PREF' ? '🟩 اولویت' : st === 'AVAIL' ? '🟨 در صورت نیاز' : '🟥 عدم حضور'}
+ {st === 'PREF' ? <><span aria-hidden="true">{"🟩"}</span>{" اولویت"}</> : st === 'AVAIL' ? <><span aria-hidden="true">{"🟨"}</span>{" در صورت نیاز"}</> : <><span aria-hidden="true">{"🟥"}</span>{" عدم حضور"}</>}
  </button>
  </td>
  );

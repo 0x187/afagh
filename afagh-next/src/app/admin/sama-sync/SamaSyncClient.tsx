@@ -48,7 +48,7 @@ export default function SamaSyncClient({ terms, defaultTerm }: { terms: { termCo
 
  <div className="flex flex-wrap items-center gap-2 pt-1">
  <button name="mode" value="preview" disabled={pending} className="btn-primary !py-1.5">
- {pending ? 'در حال بررسی…' : '🔍 بررسی (بدون تغییر)'}
+ {pending ? 'در حال بررسی…' : <><span aria-hidden="true">{"🔍"}</span>{" بررسی (بدون تغییر)"}</>}
  </button>
  <button
  name="mode"
@@ -71,7 +71,8 @@ export default function SamaSyncClient({ terms, defaultTerm }: { terms: { termCo
  }}
  className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-rose-500 disabled:opacity-40"
  >
- ▶ اجرا
+ 
+ <span aria-hidden="true">▶</span> اجرا
  </button>
  <label className="flex items-center gap-1.5 text-2xs text-slate-600">
  <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="size-4" />
@@ -84,7 +85,8 @@ export default function SamaSyncClient({ terms, defaultTerm }: { terms: { termCo
  )}
  {state?.ok && state.mode === 'apply' && (
  <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
- ✅ {state.summary}
+ 
+ <span aria-hidden="true">✅</span> {state.summary}
  </p>
  )}
  {state?.ok && state.mode === 'preview' && state.summary && (
@@ -120,7 +122,8 @@ export default function SamaSyncClient({ terms, defaultTerm }: { terms: { termCo
  }}
  className="btn-ghost !py-1"
  >
- ⬇ دانلود مارک‌داون
+ 
+ <span aria-hidden="true">⬇</span> دانلود مارک‌داون
  </button>
  </div>
  <pre dir="ltr" className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-2xs leading-6 text-slate-700">

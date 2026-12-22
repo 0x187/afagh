@@ -146,7 +146,7 @@ export default function DocumentRequestUploader({ requests }: { requests: Studen
   return (
     <div className="card space-y-3">
       <div>
-        <h2 className="font-bold">📩 مدارک درخواستی آموزش از شما</h2>
+        <h2 className="font-bold"><span aria-hidden="true">📩</span> مدارک درخواستی آموزش از شما</h2>
         <p className="mt-1 text-xs text-slate-500">
           مدارکی که کارشناسان از شما خواسته‌اند این‌جا نمایش داده می‌شود. پس از بارگذاری، کیفیت فایل (ابعاد، وضوح و حجم)
           به‌صورت خودکار بررسی می‌شود و سپس کارشناس بایگانی آن را تأیید یا رد می‌کند؛ با تأیید، مدرک در بایگانی اصلی شما ثبت می‌شود.

@@ -440,7 +440,7 @@ export default function ScheduleConflictsClient({ terms }: { terms: Term[] }) {
  {visible.length === 0 && (
  <tr>
  <td colSpan={6} className="p-4 text-center text-slate-400">
- {showReviewed ? 'موردی بررسی‌شده یافت نشد.' : 'تداخلِ واقعیِ باز یافت نشد. 🎉'}
+ {showReviewed ? 'موردی بررسی‌شده یافت نشد.' : <>{"تداخلِ واقعیِ باز یافت نشد. "}<span aria-hidden="true">{"🎉"}</span></>}
  </td>
  </tr>
  )}

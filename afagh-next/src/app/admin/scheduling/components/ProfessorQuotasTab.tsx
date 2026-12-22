@@ -20,7 +20,7 @@ export default function ProfessorQuotasTab() {
  <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
  <div>
  <div className="flex items-center gap-2">
- <span className="text-xl">👨‍🏫</span>
+ <span className="text-xl"><span aria-hidden="true">👨‍🏫</span></span>
  <h3 className="font-extrabold text-slate-900 text-base">
  مدیریت سقف واحد‌ها و ویرایش مستقیم ساعات حضور اساتید توسط مدیر گروه
  </h3>
@@ -34,7 +34,7 @@ export default function ProfessorQuotasTab() {
  href="/professor/availability"
  className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-extrabold text-xs shadow transition flex items-center gap-1.5"
  >
- <span>👁️ پرتال استاد</span>
+ <span><span aria-hidden="true">👁️</span> پرتال استاد</span>
  </Link>
  </div>
 
@@ -53,7 +53,7 @@ export default function ProfessorQuotasTab() {
  <span className={`text-3xs font-bold px-2 py-0.5 rounded-full ${
  prof.hasSubmittedAvailability ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
  }`}>
- {prof.hasSubmittedAvailability ? '✅ فرم حضور ثبت‌شده' : '⏳ در انتظار تکمیل'}
+ {prof.hasSubmittedAvailability ? <><span aria-hidden="true">{"✅"}</span>{" فرم حضور ثبت‌شده"}</> : <><span aria-hidden="true">{"⏳"}</span>{" در انتظار تکمیل"}</>}
  </span>
  </div>
 
@@ -91,7 +91,7 @@ export default function ProfessorQuotasTab() {
  onClick={() => handleOpenEditProfAvailability(prof.id)}
  className="px-3 py-1.5 rounded-lg bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-xs shadow flex items-center gap-1 transition"
  >
- <span>📖 مشاهدهٔ فرم اعلامی استاد</span>
+ <span><span aria-hidden="true">📖</span> مشاهدهٔ فرم اعلامی استاد</span>
  </button>
 
  <button
@@ -101,7 +101,8 @@ export default function ProfessorQuotasTab() {
  }}
  className="text-xs text-slate-500 hover:text-indigo-900 font-bold"
  >
- برنامه ⬅️
+ 
+ برنامه <span aria-hidden="true">⬅️</span>
  </button>
  </div>
  </div>

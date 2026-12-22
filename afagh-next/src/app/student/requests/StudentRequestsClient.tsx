@@ -539,7 +539,8 @@ export default function StudentRequestsClient({
                 : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
             }`}
           >
-            📋 پیگیری درخواست‌های من ({initialRequests.length})
+            
+            <span aria-hidden="true">📋</span> پیگیری درخواست‌های من ({initialRequests.length})
           </button>
           <button
             onClick={() => setActiveTab('NEW_REQUEST')}
@@ -549,7 +550,8 @@ export default function StudentRequestsClient({
                 : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
             }`}
           >
-            ➕ ثبت درخواست جدید
+            
+            <span aria-hidden="true">➕</span> ثبت درخواست جدید
           </button>
         </div>
       </div>
@@ -648,7 +650,7 @@ export default function StudentRequestsClient({
               <div className="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <span>📝 فرم ثبت: {selectedProcess.title}</span>
+                    <span><span aria-hidden="true">📝</span> فرم ثبت: {selectedProcess.title}</span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">{selectedProcess.description}</p>
                 </div>
@@ -732,7 +734,8 @@ export default function StudentRequestsClient({
                             {remoteStatus === 'error' && (
                               <div className="flex items-center justify-between gap-2">
                                 <p className="text-2xs text-red-600 font-bold">
-                                  ⚠️ دریافت فهرست گزینه‌ها از سامانه ناموفق بود.
+                                  
+                                  <span aria-hidden="true">⚠️</span> دریافت فهرست گزینه‌ها از سامانه ناموفق بود.
                                 </p>
                                 <button
                                   type="button"
@@ -786,7 +789,7 @@ export default function StudentRequestsClient({
                     disabled={isSubmitting}
                     className="px-6 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow-md transition disabled:opacity-50"
                   >
-                    {isSubmitting ? 'در حال ارسال پرونده...' : '🚀 ثبت نهایی و ورود به گردش کار'}
+                    {isSubmitting ? 'در حال ارسال پرونده...' : <><span aria-hidden="true">{"🚀"}</span>{" ثبت نهایی و ورود به گردش کار"}</>}
                   </button>
                 </div>
               </form>
@@ -800,7 +803,7 @@ export default function StudentRequestsClient({
         <div className="space-y-4">
           {initialRequests.length === 0 ? (
             <div className="card p-12 text-center text-slate-400 space-y-3">
-              <p className="text-4xl">📭</p>
+              <p className="text-4xl"><span aria-hidden="true">📭</span></p>
               <h3 className="font-bold text-slate-700 text-sm">هیچ درخواستی در کارتابل شما ثبت نشده است.</h3>
               <p className="text-xs text-slate-400">
                 جهت دریافت گواهی اشتغال به تحصیل، تطبیق واحد، دفاع پایان‌نامه و تسویه حساب بر روی دکمه ثبت درخواست جدید کلیک کنید.
@@ -809,7 +812,8 @@ export default function StudentRequestsClient({
                 onClick={() => setActiveTab('NEW_REQUEST')}
                 className="mt-2 px-4 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-xs shadow"
               >
-                ➕ ثبت اولین درخواست
+                
+                <span aria-hidden="true">➕</span> ثبت اولین درخواست
               </button>
             </div>
           ) : (
@@ -926,7 +930,7 @@ export default function StudentRequestsClient({
                           disabled={qrLoading}
                           className="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow flex items-center gap-1 transition disabled:opacity-50"
                         >
-                          <span>🔐</span>
+                          <span><span aria-hidden="true">🔐</span></span>
                           <span>{qrLoading ? 'در حال صدور...' : 'دریافت کارنامهٔ معتبر (QR)'}</span>
                         </button>
                       )}
@@ -952,7 +956,7 @@ export default function StudentRequestsClient({
                   {hasCheckpoints && (
                     <div className="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200/70 space-y-2">
                       <h4 className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
-                        <span>🏛️ وضعیت استعلام موازی واحد‌های تسویه:</span>
+                        <span><span aria-hidden="true">🏛️</span> وضعیت استعلام موازی واحد‌های تسویه:</span>
                       </h4>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                         {req.checkpoints?.map(cp => (
@@ -966,7 +970,7 @@ export default function StudentRequestsClient({
                           >
                             <span className="block text-2xs truncate">{cp.departmentTitle}</span>
                             <span className="text-3xs block mt-0.5">
-                              {cp.isCleared === 1 ? '✓ تسویه شد' : '⏳ در انتظار تایید'}
+                              {cp.isCleared === 1 ? '✓ تسویه شد' : <><span aria-hidden="true">{"⏳"}</span>{" در انتظار تایید"}</>}
                             </span>
                           </div>
                         ))}
@@ -984,7 +988,7 @@ export default function StudentRequestsClient({
                           className="flex items-start gap-2 p-2 rounded-xl bg-white border border-slate-200"
                         >
                           <span className="text-sm">
-                            {lg.action === 'APPROVE' ? '🟢' : lg.action === 'REJECT' ? '🔴' : lg.action === 'ESCALATE' ? '⚡' : '🔵'}
+                            {lg.action === 'APPROVE' ? <><span aria-hidden="true">{"🟢"}</span></> : lg.action === 'REJECT' ? <><span aria-hidden="true">{"🔴"}</span></> : lg.action === 'ESCALATE' ? <><span aria-hidden="true">{"⚡"}</span></> : <><span aria-hidden="true">{"🔵"}</span></>}
                           </span>
                           <div className="flex-1">
                             <div className="flex items-center justify-between">
@@ -1040,7 +1044,8 @@ export default function StudentRequestsClient({
                           }}
                           className="text-indigo-600 hover:text-indigo-800 font-bold underline text-xs"
                         >
-                          ⭐ ثبت امتیاز رضایت و نظر درباره نحوه رسیدگی
+                          
+                          <span aria-hidden="true">⭐</span> ثبت امتیاز رضایت و نظر درباره نحوه رسیدگی
                         </button>
                       )}
                     </div>
@@ -1058,7 +1063,7 @@ export default function StudentRequestsClient({
       {ratingRequestId && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4 animate-scaleUp">
-            <h3 className="text-base font-black text-slate-900">⭐ نظرسنجی کیفیت خدمات (CSAT)</h3>
+            <h3 className="text-base font-black text-slate-900"><span aria-hidden="true">⭐</span> نظرسنجی کیفیت خدمات (CSAT)</h3>
             <p className="text-xs text-slate-500">
               میزان رضایت خود از سرعت، دقت و شفافیت رسیدگی به این درخواست را ثبت فرمایید:
             </p>
@@ -1109,13 +1114,14 @@ export default function StudentRequestsClient({
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto print:static print:block print:bg-white print:p-0 print:overflow-visible">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-3xl w-full shadow-2xl border-2 border-slate-800 space-y-6 text-slate-900 my-8 print:max-w-full print:w-full print:rounded-none print:border-0 print:p-0 print:m-0 print:shadow-none">
             <div className="flex items-center justify-between border-b pb-3 print:hidden">
-              <span className="font-black text-sm">📜 پیش‌نمایش سند رسمی الکترونیک دانشگاه آفاق</span>
+              <span className="font-black text-sm"><span aria-hidden="true">📜</span> پیش‌نمایش سند رسمی الکترونیک دانشگاه آفاق</span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
                   className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow"
                 >
-                  🖨️ چاپ مستقیم سند (Print)
+                  
+                  <span aria-hidden="true">🖨️</span> چاپ مستقیم سند (Print)
                 </button>
                 <button
                   onClick={() => setViewingCertificate(null)}

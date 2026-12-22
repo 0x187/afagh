@@ -336,7 +336,8 @@ export default function StudentProfilePanel({
  className="rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100"
  title="فرم‌های چاپی ثبت‌نام، تعهد و تأییدیه"
  >
- 🖨️ فرم‌های چاپی
+ 
+ <span aria-hidden="true">🖨️</span> فرم‌های چاپی
  </Link>
  )}
  {canEditProfile && !editing && onDelete && (
@@ -346,7 +347,8 @@ export default function StudentProfilePanel({
  title="حذف کامل پرونده؛ فقط اگر هیچ سابقهٔ درسی، مالی یا ترمی نداشته باشد"
  className="rounded-lg border border-rose-300 bg-rose-50 px-2 py-1 text-2xs font-bold text-rose-700 hover:bg-rose-100"
  >
- 🗑️ حذف کامل
+ 
+ <span aria-hidden="true">🗑️</span> حذف کامل
  </button>
  )}
  </>
@@ -368,7 +370,7 @@ export default function StudentProfilePanel({
  </button>
  ))}
  <span className="mr-auto text-3xs text-slate-500">
- {editing ? '✏️ حالت ویرایش — تغییرات را با «💾 ذخیره» ثبت کنید' : 'برای ویرایش، «✏️ ویرایش» در سربرگ را بزنید'}
+ {editing ? <><span aria-hidden="true">{"✏️"}</span>{" حالت ویرایش — تغییرات را با «"}<span aria-hidden="true">{"💾"}</span>{" ذخیره» ثبت کنید"}</> : <>{"برای ویرایش، «"}<span aria-hidden="true">{"✏️"}</span>{" ویرایش» در سربرگ را بزنید"}</>}
  </span>
  </div>
 
@@ -451,7 +453,8 @@ export default function StudentProfilePanel({
  </section>
 
  <h4 className="border-t border-slate-200 pt-2 text-xs font-bold text-slate-800">
- 🗓️ ورود و اطلاعات هویتی
+ 
+ <span aria-hidden="true">🗓️</span> ورود و اطلاعات هویتی
  </h4>
  <section className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
  <TextField
@@ -524,9 +527,9 @@ export default function StudentProfilePanel({
  {canEditProfile && (
  <div className="rounded border border-slate-200 bg-slate-50 p-2.5">
  <div className="flex flex-wrap items-center gap-2">
- <span className="font-bold">🔐 حساب وب:</span>
+ <span className="font-bold"><span aria-hidden="true">🔐</span> حساب وب:</span>
  <span className={`rounded-full px-2 py-0.5 text-3xs font-bold ${student.isActive === 0 ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`}>
- {student.isActive === 0 ? '⛔ غیرفعال' : '✅ فعال'}
+ {student.isActive === 0 ? <><span aria-hidden="true">{"⛔"}</span>{" غیرفعال"}</> : <><span aria-hidden="true">{"✅"}</span>{" فعال"}</>}
  </span>
  <div className="mr-auto flex flex-wrap gap-1.5">
  <button
@@ -547,7 +550,8 @@ export default function StudentProfilePanel({
  className="rounded bg-slate-700 px-2.5 py-1 text-2xs font-bold text-white hover:bg-slate-800"
  title="تغییر رمز عبور دانشجو (فقط مدیر سیستم)"
  >
- 🔑 تغییر رمز
+ 
+ <span aria-hidden="true">🔑</span> تغییر رمز
  </button>
  </div>
  </div>
@@ -591,7 +595,7 @@ export default function StudentProfilePanel({
  </section>
 
  <section className="rounded border border-slate-300 bg-slate-50 p-2.5">
- <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800">📝 وضعیت نمرهٔ آزمون زبان انگلیسی</h4>
+ <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800"><span aria-hidden="true">📝</span> وضعیت نمرهٔ آزمون زبان انگلیسی</h4>
  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
  <SelectField label="نوع آزمون" value={String(profile.englishExamType ?? '')} onChange={bind('englishExamType')} options={ENGLISH_EXAM_OPTIONS} />
  <TextField label="نمرهٔ آزمون" value={String(profile.englishScore ?? '')} onChange={bind('englishScore')} mono center placeholder="—" />
@@ -619,7 +623,7 @@ export default function StudentProfilePanel({
  {tab === 'other' && (
  <div className="space-y-3">
  <section className="rounded border border-slate-300 bg-slate-50 p-2.5">
- <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800">🏠 خوابگاه، ولی و تماس</h4>
+ <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800"><span aria-hidden="true">🏠</span> خوابگاه، ولی و تماس</h4>
  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
  <TextField label="نام خوابگاه" value={String(profile.dormName ?? '')} onChange={bind('dormName')} />
  <TextField label="شمارهٔ اتاق" value={String(profile.dormRoom ?? '')} onChange={bind('dormRoom')} mono center />
@@ -634,7 +638,7 @@ export default function StudentProfilePanel({
 
  <section className="grid grid-cols-1 gap-3 md:grid-cols-2">
  <div className="rounded border border-slate-300 bg-slate-50 p-2.5">
- <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800">🎒 سوابق دیپلم و پیش‌دانشگاهی</h4>
+ <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800"><span aria-hidden="true">🎒</span> سوابق دیپلم و پیش‌دانشگاهی</h4>
  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
  <TextField label="محل اخذ دیپلم" value={String(profile.diplomaPlace ?? '')} onChange={bind('diplomaPlace')} />
  <TextField label="سال اخذ دیپلم" value={String(profile.diplomaYear ?? '')} onChange={bind('diplomaYear')} mono center />
@@ -646,7 +650,7 @@ export default function StudentProfilePanel({
  </div>
 
  <div className="rounded border border-slate-300 bg-slate-50 p-2.5">
- <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800">💳 وضعیت شهریه</h4>
+ <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800"><span aria-hidden="true">💳</span> وضعیت شهریه</h4>
  <div className="mt-2 space-y-2.5">
  <TextField
  label="نوع دورهٔ شهریه"
@@ -709,7 +713,7 @@ export default function StudentProfilePanel({
  </section>
 
  <section className="rounded border border-slate-300 bg-slate-50 p-2.5">
- <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800">🎓 دانش‌آموختگان و تسویه‌ها</h4>
+ <h4 className="border-b border-slate-200 pb-1 font-bold text-slate-800"><span aria-hidden="true">🎓</span> دانش‌آموختگان و تسویه‌ها</h4>
  <div className="mt-2 rounded border border-slate-200 bg-white p-2.5 text-2xs leading-6 text-slate-600">
  مدارک صادرشده (دانشنامه، ریزنمرات، گواهی موقت) شماره و تاریخ صدورشان در این فرم نگه‌داری
  نمی‌شود؛ از{' '}

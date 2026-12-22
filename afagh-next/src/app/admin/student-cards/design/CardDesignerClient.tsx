@@ -146,7 +146,7 @@ function AssetPicker({
  <span className="text-2xs font-bold text-slate-600">{label}</span>
  <span className="flex items-center gap-1">
  <label className={`cursor-pointer rounded-lg border px-2 py-1 text-3xs font-bold ${busy ? 'border-slate-200 bg-slate-100 text-slate-400' : 'border-indigo-300 bg-indigo-50 text-indigo-900 hover:bg-indigo-100'}`}>
- {busy ? 'در حال بارگذاری…' : '📤 بارگذاری تصویر'}
+ {busy ? 'در حال بارگذاری…' : <><span aria-hidden="true">{"📤"}</span>{" بارگذاری تصویر"}</>}
  <input
  type="file"
  accept="image/*"
@@ -383,7 +383,8 @@ export default function CardDesignerClient({
  </button>
  {saved && defaultId !== draft.id && (
  <button type="button" onClick={makeDefaultNow} disabled={pending} className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-2xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50">
- ⭐ تعیین به‌عنوان پیش‌فرض
+ 
+ <span aria-hidden="true">⭐</span> تعیین به‌عنوان پیش‌فرض
  </button>
  )}
  {saved && (
@@ -675,7 +676,7 @@ export default function CardDesignerClient({
  disabled={pending || !dirty}
  className="rounded-xl bg-indigo-700 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
  >
- {pending ? 'در حال ذخیره…' : '💾 ذخیرهٔ طراحی'}
+ {pending ? 'در حال ذخیره…' : <><span aria-hidden="true">{"💾"}</span>{" ذخیرهٔ طراحی"}</>}
  </button>
  {saved && defaultId !== draft.id && (
  <label className="flex items-center gap-1 text-3xs font-bold text-slate-600">

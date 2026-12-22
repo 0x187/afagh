@@ -69,7 +69,7 @@ export default async function FinanceRulesPage() {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">⚙️ تعاریف موتور مالی</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">⚙️</span> تعاریف موتور مالی</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               انواع تخفیف شهریه، بنیاد‌های حامی، فرمول‌ها، ضریب افزایشی نیمسال و مبالغ موضوعی
             </p>

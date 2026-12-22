@@ -142,7 +142,8 @@ export default function GraduationClient({
  disabled={pending}
  className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black disabled:opacity-50"
  >
- 🔄 اجرای پویش خودکار فارغ‌التحصیلی
+ 
+ <span aria-hidden="true">🔄</span> اجرای پویش خودکار فارغ‌التحصیلی
  </button>
  <span className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-2xs font-bold">
  مدارک صادرشده: {faNum(stats.issuedDocs)} — تحویل‌نشده: {faNum(stats.undelivered)}
@@ -151,13 +152,15 @@ export default function GraduationClient({
  href="/admin/documents/templates"
  className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black"
  >
- 🧾 تعریف مدرک و قالب چاپی
+ 
+ <span aria-hidden="true">🧾</span> تعریف مدرک و قالب چاپی
  </a>
  <a
  href="/admin/documents/print/ENROLLMENT_CERT"
  className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black"
  >
- 🖨️ چاپ گواهی اشتغال به تحصیل
+ 
+ <span aria-hidden="true">🖨️</span> چاپ گواهی اشتغال به تحصیل
  </a>
  </div>
  </header>
@@ -231,8 +234,8 @@ export default function GraduationClient({
  <td className="p-2">{r.majorName ?? '—'}<div className="text-3xs text-slate-500">{r.degreeTitle ?? ''}</div></td>
  <td className="p-2 font-mono">{faNum(r.passedUnits)}/{faNum(r.requiredUnits)}</td>
  <td className="p-2 font-mono">{r.gpa == null ? '—' : faNum(r.gpa)}</td>
- <td className="p-2">{r.headApproved ? '✅' : '⏳'}</td>
- <td className="p-2">{!r.thesisRequired ? '—' : r.irandocStatus === 'PASSED' ? '✅' : r.irandocStatus === 'REJECTED' ? '⛔' : '⏳'}</td>
+ <td className="p-2">{r.headApproved ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⏳"}</span></>}</td>
+ <td className="p-2">{!r.thesisRequired ? '—' : r.irandocStatus === 'PASSED' ? <><span aria-hidden="true">{"✅"}</span></> : r.irandocStatus === 'REJECTED' ? <><span aria-hidden="true">{"⛔"}</span></> : <><span aria-hidden="true">{"⏳"}</span></>}</td>
  <td className="p-2">
  <span className={`px-2 py-0.5 rounded-lg border text-3xs font-black ${STATUS_STYLE[r.workflowStatus] ?? 'bg-slate-100'}`}>
  {steps.find(s => s.code === r.workflowStatus)?.title ?? STATUS_FALLBACK[r.workflowStatus] ?? r.workflowStatus}
@@ -312,7 +315,7 @@ function DossierDrawer({ d, steps, pending, onClose, run }: {
  ))}
  </div>
  {a.workflowStatus === 'ON_HOLD' && (
- <div className="mt-2 text-2xs font-black text-rose-700">⛔ پرونده متوقف است: {a.note}</div>
+ <div className="mt-2 text-2xs font-black text-rose-700"><span aria-hidden="true">⛔</span> پرونده متوقف است: {a.note}</div>
  )}
  </div>
 
@@ -337,7 +340,7 @@ function DossierDrawer({ d, steps, pending, onClose, run }: {
  <div className="card p-3 space-y-2">
  <h3 className="text-xs font-black text-slate-800">۲) تأیید مدیر گروه</h3>
  {a.headApprovalStatus ? (
- <p className="text-2xs text-emerald-700 font-bold">✅ تأیید شد در {dt(a.headApprovedAt)} {a.headNote ? `— ${a.headNote}` : ''}</p>
+ <p className="text-2xs text-emerald-700 font-bold"><span aria-hidden="true">✅</span> تأیید شد در {dt(a.headApprovedAt)} {a.headNote ? `— ${a.headNote}` : ''}</p>
  ) : (
  <div className="flex flex-wrap gap-2">
  <input value={note} onChange={e => setNote(e.target.value)} placeholder="یادداشت مدیر گروه (اختیاری)"
@@ -484,7 +487,7 @@ function DossierDrawer({ d, steps, pending, onClose, run }: {
  </a>
  </td>
  <td className="p-1">
- {g.isDelivered ? '✅' : (
+ {g.isDelivered ? <><span aria-hidden="true">{"✅"}</span></> : (
  <span className="flex gap-1">
  <input value={deliverTo} onChange={e => setDeliverTo(e.target.value)} placeholder="تحویل به"
  className="border border-slate-200 rounded px-1 py-0.5 w-24" />
@@ -573,7 +576,7 @@ function DeptsTab({ depts, onSave, onDelete, pending }: {
  <td className="p-2">{d.autoCheck === 'FINANCE_LEDGER' ? 'از دفتر مالی' : d.autoCheck === 'HTTP_API' ? 'سرویس بیرونی' : 'دستی'}</td>
  <td className="p-2 font-mono text-3xs">{d.responsibleRoleCode ?? '—'}</td>
  <td className="p-2">{faNum(d.sortOrder)}</td>
- <td className="p-2">{d.isActive ? '✅' : '⛔'}</td>
+ <td className="p-2">{d.isActive ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⛔"}</span></>}</td>
  <td className="p-2 flex gap-1">
  <button onClick={() => setForm({ ...d, apiUrl: d.apiUrl ?? '', responsibleRoleCode: d.responsibleRoleCode ?? '', hint: d.hint ?? '' })}
  className="px-2 py-0.5 rounded bg-slate-100 font-bold">ویرایش</button>

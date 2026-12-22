@@ -141,7 +141,7 @@ export default function CoursesTab() {
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
  <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
  <div className="min-w-0">
- <h4 className="font-extrabold text-slate-900 text-sm">📖 دروس نسخه</h4>
+ <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📖</span> دروس نسخه</h4>
  <p className="text-2xs text-slate-500 font-bold mt-0.5">
  {faNum(detail.courses.length)} درس در این نسخه
  </p>
@@ -151,7 +151,8 @@ export default function CoursesTab() {
  onClick={() => setModal('NEW_COURSE')}
  className="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-2xs transition-colors"
  >
- ✨ تعریف درس جدید
+ 
+ <span aria-hidden="true">✨</span> تعریف درس جدید
  </button>
  {isDraft && (
  <>
@@ -159,7 +160,8 @@ export default function CoursesTab() {
  onClick={() => setModal('ADD_COURSE')}
  className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-2xs transition-colors"
  >
- ➕ افزودن درس از بانک
+ 
+ <span aria-hidden="true">➕</span> افزودن درس از بانک
  </button>
  {detail.courses.length > 0 && (
  <button
@@ -168,7 +170,8 @@ export default function CoursesTab() {
  title="نقش همهٔ دروس نسخه از روی ستون «نوع درس» بانک بازخوانی می‌شود (تغییرات دستی بازنویسی می‌شود)"
  className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-2xs disabled:opacity-50 transition-colors"
  >
- 🔄 همگام‌سازی نقش از بانک
+ 
+ <span aria-hidden="true">🔄</span> همگام‌سازی نقش از بانک
  </button>
  )}
  {detail.courses.length > 0 && (
@@ -178,7 +181,8 @@ export default function CoursesTab() {
  title="همهٔ دروس الزامی (تیک «الزامی در ترم») و نقش‌های تخصصی/پایه به‌عنوان «شرط فارغ‌التحصیلی» علامت می‌خورند؛ مواردی که قبلاً علامت خورده‌اند دست‌نخورده می‌مانند"
  className="px-3 py-1.5 rounded-lg bg-teal-100 hover:bg-teal-200 text-teal-900 font-bold text-2xs disabled:opacity-50 transition-colors"
  >
- 🎓 شرط فارغ‌التحصیلی برای دروس الزامی
+ 
+ <span aria-hidden="true">🎓</span> شرط فارغ‌التحصیلی برای دروس الزامی
  </button>
  )}
  </>
@@ -196,7 +200,7 @@ export default function CoursesTab() {
  <input
  value={query}
  onChange={e => setQuery(e.target.value)}
- placeholder="🔍 جست‌وجوی کد یا نام درس…"
+ placeholder="جست‌وجوی کد یا نام درس…"
  className="flex-1 min-w-[180px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-2xs font-bold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"
  />
  <select
@@ -278,7 +282,7 @@ export default function CoursesTab() {
  title={rowBusy ? 'در حال ذخیره…' : undefined}
  className={`${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}${rowBusy ? ' opacity-60' : ''}`}
  >
- <td className="p-2 border border-slate-200 text-center text-slate-500 font-bold">{rowBusy ? '⏳' : faNum(idx + 1)}</td>
+ <td className="p-2 border border-slate-200 text-center text-slate-500 font-bold">{rowBusy ? <><span aria-hidden="true">{"⏳"}</span></> : faNum(idx + 1)}</td>
  <td className="p-2 border border-slate-200 font-mono text-center font-bold text-indigo-900">{c.code}</td>
  <td className="p-2 border border-slate-200 font-extrabold text-right">{c.title}</td>
  <td className="p-2 border border-slate-200 text-center font-black">{faNum(c.units)}</td>
@@ -407,7 +411,8 @@ export default function CoursesTab() {
  onClick={() => openRules(c.courseId)}
  className="mt-1 px-2 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-extrabold text-3xs"
  >
- 🔗 ویرایش
+ 
+ <span aria-hidden="true">🔗</span> ویرایش
  </button>
  )}
  </td>
@@ -419,14 +424,16 @@ export default function CoursesTab() {
  title="برداشتن کامل این درس از کاتالوگ (تخصیص + قواعد پیش‌نیاز/هم‌نیاز)"
  className="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-extrabold text-3xs disabled:opacity-40"
  >
- 🗑️ حذف
+ 
+ <span aria-hidden="true">🗑️</span> حذف
  </button>
  ) : (
  <span
  className="inline-block px-2 py-1 rounded-lg bg-slate-100 text-slate-500 font-extrabold text-3xs cursor-help"
  title="این نسخه منتشر یا بایگانی شده است و چارتش قفل است. برای برداشتن/افزودن درس، از تب «انتقال کاتالوگ» نسخهٔ جدید (R+1) بسازید."
  >
- 🔒 قفل
+ 
+ <span aria-hidden="true">🔒</span> قفل
  </span>
  )}
  </td>
@@ -440,7 +447,7 @@ export default function CoursesTab() {
  {/* جمع‌بندی نوع درس — معادل «نمایش اطلاعات نوع درس» مدل قدیم (جمع ۲) */}
  {detail.courses.length > 0 && (
  <div className="pt-3 border-t border-slate-200 space-y-2">
- <h5 className="font-extrabold text-slate-900 text-xs">📊 جمع‌بندی نوع درس (ثبت‌شده در این نسخه)</h5>
+ <h5 className="font-extrabold text-slate-900 text-xs"><span aria-hidden="true">📊</span> جمع‌بندی نوع درس (ثبت‌شده در این نسخه)</h5>
  <div className="overflow-x-auto">
  <table className="w-full border-collapse text-xs rt rt--scroll">
  <thead>
@@ -498,7 +505,7 @@ export default function CoursesTab() {
  {/* Rules */}
  {(detail.rules.length > 0) && (
  <div className="pt-3 border-t border-slate-200 space-y-2">
- <h5 className="font-extrabold text-slate-900 text-xs">🔗 قواعد پیش‌نیاز / هم‌نیاز / نمرهٔ قبولی (از course_rules — درخت منطقی)</h5>
+ <h5 className="font-extrabold text-slate-900 text-xs"><span aria-hidden="true">🔗</span> قواعد پیش‌نیاز / هم‌نیاز / نمرهٔ قبولی (از course_rules — درخت منطقی)</h5>
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
  {detail.rules.map((r, i) => (
  <div key={i} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-2xs">
@@ -517,7 +524,7 @@ export default function CoursesTab() {
  {/* Approvals */}
  {(detail.approvals.length > 0) && (
  <div className="pt-3 border-t border-slate-200 space-y-1.5">
- <h5 className="font-extrabold text-slate-900 text-xs">📜 تاریخچهٔ تأیید (append-only)</h5>
+ <h5 className="font-extrabold text-slate-900 text-xs"><span aria-hidden="true">📜</span> تاریخچهٔ تأیید (append-only)</h5>
  {detail.approvals.map((a, i) => (
  <div key={a.id ?? i} className="flex items-center justify-between gap-2 bg-indigo-50/60 rounded-lg p-2 text-2xs">
  <span className="font-bold text-slate-700">

@@ -40,7 +40,7 @@ export default function CurriculumAssignTab() {
  <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
  <div>
  <div className="flex items-center gap-2">
- <span className="text-xl">📚</span>
+ <span className="text-xl"><span aria-hidden="true">📚</span></span>
  <h3 className="font-extrabold text-slate-900 text-base">
  چارت درسی رشته «{currentProgram?.title ?? '—'}» ({currentProgram?.code ?? ''}) و انتساب اساتید به دروس
  </h3>
@@ -51,7 +51,7 @@ export default function CurriculumAssignTab() {
  <p className={`mt-1 text-2xs font-black ${chartRange ? 'text-emerald-700' : 'text-amber-700'}`}>
  {chartRange
  ? `📗 چارت معتبر برای ورودی‌های ${faNum(chartRange.from)} تا ${chartRange.to ? faNum(chartRange.to) : 'به بعد'}`
- : '📙 برای این رشته چارت مصوبی تعریف نشده است — دروس از فهرست ارائه‌های گروه نمایش داده می‌شود'}
+ : <><span aria-hidden="true">{"📙"}</span>{" برای این رشته چارت مصوبی تعریف نشده است — دروس از فهرست ارائه‌های گروه نمایش داده می‌شود"}</>}
  </p>
  </div>
 
@@ -60,7 +60,7 @@ export default function CurriculumAssignTab() {
  onClick={() => setActiveMainTab('SCENARIOS')}
  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-900 to-indigo-950 hover:from-indigo-950 hover:to-slate-950 text-white font-extrabold text-xs shadow-md flex items-center gap-2 transition"
  >
- <span>🧠 رفتن به موتور پیشنهاد هوشمند و تأمین گروه‌ها</span>
+ <span><span aria-hidden="true">🧠</span> رفتن به موتور پیشنهاد هوشمند و تأمین گروه‌ها</span>
  </button>
  </div>
  </div>
@@ -162,7 +162,7 @@ export default function CurriculumAssignTab() {
  : 'bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200'
  }`}
  >
- {demand.cohortMerged ? '🔗 ادغام مهر+بهمن ✓' : '🔗 ادغام مهر+بهمن'}
+ {demand.cohortMerged ? <><span aria-hidden="true">{"🔗"}</span>{" ادغام مهر+بهمن ✓"}</> : <><span aria-hidden="true">{"🔗"}</span>{" ادغام مهر+بهمن"}</>}
  </button>
  </td>
  <td className="p-2 border border-slate-200 text-center font-extrabold text-slate-900">{faNum(demand.units)}</td>
@@ -213,7 +213,8 @@ export default function CurriculumAssignTab() {
  title={`بر اساس ${faNum(Math.max(demand.enrolledCount, demand.capacity))} دانشجو ÷ ${faNum(40)} نفر در هر گروه`}
  className="mt-1 px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[9px] font-black whitespace-nowrap"
  >
- 💡 پیشنهاد: {faNum(suggestedGroups)} گروه
+ 
+ <span aria-hidden="true">💡</span> پیشنهاد: {faNum(suggestedGroups)} گروه
  </button>
  )}
  </td>
@@ -237,21 +238,24 @@ export default function CurriculumAssignTab() {
   title="تخصیص دو استاد مشترک (تئوری + عملی)"
   className="px-2 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-900 font-bold text-3xs whitespace-nowrap transition"
   >
-  👥 مشترک
+  
+  <span aria-hidden="true">👥</span> مشترک
   </button>
  </div>
  {/* ⭐ پیشنهاد استاد — فقط نمایش؛ انتخاب خودکار انجام نمیشود */}
  {topSuggestion && (
   demand.preferredProfId === topSuggestion.profId ? (
   <span className="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9px] font-black whitespace-nowrap">
-  ✅ همان پیشنهاد
+  
+  <span aria-hidden="true">✅</span> همان پیشنهاد
   </span>
   ) : (
   <span
   className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black whitespace-nowrap"
   title="بر اساس سابقهٔ تدریس همین درس + آخرین نمرهٔ ارزشیابی، بدون احتساب استادی که از سقف بارش رد میشود"
   >
-  ⭐ پیشنهاد: {pool.find(p => p.id === topSuggestion.profId)?.name ?? '—'} — {pool.find(p => p.id === topSuggestion.profId)?.academicRank ?? '—'} · سابقهٔ {faNum(topSuggestion.times)} بار{topSuggestion.evalScore > 0 ? ` · ارزشیابی ${faNum(Math.round(topSuggestion.evalScore * 100) / 100)}` : ''}
+  
+  <span aria-hidden="true">⭐</span> پیشنهاد: {pool.find(p => p.id === topSuggestion.profId)?.name ?? '—'} — {pool.find(p => p.id === topSuggestion.profId)?.academicRank ?? '—'} · سابقهٔ {faNum(topSuggestion.times)} بار{topSuggestion.evalScore > 0 ? ` · ارزشیابی ${faNum(Math.round(topSuggestion.evalScore * 100) / 100)}` : ''}
   </span>
   )
  )}
@@ -265,7 +269,8 @@ export default function CurriculumAssignTab() {
   onClick={() => handleToggleCoTeaching(demand.id)}
   className="text-purple-700 font-black hover:underline"
   >
-  👥 تبدیل به مشترک
+  
+  <span aria-hidden="true">👥</span> تبدیل به مشترک
   </button>
  </div>
  {Array.from({ length: demand.groupsCount }).map((_, gIdx) => {
@@ -291,7 +296,7 @@ export default function CurriculumAssignTab() {
  ) : (
  <div className="p-2 rounded-xl bg-purple-50 border border-purple-200 space-y-2">
  <div className="flex items-center justify-between pb-1 border-b border-purple-200/60">
- <span className="font-extrabold text-3xs text-purple-950">👥 درس مشترک با دو استاد:</span>
+ <span className="font-extrabold text-3xs text-purple-950"><span aria-hidden="true">👥</span> درس مشترک با دو استاد:</span>
  <button
   type="button"
   onClick={() => handleToggleCoTeaching(demand.id)}
@@ -304,7 +309,7 @@ export default function CurriculumAssignTab() {
  {/* Theory Professor */}
  <div className="space-y-0.5">
  <div className="flex items-center justify-between text-3xs font-bold text-slate-700">
-  <span>📖 استاد بخش تئوری:</span>
+  <span><span aria-hidden="true">📖</span> استاد بخش تئوری:</span>
   <span className="text-indigo-900">سهم: {faNum((demand.theoryWeightRatio || 0.7) * 100)}٪ ({faNum((demand.theoryWeightRatio || 0.7) * 20)} نمره)</span>
  </div>
  <ProfessorSelect
@@ -319,7 +324,7 @@ export default function CurriculumAssignTab() {
  {/* Lab / Practical Professor */}
  <div className="space-y-0.5">
  <div className="flex items-center justify-between text-3xs font-bold text-slate-700">
-  <span>🔬 استاد بخش عملی:</span>
+  <span><span aria-hidden="true">🔬</span> استاد بخش عملی:</span>
   <span className="text-purple-900">سهم: {faNum((demand.labWeightRatio || 0.3) * 100)}٪ ({faNum((demand.labWeightRatio || 0.3) * 20)} نمره)</span>
  </div>
  <ProfessorSelect
@@ -357,7 +362,7 @@ export default function CurriculumAssignTab() {
  isOverQuota ? 'bg-rose-100 text-rose-900 border border-rose-300' : 'bg-emerald-100 text-emerald-900'
  }`}>
  <span>{faNum(profLoad)} از {faNum(assignedProf.maxWeeklyUnits)} واحد</span>
- {isOverQuota && <span className="block text-[9px] font-black text-rose-700 mt-0.5">⚠️ تجاوز از سقف مجاز!</span>}
+ {isOverQuota && <span className="block text-[9px] font-black text-rose-700 mt-0.5"><span aria-hidden="true">⚠️</span> تجاوز از سقف مجاز!</span>}
  </div>
  ) : (
  <div className="space-y-1 text-3xs font-bold">
@@ -385,7 +390,7 @@ export default function CurriculumAssignTab() {
  }`}
  title="برای تغییر بین حالت خودکار و دستی کلیک کنید"
  >
- {demand.examSchedulingMode === 'MANUAL' ? '✍️ دستی مدیر' : '🤖 خودکار ترم'}
+ {demand.examSchedulingMode === 'MANUAL' ? <><span aria-hidden="true">{"✍️"}</span>{" دستی مدیر"}</> : <><span aria-hidden="true">{"🤖"}</span>{" خودکار ترم"}</>}
  </button>
  <input
  type="text"

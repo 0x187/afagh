@@ -44,7 +44,7 @@ function NoticeCard({ n }: { n: ShowcaseNotice }) {
   return (
     <div className={`rounded-2xl border p-3.5 shadow-sm ${NOTICE_STYLE[n.kind] ?? NOTICE_STYLE.info}`}>
       <p className="text-[13px] font-black flex items-center gap-1.5">
-        <span>{NOTICE_ICON[n.kind] ?? 'ℹ️'}</span>
+        <span>{NOTICE_ICON[n.kind] ?? <><span aria-hidden="true">{"ℹ️"}</span></>}</span>
         <span>{n.title}</span>
       </p>
       {n.body ? <p className="mt-1 text-xs leading-6 opacity-90">{n.body}</p> : null}
@@ -156,7 +156,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ u?: str
             </div>
           )}
           <p className="text-center text-2xs text-emerald-800/70 dark:text-emerald-200/60">
-            <Link prefetch={false} href="/help?tab=shared" className="hover:underline">📖 راهنمای ورود و حساب‌ها</Link>
+            <Link prefetch={false} href="/help?tab=shared" className="hover:underline"><span aria-hidden="true">📖</span> راهنمای ورود و حساب‌ها</Link>
           </p>
         </div>
       </div>

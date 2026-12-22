@@ -79,7 +79,7 @@ export default function SavedReportsClient({ reports, brand }: { reports: SavedR
     return (
       <div className="card !p-6 text-center">
         <p className="text-sm text-slate-500">هنوز گزارشی ذخیره نشده است.</p>
-        <Link prefetch={false} href="/admin/reports/builder" className="btn btn-primary mt-3">🛠️ ساختِ گزارش تازه</Link>
+        <Link prefetch={false} href="/admin/reports/builder" className="btn btn-primary mt-3"><span aria-hidden="true">🛠️</span> ساختِ گزارش تازه</Link>
       </div>
     );
   }
@@ -87,7 +87,7 @@ export default function SavedReportsClient({ reports, brand }: { reports: SavedR
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Link prefetch={false} href="/admin/reports/builder" className="btn btn-primary">🛠️ گزارش‌ساز</Link>
+        <Link prefetch={false} href="/admin/reports/builder" className="btn btn-primary"><span aria-hidden="true">🛠️</span> گزارش‌ساز</Link>
       </div>
 
       {err && <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{err}</p>}
@@ -111,15 +111,17 @@ export default function SavedReportsClient({ reports, brand }: { reports: SavedR
 
             <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
               <button type="button" onClick={() => run(r.id, 1)} disabled={busy} className="btn btn-primary !px-2.5 !py-1 text-2xs">
-                ▶ اجرا
+                
+                <span aria-hidden="true">▶</span> اجرا
               </button>
               <button type="button" onClick={() => doExport(r)} disabled={busy} className="btn btn-ghost !px-2.5 !py-1 text-2xs">
-                📥 خروجی
+                
+                <span aria-hidden="true">📥</span> خروجی
               </button>
               {r.isOwner && (
                 <>
-                  <Link prefetch={false} href={`/admin/reports/builder?edit=${r.id}`} className="btn btn-ghost !px-2.5 !py-1 text-2xs">✏️ ویرایش</Link>
-                  <button type="button" onClick={() => doDelete(r)} disabled={busy} className="btn btn-ghost !px-2.5 !py-1 text-2xs !text-rose-600">🗑 حذف</button>
+                  <Link prefetch={false} href={`/admin/reports/builder?edit=${r.id}`} className="btn btn-ghost !px-2.5 !py-1 text-2xs"><span aria-hidden="true">✏️</span> ویرایش</Link>
+                  <button type="button" onClick={() => doDelete(r)} disabled={busy} className="btn btn-ghost !px-2.5 !py-1 text-2xs !text-rose-600"><span aria-hidden="true">🗑</span> حذف</button>
                 </>
               )}
             </div>

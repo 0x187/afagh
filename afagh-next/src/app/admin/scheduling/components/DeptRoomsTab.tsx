@@ -98,7 +98,7 @@ export default function DeptRoomsTab() {
  <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
  <div>
  <div className="flex items-center gap-2">
- <span className="text-xl">🏛️</span>
+ <span className="text-xl"><span aria-hidden="true">🏛️</span></span>
  <h3 className="font-extrabold text-slate-900 text-base">
  سالن‌ها و سهمیهٔ دپارتمان‌ها — «{currentProgram?.title ?? '—'}»
  </h3>
@@ -147,7 +147,7 @@ export default function DeptRoomsTab() {
  }}
  className="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-extrabold text-xs shadow disabled:opacity-50"
  >
- {allocating ? '⏳ در حال تخصیص…' : '🏛️ تخصیص خودکار سهمیه‌ها'}
+ {allocating ? <><span aria-hidden="true">{"⏳"}</span>{" در حال تخصیص…"}</> : <><span aria-hidden="true">{"🏛️"}</span>{" تخصیص خودکار سهمیه‌ها"}</>}
  </button>
  <button
  type="button"
@@ -179,7 +179,7 @@ export default function DeptRoomsTab() {
  }}
  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow disabled:opacity-50"
  >
- {allocating ? '⏳…' : '🗑️ لغو همهٔ سهمیه‌ها'}
+ {allocating ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"🗑️"}</span>{" لغو همهٔ سهمیه‌ها"}</>}
  </button>
  <button
  type="button"
@@ -201,7 +201,7 @@ export default function DeptRoomsTab() {
  }}
  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-xs shadow disabled:opacity-50"
  >
- {allocating ? '⏳…' : '📋 انتقال سهمیه از ترم قبل'}
+ {allocating ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📋"}</span>{" انتقال سهمیه از ترم قبل"}</>}
  </button>
  </>
  )}
@@ -212,7 +212,7 @@ export default function DeptRoomsTab() {
 
  {!isDeptScope && classrooms.length > 0 && (
  <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
- <h4 className="font-extrabold text-slate-900 text-sm">➕ تخصیص دستی سالن به دپارتمان</h4>
+ <h4 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">➕</span> تخصیص دستی سالن به دپارتمان</h4>
  <div className="flex flex-wrap items-center gap-2">
  <select
  value={newRoom}
@@ -258,7 +258,7 @@ export default function DeptRoomsTab() {
  }}
  className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow disabled:opacity-50"
  >
- {busyKey === 'new' ? '⏳…' : '➕ تخصیص'}
+ {busyKey === 'new' ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"➕"}</span>{" تخصیص"}</>}
  </button>
  </div>
  </div>
@@ -319,7 +319,7 @@ export default function DeptRoomsTab() {
  }}
  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- {busyKey === `add-${room.id}` ? '⏳…' : '➕ ثبت سهمیه'}
+ {busyKey === `add-${room.id}` ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"➕"}</span>{" ثبت سهمیه"}</>}
  </button>
  </div>
  </div>
@@ -358,7 +358,7 @@ export default function DeptRoomsTab() {
  }}
  className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- {busyKey === key ? '⏳…' : '🔄 واگذاری'}
+ {busyKey === key ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"🔄"}</span>{" واگذاری"}</>}
  </button>
  </div>
  ) : (
@@ -368,7 +368,7 @@ export default function DeptRoomsTab() {
  onClick={() => run(key, () => releaseRoomShiftAction({ termId: selectedTermId, departmentId: g.ownerDepartmentId, classroomId: room.id, shift: g.shift as 'MORNING' | 'EVENING' }), '✅ سهمیه لغو شد (برای پر کردن جای خالی آزاد شد).')}
  className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-2xs disabled:opacity-50"
  >
- {busyKey === key ? '⏳…' : '🗑️ لغو سهمیه'}
+ {busyKey === key ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"🗑️"}</span>{" لغو سهمیه"}</>}
  </button>
  )}
  </div>

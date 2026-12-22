@@ -101,7 +101,7 @@ export default async function CardDesignPage() {
  <div className="space-y-4" dir="rtl">
  <div className="card !p-4 flex flex-wrap items-center justify-between gap-3 bg-white border-slate-300 shadow-sm">
  <div>
- <h1 className="text-base font-extrabold text-slate-900">🎨 طراحی کارت دانشجویی</h1>
+ <h1 className="text-base font-extrabold text-slate-900"><span aria-hidden="true">🎨</span> طراحی کارت دانشجویی</h1>
  <p className="mt-0.5 text-xs text-slate-500">
  چند طراحیِ نام‌دار بسازید (رو و پشت، ابعاد، تصویر پس‌زمینه، آرم و امضا)؛ هنگام صدور کارت، طراحی را انتخاب می‌کنید.
  </p>

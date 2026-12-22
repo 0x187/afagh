@@ -21,7 +21,7 @@ export default async function AdminVirtualClassesPage() {
  return (
  <div className="space-y-4" dir="rtl">
  <div className="card">
- <h1 className="font-black text-base sm:text-lg">📡 گزارش کلاس‌های آنلاین (BigBlueButton)</h1>
+ <h1 className="font-black text-base sm:text-lg"><span aria-hidden="true">📡</span> گزارش کلاس‌های آنلاین (BigBlueButton)</h1>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  فهرست همهٔ کلاس‌های آنلاین تعریف‌شده، وضعیت برگزاری (برگزار شده / در حال برگزاری / آینده)،
  استاد، درس، نیم‌سال، تعداد دانشجو، ضبط‌ها و آخرین همگام‌سازی با سرور بیگ‌بلوباتن.

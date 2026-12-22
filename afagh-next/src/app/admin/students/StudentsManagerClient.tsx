@@ -897,7 +897,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  mainView === 'students' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200'
  }`}
  >
- <span>👨‍🎓</span>
+ <span><span aria-hidden="true">👨‍🎓</span></span>
  <span>فرم پرونده و ثبت‌نام دانشجو</span>
  </button>
 
@@ -907,7 +907,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  mainView === 'professors' ? 'bg-indigo-600 text-white shadow' : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200'
  }`}
  >
- <span>👨‍🏫</span>
+ <span><span aria-hidden="true">👨‍🏫</span></span>
  <span>معرفی و پرونده اساتید</span>
  </button>
 
@@ -917,7 +917,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  mainView === 'quick_menu' ? 'bg-amber-600 text-white shadow' : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200'
  }`}
  >
- <span>⚡</span>
+ <span><span aria-hidden="true">⚡</span></span>
  <span>کاشی‌ها و عملیات سریع</span>
  </button>
  </div>
@@ -947,7 +947,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  stuTab === 'list' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
- 📋 لیست دانشجویان
+ 
+ <span aria-hidden="true">📋</span> لیست دانشجویان
  </button>
  <button
  onClick={() => setStuTab('info_combined')}
@@ -955,7 +956,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  stuTab === 'info_combined' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
- 📄 اطلاعات دانشجو (اصلی + تکمیلی + سایر + اضافی)
+ 
+ <span aria-hidden="true">📄</span> اطلاعات دانشجو (اصلی + تکمیلی + سایر + اضافی)
  </button>
  <button
  onClick={() => setStuTab('transcript')}
@@ -963,7 +965,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  stuTab === 'transcript' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-emerald-50 border-transparent hover:bg-emerald-100 text-emerald-900'
  }`}
  >
- 📊 کارنامه و نمرات
+ 
+ <span aria-hidden="true">📊</span> کارنامه و نمرات
  </button>
  {props.canViewFinance && currentStudent && (
  <button
@@ -971,7 +974,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  onClick={() => router.push(`/admin/finance/student/${currentStudent.id}`)}
  className="px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors bg-emerald-50 border-transparent hover:bg-emerald-100 text-emerald-900"
  >
- 📄 کارنامهٔ مالی
+ 
+ <span aria-hidden="true">📄</span> کارنامهٔ مالی
  </button>
  )}
  </div>
@@ -1028,20 +1032,22 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  {stuTab === 'transcript' && currentStudent && (
  <div key={`stu-tr-${currentStudent.id}`} className="transcript-print-area bg-white p-3 sm:p-4 border border-slate-400 rounded-b-md space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
- <h3 className="font-extrabold text-slate-900">📊 کارنامهٔ {currentStudent.lastName} - {currentStudent.firstName} ({currentStudent.studentCode})</h3>
+ <h3 className="font-extrabold text-slate-900"><span aria-hidden="true">📊</span> کارنامهٔ {currentStudent.lastName} - {currentStudent.firstName} ({currentStudent.studentCode})</h3>
  <div className="flex items-center gap-1.5">
  <span className="text-2xs text-slate-500 ml-1">{transcript ? `${transcript.length} درس` : ''}</span>
  <button
  onClick={() => setTranscriptView('official')}
  className={`px-2.5 py-1 rounded-lg text-2xs font-bold border ${transcriptView === 'official' ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-slate-50 border-slate-300 hover:bg-slate-100'}`}
  >
- 🧾 کارنامه رسمی
+ 
+ <span aria-hidden="true">🧾</span> کارنامه رسمی
  </button>
  <button
  onClick={() => setTranscriptView('simple')}
  className={`px-2.5 py-1 rounded-lg text-2xs font-bold border ${transcriptView === 'simple' ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-slate-50 border-slate-300 hover:bg-slate-100'}`}
  >
- 📋 جدول نمرات
+ 
+ <span aria-hidden="true">📋</span> جدول نمرات
  </button>
  {props.canEditGrades && (
  <>
@@ -1073,14 +1079,16 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="px-2.5 py-1 rounded-lg text-2xs font-bold bg-amber-600 text-white hover:bg-amber-700"
  title="ثبت یا اصلاح نمره توسط آموزش / فارغ‌التحصیلان"
  >
- ✏️ ثبت / تغییر نمره
+ 
+ <span aria-hidden="true">✏️</span> ثبت / تغییر نمره
  </button>
  <button
  onClick={openAuditLogs}
  className="px-2.5 py-1 rounded-lg text-2xs font-bold bg-slate-700 text-white hover:bg-slate-800"
  title="مشاهده لاگ ممیزی و تاریخچه تغییرات نمرات دانشجو"
  >
- 📜 لاگ ممیزی نمرات
+ 
+ <span aria-hidden="true">📜</span> لاگ ممیزی نمرات
  </button>
  </>
  )}
@@ -1090,7 +1098,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="px-2.5 py-1 rounded-lg text-2xs font-bold bg-emerald-700 text-white hover:bg-emerald-800"
  title="چاپ کارنامه در کاغذ افقی (فرمت سما: ۳ نیمسال کنار هم)"
  >
- 🖨️ چاپ افقی
+ 
+ <span aria-hidden="true">🖨️</span> چاپ افقی
  </button>
  )}
  {transcript && transcript.length > 0 && (
@@ -1099,7 +1108,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="px-2.5 py-1 rounded-lg text-2xs font-bold bg-teal-700 text-white hover:bg-teal-800"
  title="چاپ کارنامه در کاغذ عمودی (نیمسال‌ها زیر هم)"
  >
- 🖨️ چاپ عمودی
+ 
+ <span aria-hidden="true">🖨️</span> چاپ عمودی
  </button>
  )}
  {transcript && transcript.length > 0 && (
@@ -1113,21 +1123,22 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </div>
  {props.issuerName && (
  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-slate-200 pt-1.5 text-3xs text-slate-600">
- <span>🧾 <b>صادرکنندهٔ این نسخه:</b> {props.issuerName}</span>
+ <span><span aria-hidden="true">🧾</span> <b>صادرکنندهٔ این نسخه:</b> {props.issuerName}</span>
  {props.issuerRole ? <span>— {props.issuerRole}</span> : null}
  <span className="text-slate-400">· صدور از کارتابل سامانه</span>
  </p>
  )}
  {transcript && transcript.length > 0 && (
  <p className="text-3xs text-slate-500">
- ⚖️ مبنای محاسبه: <b>{currentStudent.regulationTitle}</b>
+ 
+ <span aria-hidden="true">⚖️</span> مبنای محاسبه: <b>{currentStudent.regulationTitle}</b>
  {(() => { const th = regThresholds(regConfig); return ` (قبولی ${faNum(th.pass, 0)} — مشروطی زیر ${faNum(th.prob, 0)}${th.minUnits > 0 ? ` — حدنصاب واحد ترم ${faNum(th.minUnits, 0)}` : ''}${th.exclFailed ? ' — حذف مردودی قبول‌شده از معدل کل' : ''})`; })()}
  </p>
  )}
  {/* ── تنظیمات چاپ کارنامه (تیک‌های سما) — در چاپ نمی‌آید ── */}
  {transcript && transcript.length > 0 && transcriptView === 'official' && (
  <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-2 print:hidden">
- <span className="text-2xs font-bold text-slate-500">⚙️ تنظیمات چاپ:</span>
+ <span className="text-2xs font-bold text-slate-500"><span aria-hidden="true">⚙️</span> تنظیمات چاپ:</span>
  {([
  ['showLegend', 'توضیح وضع نمرات'],
  ['showBreakdown', 'جدول وضعیت دروس'],
@@ -1181,8 +1192,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <option value="term">هم‌ورودی ترم</option>
  </select>
  )}
- {cohortLoading && <span className="text-2xs text-indigo-700">⏳ محاسبه رتبه…</span>}
- {cohortError && !cohortLoading && <span className="text-2xs text-red-700 font-bold">⚠ رتبه محاسبه نشد — تیک را بردارید و دوباره بزنید</span>}
+ {cohortLoading && <span className="text-2xs text-indigo-700"><span aria-hidden="true">⏳</span> محاسبه رتبه…</span>}
+ {cohortError && !cohortLoading && <span className="text-2xs text-red-700 font-bold"><span aria-hidden="true">⚠</span> رتبه محاسبه نشد — تیک را بردارید و دوباره بزنید</span>}
  </div>
  )}
  </div>
@@ -1194,7 +1205,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-2xs font-black text-indigo-800 transition-colors hover:bg-indigo-100"
  title="تعیین وضعیت نیمسال (مرخصی، اخراج، …) حتی برای ترمی که درس ثبت نشده"
  >
- 📅 تعیین وضعیت نیمسال
+ 
+ <span aria-hidden="true">📅</span> تعیین وضعیت نیمسال
  </button>
  <button
  type="button"
@@ -1202,7 +1214,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="mr-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-2xs font-black text-rose-800 transition-colors hover:bg-rose-100"
  title="حذف آموزشی (کد ۴۰۰) چند درس با یک دلیل"
  >
- 🗑 حذف آموزشی گروهی
+ 
+ <span aria-hidden="true">🗑</span> حذف آموزشی گروهی
  </button>
  </div>
  )}
@@ -1246,7 +1259,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="px-2 py-0.5 rounded text-3xs font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200 dark:hover:bg-amber-900"
  title="ویرایش یا اصلاح نمره"
  >
- ✏️ ویرایش
+ 
+ <span aria-hidden="true">✏️</span> ویرایش
  </button>
  </td>
  )}
@@ -1293,14 +1307,14 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  >
  <input
  type="text"
- placeholder="🔍 جستجو: نام و نام خانوادگی (حتی با هم)، شماره دانشجویی یا کد ملی..."
+ placeholder="جستجو: نام و نام خانوادگی (حتی با هم)، شماره دانشجویی یا کد ملی..."
  value={searchQuery}
  onChange={e => setSearchQuery(e.target.value)}
  className="w-full max-w-md bg-slate-50 border border-slate-300 rounded px-3 py-1.5 text-xs"
  />
  <button type="submit" className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded">جستجو</button>
  {(pg?.q || pg?.status !== 'ALL' || (pg?.degree ?? 0) > 0 || pg?.sort || pg?.f_code || pg?.f_name || pg?.f_nc || pg?.f_major || pg?.f_year) && (
- <button type="button" onClick={clearStuFilters} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs rounded">✖ پاک‌سازی فیلتر</button>
+ <button type="button" onClick={clearStuFilters} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs rounded"><span aria-hidden="true">✖</span> پاک‌سازی فیلتر</button>
  )}
  <span className="text-xs text-slate-500 mr-auto">{(pg?.total ?? props.students.length).toLocaleString('fa-IR')} پرونده</span>
  </form>
@@ -1311,7 +1325,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold"
  title="تعیین یک رمز واحد برای همهٔ دانشجویان/اساتید فعال وب (فقط مدیر سیستم)"
  >
- 🔑 بازنشانی گروهی رمز
+ 
+ <span aria-hidden="true">🔑</span> بازنشانی گروهی رمز
  </button>
  <span className="text-3xs text-slate-500">در اولین ورود، اجباری به تغییر رمز — به‌همراه ساخت خودکار نقش‌های جاافتاده</span>
  </div>
@@ -1430,7 +1445,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  onClick={() => void openStudent(s.id)}
  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-2xs px-2.5 py-1 rounded font-bold whitespace-nowrap"
  >
- مشاهده پرونده 🔍
+ 
+ مشاهده پرونده <span aria-hidden="true">🔍</span>
  </button>
  )}
  empty={<div className="p-6 text-center text-xs text-slate-400">موردی یافت نشد.</div>}
@@ -1440,9 +1456,9 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  {/* صفحه‌بندی */}
  {pg && pg.totalPages > 1 && (
  <div className="flex items-center justify-center gap-2 text-xs">
- <button disabled={pg.page <= 1} onClick={() => nav({ page: String(pg.page - 1) })} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50">قبلی ▶</button>
+ <button disabled={pg.page <= 1} onClick={() => nav({ page: String(pg.page - 1) })} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50">قبلی <span aria-hidden="true">▶</span></button>
  <span className="font-bold text-slate-700">صفحه {pg.page.toLocaleString('fa-IR')} از {pg.totalPages.toLocaleString('fa-IR')}</span>
- <button disabled={pg.page >= pg.totalPages} onClick={() => nav({ page: String(pg.page + 1) })} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50">◀ بعدی</button>
+ <button disabled={pg.page >= pg.totalPages} onClick={() => nav({ page: String(pg.page + 1) })} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50"><span aria-hidden="true">◀</span> بعدی</button>
  </div>
  )}
  <p className="text-3xs text-slate-400 text-center">ناوبری پرونده (قبلی/بعدی) در محدوده همین صفحه (۵۰ رکورد) است — برای پرونده خاص، جست‌وجو کنید.</p>
@@ -1475,7 +1491,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  profTab === 'list' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
- 📋 لیست اطلاعات اساتید
+ 
+ <span aria-hidden="true">📋</span> لیست اطلاعات اساتید
  </button>
  <button
  onClick={() => setProfTab('info_combined')}
@@ -1483,7 +1500,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  profTab === 'info_combined' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
- 📄 اطلاعات استاد (آموزشی + استخدامی + فردی)
+ 
+ <span aria-hidden="true">📄</span> اطلاعات استاد (آموزشی + استخدامی + فردی)
  </button>
  </div>
 
@@ -1530,7 +1548,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  )}
  {staffLoadError && !staffLoading && (
  <div className="flex items-center justify-between gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
- <span>⚠ {staffLoadError}</span>
+ <span><span aria-hidden="true">⚠</span> {staffLoadError}</span>
  <button
  onClick={() => { staffRequestedRef.current = false; setMainView('students'); setTimeout(() => setMainView('professors'), 0); }}
  className="shrink-0 rounded border border-amber-700 bg-white px-2 py-0.5 font-bold"
@@ -1547,7 +1565,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="flex items-center justify-between gap-3 flex-wrap">
  <input
  type="text"
- placeholder="🔍 جستجو بر اساس کد پرسنلی، کد ملی یا نام استاد..."
+ placeholder="جستجو بر اساس کد پرسنلی، کد ملی یا نام استاد..."
  value={staffQuery}
  onChange={e => { setStaffQuery(e.target.value); setStaffVisible(100); }}
  className="w-full max-w-md bg-slate-50 border border-slate-300 rounded px-3 py-1.5 text-xs"
@@ -1606,7 +1624,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))}
  className="min-h-9 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs px-3 py-2 rounded font-bold whitespace-nowrap"
  >
- مشاهده پرونده 🔍
+ 
+ مشاهده پرونده <span aria-hidden="true">🔍</span>
  </button>
  </td>
  <td className="p-2 font-mono font-bold text-slate-900 whitespace-nowrap" dir="ltr">{st.staffCode}</td>
@@ -1639,7 +1658,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))}
  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-2xs px-2.5 py-1 rounded font-bold whitespace-nowrap"
  >
- مشاهده پرونده 📁
+ 
+ مشاهده پرونده <span aria-hidden="true">📁</span>
  </button>
  )}
  empty={<div className="p-6 text-center text-xs text-slate-400">استادی یافت نشد.</div>}
@@ -1664,7 +1684,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  {mainView === 'quick_menu' && (
  <div className="bg-slate-200 p-5 sm:p-8 rounded-xl border border-slate-400 shadow-xl space-y-4">
  <div className="bg-white p-3 rounded-lg border border-slate-300 font-bold text-slate-800 text-sm flex flex-wrap items-center justify-between gap-2">
- <span>⚡ کاشی‌ها و منوی میان‌برهای امور اساتید و آموزش</span>
+ <span><span aria-hidden="true">⚡</span> کاشی‌ها و منوی میان‌برهای امور اساتید و آموزش</span>
  <span className="text-3xs font-bold text-slate-500">{EDU_QUICK_LINKS.length.toLocaleString('fa-IR')} میان‌بر</span>
  </div>
 
@@ -1697,7 +1717,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <Modal
  open={gradeEditModalOpen}
  onClose={() => setGradeEditModalOpen(false)}
- title="✏️ ثبت و اصلاح نمره (آموزش / فارغ‌التحصیلان)"
+ title="ثبت و اصلاح نمره (آموزش / فارغ‌التحصیلان)"
  size="md"
  footer={(
  <div className="ms-auto flex items-center gap-2">
@@ -1714,7 +1734,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  disabled={gradeSaving}
  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-amber-400 text-white font-bold rounded-lg transition-colors flex items-center gap-1.5"
  >
- {gradeSaving ? 'در حال ثبت…' : '💾 ثبت نمره و لاگ ممیزی'}
+ {gradeSaving ? 'در حال ثبت…' : <><span aria-hidden="true">{"💾"}</span>{" ثبت نمره و لاگ ممیزی"}</>}
  </button>
  </div>
  )}
@@ -1793,8 +1813,8 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </select>
  <p className="text-3xs text-slate-500">
  {selectedSamaCode === 'AUTO'
- ? '💡 کد به‌صورت هوشمند ابتدا از جدول دروس (courses) و سپس طبق آیین‌نامهٔ آموزشی دانشجو حل می‌شود.'
- : '⚠️ شما به‌صورت دستی کد وضعیت این نمره را تعیین کرده‌اید.'}
+ ? <><span aria-hidden="true">{"💡"}</span>{" کد به‌صورت هوشمند ابتدا از جدول دروس (courses) و سپس طبق آیین‌نامهٔ آموزشی دانشجو حل می‌شود."}</>
+ : <><span aria-hidden="true">{"⚠️"}</span>{" شما به‌صورت دستی کد وضعیت این نمره را تعیین کرده‌اید."}</>}
  </p>
  </div>
 
@@ -1814,7 +1834,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
 
  {gradeNeedsStepUp && (
  <div className="bg-indigo-50 border-2 border-indigo-400 rounded-lg p-3 space-y-2">
- <p className="font-bold text-indigo-900">🔐 تأیید دومرحله‌ای: رمز عبور خود را وارد کنید (۱۰ دقیقه معتبر می‌ماند).</p>
+ <p className="font-bold text-indigo-900"><span aria-hidden="true">🔐</span> تأیید دومرحله‌ای: رمز عبور خود را وارد کنید (۱۰ دقیقه معتبر می‌ماند).</p>
  <div className="flex gap-2">
  <input
  type="password"
@@ -1838,7 +1858,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  )}
 
  <div className="bg-slate-50 border border-slate-200 rounded p-2.5 text-2xs text-slate-600 space-y-1">
- <p>🔒 <b>قوانین ممیزی:</b></p>
+ <p><span aria-hidden="true">🔒</span> <b>قوانین ممیزی:</b></p>
  <ul className="list-disc list-inside space-y-0.5">
  <li>این عملیات مستقیماً در لاگ ممیزی نمرات (<span className="font-mono">grade_change_log</span>) با نام کاربری، نقش و زمان دقیق ثبت می‌شود.</li>
  <li>کد وضعیت سما (<span className="font-mono">samaGradeStatusCode</span>) متناسب با حدنصاب قبولی رشته به‌طور خودکار محاسبه و درج می‌گردد.</li>
@@ -1855,11 +1875,11 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <Modal
  open={auditLogModalOpen}
  onClose={() => setAuditLogModalOpen(false)}
- title="📜 تاریخچه و لاگ ممیزی نمرات (Audit Trail)"
+ title="تاریخچه و لاگ ممیزی نمرات (Audit Trail)"
  size="lg"
  footer={(
  <>
- <a href="/admin/grades/audit" className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline">📋 مشاهدهٔ همهٔ لاگ‌های نمرات (سراسری)</a>
+ <a href="/admin/grades/audit" className="text-xs font-bold text-indigo-700 hover:text-indigo-900 underline"><span aria-hidden="true">📋</span> مشاهدهٔ همهٔ لاگ‌های نمرات (سراسری)</a>
  <button
  type="button"
  onClick={() => setAuditLogModalOpen(false)}
@@ -1946,13 +1966,13 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <Modal
  open={bulkOpen}
  onClose={() => setBulkOpen(false)}
- title="🔑 بازنشانی گروهی رمز"
+ title="بازنشانی گروهی رمز"
  size="md"
  footer={(
  <div className="ms-auto flex items-center gap-2">
  <button type="button" onClick={() => setBulkOpen(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg">انصراف</button>
  <button type="submit" form="bulk-reset-form" disabled={bulkSaving} className="px-5 py-2 bg-red-700 hover:bg-red-800 disabled:bg-slate-400 text-white font-bold rounded-lg">
- {bulkSaving ? 'در حال اجرا…' : '⚠ اعمال به همه'}
+ {bulkSaving ? 'در حال اجرا…' : <><span aria-hidden="true">{"⚠"}</span>{" اعمال به همه"}</>}
  </button>
  </div>
  )}
@@ -1979,13 +1999,13 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </label>
  <label className="flex items-center gap-2 cursor-pointer">
  <input type="radio" name="bulkMode" checked={bulkMode === 'force_change'} onChange={() => setBulkMode('force_change')} className="accent-indigo-600" />
- <span className="font-bold text-indigo-700">🔐 فقط اجبار به تغییر رمز (بدون تغییر رمز فعلی)</span>
+ <span className="font-bold text-indigo-700"><span aria-hidden="true">🔐</span> فقط اجبار به تغییر رمز (بدون تغییر رمز فعلی)</span>
  </label>
  </div>
  </div>
  {bulkMode === 'force_change' ? (
  <div className="rounded-lg bg-indigo-50 border border-indigo-300 p-3 text-indigo-800 leading-relaxed">
- <b>🔐 اجبار به تغییر رمز</b>
+ <b><span aria-hidden="true">🔐</span> اجبار به تغییر رمز</b>
  <p className="text-3xs mt-1">رمز هیچ حسابی عوض نمی‌شود؛ همهٔ حساب‌های فعال این گروه در ورود بعدی ملزم به تعیین رمز جدید خواهند بود.</p>
  </div>
  ) : (
@@ -2023,7 +2043,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="ms-auto flex items-center gap-2">
  <button type="button" onClick={() => setRoleModalFor(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg">انصراف</button>
  <button type="submit" form="roles-form" disabled={roleSaving} className="px-5 py-2 bg-indigo-700 hover:bg-indigo-800 disabled:bg-slate-400 text-white font-bold rounded-lg">
- {roleSaving ? 'در حال ثبت…' : '💾 ثبت نقش‌ها'}
+ {roleSaving ? 'در حال ثبت…' : <><span aria-hidden="true">{"💾"}</span>{" ثبت نقش‌ها"}</>}
  </button>
  </div>
  )}
@@ -2148,7 +2168,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="ms-auto flex items-center gap-2">
  <button type="button" onClick={() => setPwModalFor(null)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg">انصراف</button>
  <button type="submit" form="pw-change-form" disabled={pwSaving} className="px-5 py-2 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-400 text-white font-bold rounded-lg">
- {pwSaving ? 'در حال ثبت…' : '💾 ثبت رمز جدید'}
+ {pwSaving ? 'در حال ثبت…' : <><span aria-hidden="true">{"💾"}</span>{" ثبت رمز جدید"}</>}
  </button>
  </div>
  )}
@@ -2173,7 +2193,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <Modal
  open={bulkDropOpen}
  onClose={() => setBulkDropOpen(false)}
- title="🗑 حذف آموزشی گروهی"
+ title="حذف آموزشی گروهی"
  size="lg"
  footer={(
  <div className="ms-auto flex items-center gap-2">
@@ -2235,13 +2255,13 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <Modal
  open={!!termStatusModal}
  onClose={() => setTermStatusModal(null)}
- title="📅 وضعیت نیمسال"
+ title="وضعیت نیمسال"
  size="md"
  footer={(
  <div className="ms-auto flex items-center gap-2">
  <button type="button" onClick={() => setTermStatusModal(null)} className="rounded-lg bg-slate-100 px-4 py-2 font-bold text-slate-700 transition-colors hover:bg-slate-200">انصراف</button>
  <button type="button" onClick={saveTermStatus} disabled={termStatusSaving} className="rounded-lg bg-indigo-700 px-5 py-2 font-bold text-white transition-colors hover:bg-indigo-800 disabled:bg-indigo-400">
- {termStatusSaving ? 'در حال ذخیره…' : '💾 ذخیرهٔ وضعیت'}
+ {termStatusSaving ? 'در حال ذخیره…' : <><span aria-hidden="true">{"💾"}</span>{" ذخیرهٔ وضعیت"}</>}
  </button>
  </div>
  )}

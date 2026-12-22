@@ -148,7 +148,9 @@ for (const [name, Comp, markers, extra] of CASES) {
         <Comp />
       </CurriculumCtx.Provider>
     );
-    const missing = markers.filter(m => m.startsWith('!') ? html.includes(m.slice(1)) : !html.includes(m));
+    // ایموجی‌های تزئینی داخل span با aria-hidden هستند؛ متن بدون تگ هم بررسی می‌شود
+    const plain = html.replace(/<[^>]+>/g, '');
+    const missing = markers.filter(m => m.startsWith('!') ? (html.includes(m.slice(1)) || plain.includes(m.slice(1))) : !(html.includes(m) || plain.includes(m)));
     const ok = html.length > 40 && missing.length === 0;
     if (!ok) fail++;
     console.log(`  ${ok ? '✅' : '❌'} ${name.padEnd(20)} ${String(html.length).padStart(6)} کاراکتر${missing.length ? ` — ماکر نبود: ${JSON.stringify(missing)}` : ''}`);

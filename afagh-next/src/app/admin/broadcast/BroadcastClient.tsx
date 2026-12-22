@@ -283,7 +283,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  </label>
  {/* ── فیلتر کلاس درس در ترم ── */}
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 p-2.5">
- <label className="text-xs font-bold text-slate-600">🎓 ترم (برای انتخاب کلاس)
+ <label className="text-xs font-bold text-slate-600"><span aria-hidden="true">🎓</span> ترم (برای انتخاب کلاس)
  <select
  value={termId}
  onChange={e => { setTermId(e.target.value); setCount(null); loadOfferings(e.target.value); }}
@@ -297,7 +297,8 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  </label>
  <div className="relative">
  <span className="text-xs font-bold text-slate-600">
- 🏫 کلاس درس {offeringId ? `(فقط ثبت‌نام‌شدگان${role !== 'student' ? ' و استاد' : ''} همین کلاس)` : '(کد درس یا گروه را تایپ کنید)'}
+ 
+ <span aria-hidden="true">🏫</span> کلاس درس {offeringId ? `(فقط ثبت‌نام‌شدگان${role !== 'student' ? ' و استاد' : ''} همین کلاس)` : '(کد درس یا گروه را تایپ کنید)'}
  </span>
  <div className="mt-1 flex gap-1.5">
  <input
@@ -365,7 +366,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  </div>
  <div className="flex flex-wrap items-center gap-2">
  <button onClick={preview} disabled={busy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-900 disabled:opacity-60">
- {busy ? '…' : '🔍 شمارش مخاطبان'}
+ {busy ? '…' : <><span aria-hidden="true">{"🔍"}</span>{" شمارش مخاطبان"}</>}
  </button>
  {count && (
  <span className="text-xs font-black text-indigo-800">
@@ -395,7 +396,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  ))}
  </div>
  {channels.includes('SMS') && (
- <p className="text-2xs font-bold text-amber-700">⚠️ پیامک هزینه دارد — تعداد مخاطبان را حتماً اول بشمارید.</p>
+ <p className="text-2xs font-bold text-amber-700"><span aria-hidden="true">⚠️</span> پیامک هزینه دارد — تعداد مخاطبان را حتماً اول بشمارید.</p>
  )}
  <textarea
  value={text}
@@ -408,7 +409,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  <div className="flex items-center justify-between">
  <span className="text-2xs text-slate-500">{text.length.toLocaleString('fa-IR')} / ۲۰۰۰ نویسه</span>
  <button onClick={send} disabled={busy} className="rounded-xl bg-indigo-700 px-6 py-2.5 text-sm font-black text-white hover:bg-indigo-800 disabled:opacity-60">
- {busy ? 'در حال ارسال…' : '🚀 ارسال همگانی'}
+ {busy ? 'در حال ارسال…' : <><span aria-hidden="true">{"🚀"}</span>{" ارسال همگانی"}</>}
  </button>
  </div>
  </div>
@@ -440,14 +441,14 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  disabled={smsBusy}
  className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-900 disabled:opacity-60"
  >
- {smsBusy ? '…' : '🔍 پیش‌نمایش پیامک'}
+ {smsBusy ? '…' : <><span aria-hidden="true">{"🔍"}</span>{" پیش‌نمایش پیامک"}</>}
  </button>
  <button
  onClick={sendBulkSms}
  disabled={smsBusy}
  className="rounded-xl bg-amber-700 px-4 py-2 text-xs font-black text-white hover:bg-amber-800 disabled:opacity-60"
  >
- {smsBusy ? 'در حال بررسی…' : '📲 ارسال پیامک گروهی'}
+ {smsBusy ? 'در حال بررسی…' : <><span aria-hidden="true">{"📲"}</span>{" ارسال پیامک گروهی"}</>}
  </button>
  </div>
  {smsPreview && (
@@ -467,17 +468,18 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  </div>
  ) : (
  <div className="rounded-xl border border-slate-200 bg-white/70 p-3 text-xs font-black text-slate-800">
- ⛔ {smsPreview.error ?? 'پیش‌نمایش ممکن نیست.'}
+ 
+ <span aria-hidden="true">⛔</span> {smsPreview.error ?? 'پیش‌نمایش ممکن نیست.'}
  </div>
  )
  )}
  {smsResult && (
  <div className="rounded-xl border border-slate-200 bg-white/70 p-3 text-xs leading-6 text-slate-800">
  <p className="font-black">
- {smsResult.status === 'SENT' ? '✅ ارسال پیامک گروهی انجام شد.' :
- smsResult.status === 'DISABLED' ? '⏸️ ارسال پیامک غیرفعال است.' :
- smsResult.status === 'PARTIAL' ? '⚠️ بخشی از ارسال انجام شد.' :
- smsResult.status === 'SKIPPED' ? '⏭️ ارسال انجام نشد.' : '⛔ ارسال ناموفق بود.'}
+ {smsResult.status === 'SENT' ? <><span aria-hidden="true">{"✅"}</span>{" ارسال پیامک گروهی انجام شد."}</> :
+ smsResult.status === 'DISABLED' ? <><span aria-hidden="true">{"⏸️"}</span>{" ارسال پیامک غیرفعال است."}</> :
+ smsResult.status === 'PARTIAL' ? <><span aria-hidden="true">{"⚠️"}</span>{" بخشی از ارسال انجام شد."}</> :
+ smsResult.status === 'SKIPPED' ? <><span aria-hidden="true">{"⏭️"}</span>{" ارسال انجام نشد."}</> : <><span aria-hidden="true">{"⛔"}</span>{" ارسال ناموفق بود."}</>}
  </p>
  <p className="text-2xs text-slate-600">
  ارسال‌شده: {smsResult.sent.toLocaleString('fa-IR')} · ناموفق: {smsResult.failed.toLocaleString('fa-IR')} · ردشده: {smsResult.skipped.toLocaleString('fa-IR')}
@@ -497,13 +499,14 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  {report && (
  <div className="rounded-2xl border border-emerald-300 bg-emerald-50/70 p-4 text-xs leading-7">
  <p className="font-black text-emerald-900">
- ✅ ارسال تمام شد — {report.total.toLocaleString('fa-IR')} مخاطب:
+ 
+ <span aria-hidden="true">✅</span> ارسال تمام شد — {report.total.toLocaleString('fa-IR')} مخاطب:
  </p>
  <ul className="mt-1 list-disc pr-5 text-emerald-900">
- <li>📥 صندوق داخل پورتال: <strong>{report.inbox.toLocaleString('fa-IR')} نفر</strong> (همه این را می‌بینند)</li>
+ <li><span aria-hidden="true">📥</span> صندوق داخل پورتال: <strong>{report.inbox.toLocaleString('fa-IR')} نفر</strong> (همه این را می‌بینند)</li>
  {report.channels.map(c => (
  <li key={c.channel}>
- {c.channel === 'SMS' ? '📲 پیامک' : c.channel === 'SOROUSH' ? '🟣 سروش' : c.channel === 'BALE' ? '🟢 بله' : c.channel === 'EITAA' ? '🟠 ایتا' : c.channel}:
+ {c.channel === 'SMS' ? <><span aria-hidden="true">{"📲"}</span>{" پیامک"}</> : c.channel === 'SOROUSH' ? <><span aria-hidden="true">{"🟣"}</span>{" سروش"}</> : c.channel === 'BALE' ? <><span aria-hidden="true">{"🟢"}</span>{" بله"}</> : c.channel === 'EITAA' ? <><span aria-hidden="true">{"🟠"}</span>{" ایتا"}</> : c.channel}:
  {' '}<strong>{c.sent.toLocaleString('fa-IR')} ارسال شد</strong>
  {c.skipped > 0 && <span> · {c.skipped.toLocaleString('fa-IR')} نفر عضو این کانال نیستند</span>}
  {c.failed > 0 && <span className="text-red-700"> · {c.failed.toLocaleString('fa-IR')} خطا</span>}
@@ -528,7 +531,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  onClick={() => setHistoryOpen(v => !v)}
  className="flex w-full items-center justify-between p-4 text-sm font-black text-slate-900"
  >
- <span>🗂️ چه پیام‌هایی قبلاً به کجا‌ها ارسال شده ({history.length.toLocaleString('fa-IR')})</span>
+ <span><span aria-hidden="true">🗂️</span> چه پیام‌هایی قبلاً به کجا‌ها ارسال شده ({history.length.toLocaleString('fa-IR')})</span>
  <span>{historyOpen ? '▴' : '▾'}</span>
  </button>
  {historyOpen && (
@@ -540,7 +543,8 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  <div key={h.eventCode} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs leading-6">
  <p className="font-bold text-slate-800">{h.body || '—'}</p>
  <p className="mt-1 text-2xs text-slate-500">
- 👤 {h.sender} · 🕐 {h.sentAt ? formatJalaliDateTime(h.sentAt) : '—'} · 👥 {h.total.toLocaleString('fa-IR')} نفر · 📥 صندوق: {h.inbox.toLocaleString('fa-IR')}
+ 
+ <span aria-hidden="true">👤</span> {h.sender}  · <span aria-hidden="true">🕐</span> {h.sentAt ? formatJalaliDateTime(h.sentAt) : '—'}  · <span aria-hidden="true">👥</span> {h.total.toLocaleString('fa-IR')}  نفر · <span aria-hidden="true">📥</span> صندوق: {h.inbox.toLocaleString('fa-IR')}
  </p>
  {h.channels.length > 0 && (
  <p className="text-2xs text-slate-600">

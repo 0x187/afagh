@@ -153,7 +153,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
       <div className="overflow-hidden rounded-2xl border border-indigo-900/20 bg-gradient-to-l from-indigo-700 via-slate-800 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">🗂️ دادهٔ پایهٔ مالی</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🗂️</span> دادهٔ پایهٔ مالی</h1>
             <p className="mt-1 text-xs text-indigo-50/90">
               ورود داده برای گزارش‌های سود و زیان، ترازنامه، پیمانکاری، VAT، انبار، هزینه و حقوقی
             </p>
@@ -304,14 +304,16 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
                         className="inline-flex min-h-9 min-w-9 items-center justify-center rounded px-2 py-1 text-indigo-700 hover:bg-indigo-50"
                         title="ویرایش"
                       >
-                        ✏️
+                        
+                        <span aria-hidden="true">✏️</span>
                       </button>
                       <button
                         onClick={() => remove(row)}
                         className="inline-flex min-h-9 min-w-9 items-center justify-center rounded px-2 py-1 text-rose-700 hover:bg-rose-50"
                         title="حذف"
                       >
-                        🗑️
+                        
+                        <span aria-hidden="true">🗑️</span>
                       </button>
                     </div>
                   </td>

@@ -83,7 +83,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         ) : null}
         {pending?.opts.danger ? (
           <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-2xs font-bold text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">
-            ⚠️ این عمل بازگشت‌پذیر نیست؛ پیش از تأیید مطمئن شوید.
+            
+            <span aria-hidden="true">⚠️</span> این عمل بازگشت‌پذیر نیست؛ پیش از تأیید مطمئن شوید.
           </p>
         ) : null}
       </Modal>

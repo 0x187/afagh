@@ -27,7 +27,7 @@ export default function NewCourseModal() {
  <Modal
  open={modal === 'NEW_COURSE'}
  onClose={handleClose}
- title="✨ معرفی درس جدید در بانک دروس"
+ title="معرفی درس جدید در بانک دروس"
  size="md"
  footer={
  <div className="flex w-full flex-wrap justify-end gap-2">

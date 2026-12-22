@@ -48,7 +48,7 @@ export default async function AdminBiPage() {
  <div className="rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl">
  <div className="flex flex-wrap items-start justify-between gap-4">
  <div>
- <h1 className="text-xl font-extrabold">📊 هوش تجاری ارزشیابی (BI)</h1>
+ <h1 className="text-xl font-extrabold"><span aria-hidden="true">📊</span> هوش تجاری ارزشیابی (BI)</h1>
  <p className="mt-1 text-sm text-indigo-200">
  ترم {overview.term}
  {overview.period ? ` — دورهٔ ارزشیابی: ${overview.period}` : ' — دورهٔ فعالی ثبت نشده است'}
@@ -79,7 +79,7 @@ export default async function AdminBiPage() {
 
  {/* اساتید — بدترین رکورد اول */}
  <section className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4">
- <h2 className="mb-3 font-bold text-white">🎯 کیفیت تدریس اساتید (بدترین رکورد اول)</h2>
+ <h2 className="mb-3 font-bold text-white"><span aria-hidden="true">🎯</span> کیفیت تدریس اساتید (بدترین رکورد اول)</h2>
  {overview.list.length === 0 ? (
  <p className="text-sm text-slate-400">پاسخ ارزشیابی‌ای برای این ترم ثبت نشده است.</p>
  ) : (
@@ -115,7 +115,7 @@ export default async function AdminBiPage() {
  <td className="p-2 text-slate-300">{s.offerings}</td>
  <td className="p-2">
  {s.flagged
- ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-bold text-rose-300">⚠ نیازمند بررسی</span>
+ ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-bold text-rose-300"><span aria-hidden="true">⚠</span> نیازمند بررسی</span>
  : <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-300">عادی</span>}
  </td>
  </tr>
@@ -128,7 +128,7 @@ export default async function AdminBiPage() {
 
  {/* امکانات کلاس‌ها */}
  <section className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4">
- <h2 className="mb-3 font-bold text-white">🏫 تحلیل امکانات کلاس‌ها</h2>
+ <h2 className="mb-3 font-bold text-white"><span aria-hidden="true">🏫</span> تحلیل امکانات کلاس‌ها</h2>
  {facilities.rooms.length === 0 ? (
  <p className="text-sm text-slate-400">ارزشیابی امکاناتی ثبت نشده است.</p>
  ) : (
@@ -140,7 +140,7 @@ export default async function AdminBiPage() {
  <div className="font-bold text-slate-100">{r.room}</div>
  <div className="text-xs text-slate-400">{r.building || '—'} · {r.type || '—'}</div>
  </div>
- {r.needsRepair && <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-2xs font-bold text-amber-300">🔧 نیازمند تعمیر</span>}
+ {r.needsRepair && <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-2xs font-bold text-amber-300"><span aria-hidden="true">🔧</span> نیازمند تعمیر</span>}
  </div>
  <div className="mt-2 space-y-1">
  {r.axes.map(a => (

@@ -25,7 +25,7 @@ export default async function PosPage() {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">🏧 مدیریت ترمینال‌های POS (پرداخت حضوری)</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🏧</span> مدیریت ترمینال‌های POS (پرداخت حضوری)</h1>
             <p className="mt-1 text-xs text-emerald-50/90">ثبت پرداخت کارت‌خوان فیزیکی، ویدی تراکنش، گزارش‌های روزانه</p>
           </div>
         </div>
@@ -39,7 +39,7 @@ export default async function PosPage() {
         {terminals.length === 0 && (
           <div className="col-span-full card p-6 text-center text-slate-500 border-dashed border-slate-300">
             <p className="font-medium text-slate-700">هیچ ترمینال POS فعالی تعریف نشده</p>
-            <p className="text-xs text-slate-500 mt-1">از منوی «⚙️ انواع تخفیف، بنیاد‌ها و فرمول‌ها» → تب درگاه‌ها، ترمینال اضافه کنید</p>
+            <p className="text-xs text-slate-500 mt-1">از منوی «<span aria-hidden="true">⚙️</span> انواع تخفیف، بنیاد‌ها و فرمول‌ها» → تب درگاه‌ها، ترمینال اضافه کنید</p>
           </div>
         )}
       </div>

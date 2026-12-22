@@ -86,7 +86,7 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
               {photo ? (
                 <img src={photo} alt="عکس دانشجو" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-xl text-slate-500">👤</div>
+                <div className="flex h-full w-full items-center justify-center text-xl text-slate-500"><span aria-hidden="true">👤</span></div>
               )}
             </div>
             <div className="flex-1 space-y-2">
@@ -138,7 +138,7 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
 
         {/* ریز ترم‌به‌ترم */}
         <div className="space-y-2 text-xs">
-          <h2 className="font-bold text-slate-300">📋 ریز ترم‌به‌ترم:</h2>
+          <h2 className="font-bold text-slate-300"><span aria-hidden="true">📋</span> ریز ترم‌به‌ترم:</h2>
           <div className="overflow-x-auto rounded-2xl border border-slate-800">
             <table className="w-full text-right rt">
               <thead className="bg-slate-950 text-slate-400">
@@ -170,7 +170,8 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
 
         {res.totals.chequesPending > 0 && (
           <p className="text-center text-2xs text-amber-300">
-            ⚠️ {faNum(res.totals.chequesPending)} ریال چک وصول‌نشده — در مانده لحاظ نشده است
+            
+            <span aria-hidden="true">⚠️</span> {faNum(res.totals.chequesPending)} ریال چک وصول‌نشده — در مانده لحاظ نشده است
           </p>
         )}
 

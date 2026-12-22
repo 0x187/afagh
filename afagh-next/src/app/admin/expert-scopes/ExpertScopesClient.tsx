@@ -39,7 +39,7 @@ export default function ExpertScopesClient({ select, initialCandidates }: {
  return (
  <div className="space-y-4" dir="rtl">
  <div className="card">
- <h1 className="font-black">🔐 دامنهٔ دسترسی کارشناسان آموزش</h1>
+ <h1 className="font-black"><span aria-hidden="true">🔐</span> دامنهٔ دسترسی کارشناسان آموزش</h1>
  <p className="text-xs text-slate-500 mt-1">برای هر کارشناس (EDU_EXPERT): دانشگاه/دانشکده/گروه/رشتهٔ مجاز. خالی = کل دانشگاه.</p>
  </div>
 
@@ -94,7 +94,7 @@ export default function ExpertScopesClient({ select, initialCandidates }: {
  <div className="flex flex-wrap gap-1.5">
  {scopes.map((s, i) => (
  <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-white border border-indigo-300 px-2 py-1 text-2xs font-bold">
- {s.type === 'UNIVERSITY' ? '🏛️ دانشگاه' : s.type === 'FACULTY' ? '🎓 دانشکده' : s.type === 'DEPARTMENT' ? '🏫 گروه' : '📚 رشته'}: {s.id}
+ {s.type === 'UNIVERSITY' ? <><span aria-hidden="true">{"🏛️"}</span>{" دانشگاه"}</> : s.type === 'FACULTY' ? <><span aria-hidden="true">{"🎓"}</span>{" دانشکده"}</> : s.type === 'DEPARTMENT' ? <><span aria-hidden="true">{"🏫"}</span>{" گروه"}</> : <><span aria-hidden="true">{"📚"}</span>{" رشته"}</>}: {s.id}
  <button onClick={() => removeScope(i)} className="text-red-600 font-black">✕</button>
  </span>
  ))}

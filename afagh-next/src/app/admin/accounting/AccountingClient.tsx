@@ -1438,7 +1438,8 @@ function RebuildTab({
  desc="پیش‌فرض «آزمایشی» است و هیچ چیزی نمی‌نویسد. اجرای واقعی فقط بعد از دیدنِ خروجیِ آزمایشی و با تأییدِ صریح انجام می‌شود."
  >
  <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-2xs font-bold leading-5 text-amber-900">
- ⏳ اجرای واقعی روی دفتر‌های بزرگ ممکن است چند دقیقه طول بکشد. صفحه را نبندید و از دکمه‌های دیگر استفاده نکنید
+ 
+ <span aria-hidden="true">⏳</span> اجرای واقعی روی دفتر‌های بزرگ ممکن است چند دقیقه طول بکشد. صفحه را نبندید و از دکمه‌های دیگر استفاده نکنید
  تا نتیجه بیاید؛ پس از پایان، شمارنده‌های مغایرت به‌روز می‌شوند.
  </div>
 
@@ -1587,7 +1588,8 @@ function ReconciliationCard({ reconciliation }: { reconciliation: Reconciliation
  </div>
  {problem ? (
  <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-2xs font-bold text-rose-800">
- ⚠ مغایرت وجود دارد؛ پیش از بستنِ دوره یا ارائهٔ گزارش‌های رسمی آن را برطرف کنید.
+ 
+ <span aria-hidden="true">⚠</span> مغایرت وجود دارد؛ پیش از بستنِ دوره یا ارائهٔ گزارش‌های رسمی آن را برطرف کنید.
  </p>
  ) : (
  <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-2xs font-bold text-emerald-800">
@@ -1649,13 +1651,14 @@ export default function AccountingClient(props: AccountingProps) {
  <div className="overflow-hidden rounded-2xl border border-indigo-900/20 bg-gradient-to-l from-indigo-800 via-slate-800 to-slate-900 p-5 text-white shadow-lg">
  <div className="flex flex-wrap items-start justify-between gap-3">
  <div>
- <h1 className="text-lg font-black sm:text-xl">📒 حسابداری و دفتر کل</h1>
+ <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📒</span> حسابداری و دفتر کل</h1>
  <p className="mt-1 max-w-2xl text-2xs leading-5 text-indigo-100/90">
  کدینگ حساب، قواعدِ نگاشتِ رویداد‌های مالی، دوره‌های ماهانه، اسنادِ دستی و افتتاحیه، و بازسازیِ دفتر کل از
  دفتر مالی دانشجو — همه در یک صفحه.
  </p>
  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
- 🏛️ {props.universityTitle}
+ 
+ <span aria-hidden="true">🏛️</span> {props.universityTitle}
  </p>
  </div>
  <div className="grid grid-cols-2 gap-2 text-2xs sm:grid-cols-3">

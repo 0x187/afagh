@@ -470,9 +470,9 @@ export default async function ProfessorHome() {
                   <div className="flex items-center gap-2">
                     <p className={`font-extrabold text-sm ${c.isCoTaught ? 'text-purple-950' : 'text-slate-900'}`}>{c.title}</p>
                     {c.isMerged ? (
-                      <span className="px-2 py-0.5 rounded bg-teal-200 text-teal-950 font-bold text-3xs">🔗 کلاس ادغامی</span>
+                      <span className="px-2 py-0.5 rounded bg-teal-200 text-teal-950 font-bold text-3xs"><span aria-hidden="true">🔗</span> کلاس ادغامی</span>
                     ) : c.isCoTaught ? (
-                      <span className="px-2 py-0.5 rounded bg-purple-200 text-purple-950 font-bold text-3xs">👥 درس مشترک</span>
+                      <span className="px-2 py-0.5 rounded bg-purple-200 text-purple-950 font-bold text-3xs"><span aria-hidden="true">👥</span> درس مشترک</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-bold text-3xs">گروه {faNum(c.group)}</span>
                     )}

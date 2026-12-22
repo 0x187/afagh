@@ -25,7 +25,8 @@ export default function ExamAggregationTab({ state, api }: Props) {
  <div>
  <div className="flex items-center gap-2">
  <h2 className="font-black text-slate-900 text-base">
- 📦 تجمیع اوراق امتحانات چندسالنه، تحویل با QR و بازگشت به بایگانی (No Sheet, No Pay!)
+ 
+ <span aria-hidden="true">📦</span> تجمیع اوراق امتحانات چندسالنه، تحویل با QR و بازگشت به بایگانی (No Sheet, No Pay!)
  </h2>
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-indigo-100 text-indigo-900 border border-indigo-200">
  الگوی سد تجمیعی (Barrier Synchronization)
@@ -40,7 +41,8 @@ export default function ExamAggregationTab({ state, api }: Props) {
  {/* Workflow Explanation Banner */}
  <div className="p-4 bg-slate-900 text-white rounded-2xl space-y-2 text-xs">
  <h4 className="font-black text-amber-300">
- 🔗 زنجیره ۴ مرحله‌ای ممیزی اوراق امتحانی و تسویه حساب مالی اساتید:
+ 
+ <span aria-hidden="true">🔗</span> زنجیره ۴ مرحله‌ای ممیزی اوراق امتحانی و تسویه حساب مالی اساتید:
  </h4>
  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1 text-2xs text-indigo-100">
  <div className="bg-white/10 p-2.5 rounded-xl border border-white/10">
@@ -137,7 +139,8 @@ export default function ExamAggregationTab({ state, api }: Props) {
  </span>
  ) : (
  <span className="px-2.5 py-1 rounded-xl bg-rose-100 text-rose-800 font-black text-3xs">
- ⛔ دست استاد (تسویه مالی قفل)
+ 
+ <span aria-hidden="true">⛔</span> دست استاد (تسویه مالی قفل)
  </span>
  )}
  </td>
@@ -163,7 +166,8 @@ export default function ExamAggregationTab({ state, api }: Props) {
  }}
  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-3xs shadow-xs"
  >
- تایید دریافت اوراق در بایگانی 📥
+ 
+ تایید دریافت اوراق در بایگانی <span aria-hidden="true">📥</span>
  </button>
  )}
  </td>

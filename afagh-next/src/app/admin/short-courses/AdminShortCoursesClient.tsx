@@ -249,7 +249,7 @@ export default function AdminShortCoursesClient({
  {toastMessage && (
  <div className="p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn">
  <div className="flex items-center gap-2">
- <span>📢</span>
+ <span><span aria-hidden="true">📢</span></span>
  <span>{toastMessage}</span>
  </div>
  <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs">
@@ -281,15 +281,16 @@ export default function AdminShortCoursesClient({
  target="_blank"
  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-lg transition flex items-center gap-1.5"
  >
- <span>🌐 مشاهده کاتالوگ عمومی</span>
- <span>↗</span>
+ <span><span aria-hidden="true">🌐</span> مشاهده کاتالوگ عمومی</span>
+ <span><span aria-hidden="true">↗</span></span>
  </Link>
  <Link prefetch={false}
  href="/verify-certificate"
  target="_blank"
  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition"
  >
- 🔍 سامانه استعلام مدارک
+ 
+ <span aria-hidden="true">🔍</span> سامانه استعلام مدارک
  </Link>
  </div>
  </div>
@@ -297,25 +298,25 @@ export default function AdminShortCoursesClient({
  {/* KPI Stats Cards */}
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
- <span className="text-xs text-slate-500 font-bold">📚 دوره‌های فعال</span>
+ <span className="text-xs text-slate-500 font-bold"><span aria-hidden="true">📚</span> دوره‌های فعال</span>
  <div className="text-2xl font-black text-indigo-950 font-mono">{faNum(stats.activeCourses)} دوره</div>
  <span className="text-3xs text-emerald-600 font-bold">ترم پاییز و زمستان ۱۴۰۵</span>
  </div>
 
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
- <span className="text-xs text-slate-500 font-bold">👥 کل فراگیران ثبت‌نامی</span>
+ <span className="text-xs text-slate-500 font-bold"><span aria-hidden="true">👥</span> کل فراگیران ثبت‌نامی</span>
  <div className="text-2xl font-black text-slate-900 font-mono">{faNum(stats.totalLearners)} نفر</div>
  <span className="text-3xs text-indigo-600 font-bold">از سراسر کشور</span>
  </div>
 
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
- <span className="text-xs text-slate-500 font-bold">💰 درآمد وصول‌شده شهریه</span>
+ <span className="text-xs text-slate-500 font-bold"><span aria-hidden="true">💰</span> درآمد وصول‌شده شهریه</span>
  <div className="text-2xl font-black text-emerald-700 font-mono">{formatPrice(stats.totalIncome)}</div>
  <span className="text-3xs text-slate-400">تراکنش‌های قطعی شاپرک</span>
  </div>
 
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
- <span className="text-xs text-slate-500 font-bold">🎓 گواهینامه‌های صادرشده</span>
+ <span className="text-xs text-slate-500 font-bold"><span aria-hidden="true">🎓</span> گواهینامه‌های صادرشده</span>
  <div className="text-2xl font-black text-amber-600 font-mono">{faNum(stats.totalCerts)} فقره</div>
  <span className="text-3xs text-amber-700 font-bold">دارای بارکد QR و استعلام معتبر</span>
  </div>
@@ -332,7 +333,7 @@ export default function AdminShortCoursesClient({
  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
  }`}
  >
- <span>📋 لیست فراگیران، نمرات و صدور گواهی</span>
+ <span><span aria-hidden="true">📋</span> لیست فراگیران، نمرات و صدور گواهی</span>
  </button>
 
  <button
@@ -354,7 +355,7 @@ export default function AdminShortCoursesClient({
  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
  }`}
  >
- <span>🎟️ کد‌های تخفیف و جشنواره</span>
+ <span><span aria-hidden="true">🎟️</span> کد‌های تخفیف و جشنواره</span>
  </button>
  </div>
  </div>
@@ -438,7 +439,8 @@ export default function AdminShortCoursesClient({
  onClick={() => handleConfirmPayment(learner.registrationId, 0)}
  className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-3xs transition"
  >
- 💳 تأیید واریز
+ 
+ <span aria-hidden="true">💳</span> تأیید واریز
  </button>
  )}
  </td>
@@ -509,7 +511,8 @@ export default function AdminShortCoursesClient({
  target="_blank"
  className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold text-3xs hover:bg-indigo-100 transition"
  >
- مشاهده گواهی ↗
+ 
+ مشاهده گواهی <span aria-hidden="true">↗</span>
  </Link>
  </div>
  ) : (
@@ -518,7 +521,8 @@ export default function AdminShortCoursesClient({
  disabled={!learner.isPassed || busyId === learner.registrationId}
  className="px-3 py-1.5 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-2xs shadow-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
  >
- 🎓 صدور گواهینامه دیجیتال
+ 
+ <span aria-hidden="true">🎓</span> صدور گواهینامه دیجیتال
  </button>
  )}
  </td>

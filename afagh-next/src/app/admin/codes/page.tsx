@@ -69,7 +69,7 @@ export default async function CodesPage() {
  return (
  <div className="space-y-4">
  <div className="rounded-2xl border border-slate-200 bg-white p-5">
- <h1 className="text-lg font-extrabold text-slate-800">🔑 مرکز کد‌ها</h1>
+ <h1 className="text-lg font-extrabold text-slate-800"><span aria-hidden="true">🔑</span> مرکز کد‌ها</h1>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  کد، سند اصالت هر رکورد است: کد رشته می‌گوید کدام رشته، در چه مقطعی، ذیل کدام گروه و کدام دانشکده. انتقال
  داده هم <b>اول با کد</b> تطبیق می‌دهد و تنها اگر کد نبود سراغ نام می‌رود. اینجا می‌توانید کد همهٔ جدول‌های

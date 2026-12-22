@@ -51,7 +51,8 @@ export default async function VerifyIndexPage({
 
         {limited ? (
           <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-2xs font-bold text-rose-800">
-            ⏳ تعداد استعلام‌ها بیش از حد مجاز شد. چند دقیقهٔ دیگر دوباره تلاش کنید.
+            
+            <span aria-hidden="true">⏳</span> تعداد استعلام‌ها بیش از حد مجاز شد. چند دقیقهٔ دیگر دوباره تلاش کنید.
           </div>
         ) : null}
 
@@ -92,7 +93,8 @@ export default async function VerifyIndexPage({
             type="submit"
             className="w-full min-h-[44px] rounded-2xl bg-indigo-900 py-3 text-xs font-black text-white shadow-md transition hover:bg-indigo-950 lg:min-h-0"
           >
-            🔍 استعلام اصالت
+            
+            <span aria-hidden="true">🔍</span> استعلام اصالت
           </button>
         </form>
 

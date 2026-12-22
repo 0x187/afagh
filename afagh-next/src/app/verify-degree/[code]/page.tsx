@@ -30,7 +30,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
 
         {!r.found ? (
           <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-center">
-            <div className="text-3xl">⛔</div>
+            <div className="text-3xl"><span aria-hidden="true">⛔</span></div>
             <p className="text-sm font-black text-rose-800 mt-2">مدرکی با کد استعلام «{code}» یافت نشد.</p>
             <p className="text-2xs text-rose-700 mt-1">لطفاً کد را بررسی کنید یا با اداره آموزش تماس بگیرید.</p>
           </div>
@@ -38,7 +38,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
           <>
             <div className={`rounded-xl p-4 text-center border ${
               r.revoked ? 'bg-rose-50 border-rose-200' : r.valid ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
-              <div className="text-3xl">{r.revoked ? '⛔' : r.valid ? '✅' : '⚠️'}</div>
+              <div className="text-3xl">{r.revoked ? <><span aria-hidden="true">{"⛔"}</span></> : r.valid ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⚠️"}</span></>}</div>
               <p className={`text-sm font-black mt-2 ${r.revoked ? 'text-rose-800' : r.valid ? 'text-emerald-800' : 'text-amber-800'}`}>
                 {r.revoked ? `این مدرک باطل شده است. ${r.revokeReason ?? ''}`
                   : r.valid ? 'این مدرک معتبر و مورد تأیید دانشگاه است.'

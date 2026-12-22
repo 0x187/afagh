@@ -735,7 +735,8 @@ export default function AdmissionsClient({
  : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
  }`}
  >
- 📑 پذیرش سنجش و Staging
+ 
+ <span aria-hidden="true">📑</span> پذیرش سنجش و Staging
  </button>
  <button
  onClick={() => setActiveTab('ID_FORMULA')}
@@ -745,7 +746,8 @@ export default function AdmissionsClient({
  : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
  }`}
  >
- 🔢 فرمول‌ساز شماره دانشجویی
+ 
+ <span aria-hidden="true">🔢</span> فرمول‌ساز شماره دانشجویی
  </button>
  <button
  onClick={() => setActiveTab('MANUAL_ADMISSION')}
@@ -755,7 +757,8 @@ export default function AdmissionsClient({
  : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
  }`}
  >
- ➕ ثبت‌نام دستی و متفرقه
+ 
+ <span aria-hidden="true">➕</span> ثبت‌نام دستی و متفرقه
  </button>
  <button
  onClick={() => setActiveTab('IRANDOC_TEST')}
@@ -765,14 +768,16 @@ export default function AdmissionsClient({
  : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
  }`}
  >
- 🔍 استعلام همانندجویی ایرانداک
+ 
+ <span aria-hidden="true">🔍</span> استعلام همانندجویی ایرانداک
  </button>
  <Link
  prefetch={false}
  href="/admin/admissions/applicants"
  className="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all shadow bg-white/10 hover:bg-white/20 text-white border border-white/20"
  >
-  📝 بازبینی پرونده‌های داوطلبان
+  
+  <span aria-hidden="true">📝</span> بازبینی پرونده‌های داوطلبان
  </Link>
  </div>
  </div>
@@ -802,7 +807,8 @@ export default function AdmissionsClient({
  <div className="card p-6 bg-amber-50 border border-amber-300 rounded-2xl space-y-4 shadow-sm dark:bg-amber-950 dark:border-amber-800">
  <div className="border-b pb-3 border-amber-200">
  <h2 className="text-sm font-black text-amber-900 dark:text-amber-200">
- ⚠️ داوطلبان با پروندهٔ موجود در همان ورودی ({existingItems.length.toLocaleString('fa-IR')} نفر)
+ 
+ <span aria-hidden="true">⚠️</span> داوطلبان با پروندهٔ موجود در همان ورودی ({existingItems.length.toLocaleString('fa-IR')} نفر)
  </h2>
  <p className="text-xs text-amber-800 mt-0.5 dark:text-amber-300">
  فقط پرونده‌هایی که <span className="font-bold">ورودی‌شان با پذیرش جدید یکی است</span> نشان
@@ -981,7 +987,8 @@ export default function AdmissionsClient({
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
  <div>
  <h2 className="text-sm font-black text-slate-900">
- 📥 بارگذاری و پردازش خطوط فایل متنی سنجش (TXT / CSV Data Staging)
+ 
+ <span aria-hidden="true">📥</span> بارگذاری و پردازش خطوط فایل متنی سنجش (TXT / CSV Data Staging)
  </h2>
  </div>
  </div>
@@ -992,35 +999,40 @@ export default function AdmissionsClient({
  disabled={reverting || stagingList.filter(s => s.status === 'IMPORTED').length === 0}
  className="px-3 py-1.5 rounded-xl border border-sky-300 bg-sky-50 text-sky-800 font-bold text-2xs hover:bg-sky-100 disabled:opacity-50"
  >
- ↩ IMPORTED → RESOLVED
+ 
+ <span aria-hidden="true">↩</span> IMPORTED → RESOLVED
  </button>
  <button
  onClick={() => handleRevertNumberAssigned(stagingList.filter(s => s.status === 'NUMBER_ASSIGNED').map(s => s.id))}
  disabled={reverting || stagingList.filter(s => s.status === 'NUMBER_ASSIGNED').length === 0}
  className="px-3 py-1.5 rounded-xl border border-cyan-300 bg-cyan-50 text-cyan-800 font-bold text-2xs hover:bg-cyan-100 disabled:opacity-50"
  >
- ↩ NUMBER_ASSIGNED → RESOLVED
+ 
+ <span aria-hidden="true">↩</span> NUMBER_ASSIGNED → RESOLVED
  </button>
  <button
  onClick={() => handleRevertResolved(stagingList.filter(s => s.status === 'RESOLVED').map(s => s.id))}
  disabled={reverting || stagingList.filter(s => s.status === 'RESOLVED').length === 0}
  className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 font-bold text-2xs hover:bg-amber-100 disabled:opacity-50"
  >
- ↩ RESOLVED → PENDING_MAPPING
+ 
+ <span aria-hidden="true">↩</span> RESOLVED → PENDING_MAPPING
  </button>
  <button
  onClick={() => handleRevertStaged(stagingList[0]?.fileId || 5)}
  disabled={reverting || stagingList.length === 0}
  className="px-3 py-1.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-800 font-bold text-2xs hover:bg-rose-100 disabled:opacity-50"
  >
- ↩ STAGED → FIELDS_READY
+ 
+ <span aria-hidden="true">↩</span> STAGED → FIELDS_READY
  </button>
  <button
  onClick={() => handleDeleteFile(stagingList[0]?.fileId || 5)}
  disabled={reverting || stagingList.length === 0}
  className="px-3 py-1.5 rounded-xl border border-red-300 bg-red-50 text-red-800 font-bold text-2xs hover:bg-red-100 disabled:opacity-50"
  >
- 🗑 حذف کامل فایل
+ 
+ <span aria-hidden="true">🗑</span> حذف کامل فایل
  </button>
  <span className="mx-1 h-4 w-px bg-slate-300" aria-hidden />
  <button
@@ -1030,7 +1042,8 @@ export default function AdmissionsClient({
  disabled={reverting || stagingList.filter(s => s.status === 'IMPORTED' || s.status === 'NUMBER_ASSIGNED').length === 0}
  className="px-3 py-1.5 rounded-xl border border-orange-300 bg-orange-50 text-orange-800 font-bold text-2xs hover:bg-orange-100 disabled:opacity-50"
  >
- ⛔ کنسل ثبت‌شده‌ها (غیرفعال)
+ 
+ <span aria-hidden="true">⛔</span> کنسل ثبت‌شده‌ها (غیرفعال)
  </button>
  <button
  onClick={() => handleCancelAdmission(
@@ -1039,14 +1052,16 @@ export default function AdmissionsClient({
  disabled={reverting || stagingList.filter(s => s.status === 'IMPORTED' || s.status === 'NUMBER_ASSIGNED').length === 0}
  className="px-3 py-1.5 rounded-xl border border-red-400 bg-red-50 text-red-800 font-bold text-2xs hover:bg-red-100 disabled:opacity-50"
  >
- 🗑 حذف کامل دانشجویان
+ 
+ <span aria-hidden="true">🗑</span> حذف کامل دانشجویان
  </button>
  </div>
 
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
  <div>
  <h2 className="text-sm font-black text-slate-900">
- 📥 بارگذاری و پردازش خطوط فایل متنی سنجش (TXT / CSV Data Staging)
+ 
+ <span aria-hidden="true">📥</span> بارگذاری و پردازش خطوط فایل متنی سنجش (TXT / CSV Data Staging)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  کد ملی، نام، نام خانوادگی، کد رشته سنجش، سهمیه و رتبه را در قالب متن وارد نمایید:
@@ -1059,7 +1074,7 @@ export default function AdmissionsClient({
  disabled={isStaging}
  className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow transition disabled:opacity-50"
  >
- {isStaging ? 'در حال استخراج...' : '⚙️ پردازش و تطبیق خودکار کد‌ها'}
+ {isStaging ? 'در حال استخراج...' : <><span aria-hidden="true">{"⚙️"}</span>{" پردازش و تطبیق خودکار کد‌ها"}</>}
  </button>
  <select
  value={importEntryMethod}
@@ -1095,7 +1110,8 @@ export default function AdmissionsClient({
  title="شمارهٔ صادرشده و پروندهٔ بدون سابقه حذف می‌شود تا بتوانید دوباره شماره صادر کنید."
  className="px-4 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-extrabold text-xs shadow-sm transition disabled:opacity-50"
  >
- 🗑 حذف شماره‌های صادرشده
+ 
+ <span aria-hidden="true">🗑</span> حذف شماره‌های صادرشده
  </button>
  <button
  onClick={handleFinalRegister}
@@ -1109,7 +1125,8 @@ export default function AdmissionsClient({
  onClick={handleExportExcel}
  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-extrabold text-xs shadow-sm transition"
  >
- 📥 خروجی اکسل
+ 
+ <span aria-hidden="true">📥</span> خروجی اکسل
  </button>
  </div>
  </div>
@@ -1126,7 +1143,7 @@ export default function AdmissionsClient({
  if (byMajor.size === 0) return null;
  return (
  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-2">
- <div className="text-xs font-black text-amber-900">🔢 شمارهٔ شروع هر رشته (اختیاری)</div>
+ <div className="text-xs font-black text-amber-900"><span aria-hidden="true">🔢</span> شمارهٔ شروع هر رشته (اختیاری)</div>
  <p className="text-2xs leading-5 text-amber-800">
  برای هر رشته شمارهٔ شروع سریال را وارد کن (مثلاً <b>1</b> یا <b>601</b>).
  خالی بگذاری = ادامه از بیشینهٔ موجودِ همان رشته.
@@ -1179,7 +1196,7 @@ export default function AdmissionsClient({
  if (groups.size === 0) return null;
  return (
  <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2">
- <div className="text-xs font-black text-indigo-900">🔢 فرمول شمارهٔ دانشجوییِ این انتقال</div>
+ <div className="text-xs font-black text-indigo-900"><span aria-hidden="true">🔢</span> فرمول شمارهٔ دانشجوییِ این انتقال</div>
  <p className="text-2xs leading-5 text-indigo-800">
  الگویی که هنگام «صدور شماره دانشجویی» استفاده می‌شود. یک فرمول برای هر <b>مقطع</b> ذخیره می‌شود،
  پس همهٔ رشته‌های هم‌مقطع از همین الگو شماره می‌گیرند. پس از ذخیره، دکمهٔ «صدور شماره دانشجویی» را بزنید.
@@ -1232,12 +1249,12 @@ export default function AdmissionsClient({
  disabled={formulaBusy === did}
  className="rounded-lg bg-indigo-700 px-3 py-1 text-2xs font-extrabold text-white hover:bg-indigo-800 disabled:opacity-50"
  >
- {formulaBusy === did ? 'در حال ذخیره…' : '💾 ذخیره برای این مقطع'}
+ {formulaBusy === did ? 'در حال ذخیره…' : <><span aria-hidden="true">{"💾"}</span>{" ذخیره برای این مقطع"}</>}
  </button>
  </div>
  <div className="text-3xs leading-4">
  {errs.length > 0 ? (
- <span className="text-rose-700">⚠️ {errs[0]}</span>
+ <span className="text-rose-700"><span aria-hidden="true">⚠️</span> {errs[0]}</span>
  ) : (
  <span className="text-slate-500">
  پیش‌نمایش (کد رشتهٔ نمونه ۴۱۲):{' '}
@@ -1271,11 +1288,13 @@ export default function AdmissionsClient({
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
  <div>
  <h2 className="text-sm font-black text-slate-900">
- 🧭 نگاشت رشته‌ها (کد رشتهٔ سنجش ← رشتهٔ دانشگاه)
+ 
+ <span aria-hidden="true">🧭</span> نگاشت رشته‌ها (کد رشتهٔ سنجش ← رشتهٔ دانشگاه)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
+ 
  هر ردیفِ «نیازمند نگاشت» یک کد رشتهٔ سنجش دارد؛ نگاشت یک کد، همهٔ ردیف‌های همان کد را همزمان
- «آماده ثبت‌نام» می‌کند. بعد از نگاشت، دکمهٔ «🚀 صدور شماره دانشجویی و ثبت قطعی» را بزنید.
+ «آماده ثبت‌نام» می‌کند. بعد از نگاشت، دکمهٔ «<span aria-hidden="true">🚀</span> صدور شماره دانشجویی و ثبت قطعی» را بزنید.
  </p>
  </div>
  <span className="text-2xs text-slate-500">
@@ -1300,7 +1319,8 @@ export default function AdmissionsClient({
  }}
  className="px-3 py-1.5 rounded-xl border border-amber-400 bg-amber-50 text-amber-900 font-bold text-2xs hover:bg-amber-100"
  >
- 🪄 تأیید {withSug.length} پیشنهاد
+ 
+ <span aria-hidden="true">🪄</span> تأیید {withSug.length} پیشنهاد
  </button>
  );
  })()}
@@ -1346,7 +1366,8 @@ export default function AdmissionsClient({
   }}
   className="text-right text-3xs font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-1.5 py-0.5 hover:bg-amber-100 w-full"
   >
-  🪄 پیشنهاد: {sug.major.name} ({sug.percent.toLocaleString('fa-IR')}٪)
+  
+  <span aria-hidden="true">🪄</span> پیشنهاد: {sug.major.name} ({sug.percent.toLocaleString('fa-IR')}٪)
   </button>
   )}
   <select
@@ -1406,7 +1427,8 @@ export default function AdmissionsClient({
  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
  <div>
  <h2 className="text-sm font-black text-slate-900">
- 🔍 بازبینی و تأیید نهایی (همهٔ اطلاعات، نه فقط رشته)
+ 
+ <span aria-hidden="true">🔍</span> بازبینی و تأیید نهایی (همهٔ اطلاعات، نه فقط رشته)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  قبل از صدور شماره دانشجویی، تک‌تک ردیف‌ها را ببینید و تأیید کنید.
@@ -1475,7 +1497,8 @@ export default function AdmissionsClient({
  disabled={reverting}
  className="px-3 py-1.5 rounded-xl border border-rose-300 bg-white text-rose-800 font-bold text-2xs hover:bg-rose-50 disabled:opacity-50"
  >
- 🗑 حذف شماره‌ها و بازگشت به بازبینی
+ 
+ <span aria-hidden="true">🗑</span> حذف شماره‌ها و بازگشت به بازبینی
  </button>
  )}
  </div>
@@ -1676,7 +1699,8 @@ export default function AdmissionsClient({
   title={`از نام رشتهٔ سنجش «${rowTitle}» حدس زده شد`}
   className="text-right text-3xs font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-1.5 py-1 hover:bg-amber-100"
  >
-  🪄 پیشنهاد: {sug.major.name} ({sug.percent.toLocaleString('fa-IR')}٪)
+  
+  <span aria-hidden="true">🪄</span> پیشنهاد: {sug.major.name} ({sug.percent.toLocaleString('fa-IR')}٪)
  </button>
  )}
  {!rowCode && (
@@ -1700,7 +1724,7 @@ export default function AdmissionsClient({
  : 'bg-red-100 text-red-900 border border-red-300 dark:border-red-800 dark:bg-red-950 dark:text-red-200'
  }`}
  >
- {st.status === 'IMPORTED' ? '✓ ثبت‌نام قطعی شد' : st.status === 'NUMBER_ASSIGNED' ? '🔢 شماره صادر شد' : isResolved ? 'آماده ثبت‌نام' : 'نیازمند نگاشت'}
+ {st.status === 'IMPORTED' ? '✓ ثبت‌نام قطعی شد' : st.status === 'NUMBER_ASSIGNED' ? <><span aria-hidden="true">{"🔢"}</span>{" شماره صادر شد"}</> : isResolved ? 'آماده ثبت‌نام' : 'نیازمند نگاشت'}
  </span>
  </td>
  </tr>
@@ -1717,7 +1741,8 @@ export default function AdmissionsClient({
  <div className="card p-6 bg-white border border-slate-200 rounded-2xl space-y-6 shadow-sm">
  <div className="border-b pb-4">
  <h2 className="text-base font-black text-slate-900">
- 🔢 موتور فرمول‌ساز پویای شماره دانشجویی (Dynamic Student ID Generator)
+ 
+ <span aria-hidden="true">🔢</span> موتور فرمول‌ساز پویای شماره دانشجویی (Dynamic Student ID Generator)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  تعریف الگو و فرمت شناسه یکتای دانشجو بدون هاردکد کردن در سیستم بر اساس متغیر‌های استاندارد
@@ -1813,7 +1838,8 @@ export default function AdmissionsClient({
  onClick={() => setFormulaPattern(v => v.replace(/\{[^}]*\}$|[^\s{}]+$/, ''))}
  className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-2xs font-bold text-slate-600 hover:bg-slate-50"
  >
- ↩ حذف آخرین بخش
+ 
+ <span aria-hidden="true">↩</span> حذف آخرین بخش
  </button>
  <button
  type="button"
@@ -1847,7 +1873,8 @@ export default function AdmissionsClient({
  disabled={formulaErrors.length > 0}
  className="px-5 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-xs shadow transition"
  >
- 💾 ذخیره فرمول مقطع
+ 
+ <span aria-hidden="true">💾</span> ذخیره فرمول مقطع
  </button>
  </div>
 
@@ -1902,7 +1929,7 @@ export default function AdmissionsClient({
  <div className="card p-6 bg-white border border-slate-200 rounded-2xl space-y-4 shadow-sm">
  <div className="border-b pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
  <div>
- <h2 className="text-sm font-black text-slate-900">📚 مدل‌های فرمول شمارهٔ دانشجویی</h2>
+ <h2 className="text-sm font-black text-slate-900"><span aria-hidden="true">📚</span> مدل‌های فرمول شمارهٔ دانشجویی</h2>
  <p className="text-xs text-slate-500 mt-0.5">
  چند الگو بسازید و هنگام تعریف فرمول هر مقطع از بین آن‌ها انتخاب کنید.
  دکمهٔ «استفاده» فقط فرمول را در کادر بالا می‌گذارد — تا «ذخیره فرمول مقطع» را نزنید هیچ چیز عوض نمی‌شود.
@@ -2009,7 +2036,8 @@ export default function AdmissionsClient({
  <div className="card p-6 bg-white border border-slate-200 rounded-2xl space-y-6 shadow-sm">
  <div className="border-b pb-4">
  <h2 className="text-base font-black text-slate-900">
- ➕ درگاه ثبت‌نام دستی، انتقالی و اتباع خارجی (Manual & Alternative Admissions)
+ 
+ <span aria-hidden="true">➕</span> درگاه ثبت‌نام دستی، انتقالی و اتباع خارجی (Manual & Alternative Admissions)
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  ثبت مستقیم پرونده دانشجویی بدون نیاز به فایل سازمان سنجش با حفظ یکپارچگی هویتی (پلی‌مورفیسم)
@@ -2107,7 +2135,7 @@ export default function AdmissionsClient({
  disabled={isManualSubmitting}
  className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow transition disabled:opacity-50"
  >
- {isManualSubmitting ? 'در حال ثبت...' : '🚀 ثبت قطعی و ایجاد حساب یکپارچه'}
+ {isManualSubmitting ? 'در حال ثبت...' : <><span aria-hidden="true">{"🚀"}</span>{" ثبت قطعی و ایجاد حساب یکپارچه"}</>}
  </button>
  </div>
  </form>
@@ -2120,7 +2148,7 @@ export default function AdmissionsClient({
  <div className="card p-6 bg-white border border-slate-200 rounded-2xl space-y-4 shadow-sm">
  <div className="border-b pb-3">
  <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
- <span>🔍 شبیه‌ساز فراخوانی وب‌سرویس همانندجویی ایرانداک (Irandoc Plagiarism Service Task)</span>
+ <span><span aria-hidden="true">🔍</span> شبیه‌ساز فراخوانی وب‌سرویس همانندجویی ایرانداک (Irandoc Plagiarism Service Task)</span>
  </h2>
  <p className="text-xs text-slate-500 mt-0.5">
  تست زنده اتصال به API ایرانداک، محاسبه درصد مشابهت متون پایان‌نامه و تصمیم‌گیری خودکار گردش کار
@@ -2154,7 +2182,7 @@ export default function AdmissionsClient({
  disabled={isTestingIrandoc}
  className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow transition disabled:opacity-50"
  >
- {isTestingIrandoc ? 'در حال ارسال ریکوئست به ایرانداک...' : '⚡ اجرای استعلام زنده و ارزیابی شرط'}
+ {isTestingIrandoc ? 'در حال ارسال ریکوئست به ایرانداک...' : <><span aria-hidden="true">{"⚡"}</span>{" اجرای استعلام زنده و ارزیابی شرط"}</>}
  </button>
  </div>
 
@@ -2169,7 +2197,7 @@ export default function AdmissionsClient({
  >
  <div className="flex items-center justify-between">
  <span className="font-black text-sm">
- {irandocResult.decision === 'AUTO_APPROVE' ? '✓ تایید خودکار و صدور مجوز' : '⚠️ رد درخواست / نیاز به اصلاح متن'}
+ {irandocResult.decision === 'AUTO_APPROVE' ? '✓ تایید خودکار و صدور مجوز' : <><span aria-hidden="true">{"⚠️"}</span>{" رد درخواست / نیاز به اصلاح متن"}</>}
  </span>
  <span className="text-xs font-mono font-bold px-3 py-1 rounded-full bg-white border">
  زمان پاسخگویی: {irandocResult.durationMs}ms

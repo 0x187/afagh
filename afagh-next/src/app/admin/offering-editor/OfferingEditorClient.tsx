@@ -125,7 +125,7 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  return (
  <div className="space-y-4" dir="rtl">
  <div className="card">
- <h1 className="font-black">🛠️ تعریف / اصلاح درس در ترم</h1>
+ <h1 className="font-black"><span aria-hidden="true">🛠️</span> تعریف / اصلاح درس در ترم</h1>
  <p className="text-xs text-slate-500 mt-1">ظرفیت، زمان کلاس، سالن و امتحان — با گارد تداخل (برای حوادث، دلیل/حکم لازم است). کارشناس فقط دامنهٔ خودش را می‌بیند.</p>
  <div className="mt-2 flex flex-wrap items-center gap-2">
  <select value={termId} onChange={e => setTermId(Number(e.target.value))} className={sel}>
@@ -151,7 +151,7 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  <td className="p-2 text-center">{r.enrolledCount}</td>
  <td className="p-2 text-slate-600">{r.classRows.map(c => `${DAYS.find(d => d.v === c.day)?.n ?? c.day} ${c.start}–${c.end}`).join('، ') || '—'}</td>
  <td className="p-2 text-slate-600">{r.exam ? `${storedToJalaliInput(r.exam.date) || '—'} ${r.exam.start ?? ''}` : '—'}</td>
- <td className="p-2 text-center"><button onClick={() => edit(r)} className="rounded-lg bg-indigo-700 px-3 py-1 text-white font-bold">✏️ ویرایش</button></td>
+ <td className="p-2 text-center"><button onClick={() => edit(r)} className="rounded-lg bg-indigo-700 px-3 py-1 text-white font-bold"><span aria-hidden="true">✏️</span> ویرایش</button></td>
  </tr>
  ))}
  {!filtered.length && <tr><td colSpan={7} className="p-4 text-center text-slate-400">ارائه‌ای نیست.</td></tr>}
@@ -161,13 +161,13 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
 
  {open != null && draft && (
  <div ref={panelRef} className="rounded-2xl border-2 border-indigo-500 bg-indigo-50/60 p-4 space-y-3 scroll-mt-24 shadow-lg">
- <h3 className="text-sm font-black">✏️ {draft.code} {draft.title} (گروه {draft.groupNumber})</h3>
+ <h3 className="text-sm font-black"><span aria-hidden="true">✏️</span> {draft.code} {draft.title} (گروه {draft.groupNumber})</h3>
 
  {/* کارشناسانِ آموزشِ همین کلاس. جدا از بقیهٔ فرم ذخیره می‌شوند
  چون ممکن است مدیر فقط بخواهد همین را عوض کند وگرنه تداخل زمان
  کلاس دوباره بررسی می‌شود. یک کلاس می‌تواند چند کارشناس داشته باشد. */}
  <div className="rounded-xl border border-indigo-200 bg-white p-3 space-y-2">
- <p className="text-xs font-black text-indigo-800">👤 کارشناسان آموزشِ این کلاس</p>
+ <p className="text-xs font-black text-indigo-800"><span aria-hidden="true">👤</span> کارشناسان آموزشِ این کلاس</p>
  <div className="flex flex-wrap items-center gap-1.5">
  {draft.eduExpertUserIds.map(id => (
  <span key={id} className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-2xs font-bold text-indigo-800">
@@ -231,7 +231,8 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  </p>
  )}
  <a href="/admin/edu-expert-assign" className="inline-block text-2xs font-bold text-indigo-700 underline">
- 📋 تخصیص گروهی برای همهٔ کلاس‌های ترم →
+ 
+ <span aria-hidden="true">📋</span> تخصیص گروهی برای همهٔ کلاس‌های ترم →
  </a>
  </div>
 

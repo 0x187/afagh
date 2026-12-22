@@ -140,8 +140,8 @@ export default function SettingsClient({ universities, faculties, initialCodes, 
  <td className="p-2.5 font-bold">{r.title}</td>
  <td className="p-2.5 font-mono" dir="ltr">{r.code}</td>
  <td className="p-2.5">{provName(r.provinceCode)}{r.cityCode ? ` / ${cityName(r.provinceCode, r.cityCode)}` : ''}</td>
- <td className="p-2.5">{r.isDefault === 1 ? '⭐' : '—'}</td>
- <td className="p-2.5">{r.isActive === 1 ? '✅' : '⛔'}</td>
+ <td className="p-2.5">{r.isDefault === 1 ? <><span aria-hidden="true">{"⭐"}</span></> : '—'}</td>
+ <td className="p-2.5">{r.isActive === 1 ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⛔"}</span></>}</td>
  <td className="p-2.5">
  <div className="flex gap-1.5">
  <button onClick={() => startEdit(r)} className="rounded border border-slate-300 px-2 py-1 text-2xs font-bold text-slate-600 hover:bg-slate-100">ویرایش</button>
@@ -192,7 +192,7 @@ export default function SettingsClient({ universities, faculties, initialCodes, 
  </div>
  <div className="flex gap-2">
  <button onClick={save} disabled={busy} className="rounded bg-indigo-700 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-800 disabled:opacity-40">
- {busy ? '⏳…' : editingId ? 'ذخیرهٔ ویرایش' : '➕ افزودن'}
+ {busy ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : editingId ? 'ذخیرهٔ ویرایش' : <><span aria-hidden="true">{"➕"}</span>{" افزودن"}</>}
  </button>
  {editingId && (
  <button onClick={() => { setEditingId(null); setForm(emptyForm(uniId)); }} className="rounded border border-slate-300 px-4 py-2 text-xs font-bold text-slate-600">

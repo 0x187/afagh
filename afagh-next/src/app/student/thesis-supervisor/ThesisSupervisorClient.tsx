@@ -157,7 +157,8 @@ export default function ThesisSupervisorClient({ studentUserId, quotaEnabled, el
         {r.attachments.map((a) => (
           <a key={a.documentId} href={`/api/archive/${a.documentId}`} target="_blank" rel="noreferrer"
             className="inline-block mr-1 mb-1 px-2 py-0.5 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200">
-            📎 {a.label || a.fileName}
+            
+            <span aria-hidden="true">📎</span> {a.label || a.fileName}
           </a>
         ))}
       </div>
@@ -183,7 +184,8 @@ export default function ThesisSupervisorClient({ studentUserId, quotaEnabled, el
       {returned && (
         <div className="card p-4 border-amber-300 bg-amber-50 space-y-3">
           <div className="text-sm font-extrabold text-amber-900">
-            🔄 استاد راهنمای انتخابی، درخواست شما را برای اصلاح ارجاع داده است.
+            
+            <span aria-hidden="true">🔄</span> استاد راهنمای انتخابی، درخواست شما را برای اصلاح ارجاع داده است.
           </div>
           {returned.supervisorDecisionNote && (
             <div className="text-xs text-amber-900 bg-white border border-amber-200 rounded-lg p-2">

@@ -45,13 +45,13 @@ export default async function DegreePrintPage(props: { params: Promise<{ id: str
           <h1 className="text-sm font-black text-slate-800">{degreeLabel} — {vars.fullName}</h1>
           <p className="text-2xs text-slate-500 font-bold mt-0.5">
             سریال <span dir="ltr" className="font-mono">{degree.serialNo}</span> · قالب: {isDocx ? 'فایل ورد (mail merge)' : def.source === 'DEFAULT' ? 'پیش‌فرض سیستم' : def.source === 'GLOBAL' ? 'تعریف سراسری' : 'تعریف این دانشگاه'}
-            {degree.revokedAt ? ' · ⚠️ این سند باطل شده است' : ''}
+            {degree.revokedAt ? <>{" · "}<span aria-hidden="true">{"⚠️"}</span>{" این سند باطل شده است"}</> : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isDocx ? (
             <>
-              <a href={`/admin/graduation/degree-print/${degree.id}/docx`} className="px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black">⬇️ دانلود Word سند</a>
+              <a href={`/admin/graduation/degree-print/${degree.id}/docx`} className="px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black"><span aria-hidden="true">⬇️</span> دانلود Word سند</a>
               <a href={`/admin/graduation/degree-print/${degree.id}/docx?sample=1`} className="px-3 py-2 rounded-lg bg-slate-100 text-xs font-black text-slate-700">خروجی آزمایشی</a>
             </>
           ) : (
