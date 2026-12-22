@@ -72,6 +72,33 @@ export default function ScheduleClient({
   const entries = useMemo(() => buildStudentCalendarEntries(courses), [courses]);
   const collapsed = useMemo(() => collapseCalendarEntries(entries), [entries]);
   const unscheduled = useMemo(() => courses.filter(c => c.classes.length === 0), [courses]);
+  const dayOrder = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
+  const mobileDays = useMemo(() => {
+    const map = new Map<string, { day: string; items: { key: string; start: string; end: string; title: string; code: string; professor: string; room: string; week: string }[] }>();
+    for (const c of courses) {
+      for (const cls of c.classes) {
+        const day = cls.dayName || 'نامشخص';
+        if (!map.has(day)) map.set(day, { day, items: [] });
+        const room = [cls.room, cls.building].filter(Boolean).join(' — ');
+        map.get(day)!.items.push({
+          key: `${c.offeringId}-${day}-${cls.startTime}-${cls.endTime}-${cls.room}`,
+          start: cls.startTime,
+          end: cls.endTime,
+          title: c.title,
+          code: c.code,
+          professor: c.professor,
+          room,
+          week: cls.weekType !== 'ALL' ? studentWeekLabel(cls.weekType) : '',
+        });
+      }
+    }
+    for (const g of map.values()) g.items.sort((a, b) => a.start.localeCompare(b.start));
+    return [...map.values()].sort((a, b) => {
+      const ia = dayOrder.indexOf(a.day);
+      const ib = dayOrder.indexOf(b.day);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  }, [courses]);
 
   const sortedExams = useMemo(() => {
     return courses
@@ -192,11 +219,46 @@ export default function ScheduleClient({
             برای این دروس جلسهٔ قابل‌نمایشی در جدول هفتگی ثبت نشده است.
           </div>
         ) : (
-          <div className="overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
-            <div className="min-w-[560px] sm:min-w-0">
-              <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" />
+          <>
+            {/* موبایل: فهرست روزانه (بدون اسکرول افقی) */}
+            <div className="space-y-3 md:hidden print:hidden">
+              {mobileDays.map(group => (
+                <section key={group.day} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
+                    <h4 className="text-sm font-black text-slate-900">{group.day}</h4>
+                    <span className="text-xs font-bold text-slate-500">{faNum(group.items.length)} جلسه</span>
+                  </div>
+                  <ul className="divide-y divide-slate-100">
+                    {group.items.map(it => (
+                      <li key={it.key} className="px-3 py-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="min-w-0 flex-1 text-sm font-bold text-slate-900" dir="auto">{it.title}</p>
+                          <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-xs font-black text-indigo-800" dir="ltr">
+                            {faNum(it.start)}–{faNum(it.end)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-600">
+                          <span className="font-mono" dir="ltr">{it.code}</span>
+                          {it.professor ? <span> · {it.professor}</span> : null}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {it.room || 'محل کلاس ثبت نشده'}
+                          {it.week ? <span className="mr-2 rounded bg-amber-50 px-1.5 py-0.5 text-2xs font-bold text-amber-800">{it.week}</span> : null}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </div>
-          </div>
+
+            {/* دسکتاپ/چاپ: گرید هفتگی */}
+            <div className="hidden md:block print:block overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
+              <div className="min-w-[560px] sm:min-w-0">
+                <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" />
+              </div>
+            </div>
+          </>
         )}
 
         {unscheduled.length > 0 && (

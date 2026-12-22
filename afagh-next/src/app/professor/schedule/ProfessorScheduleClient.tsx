@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { hasProfessorSchedule } from '@/lib/professor-week-grid';
 import { collapseCalendarEntries, professorCalendarEntryKey } from '@/lib/professor-calendar-layout';
@@ -91,6 +91,34 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
     capacity: o.capacity,
     merged: o.merged ?? false,
   }));
+
+  const mobileDays = useMemo(() => {
+    const dayOrder = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
+    type MobileItem = { key: string; start: string; end: string; title: string; code: string; room: string; week: string; group: number };
+    const map = new Map<string, { day: string; items: MobileItem[] }>();
+    for (const o of filteredScheduled) {
+      const day = o.dayName || 'نامشخص';
+      if (!map.has(day)) map.set(day, { day, items: [] });
+      const room = [o.roomName, o.buildingName].filter(Boolean).join(' — ');
+      const week = o.weekType === 'ODD' ? 'هفته فرد' : o.weekType === 'EVEN' ? 'هفته زوج' : '';
+      map.get(day)!.items.push({
+        key: professorCalendarEntryKey(o),
+        start: o.startTime,
+        end: o.endTime,
+        title: o.title,
+        code: o.code,
+        room,
+        week,
+        group: o.groupNumber,
+      });
+    }
+    for (const g of map.values()) g.items.sort((a, b) => a.start.localeCompare(b.start));
+    return [...map.values()].sort((a, b) => {
+      const ia = dayOrder.indexOf(a.day);
+      const ib = dayOrder.indexOf(b.day);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  }, [filteredScheduled]);
   const printDate = formatJalaliDate(new Date());
 
   const handlePrint = () => {
@@ -257,7 +285,44 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
         )}
 
         {scheduledRows.length > 0 && (
-          <ProfessorCalendarGrid entries={calendarEntries} orientation="days-rows" />
+          <>
+            {/* موبایل: فهرست روزانه (بدون اسکرول افقی) */}
+            <div className="space-y-3 md:hidden print:hidden">
+              {mobileDays.map(group => (
+                <section key={group.day} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
+                    <h4 className="text-sm font-black text-slate-900">{group.day}</h4>
+                    <span className="text-xs font-bold text-slate-500">{faNum(group.items.length)} جلسه</span>
+                  </div>
+                  <ul className="divide-y divide-slate-100">
+                    {group.items.map(it => (
+                      <li key={it.key} className="px-3 py-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="min-w-0 flex-1 text-sm font-bold text-slate-900" dir="auto">
+                            {it.title}
+                            <span className="mr-1 text-xs font-medium text-slate-500">(گروه {faNum(it.group)})</span>
+                          </p>
+                          <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-xs font-black text-indigo-800" dir="ltr">
+                            {faNum(it.start)}–{faNum(it.end)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-600">
+                          <span className="font-mono" dir="ltr">{it.code}</span>
+                          {it.room ? <span> · {it.room}</span> : <span> · محل کلاس ثبت نشده</span>}
+                          {it.week ? <span className="mr-2 rounded bg-amber-50 px-1.5 py-0.5 text-2xs font-bold text-amber-800">{it.week}</span> : null}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+
+            {/* دسکتاپ/چاپ: گرید هفتگی */}
+            <div className="hidden md:block print:block">
+              <ProfessorCalendarGrid entries={calendarEntries} orientation="days-rows" />
+            </div>
+          </>
         )}
 
         {unscheduled.length > 0 && (

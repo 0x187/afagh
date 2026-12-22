@@ -1365,19 +1365,17 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="mc-desktop overflow-x-auto border border-slate-300 rounded">
  <table className="dt-head w-full min-w-[760px] table-fixed text-right text-xs rt rt--scroll">
  <caption className="sr-only">فهرست دانشجویان</caption>
- <colgroup>
- <col style={{ width: 132 }} />
- <col style={{ width: 128 }} />
- <col style={{ width: 170 }} />
- <col style={{ width: 112 }} />
- <col />
- <col style={{ width: 92 }} />
- <col style={{ width: 78 }} />
- <col style={{ width: 112 }} />
- </colgroup>
+   <colgroup>
+  <col style={{ width: 140 }} />
+  <col style={{ width: 190 }} />
+  <col style={{ width: 120 }} />
+  <col />
+  <col style={{ width: 96 }} />
+  <col style={{ width: 80 }} />
+  <col style={{ width: 112 }} />
+  </colgroup>
  <thead className="border-b border-slate-300 text-slate-700 font-bold">
  <tr className="bg-slate-100">
- <th scope="col" className="p-2 text-right whitespace-nowrap">عملیات</th>
  <ServerTh label="شماره دانشجویی" sortKey="studentCode" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('studentCode')} filter={stuFilters.f_code} onFilter={v => setStuFilters(f => ({ ...f, f_code: v }))} onApply={applyStuFilters} />
  <ServerTh label="نام و نام خانوادگی" sortKey="name" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('name')} filter={stuFilters.f_name} onFilter={v => setStuFilters(f => ({ ...f, f_name: v }))} onApply={applyStuFilters} />
  <ServerTh label="کد ملی" sortKey="nc" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('nc')} filter={stuFilters.f_nc} onFilter={v => setStuFilters(f => ({ ...f, f_nc: v }))} onApply={applyStuFilters} />
@@ -1390,15 +1388,11 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <tbody>
  {props.students.map((s) => (
  <tr key={s.id} className="border-b border-slate-200 hover:bg-slate-50">
- <td className="p-2 text-right whitespace-nowrap">
- <button
- onClick={() => void openStudent(s.id)}
- className="min-h-8 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs px-2.5 py-1.5 rounded font-bold whitespace-nowrap"
- >
- مشاهده پرونده
- </button>
- </td>
- <td className="p-2 font-mono font-bold text-indigo-950 whitespace-nowrap tabular-nums" dir="ltr">{s.studentCode}</td>
+  <td className="p-2 font-mono font-bold whitespace-nowrap tabular-nums" dir="ltr">
+    <button type="button" onClick={() => void openStudent(s.id)} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" title="نمایش پرونده">
+      {s.studentCode}
+    </button>
+  </td>
  <td className="p-2 font-bold truncate" dir="auto" title={`${s.firstName} ${s.lastName}`.trim()}>{s.firstName} {s.lastName}</td>
  <td className="p-2 font-mono whitespace-nowrap tabular-nums" dir="ltr">{s.nationalCode}</td>
  <td className="p-2 truncate" dir="auto" title={s.majorName || ''}>{s.majorName}</td>
@@ -1413,44 +1407,27 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  ))}
 							{props.students.length === 0 && (
 								<tr>
-									<td colSpan={8} className="p-6 text-center text-xs text-slate-400">موردی یافت نشد.</td>
+									<td colSpan={7} className="p-6 text-center text-xs text-slate-400">موردی یافت نشد.</td>
 								</tr>
 							)}
  </tbody>
  </table>
  </div>
 
- <div className="md:hidden">
- <MobileCardList<StudentItem>
- rows={props.students}
- columns={[
- { key: 'name', label: 'نام', title: true, render: (s) => `${s.firstName} ${s.lastName}`.trim() || '—' },
- { key: 'studentCode', label: 'شماره دانشجویی', subtitle: true },
- { key: 'nationalCode', label: 'کد ملی', render: (s) => <span dir="ltr">{s.nationalCode}</span> },
- { key: 'majorName', label: 'رشته' },
- { key: 'degreeLevel', label: 'مقطع' },
- { key: 'entryYear', label: 'سال ورود', render: (s) => s.entryYear },
- { key: 'status', label: 'وضعیت', bare: true, render: (s) => (
- <span
- title={s.samaStatusCode ? `کد سما: ${s.samaStatusCode}` : s.status}
- className={`${studentStatusChip(s.status)} text-3xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap`}
- >
- {studentStatusFa(s.status, s.samaStatusCode, uniCodeOf((s as { universityId?: number | null }).universityId))}
- </span>
- ) },
- ]}
- getKey={(s) => s.id}
- renderActions={(s) => (
- <button
- onClick={() => void openStudent(s.id)}
- className="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-2xs px-2.5 py-1 rounded font-bold whitespace-nowrap"
- >
- 
- مشاهده پرونده <span aria-hidden="true">🔍</span>
- </button>
- )}
- empty={<div className="p-6 text-center text-xs text-slate-400">موردی یافت نشد.</div>}
- />
+   <div className="md:hidden">
+  <MobileCardList<StudentItem>
+  rows={props.students}
+  columns={[
+  { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (s) => `${s.firstName} ${s.lastName}`.trim() || '—' },
+  { key: 'studentCode', label: 'شماره دانشجویی', subtitle: true, render: (s) => (
+    <button type="button" onClick={() => void openStudent(s.id)} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" dir="ltr">
+      {s.studentCode || '—'}
+    </button>
+  ) },
+  ]}
+  getKey={(s) => s.id}
+  empty={<div className="p-6 text-center text-xs text-slate-400">موردی یافت نشد.</div>}
+  />
  </div>
 
  {/* صفحه‌بندی */}
@@ -1590,20 +1567,18 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="mc-desktop overflow-x-auto border border-slate-300 rounded">
  <table className="dt-head w-full min-w-[900px] table-fixed text-right text-xs rt rt--scroll">
  <caption className="sr-only">فهرست استادان و کارکنان</caption>
- <colgroup>
- <col style={{ width: 150 }} />
- <col style={{ width: 90 }} />
- <col />
- <col style={{ width: 120 }} />
- <col />
- <col style={{ width: 110 }} />
- <col style={{ width: 90 }} />
- <col style={{ width: 110 }} />
- </colgroup>
- <thead className="border-b border-slate-300 text-slate-700 font-bold">
- <tr className="bg-slate-100">
- <th scope="col" className="p-2 text-right whitespace-nowrap">عملیات</th>
- {STAFF_COLS.map(c => (
+   <colgroup>
+  <col style={{ width: 100 }} />
+  <col />
+  <col style={{ width: 120 }} />
+  <col />
+  <col style={{ width: 110 }} />
+  <col style={{ width: 90 }} />
+  <col style={{ width: 110 }} />
+  </colgroup>
+  <thead className="border-b border-slate-300 text-slate-700 font-bold">
+  <tr className="bg-slate-100">
+  {STAFF_COLS.map(c => (
  <ClientTh
  key={c.key}
  col={c}
@@ -1617,18 +1592,13 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </tr>
  </thead>
  <tbody>
- {filteredStaff.slice(0, staffVisible).map((st, idx) => (
- <tr key={st.id} className="border-b border-slate-200 hover:bg-slate-50">
- <td className="p-2 text-right whitespace-nowrap">
- <button
- onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))}
- className="min-h-9 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs px-3 py-2 rounded font-bold whitespace-nowrap"
- >
- 
- مشاهده پرونده <span aria-hidden="true">🔍</span>
- </button>
- </td>
- <td className="p-2 font-mono font-bold text-slate-900 whitespace-nowrap" dir="ltr">{st.staffCode}</td>
+   {filteredStaff.slice(0, staffVisible).map((st, idx) => (
+  <tr key={st.id} className="border-b border-slate-200 hover:bg-slate-50">
+  <td className="p-2 font-mono font-bold whitespace-nowrap" dir="ltr">
+    <button type="button" onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" title="نمایش پرونده">
+      {st.staffCode}
+    </button>
+  </td>
  <td className="p-2 font-bold break-words" dir="auto">{st.firstName} {st.lastName}</td>
  <td className="p-2 font-mono whitespace-nowrap" dir="ltr">{st.nationalCode}</td>
  <td className="p-2" dir="auto">{st.departmentName && st.departmentName !== '—' ? st.departmentName : '—'}</td>
@@ -1640,30 +1610,20 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </tbody>
  </table>
  </div>
- <div className="md:hidden">
- <MobileCardList<StaffItem>
- rows={filteredStaff.slice(0, staffVisible)}
- columns={[
- { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (st) => `${st.firstName} ${st.lastName}`.trim() || '—' },
- { key: 'staffCode', label: 'کد استاد', subtitle: true, render: (st) => <span dir="ltr">{st.staffCode || '—'}</span> },
- { key: 'nationalCode', label: 'کد ملی', render: (st) => <span dir="ltr">{st.nationalCode || '—'}</span> },
- { key: 'department', label: 'گروه آموزشی', render: (st) => (st.departmentName && st.departmentName !== '—' ? st.departmentName : '—') },
- { key: 'rank', label: 'مرتبه علمی', render: (st) => st.academicRank || '—' },
- { key: 'degree', label: 'مدرک', render: (st) => st.degree || '—' },
- { key: 'coop', label: 'نوع همکاری', render: (st) => st.staffType || '—' },
- ]}
- getKey={(st) => st.id}
- renderActions={(st) => (
- <button
- onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))}
- className="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-2xs px-2.5 py-1 rounded font-bold whitespace-nowrap"
- >
- 
- مشاهده پرونده <span aria-hidden="true">📁</span>
- </button>
- )}
- empty={<div className="p-6 text-center text-xs text-slate-400">استادی یافت نشد.</div>}
- />
+   <div className="md:hidden">
+  <MobileCardList<StaffItem>
+  rows={filteredStaff.slice(0, staffVisible)}
+  columns={[
+  { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (st) => `${st.firstName} ${st.lastName}`.trim() || '—' },
+  { key: 'staffCode', label: 'کد استاد', subtitle: true, render: (st) => (
+    <button type="button" onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" dir="ltr">
+      {st.staffCode || '—'}
+    </button>
+  ) },
+  ]}
+  getKey={(st) => st.id}
+  empty={<div className="p-6 text-center text-xs text-slate-400">استادی یافت نشد.</div>}
+  />
  </div>
  {filteredStaff.length > staffVisible && (
  <div className="text-center">
