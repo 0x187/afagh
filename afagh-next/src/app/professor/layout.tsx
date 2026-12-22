@@ -12,7 +12,6 @@ import SessionLock from '@/components/SessionLock';
 import TermSwitcher from '@/components/TermSwitcher';
 import HeaderActions from '@/components/HeaderActions';
 import UserAvatar from '@/components/UserAvatar';
-import BackToDashboard from '@/components/BackToDashboard';
 import ProfessorNav from './ProfessorNav';
 import PortalNav from '@/components/portal/PortalNav';
 import { PROFESSOR_GROUPS } from '@/lib/portal-nav';
@@ -192,9 +191,9 @@ export default async function ProfessorLayout({ children }: { children: React.Re
           help={{ href: '/help/professor', label: 'راهنمای استاد' }}
         />
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 overflow-x-hidden scroll-mt-[var(--app-header-h)]">
-          {/* دکمهٔ بازگشت به کارتابل استاد — روی همهٔ زیرصفحه‌ها (نه خودِ /professor)
-              رنگ از `lib/back-button.ts` می‌آید تا با بقیهٔ پنل‌ها یکی بماند. */}
-          <BackToDashboard href="/professor" label="بازگشت به کارتابل استاد" wrapClassName="mb-2 lg:hidden" />
+          {/* لینک «بازگشت به کارتابل استاد» در موبایل حذف شد (درخواست کاربر):
+              بازگشت با دکمهٔ back مرورگر یا تب «کارتابل» نوار پایین انجام می‌شود؛
+              این لینک فقط برای موبایل رندر می‌شد (`lg:hidden`) پس کل قطعه رفت. */}
           {children}
         </main>
       </div>

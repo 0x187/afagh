@@ -35,6 +35,10 @@ const statusClass = (s: string) =>
         : s === 'CLOSED' ? 'bg-slate-200 text-slate-700'
           : 'bg-amber-100 text-amber-800';
 
+/** ارقام فارسی برای نمایش عددی در کارت‌های موبایل و جدول (همان الگوی بقیهٔ صفحات). */
+const faNum = (n: number | string | null | undefined): string =>
+  n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
 export default async function OnlineExamsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const user = await requireRole(ALLOWED);
   const sp = await searchParams;
@@ -160,7 +164,9 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
         </div>
       </form>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+      {/* جدول ۷ ستونی: فقط دسکتاپ/چاپ (`mc-desktop`)؛ در موبایل کارت‌های
+          زیر جایگزین می‌شوند تا اسکرول افقی لازم نباشد (هماهنگ‌سازی موبایل). */}
+      <div className="mc-desktop overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full text-right text-xs">
           <caption className="sr-only">آزمون‌های آنلاین</caption>
           <thead>
@@ -208,6 +214,53 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* نمای موبایل: کارت‌های جایگزین جدول ۷ ستونی — فقط تا عرض ۷۶۸px */}
+      <div className="mc-list" dir="rtl">
+        {exams.map(e => (
+          <article key={e.id} className="mc-card">
+            <div className="mc-card__head">
+              <div className="mc-card__head-main">
+                <p className="mc-card__title">{e.title}</p>
+                <p className="mc-card__subtitle">
+                  {e.course} · گروه {faNum(e.groupNumber)}{e.code ? ` (${e.code})` : ''}
+                  {e.enrolled != null ? ` · ثبتنامی: ${faNum(e.enrolled)}` : ''}
+                </p>
+              </div>
+              <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-bold ${statusClass(e.status)}`}>
+                {STATUS_LABELS[e.status] ?? e.status}
+              </span>
+            </div>
+            <div className="mc-card__body">
+              <div className="mc-field">
+                <span className="mc-field__label">نوع</span>
+                <span className="mc-field__value">{EXAM_TYPE_LABELS[e.examType] ?? e.examType}</span>
+              </div>
+              <div className="mc-field">
+                <span className="mc-field__label">زمان شروع</span>
+                <span className="mc-field__value">{e.startAt ? formatJalaliDateTime(e.startAt) : '—'}</span>
+              </div>
+              <div className="mc-field">
+                <span className="mc-field__label">تعداد سؤال</span>
+                <span className="mc-field__value font-bold">{faNum(e.questions)}</span>
+              </div>
+              {e.linkedCount > 1 ? (
+                <div className="mc-field">
+                  <span className="mc-field__label">آزمون مشترک</span>
+                  <span className="mc-field__value font-bold text-indigo-700"><span aria-hidden="true">🔗</span> {faNum(e.linkedCount)} گروه</span>
+                </div>
+              ) : null}
+            </div>
+            <div className="mc-card__foot">
+              <Link prefetch={false} href={`/admin/online-exams/${e.id}`}
+                className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-sky-700 px-3 font-bold text-white hover:bg-sky-800">
+                سازنده / پایش
+              </Link>
+            </div>
+          </article>
+        ))}
+        {exams.length === 0 && <div className="mc-empty">هنوز آزمونی ساخته نشده است.</div>}
       </div>
     </div>
   );

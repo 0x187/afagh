@@ -524,6 +524,45 @@ console.log('\n— P0 موبایل (آزمون و اعلان) —');
   ok(/variant=\{?['"]?panel/.test(bell) && /h-11 w-11/.test(bell), 'variant پنل زنگ، قاب هدف لمسی ۴۴px دارد (P0-4)');
 }
 
+// ── درخواست‌های زندهٔ UX کاربر (حضور و غیاب، برنامهٔ هفتگی، آزمون آنلاین) ──
+console.log('\n— درخواست‌های زندهٔ UX —');
+{
+  const attendance = read(path.join(SRC, 'app', 'professor', 'attendance', 'ProfessorAttendanceClient.tsx'));
+  const schedule = read(path.join(SRC, 'app', 'professor', 'schedule', 'ProfessorScheduleClient.tsx'));
+  const professorLayout = read(path.join(SRC, 'app', 'professor', 'layout.tsx'));
+  const professorNav = read(path.join(SRC, 'app', 'professor', 'ProfessorNav.tsx'));
+  const adminExams = read(path.join(SRC, 'app', 'admin', 'online-exams', 'page.tsx'));
+
+  // ۱) پیش‌فرض مرتب‌سازی فهرست دانشجویان: نام خانوادگی (نه ردیف)
+  ok(/useState<RosterSortKey>\('NAME'\)/.test(attendance),
+    'پیش‌فرض مرتب‌سازی فهرست حضور و غیاب، نام خانوادگی است');
+  // ۲) شیت منوی استاد از بالا باز می‌شود
+  ok(/absolute top-0 inset-x-0[\s\S]{0,80}rounded-b-3xl/.test(professorNav ?? read(path.join(SRC, 'app', 'professor', 'ProfessorNav.tsx'))),
+    'شیت منوی استاد از بالای صفحه باز می‌شود');
+  // ۳) تفکیک رنگی روزها در فهرست روزانهٔ موبایل
+  ok(/DAY_ACCENTS/.test(schedule) && /acc\.band/.test(schedule),
+    'فهرست روزانهٔ موبایل برنامهٔ هفتگی نوار رنگی هر روز را دارد');
+  // ۴) عنوان درس در موبایل به حضور و غیاب همان درس لینک است
+  ok(/href=\{`\/professor\/attendance\?offeringId=\$\{it\.id\}`\}/.test(schedule),
+    'عنوان درس در فهرست موبایل به صفحهٔ حضور و غیاب همان درس لینک است');
+  // ۵/۶) زیرنویس و ردیف «برنامه آموزشی مصوب» در موبایل پنهان، در چاپ حاضر
+  ok(/hidden md:block print:block/.test(schedule) && schedule.includes('شامل شماره کلاس'),
+    'زیرنویس جدول در موبایل پنهان و در دسکتاپ/چاپ حاضر است');
+  ok(/hidden md:flex items-center gap-2 mb-1 print:flex/.test(schedule),
+    'ردیف «برنامه آموزشی مصوب» در موبایل پنهان و در دسکتاپ/چاپ حاضر است');
+  // ۷) لینک بازگشت به کارتابل استاد (فقط موبایل) کامل حذف شده است
+  ok(!professorLayout.includes('BackToDashboard'),
+    'لینک «بازگشت به کارتابل استاد» از layout استاد حذف شده است');
+  // ۸) سه دکمهٔ سرصفحه در موبایل یک ردیف سه‌ستونه با برچسب کوتاه
+  ok(/grid w-full grid-cols-3 gap-2 print:hidden sm:flex/.test(schedule)
+    && schedule.includes('sm:hidden">حضور و غیاب<'),
+    'سه دکمهٔ سرصفحه در موبایل برچسب کوتاه و چیدمان سه‌ستونه دارند');
+  // ۹) جدول /admin/online-exams در موبایل با کارت جایگزین می‌شود
+  ok(/className="mc-desktop /.test(adminExams) && /className="mc-list"/.test(adminExams),
+    'جدول آزمون آنلاین ادمین mc-desktop و کارت جایگزین mc-list دارد');
+  ok(/const faNum =/.test(adminExams), 'صفحهٔ آزمون آنلاین ادمین helper ارقام فارسی دارد');
+}
+
 // ── انسجام P0 دسکتاپ (نقشهٔ اصلاح گزارش دسکتاپ؛ گاردهای «وجود» این‌ها را نمی‌گرفتند) ──
 console.log('\n— انسجام P0 دسکتاپ —');
 {

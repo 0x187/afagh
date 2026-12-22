@@ -369,7 +369,10 @@ export default function ProfessorAttendanceClient({
   const [toastKind, setToastKind] = useState<'success' | 'error'>('success');
   const [rosterQuery, setRosterQuery] = useState('');
   const [rosterStatusFilter, setRosterStatusFilter] = useState<RosterStatusFilter>('ALL');
-  const [rosterSortKey, setRosterSortKey] = useState<RosterSortKey>('ROW');
+  /* پیش‌فرض: نام خانوادگی (درخواست کاربر) — همین یک وضعیت روی هر دو نمایش
+     اثر می‌گذارد: فهرست کارتی موبایل و جدول دسکتاپ هر دو از `visibleStudents`
+     رندر می‌شوند (خطوط map در هر دو لیست). */
+  const [rosterSortKey, setRosterSortKey] = useState<RosterSortKey>('NAME');
   const [rosterSortDir, setRosterSortDir] = useState<RosterSortDir>('ASC');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (text: string, ms = 5000, kind: 'success' | 'error' = 'success') => {

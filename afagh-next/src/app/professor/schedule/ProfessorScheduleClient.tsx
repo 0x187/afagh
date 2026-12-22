@@ -50,6 +50,19 @@ interface Props {
 
 const faNum = (n: any) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
 
+/* تفکیک یک‌نگاهی روزها در فهرست روزانهٔ موبایل (درخواست کاربر): هر روز هفته
+   نوار رنگیِ ثابت خودش را دارد تا کارت یک روز با روز بعد قابل تشخیص باشد.
+   رشته‌های کامل‌اند چون Tailwind کلاس‌های پویا را نمی‌سازد. */
+const DAY_ACCENTS: { band: string; head: string; title: string }[] = [
+  { band: 'bg-sky-500', head: 'bg-sky-50', title: 'text-sky-900' },
+  { band: 'bg-emerald-500', head: 'bg-emerald-50', title: 'text-emerald-900' },
+  { band: 'bg-amber-500', head: 'bg-amber-50', title: 'text-amber-900' },
+  { band: 'bg-violet-500', head: 'bg-violet-50', title: 'text-violet-900' },
+  { band: 'bg-rose-500', head: 'bg-rose-50', title: 'text-rose-900' },
+  { band: 'bg-teal-500', head: 'bg-teal-50', title: 'text-teal-900' },
+  { band: 'bg-slate-500', head: 'bg-slate-100', title: 'text-slate-900' },
+];
+
 const uniqueIds = (rows: ProfessorScheduleOffering[]) =>
   new Set(rows.map(r => r.id)).size;
 
@@ -94,7 +107,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
 
   const mobileDays = useMemo(() => {
     const dayOrder = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
-    type MobileItem = { key: string; start: string; end: string; title: string; code: string; room: string; week: string; group: number };
+    type MobileItem = { key: string; id: number; start: string; end: string; title: string; code: string; room: string; week: string; group: number };
     const map = new Map<string, { day: string; items: MobileItem[] }>();
     for (const o of filteredScheduled) {
       const day = o.dayName || 'نامشخص';
@@ -103,6 +116,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
       const week = o.weekType === 'ODD' ? 'هفته فرد' : o.weekType === 'EVEN' ? 'هفته زوج' : '';
       map.get(day)!.items.push({
         key: professorCalendarEntryKey(o),
+        id: o.id,
         start: o.startTime,
         end: o.endTime,
         title: o.title,
@@ -143,7 +157,9 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
       <div className="print:hidden bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            {/* ردیف «برنامه آموزشی مصوب» در موبایل حذف شد (درخواست کاربر) —
+                عنوان و دکمه‌ها کافی‌اند؛ در دسکتاپ و چاپ سر جایشان. */}
+            <div className="hidden md:flex items-center gap-2 mb-1 print:flex">
               <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-emerald-400 text-slate-950 print:border print:border-black">
                 برنامه آموزشی مصوب
               </span>
@@ -157,28 +173,30 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {/* سه دکمهٔ سرصفحه: در موبایل یک ردیف هم‌راستای سه‌ستونه با برچسب
+                کوتاه؛ در دسکتاپ همان برچسب‌های کامل (درخواست کاربر) */}
+            <div className="grid w-full grid-cols-3 gap-2 print:hidden sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <button
               onClick={handlePrint}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5"
+              className="min-h-[44px] justify-center px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5"
             >
-              <span><span aria-hidden="true">🖨️</span> چاپ برنامه هفتگی</span>
+              <span><span aria-hidden="true">🖨️</span> <span className="sm:hidden">چاپ</span><span className="hidden sm:inline">چاپ برنامه هفتگی</span></span>
             </button>
             <Link prefetch={false}
               href="/professor/attendance"
-              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition"
+              className="min-h-[44px] justify-center inline-flex items-center px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition"
             >
               
-              <span aria-hidden="true">📋</span> ثبت حضور و غیاب
+              <span aria-hidden="true">📋</span> <span className="sm:hidden">حضور و غیاب</span><span className="hidden sm:inline">ثبت حضور و غیاب</span>
             </Link>
             <Link prefetch={false}
               href="/professor/grades"
-              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow transition"
+              className="min-h-[44px] justify-center inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow transition"
             >
               
-              <span aria-hidden="true">📝</span> بارم‌بندی و ثبت نمرات
+              <span aria-hidden="true">📝</span> <span className="sm:hidden">نمرات</span><span className="hidden sm:inline">بارم‌بندی و ثبت نمرات</span>
             </Link>
-          </div>
+            </div>
         </div>
 
         {/* Professor & Term Info Cards */}
@@ -270,7 +288,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
             <h3 className="font-extrabold text-slate-900 text-base">
               جدول هفتگی تشکیل کلاس‌های درسی
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            {/* زیرنویس در موبایل حذف شد (درخواست کاربر) — در دسکتاپ/چاپ هست */}
+            <p className="hidden md:block print:block text-xs text-slate-500 mt-0.5">
               شامل شماره کلاس فیزیکی، ساختمان و تعداد دانشجویان ثبت‌نامی هر گروه
             </p>
           </div>
@@ -288,20 +307,29 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
           <>
             {/* موبایل: فهرست روزانه (بدون اسکرول افقی) */}
             <div className="space-y-3 md:hidden print:hidden">
-              {mobileDays.map(group => (
-                <section key={group.day} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
-                    <h4 className="text-sm font-black text-slate-900">{group.day}</h4>
+              {mobileDays.map((group, dayIdx) => {
+                const acc = DAY_ACCENTS[dayIdx % DAY_ACCENTS.length];
+                return (
+                <section key={group.day} className="relative rounded-2xl border border-slate-200 bg-white overflow-hidden">
+                  {/* نوار رنگیِ روز — تفکیک فوری کارت‌ها با یک نگاه */}
+                  <span aria-hidden className={`absolute inset-y-0 right-0 w-1.5 ${acc.band}`} />
+                  <div className={`flex items-center justify-between gap-2 border-b border-slate-100 ${acc.head} px-3 py-2 pr-4`}>
+                    <h4 className={`text-sm font-black ${acc.title}`}>{group.day}</h4>
                     <span className="text-xs font-bold text-slate-500">{faNum(group.items.length)} جلسه</span>
                   </div>
                   <ul className="divide-y divide-slate-100">
                     {group.items.map(it => (
-                      <li key={it.key} className="px-3 py-2.5">
+                      <li key={it.key} className="px-3 py-2.5 pr-4">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 flex-1 text-sm font-bold text-slate-900" dir="auto">
+                          {/* عنوان درس لینک است — همان رفتار سلول گرید دسکتاپ
+                              (ProfessorCalendarGrid: ورود به حضور و غیاب درس) */}
+                          <Link prefetch={false}
+                            href={`/professor/attendance?offeringId=${it.id}`}
+                            className="min-w-0 flex-1 text-sm font-bold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-indigo-800 hover:decoration-indigo-400"
+                            dir="auto">
                             {it.title}
-                            <span className="mr-1 text-xs font-medium text-slate-500">(گروه {faNum(it.group)})</span>
-                          </p>
+                            <span className="mr-1 text-xs font-medium text-slate-500 no-underline">(گروه {faNum(it.group)})</span>
+                          </Link>
                           <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-xs font-black text-indigo-800" dir="ltr">
                             {faNum(it.start)}–{faNum(it.end)}
                           </span>
@@ -315,7 +343,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
                     ))}
                   </ul>
                 </section>
-              ))}
+                );
+              })}
             </div>
 
             {/* دسکتاپ/چاپ: گرید هفتگی */}
