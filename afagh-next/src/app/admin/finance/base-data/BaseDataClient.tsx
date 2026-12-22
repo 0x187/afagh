@@ -276,8 +276,8 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
             </div>
           </div>
         ) : (
-          <table className="w-full text-xs rt">
-            <thead>
+          <table className="w-full min-w-[720px] text-xs rt">
+            <thead className="sticky top-0 z-10">
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
                 <th scope="col" className="px-2 py-2 text-right font-bold">#</th>
                 {spec.list.map((c) => (
@@ -290,8 +290,8 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
             </thead>
             <tbody>
               {payload.rows.map((row) => (
-                <tr key={String(row.id)} className="border-b border-slate-100 hover:bg-slate-50/60">
-                  <td className="px-2 py-1.5 text-slate-400">{faId(String(row.id))}</td>
+                <tr key={String(row.id)} className="border-b border-slate-100 transition-colors hover:bg-slate-50/70">
+                  <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums text-slate-400" dir="ltr">{faId(String(row.id))}</td>
                   {spec.list.map((c) => (
                     <td key={c} className="whitespace-nowrap px-2 py-1.5 text-slate-800">
                       {cellText(spec, c, row, refs)}

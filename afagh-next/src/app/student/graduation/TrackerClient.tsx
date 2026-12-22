@@ -121,7 +121,7 @@ export default function TrackerClient({ initial, userId }: { initial: Tracker; u
 
       {msg && (
         <div className={`card p-3 text-xs font-bold ${msg.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-          {msg.text} <button className="float-left text-slate-400" onClick={() => setMsg(null)}>✕</button>
+          {msg.text} <button className="float-left text-slate-400" aria-label="بستن پیام" onClick={() => setMsg(null)}>✕</button>
         </div>
       )}
 

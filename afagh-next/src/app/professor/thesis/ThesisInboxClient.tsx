@@ -222,11 +222,11 @@ export default function ThesisInboxClient({
           <table className="rt w-full text-xs">
             <thead>
               <tr className="bg-slate-50 text-slate-600">
-                <th className="px-2 py-2 text-right">دانشجو</th>
-                <th className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
-                <th className="px-2 py-2 text-center">همانندجویی پروپوزال</th>
-                <th className="px-2 py-2 text-center">تاریخ درخواست</th>
-                <th className="px-2 py-2 text-center">تصمیم</th>
+                <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
+                <th scope="col" className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
+                <th scope="col" className="px-2 py-2 text-center">همانندجویی پروپوزال</th>
+                <th scope="col" className="px-2 py-2 text-center">تاریخ درخواست</th>
+                <th scope="col" className="px-2 py-2 text-center">تصمیم</th>
               </tr>
             </thead>
             <tbody>
@@ -274,11 +274,11 @@ export default function ThesisInboxClient({
           <table className="rt w-full text-xs">
             <thead>
               <tr className="bg-slate-50 text-slate-600">
-                <th className="px-2 py-2 text-right">دانشجو</th>
-                <th className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
-                <th className="px-2 py-2 text-center">زمان دفاع</th>
-                <th className="px-2 py-2 text-center">اتاق</th>
-                <th className="px-2 py-2 text-center">نقش من</th>
+                <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
+                <th scope="col" className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
+                <th scope="col" className="px-2 py-2 text-center">زمان دفاع</th>
+                <th scope="col" className="px-2 py-2 text-center">اتاق</th>
+                <th scope="col" className="px-2 py-2 text-center">نقش من</th>
               </tr>
             </thead>
             <tbody>
@@ -319,10 +319,10 @@ export default function ThesisInboxClient({
           <table className="rt w-full text-xs">
             <thead>
               <tr className="bg-slate-50 text-slate-600">
-                <th className="px-2 py-2 text-right">دانشجو</th>
-                <th className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
-                <th className="px-2 py-2 text-center">نتیجهٔ دفاع</th>
-                <th className="px-2 py-2 text-center">تاریخ دفاع</th>
+                <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
+                <th scope="col" className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
+                <th scope="col" className="px-2 py-2 text-center">نتیجهٔ دفاع</th>
+                <th scope="col" className="px-2 py-2 text-center">تاریخ دفاع</th>
               </tr>
             </thead>
             <tbody>
@@ -354,11 +354,11 @@ export default function ThesisInboxClient({
           <table className="rt w-full text-xs">
             <thead>
               <tr className="bg-slate-50 text-slate-600">
-                <th className="px-2 py-2 text-right">دانشجو</th>
-                <th className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
-                <th className="px-2 py-2 text-center">وضعیت درخواست</th>
-                <th className="px-2 py-2 text-center">نتیجه</th>
-                <th className="px-2 py-2 text-center">آخرین به‌روزرسانی</th>
+                <th scope="col" className="px-2 py-2 text-right">دانشجو</th>
+                <th scope="col" className="px-2 py-2 text-right">عنوان پایان‌نامه</th>
+                <th scope="col" className="px-2 py-2 text-center">وضعیت درخواست</th>
+                <th scope="col" className="px-2 py-2 text-center">نتیجه</th>
+                <th scope="col" className="px-2 py-2 text-center">آخرین به‌روزرسانی</th>
               </tr>
             </thead>
             <tbody>

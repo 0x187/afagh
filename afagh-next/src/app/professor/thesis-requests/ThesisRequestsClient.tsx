@@ -218,11 +218,11 @@ export default function ThesisRequestsClient({
             <table className="w-full text-sm rt">
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="p-2 text-right">دانشجو</th>
-                  <th className="p-2 text-right">عنوان</th>
-                  <th className="p-2 text-center">سال</th>
-                  <th className="p-2 text-center">وضعیت</th>
-                  <th className="p-2 text-right">توضیح</th>
+                  <th scope="col" className="p-2 text-right">دانشجو</th>
+                  <th scope="col" className="p-2 text-right">عنوان</th>
+                  <th scope="col" className="p-2 text-center">سال</th>
+                  <th scope="col" className="p-2 text-center">وضعیت</th>
+                  <th scope="col" className="p-2 text-right">توضیح</th>
                 </tr>
               </thead>
               <tbody>

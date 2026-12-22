@@ -46,11 +46,11 @@ export default function PaymentHistory({
           <table className="w-full text-right text-xs rt">
             <thead className="bg-slate-50 text-slate-700">
               <tr>
-                <th className="p-2 font-bold">تاریخ</th>
-                <th className="p-2 font-bold">توضیح</th>
-                <th className="p-2 font-bold">مبلغ (ریال)</th>
-                <th className="p-2 font-bold">وضعیت</th>
-                <th className="p-2 font-bold">کد پیگیری</th>
+                <th scope="col" className="p-2 font-bold">تاریخ</th>
+                <th scope="col" className="p-2 font-bold">توضیح</th>
+                <th scope="col" className="p-2 font-bold">مبلغ (ریال)</th>
+                <th scope="col" className="p-2 font-bold">وضعیت</th>
+                <th scope="col" className="p-2 font-bold">کد پیگیری</th>
               </tr>
             </thead>
             <tbody>

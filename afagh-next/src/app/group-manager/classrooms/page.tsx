@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { academic_terms, classrooms, course_offerings, courses, faculties, schedules, staff, users } from '@/db/schema';
 import { requireDepHead } from '@/lib/group-manager';
 import { faIncludes } from '@/lib/persian-search';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 const DAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
@@ -143,45 +144,58 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      <PanelHero
+        tone="teal"
+        icon="🏫"
+        eyebrow="کارتابل مدیر گروه"
+        title={`کلاس‌های گروه ${dept.name}`}
+        subtitle="کلاس‌هایی را ببینید که به این گروه تخصیص یافته‌اند یا در برنامهٔ هفتگی ارائه‌های گروه استفاده شده‌اند. برای تغییر جلسه، از کارتابل ارائه‌ها اقدام کنید."
+        stats={[
+          { label: 'کلاس', value: rooms.length.toLocaleString('fa-IR') },
+          { label: 'جلسه در هفته', value: totalSessions.toLocaleString('fa-IR') },
+          { label: 'نیمسال جاری', value: term?.title ?? '—' },
+        ]}
+      >
+        <Link prefetch={false} href="/group-manager/offerings" className="btn-primary min-h-[44px] lg:min-h-0">مدیریت برنامهٔ ارائه‌ها</Link>
+      </PanelHero>
+
       <div className="card !p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-sm font-bold">کلاس‌های گروه {dept.name}</h1>
-          <p className="text-2xs text-slate-500">
-            ترم جاری: {term?.title ?? '—'} · {rooms.length.toLocaleString('fa-IR')} کلاس · {totalSessions.toLocaleString('fa-IR')} جلسه در هفته
-          </p>
+          <h2 className="text-sm font-bold">فهرست کلاس‌ها و برنامهٔ هفتگی</h2>
+          <p className="text-2xs text-slate-500">نمایش {rooms.length.toLocaleString('fa-IR')} از {totalRooms.toLocaleString('fa-IR')} کلاس</p>
         </div>
-        {/* ── جستجوی سمتِ سرور + سقف ردیف ── */}
-        <form method="GET" className="mt-2 flex flex-wrap items-end gap-2">
+        <form method="GET" className="mt-2 flex flex-wrap items-end gap-2" aria-label="جست‌وجوی کلاس">
           <label className="min-w-52 flex-1 text-2xs text-slate-500">
-            جستجوی کلاس (نام یا کد)
-            <input name="q" defaultValue={q} placeholder="مثلاً ۲۰۷ یا انسانی" className="input mt-1" />
+            جست‌وجوی کلاس (نام یا کد)
+            <input name="q" defaultValue={q} placeholder="مثلاً ۱۰۱ یا انسانی" className="input mt-1" />
           </label>
-          <button type="submit" className="btn-primary">جستجو</button>
-          {q && <a href="/group-manager/classrooms" className="btn-ghost">پاککردن جستجو</a>}
+          <button type="submit" className="btn-primary">جست‌وجو</button>
+          {q && <a href="/group-manager/classrooms" className="btn-ghost">پاک‌کردن جست‌وجو</a>}
         </form>
         {(rooms.length < totalRooms || schedRows.length < totalSessions) && (
           <p className="mt-2 text-2xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
             نمایش {rooms.length.toLocaleString('fa-IR')} از {totalRooms.toLocaleString('fa-IR')} کلاس
             {schedRows.length < totalSessions && ` و ${schedRows.length.toLocaleString('fa-IR')} از ${totalSessions.toLocaleString('fa-IR')} جلسه`}
-            {' '}— برای دیدن بقیه جستجو کنید.
+            {' '}— برای دیدن بقیه جست‌وجو کنید.
           </p>
         )}
-        <p className="mt-1 text-2xs leading-5 text-slate-500">
-          تعریف و ویرایش کلاس‌ها با مدیر سامانه است. این صفحه فقط کلاس‌هایی را نشان می‌دهد که به این گروه
-          تخصیص یافته‌اند، همراه با برنامهٔ هفتگیِ نوشته‌شده در آن‌ها. برای افزودن/تغییر جلسه به کارتابل{' '}
-          <Link prefetch={false} href="/group-manager/offerings" className="font-bold text-teal-700 hover:underline">ارائه‌ها</Link>{' '}
-          (بخش «برنامهٔ هفتگی» هر ارائه) بروید.
-        </p>
       </div>
 
       <div className="card !p-3">
         {rooms.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-400">
-            {q
-              ? 'کلاسی با این عبارت پیدا نشد.'
-              : 'هنوز هیچ کلاسی به این گروه تخصیص نیافته است. پس از ثبت برنامهٔ هفتگیِ ارائه‌های گروه، کلاس‌ها اینجا نمایش داده می‌شوند.'}
-          </p>
+          <div className="py-8 text-center">
+            <p className="text-sm text-slate-500">
+              {q
+                ? 'کلاسی با این عبارت پیدا نشد.'
+                : 'هنوز هیچ کلاسی به این گروه تخصیص نیافته است. پس از ثبت برنامهٔ هفتگیِ ارائه‌های گروه، کلاس‌ها اینجا نمایش داده می‌شوند.'}
+            </p>
+            {q ? (
+              <a href="/group-manager/classrooms" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-teal-700 hover:underline lg:min-h-0">پاک کردن جست‌وجو</a>
+            ) : (
+              <Link prefetch={false} href="/group-manager/offerings" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-teal-700 hover:underline lg:min-h-0">رفتن به مدیریت ارائه‌ها</Link>
+            )}
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs rt">

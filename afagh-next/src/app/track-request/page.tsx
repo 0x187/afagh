@@ -123,7 +123,7 @@ export default async function TrackRequestPage({
         </div>
 
         {limited ? (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-2xs font-bold text-rose-800">
+          <div id="track-request-error" role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-2xs font-bold text-rose-800">
             {TRACK_RATE_LIMITED_MESSAGE}
           </div>
         ) : null}
@@ -159,7 +159,7 @@ export default async function TrackRequestPage({
               </p>
             </div>
           ) : (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-2xs font-bold text-amber-900">
+            <div id="track-request-error" role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-2xs font-bold text-amber-900">
               {TRACK_NOT_FOUND_MESSAGE}
             </div>
           )
@@ -175,14 +175,16 @@ export default async function TrackRequestPage({
               placeholder="مثلاً CERT-1405-00001"
               maxLength={40}
               autoComplete="off"
-              className="w-full rounded-2xl border border-slate-300 p-3 text-center font-mono text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              spellCheck={false}
+              aria-describedby={(limited || (submitted && !limited && !result.found)) ? 'track-request-error' : undefined}
+              className="w-full min-h-[44px] rounded-2xl border border-slate-300 p-3 text-center font-mono text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
               dir="ltr"
               required
             />
           </label>
           <button
             type="submit"
-            className="w-full rounded-2xl bg-indigo-900 py-3 text-xs font-black text-white shadow-md transition hover:bg-indigo-950"
+            className="w-full min-h-[44px] rounded-2xl bg-indigo-900 py-3 text-xs font-black text-white shadow-md transition hover:bg-indigo-950 lg:min-h-0"
           >
             پیگیری وضعیت
           </button>

@@ -245,8 +245,8 @@ export default function ScheduleClient({
               ) : (
                 courses.map((c, idx) => (
                   <tr key={c.offeringId} className="border-b border-slate-200 hover:bg-slate-50">
-                    <td className="p-2 border-l border-slate-200 text-center font-bold">{faNum(idx + 1)}</td>
-                    <td className="p-2 border-l border-slate-200 text-center font-mono" dir="ltr">
+                    <td className="p-2 border-l border-slate-200 text-center font-bold tabular-nums">{faNum(idx + 1)}</td>
+                    <td className="p-2 border-l border-slate-200 text-center font-mono whitespace-nowrap tabular-nums" dir="ltr">
                       {c.code}
                     </td>
                     <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900">
@@ -267,10 +267,10 @@ export default function ScheduleClient({
                         />
                       </div>
                     </td>
-                    <td className="p-2 border-l border-slate-200 text-center font-bold">
+                    <td className="p-2 border-l border-slate-200 text-center font-bold tabular-nums whitespace-nowrap">
                       گروه {faNum(c.group)}
                     </td>
-                    <td className="p-2 border-l border-slate-200 text-center font-bold font-mono">
+                    <td className="p-2 border-l border-slate-200 text-center font-bold font-mono tabular-nums whitespace-nowrap">
                       {faNum(c.units)}
                     </td>
                     <td className="p-2 border-l border-slate-200 text-slate-600">{c.courseType}</td>
@@ -329,10 +329,10 @@ export default function ScheduleClient({
                 sortedExams.map((ex, idx) => (
                   <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50">
                     <td className="p-2 border-l border-slate-200 text-center font-bold">{faNum(idx + 1)}</td>
-                    <td className="p-2 border-l border-slate-200 text-center font-bold text-indigo-950 font-mono">
+                    <td className="p-2 border-l border-slate-200 text-center font-bold text-indigo-950 font-mono whitespace-nowrap tabular-nums">
                       {toShamsi(ex.examDate)}
                     </td>
-                    <td className="p-2 border-l border-slate-200 text-center font-bold text-slate-800 font-mono">
+                    <td className="p-2 border-l border-slate-200 text-center font-bold text-slate-800 font-mono whitespace-nowrap tabular-nums">
                       {faNum(ex.startTime)} الی {faNum(ex.endTime)}
                     </td>
                     <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900">{ex.title}</td>

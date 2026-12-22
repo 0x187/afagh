@@ -96,6 +96,8 @@ export default function ForgotPasswordPage() {
                 inputMode="text"
                 autoComplete="username"
                 placeholder="شناسه کاربری"
+                aria-describedby={err ? 'forgot-request-error' : undefined}
+                aria-invalid={err ? true : undefined}
               />
             </label>
             {idLooksMobile && (
@@ -112,13 +114,15 @@ export default function ForgotPasswordPage() {
                 inputMode="numeric"
                 autoComplete="tel"
                 placeholder="09xxxxxxxxx"
+                dir="ltr"
+                aria-describedby={err ? 'forgot-request-error forgot-mobile-hint' : 'forgot-mobile-hint'}
               />
-              <span className="mt-1 block text-2xs leading-5 text-slate-500">
+              <span id="forgot-mobile-hint" className="mt-1 block text-2xs leading-5 text-slate-500">
                 اگر وارد کنید، کد فقط برای حساب‌هایی با همین شماره ارسال می‌شود. اگر مطمئن نیستید خالی بگذارید.
               </span>
             </label>
-            {err && <ErrorNotice message={err.message} nextStep={err.nextStep} />}
-            <button onClick={request} disabled={busy} className="w-full rounded-xl bg-indigo-900 text-white py-2.5 text-sm font-bold disabled:opacity-60">
+            {err && <div id="forgot-request-error"><ErrorNotice message={err.message} nextStep={err.nextStep} /></div>}
+            <button onClick={request} disabled={busy} aria-busy={busy} className="w-full rounded-xl bg-indigo-900 text-white py-2.5 text-sm font-bold disabled:opacity-60">
               {busy ? 'در حال ارسال...' : 'ارسال کد تأیید'}
             </button>
             <a href="/login" className="block text-center text-xs text-indigo-700 font-bold hover:underline">بازگشت به ورود</a>
@@ -139,6 +143,7 @@ export default function ForgotPasswordPage() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="------"
+                aria-describedby={err ? 'forgot-confirm-error' : undefined}
               />
             </label>
             <label className="block">
@@ -149,6 +154,7 @@ export default function ForgotPasswordPage() {
                 onChange={e => setNext(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 autoComplete="new-password"
+                aria-describedby={err ? 'forgot-confirm-error' : undefined}
               />
             </label>
             <label className="block">
@@ -159,13 +165,14 @@ export default function ForgotPasswordPage() {
                 onChange={e => setConfirm(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 autoComplete="new-password"
+                aria-describedby={err ? 'forgot-confirm-error' : undefined}
               />
             </label>
-            {err && <ErrorNotice message={err.message} nextStep={err.nextStep} />}
-            <button onClick={submit} disabled={busy} className="w-full rounded-xl bg-indigo-900 text-white py-2.5 text-sm font-bold disabled:opacity-60">
+            {err && <div id="forgot-confirm-error"><ErrorNotice message={err.message} nextStep={err.nextStep} /></div>}
+            <button onClick={submit} disabled={busy} aria-busy={busy} className="w-full rounded-xl bg-indigo-900 text-white py-2.5 text-sm font-bold disabled:opacity-60">
               {busy ? 'در حال بررسی...' : 'ثبت رمز جدید'}
             </button>
-            <button type="button" className="w-full text-xs text-slate-500 hover:underline" disabled={busy} onClick={() => { setStep('request'); setErr(null); setOtp(''); }}>
+            <button type="button" className="w-full text-xs text-slate-500 hover:underline" disabled={busy} aria-busy={busy} onClick={() => { setStep('request'); setErr(null); setOtp(''); }}>
               ارسال دوباره کد
             </button>
           </div>

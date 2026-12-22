@@ -239,19 +239,21 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  {minioList.length === 0 ? (
  <p className="text-sm text-slate-400">فایلی وجود ندارد.</p>
  ) : (
- <table className="w-full text-xs rt rt--scroll">
- <thead><tr className="border-b border-slate-200">
+ <table className="dt-head w-full text-xs rt rt--scroll">
+ <thead>
+ <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
  <th scope="col" className="text-right py-2 px-2 font-bold">کلید</th>
- <th scope="col" className="text-left py-2 px-2 font-bold">حجم</th>
- <th scope="col" className="py-2 px-2"></th>
- </tr></thead>
+ <th scope="col" className="text-left py-2 px-2 font-bold whitespace-nowrap">حجم</th>
+ <th scope="col" className="py-2 px-2 text-left"><span className="sr-only">عملیات</span></th>
+ </tr>
+ </thead>
  <tbody>
  {minioList.map(o => (
  <tr key={o.key} className="border-b border-slate-100 hover:bg-slate-50">
  <td className="py-1.5 px-2 font-mono text-slate-700 truncate max-w-[300px]" title={o.key}>{o.key}</td>
- <td className="py-1.5 px-2 text-left text-slate-500">{o.size < 1024 ? o.size + ' B' : o.size < 1048576 ? (o.size / 1024).toFixed(1) + ' KB' : (o.size / 1048576).toFixed(1) + ' MB'}</td>
- <td className="py-1.5 px-2">
- <button onClick={() => handleDownloadMinioFile(o.key)} className="text-indigo-600 hover:underline">دانلود</button>
+ <td className="py-1.5 px-2 text-left text-slate-600 tabular-nums whitespace-nowrap" dir="ltr">{o.size < 1024 ? o.size + ' B' : o.size < 1048576 ? (o.size / 1024).toFixed(1) + ' KB' : (o.size / 1048576).toFixed(1) + ' MB'}</td>
+ <td className="py-1.5 px-2 text-left">
+ <button onClick={() => handleDownloadMinioFile(o.key)} className="px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-2xs font-bold">دانلود</button>
  </td>
  </tr>
  ))}

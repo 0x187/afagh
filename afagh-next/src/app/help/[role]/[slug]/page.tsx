@@ -66,9 +66,11 @@ export default async function HelpTopicPage(props: { params: Promise<{ role: str
                   <span className="ml-1.5 inline-flex h-6 w-6 items-center justify-center rounded-lg bg-indigo-700 text-2xs font-black text-white">{(i + 1).toLocaleString('fa-IR')}</span>
                   {s.title}
                 </h3>
-                {s.body.map((b, j) => (
-                  <p key={j} className="mt-1.5 pr-8 text-xs leading-loose text-slate-700">{b}</p>
-                ))}
+                <div className="mt-2 space-y-2 pr-8">
+                  {s.body.map((b, j) => (
+                    <p key={j} className="text-xs leading-7 text-slate-700">{b}</p>
+                  ))}
+                </div>
               </li>
             ))}
           </ol>

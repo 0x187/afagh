@@ -1337,18 +1337,28 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </select>
  </div>
 
+ <div className="flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
+ <button
+ onClick={applyStuFilters}
+ className="min-h-8 px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded"
+ >
+ اعمال فیلتر ستون‌ها
+ </button>
+ <span className="text-3xs text-slate-500">فیلتر هر ستون با نوشتن و Enter هم اعمال می‌شود.</span>
+ </div>
+
  <div className="mc-desktop overflow-x-auto border border-slate-300 rounded">
- <table className="dt-head w-full min-w-[860px] table-fixed text-right text-xs rt rt--scroll">
+ <table className="dt-head w-full min-w-[760px] table-fixed text-right text-xs rt rt--scroll">
  <caption className="sr-only">فهرست دانشجویان</caption>
  <colgroup>
- <col style={{ width: 150 }} />
- <col style={{ width: 140 }} />
+ <col style={{ width: 132 }} />
+ <col style={{ width: 128 }} />
+ <col style={{ width: 170 }} />
+ <col style={{ width: 112 }} />
  <col />
- <col style={{ width: 120 }} />
- <col />
- <col style={{ width: 100 }} />
- <col style={{ width: 90 }} />
- <col style={{ width: 120 }} />
+ <col style={{ width: 92 }} />
+ <col style={{ width: 78 }} />
+ <col style={{ width: 112 }} />
  </colgroup>
  <thead className="border-b border-slate-300 text-slate-700 font-bold">
  <tr className="bg-slate-100">
@@ -1361,17 +1371,6 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <ServerTh label="سال ورود" sortKey="year" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('year')} filter={stuFilters.f_year} onFilter={v => setStuFilters(f => ({ ...f, f_year: v }))} onApply={applyStuFilters} />
  <ServerTh label="وضعیت" sortKey="status" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('status')} />
  </tr>
- <tr>
- <td colSpan={8} className="p-1.5 bg-slate-50">
- <button
- onClick={applyStuFilters}
- className="min-h-9 px-3 py-2 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded"
- >
- اعمال فیلتر ستون‌ها (Enter)
- </button>
- <span className="mr-2 text-3xs text-slate-400">فیلتر هر ستون را بنویسید و Enter بزنید</span>
- </td>
- </tr>
  </thead>
  <tbody>
  {props.students.map((s) => (
@@ -1379,17 +1378,17 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <td className="p-2 text-right whitespace-nowrap">
  <button
  onClick={() => void openStudent(s.id)}
- className="min-h-9 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs px-3 py-2 rounded font-bold whitespace-nowrap"
+ className="min-h-8 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs px-2.5 py-1.5 rounded font-bold whitespace-nowrap"
  >
- مشاهده پرونده 🔍
+ مشاهده پرونده
  </button>
  </td>
- <td className="p-2 font-mono font-bold text-indigo-950 whitespace-nowrap" dir="ltr">{s.studentCode}</td>
- <td className="p-2 font-bold break-words">{s.firstName} {s.lastName}</td>
- <td className="p-2 font-mono whitespace-nowrap" dir="ltr">{s.nationalCode}</td>
- <td className="p-2">{s.majorName}</td>
- <td className="p-2 whitespace-nowrap">{s.degreeLevel}</td>
- <td className="p-2 font-mono whitespace-nowrap">{s.entryYear}</td>
+ <td className="p-2 font-mono font-bold text-indigo-950 whitespace-nowrap tabular-nums" dir="ltr">{s.studentCode}</td>
+ <td className="p-2 font-bold truncate" dir="auto" title={`${s.firstName} ${s.lastName}`.trim()}>{s.firstName} {s.lastName}</td>
+ <td className="p-2 font-mono whitespace-nowrap tabular-nums" dir="ltr">{s.nationalCode}</td>
+ <td className="p-2 truncate" dir="auto" title={s.majorName || ''}>{s.majorName}</td>
+ <td className="p-2 whitespace-nowrap truncate" dir="auto" title={s.degreeLevel || ''}>{s.degreeLevel}</td>
+ <td className="p-2 font-mono whitespace-nowrap tabular-nums">{s.entryYear}</td>
  <td className="p-2 whitespace-nowrap">
  <span title={s.samaStatusCode ? `کد سما: ${s.samaStatusCode}` : s.status} className={`${studentStatusChip(s.status)} text-3xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap`}>
  {studentStatusFa(s.status, s.samaStatusCode, uniCodeOf((s as { universityId?: number | null }).universityId))}

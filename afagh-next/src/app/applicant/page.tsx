@@ -19,6 +19,7 @@ import {
   verifyAccessAction,
 } from './actions';
 import AccessForms from './AccessForms';
+import ApplicantSubmitButton from './ApplicantSubmitButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,15 +45,8 @@ function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   );
 }
 
-function PrimaryButton({ children }: { children: ReactNode }) {
-  return (
-    <button
-      type="submit"
-      className="w-full min-h-[44px] rounded-xl bg-indigo-900 py-2.5 text-xs font-black text-white transition hover:bg-indigo-950 lg:min-h-0"
-    >
-      {children}
-    </button>
-  );
+function PrimaryButton({ children, pendingLabel = 'در حال ذخیره...' }: { children: ReactNode; pendingLabel?: string }) {
+  return <ApplicantSubmitButton pendingLabel={pendingLabel}>{children}</ApplicantSubmitButton>;
 }
 
 export default async function ApplicantPage({
@@ -90,9 +84,12 @@ export default async function ApplicantPage({
                 </p>
               </div>
               <form action={logoutApplicantAction}>
-                <button type="submit" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 px-3 py-1.5 text-2xs font-bold text-slate-600 hover:bg-slate-50 lg:min-h-0">
+                <ApplicantSubmitButton
+                  pendingLabel="در حال خروج..."
+                  className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 px-3 py-1.5 text-2xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-60 lg:min-h-0"
+                >
                   خروج
-                </button>
+                </ApplicantSubmitButton>
               </form>
             </div>
 
@@ -109,10 +106,10 @@ export default async function ApplicantPage({
           </header>
 
           {flash.error ? (
-            <p className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-800">{flash.error}</p>
+            <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-800">{flash.error}</p>
           ) : null}
           {flash.notice ? (
-            <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">{flash.notice}</p>
+            <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">{flash.notice}</p>
           ) : null}
 
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -255,7 +252,7 @@ export default async function ApplicantPage({
                 </form>
                 {view.next === null ? (
                   <form action={submitApplicantAction}>
-                    <PrimaryButton>ثبت نهایی و صدور کد رهگیری</PrimaryButton>
+                    <PrimaryButton pendingLabel="در حال ثبت نهایی...">ثبت نهایی و صدور کد رهگیری</PrimaryButton>
                   </form>
                 ) : null}
               </div>
@@ -283,10 +280,10 @@ export default async function ApplicantPage({
         </header>
 
         {flash.error ? (
-          <p className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-center text-xs font-bold text-rose-800">{flash.error}</p>
+          <p role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-center text-xs font-bold text-rose-800">{flash.error}</p>
         ) : null}
         {flash.notice ? (
-          <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-center text-xs font-bold text-emerald-800">{flash.notice}</p>
+          <p role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-center text-xs font-bold text-emerald-800">{flash.notice}</p>
         ) : null}
 
         {/* کد ملی یک‌بار وارد می‌شود و در هر دو فرم مشترک است (P1-5). */}

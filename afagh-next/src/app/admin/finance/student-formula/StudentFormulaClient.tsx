@@ -178,32 +178,32 @@ export default function StudentFormulaClient() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-xs rt">
-          <thead>
+        <table className="w-full min-w-[860px] text-xs rt">
+          <thead className="sticky top-0 z-10 bg-white">
             <tr className="border-b border-slate-200 text-slate-500">
-              <th scope="col" className="py-2 px-2 text-right">دانشجو</th>
-              <th scope="col" className="py-2 px-2 text-right">دامنه</th>
-              <th scope="col" className="py-2 px-2 text-right">مبلغ ثابت (ریال)</th>
-              <th scope="col" className="py-2 px-2 text-right">نرخ هر واحد (ریال)</th>
-              <th scope="col" className="py-2 px-2 text-right">دلیل</th>
-              <th scope="col" className="py-2 px-2 text-right">وضعیت</th>
-              <th scope="col" className="py-2 px-2 text-right">عملیات</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دانشجو</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دامنه</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">مبلغ ثابت (ریال)</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">نرخ هر واحد (ریال)</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دلیل</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">وضعیت</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">عملیات</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
+              <tr key={r.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50/70">
                 <td className="py-2 px-2">
                   <div className="font-medium text-slate-800">{r.studentName}</div>
                   <div className="text-2xs text-slate-500">{r.studentCode}</div>
                 </td>
-                <td className="py-2 px-2">{r.termTitle}</td>
-                <td className="py-2 px-2">{faNum(r.fixedAmount)}</td>
-                <td className="py-2 px-2">{faNum(r.perUnitAmount)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-start">{r.termTitle}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(r.fixedAmount)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(r.perUnitAmount)}</td>
                 <td className="py-2 px-2 max-w-48 truncate" title={r.reason ?? ''}>
                   {r.reason ?? '—'}
                 </td>
-                <td className="py-2 px-2">
+                <td className="whitespace-nowrap py-2 px-2 text-start">
                   <span
                     className={`rounded-full px-2 py-0.5 text-2xs ${
                       r.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
@@ -213,11 +213,11 @@ export default function StudentFormulaClient() {
                   </span>
                 </td>
                 <td className="py-2 px-2">
-                  <div className="flex gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => toggle(r)}
                       disabled={busy}
-                      className="rounded bg-slate-100 hover:bg-slate-200 px-2 py-1 text-2xs"
+                      className="inline-flex min-h-8 items-center rounded border border-slate-200 bg-slate-50 px-2 py-1 text-2xs font-medium text-slate-700 hover:bg-slate-100"
                     >
                       {r.isActive ? 'غیرفعال' : 'فعال'}
                     </button>
@@ -230,7 +230,7 @@ export default function StudentFormulaClient() {
                     <button
                       onClick={() => remove(r)}
                       disabled={busy}
-                      className="rounded bg-rose-100 hover:bg-rose-200 px-2 py-1 text-2xs text-rose-700"
+                      className="inline-flex min-h-8 items-center rounded border border-rose-200 bg-rose-50 px-2 py-1 text-2xs font-medium text-rose-700 hover:bg-rose-100"
                     >
                       حذف
                     </button>

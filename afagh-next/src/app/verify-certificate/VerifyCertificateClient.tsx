@@ -116,19 +116,23 @@ export default function VerifyCertificateClient({
             <span aria-hidden>🔍</span>
             <span>استعلام شمارهٔ سریال گواهینامه:</span>
           </h2>
-          <form action={formAction} className="flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              name="searchCode"
-              defaultValue={searchCode}
-              placeholder="شمارهٔ سریال گواهی (مثال: AFQ-CERT-2026-1001)"
-              className="flex-1 rounded-2xl border border-slate-300 bg-white px-4 py-3 font-mono text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              dir="ltr"
-            />
+          <form action={formAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <label className="block flex-1 text-right">
+              <span className="mb-1 block text-2xs font-bold text-slate-600">شمارهٔ سریال گواهینامه</span>
+              <input
+                type="text"
+                name="searchCode"
+                defaultValue={searchCode}
+                placeholder="مثال: AFQ-CERT-2026-1001"
+                aria-describedby={searchError ? 'verify-cert-error' : undefined}
+                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 font-mono text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                dir="ltr"
+              />
+            </label>
             <SearchButton />
           </form>
           {searchError && (
-            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700"><span aria-hidden>⚠️</span> {searchError}</div>
+            <div id="verify-cert-error" role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700"><span aria-hidden>⚠️</span> {searchError}</div>
           )}
           <p className="text-2xs text-slate-500">
             نتیجهٔ استعلام مستقیماً از پایگاه دادهٔ آموزش‌های آزاد خوانده می‌شود و اثر انگشت SHA-256 گواهینامه دوباره

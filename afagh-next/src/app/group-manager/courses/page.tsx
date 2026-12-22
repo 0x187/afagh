@@ -6,6 +6,7 @@ import { faSearchConds } from '@/lib/fa-list-query';
 import { MALI_TYPE_OPTIONS, maliTypeLabel } from '@/lib/mali-types';
 import { createCourseAction, deleteCourseAction, updateCourseAction } from './actions';
 import PanelHero from '@/components/PanelHero';
+import ConfirmSubmit from '../ConfirmSubmit';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,8 +57,9 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {sp.msg}</p>}
       {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">⛔ {sp.err}</p>}
 
-      <div className="card space-y-3">
+      <div className="card space-y-3" id="create-course">
         <h2 className="font-bold">تعریف درس جدید — گروه {dept?.name ?? deptId}</h2>
+        <p className="text-xs text-slate-500">ابتدا کد و عنوان مصوب درس را وارد کنید؛ سپس از جدول پایین همان درس را ویرایش یا حذف کنید.</p>
         {/*
           ⚠ چیدمان صریح (نه `grid-cols-7` با ۹ فرزند): پیش‌تر ۹ فیلد در ۷ ستون
           می‌ریختند و دو ردیفِ آخر (نمره‌دهی/معدل/دکمه) به‌هم‌ریخته می‌شدند.
@@ -178,10 +180,16 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                           <input type="hidden" name="id" value={c.id} />
                           <button className="btn-ghost !py-1 !px-2 min-h-[44px] lg:min-h-0">ذخیره</button>
                         </form>
-                        <form action={deleteCourseAction}>
-                          <input type="hidden" name="id" value={c.id} />
-                          <button className="inline-flex min-h-[44px] items-center px-2 text-red-600 hover:underline lg:min-h-0">حذف</button>
-                        </form>
+                        <ConfirmSubmit
+                          action={deleteCourseAction}
+                          fields={{ id: c.id }}
+                          label="حذف"
+                          ariaLabel={`حذف درس ${c.title}`}
+                          message="درس حذف شود؟"
+                          confirmLabel="بله، حذف"
+                          className="inline-flex min-h-[44px] items-center px-2 text-red-600 hover:underline lg:min-h-0"
+                          confirmClassName="inline-flex min-h-[44px] items-center rounded-lg bg-rose-600 px-2 py-1 text-white lg:min-h-0"
+                        />
                       </div>
                     </td>
                   </tr>
@@ -189,8 +197,13 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="p-3 text-center text-slate-400">
-                    {q ? 'درسی با این عبارت پیدا نشد.' : 'درسی تعریف نشده است.'}
+                  <td colSpan={9} className="p-6 text-center">
+                    <p className="text-sm text-slate-500">{q ? 'درسی با این عبارت پیدا نشد.' : 'هنوز درسی برای این گروه تعریف نشده است.'}</p>
+                    {q ? (
+                      <a href="/group-manager/courses" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-teal-700 hover:underline lg:min-h-0">پاک کردن جست‌وجو</a>
+                    ) : (
+                      <a href="#create-course" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-teal-700 hover:underline lg:min-h-0">اولین درس را تعریف کنید</a>
+                    )}
                   </td>
                 </tr>
               )}

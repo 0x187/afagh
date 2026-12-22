@@ -212,11 +212,11 @@ export default function StaffTable({
  const myRoles = userRoleIds[r.userId] ?? [];
  return (
  <tr key={r.userId} className={'border-t ' + (r.active === 1 ? 'border-slate-100' : 'border-slate-100 opacity-55') + (heads.has(r.userId) ? ' bg-teal-50' : '')}>
- <td className="p-2 font-medium" dir="auto">{r.name} {r.family}</td>
- <td className="p-2" dir="ltr">{r.staffCode}</td>
- <td className="p-2" dir="auto">{r.dept ?? '—'}</td>
- <td className="p-2" dir="auto">{r.rank ?? r.type ?? '—'}</td>
- <td className="p-2 text-slate-600" dir="auto">{(ledBy[r.userId] ?? []).join('، ') || '—'}</td>
+ <td className="p-2 font-medium truncate" dir="auto" title={`${r.name} ${r.family}`.trim()}>{r.name} {r.family}</td>
+ <td className="p-2 font-mono whitespace-nowrap tabular-nums" dir="ltr">{r.staffCode}</td>
+ <td className="p-2 truncate" dir="auto" title={r.dept ?? ''}>{r.dept ?? '�?"'}</td>
+ <td className="p-2 truncate" dir="auto" title={r.rank ?? r.type ?? ''}>{r.rank ?? r.type ?? '�?"'}</td>
+ <td className="p-2 text-slate-600 truncate" dir="auto" title={(ledBy[r.userId] ?? []).join('، ') || ''}>{(ledBy[r.userId] ?? []).join('، ') || '�?"'}</td>
  <td className="p-2">
  <form action={toggleActiveAction}>
  <input type="hidden" name="staffId" value={r.staffId} />
@@ -236,7 +236,7 @@ export default function StaffTable({
  <form action={toggleAction}>
  <input type="hidden" name="userId" value={r.userId} />
  <input type="hidden" name="assign" value={heads.has(r.userId) ? '0' : '1'} />
- <button className={heads.has(r.userId) ? 'text-red-600 hover:underline' : 'text-teal-700 hover:underline'}>
+ <button className={heads.has(r.userId) ? 'px-2 py-0.5 rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-2xs font-bold whitespace-nowrap' : 'px-2 py-0.5 rounded border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100 text-2xs font-bold whitespace-nowrap'}>
  {heads.has(r.userId) ? 'گرفتن نقش' : 'دادن نقش'}
  </button>
  </form>

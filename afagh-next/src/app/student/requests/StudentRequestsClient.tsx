@@ -557,7 +557,7 @@ export default function StudentRequestsClient({
       {feedbackSuccess && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center justify-between animate-fadeIn">
           <span>✓ {feedbackSuccess}</span>
-          <button onClick={() => setFeedbackSuccess(null)} className="text-emerald-700 font-black">✕</button>
+          <button onClick={() => setFeedbackSuccess(null)} className="text-emerald-700 font-black" aria-label="بستن پیام">✕</button>
         </div>
       )}
 

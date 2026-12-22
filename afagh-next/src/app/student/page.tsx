@@ -193,11 +193,14 @@ export default async function StudentDashboardPage() {
       {/* 3. QUICK ACTION SERVICE PORTAL (میز دسترسی سریع به امکانات) */}
       {/* ========================================================================= */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
-            <span>⚡ دسترسی سریع به درگاه‌ها و خدمات آموزشی</span>
-          </h2>
-          <span className="text-xs text-slate-500 font-bold">سامانه یکپارچه آفاق</span>
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
+              <span>?????? ???? ?? ????? ? ?????? ??????</span>
+            </h2>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5">?????? ??????? ?? ?? ????? ???? ????? ????.</p>
+          </div>
+          <span className="hidden sm:inline text-xs text-slate-500 font-bold">????????</span>
         </div>
 
         <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4">
@@ -205,15 +208,17 @@ export default async function StudentDashboardPage() {
             href="/student/enroll"
             className="card p-2.5 sm:p-4 bg-white hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🛒" className="h-5 w-5" />
               </div>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-emerald-900 transition">
                 انتخاب واحد
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ثبت و مدیریت درس‌های این ترم</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -222,15 +227,17 @@ export default async function StudentDashboardPage() {
             href="/student/exam-card"
             className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 📇
               </div>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
                 کارت آزمون
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">مشاهده برنامه و کارت ورود به جلسه</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -239,15 +246,17 @@ export default async function StudentDashboardPage() {
             href="/student/enroll-confirm"
             className="card p-2.5 sm:p-4 bg-white hover:bg-lime-50/50 border border-slate-200 hover:border-lime-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-lime-100 text-lime-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🖨️" className="h-5 w-5" />
               </div>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-lime-900 transition">
                 تأییدیه
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">بررسی وضعیت تأیید انتخاب واحد</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -256,18 +265,20 @@ export default async function StudentDashboardPage() {
             href="/student/transcript"
             className="card p-2.5 sm:p-4 bg-white hover:bg-indigo-50/50 border border-slate-200 hover:border-indigo-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 📜
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">
                 رسمی
               </span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-indigo-900 transition">
                 کارنامه
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">مشاهده نمرات و وضعیت تحصیلی</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -276,18 +287,20 @@ export default async function StudentDashboardPage() {
             href="/student/virtual-classes"
             className="card p-2.5 sm:p-4 bg-white hover:bg-sky-50/50 border border-slate-200 hover:border-sky-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 💻
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-bold animate-pulse">
                 BBB زنده
               </span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-sky-900 transition">
                 کلاس آنلاین
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ورود به کلاس برخط و مشاهده جلسات</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -296,18 +309,20 @@ export default async function StudentDashboardPage() {
             href="/student/schedule"
             className="card p-2.5 sm:p-4 bg-white hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📅" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
                 تقویم شمسی
               </span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-amber-900 transition">
                 برنامه و آزمون
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">برنامه هفتگی کلاس‌ها و امتحانات</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -316,18 +331,20 @@ export default async function StudentDashboardPage() {
             href="/student/requests"
             className="card p-2.5 sm:p-4 bg-white hover:bg-purple-50/50 border border-slate-200 hover:border-purple-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📋" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-bold">
                 سجاد BPM
               </span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-purple-900 transition">
                 میز خدمات
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ثبت و پیگیری درخواست‌های آموزشی</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -336,18 +353,20 @@ export default async function StudentDashboardPage() {
             href="/student/chart"
             className="card p-2.5 sm:p-4 bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-rose-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🗺️" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-bold">
                 سرفصل‌ها
               </span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-rose-900 transition">
                 چارت درسی
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">مسیر گذراندن درس‌ها و پیشرفت</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
@@ -358,7 +377,7 @@ export default async function StudentDashboardPage() {
                 href="/student/thesis-supervisor"
                 className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
               >
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                     <Icon emoji="🧑‍🏫" className="h-5 w-5" />
                   </div>
@@ -370,6 +389,7 @@ export default async function StudentDashboardPage() {
                   <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
                     انتخاب استاد راهنما
                   </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">انتخاب استاد و پیگیری درخواست</p>
                   {/* توضیح در hover از طریق title */}
                 </div>
               </Link>
@@ -378,7 +398,7 @@ export default async function StudentDashboardPage() {
                 href="/student/thesis-proposal"
                 className="card p-2.5 sm:p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
               >
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                     <Icon emoji="🔬" className="h-5 w-5" />
                   </div>
@@ -390,6 +410,7 @@ export default async function StudentDashboardPage() {
                   <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-violet-900 transition">
                     پایان‌نامه و پروپوزال
                   </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ثبت و پیگیری پیشنهاد و پروپوزال</p>
                   {/* توضیح در hover از طریق title */}
                 </div>
               </Link>
@@ -400,18 +421,20 @@ export default async function StudentDashboardPage() {
             href="/student/documents"
             className="card p-2.5 sm:p-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📁" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-slate-100 text-slate-800 px-2 py-0.5 rounded-full font-bold">
                 بایگانی
               </span>
+              <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">?</span>
             </div>
             <div className="mt-3">
               <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-slate-900 transition">
                 مدارک
               </h3>
+              <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">دانلود و پیگیری مدارک</p>
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>

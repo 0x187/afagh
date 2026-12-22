@@ -286,13 +286,15 @@ async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: nu
         </div>
       </div>
 
-      <FishPaymentForm
-        studentId={studentId}
-        terms={terms}
-        defaultTermId={currentTerm?.id ?? null}
-        studentName={student.fullName}
-        studentCode={student.studentCode}
-      />
+      <div id="desk-payment" className="scroll-mt-4">
+        <FishPaymentForm
+          studentId={studentId}
+          terms={terms}
+          defaultTermId={currentTerm?.id ?? null}
+          studentName={student.fullName}
+          studentCode={student.studentCode}
+        />
+      </div>
     </div>
   );
 }
@@ -378,8 +380,20 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
         </div>
       </div>
 
+      {/* پرش سریع */}
+      <nav className="card flex flex-wrap items-center gap-2 p-3 text-2xs print:hidden" aria-label="پرش به بخش">
+        <span className="font-bold text-slate-500">پرش به:</span>
+        <a href="#desk-identity" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">شناسنامه</a>
+        <a href="#desk-balance" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">خلاصهٔ کل</a>
+        <a href="#desk-terms" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">نیمسال‌ها</a>
+        <a href="#desk-payment" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">ثبت پرداخت</a>
+        <a href="#desk-clearance" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">تسویه</a>
+        <a href="#desk-ledger" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">دفتر مالی</a>
+        <a href="#desk-actions" className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">تخفیف/چک/وام</a>
+      </nav>
+
       {/* شناسنامه */}
-      <div className="card grid grid-cols-2 gap-3 p-4 text-xs sm:grid-cols-4 lg:grid-cols-6">
+      <div id="desk-identity" className="scroll-mt-4 card grid grid-cols-2 gap-3 p-4 text-xs sm:grid-cols-4 lg:grid-cols-6">
         <Info label="مقطع" value={student.degreeTitle} />
         <Info label="رشتهٔ تحصیلی" value={student.majorTitle} />
         <Info label="دانشکده" value={student.facultyTitle} />
@@ -449,7 +463,9 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
       </div>
 
       {/* عملیات */}
-      <ClearanceForm studentId={studentId} terms={terms} clearedTermIds={clearedTermIds} />
+      <div id="desk-clearance" className="scroll-mt-4">
+        <ClearanceForm studentId={studentId} terms={terms} clearedTermIds={clearedTermIds} />
+      </div>
       <FishPaymentForm
         studentId={studentId}
         terms={terms}
@@ -459,6 +475,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
       />
 
       {/* دفتر مالی — ۳۰ ردیف آخر، با قابلیت برگشتی */}
+      <div id="desk-ledger" className="scroll-mt-4">
       <LedgerRecent
         rows={recentLedger.map((r) => ({
           id: r.id,
@@ -536,6 +553,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
           overrideReason: enhancedTuition.overrideReason,
         } : null}
       />
+      </div>
 
       <SettingsTiles />
     </div>

@@ -126,13 +126,19 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
           <div className="mt-3 border-t border-slate-100 pt-3 space-y-2">
             <h3 className="text-xs font-black text-slate-800">ثبت درخواست: {selected.title}</h3>
             {selected.needsDestination && (
-              <input value={destination} onChange={e => setDestination(e.target.value)}
-                placeholder="نام دارالترجمه یا سازمان مقصد"
-                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-600">مقصد نامه/گواهی</span>
+                <input value={destination} onChange={e => setDestination(e.target.value)}
+                  placeholder="نام دارالترجمه یا سازمان مقصد"
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
+              </label>
             )}
-            <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
-              placeholder="توضیح تکمیلی (اختیاری)"
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-slate-600">توضیح تکمیلی (اختیاری)</span>
+              <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
+                placeholder="در صورت نیاز توضیح دهید"
+                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
+            </label>
             <div className="flex flex-wrap gap-2">
               <button onClick={submit} disabled={pending}
                 className="inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50 lg:min-h-0">
@@ -169,12 +175,14 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
                 <td className="p-2 text-3xs">{dt(r.createdAt)}</td>
                 <td className="p-2">
                   {r.status === 'AWAITING_PAYMENT' && (
-                    <>
-                      {/* ⛔ ثبت پرداخت از سمت دانش‌آموخته حذف شد — تسویه با تأیید واحد مالی */}
+                    <div className="space-y-1">
+                      <p className="text-3xs leading-4 text-slate-500">اگر مبلغ را در واحد مالی پرداخت کرده‌اید، این دکمه را بزنید تا پرداخت ثبت و درخواست به کارتابل آموزش ارسال شود.</p>
                       <button onClick={() => pay(r.id)} disabled={pending}
-                        title="مبلغ را به واحد مالی پرداخت کنید؛ پس از تأیید کارشناس، درخواست به کارتابل اداره آموزش می‌رود."
-                        className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-slate-600 text-white text-3xs font-black disabled:opacity-50 lg:min-h-[36px]">راهنمای پرداخت</button>
-                    </>
+                        title="این دکمه پرداخت را انجام نمی‌کند؛ فقط بعد از پرداخت حضوری/مالی، وضعیت درخواست را به «پرداخت‌شده» تغییر می‌دهد و به آموزش ارسال می‌کند."
+                        className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-amber-600 text-white text-3xs font-black disabled:opacity-50 hover:bg-amber-700 lg:min-h-[36px]">
+                        {pending ? 'در حال ثبت…' : 'پرداخت کردم؛ ثبت و ارسال درخواست'}
+                      </button>
+                    </div>
                   )}
                   {r.resultFileUrl && isSafeLinkUrl(r.resultFileUrl) && (
                     <a href={r.resultFileUrl} className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-slate-100 text-3xs font-black lg:min-h-[36px]">دریافت فایل</a>

@@ -184,13 +184,13 @@ const conditionBadges = (r: StudentExamRow) => (
         <table className="w-full text-right text-xs rt">
           <thead>
             <tr className="bg-slate-100 text-slate-600">
-              <th className="p-2.5">عنوان</th>
-              <th className="p-2.5">درس</th>
-              <th className="p-2.5">نوع</th>
-              <th className="p-2.5">پنجرهٔ آزمون</th>
-              <th className="p-2.5">مدت</th>
-              <th className="p-2.5">تلاش</th>
-              <th className="p-2.5 text-center">عملیات</th>
+              <th scope="col" className="p-2.5">عنوان</th>
+              <th scope="col" className="p-2.5">درس</th>
+              <th scope="col" className="p-2.5">نوع</th>
+              <th scope="col" className="p-2.5">پنجرهٔ آزمون</th>
+              <th scope="col" className="p-2.5">مدت</th>
+              <th scope="col" className="p-2.5">تلاش</th>
+              <th scope="col" className="p-2.5 text-center">عملیات</th>
             </tr>
           </thead>
           <tbody>

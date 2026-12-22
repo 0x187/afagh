@@ -199,28 +199,28 @@ export default function WelfareClient() {
         <h2 className="font-bold text-slate-800 mb-2 text-sm">
           {selectedTitle} ({faNum(loanTotal)})
         </h2>
-        <table className="w-full text-xs rt">
-          <thead>
+        <table className="w-full min-w-[760px] text-xs rt">
+          <thead className="sticky top-0 z-10 bg-white">
             <tr className="border-b border-slate-200 text-slate-500">
-              <th scope="col" className="py-2 px-2 text-right">دانشجو</th>
-              <th scope="col" className="py-2 px-2 text-right">پرداخت‌کننده</th>
-              <th scope="col" className="py-2 px-2 text-right">مبلغ (ریال)</th>
-              <th scope="col" className="py-2 px-2 text-right">اقساط</th>
-              <th scope="col" className="py-2 px-2 text-right">وضعیت</th>
-              <th scope="col" className="py-2 px-2 text-right">صندوق</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دانشجو</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">پرداخت‌کننده</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">مبلغ (ریال)</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">اقساط</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">وضعیت</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">صندوق</th>
             </tr>
           </thead>
           <tbody>
             {loans.map((l) => (
-              <tr key={l.id} className="border-b border-slate-100 hover:bg-slate-50">
+              <tr key={l.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50/70">
                 <td className="py-2 px-2">
                   <div className="font-medium text-slate-800">{l.studentName}</div>
                   <div className="text-2xs text-slate-500">{l.studentCode}</div>
                 </td>
-                <td className="py-2 px-2">{l.lender}</td>
-                <td className="py-2 px-2">{faNum(l.amount)}</td>
-                <td className="py-2 px-2">{faNum(l.installments)}</td>
-                <td className="py-2 px-2">{LOAN_STATUS[l.status] ?? l.status}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-start">{l.lender}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(l.amount)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(l.installments)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-start">{LOAN_STATUS[l.status] ?? l.status}</td>
                 <td className="py-2 px-2">
                   <select
                     value={l.welfareFundId ? String(l.welfareFundId) : ''}

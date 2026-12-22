@@ -315,43 +315,68 @@ export default async function FinanceWorklistPage(props: {
         </div>
       ) : (
         <>
-          {/* ── نوار KPI ── */}
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 print:hidden">
-            <Kpi
-              icon="👥"
-              label={onlyDebtors ? 'دانشجوی بدهکار' : 'دانشجوی فیلتر‌شده'}
-              value={fa(count)}
-              tone="slate"
-              sub={onlyDebtors ? 'فقط ماندهٔ مثبت' : `${fa(summary.debtorCount)} بدهکار`}
-            />
-            <Kpi icon="💸" label="شهریهٔ ناخالص (ریال)" value={fa(summary.charges)} tone="rose" />
-            <Kpi icon="🎁" label="جمع تخفیف (ریال)" value={fa(summary.discounts)} tone="violet" />
-            <Kpi icon="🏛️" label="پوشش بنیاد‌ها (ریال)" value={fa(summary.sponsorships)} tone="indigo" />
-            <Kpi icon="💵" label="پرداخت نقدی (ریال)" value={fa(summary.payments)} tone="emerald" sub={`وام: ${fa(summary.loans)}`} />
-            <Kpi icon="🧾" label="چک وصول‌شده (ریال)" value={fa(summary.chequesCleared)} tone="emerald" sub={`در انتظار: ${fa(summary.pendingCheques)}`} />
-            <Kpi icon="⏳" label="چک در انتظار (ریال)" value={fa(summary.pendingCheques)} tone="amber" />
-            <Kpi
-              icon={summary.balance > 0 ? '🔴' : '🟢'}
-              label="ماندهٔ بدهی (ریال)"
-              value={fa(Math.abs(summary.balance))}
-              tone={summary.balance > 0 ? 'rose' : 'emerald'}
-              sub={summary.balance > 0 ? 'بدهکار' : summary.balance < 0 ? 'بستانکار' : 'تسویه'}
-            />
-            {/* نرخ وصول — کارت تمام‌عرض */}
-            <div className="col-span-2 rounded-2xl border border-indigo-200/80 bg-gradient-to-b from-indigo-50 to-white p-3 shadow-e1 md:col-span-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-black text-indigo-800">📈 نرخ وصول شهریه (پرداخت + چک وصولی + وام نسبت به شهریهٔ پس از تخفیف)</span>
-                <span className="text-3xl font-black tabular-nums text-indigo-700">{fa(collectionRate)}٪</span>
+          {/* KPI cards - grouped by meaning */}
+          <div className="space-y-3 print:hidden">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-e1 lg:col-span-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-2xs font-black text-slate-500">????? (?????? ????)</p>
+                  <span className={`rounded-full px-2 py-0.5 text-3xs font-black ${summary.balance > 0 ? 'bg-rose-50 text-rose-700' : summary.balance < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                    {summary.balance > 0 ? '??????' : summary.balance < 0 ? '????????' : '?????'}
+                  </span>
+                </div>
+                <p className={`mt-2 flex items-baseline gap-2 text-3xl font-black leading-none tracking-tight tabular-nums sm:text-4xl ${summary.balance > 0 ? 'text-rose-700' : summary.balance < 0 ? 'text-emerald-700' : 'text-slate-800'}`} dir="ltr">
+                  <span>{fa(Math.abs(summary.balance))}</span>
+                  <span className="text-xs font-bold text-slate-500">????</span>
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-2xs">
+                  <div className="rounded-lg bg-slate-50 px-2 py-1.5">
+                    <p className="text-slate-500">{onlyDebtors ? '??????? ??????' : '??????? ????????'}</p>
+                    <p className="mt-0.5 font-black tabular-nums text-slate-800" dir="ltr">{fa(count)}</p>
+                  </div>
+                  <div className="rounded-lg bg-rose-50/60 px-2 py-1.5">
+                    <p className="text-rose-700/80">??????</p>
+                    <p className="mt-0.5 font-black tabular-nums text-rose-700" dir="ltr">{fa(summary.debtorCount)}</p>
+                  </div>
+                </div>
               </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/70">
-                <div
-                  className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-teal-400"
-                  style={{ width: `${collectionRate}%` }}
-                />
+
+<div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-b from-indigo-50 to-white p-4 shadow-e1 lg:col-span-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-2xs font-black text-indigo-800">نرخ وصول شهریه</p>
+                    <p className="mt-1 text-2xs text-slate-500">پرداخت + چک وصولی + وام نسبت به شهریهٔ پس از تخفیف</p>
+                  </div>
+                  <p className="text-4xl font-black leading-none tabular-nums text-indigo-700">{fa(collectionRate)}<span className="text-lg">٪</span></p>
+                </div>
+                <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/70">
+                  <div className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-teal-400" style={{ width: `${collectionRate}%` }} />
+                </div>
+                <div className="mt-2 flex flex-wrap justify-between gap-2 text-2xs text-slate-500">
+                  <span>جمع وصولی: <b className="tabular-nums text-emerald-700">{fa(collected)} ریال</b></span>
+                  <span>خالص شهریه پس از تخفیف: <b className="tabular-nums text-rose-700">{fa(Math.max(0, netDebtBase))} ریال</b></span>
+                </div>
               </div>
-              <div className="mt-1.5 flex flex-wrap justify-between gap-2 text-2xs text-slate-500">
-                <span>جمع وصولی: <b className="text-emerald-700">{fa(collected)} ریال</b></span>
-                <span>خالص شهریه پس از تخفیف: <b className="text-rose-700">{fa(Math.max(0, netDebtBase))} ریال</b></span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-e1">
+                <h3 className="mb-2 text-2xs font-black text-slate-600">???? / ???????</h3>
+                <h3 className="mb-2 text-2xs font-black text-slate-600">بدهی / مطالبات</h3>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <Kpi icon="🧾" label="شهریهٔ ناخالص (ریال)" value={fa(summary.charges)} tone="rose" />
+                  <Kpi icon="🎟" label="جمع تخفیف (ریال)" value={fa(summary.discounts)} tone="violet" />
+                  <Kpi icon="🤝" label="پوشش بریا‌ها (ریال)" value={fa(summary.sponsorships)} tone="indigo" />
+                </div>
+              </div>
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-e1">
+                <h3 className="mb-2 text-2xs font-black text-slate-600">?????</h3>
+                <h3 className="mb-2 text-2xs font-black text-slate-600">وصولی</h3>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <Kpi icon="💰" label="پرداخت نقدی (ریال)" value={fa(summary.payments)} tone="emerald" sub={`وام: ${fa(summary.loans)}`} />
+                  <Kpi icon="🧾" label="چک وصول‌شده (ریال)" value={fa(summary.chequesCleared)} tone="emerald" sub={`در انتظار: ${fa(summary.pendingCheques)}`} />
+                  <Kpi icon="⏳" label="چک در انتظار (ریال)" value={fa(summary.pendingCheques)} tone="amber" />
+                </div>
               </div>
             </div>
           </div>

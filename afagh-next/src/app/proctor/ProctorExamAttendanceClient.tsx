@@ -193,6 +193,8 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
           {sessions.map(s => (
             <button
               key={s.id}
+              type="button"
+              aria-pressed={s.id === session?.id}
               onClick={() => setActiveSessionId(s.id)}
               className={`inline-flex min-h-[44px] items-center justify-center whitespace-nowrap px-4 py-2 rounded-xl text-xs font-black transition ${s.id === session?.id ? 'bg-teal-800 text-white shadow' : 'bg-white text-teal-900 border border-teal-200'}`}
             >
@@ -308,14 +310,28 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
                 </tr>
               </thead>
               <tbody>
+                {roster.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="p-8 text-center text-xs text-slate-500">
+                      <p className="font-bold text-slate-700">دانشجویی برای این سالن تخصیص نیافته است.</p>
+                      <p className="mt-1">در صورت انتظار دانشجو، تخصیص صندلی را از کارتابل امتحانات بررسی کنید.</p>
+                    </td>
+                  </tr>
+                )}
                 {roster.map(r => {
                   const key = `${session.id}-${r.studentId}`;
                   const present = marked[key]?.present ?? r.isPresent;
                   const permit = marked[key]?.permit ?? r.hasTemporaryPermit;
                   return (
-                    <tr key={key} className={`border-b border-slate-100 ${present ? 'bg-emerald-50/40' : ''}`}>
-                      <td className="p-2.5 text-center font-mono font-black text-teal-900">{faNum(r.seatNumber)}</td>
-                      <td className="p-2.5 font-black text-slate-900">{r.studentName}</td>
+                    <tr key={key} className={`border-b border-slate-100 ${present ? 'bg-emerald-50/40' : 'hover:bg-slate-50/60'}`}>
+                      <td className="p-2.5 text-center">
+                        <span className="font-mono font-black text-teal-900">{faNum(r.seatNumber)}</span>
+                        {r.blockKey ? <span className="mt-0.5 block text-3xs text-slate-400">بلوک {r.blockKey}</span> : null}
+                      </td>
+                      <td className="p-2.5">
+                        <div className="font-black text-slate-900">{r.studentName}</div>
+                        <div className="text-3xs text-slate-500 sm:hidden" dir="ltr">{r.studentCode}</div>
+                      </td>
                       <td className="p-2.5 font-mono text-slate-600" dir="ltr">{r.studentCode}</td>
                       <td className="p-2.5 font-mono text-slate-500" dir="ltr">{r.nationalCodeMasked}</td>
                       <td className="p-2.5 text-slate-600 font-bold">{r.majorTitle}</td>

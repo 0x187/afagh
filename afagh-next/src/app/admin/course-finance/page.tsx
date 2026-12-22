@@ -211,15 +211,15 @@ export default async function CourseFinancePage({
  </div>
 
  <div className="overflow-x-auto">
- <table className="w-full text-right text-xs">
- <thead>
- <tr className="text-slate-500">
- <th scope="col" className="p-2">کد</th>
- <th scope="col" className="p-2">عنوان</th>
- <th scope="col" className="p-2">گروه</th>
- <th scope="col" className="p-2">واحد (ن/ع)</th>
- <th scope="col" className="p-2">نوع درس مالی</th>
- <th scope="col" className="p-2">نرخ واحد (نظری)</th>
+ <table className="w-full min-w-[860px] text-right text-xs rt">
+            <thead className="sticky top-0 z-10 bg-white">
+              <tr className="border-b border-slate-200 text-slate-500">
+ <th scope="col" className="whitespace-nowrap p-2 text-start">کد</th>
+ <th scope="col" className="whitespace-nowrap p-2 text-start">عنوان</th>
+ <th scope="col" className="whitespace-nowrap p-2 text-start">گروه</th>
+ <th scope="col" className="whitespace-nowrap p-2 text-end">واحد (ن/ع)</th>
+ <th scope="col" className="whitespace-nowrap p-2 text-start">نوع درس مالی</th>
+ <th scope="col" className="whitespace-nowrap p-2 text-end">نرخ واحد (نظری)</th>
  <th scope="col" className="p-2">{term ? `ثبت‌نام ${term.termCode}` : 'ثبت‌نام'}</th>
  </tr>
  </thead>
@@ -231,18 +231,18 @@ export default async function CourseFinancePage({
  const charging = defined && !MALI_TYPE_NON_CHARGING.has(mt);
  const regs = perCourse.get(Number(r.id)) ?? 0;
  return (
- <tr key={r.id} className="border-t border-slate-100">
- <td className="p-2 font-mono" dir="ltr">{r.code}</td>
- <td className="p-2">{r.title}</td>
- <td className="p-2 text-slate-500">{r.deptTitle ?? '—'}</td>
- <td className="p-2 font-mono text-slate-600" dir="ltr">
+ <tr key={r.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
+ <td className="whitespace-nowrap p-2 text-start font-mono" dir="ltr">{r.code}</td>
+ <td className="p-2 text-start">{r.title}</td>
+ <td className="p-2 text-start text-slate-500">{r.deptTitle ?? '—'}</td>
+ <td className="whitespace-nowrap p-2 text-end font-mono tabular-nums text-slate-600" dir="ltr">
  {Number(r.theo ?? 0)} / {Number(r.prac ?? 0)}
  </td>
  <td className="p-2">
  <MaliTypeSelect courseId={Number(r.id)} value={mt} charging={charging} />
  </td>
- <td className="p-2">
- {mt == null ? (
+ <td className="whitespace-nowrap p-2 text-end">
+                  {mt == null ? (
  <span className="text-rose-700">—</span>
  ) : !defined ? (
  <span className="text-amber-700">در تعرفهٔ {faId(termYear)} نیست</span>
@@ -257,7 +257,7 @@ export default async function CourseFinancePage({
  {regs > 0 ? (
  <span className="rounded-md bg-rose-100 px-1.5 py-0.5 font-bold text-rose-800">{fa(regs)}</span>
  ) : (
- <span className="text-slate-400">۰</span>
+ <span className="text-slate-300">—</span>
  )}
  </td>
  </tr>

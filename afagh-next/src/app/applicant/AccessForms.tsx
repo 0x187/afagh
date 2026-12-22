@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useFormStatus } from 'react-dom';
 
 /**
  * دو فرمِ ورودِ پرتال داوطلب با یک ورودیِ مشترکِ کد ملی (دسکتاپ P1-5 /
@@ -29,13 +30,16 @@ function Field({
   );
 }
 
-function PrimaryButton({ children }: { children: ReactNode }) {
+function PrimaryButton({ children, pendingLabel = 'در حال ارسال...' }: { children: ReactNode; pendingLabel?: string }) {
+  const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      className="w-full min-h-[44px] rounded-xl bg-indigo-900 py-2.5 text-xs font-black text-white transition hover:bg-indigo-950 lg:min-h-0"
+      disabled={pending}
+      aria-busy={pending}
+      className="w-full min-h-[44px] rounded-xl bg-indigo-900 py-2.5 text-xs font-black text-white transition hover:bg-indigo-950 disabled:opacity-60 lg:min-h-0"
     >
-      {children}
+      {pending ? pendingLabel : children}
     </button>
   );
 }

@@ -279,6 +279,11 @@ export default async function StudentCurriculumChartPage() {
     ? `afagh-term-sem-${Math.min(...currentSemesters)}`
     : null;
 
+  const passedUnitsTotal = effectiveRows
+    .filter(r => passedCourseIds.has(r.courseId))
+    .reduce((sum, c) => sum + Number(c.chartUnits ?? c.units ?? 0), 0);
+  const remainingUnitsTotal = Math.max(0, (requiredUnits || chartUnitsTotal) - passedUnitsTotal);
+
   // جمع‌بندی نوع درس + پیشرفت (برای چک‌لیست دانشجو)
   const roleSummary = new Map<string, { total: number; passed: number; units: number; passedUnits: number }>();
   for (const r of effectiveRows) {
@@ -458,6 +463,32 @@ export default async function StudentCurriculumChartPage() {
           <PrintButton />
         </div>
       </div>
+
+      {chartRows.length > 0 && (
+        <div className="card !p-3 bg-white border border-slate-200 shadow-sm print:hidden">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 flex-1">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2">
+                <div className="text-2xs font-bold text-emerald-700">واحدهای گذرانده</div>
+                <div className="mt-0.5 text-sm font-black text-emerald-900 tabular-nums">{faNum(passedUnitsTotal)} <span className="text-2xs font-bold text-emerald-700">واحد</span></div>
+              </div>
+              <div className="rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
+                <div className="text-2xs font-bold text-amber-700">واحدهای باقی‌مانده</div>
+                <div className="mt-0.5 text-sm font-black text-amber-900 tabular-nums">{faNum(remainingUnitsTotal)} <span className="text-2xs font-bold text-amber-700">واحد</span></div>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 col-span-2 sm:col-span-1">
+                <div className="text-2xs font-bold text-slate-600">ترم جاری در چارت</div>
+                <div className="mt-0.5 text-sm font-black text-slate-900">{currentSemesterNo ? `ترم ${faNum(currentSemesterNo)}` : 'نامشخص'}</div>
+              </div>
+            </div>
+            {highlightAnchor && (
+              <a href={`#${highlightAnchor}`} className="inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-colors whitespace-nowrap">
+                پرش به ترم جاری
+              </a>
+            )}
+          </div>
+        </div>
+      )}
 
       {chartRows.length === 0 ? (
         <div className="card p-6 text-center space-y-2">

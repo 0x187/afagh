@@ -43,16 +43,16 @@ export default async function VerifyDocumentPage({ params }: { params: Promise<{
         </div>
 
         {!doc ? (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-center">
-            <div className="text-4xl">⛔</div>
+          <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 text-center" role="status" aria-live="polite">
+            <div className="text-4xl" aria-hidden="true">⛔</div>
             <div className="font-black text-rose-700 mt-2">سند یافت نشد</div>
             <p className="text-xs text-rose-600 mt-1">
               هیچ سندی با این امضای دیجیتال در سامانه ثبت نشده است. این سند معتبر نیست.
             </p>
           </div>
         ) : (
-          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 text-center">
-            <div className="text-4xl">✅</div>
+          <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5 text-center" role="status" aria-live="polite">
+            <div className="text-4xl" aria-hidden="true">✅</div>
             <div className="font-black text-emerald-700 mt-2">سند معتبر است</div>
             <p className="text-xs text-emerald-600 mt-1">این سند در بایگانی الکترونیک دانشگاه ثبت و تأیید شده است.</p>
           </div>

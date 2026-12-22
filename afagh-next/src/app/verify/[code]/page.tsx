@@ -94,8 +94,8 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
     <TrustShell logo={logo} title="سامانه بررسی اصالت مدرک" subtitle="دانشگاه غیرانتفاعی آفاق ارومیه · مرکز آموزش‌های آزاد">
       {notFound && (
         <div className="bg-white p-8 rounded-3xl shadow-xl border border-slate-200 border-t-4 border-t-rose-500 text-center animate-fadeIn space-y-4">
-          <div className="w-20 h-20 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
-            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="w-20 h-20 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto shadow-inner" aria-hidden="true">
+            <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </div>
@@ -134,8 +134,8 @@ export default async function VerifyLegacyPage({ params }: { params: Promise<{ c
       {isValid && data && (
         <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200 animate-fadeIn">
           <div className="bg-gradient-to-r from-emerald-600 to-teal-700 p-6 text-center text-white space-y-2">
-            <div className="w-16 h-16 bg-white text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-md">
-              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="w-16 h-16 bg-white text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-md" aria-hidden="true">
+              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
               </svg>
             </div>

@@ -325,21 +325,25 @@ export default function LoginCard({
               </button>
             </div>
           )}
-          <input
-            className="input text-left"
-            dir="ltr"
-            placeholder="کد ملی یا کد کاربری"
-            value={code}
-            onChange={e => setCode(toEnDigits(e.target.value))}
-            name="code"
-            autoComplete="username"
-            inputMode="text"
-            enterKeyHint="next"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            aria-label="کد ملی یا کد کاربری"
-          />
+          <label className="block">
+            <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">شناسهٔ کاربری</span>
+            <input
+              className="input text-left"
+              dir="ltr"
+              placeholder="کد ملی یا کد کاربری"
+              value={code}
+              onChange={e => setCode(toEnDigits(e.target.value))}
+              name="code"
+              autoComplete="username"
+              inputMode="text"
+              enterKeyHint="next"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label="کد ملی یا کد کاربری"
+              aria-describedby={err ? 'login-error' : undefined}
+            />
+          </label>
           {idLooksMobile && (
             <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-2xs leading-5 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
               {mode === 'password'
@@ -348,50 +352,62 @@ export default function LoginCard({
             </p>
           )}
           {mode === 'password' ? (
-            <input
-              className="input text-left"
-              dir="ltr"
-              type="password"
-              placeholder="رمز عبور"
-              value={pass}
-              onChange={e => setPass(toEnDigits(e.target.value))}
-              name="password"
-              autoComplete="current-password"
-              enterKeyHint="go"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              aria-label="رمز عبور"
-            />
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">رمز عبور</span>
+              <input
+                className="input text-left"
+                dir="ltr"
+                type="password"
+                placeholder="رمز عبور"
+                value={pass}
+                onChange={e => setPass(toEnDigits(e.target.value))}
+                name="password"
+                autoComplete="current-password"
+                enterKeyHint="go"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label="رمز عبور"
+                aria-describedby={err ? 'login-error' : undefined}
+              />
+            </label>
           ) : (
             <>
               {!otpSent && (
-                <input
-                  className="input text-left"
-                  dir="ltr"
-                  placeholder="شماره موبایل ثبت‌شده (اختیاری)"
-                  value={otpMobile}
-                  onChange={e => setOtpMobile(toEnDigits(e.target.value))}
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  enterKeyHint="next"
-                  spellCheck={false}
-                  aria-label="شماره موبایل ثبت‌شده، اختیاری"
-                />
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">شماره موبایل ثبت‌شده (اختیاری)</span>
+                  <input
+                    className="input text-left"
+                    dir="ltr"
+                    placeholder="09xxxxxxxxx"
+                    value={otpMobile}
+                    onChange={e => setOtpMobile(toEnDigits(e.target.value))}
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    enterKeyHint="next"
+                    spellCheck={false}
+                    aria-label="شماره موبایل ثبت‌شده، اختیاری"
+                    aria-describedby={err ? 'login-error' : undefined}
+                  />
+                </label>
               )}
               {otpSent && (
-                <input
-                  className="input text-center tracking-[0.4em]"
-                  dir="ltr"
-                  placeholder="کد ۶ رقمی"
-                  value={otp}
-                  onChange={e => setOtp(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 6))}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  enterKeyHint="go"
-                  spellCheck={false}
-                  aria-label="کد تأیید ۶ رقمی"
-                />
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">کد تأیید ۶ رقمی</span>
+                  <input
+                    className="input text-center tracking-[0.4em]"
+                    dir="ltr"
+                    placeholder="کد ۶ رقمی"
+                    value={otp}
+                    onChange={e => setOtp(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    enterKeyHint="go"
+                    spellCheck={false}
+                    aria-label="کد تأیید ۶ رقمی"
+                    aria-describedby={err ? 'login-error' : undefined}
+                  />
+                </label>
               )}
             </>
           )}
@@ -411,20 +427,20 @@ export default function LoginCard({
               </span>
             </label>
           )}
-          {err && <ErrorNotice message={err.message} nextStep={err.nextStep} />}
+          {err && <div id="login-error"><ErrorNotice message={err.message} nextStep={err.nextStep} /></div>}
           {info && !err && (
             <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-2xs leading-5 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
               {info}
             </p>
           )}
           {mode === 'password' ? (
-            <button className="btn-primary w-full" disabled={!ready || busy}>{busy ? 'در حال بررسی...' : 'ورود'}</button>
+            <button className="btn-primary w-full" disabled={!ready || busy} aria-busy={busy}>{busy ? 'در حال بررسی...' : 'ورود'}</button>
           ) : !otpSent ? (
-            <button type="button" className="btn-primary w-full" disabled={!ready || busy} onClick={sendOtp}>
+            <button type="button" className="btn-primary w-full" disabled={!ready || busy} aria-busy={busy} onClick={sendOtp}>
               {busy ? 'در حال ارسال...' : 'ارسال کد تأیید'}
             </button>
           ) : (
-            <button className="btn-primary w-full" disabled={!ready || busy}>
+            <button className="btn-primary w-full" disabled={!ready || busy} aria-busy={busy}>
               {busy ? 'در حال بررسی...' : 'ورود با کد'}
             </button>
           )}
@@ -499,7 +515,7 @@ export default function LoginCard({
               </button>
             ))}
           </div>
-          {err && <ErrorNotice message={err.message} nextStep={err.nextStep} />}
+          {err && <div id="login-error-choice"><ErrorNotice message={err.message} nextStep={err.nextStep} /></div>}
           <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" disabled={busy} onClick={() => { setChoice(null); setErr(null); }}>
             بازگشت به ورود
           </button>

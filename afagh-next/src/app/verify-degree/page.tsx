@@ -23,15 +23,19 @@ export default function VerifyDegreeIndexPage() {
         </div>
 
         <form action="/verify-degree/search" method="GET" className="space-y-3">
-          <input
-            type="text"
-            name="code"
-            placeholder="کد استعلام روی مدرک"
-            aria-label="کد استعلام مدرک"
-            className="w-full border border-slate-300 rounded-2xl p-3 text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            dir="ltr"
-            required
-          />
+          <label className="block text-right">
+            <span className="mb-1 block text-2xs font-bold text-slate-600">کد استعلام مدرک</span>
+            <input
+              type="text"
+              name="code"
+              placeholder="کد درج‌شده روی مدرک"
+              className="w-full min-h-[44px] border border-slate-300 rounded-2xl p-3 text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
+              dir="ltr"
+              autoComplete="off"
+              spellCheck={false}
+              required
+            />
+          </label>
           <button
             type="submit"
             className="w-full min-h-[44px] py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-md transition lg:min-h-0"

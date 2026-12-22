@@ -193,15 +193,15 @@ export default function EnrollConfirmClient(props: {
           <tbody className="divide-y divide-slate-200">
             {data.courses.map((c, i) => (
               <tr key={i}>
-                <td className="p-2 text-slate-500">{faNum(i + 1)}</td>
-                <td className="p-2 font-bold text-slate-900">{c.courseTitle}</td>
-                <td className="p-2 font-mono" dir="ltr">{c.courseCode}</td>
-                <td className="p-2 text-center">{faNum(c.units)}</td>
-                <td className="p-2 text-center">{faNum(c.groupNumber)}</td>
-                <td className="p-2 text-xs">{formatExamDate(c.examDate)}</td>
-                <td className="p-2 font-mono text-xs" dir="ltr">{formatExamTime(c.examTime)}</td>
-                <td className="p-2">{c.professorName ?? '—'}</td>
-                <td className="p-2">{ENROLL_STATUS_FA[c.status] ?? c.status}</td>
+                <td className="p-2 text-slate-500 tabular-nums">{faNum(i + 1)}</td>
+                <td className="p-2 font-bold text-slate-900 min-w-[140px]">{c.courseTitle}</td>
+                <td className="p-2 font-mono whitespace-nowrap" dir="ltr">{c.courseCode}</td>
+                <td className="p-2 text-center tabular-nums">{faNum(c.units)}</td>
+                <td className="p-2 text-center tabular-nums">{faNum(c.groupNumber)}</td>
+                <td className="p-2 text-xs whitespace-nowrap tabular-nums">{formatExamDate(c.examDate)}</td>
+                <td className="p-2 font-mono text-xs whitespace-nowrap tabular-nums" dir="ltr">{formatExamTime(c.examTime)}</td>
+                <td className="p-2 min-w-[120px]">{c.professorName ?? '—'}</td>
+                <td className="p-2 whitespace-nowrap">{ENROLL_STATUS_FA[c.status] ?? c.status}</td>
               </tr>
             ))}
           </tbody>

@@ -71,7 +71,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
               <QrSvg svg={qr} className="w-24 h-24 shrink-0" />
               <div className="min-w-0 text-xs text-slate-500 leading-5 break-all lg:text-3xs">
                 <div className="font-black text-slate-700 mb-1">اثر انگشت دیجیتال (SHA-256):</div>
-                <code>{r.documentHash}</code>
+                <code dir="ltr" className="block">{r.documentHash}</code>
               </div>
             </div>
           </>

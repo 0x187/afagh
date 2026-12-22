@@ -80,6 +80,8 @@ export default async function VerifyIndexPage({
               type="text"
               name="code"
               placeholder="کدِ درج‌شده روی سند"
+              autoComplete="off"
+              spellCheck={false}
               className="w-full rounded-2xl border border-slate-300 p-3 text-center font-mono text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               dir="ltr"
               required

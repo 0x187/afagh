@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { currentTerm } from '@/lib/payroll-engine';
 import { getScopedOverview } from '@/lib/payroll-approvals';
@@ -44,90 +45,57 @@ export default async function PayrollPage(props: { searchParams: Promise<{ tab?:
  // نمای دامنه‌دار: مدیر گروهِ خالص فقط فیش‌های گروه خودش را می‌بیند (داخل getScopedOverview)
  const overview = term ? await getScopedOverview().catch(() => null) : null;
 
+ const tabLink = (href: string, label: string, active: boolean) => (
+  <Link
+   prefetch={false}
+   href={href}
+   className={active ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}
+  >
+   {label}
+  </Link>
+ );
+
  return (
  <div className="space-y-4 p-4" dir="rtl">
- <div className="flex flex-wrap items-center gap-2 text-sm">
- <a
- href="/admin/payroll?tab=live"
- className="rounded-lg bg-slate-800 px-3 py-1.5 text-white"
- >
- محاسبهٔ واقعی
- </a>
- <a
- href="/admin/payroll?tab=simulator"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- شبیه‌ساز سناریو (دادهٔ نمونه)
- </a>
- <a
- href="/admin/payroll/coverage"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- پوشش فرمول‌ها
- </a>
- <a
- href="/admin/payroll/teaching-roles"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- نقش تدریس در درس‌ها
- </a>
- <a
- href="/admin/payroll/roles"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- سمت‌ها و انتساب ترمی
- </a>
- <a
- href="/admin/payroll/decrees"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- ابلاغ‌های آموزشی
- </a>
- <a
- href="/admin/payroll/thesis"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- دفتر پایان‌نامه
- </a>
- <a
- href="/admin/payroll/regulations"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- نسخه‌های آیین‌نامه
- </a>
- <a
- href="/admin/payroll/exam-payments"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- پرداخت‌های امتحانی
- </a>
- <a
- href="/admin/payroll/objections"
- className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700"
- >
- اعتراض‌ها
- </a>
- </div>
+ <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="نمای اصلی حقوق">
+          <Link prefetch={false} href="/admin/payroll?tab=live" className={tab === 'live' ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}>محاسبهٔ واقعی</Link>
+          <Link prefetch={false} href="/admin/payroll?tab=simulator" className={(tab as string) === 'simulator' ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}>شبیه‌ساز سناریو (دادهٔ نمونه)</Link>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <p className="mb-2 text-2xs font-bold text-slate-500">بخش‌های مرتبط</p>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Link prefetch={false} href="/admin/payroll/coverage" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">پوشش فرمول‌ها</Link>
+            <Link prefetch={false} href="/admin/payroll/teaching-roles" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">نقش تدریس در درس‌ها</Link>
+            <Link prefetch={false} href="/admin/payroll/roles" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">سمت‌ها و انتساب حکمی</Link>
+            <Link prefetch={false} href="/admin/payroll/decrees" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">احکام حکومتی</Link>
+            <Link prefetch={false} href="/admin/payroll/thesis" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">حق‌الزحمه پایان‌نامه</Link>
+            <Link prefetch={false} href="/admin/payroll/regulations" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">نسخه‌های آیین‌نامه</Link>
+            <Link prefetch={false} href="/admin/payroll/exam-payments" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">پرداخت‌های امتحانی</Link>
+            <Link prefetch={false} href="/admin/payroll/objections" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">اعتراض‌ها</Link>
+          </div>
+        </div>
+      </div>
+      {isFinance && (
+        <Link
+          prefetch={false}
+          href="/admin/student-finance"
+          className="flex items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-sm text-emerald-900 hover:bg-emerald-100 transition-colors"
+        >
+          <span className="font-bold">💳 امور مالی دانشجویان — شهریه، دفتر مالی و بدهی دانشجویان</span>
+          <span className="font-extrabold">←</span>
+        </Link>
+      )}
 
- {isFinance && (
- <a
- href="/admin/student-finance"
- className="flex items-center justify-between rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 text-sm text-emerald-900 hover:bg-emerald-100 transition-colors"
- >
- <span className="font-bold">💳 امور مالی دانشجویان — شهریه، دفتر مالی و بدهی دانشجویان</span>
- <span className="font-extrabold">←</span>
- </a>
- )}
+      {!term ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+          ترم جاری مشخص نیست. ابتدا در «مدیریت ترم‌ها» یک ترم را به‌عنوان ترم جاری علامت بزنید.
+        </div>
+      ) : null}
 
- {!term ? (
- <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
- ترم جاری مشخص نیست. ابتدا در «مدیریت ترم‌ها» یک ترم را به‌عنوان ترم جاری علامت بزنید.
- </div>
- ) : null}
-
- {term && overview ? (
- <LivePayrollClient initialTerm={overview.term} initialList={overview.list} initialTotals={overview.totals} userRoles={user.roles} />
- ) : null}
- </div>
- );
+      {term && overview ? (
+        <LivePayrollClient initialTerm={overview.term} initialList={overview.list} initialTotals={overview.totals} userRoles={user.roles} />
+      ) : null}
+    </div>
+  );
 }

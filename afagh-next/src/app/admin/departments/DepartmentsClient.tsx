@@ -182,7 +182,7 @@ export default function DepartmentsClient({
  onFilter={v => tbl.setFilter(c.key, v)}
  />
  ))}
- <th scope="col" className="p-2.5"></th>
+ <th scope="col" className="p-2.5"><span className="sr-only">عملیات</span></th>
  </tr>
  </thead>
  <tbody>
@@ -222,9 +222,11 @@ export default function DepartmentsClient({
  <td className="p-2.5 text-center tabular-nums">{d.coursesCount.toLocaleString('fa-IR')}</td>
  <td className="p-2.5 text-center tabular-nums">{d.majorsCount.toLocaleString('fa-IR')}</td>
  <td className="p-2.5 whitespace-nowrap">
- <button onClick={() => { setEditing(d); setCreating(false); }} className="text-indigo-600 hover:underline">ویرایش</button>
- <button onClick={() => setMemberOf(d)} className="mr-2 text-slate-500 hover:underline">اعضا</button>
- <button onClick={() => setContentOf(d)} className="mr-2 text-slate-500 hover:underline">📖 دروس/رشته‌ها</button>
+ <div className="flex flex-wrap items-center gap-1.5">
+ <button onClick={() => { setEditing(d); setCreating(false); }} className="px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-2xs font-bold">ویرایش</button>
+ <button onClick={() => setMemberOf(d)} className="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-2xs font-bold">اعضا</button>
+ <button onClick={() => setContentOf(d)} className="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-2xs font-bold">دروس/رشته‌ها</button>
+ </div>
  </td>
  </tr>
  ))}

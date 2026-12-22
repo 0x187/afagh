@@ -195,8 +195,8 @@ export default function RulesClient(props: {
             <p className="py-4 text-center text-xs text-slate-500">هنوز نوع تخفیفی تعریف نشده است.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs rt">
-                <thead>
+              <table className="w-full min-w-[760px] text-right text-xs rt">
+                <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نوع</th>
                     <th scope="col" className="p-2">پیش‌فرض</th><th scope="col" className="p-2">سقف</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">عملیات</th>
@@ -204,21 +204,21 @@ export default function RulesClient(props: {
                 </thead>
                 <tbody>
                   {props.discountTypes.map((d) => (
-                    <tr key={d.id} className="border-b border-slate-100 last:border-0">
-                      <td className="p-2 text-slate-500">{d.code}</td>
-                      <td className="p-2 font-medium text-slate-800">{d.title}</td>
-                      <td className="p-2">{d.kind === 'PERCENT' ? 'درصدی' : 'مبلغ ثابت'}</td>
-                      <td className="p-2">{d.kind === 'PERCENT' ? `${fa(d.defaultPercent)}٪` : fa(d.defaultAmount)}</td>
-                      <td className="p-2 text-slate-500">{d.maxPercent === null ? '—' : `${fa(d.maxPercent)}٪`}</td>
+                    <tr key={d.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
+                      <td className="whitespace-nowrap p-2 text-start font-mono text-slate-500" dir="ltr">{d.code}</td>
+                      <td className="p-2 text-start font-medium text-slate-800">{d.title}</td>
+                      <td className="whitespace-nowrap p-2 text-start">{d.kind === 'PERCENT' ? 'درصدی' : 'مبلغ ثابت'}</td>
+                      <td className="whitespace-nowrap p-2 text-end tabular-nums" dir="ltr">{d.kind === 'PERCENT' ? `${fa(d.defaultPercent)}٪` : fa(d.defaultAmount)}</td>
+                      <td className="whitespace-nowrap p-2 text-end tabular-nums text-slate-500" dir="ltr">{d.maxPercent === null ? '—' : `${fa(d.maxPercent)}٪`}</td>
                       <td className="p-2">
                         <span className={`rounded px-1.5 py-0.5 text-3xs ${d.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
                           {d.isActive ? 'فعال' : 'غیرفعال'}
                         </span>
                       </td>
                       <td className="p-2">
-                        <div className="flex gap-1">
-                          <button onClick={() => setEditingDiscount(d)} className={ghostBtn}>ویرایش</button>
-                          <button disabled={pending} onClick={() => run(() => deleteDiscountTypeAction(d.id), 'حذف شد')} className={ghostBtn}>حذف</button>
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={() => setEditingDiscount(d)} className="inline-flex min-h-8 items-center rounded border border-slate-300 bg-slate-50 px-2 py-1 text-2xs font-medium text-slate-700 hover:bg-slate-100">ویرایش</button>
+                          <button disabled={pending} onClick={() => run(() => deleteDiscountTypeAction(d.id), 'حذف شد')} className="inline-flex min-h-8 items-center rounded border border-slate-300 bg-slate-50 px-2 py-1 text-2xs font-medium text-slate-700 hover:bg-slate-100">حذف</button>
                         </div>
                       </td>
                     </tr>
@@ -283,7 +283,7 @@ export default function RulesClient(props: {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">تسویه</th>
                     <th scope="col" className="p-2">تماس</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">عملیات</th>
@@ -291,7 +291,7 @@ export default function RulesClient(props: {
                 </thead>
                 <tbody>
                   {props.sponsors.map((s) => (
-                    <tr key={s.id} className="border-b border-slate-100 last:border-0">
+                    <tr key={s.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
                       <td className="p-2 text-slate-500">{s.code}</td>
                       <td className="p-2 font-medium text-slate-800">{s.title}</td>
                       <td className="p-2 text-slate-600">{s.settlementMethod === 'REIMBURSE' ? 'بازپرداخت' : 'مستقیم'}</td>
@@ -394,7 +394,7 @@ export default function RulesClient(props: {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">اولویت</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">مقطع</th>
                     <th scope="col" className="p-2">رشته</th><th scope="col" className="p-2">ورودی</th><th scope="col" className="p-2">نیمسال</th><th scope="col" className="p-2">ثابت</th>
@@ -404,7 +404,7 @@ export default function RulesClient(props: {
                 </thead>
                 <tbody>
                   {props.formulas.map((f) => (
-                    <tr key={f.id} className="border-b border-slate-100 last:border-0">
+                    <tr key={f.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
                       <td className="p-2 text-slate-600">{fa(f.priority)}</td>
                       <td className="p-2 font-medium text-slate-800">{f.title}<span className="mr-1 text-3xs text-slate-400">{f.code}</span></td>
                       <td className="p-2 text-slate-600">{f.degreeLevelId ? props.degrees.find((d) => d.id === f.degreeLevelId)?.title || '—' : 'همه'}</td>
@@ -506,7 +506,7 @@ export default function RulesClient(props: {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نهاد</th>
                     <th scope="col" className="p-2">پیش‌فرض</th><th scope="col" className="p-2">سقف</th><th scope="col" className="p-2">اقساط</th>
@@ -515,7 +515,7 @@ export default function RulesClient(props: {
                 </thead>
                 <tbody>
                   {props.loanProducts.map((l) => (
-                    <tr key={l.id} className="border-b border-slate-100 last:border-0">
+                    <tr key={l.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
                       <td className="p-2 text-slate-500">{l.code}</td>
                       <td className="p-2 font-medium text-slate-800">{l.title}</td>
                       <td className="p-2 text-slate-600">{l.lender}</td>
@@ -596,7 +596,7 @@ export default function RulesClient(props: {
             <h4 className="mb-2 text-xs font-bold text-slate-800">🚪 شهریهٔ انصراف (به تفکیک مقطع)</h4>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[620px] border-collapse text-2xs">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-white">
                   <tr className="bg-slate-50 text-slate-600">
                     <th className="border border-slate-200 p-1.5 text-right">مقطع</th>
                     <th className="border border-slate-200 p-1.5">ضریب شهریهٔ ثابت</th>
@@ -791,7 +791,7 @@ function CoefficientTab(props: {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs rt">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-white">
               <tr className="border-b border-slate-200 text-2xs text-slate-500">
                 <th scope="col" className="p-2">نیمسال</th><th scope="col" className="p-2">ضریب متغیر</th><th scope="col" className="p-2">ضریب ثابت</th>
                 <th scope="col" className="p-2">یادداشت</th><th scope="col" className="p-2">عملیات</th>
@@ -799,7 +799,7 @@ function CoefficientTab(props: {
             </thead>
             <tbody>
               {props.coefficients.map((c) => (
-                <tr key={c.id} className="border-b border-slate-100 last:border-0">
+                <tr key={c.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
                   <td className="p-2 font-medium text-slate-800">{c.termTitle || c.termCode || `ترم ${c.termId}`}</td>
                   <td className="p-2">{c.variableCoefficient.toFixed(2)}</td>
                   <td className="p-2">{c.fixedCoefficient.toFixed(2)}</td>
@@ -925,7 +925,7 @@ function SubjectFeeTab(props: {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs rt">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-white">
               <tr className="border-b border-slate-200 text-2xs text-slate-500">
                 <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نوع</th>
                 <th scope="col" className="p-2">مبلغ ثابت</th><th scope="col" className="p-2">درصد متغیر</th><th scope="col" className="p-2">اعمال روی</th>
@@ -934,7 +934,7 @@ function SubjectFeeTab(props: {
             </thead>
             <tbody>
               {props.subjectFeeTypes.map((s) => (
-                <tr key={s.id} className="border-b border-slate-100 last:border-0">
+                <tr key={s.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
                   <td className="p-2 text-slate-500">{s.code}</td>
                   <td className="p-2 font-medium text-slate-800">{s.title}</td>
                   <td className="p-2">

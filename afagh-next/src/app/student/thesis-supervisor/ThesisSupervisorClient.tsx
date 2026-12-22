@@ -286,7 +286,7 @@ export default function ThesisSupervisorClient({ studentUserId, quotaEnabled, el
         <div className="card p-0 overflow-x-auto">
           <table className="w-full text-sm rt">
             <thead className="bg-slate-50 text-slate-600">
-              <tr><th className="p-3 text-right">استاد</th><th className="p-3 text-right">عنوان</th><th className="p-3">وضعیت</th><th className="p-3">تاریخ</th><th className="p-3">عملیات</th></tr>
+              <tr><th scope="col" className="p-3 text-right">استاد</th><th scope="col" className="p-3 text-right">عنوان</th><th scope="col" className="p-3">وضعیت</th><th scope="col" className="p-3">تاریخ</th><th scope="col" className="p-3">عملیات</th></tr>
             </thead>
             <tbody>
               {visibleRequests.map((r) => (

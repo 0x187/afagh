@@ -427,19 +427,24 @@ export default async function TranscriptView({
         </div>
       )}
       {/* نوار ابزار: انتخاب نمای سند (کل / نیمسال) + چاپ همان نما */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 px-4 shadow-sm print:hidden">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">📜</span>
-          <div>
-            <h2 className="text-sm font-bold text-slate-800">
-              کارنامه {isTermView ? 'نیمسال' : 'کل'} — نسخهٔ مشاهده‌ای
-            </h2>
-            <p className="text-xs text-slate-500">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 px-4 shadow-sm print:hidden lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 flex items-start gap-2">
+          <span className="text-xl shrink-0" aria-hidden="true">📜</span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-800">
+                کارنامه {isTermView ? 'نیمسال' : 'کل'} — نسخهٔ مشاهده‌ای
+              </h2>
+              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-3xs font-bold text-slate-600">
+                {isTermView ? `دامنه: ${activeBucket?.title ?? 'نیمسال انتخابی'}` : 'دامنه: کل دوره'}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500">
               {docSubtitle} — این نسخه <b>فاقد اعتبار اداری (غیرقابل استناد)</b> است
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           {/* دو سند جدا با دکمهٔ جدا */}
           <div className="flex overflow-hidden rounded-lg border border-slate-300 text-xs font-bold">
             <a

@@ -67,37 +67,45 @@ export default async function HelpLandingPage(props: { searchParams: Promise<{ t
           </div>
         </section>
 
-        <section aria-label="کارهای پرتکرار" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="text-sm font-black text-slate-800">⚡ کارهای پرتکرار</h2>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <section aria-label="کارهای پرتکرار" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <h2 className="text-base font-black text-slate-800">⚡ کارهای پرتکرار</h2>
+          <p className="mt-1 text-xs leading-6 text-slate-500">میانبر مستقیم به موضوع‌هایی که بیشتر استفاده می‌شوند.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {quick.map(q => (
-              <Link prefetch={false} key={`${q.role}:${q.topicSlug ?? q.href}`} href={`/help/${q.role}/${q.topicSlug ?? ''}`} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2.5 hover:border-indigo-300 hover:bg-indigo-50/50">
+              <Link prefetch={false} key={`${q.role}:${q.topicSlug ?? q.href}`} href={`/help/${q.role}/${q.topicSlug ?? ''}`} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-3 hover:border-indigo-300 hover:bg-indigo-50/50">
                 <span>
-                  <span className="block text-[13px] font-bold text-slate-800">{q.guideIcon} {q.title}</span>
-                  <span className="block text-2xs text-slate-500">{q.hint} · {q.guideTitle}</span>
+                  <span className="block text-[13px] font-bold leading-6 text-slate-800">{q.guideIcon} {q.title}</span>
+                  <span className="mt-0.5 block text-2xs leading-5 text-slate-500">{q.hint} · {q.guideTitle}</span>
                 </span>
-                <span className="shrink-0 text-slate-300">←</span>
+                <span className="shrink-0 text-slate-300" aria-hidden="true">←</span>
               </Link>
             ))}
           </div>
         </section>
 
-        <section aria-label="فهرست موضوعات" className="space-y-4">
+        <section aria-label="فهرست موضوعات" className="space-y-5">
+          <div>
+            <h2 className="text-base font-black text-slate-800">فهرست موضوعات راهنما</h2>
+            <p className="mt-1 text-xs leading-6 text-slate-500">موضوع‌ها بر اساس نقش دسته‌بندی شده‌اند؛ برای دیدن توضیح کامل هر مورد وارد همان راهنما شوید.</p>
+          </div>
           {guides.map(g => (
-            <div key={g.role} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-black text-slate-900">{g.icon} {g.title}</h2>
+            <div key={g.role} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-black text-slate-900">{g.icon} {g.title}</h2>
+                  <p className="mt-0.5 text-2xs text-slate-500">{g.audience}</p>
+                </div>
                 <Link prefetch={false} href={`/help/${g.role}`} className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-800 px-3 py-1.5 text-2xs font-bold text-white hover:bg-slate-700 lg:min-h-0">ورود به راهنما ←</Link>
               </div>
               {g.sections.map(s => (
-                <div key={s.key} className="mt-3">
-                  <h3 className="text-xs font-black text-slate-600">{s.icon} {s.title}</h3>
-                  <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                <div key={s.key} className="mt-4 border-t border-slate-100 pt-4 first:border-t-0 first:pt-3">
+                  <h3 className="text-sm font-black text-slate-700">{s.icon} {s.title}</h3>
+                  <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                     {s.topics.map(t => (
                       <li key={t.slug}>
-                        <Link prefetch={false} href={`/help/${g.role}/${t.slug}`} className="block rounded-xl border border-slate-100 px-3 py-2 text-[13px] font-bold text-indigo-800 hover:border-indigo-300 hover:bg-indigo-50/50">
+                        <Link prefetch={false} href={`/help/${g.role}/${t.slug}`} className="block rounded-xl border border-slate-100 px-3 py-3 text-[13px] font-bold leading-6 text-indigo-800 hover:border-indigo-300 hover:bg-indigo-50/50">
                           {t.title}
-                          <span className="block text-2xs font-normal text-slate-500">{t.summary.slice(0, 70)}…</span>
+                          <span className="mt-0.5 block text-2xs font-normal leading-5 text-slate-500">{t.summary.slice(0, 90)}…</span>
                         </Link>
                       </li>
                     ))}
