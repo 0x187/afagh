@@ -281,6 +281,9 @@ const studentNavSrc = read(path.join(SRC, 'app', 'student', 'StudentNav.tsx'));
 const professorNavSrc = read(path.join(SRC, 'app', 'professor', 'ProfessorNav.tsx'));
 ok(/STUDENT_GROUPS/.test(studentNavSrc) && /PROFESSOR_GROUPS/.test(professorNavSrc),
   'شیت «بیشتر» در موبایل با گروه‌های سایدبار دسکتاپ چیده می‌شود (P1-1)');
+ok(/بیشتر/.test(studentNavSrc) && /بیشتر/.test(professorNavSrc)
+  && /bottomHrefSet/.test(studentNavSrc) && /bottomHrefSet/.test(professorNavSrc),
+  'نوار پایین ۳–۵ مقصد ثابت + دکمهٔ «بیشتر» دارد و شیت فقط مقاصد باقی‌مانده را نشان می‌دهد (P1-1)');
 const studentDashSrc = read(path.join(SRC, 'app', 'student', 'page.tsx'));
 ok(/وظیفهٔ بعدی/.test(studentDashSrc) && /listInboxForUser/.test(studentDashSrc),
   'داشبورد دانشجو وظیفهٔ بعدی و شمارندهٔ خوانده‌نشده دارد (P1-2/P1-4)');
@@ -382,6 +385,9 @@ const mobilePortalNavSrc = read(path.join(SRC, 'components', 'portal', 'MobilePo
 ok(/fixed top-3 right-3/.test(mobilePortalNavSrc) && /useFocusTrap/.test(mobilePortalNavSrc)
   && /bottom-0 inset-x-0/.test(mobilePortalNavSrc),
   'منوی موبایل مشترک (شناور قرصی + شیت پایین + دام فوکوس) برای کارتابل‌های بدون الگو هست');
+ok(/بیشتر/.test(mobilePortalNavSrc) && /bottomHrefSet/.test(mobilePortalNavSrc)
+  && /بیشتر/.test(adminNavSrc) && /bottomGroups/.test(adminNavSrc),
+  'نوار پایین مدیرگروه/مراقب/دانش‌آموخته و مدیریت هم «بیشتر» دارد و شیت را به مقاصد باقی‌مانده محدود می‌کند (P1-1)');
 const gmLayoutSrc3 = read(path.join(SRC, 'app', 'group-manager', 'layout.tsx'));
 const proctorLayoutSrc3 = read(path.join(SRC, 'app', 'proctor', 'layout.tsx'));
 const alumniLayoutSrc3 = read(path.join(SRC, 'app', 'alumni', 'layout.tsx'));

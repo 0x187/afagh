@@ -64,6 +64,15 @@ export default function MobilePortalNav({
     .map(it => strip(it.href))
     .sort((a, b) => b.length - a.length)[0];
 
+  /* شیتِ «بیشتر» فقط مقاصدِ خارج از نوار پایین را نشان می‌دهد؛ مقصدهای
+     ثابتِ نوار پایین (۳–۵ مورد) در خودِ نوار هستند و شیت با «بیشتر» باز
+     می‌شود تا هر مقصد حداکثر دو کلیک فاصله داشته باشد (P1-1). */
+  const bottomHrefSet = new Set((bottomTabs ?? []).map(t => t.href));
+  const sheetGroups = groups
+    ?.map(g => ({ ...g, items: g.items.filter(it => !bottomHrefSet.has(it.href)) }))
+    .filter(g => g.items.length > 0);
+  const sheetFlat = flatItems.filter(it => !bottomHrefSet.has(it.href));
+
   const renderItem = (n: NavItem) => {
     const active = activeHref === strip(n.href);
     return (
@@ -117,7 +126,7 @@ export default function MobilePortalNav({
           aria-label={th.navLabel}
         >
           <div className="max-w-md mx-auto flex items-stretch justify-around px-1 py-1.5">
-            {bottomTabs.map(t => {
+            {bottomTabs.slice(0, 4).map(t => {
               const n = flatItems.find(x => x.href === t.href);
               const active = activeHref === strip(t.href);
               return (
@@ -137,6 +146,27 @@ export default function MobilePortalNav({
                 </Link>
               );
             })}
+            {/* دکمهٔ «بیشتر»: پنجمین جای نوار پایین (۴ مقصد ثابت + بیشتر)؛
+                شیتِ باقی مقاصد را باز می‌کند — دسترسی حداکثر دو کلیک (P1-1). */}
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+              className={`flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition active:scale-95 ${
+                open
+                  ? `${th.active} ring-1 ring-inset font-extrabold`
+                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+              }`}
+            >
+              <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+                <circle cx="5" cy="12" r="1.7" />
+                <circle cx="12" cy="12" r="1.7" />
+                <circle cx="19" cy="12" r="1.7" />
+              </svg>
+              <span className="text-2xs leading-tight text-center">بیشتر</span>
+            </button>
           </div>
         </nav>
       )}
@@ -191,13 +221,13 @@ export default function MobilePortalNav({
               </div>
             )}
             <div className="p-2 space-y-1">
-              {groups ? groups.map(g => (
+              {sheetGroups ? sheetGroups.map(g => (
                 <div key={g.key}>
                   <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400 dark:text-slate-500">{g.title}</p>
                   <div className="space-y-1">{g.items.map(renderItem)}</div>
                 </div>
               )) : (
-                <div className="space-y-1">{flatItems.map(renderItem)}</div>
+                <div className="space-y-1">{sheetFlat.map(renderItem)}</div>
               )}
               {help && (
                 <Link prefetch={false}

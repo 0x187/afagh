@@ -78,9 +78,15 @@ export default function ProfessorNav({
       : pathname === n.href || pathname.startsWith(n.href + '/');
 
   /* شیتِ «بیشتر» گروه‌بندی‌شده (نقشهٔ موبایل P1-1): نوار پایین ۴ مقصدِ ثابت
-     دارد و بقیه با همان گروه‌های سایدبار دسکتاپ می‌آیند (از جمله آزمون
-     آنلاین و اعتراض/بازبینی که پیش‌تر فقط در دسکتاپ بودند؛ گاردِ نقشِ
-     صفحهٔ مقصد سر جایش است). */
+     + «بیشتر» دارد و بقیه با همان گروه‌های سایدبار دسکتاپ می‌آیند (از جمله
+     آزمون آنلاین و اعتراض/بازبینی که پیش‌تر فقط در دسکتاپ بودند؛ گاردِ نقشِ
+     صفحهٔ مقصد سر جایش است). مقصدهای ثابتِ نوار پایین از شیت حذف می‌شوند
+     تا شیت فقط «سایر مقاصد» باشد و هر مقصد حداکثر دو کلیک فاصله داشته باشد. */
+  const bottomHrefSet = new Set(BOTTOM_TABS.map(t => t.href));
+  const sheetGroups = PROFESSOR_GROUPS
+    .map(g => ({ ...g, items: g.items.filter(it => !bottomHrefSet.has(it.href)) }))
+    .filter(g => g.items.length > 0);
+
   const renderSheetItem = (n: NavItem) => {
     const active = isActive(n);
     return (
@@ -144,8 +150,27 @@ export default function ProfessorNav({
               </Link>
             );
           })}
-          {/* دکمهٔ «منو» از اینجا حذف و به بالا-راستِ صفحه (شناور) رفت —
-              درخواست موبایل: سربرگ/نوار پایین ساده بماند. */}
+          {/* دکمهٔ «بیشتر»: پنجمین جای نوار پایین (۴ مقصد ثابت + بیشتر)؛
+              شیتِ باقی مقصدها را باز می‌کند — دسترسی حداکثر دو کلیک (P1-1). */}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+            className={`flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition active:scale-95 ${
+              open
+                ? 'bg-indigo-50 font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+              <circle cx="5" cy="12" r="1.7" />
+              <circle cx="12" cy="12" r="1.7" />
+              <circle cx="19" cy="12" r="1.7" />
+            </svg>
+            <span className="text-2xs leading-tight text-center">بیشتر</span>
+          </button>
         </div>
       </nav>
 
@@ -212,7 +237,7 @@ export default function ProfessorNav({
               />
             </div>
             <div className="p-2 space-y-1">
-              {PROFESSOR_GROUPS.map(g => (
+              {sheetGroups.map(g => (
                 <div key={g.key}>
                   <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400 dark:text-slate-500">{g.title}</p>
                   <div className="space-y-1">{g.items.map(renderSheetItem)}</div>

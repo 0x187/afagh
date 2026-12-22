@@ -36,18 +36,17 @@ export const NAV_ITEMS = [
   { href: '/student/thesis-proposal', label: 'پایان‌نامه و پروپوزال من', icon: '🔬', exact: false },
 ];
 
-/** مقصد‌های نوار پایین موبایل — مقصدهای پرتکرار ثابت؛ دکمهٔ «منو» در نوار
- *  نیست و دکمهٔ شناور بالای راست است (الگوی یکسان موبایل هر سه کارتابل —
- *  مثل استاد/مدیریت). «کارت آزمون» از منوی کامل قابل دسترس است؛ جایش دسترسی
- *  سریع «میز خدمات و کمیسیون» آمده چون درخواست‌ها پرتکرارترند. */
-const BOTTOM_TAB_HREFS = ['/student', '/student/enroll', '/student/requests', '/student/transcript', '/student/finance'];
+/** مقصد‌های نوار پایین موبایل — ۳–۵ مقصدِ پرتکرار ثابت + دکمهٔ «بیشتر»؛
+ *  دکمهٔ شناور بالای راست هم همان شیت را باز می‌کند (الگوی یکسان موبایل
+ *  همهٔ کارتابل‌ها). بقیهٔ مقصدها در شیتِ «بیشتر» با همان گروه‌های سایدبار
+ *  دسکتاپ می‌آیند تا هر ۲۱ مقصد حداکثر با دو کلیک در دسترس باشند (P1-1). */
+const BOTTOM_TAB_HREFS = ['/student', '/student/enroll', '/student/transcript', '/student/finance'];
 
 /** برچسب نوار پایین — نام کامل خدمت (پیش‌تر فقط کلمهٔ اول بریده می‌شد:
  *  «انتخاب»، «امور»، «میز» که نامخدمت را نامفهوم می‌کرد) */
 const TAB_LABELS: Record<string, string> = {
   '/student': 'داشبورد',
   '/student/enroll': 'انتخاب واحد',
-  '/student/requests': 'میز خدمات',
   '/student/transcript': 'کارنامه',
   '/student/finance': 'امور مالی',
 };
@@ -87,17 +86,18 @@ export default function StudentNav({
      حداکثر دو کلیک پیدا شود. مقصدهایی که در گروه‌ها نیستند در «سایر خدمات»
      می‌مانند تا چیزی از شیت حذف نشود. */
   const navByHref = new Map(navItems.map(n => [n.href, n] as const));
+  const bottomHrefSet = new Set(BOTTOM_TAB_HREFS);
   const groupedNav = STUDENT_GROUPS
     .map(g => ({
       key: g.key,
       title: g.title,
       items: g.items
         .map(i => navByHref.get(i.href))
-        .filter((n): n is (typeof NAV_ITEMS)[number] => !!n),
+        .filter((n): n is (typeof NAV_ITEMS)[number] => !!n && !bottomHrefSet.has(n.href)),
     }))
     .filter(g => g.items.length > 0);
   const groupedHrefs = new Set(groupedNav.flatMap(g => g.items.map(n => n.href)));
-  const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href));
+  const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href) && !bottomHrefSet.has(n.href));
 
   const renderSheetItem = (n: (typeof NAV_ITEMS)[number]) => {
     const active = isActive(n);
@@ -180,7 +180,27 @@ export default function StudentNav({
               </Link>
             );
           })}
-          {/* دکمهٔ «منو» در نوار پایین نیست — دکمهٔ شناور بالا-راست است (الگوی یکسان هر سه کارتابل). */}
+          {/* دکمهٔ «بیشتر»: پنجمین جای نوار پایین (۴ مقصد ثابت + بیشتر)؛
+              شیتِ باقی مقصدها را باز می‌کند — دسترسی حداکثر دو کلیک (P1-1). */}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+            className={`flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition active:scale-95 ${
+              open
+                ? 'bg-emerald-50 text-emerald-800 font-extrabold border border-emerald-200/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
+          >
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+              <circle cx="5" cy="12" r="1.7" />
+              <circle cx="12" cy="12" r="1.7" />
+              <circle cx="19" cy="12" r="1.7" />
+            </svg>
+            <span className="text-2xs leading-tight text-center">بیشتر</span>
+          </button>
         </div>
       </nav>
 

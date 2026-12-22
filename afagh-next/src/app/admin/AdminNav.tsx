@@ -110,6 +110,11 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
 
  const modules = useMemo(() => navModules(roles, permissions), [roles, permissions]);
  const grouped = useMemo(() => groupedModules(roles, permissions), [roles, permissions]);
+ /* نوار پایین موبایل (P1-1): داشبورد + حداکثر ۳ بخشِ اول + «بیشتر» = حداکثر
+    ۵ مقصد ثابت. باقی بخش‌ها در شیتِ «بیشتر» (با جست‌وجو) می‌آیند تا هر
+    ماژول حداکثر دو کلیک فاصله داشته باشد. در دسکتاپ سایدبار دست‌نخورده است. */
+ const bottomGroups = grouped.slice(0, 3);
+ const bottomGroupKeys = new Set(bottomGroups.map(g => g.group.key));
  // دستهٔ فعال: چون ماژول‌ها دیگر در منو نیستند، باید از روی مسیرِ جاری بفهمیم
  // کاربر داخل کدام دسته است تا همان ردیف برجسته شود. بلندترین href اول بررسی
  // می‌شود تا `/admin/x/y` به‌اشتباه با `/admin/x` تطبیق داده نشود؛ `/admin`
@@ -148,6 +153,72 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  </svg>
  منو
  </button>
+
+ {/* نوار پایین موبایل (P1-1): حداکثر ۵ مقصد ثابت (داشبورد + ۳ بخش + «بیشتر»).
+     دکمهٔ «بیشتر» همان شیتِ جست‌وجو/بخش‌های باقی‌مانده را باز می‌کند. */}
+ <nav
+ aria-label="ناوبری سریع مدیریت"
+ className="ui-bottom-nav lg:hidden fixed inset-x-0 bottom-0 z-40 print:hidden"
+ style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+ >
+ <div className="max-w-md mx-auto flex items-stretch justify-around px-1 py-1.5">
+ <Link
+ href="/admin"
+ prefetch={false}
+ aria-current={pathname === '/admin' ? 'page' : undefined}
+ style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+ className={`flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition active:scale-95 ${
+ pathname === '/admin'
+ ? 'bg-indigo-50 font-extrabold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+ : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+ }`}
+ >
+ <span className="text-lg leading-none" aria-hidden>🏠</span>
+ <span className="text-2xs leading-tight text-center">داشبورد</span>
+ </Link>
+ {bottomGroups.map(g => {
+ const href = `/admin/c/${g.group.key}`;
+ const active = pathname === href || pathname.startsWith(href + '/') || activeGroup === g.group.key;
+ return (
+ <Link
+ key={g.group.key}
+ href={href}
+ prefetch={false}
+ aria-current={active ? 'page' : undefined}
+ title={g.group.title}
+ style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+ className={`flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition active:scale-95 ${
+ active
+ ? 'bg-indigo-50 font-extrabold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+ : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+ }`}
+ >
+ <span className="text-lg leading-none" aria-hidden>{g.group.icon}</span>
+ <span className="text-2xs leading-tight text-center truncate max-w-full">{g.group.title}</span>
+ </Link>
+ );
+ })}
+ <button
+ type="button"
+ onClick={() => setOpen(true)}
+ aria-haspopup="dialog"
+ aria-expanded={open}
+ style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
+ className={`flex min-h-[2.75rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition active:scale-95 ${
+ open
+ ? 'bg-indigo-50 font-extrabold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+ : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+ }`}
+ >
+ <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+ <circle cx="5" cy="12" r="1.7" />
+ <circle cx="12" cy="12" r="1.7" />
+ <circle cx="19" cy="12" r="1.7" />
+ </svg>
+ <span className="text-2xs leading-tight text-center">بیشتر</span>
+ </button>
+ </div>
+ </nav>
 
  {/* ── پوستهٔ ناوبری ──
  موبایل: کشوی تمام‌قد که فقط با `open` باز می‌شود.
@@ -239,7 +310,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  href="/admin"
  prefetch={false}
  aria-current={pathname === '/admin' ? 'page' : undefined}
- className={`${ITEM} ${pathname === '/admin' ? ITEM_ACTIVE : ITEM_IDLE}`}
+ className={`${ITEM} ${pathname === '/admin' ? ITEM_ACTIVE : ITEM_IDLE} max-lg:hidden`}
  >
  {pathname === '/admin' && <AccentBar />}
  <span aria-hidden className={`${TILE} ${pathname === '/admin' ? TILE_ACTIVE : TILE_IDLE}`}>
@@ -295,7 +366,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools }: { r
  prefetch={false}
  title={`${g.group.title} — ${g.group.desc}`}
  aria-current={active ? 'page' : undefined}
- className={`${ITEM} ${active ? ITEM_ACTIVE : ITEM_IDLE}`}
+ className={`${ITEM} ${active ? ITEM_ACTIVE : ITEM_IDLE} ${bottomGroupKeys.has(g.group.key) ? 'max-lg:hidden' : ''}`}
  >
  {active && <AccentBar />}
  <span aria-hidden className={`${TILE} ${active ? TILE_ACTIVE : TILE_IDLE}`}>{g.group.icon}</span>
