@@ -10,18 +10,20 @@ import (
 
 // curriculumScope scope of the student's chart.
 type curriculumScope struct {
-	Resolved    bool
-	Reason      string
-	VersionID   *int64
-	VersionCode *string
-	CourseIDs   map[int64]bool
-	Recommended map[int64]*int
-	Granted     map[int64]bool
+	Resolved     bool
+	Reason       string
+	PlanningMode string // TERM_MAPPED | COURSE_LIST
+	VersionID    *int64
+	VersionCode  *string
+	CourseIDs    map[int64]bool
+	Recommended  map[int64]*int
+	Granted      map[int64]bool
 }
 
 func (s *Service) resolveCurriculumScope(ctx context.Context, studentID int64) curriculumScope {
 	out := curriculumScope{
-		CourseIDs: map[int64]bool{}, Recommended: map[int64]*int{}, Granted: map[int64]bool{},
+		PlanningMode: "TERM_MAPPED",
+		CourseIDs:    map[int64]bool{}, Recommended: map[int64]*int{}, Granted: map[int64]bool{},
 	}
 	if rows, err := s.DB.Pool.Query(ctx, `select "courseId" from student_course_grants where "studentId" = $1`, studentID); err == nil {
 		for rows.Next() {
@@ -43,6 +45,11 @@ func (s *Service) resolveCurriculumScope(ctx context.Context, studentID int64) c
 	}
 	out.Resolved = true
 	out.Reason = "RESOLVED"
+	var planningMode *string
+	_ = s.DB.Pool.QueryRow(ctx, `select "planningMode" from curriculum_versions where id = $1`, version.ID).Scan(&planningMode)
+	if planningMode != nil && *planningMode == "COURSE_LIST" {
+		out.PlanningMode = "COURSE_LIST"
+	}
 	id := version.ID
 	out.VersionID = &id
 	code := version.VersionCode

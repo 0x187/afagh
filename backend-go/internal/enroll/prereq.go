@@ -4,20 +4,36 @@ package enroll
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// LogicCondition one condition in the logic tree.
+// LogicCondition one condition in the logic tree. Non-course leaves:
+// {unitsPassed: 47} / {minSemester: 7} (legacy جدول دروس).
 type LogicCondition struct {
-	Course     *string          `json:"course,omitempty"`
-	MinGrade   *float64         `json:"minGrade,omitempty"`
-	Operator   string           `json:"operator,omitempty"`
-	Conditions []LogicCondition `json:"conditions,omitempty"`
+	Course      *string          `json:"course,omitempty"`
+	MinGrade    *float64         `json:"minGrade,omitempty"`
+	UnitsPassed *float64         `json:"unitsPassed,omitempty"`
+	MinSemester *float64         `json:"minSemester,omitempty"`
+	Operator    string           `json:"operator,omitempty"`
+	Conditions  []LogicCondition `json:"conditions,omitempty"`
+}
+
+// EvalContext is the context for non-course leaves.
+type EvalContext struct {
+	UnitsPassed float64
+	SemesterNo  int
 }
 
 // EvaluateLogicTree port of evaluateLogicTree — nested AND/OR.
 func EvaluateLogicTree(node *LogicCondition, passed map[string]float64) (bool, []string) {
+	return EvaluateLogicTreeCtx(node, passed, EvalContext{})
+}
+
+// EvaluateLogicTreeCtx is evaluateLogicTree with the units/semester context.
+func EvaluateLogicTreeCtx(node *LogicCondition, passed map[string]float64, ctx EvalContext) (bool, []string) {
 	if node == nil {
 		return true, nil
 	}
@@ -39,8 +55,30 @@ func EvaluateLogicTree(node *LogicCondition, passed map[string]float64) (bool, [
 			continue
 		}
 		if c.Operator != "" {
-			ok, missing := EvaluateLogicTree(c, passed)
+			ok, missing := EvaluateLogicTreeCtx(c, passed, ctx)
 			results = append(results, res{ok: ok, missing: missing})
+			continue
+		}
+		if c.UnitsPassed != nil {
+			ok := ctx.UnitsPassed >= *c.UnitsPassed
+			r := res{ok: ok}
+			if !ok {
+				r.missing = []string{fmt.Sprintf("حداقل %s واحد پاس‌کرده", faNum(*c.UnitsPassed))}
+			}
+			results = append(results, r)
+			continue
+		}
+		if c.MinSemester != nil {
+			sem := ctx.SemesterNo
+			if sem == 0 {
+				sem = 1
+			}
+			ok := float64(sem) >= *c.MinSemester
+			r := res{ok: ok}
+			if !ok {
+				r.missing = []string{fmt.Sprintf("حداقل ترم %s", faNum(*c.MinSemester))}
+			}
+			results = append(results, r)
 			continue
 		}
 		results = append(results, res{ok: true})
@@ -105,6 +143,14 @@ func FormatPrereq(node *LogicCondition, titles map[string]string) string {
 			if inner := FormatPrereq(c, titles); inner != "" {
 				parts = append(parts, "("+inner+")")
 			}
+			continue
+		}
+		if c.UnitsPassed != nil {
+			parts = append(parts, fmt.Sprintf("گذراندن %s واحد", faNum(*c.UnitsPassed)))
+			continue
+		}
+		if c.MinSemester != nil {
+			parts = append(parts, fmt.Sprintf("حداقل ترم %s", faNum(*c.MinSemester)))
 		}
 	}
 	out := ""
@@ -119,16 +165,86 @@ func FormatPrereq(node *LogicCondition, titles map[string]string) string {
 
 // PrereqContext student prerequisite context.
 type PrereqContext struct {
-	Passed         map[string]float64
-	RuleByCourse   map[int64]*LogicCondition
+	Passed            map[string]float64
+	RuleByCourse      map[int64]*LogicCondition
+	CoreqRuleByCourse map[int64]*LogicCondition
+	// Attempted: course codes with a failed attempt (FINALIZED
+	// non-passing/no grade, or DROPPED) — PREREQ_FAIL_POLICY input.
+	Attempted      map[string]bool
 	Titles         map[string]string
 	DefaultPassing float64
+	UnitsPassed    float64
+	SemesterNo     int
+}
+
+// EvalCtx is the EvalContext view of this context.
+func (p *PrereqContext) EvalCtx() EvalContext {
+	return EvalContext{UnitsPassed: p.UnitsPassed, SemesterNo: p.SemesterNo}
+}
+
+// EvaluateCoreqTree ports evaluateCoreqTree: a course leaf is satisfied
+// when its code is present this term; non-course leaves always pass.
+// Returns ok + missing groups (each group = alternatives).
+func EvaluateCoreqTree(node *LogicCondition, presentCodes map[string]bool) (bool, [][]string) {
+	if node == nil {
+		return true, nil
+	}
+	type res struct {
+		ok     bool
+		groups [][]string
+	}
+	results := []res{}
+	for i := range node.Conditions {
+		c := &node.Conditions[i]
+		if c.Course != nil {
+			if presentCodes[*c.Course] {
+				results = append(results, res{ok: true})
+			} else {
+				results = append(results, res{ok: false, groups: [][]string{{*c.Course}}})
+			}
+			continue
+		}
+		if c.Operator != "" {
+			ok, groups := EvaluateCoreqTree(c, presentCodes)
+			results = append(results, res{ok: ok, groups: groups})
+			continue
+		}
+		results = append(results, res{ok: true})
+	}
+	op := strings.ToUpper(node.Operator)
+	if op == "" {
+		op = "AND"
+	}
+	if op == "AND" {
+		all := true
+		groups := [][]string{}
+		for _, r := range results {
+			if !r.ok {
+				all = false
+			}
+			groups = append(groups, r.groups...)
+		}
+		return all, groups
+	}
+	for _, r := range results {
+		if r.ok {
+			return true, nil
+		}
+	}
+	flat := []string{}
+	for _, r := range results {
+		for _, g := range r.groups {
+			flat = append(flat, g...)
+		}
+	}
+	return false, [][]string{flat}
 }
 
 // BuildPrereqContext port of buildPrereqContext.
 func BuildPrereqContext(ctx context.Context, pool *pgxpool.Pool, studentID int64) (*PrereqContext, error) {
 	var degreeLevelID *int64
-	_ = pool.QueryRow(ctx, `select "degreeLevelId" from students where id = $1`, studentID).Scan(&degreeLevelID)
+	var currentTermNo *int
+	_ = pool.QueryRow(ctx, `select "degreeLevelId", "currentTermNo" from students where id = $1`, studentID).Scan(&degreeLevelID, &currentTermNo)
 	defaultPassing := 10.0
 	if degreeLevelID != nil {
 		var v float64
@@ -213,9 +329,39 @@ func BuildPrereqContext(ctx context.Context, pool *pgxpool.Pool, studentID int64
 		ruleByCourse[k] = v
 	}
 
+	// Corequisite (COREQ) rules: same effective-rule selection, separate map
+	// so the soft prereq error and hard coreq error stay distinguishable.
+	globalCoreq := map[int64]*LogicCondition{}
+	scopedCoreq := map[int64]*LogicCondition{}
+	for _, r := range allRules {
+		if r.ruleType != "COREQ" || r.tree == "" {
+			continue
+		}
+		var node LogicCondition
+		if err := json.Unmarshal([]byte(r.tree), &node); err != nil {
+			continue
+		}
+		if r.syllabusID == nil {
+			if _, ok := globalCoreq[r.courseID]; !ok {
+				cp := node
+				globalCoreq[r.courseID] = &cp
+			}
+		} else if versionID != nil && *r.syllabusID == *versionID {
+			cp := node
+			scopedCoreq[r.courseID] = &cp
+		}
+	}
+	coreqRuleByCourse := map[int64]*LogicCondition{}
+	for k, v := range globalCoreq {
+		coreqRuleByCourse[k] = v
+	}
+	for k, v := range scopedCoreq {
+		coreqRuleByCourse[k] = v
+	}
+
 	// Passed courses.
 	prows, err := pool.Query(ctx, `
-		select c.code, c.id, e."gradeValue", e."gradeStatus", c."gradingType"
+		select c.code, c.id, e.status, e."gradeValue", e."gradeStatus", c."gradingType", c.units
 		  from enrollments e
 		  join course_offerings o on o.id = e."offeringId"
 		  join courses c on c.id = o."courseId"
@@ -225,33 +371,57 @@ func BuildPrereqContext(ctx context.Context, pool *pgxpool.Pool, studentID int64
 	}
 	defer prows.Close()
 	passed := map[string]float64{}
+	attempted := map[string]bool{}
+	unitsOf := map[string]float64{}
 	for prows.Next() {
 		var code string
 		var courseID int64
+		var enrollStatus string
 		var grade *float64
 		var gradeStatus, gradingType *string
-		if err := prows.Scan(&code, &courseID, &grade, &gradeStatus, &gradingType); err != nil {
+		var units *float64
+		if err := prows.Scan(&code, &courseID, &enrollStatus, &grade, &gradeStatus, &gradingType, &units); err != nil {
 			return nil, err
 		}
-		if gradeStatus == nil || *gradeStatus != "FINALIZED" || grade == nil {
-			continue
+		if _, seen := unitsOf[code]; !seen && units != nil {
+			unitsOf[code] = *units
 		}
 		passing := defaultPassing
 		if v, ok := overrides[courseID]; ok {
 			passing = v
 		}
-		ok := false
-		if gradingType != nil && *gradingType == "DESCRIPTIVE" {
-			ok = *grade == 1
-		} else {
-			ok = *grade >= passing
+		isPass := func(g float64) bool {
+			if gradingType != nil && *gradingType == "DESCRIPTIVE" {
+				return g == 1
+			}
+			return g >= passing
 		}
-		if ok && (!hasKey(passed, code) || passed[code] < *grade) {
-			passed[code] = *grade
+		if gradeStatus != nil && *gradeStatus == "FINALIZED" && grade != nil && isPass(*grade) {
+			if !hasKey(passed, code) || passed[code] < *grade {
+				passed[code] = *grade
+			}
+		}
+		// Attempt history for PREREQ_FAIL_POLICY: DROPPED, or FINALIZED
+		// with a non-passing/absent grade.
+		switch {
+		case enrollStatus == "DROPPED":
+			attempted[code] = true
+		case gradeStatus != nil && *gradeStatus == "FINALIZED" && (grade == nil || !isPass(*grade)):
+			attempted[code] = true
 		}
 	}
 	if err := prows.Err(); err != nil {
 		return nil, err
+	}
+	// Passed units are summed before equivalence expansion so an
+	// equivalent course is never double-counted.
+	unitsPassed := 0.0
+	for code := range passed {
+		unitsPassed += unitsOf[code]
+	}
+	semesterNo := 1
+	if currentTermNo != nil && *currentTermNo > 0 {
+		semesterNo = *currentTermNo
 	}
 
 	// Titles + equivalent-cluster members.
@@ -278,10 +448,14 @@ func BuildPrereqContext(ctx context.Context, pool *pgxpool.Pool, studentID int64
 	}
 
 	return &PrereqContext{
-		Passed:         expandPassedWithEquivalents(passed, members),
-		RuleByCourse:   ruleByCourse,
-		Titles:         titles,
-		DefaultPassing: defaultPassing,
+		Passed:            expandPassedWithEquivalents(passed, members),
+		RuleByCourse:      ruleByCourse,
+		CoreqRuleByCourse: coreqRuleByCourse,
+		Attempted:         attempted,
+		Titles:            titles,
+		DefaultPassing:    defaultPassing,
+		UnitsPassed:       unitsPassed,
+		SemesterNo:        semesterNo,
 	}, nil
 }
 

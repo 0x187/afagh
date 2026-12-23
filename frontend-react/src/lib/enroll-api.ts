@@ -91,6 +91,32 @@ export type EnrollPageData = {
   curriculumVersionLabel: string | null;
   studentTermOrdinal: number | null;
   sajjadPortalUrl: string;
+  higherTermOfferings: HigherTermOffering[];
+  higherTermEligibility: HigherTermEligibility | null;
+};
+
+export type HigherTermEligibility = {
+  eligible: boolean;
+  reasons: string[];
+  gpa: number | null;
+  minGpa: number;
+  usedUnits: number;
+  capUnits: number;
+  remainingUnits: number;
+  graduating: boolean;
+  remainingUnitsToGraduate: number;
+  currentOrdinal: number | null;
+  previousRemainingCount: number;
+  ownTermMissingCount: number;
+};
+
+export type HigherTermOffering = EnrollOffering & {
+  recommendedSemester: number;
+  classConflict: string | null;
+  examConflict: string | null;
+  capacityFull: boolean;
+  alreadyRequested: boolean;
+  checkReasons: string[];
 };
 
 export type SubmitResult = {
@@ -100,6 +126,7 @@ export type SubmitResult = {
   hardErrors: string[];
   softErrors: { offeringId: number; msg: string }[];
   droppedCart: { offeringId: number; title: string; reason: string }[];
+  policyAdmissions?: { offeringId: number; title: string; code: string; policy: string }[];
 };
 
 export type SubmitTick = {
@@ -194,4 +221,8 @@ export async function emergencyDropCourse(
   enrollmentId: number,
 ): Promise<{ ok: boolean; promotedTo: string | null }> {
   return apiPost('/student/enroll/emergency-drop', { enrollmentId });
+}
+
+export async function requestHigherTerm(offeringId: number): Promise<void> {
+  await apiPost('/student/enroll/higher-term', { offeringId });
 }

@@ -38,6 +38,7 @@ import {
   referCouncil,
   removeFromCart,
   requestBypass,
+  requestHigherTerm,
   submitCart,
   type EnrollOffering,
   type ExamConflict,
@@ -177,6 +178,14 @@ export function StudentEnrollPage() {
     mutationFn: ({ id, kind }: { id: number; kind: 'PREREQ' | 'EXAM_CONFLICT' }) => requestBypass(id, kind),
     onSuccess: async () => {
       setMsg('درخواست بدون رعایت محدودیت ثبت شد و ظرفیت کلاس برای شما رزرو شد.');
+      await qc.invalidateQueries({ queryKey: ['student-enroll'] });
+    },
+    onError: (e: Error) => setMsg(e.message),
+  });
+  const higherTermMut = useMutation({
+    mutationFn: requestHigherTerm,
+    onSuccess: async () => {
+      setMsg('درخواست اخذ از ترم بالاتر ثبت شد و ظرفیت کلاس برای شما رزرو شد؛ در انتظار تصمیم مدیر گروه / کارشناس آموزش.');
       await qc.invalidateQueries({ queryKey: ['student-enroll'] });
     },
     onError: (e: Error) => setMsg(e.message),
@@ -462,6 +471,11 @@ export function StudentEnrollPage() {
             {result.hardErrors.map((m, i) => <p key={`h${i}`} className="text-rose-700 dark:text-rose-300">⛔ {m}</p>)}
             {result.softErrors.map((s, i) => <p key={`s${i}`} className="text-amber-700 dark:text-amber-300">⚠️ {s.msg}</p>)}
             {result.droppedCart.map((d, i) => <p key={`d${i}`} className="text-muted-foreground">🗑 {d.title}: {d.reason}</p>)}
+            {(result.policyAdmissions ?? []).map((a, i) => (
+              <p key={`p${i}`} className="text-indigo-700 dark:text-indigo-300">
+                ℹ️ «{a.title}» طبق سیاست پیش‌نیاز ({a.policy === 'WAIVED' ? 'بخشودگی درس افتاده' : 'اخذ به‌صورت هم‌نیاز'}) پذیرفته شد.
+              </p>
+            ))}
           </CardContent>
         </Card>
       ) : null}
@@ -699,6 +713,119 @@ export function StudentEnrollPage() {
           </Card>
         </div>
       </div>
+
+      {/* ⬆️ دروس ترم‌های بالاتر — درخواست اخذ (higher-term.ts) */}
+      {data.higherTermOfferings?.length > 0 && data.higherTermEligibility ? (
+        <Card className="border-indigo-200 dark:border-indigo-900">
+          <CardContent className="space-y-3 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-2">
+              <div>
+                <h2 className="text-sm font-extrabold sm:text-base">⬆️ دروس ترم‌های بالاتر — درخواست اخذ</h2>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  این دروس در چارت شما برای ترم‌های بعد تعریف شده‌اند. در صورت فراهم‌بودن شرایط، با زدن دکمهٔ کنار درس، درخواست اخذ به‌صورت خودکار ثبت و برای بررسی مدیر گروه / کارشناس آموزش ارسال می‌شود.
+                </p>
+              </div>
+              <span className="text-[11px] font-bold text-muted-foreground">{faNumber(data.higherTermOfferings.length)} گروه</span>
+            </div>
+            <div className={`space-y-2 rounded-xl border p-3 text-xs ${data.higherTermEligibility.eligible ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100' : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'}`}>
+              <p className="font-extrabold">
+                {data.higherTermEligibility.eligible ? '✅ شرایط کلی شما برای درخواست اخذ از ترم بالاتر فراهم است.' : '⚠️ شرایط کلی شما برای درخواست اخذ از ترم بالاتر کامل نیست:'}
+              </p>
+              <div className="grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-border bg-card/70 px-2.5 py-1.5">
+                  <p className="font-bold text-muted-foreground">معدل کل</p>
+                  <p className="font-black">{data.higherTermEligibility.gpa != null ? faNumber(data.higherTermEligibility.gpa) : '—'} / حداقل {faNumber(data.higherTermEligibility.minGpa)}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-card/70 px-2.5 py-1.5">
+                  <p className="font-bold text-muted-foreground">دروس ترم‌های قبل</p>
+                  <p className="font-black">{data.higherTermEligibility.previousRemainingCount === 0 ? '✓ کامل گذرانده شده' : `${faNumber(data.higherTermEligibility.previousRemainingCount)} درس باقی‌مانده`}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-card/70 px-2.5 py-1.5">
+                  <p className="font-bold text-muted-foreground">دروس ترم جاری</p>
+                  <p className="font-black">{data.higherTermEligibility.ownTermMissingCount === 0 ? '✓ همه اخذ شده' : `${faNumber(data.higherTermEligibility.ownTermMissingCount)} درس اخذ نشده`}</p>
+                </div>
+                <div className="rounded-lg border border-border bg-card/70 px-2.5 py-1.5">
+                  <p className="font-bold text-muted-foreground">ظرفیت واحد تا سقف</p>
+                  <p className="font-black">{faNumber(data.higherTermEligibility.remainingUnits)} واحد باقی‌مانده از {faNumber(data.higherTermEligibility.capUnits)} واحد</p>
+                </div>
+              </div>
+              {data.higherTermEligibility.graduating ? (
+                <p className="inline-block rounded-lg border border-emerald-300 bg-card/70 px-2.5 py-1.5 text-[11px] font-bold dark:border-emerald-800">
+                  🎓 دانشجوی ترم آخر هستید ({faNumber(data.higherTermEligibility.remainingUnitsToGraduate)} واحد تا فراغت) — از شرایط «معدل»، «گذراندن کامل ترم‌های قبل» و «اخذ کامل ترم جاری» معافید؛ فقط پیش‌نیاز، تداخل کلاسی/امتحانی، ظرفیت و سقف واحد برای هر درس بررسی می‌شود.
+                </p>
+              ) : null}
+              {data.higherTermEligibility.reasons.length > 0 ? (
+                <ul className="list-inside list-disc space-y-1 text-[11px] font-medium">
+                  {data.higherTermEligibility.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                </ul>
+              ) : null}
+            </div>
+            <div className="space-y-2.5">
+              {data.higherTermOfferings.map((o) => {
+                const elig = data.higherTermEligibility!;
+                const localReasons = o.checkReasons.filter((r) => !elig.reasons.includes(r));
+                const blocked = higherTermMut.isPending || !data.enrollmentOpen || !elig.eligible || !o.prereqMet
+                  || !!o.classConflict || !!o.examConflict || o.capacityFull || o.alreadyRequested;
+                return (
+                  <div key={o.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3.5 text-sm ${o.alreadyRequested ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30' : 'border-indigo-200 bg-indigo-50/40 dark:border-indigo-900 dark:bg-indigo-950/20'}`}>
+                    <div className="max-w-2xl space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-extrabold">{o.title}</p>
+                        <span className="font-mono text-xs text-muted-foreground" dir="ltr">({o.code})</span>
+                        <Badge variant="secondary">گروه {faNumber(o.group)}</Badge>
+                        <Badge variant="outline">استاد: {o.professor}</Badge>
+                        <Badge variant="secondary">{faNumber(o.units)} واحد</Badge>
+                        <Badge variant="outline">⬆️ ترم پیشنهادی: {faNumber(o.recommendedSemester)}</Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>🕒 <b>جلسات هفتگی:</b>{' '}
+                          {o.classSchedules.length > 0
+                            ? o.classSchedules.map((cs) => `${cs.dayName} ساعت ${timeLabel(cs.startTime)} الی ${timeLabel(cs.endTime)}`).join(' و ')
+                            : 'اعلام نشده'}
+                        </span>
+                        {o.examSchedule ? (
+                          <span>📝 <b>امتحان پایان‌ترم:</b> تاریخ {faDigits(o.examSchedule.examDate.replace(/-/g, '/'))} ساعت {timeLabel(o.examSchedule.startTime)}</span>
+                        ) : null}
+                      </div>
+                      <div className="text-xs">
+                        {o.capacityFull ? (
+                          <span className="font-bold text-rose-600 dark:text-rose-400">⛔ ظرفیت تکمیل ({faNumber(o.enrolled)}/{faNumber(o.capacity)})</span>
+                        ) : (
+                          <span className="font-bold text-emerald-700 dark:text-emerald-400">✅ ظرفیت باقی‌مانده: {faNumber(o.capacity - o.enrolled)} از {faNumber(o.capacity)} صندلی</span>
+                        )}
+                      </div>
+                      {o.prereq ? <p className="text-xs font-medium text-amber-700 dark:text-amber-400">پیش‌نیاز: {o.prereq}</p> : null}
+                      {localReasons.length > 0 && !o.alreadyRequested ? (
+                        <div className="space-y-1 rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+                          {localReasons.map((r, i) => <p key={i}>⚠️ {r}</p>)}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {o.alreadyRequested ? (
+                        <span className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">⏳ درخواست ثبت شده — در انتظار تصمیم</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          disabled={blocked}
+                          aria-label={`درخواست اخذ «${o.title}» از ترم بالاتر`}
+                          title={blocked ? (localReasons[0] || elig.reasons[0] || 'در حال حاضر امکان ثبت درخواست برای این درس نیست') : 'ثبت خودکار درخواست اخذ از ترم بالاتر؛ صندلی رزرو و برای مدیر گروه/کارشناس آموزش ارسال می‌شود'}
+                          onClick={() => higherTermMut.mutate(o.id)}
+                        >
+                          ⬆️ درخواست اخذ از ترم بالاتر
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[10px] font-bold text-muted-foreground">
+              در این درخواست، قواعد انتخاب واحد (پیش‌نیاز، تداخل کلاسی، تداخل امتحانی، ظرفیت و سقف واحد) به‌صورت خودکار بررسی می‌شود؛ تأیید نهایی با مدیر گروه / کارشناس آموزش است و پس از تأیید، درس به‌صورت خودکار در انتخاب واحد شما ثبت می‌شود.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Exam-conflict modal */}
       {conflicts ? (

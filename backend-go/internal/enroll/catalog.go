@@ -115,6 +115,8 @@ type EnrollPageResponse struct {
 	CurriculumVersion     *string                `json:"curriculumVersionLabel"`
 	StudentTermOrdinal    *int                   `json:"studentTermOrdinal"`
 	SajjadPortalURL       string                 `json:"sajjadPortalUrl"`
+	HigherTermOfferings   []HigherTermOffering   `json:"higherTermOfferings"`
+	HigherTermEligibility *HigherTermEligibility `json:"higherTermEligibility"`
 }
 
 // StudentLite is minimal student info.
@@ -248,7 +250,8 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 	rows, err := s.DB.Pool.Query(ctx, `
 		select o.id, o."courseId", c.code, c.title, c.units, o.capacity, o."enrolledCount",
 		       coalesce(o."groupNumber",0), o."professorId", o."offeringType", coalesce(o."waitlistCapacity",0),
-		       o."targetDegreeLevelId", o."targetMajorId", o."entryYearStart", o."entryYearEnd"
+		       o."targetDegreeLevelId", o."targetMajorId", o."entryYearStart", o."entryYearEnd",
+		       o."entryTermStart", o."entryTermEnd"
 		  from course_offerings o
 		  join courses c on c.id = o."courseId"
 		 where o."termId" = $1 and o."isActive" = 1 and o."universityId" = $2
@@ -261,7 +264,7 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 		var o rawOffering
 		if err := rows.Scan(&o.ID, &o.CourseID, &o.Code, &o.Title, &o.Units, &o.Capacity, &o.Enrolled,
 			&o.Group, &o.ProfessorID, &o.OfferingType, &o.WaitlistCapacity, &o.TargetDegreeLevelID, &o.TargetMajorID,
-			&o.EntryYearStart, &o.EntryYearEnd); err != nil {
+			&o.EntryYearStart, &o.EntryYearEnd, &o.EntryTermStart, &o.EntryTermEnd); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -269,12 +272,13 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 	}
 	rows.Close()
 
-	studentScope := StudentScope{DegreeLevelID: me.DegreeLevelID, MajorID: me.MajorID, EntryYear: me.EntryYear}
+	studentScope := StudentScope{DegreeLevelID: me.DegreeLevelID, MajorID: me.MajorID, EntryYear: me.EntryYear, EntryTerm: me.EntryTerm}
 	visible := []rawOffering{}
 	for _, o := range raw {
 		if OfferingVisible(Targeting{
 			TargetDegreeLevelID: o.TargetDegreeLevelID, TargetMajorID: o.TargetMajorID,
 			EntryYearStart: o.EntryYearStart, EntryYearEnd: o.EntryYearEnd,
+			EntryTermStart: o.EntryTermStart, EntryTermEnd: o.EntryTermEnd,
 		}, studentScope) {
 			visible = append(visible, o)
 		}
@@ -386,7 +390,7 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 				if label := FormatPrereq(rule, prereq.Titles); label != "" {
 					item.Prereq = &label
 				}
-				ok, _ := EvaluateLogicTree(rule, prereq.Passed)
+				ok, _ := EvaluateLogicTreeCtx(rule, prereq.Passed, prereq.EvalCtx())
 				item.PrereqMet = ok
 			}
 		}
@@ -410,6 +414,7 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 	resp.EnrolledOfferingIDs = s.enrolledOfferingIDs(ctx, me.ID, *termID)
 	resp.RegisteredEnrollments = s.loadRegisteredEnrollments(ctx, me.ID, *termID)
 	resp.BypassRequests = s.loadBypassRequests(ctx, me.ID)
+	s.attachHigherTerm(ctx, resp, me, *termID, visible, scoped, cscope, resp.StudentTermOrdinal, classMap, examMap, prereq)
 
 	return resp, nil
 }
@@ -433,4 +438,6 @@ type rawOffering struct {
 	TargetMajorID       *int64
 	EntryYearStart      *int
 	EntryYearEnd        *int
+	EntryTermStart      *int
+	EntryTermEnd        *int
 }
