@@ -142,14 +142,8 @@ const conditionBadges = (r: StudentExamRow) => (
 
   return (
     <div className="space-y-4" dir="rtl">
-      <div>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
-            <p className="text-xs text-slate-500">آزمون‌های درس‌هایی که ثبت‌نام کرده‌اید — با تایمردر سرور و ذخیرهٔ خودکار</p>
-          </div>
-          <NotificationBell variant="panel" />
-        </div>
+      <div className="flex items-center justify-end">
+        <NotificationBell variant="panel" />
       </div>
 
       {toast && (

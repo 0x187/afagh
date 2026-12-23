@@ -433,18 +433,6 @@ export default async function ProfessorHome() {
           </div>
         </Link>
 
-        <Link prefetch={false}
-          href="/help/professor"
-          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
-        >
-          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
-              <Icon emoji="📖" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
-          <div>
-            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">راهنما</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">راهنمای استفاده از پنل استاد</p>
-          </div>
-        </Link>
       </div>
       </section>
 

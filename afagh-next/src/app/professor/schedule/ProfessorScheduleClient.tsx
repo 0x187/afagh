@@ -153,71 +153,26 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
           </div>
         </div>
       </div>
-      {/* Header Bar */}
-      <div className="print:hidden bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            {/* ردیف «برنامه آموزشی مصوب» در موبایل حذف شد (درخواست کاربر) —
-                عنوان و دکمه‌ها کافی‌اند؛ در دسکتاپ و چاپ سر جایشان. */}
-            <div className="hidden md:flex items-center gap-2 mb-1 print:flex">
-              <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-emerald-400 text-slate-950 print:border print:border-black">
-                برنامه آموزشی مصوب
-              </span>
-              <span className="text-xs text-indigo-200 print:text-slate-700">
-                {termTitle || 'نیمسال تحصیلی جاری برای دانشگاه شما تعیین نشده است'}
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              
-              <span aria-hidden="true">🗓️</span> برنامه هفتگی تدریس و زمان‌بندی کلاس‌ها
-            </h1>
-          </div>
-
-            {/* سه دکمهٔ سرصفحه: در موبایل یک ردیف هم‌راستای سه‌ستونه با برچسب
-                کوتاه؛ در دسکتاپ همان برچسب‌های کامل (درخواست کاربر) */}
-            <div className="grid w-full grid-cols-3 gap-2 print:hidden sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-            <button
-              onClick={handlePrint}
-              className="min-h-[44px] justify-center px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition flex items-center gap-1.5"
-            >
-              <span><span aria-hidden="true">🖨️</span> <span className="sm:hidden">چاپ</span><span className="hidden sm:inline">چاپ برنامه هفتگی</span></span>
-            </button>
-            <Link prefetch={false}
-              href="/professor/attendance"
-              className="min-h-[44px] justify-center inline-flex items-center px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition"
-            >
-              
-              <span aria-hidden="true">📋</span> <span className="sm:hidden">حضور و غیاب</span><span className="hidden sm:inline">ثبت حضور و غیاب</span>
-            </Link>
-            <Link prefetch={false}
-              href="/professor/grades"
-              className="min-h-[44px] justify-center inline-flex items-center px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow transition"
-            >
-              
-              <span aria-hidden="true">📝</span> <span className="sm:hidden">نمرات</span><span className="hidden sm:inline">بارم‌بندی و ثبت نمرات</span>
-            </Link>
-            </div>
-        </div>
-
-        {/* Professor & Term Info Cards */}
-        <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs print:bg-slate-50 print:border-slate-300 print:text-black">
-          <div>
-            <span className="text-indigo-200 print:text-slate-600 block mb-0.5">نام استاد:</span>
-            <span className="font-extrabold text-white print:text-black">{professor.name}</span>
-          </div>
-          <div>
-            <span className="text-indigo-200 print:text-slate-600 block mb-0.5">کد پرسنلی / مرتبه:</span>
-            <span className="font-extrabold text-white print:text-black">{faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''}</span>
-          </div>
-          <div>
-            <span className="text-indigo-200 print:text-slate-600 block mb-0.5">نوع همکاری / گروه:</span>
-            <span className="font-extrabold text-white print:text-black">{contractTypeLabel(professor.contractType)} · {professor.departmentName || '—'}</span>
-          </div>
-          <div>
-            <span className="text-indigo-200 print:text-slate-600 block mb-0.5">مجموع ساعات و واحد‌ها:</span>
-            <span className="font-extrabold text-amber-300 print:text-indigo-900">{faNum(totalUnits)} واحد ({faNum(totalClasses)} گروه درسی)</span>
-          </div>
-        </div>
+      {/* دکمه‌های عمل — سربرگ اصلی در صفحهٔ والد رندر می‌شود */}
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <button
+          onClick={handlePrint}
+          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        >
+          <span aria-hidden="true">🖨️</span> <span className="sm:hidden">چاپ</span><span className="hidden sm:inline">چاپ برنامه هفتگی</span>
+        </button>
+        <Link prefetch={false}
+          href="/professor/attendance"
+          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+        >
+          <span aria-hidden="true">📋</span> <span className="sm:hidden">حضور و غیاب</span><span className="hidden sm:inline">ثبت حضور و غیاب</span>
+        </Link>
+        <Link prefetch={false}
+          href="/professor/grades"
+          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-800"
+        >
+          <span aria-hidden="true">📝</span> <span className="sm:hidden">نمرات</span><span className="hidden sm:inline">بارم‌بندی و ثبت نمرات</span>
+        </Link>
       </div>
 
       {/* KPI Cards */}

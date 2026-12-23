@@ -180,6 +180,23 @@ export function filterRoster(
 
 const ROSTER_STATUS_RANK: { [k: string]: number } = { PRESENT: 0, LATE: 1, EXCUSED: 2, ABSENT: 3 };
 
+/**
+ * برچسب/رنگ **وضعیت فعلی** هر دانشجو در این جلسه.
+ *
+ * درخواست کاربر: دکمهٔ وضعیت در فهرست کارتی موبایل باید وضعیتِ ثبت‌شده را
+ * نشان دهد نه «اقدام بعدی»؛ پیش‌تر متنِ «غایب/حاضر» (اقدام بعدی) با رنگِ
+ * وضعیت فعلی نمایش داده می‌شد یعنی کادر سبز بود ولی نوشته «غایب» می‌خواند.
+ * `title`/`aria-label` همچنان «اقدام بعدی» را می‌گویند تا برای صفحه‌خوان
+ * روشن باشد با کلیک چه اتفاقی می‌افتد.
+ */
+const ROSTER_STATUS_UI: { [k: string]: { label: string; className: string } } = {
+  PRESENT: { label: 'حاضر', className: 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-300' },
+  ABSENT: { label: 'غایب', className: 'bg-rose-600 text-white' },
+  EXCUSED: { label: 'موجه', className: 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300' },
+  LATE: { label: 'تأخیر', className: 'bg-sky-100 text-sky-900 ring-1 ring-inset ring-sky-300' },
+};
+const ROSTER_STATUS_UNMARKED = { label: 'ثبت‌نشده', className: 'bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-300' };
+
 export function sortRoster(
   students: StudentInfo[],
   statuses: { [studentId: number]: StudentSessionAttendance },
@@ -1230,63 +1247,32 @@ export default function ProfessorAttendanceClient({
         </div>
       )}
 
-      {/* Header Bar — در موبایل فقط انتخابگر فشردهٔ بازشونده و ابزارهای جمع‌شده؛
-          تا لیست دانشجویان بلافاصله بعد از آن دیده شود (بدون اسکرول طولانی). */}
-      <div className="order-2 bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-3 md:p-5 shadow-lg border border-indigo-700/50 space-y-2 md:space-y-4">
+      {/* انتخاب کلاس/جلسه + ابزارها — سربرگ اصلی در صفحهٔ والد */}
+      <div className="order-2 card space-y-3 print:hidden">
         <h1 className="sr-only md:hidden"><span aria-hidden="true">📋</span> ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی</h1>
 
-        {/* موبایل: انتخاب کلاس/جلسه/تاریخ — جمع‌شده با خلاصهٔ انتخاب فعلی */}
         <details className="md:hidden group">
-          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs">
-            <span className="min-w-0 truncate font-bold">
-              
-              <span aria-hidden="true">📚</span> {currentOffering.title} · جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}
-            </span>
-            <span className="shrink-0 rounded-lg bg-indigo-700 px-2 py-1 text-2xs font-black">تغییر ▾</span>
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800">
+            <span className="min-w-0 truncate font-bold text-slate-800 dark:text-slate-100"><span aria-hidden="true">📚</span> {currentOffering.title} · جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}</span>
+            <span className="shrink-0 rounded-lg bg-indigo-700 px-2 py-1 text-2xs font-black text-white">تغییر ▾</span>
           </summary>
-          <div className="mt-2 bg-white/10 p-3 rounded-xl border border-white/15 grid grid-cols-1 gap-2 text-xs">
-            {pickerControls}
-          </div>
+          <div className="mt-2 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800">{pickerControls}</div>
         </details>
 
-        {/* موبایل: ابزارهای ثانویه (جلسه جبرانی، برنامه هفتگی، چاپ) — جمع‌شده */}
         <details className="md:hidden group">
-          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs font-bold">
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
             <span><span aria-hidden="true">🧰</span> ابزارها: جلسه جبرانی، برنامه هفتگی، چاپ</span>
-            <span className="shrink-0 text-2xs text-indigo-200">باز کردن ▾</span>
+            <span className="shrink-0 text-2xs text-slate-500">باز کردن ▾</span>
           </summary>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {heroToolButtons}
-          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">{heroToolButtons}</div>
         </details>
 
-        {/* دسکتاپ: سربرگ کامل + انتخابگر باز (بدون تغییر) */}
-        <div className="hidden md:block space-y-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
-                  سامانه هوشمند حضور و غیاب و اثر انگشت
-                </span>
-                <span className="text-xs text-indigo-200">
-                    {termTitle || 'نیمسال تعیین نشده'} · استاد: {profDisplayName}
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-                
-                <span aria-hidden="true">📋</span> ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
-              </h1>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {heroToolButtons}
-            </div>
+        <div className="hidden md:block space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold text-slate-600 dark:text-slate-300">{termTitle || 'نیمسال تعیین نشده'} · استاد: {profDisplayName}</p>
+            <div className="flex flex-wrap items-center gap-2">{heroToolButtons}</div>
           </div>
-
-          {/* Controls: Select Course, Select Session & Auto-Loaded Date */}
-          <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            {pickerControls}
-          </div>
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-700 dark:bg-slate-800 sm:grid-cols-3">{pickerControls}</div>
         </div>
       </div>
 
@@ -1558,13 +1544,19 @@ export default function ProfessorAttendanceClient({
             <div className="p-6 text-center text-sm text-slate-500">دانشجویی با این جست‌وجو/فیلتر یافت نشد.</div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {visibleStudents.map(st => {
+              {visibleStudents.map((st, i) => {
                 const recorded = currentSession.studentStatuses[st.id];
                 const sessionAtt = recorded || { status: 'PRESENT' as const };
                 const isAbsent = sessionAtt.status === 'ABSENT';
                 const priorAbsents = studentPriorAbsentsMap[st.id] || 0;
                 const totalAbsentsWithCurrent = priorAbsents + (recorded?.status === 'ABSENT' ? 1 : 0);
-                const rowNo = (rosterBaseOrder.get(st.id) ?? 0) + 1;
+                // ردیف نمایشی = ترتیبِ همین نمایش (پس از مرتب‌سازی/جست‌وجو) تا
+                // «۱۳» کنار نام، واقعاً سیزدهمین سطرِ دیده‌شده باشد و بعد از
+                // مرتب‌سازی «نام» دیگر «۱۳ بعد از ۶» دیده نشود.
+                const rowNo = i + 1;
+                const ui = recorded
+                  ? (ROSTER_STATUS_UI[recorded.status] ?? ROSTER_STATUS_UNMARKED)
+                  : ROSTER_STATUS_UNMARKED;
                 return (
                   <li key={st.id} className="flex items-center gap-2 px-3 py-2">
                     <span className="w-6 shrink-0 text-center text-xs font-bold text-slate-400">{faNum(rowNo)}</span>
@@ -1582,15 +1574,12 @@ export default function ProfessorAttendanceClient({
                     <button
                       type="button"
                       aria-pressed={isAbsent}
+                      title={isAbsent ? `ثبت «حاضر» برای ${st.fullName}` : `ثبت «غایب» برای ${st.fullName}`}
                       aria-label={(isAbsent ? 'ثبت حاضر برای ' : 'ثبت غایب برای ') + st.fullName}
                       onClick={() => setStudentStatus(st.id, isAbsent ? 'PRESENT' : 'ABSENT')}
-                      className={`inline-flex min-h-[44px] w-[84px] shrink-0 items-center justify-center rounded-xl px-2 text-sm font-black transition ${
-                        isAbsent
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-300'
-                      }`}
+                      className={`inline-flex min-h-[44px] w-[84px] shrink-0 items-center justify-center rounded-xl px-2 text-sm font-black transition ${ui.className}`}
                     >
-                      {isAbsent ? 'حاضر' : 'غایب'}
+                      {ui.label}
                     </button>
                   </li>
                 );
@@ -1623,8 +1612,11 @@ export default function ProfessorAttendanceClient({
               </tr>
             </thead>
             <tbody>
-              {visibleStudents.map(st => {
-                const idx = rosterBaseOrder.get(st.id) ?? 0;
+              {visibleStudents.map((st, i) => {
+                // شمارهٔ ردیف = موقعیتِ بصری در همین نمایش (پس از مرتب‌سازی)، نه
+                // ترتیب ثبت‌نام؛ وگرنه بعد از مرتب‌سازی «نام» شماره‌ها پشت سر
+                // هم خوانده نمی‌شدند («۱۳» بالای «۶»).
+                const idx = i;
                 const recorded = currentSession.studentStatuses[st.id];
                 const sessionAtt = recorded || { status: 'PRESENT' as const };
                 const priorAbsents = studentPriorAbsentsMap[st.id] || 0;
@@ -1952,6 +1944,8 @@ export default function ProfessorAttendanceClient({
           termTitle={termTitle}
           offering={currentOffering}
           todayJalali={todayJalali}
+          students={visibleStudents}
+          totalStudents={currentOffering.students.length}
         />
       </div>
 

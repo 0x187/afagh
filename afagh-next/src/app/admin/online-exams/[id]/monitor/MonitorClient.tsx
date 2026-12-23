@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import PanelHero from '@/components/PanelHero';
 import {
   eventLabel, RISK_LABELS, riskBand, type RiskBand,
 } from '@/lib/online-exam-integrity';
@@ -258,66 +259,84 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     void act({ action: 'RESOLVE_INCIDENT', incidentId: inc.id, status, resolution: resolution.trim() }, 'گزارش بسته شد.');
   };
 
+  /** دکمه‌های عملیاتِ هر تلاش — مشترک بین جدول دسکتاپ و کارت موبایل */
+  const actionsFor = (r: Row) => {
+    const hasAttempt = r.attemptId != null;
+    const base = 'min-h-[44px] sm:min-h-0 rounded-lg border px-3 py-1.5 text-xs font-bold disabled:opacity-40';
+    return (
+      <>
+        {hasAttempt && r.status === 'IN_PROGRESS' && (
+          <>
+            <button onClick={() => onExtend(r, 5)} disabled={busy} className={`${base} border-slate-300`}>+۵′</button>
+            <button onClick={() => onExtend(r, 15)} disabled={busy} className={`${base} border-slate-300`}>+۱۵′</button>
+            <button onClick={() => onForceSubmit(r)} disabled={busy}
+              className={`${base} border-amber-300 bg-amber-50 text-amber-800`}>ارسال اجباری</button>
+          </>
+        )}
+        {hasAttempt && r.status !== 'VOIDED' && r.status !== 'PUBLISHED' && (
+          <button onClick={() => onVoid(r)} disabled={busy}
+            className={`${base} border-rose-300 bg-rose-50 text-rose-800`}>ابطال</button>
+        )}
+        {hasAttempt && (
+          <button onClick={() => onIncident(r)} disabled={busy} className={`${base} border-slate-300`}>تخلف</button>
+        )}
+        {hasAttempt && r.lockdownLevel === 'STRICT' && (
+          <button onClick={() => void onRotate(r)} disabled={busy}
+            className={`${base} border-indigo-300 bg-indigo-50 text-indigo-800`}>گذرواژهٔ خروج</button>
+        )}
+      </>
+    );
+  };
+
+  const rowFacts = (r: Row) => ({
+    band: riskBand(r.integrity),
+    remaining: r.expiresAt ? new Date(r.expiresAt).getTime() - serverNow : null,
+    hasAttempt: r.attemptId != null,
+  });
+
   return (
     <div className="space-y-4" dir="rtl">
-      {/* هدر */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link prefetch={false} href={`/admin/online-exams/${examId}`} className="text-2xs text-slate-500 hover:underline">← سازندهٔ آزمون</Link>
-            <span className={`rounded px-1.5 py-0.5 text-2xs font-bold ${
-              data.exam.lockdownLevel === 'STRICT' ? 'bg-rose-100 text-rose-800'
-                : data.exam.lockdownLevel === 'BASIC' ? 'bg-amber-100 text-amber-800'
-                  : 'bg-slate-100 text-slate-600'
-            }`}>
-              قفل: {data.exam.lockdownLevel}
-            </span>
-            {data.exam.webcamRequired && (
-              <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-2xs font-bold text-indigo-800">وب‌کم</span>
-            )}
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-bold text-slate-600">{data.exam.status}</span>
-            <span className="rounded bg-sky-100 px-1.5 py-0.5 text-2xs font-bold text-sky-800" title={data.exam.courseTitle}>
-              کد درس: {data.exam.courseCode}
-            </span>
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-bold text-slate-600">گروه {data.exam.groupNumber}</span>
-            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-2xs font-bold text-emerald-800">
-              ثبتنامی: {data.exam.enrolled}
-            </span>
-          </div>
-          <h1 className="mt-1 text-xl font-black text-slate-900">پایش زنده — {data.exam.title}</h1>
-          <p className="text-2xs text-slate-500">
-            {data.exam.courseTitle} · تازه‌سازی هر ۵ ثانیه · آخرین دریافت {formatJalaliTime(now)} · «آنلاین» یعنی ضربان کمتر از ۴۵ ثانیه
-          </p>
-        </div>
+      <PanelHero
+        tone="indigo"
+        icon="🛡️"
+        eyebrow="آزمون آنلاین"
+        title={`پایش زنده — ${data.exam.title}`}
+        subtitle={`${data.exam.courseTitle} · کد درس ${data.exam.courseCode} · گروه ${data.exam.groupNumber} · تازه‌سازی هر ۵ ثانیه · آخرین دریافت ${formatJalaliTime(now)}`}
+        chips={
+          <>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-2xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">قفل: {data.exam.lockdownLevel}</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-2xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{data.exam.status}</span>
+            {data.exam.webcamRequired && <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-2xs font-bold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">وب‌کم</span>}
+            <Link prefetch={false} href={`/admin/online-exams/${examId}`} className="rounded-full bg-indigo-50 px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-200">← سازندهٔ آزمون</Link>
+          </>
+        }
+        stats={[
+          { label: 'ثبت‌نامی', value: data.exam.enrolled.toLocaleString('fa-IR'), tone: 'text-slate-900 dark:text-slate-100' },
+          { label: 'در حال اجرا', value: data.summary.inProgress.toLocaleString('fa-IR'), tone: 'text-sky-700 dark:text-sky-300' },
+          { label: 'آنلاین', value: data.summary.online.toLocaleString('fa-IR'), tone: 'text-emerald-700 dark:text-emerald-300' },
+          { label: 'ارسال‌شده', value: data.summary.submitted.toLocaleString('fa-IR'), tone: 'text-slate-700 dark:text-slate-200' },
+        ]}
+      >
         <div className="flex flex-wrap gap-2">
-          <button onClick={onExtendAll} disabled={busy}
-            className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 disabled:opacity-50"
-            title="تمدید زمان برای همهٔ تلاشهای در جریان + پنجرهٔ آزمون">
-            
-            <span aria-hidden="true">⏱</span> تمدید کل آزمون
-          </button>
-          <select value={filter} onChange={e => setFilter(e.target.value as typeof filter)}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-2xs font-bold text-slate-700">
+          <button onClick={onExtendAll} disabled={busy} className="min-h-[44px] rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-800 disabled:opacity-50" title="تمدید زمان برای همهٔ تلاش‌های در جریان + پنجرهٔ آزمون"><span aria-hidden="true">⏱</span> تمدید کل آزمون</button>
+          <select value={filter} onChange={e => setFilter(e.target.value as typeof filter)} className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
             <option value="ALL">همه ({data.summary.total})</option>
             <option value="IN_PROGRESS">در حال اجرا ({data.summary.inProgress})</option>
             <option value="NOT_STARTED">شروع نکرده ({data.summary.notStarted})</option>
-            <option value="DONE">تمامشده ({data.summary.submitted + data.summary.voided})</option>
+            <option value="DONE">تمام‌شده ({data.summary.submitted + data.summary.voided})</option>
           </select>
-          <label className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-2xs font-bold text-slate-700">
+          <label className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
             <input type="checkbox" checked={onlyIssues} onChange={e => setOnlyIssues(e.target.checked)} />
             فقط نیازمند بررسی
           </label>
-          <button onClick={() => void refresh()} disabled={busy}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">
-            تازه‌سازی
-          </button>
+          <button onClick={() => void refresh()} disabled={busy} className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">تازه‌سازی</button>
         </div>
-      </div>
+      </PanelHero>
 
       {toast && (
         <div className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <span>{toast}</span>
-          <button onClick={() => setToast(null)} className="font-bold">×</button>
+          <button onClick={() => setToast(null)} aria-label="بستن" className="min-h-[44px] min-w-[44px] shrink-0 font-bold">×</button>
         </div>
       )}
 
@@ -332,34 +351,119 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                 این متن فقط همین حالا نمایش داده می‌شود و ذخیره نشده است. اگر گم شد، دوباره بسازید — کانفیگ قبلی دیگر معتبر نیست.
               </p>
             </div>
-            <button onClick={() => setQuitPassword(null)} className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-2xs font-bold">
+            <button onClick={() => setQuitPassword(null)} className="min-h-[44px] rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold">
               بستن
             </button>
           </div>
         </div>
       )}
 
-      {/* خلاصه */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+      {/* آمار تکمیلی */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
-          { k: 'ثبتنامی', v: data.exam.enrolled, c: 'text-slate-900' },
           { k: 'شروع نکرده', v: data.summary.notStarted, c: data.summary.notStarted > 0 ? 'text-amber-800' : 'text-slate-700' },
-          { k: 'در حال اجرا', v: data.summary.inProgress, c: 'text-sky-800' },
-          { k: 'آنلاین', v: data.summary.online, c: 'text-emerald-800' },
-          { k: 'ارسال‌شده', v: data.summary.submitted, c: 'text-slate-700' },
           { k: 'ابطال‌شده', v: data.summary.voided, c: 'text-rose-800' },
           { k: 'رخداد سخت', v: data.summary.hardEvents, c: data.summary.hardEvents > 0 ? 'text-rose-800' : 'text-slate-700' },
           { k: 'گزارش باز', v: data.summary.openIncidents, c: data.summary.openIncidents > 0 ? 'text-amber-800' : 'text-slate-700' },
         ].map(c => (
-          <div key={c.k} className="rounded-xl border border-slate-200 bg-white p-3">
+          <div key={c.k} className="rounded-xl border border-slate-200 bg-white p-3 dark:bg-slate-900">
             <div className="text-2xs text-slate-500">{c.k}</div>
-            <div className={`text-xl font-black ${c.c}`}>{c.v}</div>
+            <div className={`text-xl font-black ${c.c}`}>{c.v.toLocaleString('fa-IR')}</div>
           </div>
         ))}
       </div>
 
-      {/* جدول */}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+      {/* کارت‌های موبایل — جانشین جدول ۹ستونه در عرضهای باریک (≤۷۶۸px) */}
+      <div className="mc-list">
+        {rows.length === 0 && (
+          <div className="mc-card mc-empty">تلاشی برای نمایش نیست.</div>
+        )}
+        {rows.map(r => {
+          const { band, remaining, hasAttempt } = rowFacts(r);
+          return (
+            <div key={`m-${r.attemptId ?? `s${r.studentId}`}`}
+              className={`mc-card ${r.status === 'VOIDED' ? 'border-rose-200 bg-rose-50/40' : r.status === 'NOT_STARTED' ? 'bg-amber-50/30' : ''}`}>
+              <div className="mc-card__head">
+                <div className="mc-card__head-main">
+                  <div className="mc-card__title">{r.studentName || '—'}</div>
+                  <div className="mc-card__subtitle">
+                    {r.studentCode}{hasAttempt ? ` · تلاش ${r.attemptNo}` : ''} · ضربان: {ago(r.heartbeatAgeMs)}
+                  </div>
+                  {r.voidReason && <div className="mt-1 text-xs font-bold text-rose-700">ابطال: {r.voidReason}</div>}
+                </div>
+                <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+                  r.online ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
+                }`}>
+                  <span className={`inline-block h-2 w-2 rounded-full ${r.online ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                  {STATUS_LABELS[r.status] ?? r.status}
+                </span>
+              </div>
+
+              <div className="mc-card__body">
+                <div className="mc-field">
+                  <span className="mc-field__label">زمان باقی</span>
+                  <span className="mc-field__value">
+                    {r.status === 'IN_PROGRESS' && remaining != null
+                      ? <b className={remaining < 300_000 ? 'text-rose-700' : 'text-slate-900'}>{fmtClock(remaining)}</b>
+                      : '—'}
+                    {r.extendedMinutes > 0 && <span className="mr-2 text-sky-700">+{r.extendedMinutes} دقیقه</span>}
+                  </span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">پاسخ</span>
+                  <span className="mc-field__value">{r.answered}/{r.total}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">یکپارچگی</span>
+                  <span className="mc-field__value">
+                    <span className={`rounded px-1.5 py-0.5 font-bold ${RISK_CLASS[band]}`}>
+                      {r.integrity} · {RISK_LABELS[band]}
+                    </span>
+                    {r.hardEvents > 0 && <span className="mr-1 text-rose-700">· {r.hardEvents} رخداد سخت</span>}
+                  </span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">SEB</span>
+                  <span className="mc-field__value">
+                    {r.lockdownLevel === 'STRICT'
+                      ? (r.sebMismatchCount > 0
+                        ? <b className="text-rose-700">{r.sebMismatchCount} ناهم‌خوانی</b>
+                        : <span className="text-emerald-700">معتبر</span>)
+                      : '—'}
+                  </span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">وب‌کم</span>
+                  <span className="mc-field__value">
+                    {hasAttempt && (
+                      <button onClick={() => void openShots(r)} className="font-bold text-sky-700 underline">
+                        {r.webcamShots} عکس
+                      </button>
+                    )}
+                    {!r.webcamConsent && r.lockdownLevel !== 'NONE' && hasAttempt && (
+                      <span className="mr-2 text-amber-700">بدون رضایت</span>
+                    )}
+                    {!hasAttempt && '—'}
+                  </span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">آخرین رخداد</span>
+                  <span className="mc-field__value">
+                    {hasAttempt && r.lastEventType ? (
+                      <>{eventLabel(r.lastEventType)}{r.lastEventAt && <span className="mr-1 text-slate-500">· {formatJalaliTime(r.lastEventAt)}</span>}</>
+                    ) : '—'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mc-card__foot">{actionsFor(r)}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* جدول دسکتاپ (موبایل کارت‌های بالا را می‌بیند) */}
+      <div className="mc-desktop overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full min-w-[900px] text-right text-2xs">
           <caption className="sr-only">وضعیت لحظه‌ای دانشجویان در آزمون</caption>
           <thead className="bg-slate-50 text-slate-600">
@@ -380,9 +484,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
               <tr><td colSpan={9} className="p-6 text-center text-slate-500">تلاشی برای نمایش نیست.</td></tr>
             )}
             {rows.map(r => {
-              const band = riskBand(r.integrity);
-              const remaining = r.expiresAt ? new Date(r.expiresAt).getTime() - serverNow : null;
-              const hasAttempt = r.attemptId != null;
+              const { band, remaining, hasAttempt } = rowFacts(r);
               return (
                 <tr key={r.attemptId ?? `s${r.studentId}`} className={`border-t border-slate-100 ${r.status === 'VOIDED' ? 'bg-rose-50/40' : r.status === 'NOT_STARTED' ? 'bg-amber-50/30' : ''}`}>
                   <td className="p-2">
@@ -434,36 +536,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                     ) : <span className="text-slate-400">—</span>}
                   </td>
                   <td className="p-2">
-                    <div className="flex flex-wrap gap-1">
-                      {hasAttempt && r.status === 'IN_PROGRESS' && (
-                        <>
-                          <button onClick={() => onExtend(r, 5)} disabled={busy}
-                            className="rounded border border-slate-300 px-1.5 py-1 font-bold disabled:opacity-40">+۵′</button>
-                          <button onClick={() => onExtend(r, 15)} disabled={busy}
-                            className="rounded border border-slate-300 px-1.5 py-1 font-bold disabled:opacity-40">+۱۵′</button>
-                          <button onClick={() => onForceSubmit(r)} disabled={busy}
-                            className="rounded border border-amber-300 bg-amber-50 px-1.5 py-1 font-bold text-amber-800 disabled:opacity-40">
-                            ارسال اجباری
-                          </button>
-                        </>
-                      )}
-                      {hasAttempt && r.status !== 'VOIDED' && r.status !== 'PUBLISHED' && (
-                        <button onClick={() => onVoid(r)} disabled={busy}
-                          className="rounded border border-rose-300 bg-rose-50 px-1.5 py-1 font-bold text-rose-800 disabled:opacity-40">
-                          ابطال
-                        </button>
-                      )}
-                      {hasAttempt && (
-                        <button onClick={() => onIncident(r)} disabled={busy}
-                          className="rounded border border-slate-300 px-1.5 py-1 font-bold disabled:opacity-40">تخلف</button>
-                      )}
-                      {hasAttempt && r.lockdownLevel === 'STRICT' && (
-                        <button onClick={() => void onRotate(r)} disabled={busy}
-                          className="rounded border border-indigo-300 bg-indigo-50 px-1.5 py-1 font-bold text-indigo-800 disabled:opacity-40">
-                          گذرواژهٔ خروج
-                        </button>
-                      )}
-                    </div>
+                    <div className="flex flex-wrap gap-1">{actionsFor(r)}</div>
                   </td>
                 </tr>
               );
@@ -475,17 +548,17 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
       {/* تصاویر وب‌کم */}
       {shots && (
         <div className="rounded-2xl border border-slate-200 bg-white p-3">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-sm font-black text-slate-900">تصاویر وب‌کم — {shots.name}</h2>
-            <button onClick={() => setShots(null)} className="text-2xs font-bold text-slate-500">بستن</button>
+            <button onClick={() => setShots(null)} className="min-h-[44px] px-2 text-xs font-bold text-slate-500">بستن</button>
           </div>
           {shots.items.length === 0
-            ? <p className="text-2xs text-slate-500">تصویری ثبت نشده (یا هنوز بارگذاری نشده) است.</p>
+            ? <p className="text-sm text-slate-500">تصویری ثبت نشده (یا هنوز بارگذاری نشده) است.</p>
             : (
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {shots.items.map(s => (
                   <a key={s.id} href={s.url} target="_blank" rel="noreferrer"
-                    className="block w-32 overflow-hidden rounded-lg border border-slate-200">
+                    className="block overflow-hidden rounded-lg border border-slate-200 sm:w-32">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={s.url} alt={`snapshot ${s.id}`} className="h-24 w-full object-cover" />
                     <div className="bg-slate-50 px-1 py-0.5 text-xs text-slate-600">
@@ -523,11 +596,11 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                   {(i.status === 'OPEN' || i.status === 'REVIEWING') && (
                     <div className="flex gap-1">
                       <button onClick={() => onResolve(i, 'RESOLVED')} disabled={busy}
-                        className="rounded border border-emerald-300 bg-emerald-50 px-2 py-1 font-bold text-emerald-800 disabled:opacity-40">
+                        className="min-h-[44px] sm:min-h-0 rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 disabled:opacity-40">
                         بررسی شد
                       </button>
                       <button onClick={() => onResolve(i, 'DISMISSED')} disabled={busy}
-                        className="rounded border border-slate-300 px-2 py-1 font-bold disabled:opacity-40">
+                        className="min-h-[44px] sm:min-h-0 rounded border border-slate-300 px-3 py-1.5 text-xs font-bold disabled:opacity-40">
                         رد
                       </button>
                     </div>
