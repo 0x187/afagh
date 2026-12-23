@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { listTemplates, saveTemplate, sendTemplateTest, type SavedTemplateRow } from '@/lib/templates-api';
+import { TemplatesIntegrations } from './TemplatesIntegrations';
 
 // ═══ Notification templates and channel testing — port of admin/templates ═══
 
@@ -99,6 +100,8 @@ export function AdminTemplatesPage() {
           </div>
         </CardContent>
       </Card>
+
+      <TemplatesIntegrations onMsg={setMsg} />
 
       {editing ? <EditModal t={editing} onClose={() => setEditing(null)} onSaved={(t) => saveMut.mutate(t)} /> : null}
     </div>

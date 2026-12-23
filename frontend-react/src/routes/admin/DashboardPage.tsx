@@ -195,7 +195,8 @@ export function AdminDashboardPage() {
           {/* Makeup class requests inbox (streamed separately in the reference) */}
           <MakeupInboxCard />
 
-          {/* 🔴 Live grade activity */}
+          {/* 🔴 Live grade activity (GRADE_EDIT_NOTIFY_BOARD + role, server-gated) */}
+          {data.gradeLiveVisible !== false && (
           <div className="card border-red-300 dark:border-red-900">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-700">
               <h2 className="text-sm font-extrabold text-slate-900">🔴 فعالیت زندهٔ نمرات</h2>
@@ -219,6 +220,8 @@ export function AdminDashboardPage() {
               </ul>
             )}
           </div>
+
+          )}
 
           {/* Redis waiting-room engine status */}
           <div className={'card flex flex-wrap items-center justify-between gap-3 ' + (data.queueLength >= 0 ? 'border-emerald-300 dark:border-emerald-800' : 'border-red-300 dark:border-red-900')}>
