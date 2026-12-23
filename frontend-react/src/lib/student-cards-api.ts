@@ -1,5 +1,6 @@
 // ═══ Student card client ═══
 import { apiGet, apiPost } from './api';
+import type { PrintIssuer, SavedCardDesign } from './edu-api';
 
 export type StudentCardInfo = {
   id: number;
@@ -21,6 +22,7 @@ export type StudentCardRow = {
   majorName: string | null;
   degreeLevel: string | null;
   card: StudentCardInfo | null;
+  designId: string | null;
   debt: number;
 };
 
@@ -33,6 +35,8 @@ export type StudentCardsData = {
   stats: { total: number; issued: number; blocked: number; expired: number };
   validDays: number;
   secretSet: boolean;
+  designs: Array<{ id: string; title: string }>;
+  defaultDesignId: string;
 };
 
 export async function listStudentCards(q: string, page: number): Promise<StudentCardsData> {
@@ -43,8 +47,11 @@ export async function listStudentCards(q: string, page: number): Promise<Student
   return res.data;
 }
 
-export async function issueStudentCard(studentId: number, force: boolean): Promise<{ token: string; renewed: boolean }> {
-  const res = await apiPost<{ ok: boolean; data: { token: string; renewed: boolean } }>('/admin/student-cards/issue', { studentId, force });
+export async function issueStudentCard(
+  studentId: number, force: boolean, designId?: string | null,
+): Promise<{ token: string; renewed: boolean }> {
+  const res = await apiPost<{ ok: boolean; data: { token: string; renewed: boolean } }>(
+    '/admin/student-cards/issue', { studentId, force, designId: designId ?? null });
   return res.data;
 }
 
@@ -56,9 +63,11 @@ export type StudentCardPrint = {
   studentId: number;
   userId: number;
   studentCode: string;
+  firstName: string;
+  lastName: string;
   fullName: string;
   nationalCode: string | null;
-  entryYear: number;
+  entryYear: number | null;
   status: string;
   majorName: string | null;
   degreeTitle: string | null;
@@ -67,8 +76,12 @@ export type StudentCardPrint = {
   hasPhoto: boolean;
   cardToken: string | null;
   cardStatus: string | null;
+  designId: string | null;
+  design: SavedCardDesign | null;
+  issuer: PrintIssuer | null;
   validUntil: string | null;
   verifyUrl: string;
+  verifySuffix: string;
   qrSvg: string;
 };
 

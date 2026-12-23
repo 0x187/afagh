@@ -43,6 +43,7 @@ export function AdminStudentCardsPage() {
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [msg, setMsg] = useState<string | null>(null);
+  const [choice, setChoice] = useState<Record<number, string>>({});
 
   useEffect(() => {
     const t = setTimeout(() => { setQ(query); setPage(1); }, 400);
@@ -56,20 +57,24 @@ export function AdminStudentCardsPage() {
   });
 
   const issueMut = useMutation({
-    mutationFn: ({ studentId, force }: { studentId: number; force: boolean }) => issueStudentCard(studentId, force),
+    mutationFn: ({ studentId, force, designId, fullName }: {
+      studentId: number; force: boolean; designId: string; fullName: string;
+    }) => issueStudentCard(studentId, force, designId).then((r) => ({ ...r, force, fullName })),
     onSuccess: async (r) => {
-      setMsg(r.renewed ? 'کارت تمدید شد.' : 'کارت صادر شد و توکن جدید ساخته شد.');
+      setMsg(r.force
+        ? 'توکن جدید ساخته شد؛ کارت قبلی از اعتبار افتاد.'
+        : `کارت «${r.fullName}» صادر/تمدید شد.`);
       await qc.invalidateQueries({ queryKey: ['student-cards'] });
     },
-    onError: (e: Error) => setMsg(e.message),
+    onError: (e: Error) => setMsg(`⚠️ ${e.message || 'عملیات ناموفق بود.'}`),
   });
   const revokeMut = useMutation({
     mutationFn: ({ studentId, status }: { studentId: number; status: 'REVOKED' | 'LOST' }) => revokeStudentCard(studentId, status),
-    onSuccess: async () => {
-      setMsg('وضعیت کارت به‌روزرسانی شد.');
+    onSuccess: async (_r, vars) => {
+      setMsg(vars.status === 'LOST' ? 'کارت مفقود اعلام شد.' : 'کارت باطل شد.');
       await qc.invalidateQueries({ queryKey: ['student-cards'] });
     },
-    onError: (e: Error) => setMsg(e.message),
+    onError: (e: Error) => setMsg(`⚠️ ${e.message || 'عملیات ناموفق بود.'}`),
   });
 
   if (isLoading) return <Skeleton className="h-80 w-full" />;
@@ -77,15 +82,26 @@ export function AdminStudentCardsPage() {
 
   const from = data.total === 0 ? 0 : (data.page - 1) * data.perPage + 1;
   const to = Math.min(data.page * data.perPage, data.total);
+  const designs = data.designs ?? [];
+  const defaultDesignId = data.defaultDesignId ?? '';
+  const designFor = (r: StudentCardRow) => choice[r.studentId] || r.designId || defaultDesignId;
 
   return (
     <div className="space-y-4">
       <Card className="border-0 bg-gradient-to-l from-indigo-800 via-indigo-700 to-slate-900 text-white">
         <CardContent className="p-5">
           <h1 className="flex items-center gap-2 text-base font-black"><CreditCard className="size-5" aria-hidden /> صدور و مدیریت کارت دانشجویی</h1>
-          <p className="mt-1 text-xs text-indigo-100">
-            توکن امنیتی چاپ‌شده روی کارت، همان چیزی است که گیت حراست در <span className="font-mono" dir="ltr">/id/[token]</span> استعلام می‌کند.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className="mt-1 text-xs text-indigo-100">
+              توکن امنیتی چاپ‌شده روی کارت، همان چیزی است که گیت حراست در <span className="font-mono" dir="ltr">/id/[token]</span> استعلام می‌کند.
+            </p>
+            <Link
+              to="/admin/student-cards/design"
+              className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-extrabold text-indigo-900 hover:bg-indigo-100"
+            >
+              <span aria-hidden="true">🎨</span> طراحی کارت
+            </Link>
+          </div>
           <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-bold">
             <span className="rounded-lg border border-white/20 bg-white/10 px-2 py-1">اعتبار پیش‌فرض کارت: {faNumber(data.validDays)} روز (از تنظیمات سامانه)</span>
             <span className={`rounded-lg border px-2 py-1 ${data.secretSet ? 'border-emerald-300 bg-emerald-500/20 text-emerald-100' : 'border-rose-300 bg-rose-500/20 text-rose-100'}`}>
@@ -167,12 +183,25 @@ export function AdminStudentCardsPage() {
                 </td>
                 <td className="p-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Button size="sm" className="h-7 px-2 text-[10px]" disabled={issueMut.isPending} onClick={() => issueMut.mutate({ studentId: r.studentId, force: false })}>
+                    {designs.length > 1 && (
+                      <select
+                        value={designFor(r)}
+                        onChange={(e) => setChoice((c) => ({ ...c, [r.studentId]: e.target.value }))}
+                        disabled={issueMut.isPending}
+                        title="طراحی کارت برای صدور/تمدید"
+                        className="max-w-36 rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[10px] font-bold text-slate-700"
+                      >
+                        {designs.map((d) => (
+                          <option key={d.id} value={d.id}>{d.title}</option>
+                        ))}
+                      </select>
+                    )}
+                    <Button size="sm" className="h-7 px-2 text-[10px]" disabled={issueMut.isPending} onClick={() => issueMut.mutate({ studentId: r.studentId, force: false, designId: designFor(r), fullName: r.fullName })}>
                       {r.card ? 'تمدید' : 'صدور کارت'}
                     </Button>
                     {r.card ? (
                       <>
-                        <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" disabled={issueMut.isPending} onClick={() => issueMut.mutate({ studentId: r.studentId, force: true })}>تعویض توکن</Button>
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" disabled={issueMut.isPending} onClick={() => issueMut.mutate({ studentId: r.studentId, force: true, designId: designFor(r), fullName: r.fullName })}>تعویض توکن</Button>
                         <Button size="sm" variant="outline" className="h-7 border-emerald-300 bg-emerald-50 px-2 text-[10px] text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200" asChild>
                           <Link to={`/admin/student-cards/card/${r.studentId}`} target="_blank"><Printer className="size-3" aria-hidden /> چاپ کارت (QR)</Link>
                         </Button>

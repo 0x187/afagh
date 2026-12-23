@@ -116,6 +116,14 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	// ── Wave E: advanced search ──
 	r.GET("/admin/search", a.eduAdvancedSearch)
 	r.POST("/admin/search/national-id", a.eduAdvancedSearchNationalID)
+
+	// ── Wave E: student-card designs ──
+	r.GET("/admin/student-cards/design", a.eduCardDesignPage)
+	r.POST("/admin/student-cards/design/save", a.eduCardDesignSave)
+	r.POST("/admin/student-cards/design/delete", a.eduCardDesignDelete)
+	r.POST("/admin/student-cards/design/default", a.eduCardDesignDefault)
+	r.POST("/admin/student-cards/design/upload", a.eduCardDesignUpload)
+	r.GET("/card-design/asset", a.eduCardDesignAsset)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -1476,4 +1484,173 @@ func (a *EduAPI) eduAdvancedSearchNationalID(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
 		"activeNidMasked": edu.MaskNationalCode(clean),
 	}})
+}
+
+// ── Student-card designs (platform admin only) ──
+
+// eduSessionUser authenticates without a role gate: the reference page and
+// actions show/return the platform-admin message for any signed-in user who
+// is not the platform admin, instead of a generic 403.
+func (a *EduAPI) eduSessionUser(c *gin.Context) *session.User {
+	token := session.ReadToken(parseCookies(c.Request))
+	if token == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "error": "ابتدا وارد شوید."})
+		return nil
+	}
+	user, _ := a.Store.Get(c.Request.Context(), token, false)
+	if user == nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "error": "ابتدا وارد شوید."})
+		return nil
+	}
+	return user
+}
+
+func (a *EduAPI) eduCardDesignPage(c *gin.Context) {
+	user := a.eduSessionUser(c)
+	if user == nil {
+		return
+	}
+	data := a.Svc.CardDesignPage(c.Request.Context(), user, a.uniCookie(c))
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduCardDesignSave(c *gin.Context) {
+	user := a.eduSessionUser(c)
+	if user == nil {
+		return
+	}
+	var in map[string]any
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	res, err := a.Svc.SaveCardDesign(c.Request.Context(), user, c.ClientIP(), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": res.OK, "data": res})
+}
+
+func (a *EduAPI) eduCardDesignDelete(c *gin.Context) {
+	user := a.eduSessionUser(c)
+	if user == nil {
+		return
+	}
+	var in struct {
+		ID string `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	res, err := a.Svc.DeleteCardDesign(c.Request.Context(), user, c.ClientIP(), in.ID)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": res.OK, "data": res})
+}
+
+func (a *EduAPI) eduCardDesignDefault(c *gin.Context) {
+	user := a.eduSessionUser(c)
+	if user == nil {
+		return
+	}
+	var in struct {
+		ID string `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	res, err := a.Svc.SetDefaultCardDesign(c.Request.Context(), user, c.ClientIP(), in.ID)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": res.OK, "data": res})
+}
+
+func (a *EduAPI) eduCardDesignUpload(c *gin.Context) {
+	user := a.eduSessionUser(c)
+	if user == nil {
+		return
+	}
+	fail := func(message string) {
+		c.JSON(http.StatusOK, gin.H{"ok": false, "data": gin.H{"ok": false, "message": message}})
+	}
+	if !edu.IsPlatformAdmin(user) {
+		fail("برای بارگذاری تصویر، دسترسی مدیر کل سامانه لازم است.")
+		return
+	}
+	file, err := c.FormFile("file")
+	if err != nil || file.Size == 0 {
+		fail("فایلی انتخاب نشده است.")
+		return
+	}
+	if file.Size > 5*1024*1024 {
+		fail("حجم تصویر باید کمتر از ۵ مگابایت باشد.")
+		return
+	}
+	claimed := file.Header.Get("Content-Type")
+	if !strings.HasPrefix(claimed, "image/") {
+		fail("فقط فایل تصویری مجاز است.")
+		return
+	}
+	f, err := file.Open()
+	if err != nil {
+		fail("فایلی انتخاب نشده است.")
+		return
+	}
+	defer f.Close()
+	buf, err := io.ReadAll(io.LimitReader(f, 5*1024*1024+1))
+	if err != nil || len(buf) > 5*1024*1024 {
+		fail("حجم تصویر باید کمتر از ۵ مگابایت باشد.")
+		return
+	}
+	mime, ext, msg := edu.CheckCardAssetUpload(file.Filename, claimed, buf)
+	if msg != "" {
+		fail(msg)
+		return
+	}
+	if !strings.HasPrefix(mime, "image/") {
+		fail("فقط فایل تصویری مجاز است.")
+		return
+	}
+	key := edu.CardAssetKeyFor(c.PostForm("kind"), ext)
+	if a.Archive == nil {
+		fail("فضای ذخیره‌سازی تصاویر در دسترس نیست؛ با مدیر زیرساخت تماس بگیرید.")
+		return
+	}
+	if err := a.Archive.Put(c.Request.Context(), key, mime, buf); err != nil {
+		if strings.Contains(err.Error(), "پیکربندی نشده") || strings.Contains(strings.ToLower(err.Error()), "bucket") {
+			fail("فضای ذخیره‌سازی تصاویر در دسترس نیست؛ با مدیر زیرساخت تماس بگیرید.")
+		} else {
+			fail("بارگذاری تصویر ناموفق بود؛ دوباره تلاش کنید.")
+		}
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
+		"ok": true, "message": "تصویر بارگذاری شد.", "url": edu.CardAssetURL(key),
+	}})
+}
+
+// eduCardDesignAsset serves design images. Only card-design/ keys are
+// accepted (ParseCardAssetKey), so student documents can never leak here.
+// Public like the reference route; the unique key URL is cached for a year.
+func (a *EduAPI) eduCardDesignAsset(c *gin.Context) {
+	key, ok := edu.ParseCardAssetKey(c.Query("k"))
+	if !ok || a.Archive == nil {
+		c.String(http.StatusNotFound, "not found")
+		return
+	}
+	data, _, err := a.Archive.Get(c.Request.Context(), key)
+	if err != nil {
+		c.String(http.StatusNotFound, "not found")
+		return
+	}
+	c.Header("Cache-Control", "public, max-age=31536000, immutable")
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Data(http.StatusOK, edu.CardAssetMime(key), data)
 }

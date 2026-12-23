@@ -997,3 +997,79 @@ export async function setSearchNationalIdFilter(
     '/admin/search/national-id', { nationalId, clear });
   return res.data;
 }
+
+
+// ── Student-card designs ──
+
+export type CardSignature = { show: boolean; title: string; imageUrl: string; mm: number };
+export type CardFrontDesign = {
+  template: 'CLASSIC' | 'MODERN' | 'MINIMAL';
+  accent: string; header: string; footer: string; fields: string[];
+  showPhoto: boolean; showQr: boolean; showLogo: boolean;
+  logoPos: 'start' | 'center' | 'end'; logoMm: number;
+  widthMm: number; heightMm: number; bgUrl: string; bgOverlay: number;
+  signature: CardSignature;
+};
+export type CardBackDesign = {
+  enabled: boolean; header: string; body: string; accent: string;
+  bgUrl: string; bgOverlay: number; showQr: boolean; signature: CardSignature;
+};
+export type SavedCardDesign = {
+  id: string; title: string; front: CardFrontDesign; back: CardBackDesign; updatedAt: string;
+};
+export type CardSampleData = {
+  firstName: string | null; lastName: string | null; studentCode: string | null;
+  nationalCode: string | null; majorName: string | null; degreeTitle: string | null;
+  entryYear: number | null; status: string | null; validUntil: string | null;
+  uniTitle: string | null; logoUrl: string | null; photoUserId: number | null;
+  hasPhoto: boolean; qrSvg: string | null;
+};
+export type CardDesignPageData = {
+  notPlatformAdmin: boolean;
+  designs: SavedCardDesign[];
+  defaultId: string;
+  sample: CardSampleData | null;
+};
+export type CardDesignActionResult = {
+  ok: boolean; message: string; id?: string; design?: SavedCardDesign;
+};
+
+export async function getCardDesignPage(): Promise<CardDesignPageData> {
+  const res = await apiGet<{ ok: boolean; data: CardDesignPageData }>('/admin/student-cards/design');
+  return res.data;
+}
+
+export async function saveCardDesign(input: {
+  id?: string; title: string; front: CardFrontDesign; back: CardBackDesign; makeDefault?: boolean;
+}): Promise<CardDesignActionResult> {
+  const res = await apiPost<{ ok: boolean; data: CardDesignActionResult }>(
+    '/admin/student-cards/design/save', input);
+  return res.data;
+}
+
+export async function deleteCardDesign(id: string): Promise<CardDesignActionResult> {
+  const res = await apiPost<{ ok: boolean; data: CardDesignActionResult }>(
+    '/admin/student-cards/design/delete', { id });
+  return res.data;
+}
+
+export async function setDefaultCardDesign(id: string): Promise<CardDesignActionResult> {
+  const res = await apiPost<{ ok: boolean; data: CardDesignActionResult }>(
+    '/admin/student-cards/design/default', { id });
+  return res.data;
+}
+
+export async function uploadCardAsset(
+  file: File, kind: string,
+): Promise<{ ok: boolean; message: string; url?: string }> {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('kind', kind);
+  const res = await fetch('/api/v2/admin/student-cards/design/upload', {
+    method: 'POST', body: fd, credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => null) as
+    { ok?: boolean; data?: { ok: boolean; message: string; url?: string }; error?: string } | null;
+  if (data?.data) return data.data;
+  return { ok: false, message: data?.error || 'بارگذاری تصویر ناموفق بود.' };
+}

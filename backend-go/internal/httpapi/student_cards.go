@@ -57,14 +57,15 @@ func (a *AdminAPI) studentCardIssue(c *gin.Context) {
 		return
 	}
 	var in struct {
-		StudentID int64 `json:"studentId"`
-		Force     bool  `json:"force"`
+		StudentID int64   `json:"studentId"`
+		Force     bool    `json:"force"`
+		DesignID  *string `json:"designId"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil || in.StudentID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسه دانشجو نامعتبر است."})
 		return
 	}
-	res, err := a.Svc.IssueStudentCard(c.Request.Context(), user, a.uniCookie(c), in.StudentID, in.Force)
+	res, err := a.Svc.IssueStudentCard(c.Request.Context(), user, a.uniCookie(c), in.StudentID, in.Force, in.DesignID)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
 		return
@@ -93,7 +94,8 @@ func (a *AdminAPI) studentCardRevoke(c *gin.Context) {
 }
 
 func (a *AdminAPI) studentCardPrint(c *gin.Context) {
-	if a.requireRoles(c, cardPrintRoles) == nil {
+	user := a.requireRoles(c, cardPrintRoles)
+	if user == nil {
 		return
 	}
 	studentID, _ := strconv.ParseInt(c.Query("studentId"), 10, 64)
@@ -101,7 +103,7 @@ func (a *AdminAPI) studentCardPrint(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسه دانشجو نامعتبر است."})
 		return
 	}
-	data, err := a.Svc.StudentCardPrintData(c.Request.Context(), studentID)
+	data, err := a.Svc.StudentCardPrintData(c.Request.Context(), user, a.uniCookie(c), studentID)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"ok": false, "error": err.Error()})
 		return
