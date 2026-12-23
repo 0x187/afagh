@@ -1278,6 +1278,38 @@ export const ADMIN_MODULES: AdminModule[] = [
     "inNav": true,
     "inGrid": true
   },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/ministry-status",
+    "title": "وضعیت استعلام وزارت",
+    "desc": "نمایش پیکربندی آداپتر بیرونی (غیرفعال بدون تنظیم)",
+    "group": "settings",
+    "roles": [
+      "ADMIN"
+    ],
+    "permissions": [],
+    "accent": "from-zinc-800 to-zinc-950 border-zinc-600/50",
+    "iconBg": "bg-zinc-600/80 border-zinc-400/50",
+    "emoji": "🔌",
+    "inNav": false,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/audit",
+    "title": "تاریخچهٔ ممیزی عملیات حساس",
+    "desc": "زنجیرهٔ audit آزمون آنلاین، قواعد درخواست و اعلان‌ها",
+    "group": "settings",
+    "roles": [
+      "ADMIN"
+    ],
+    "permissions": [],
+    "accent": "from-slate-950 to-slate-900 border-slate-700/50",
+    "iconBg": "bg-slate-700/80 border-slate-500/50",
+    "emoji": "🧾",
+    "inNav": true,
+    "inGrid": true
+  },
 ];
 
 /**

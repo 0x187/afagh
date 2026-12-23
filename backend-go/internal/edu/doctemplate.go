@@ -914,6 +914,8 @@ type IssuedDegree struct {
 	Snapshot                 map[string]any
 	IssuedAt                 *time.Time
 	UniversityID             *int64
+	RevokedAt                *time.Time
+	RevokeReason             *string
 }
 
 func (s *Service) LoadIssuedDegree(ctx context.Context, degreeID int64, uniID *int64) (*IssuedDegree, error) {
@@ -921,10 +923,12 @@ func (s *Service) LoadIssuedDegree(ctx context.Context, degreeID int64, uniID *i
 	var snapshot []byte
 	err := s.Pool.QueryRow(ctx, `
 		select id, "studentId", "degreeType", "serialNo", "verifyCode",
-		       "ministryVerificationCode", snapshot, "issuedAt", "universityId"
+		       "ministryVerificationCode", snapshot, "issuedAt", "universityId",
+		       "revokedAt", "revokeReason"
 		  from issued_degrees where id = $1`, degreeID).
 		Scan(&d.ID, &d.StudentID, &d.DegreeType, &d.SerialNo, &d.VerifyCode,
-			&d.MinistryVerificationCode, &snapshot, &d.IssuedAt, &d.UniversityID)
+			&d.MinistryVerificationCode, &snapshot, &d.IssuedAt, &d.UniversityID,
+			&d.RevokedAt, &d.RevokeReason)
 	if err != nil {
 		return nil, nil
 	}
@@ -1153,6 +1157,7 @@ type StudentDocPrint struct {
 	Source      string            `json:"source"`
 	QrURL       string            `json:"qrUrl"`
 	Vars        map[string]string `json:"vars"`
+	Issuer      *PrintIssuer      `json:"issuer"`
 }
 
 func (s *Service) StudentDocPrintData(ctx context.Context, user *session.User, uniCookie, kind string, studentID int64, studentCode string) (*StudentDocPrint, error) {
@@ -1160,7 +1165,7 @@ func (s *Service) StudentDocPrintData(ctx context.Context, user *session.User, u
 	if meta == nil {
 		return nil, errors.New("نوع سند نامعتبر است.")
 	}
-	out := &StudentDocPrint{Kind: kind, Title: meta.Title, Hint: meta.Hint, DataSource: meta.DataSource}
+	out := &StudentDocPrint{Kind: kind, Title: meta.Title, Hint: meta.Hint, DataSource: meta.DataSource, Issuer: PrintIssuerOf(user)}
 	if meta.DataSource != "STUDENT" {
 		return out, nil
 	}

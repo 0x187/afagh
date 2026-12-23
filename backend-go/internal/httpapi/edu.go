@@ -82,6 +82,12 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	r.GET("/admin/payroll/term-profiles", a.eduTermProfiles)
 	r.POST("/admin/payroll/term-profiles", a.eduTermProfileSave)
 	r.POST("/admin/payroll/term-profiles/delete", a.eduTermProfileDelete)
+
+	// ── Wave E: remaining admin pages (ministry status, audit, degree print) ──
+	r.GET("/admin/ministry-status", a.eduMinistryStatus)
+	r.GET("/admin/audit", a.eduAudit)
+	r.GET("/admin/graduation/degree-print/:id", a.eduDegreePrint)
+	r.GET("/admin/graduation/degree-print/:id/docx", a.eduDegreePrintDocx)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -1098,4 +1104,75 @@ func (a *EduAPI) eduTermProfileDelete(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// ── Remaining admin pages: ministry status, audit, degree print ──
+
+func (a *EduAPI) eduMinistryStatus(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN"})
+	if user == nil {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": edu.MinistryAdapterStatus()})
+}
+
+func (a *EduAPI) eduAudit(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN"})
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.AuditHistory(c.Request.Context(), edu.AuditFilters{
+		Action: c.Query("action"), Actor: c.Query("actor"),
+		EntityType: c.Query("entityType"), EntityID: c.Query("entityId"),
+		From: c.Query("from"), To: c.Query("to"),
+		Page: c.Query("page"), Limit: c.Query("limit"),
+	})
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduDegreePrint(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	data, err := a.Svc.DegreePrintData(c.Request.Context(), user, a.uniCookie(c), id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	if data == nil {
+		c.JSON(http.StatusNotFound, gin.H{"ok": false, "error": "مدرک یافت نشد."})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduDegreePrintDocx(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	buf, fileName, err := a.Svc.DegreeDocx(c.Request.Context(), user, a.uniCookie(c), id, c.Query("sample") == "1")
+	if err != nil {
+		status := http.StatusInternalServerError
+		switch err {
+		case edu.ErrDegreeIDInvalid, edu.ErrDegreeKindInvalid:
+			status = http.StatusBadRequest
+		case edu.ErrDegreeNotFound, edu.ErrDegreeDocxMissing:
+			status = http.StatusNotFound
+		}
+		msg := err.Error()
+		if msg == "" {
+			msg = "خطای نامشخص"
+		}
+		c.JSON(status, gin.H{"ok": false, "error": msg})
+		return
+	}
+	eduDocxResponse(c, buf, fileName)
 }

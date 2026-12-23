@@ -19,6 +19,7 @@ import {
   type DocTemplateView,
   type DocTemplatesData,
 } from '@/lib/edu-api';
+import { PrintIssuerFooter } from '@/routes/admin/RemainingAdminPages';
 
 // ═══ Document templates (0151) — port of admin/documents/templates +
 // admin/documents/print/[kind]. Placeholder library / sample vars /
@@ -702,6 +703,7 @@ export function AdminDocPrintPage() {
           ) : (
             <div className="transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }}>
               <div dangerouslySetInnerHTML={{ __html: data.html }} />
+              <PrintIssuerFooter issuer={data.issuer} />
             </div>
           )}
         </>

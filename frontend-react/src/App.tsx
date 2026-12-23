@@ -168,6 +168,11 @@ const AdminDocTemplatesPage = lazyNamed(() => import('@/routes/admin/DocTemplate
 const AdminDocPrintPage = lazyNamed(() => import('@/routes/admin/DocTemplatesPage'), 'AdminDocPrintPage');
 const AdminEvaluationStaffPage = lazyNamed(() => import('@/routes/admin/EvaluationStaffPage'), 'AdminEvaluationStaffPage');
 const ProfessorPerformanceEvaluationPage = lazyNamed(() => import('@/routes/professor/PerformanceEvaluationPage'), 'ProfessorPerformanceEvaluationPage');
+// Wave E (edu): remaining admin/professor pages
+const AdminMinistryStatusPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminMinistryStatusPage');
+const AdminAuditPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminAuditPage');
+const AdminDegreePrintPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminDegreePrintPage');
+const ProfessorFinanceDocumentsPage = lazyNamed(() => import('@/routes/professor/FinanceDocumentsPage'), 'ProfessorFinanceDocumentsPage');
 
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
@@ -362,6 +367,11 @@ export function App() {
           {/* Wave E (edu): evaluation staff + performance-evaluation (0177) */}
           <Route path="admin/evaluation-staff" element={<AdminEvaluationStaffPage />} />
           <Route path="professor/performance-evaluation" element={<ProfessorPerformanceEvaluationPage />} />
+          {/* Wave E (edu): remaining admin/professor pages */}
+          <Route path="admin/ministry-status" element={<AdminMinistryStatusPage />} />
+          <Route path="admin/audit" element={<AdminAuditPage />} />
+          <Route path="admin/graduation/degree-print/:id" element={<AdminDegreePrintPage />} />
+          <Route path="professor/finance-documents" element={<ProfessorFinanceDocumentsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

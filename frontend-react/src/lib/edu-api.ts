@@ -510,6 +510,7 @@ export type StudentDocPrint = {
   studentId: number; notFound: boolean; html: string; isDocx: boolean;
   orientation: string; source: string; qrUrl: string;
   vars: Record<string, string> | null;
+  issuer: PrintIssuer | null;
 };
 
 export async function getStudentDocPrint(
@@ -630,3 +631,55 @@ export async function saveTermProfile(input: {
 export async function deleteTermProfile(id: number): Promise<void> {
   await apiPost('/admin/payroll/term-profiles/delete', { id });
 }
+
+// ── Remaining admin pages: ministry status, audit, degree print ──
+
+export type PrintIssuer = { name: string; role: string };
+
+export type MinistryStatus = {
+  enabled: boolean; reason: string; label: string; reasonLabel: string;
+  basePresent: boolean; keyPresent: boolean;
+};
+
+export async function getMinistryStatus(): Promise<MinistryStatus> {
+  const res = await apiGet<{ ok: boolean; data: MinistryStatus }>('/admin/ministry-status');
+  return res.data;
+}
+
+export type AuditRow = {
+  id: number; actorUserId: number | null; actorName: string;
+  action: string; actionLabel: string;
+  entityType: string | null; entityId: number | null; createdAt: string | null;
+};
+export type AuditPageData = {
+  rows: AuditRow[]; total: number; page: number; totalPages: number; limit: number;
+};
+export type AuditQuery = {
+  action?: string; actor?: string; entityType?: string; entityId?: string;
+  from?: string; to?: string; page?: string; limit?: string;
+};
+
+export async function getAuditHistory(q: AuditQuery): Promise<AuditPageData> {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v) params.set(k, v);
+  const res = await apiGet<{ ok: boolean; data: AuditPageData }>(
+    `/admin/audit?${params.toString()}`);
+  return res.data;
+}
+
+export type DegreePrintData = {
+  id: number; kind: string; degreeType: string; degreeLabel: string;
+  serialNo: string; html: string; isDocx: boolean; orientation: string;
+  source: string; qrUrl: string; vars: Record<string, string>;
+  revokedAt: string | null; revokeReason: string | null;
+  issuer: PrintIssuer | null;
+};
+
+export async function getDegreePrint(id: string): Promise<DegreePrintData> {
+  const res = await apiGet<{ ok: boolean; data: DegreePrintData }>(
+    `/admin/graduation/degree-print/${encodeURIComponent(id)}`);
+  return res.data;
+}
+
+export const degreeDocxUrl = (id: number, sample = false) =>
+  `/api/v2/admin/graduation/degree-print/${id}/docx${sample ? '?sample=1' : ''}`;
