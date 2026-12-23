@@ -37,7 +37,12 @@ import { getStaffByUser, getStudentByUser, type SessionUser } from '@/lib/auth';
 import { PRIVILEGED } from '@/lib/online-exam-access';
 import { isOfferingFinalized } from '@/lib/grades/finalize-lock';
 import { logGradeChange } from '@/lib/grade-change-log';
-import { getPublicBaseUrl, getSetting } from '@/lib/settings';
+import { getSetting } from '@/lib/settings';
+import {
+  examStudentLabel, examSystemUrl,
+  objectionAnsweredInboxBody, objectionAnsweredText,
+  objectionToProfessorInboxBody, objectionToProfessorText,
+} from '@/lib/exam-notification-templates';
 import { isSheetReviewWindowOpen } from '@/lib/review-window';
 import { writeAuditEntry } from '@/lib/audit-writer';
 import { notifyUserMultichannel } from '@/lib/messaging';
@@ -154,17 +159,6 @@ async function courseTitleOfOffering(offeringId: number): Promise<string> {
   return row?.title ?? '—';
 }
 
-/** برچسب دانشجو برای متن اعلان: «نام (شمارهٔ دانشجویی)» */
-function studentLabelOf(name: string, studentCode: string | null | undefined): string {
-  return studentCode ? `${name} (${studentCode})` : name;
-}
-
-/** نشانی کامل صفحهٔ سامانهٔ آموزشی برای درج در اعلان‌ها (خالی اگر تنظیم نشده باشد). */
-async function systemUrl(path: string): Promise<string> {
-  const base = await getPublicBaseUrl().catch(() => '');
-  return base ? `${base}${path}` : '';
-}
-
 /** نمرهٔ «نهایی» برای یک ثبت‌نام: یا ردیف نمره FINALIZED است یا ارائه مهر نهایی خورده */
 async function enrollmentRowFinalized(enrollmentId: number): Promise<boolean> {
   const [en] = await db.select({ gradeStatus: enrollments.gradeStatus })
@@ -270,30 +264,21 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
     if (profRow?.userId) {
       const [courseTitle, gradingUrl, reviewsUrl] = await Promise.all([
         courseTitleOfOffering(offeringId),
-        systemUrl(`/admin/online-exams/${exam.id}/grading`),
-        systemUrl('/admin/exam-reviews'),
+        examSystemUrl(`/admin/online-exams/${exam.id}/grading`),
+        examSystemUrl('/admin/exam-reviews'),
       ]);
-      const studentLabel = studentLabelOf(user.name, student.studentCode);
-      const summary = [
-        `اعتراض به نمره — درس «${courseTitle}» — آزمون «${exam.title}»`,
-        `دانشجو: ${studentLabel}`,
-        `شمارهٔ پرونده: #${id}`,
-        'برای مشاهدهٔ برگه، تصحیح مجدد آنلاین و ثبت پاسخ به سامانهٔ آموزشی مراجعه کنید:',
-        gradingUrl ? `صف تصحیح: ${gradingUrl}` : '',
-        reviewsUrl ? `اعتراض و بازبینی: ${reviewsUrl}` : '',
-      ].filter(Boolean).join('\n');
-      void notifyReviewEvent(profRow.userId, 'EXAM_OBJECTION_RECEIVED', summary);
+      const tpl = {
+        course: courseTitle, exam: exam.title,
+        student: examStudentLabel(user.name, student.studentCode),
+        caseId: id, gradingUrl, reviewsUrl,
+      };
+      void notifyReviewEvent(profRow.userId, 'EXAM_OBJECTION_RECEIVED', objectionToProfessorText(tpl));
       void sendObjectionInboxMessage({
         actorUserId: user.id,
         targetUserId: profRow.userId,
         universityId: exam.universityId ?? profRow.universityId ?? user.universityId ?? null,
-        title: `اعتراض به نمره — درس «${courseTitle}» — ${studentLabel}`,
-        body: [
-          summary,
-          '',
-          'متن اعتراض:',
-          reasonText,
-        ].join('\n'),
+        title: `اعتراض به نمره — درس «${courseTitle}» — ${tpl.student}`,
+        body: objectionToProfessorInboxBody({ ...tpl, reason: reasonText }),
       });
     }
     return { ok: true, data: { id } };
@@ -362,28 +347,20 @@ export async function createObjectionOffline(user: SessionUser, enrollmentId: nu
     if (profRow?.userId) {
       const [courseTitle, reviewsUrl] = await Promise.all([
         courseTitleOfOffering(enrollment.offeringId),
-        systemUrl('/admin/exam-reviews'),
+        examSystemUrl('/admin/exam-reviews'),
       ]);
-      const studentLabel = studentLabelOf(user.name, student.studentCode);
-      const summary = [
-        `اعتراض به نمره — درس «${courseTitle}»`,
-        `دانشجو: ${studentLabel}`,
-        `شمارهٔ پرونده: #${id}`,
-        'برای ثبت پاسخ به سامانهٔ آموزشی مراجعه کنید:',
-        reviewsUrl ? `اعتراض و بازبینی: ${reviewsUrl}` : '',
-      ].filter(Boolean).join('\n');
-      void notifyReviewEvent(profRow.userId, 'EXAM_OBJECTION_RECEIVED', summary);
+      const tpl = {
+        course: courseTitle, exam: null,
+        student: examStudentLabel(user.name, student.studentCode),
+        caseId: id, reviewsUrl,
+      };
+      void notifyReviewEvent(profRow.userId, 'EXAM_OBJECTION_RECEIVED', objectionToProfessorText(tpl));
       void sendObjectionInboxMessage({
         actorUserId: user.id,
         targetUserId: profRow.userId,
         universityId: enrollment.universityId ?? profRow.universityId ?? user.universityId ?? null,
-        title: `اعتراض به نمره — درس «${courseTitle}» — ${studentLabel}`,
-        body: [
-          summary,
-          '',
-          'متن اعتراض:',
-          reasonText,
-        ].join('\n'),
+        title: `اعتراض به نمره — درس «${courseTitle}» — ${tpl.student}`,
+        body: objectionToProfessorInboxBody({ ...tpl, reason: reasonText }),
       });
     }
     return { ok: true, data: { id } };
@@ -605,28 +582,20 @@ export async function answerObjection(user: SessionUser, requestId: number, repl
             ? db.select({ title: online_exam_defs.title }).from(online_exam_defs)
                 .where(eq(online_exam_defs.id, res.data.onlineExamId)).limit(1).then(r => r[0] ?? null)
             : Promise.resolve(null),
-          systemUrl(res.data.source === 'ONLINE' ? '/student/online-exams' : '/student/transcript'),
+          examSystemUrl(res.data.source === 'ONLINE' ? '/student/online-exams' : '/student/transcript'),
         ]);
-        const studentLabel = studentLabelOf(stuRow.name ?? user.name, stuRow.studentCode);
-        const summary = [
-          `پاسخ استاد به اعتراض به نمره — درس «${courseTitle}»${examRow ? ` — آزمون «${examRow.title}»` : ''}`,
-          `دانشجو: ${studentLabel}`,
-          `شمارهٔ پرونده: #${requestId}`,
-          'برای مشاهدهٔ پاسخ به سامانهٔ آموزشی مراجعه کنید:',
-          pageUrl,
-        ].filter(Boolean).join('\n');
-        void notifyReviewEvent(stuRow.userId, 'EXAM_OBJECTION_ANSWERED', summary);
+        const tpl = {
+          course: courseTitle, exam: examRow?.title ?? null,
+          student: examStudentLabel(stuRow.name ?? user.name, stuRow.studentCode),
+          caseId: requestId, pageUrl,
+        };
+        void notifyReviewEvent(stuRow.userId, 'EXAM_OBJECTION_ANSWERED', objectionAnsweredText(tpl));
         void sendObjectionInboxMessage({
           actorUserId: user.id,
           targetUserId: stuRow.userId,
           universityId: res.data.universityId ?? user.universityId ?? null,
-          title: `پاسخ استاد به اعتراض به نمره — درس «${courseTitle}» — ${studentLabel}`,
-          body: [
-            summary,
-            '',
-            'متن پاسخ استاد:',
-            replyText,
-          ].join('\n'),
+          title: `پاسخ استاد به اعتراض به نمره — درس «${courseTitle}» — ${tpl.student}`,
+          body: objectionAnsweredInboxBody({ ...tpl, reply: replyText }),
         });
       }
     }

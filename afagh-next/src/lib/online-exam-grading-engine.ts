@@ -42,15 +42,11 @@ async function notifyGradePublished(args: {
       .where(eq(user_notification_prefs.userId, args.userId))
       .limit(1);
     if (pref && pref.examEvents === 0) return;
-    const base = await getPublicBaseUrl().catch(() => '');
-    const pageUrl = base ? `${base}/student/online-exams` : '';
-    const text = [
-      `نمرهٔ آزمون «${args.examTitle}» نهایی شد: ${args.score} از ${args.max}`,
-      `درس: «${args.courseTitle}»`,
-      `دانشجو: ${args.studentName}`,
-      `کد تلاش: #${args.attemptId}`,
-      pageUrl ? `برای مشاهدهٔ نتیجه به سامانهٔ آموزشی مراجعه کنید:\n${pageUrl}` : '',
-    ].filter(Boolean).join('\n');
+    const pageUrl = await examSystemUrl('/student/online-exams');
+    const text = gradeFinalizedText({
+      course: args.courseTitle, exam: args.examTitle, student: args.studentName,
+      score: args.score, max: args.max, attemptId: args.attemptId, pageUrl,
+    });
     await notifyUserMultichannel({
       userId: args.userId,
       eventCode: 'EXAM_GRADE_PUBLISHED',
@@ -363,9 +359,7 @@ export async function saveManualGrade(
         status, score, maxScore: max, pending, level: level?.label ?? null,
         studentUserId: stu?.userId ?? null, examTitle: exam?.title ?? '',
         courseTitle: courseRow?.title ?? '—',
-        studentName: stu?.name
-          ? (stu.studentCode ? `${stu.name} (${stu.studentCode})` : stu.name)
-          : '—',
+        studentName: stu?.name ? examStudentLabel(stu.name, stu.studentCode) : '—',
       };
     });
 
@@ -482,10 +476,9 @@ export async function publishResults(
         for (const n of notified) {
           if (optedOut.has(n.userId) || seen.has(n.userId)) continue;
           seen.add(n.userId);
-          const studentLabel = n.studentCode ? `${n.studentName} (${n.studentCode})` : n.studentName;
           recipients.push({
             userId: n.userId,
-            studentName: studentLabel,
+            studentName: examStudentLabel(n.studentName, n.studentCode),
             percentage: n.percentage == null ? null : Number(n.percentage),
           });
         }
@@ -502,15 +495,12 @@ export async function publishResults(
     });
     // اعلان چندکاناله پس از commit (fire-and-forget؛ شکست اعلان انتشار را باطل نمی‌کند).
     // متن کامل: نام درس، نام/شمارهٔ دانشجو، عنوان آزمون، درصد و نشانی سامانه.
-    const base = await getPublicBaseUrl().catch(() => '');
-    const pageUrl = base ? `${base}/student/online-exams` : '';
+    const pageUrl = await examSystemUrl('/student/online-exams');
     for (const r of out.recipients) {
-      const text = [
-        `نمرات آزمون «${exam.title}» منتشر شد${r.percentage != null ? `: ${r.percentage}٪` : ''}`,
-        `درس: «${courseTitle}»`,
-        `دانشجو: ${r.studentName}`,
-        pageUrl ? `برای مشاهدهٔ نتیجه به سامانهٔ آموزشی مراجعه کنید:\n${pageUrl}` : '',
-      ].filter(Boolean).join('\n');
+      const text = resultsPublishedText({
+        course: courseTitle, exam: exam.title, student: r.studentName,
+        percentage: r.percentage, pageUrl,
+      });
       void notifyUserMultichannel({
         userId: r.userId,
         eventCode: 'EXAM_GRADE_PUBLISHED',

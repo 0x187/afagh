@@ -10,7 +10,9 @@ import {
   question_bank_items, question_bank_options, students, users, user_notification_prefs,
 } from '@/db/schema';
 import { getStudentByUser } from '@/lib/auth';
-import { getPublicBaseUrl } from '@/lib/settings';
+import {
+  examStudentLabel, examSubmittedText, examSystemUrl, gradeFinalizedText,
+} from '@/lib/exam-notification-templates';
 import { resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
 import { computeExamWindow, remainingMs, shuffleWithSeed } from '@/lib/online-exam-core';
 import { gradeAttempt } from '@/lib/online-exam-grading';
@@ -763,30 +765,25 @@ async function notifyExamSubmit(userId: number, a: SubmitAudit, reason: string):
       code: students.studentCode,
     }).from(students).innerJoin(users, eq(users.id, students.userId))
       .where(eq(students.userId, userId)).limit(1);
-    const base = await getPublicBaseUrl().catch(() => '');
-    const pageUrl = base ? `${base}/student/online-exams` : '';
-    const studentLabel = stuRow?.code ? `${stuRow.name} (${stuRow.code})` : (stuRow?.name ?? '');
-    const header = [
-      `آزمون «${a.examTitle}» — درس «${courseRow?.title ?? '—'}»`,
-      studentLabel ? `دانشجو: ${studentLabel}` : '',
-      `${how} کد تلاش: #${a.attemptId}`,
-      pageUrl ? `برای مشاهدهٔ آزمون به سامانهٔ آموزشی مراجعه کنید:\n${pageUrl}` : '',
-    ].filter(Boolean).join('\n');
+    const pageUrl = await examSystemUrl('/student/online-exams');
+    const studentLabel = stuRow?.name ? examStudentLabel(stuRow.name, stuRow.code) : '';
+    const courseTitle = courseRow?.title ?? '—';
     await notifyUserMultichannel({
       userId,
       eventCode: 'EXAM_SUBMITTED',
-      text: header,
+      text: examSubmittedText({
+        course: courseTitle, exam: a.examTitle, student: studentLabel,
+        how, attemptId: a.attemptId, pageUrl,
+      }),
     });
     if (a.resultVisible && a.score != null && a.maxScore > 0) {
       await notifyUserMultichannel({
         userId,
         eventCode: 'EXAM_GRADE_PUBLISHED',
-        text: [
-          `نمرهٔ آزمون «${a.examTitle}» اعلام شد: ${a.score} از ${a.maxScore}`,
-          `درس: «${courseRow?.title ?? '—'}»`,
-          studentLabel ? `دانشجو: ${studentLabel}` : '',
-          pageUrl ? `برای مشاهدهٔ نتیجه به سامانهٔ آموزشی مراجعه کنید:\n${pageUrl}` : '',
-        ].filter(Boolean).join('\n'),
+        text: gradeFinalizedText({
+          course: courseTitle, exam: a.examTitle, student: studentLabel,
+          score: a.score, max: a.maxScore, attemptId: a.attemptId, pageUrl,
+        }),
       });
     }
   } catch (e) {

@@ -1,7 +1,7 @@
 import { requireRole, getSessionUser, getStaffByUser } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { db } from '@/db';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import {
  academic_terms,
  enrollments,
@@ -10,6 +10,9 @@ import {
  users,
 } from '@/db/schema';
 import { notifyUserMultichannel } from '@/lib/messaging';
+import {
+ examStudentLabel, examSystemUrl, offlineObjectionDecisionText,
+} from '@/lib/exam-notification-templates';
 import { logGradeChange } from '@/lib/grade-change-log';
 import { writeAuditEntry } from '@/lib/audit-writer';
 import {
@@ -273,22 +276,31 @@ async function applyObjectionDecision(
  .from(students)
  .where(eq(students.id, ob.studentId))
  .limit(1);
- if (stu?.userId) {
- const gradeFa = faNum(newGrade ?? oldGrade);
- const changeFa = decision === 'ACCEPTED'
- ? gradeChanged
- ? ` نمره از ${faNum(oldGrade)} به ${gradeFa} تغییر کرد.`
- : ` نمره بدون تغییر ماند (${gradeFa}).`
- : '';
+if (stu?.userId) {
+ const [stuInfo] = await db
+ .select({
+ name: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))`,
+ code: students.studentCode,
+ })
+ .from(students).innerJoin(users, eq(users.id, students.userId))
+ .where(eq(students.id, ob.studentId)).limit(1);
+ const pageUrl = await examSystemUrl('/student/transcript');
+ const text = offlineObjectionDecisionText({
+ course: ob.courseTitle ?? '—',
+ student: stuInfo?.name ? examStudentLabel(stuInfo.name, stuInfo.code) : '—',
+ decision,
+ gradeChanged,
+ oldGrade: oldNum,
+ newGrade: decision === 'ACCEPTED' ? (newNum ?? oldNum) : oldNum,
+ note,
+ pageUrl,
+ });
  await notifyUserMultichannel({
  userId: stu.userId,
  eventCode: decision === 'ACCEPTED' ? 'GRADE_OBJECTION_ACCEPTED' : 'GRADE_OBJECTION_REJECTED',
- text:
- decision === 'ACCEPTED'
- ? `اعتراض شما به نمرهٔ ${ob.courseTitle ?? 'درس'} بررسی و پذیرفته شد.${changeFa} یادداشت کارشناس: ${note}`
- : `اعتراض شما به نمرهٔ ${ob.courseTitle ?? 'درس'} بررسی و رد شد. یادداشت کارشناس: ${note}`,
+ text,
  }).catch(() => null);
- }
+}
  } catch {
  /* بی‌تأثیر */
  }

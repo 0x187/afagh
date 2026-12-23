@@ -328,4 +328,17 @@ ok('اعلان ثبت نمره/انتشار نتیجه به دانشجو چند�
   gradingEngine.includes('notifyUserMultichannel') && gradingEngine.includes("eventCode: 'EXAM_GRADE_PUBLISHED'")
   && gradingEngine.includes('for (const r of out.recipients)'));
 
+// ── قالب متمرکز متن اعلان‌ها (آنلاین + آفلاین) ──────────────────────────────
+const tpl = read('src/lib/exam-notification-templates.ts');
+ok('قالب متن اعلان‌های آزمون و اعتراض در یک فایل متمرکز است',
+  tpl.includes('objectionToProfessorText') && tpl.includes('objectionAnsweredText')
+  && tpl.includes('gradeFinalizedText') && tpl.includes('resultsPublishedText')
+  && tpl.includes('examSubmittedText') && tpl.includes('offlineObjectionDecisionText')
+  && tpl.includes('gradeAppealResolvedText') && tpl.includes('examSystemUrl'));
+ok('مسیرهای آفلاین هم از قالب کامل (درس/دانشجو/لینک سامانه) استفاده می‌کنند',
+  read('src/app/admin/grade-objections/page.tsx').includes('offlineObjectionDecisionText')
+  && read('src/app/professor/grades/actions.ts').includes('gradeAppealResolvedText')
+  && reviewCore.includes('objectionToProfessorText')
+  && gradingEngine.includes('gradeFinalizedText'));
+
 console.log(`\n${n} assertions passed ✓`);
