@@ -65,7 +65,7 @@ export type ProfessorDashboardData = {
   professor: ProfessorInfo;
   term: ProfTerm;
   university: { title: string; logoUrl: string | null };
-  stats: { classCount: number; availabilityCount: number; contractStatus: string; gradeDeadline: string | null };
+  stats: { classCount: number; availabilityCount: number; contractStatus: string; gradeDeadline: string | null; pendingObjections: number };
   cards: ProfClassCard[];
   weekRows: ProfScheduleRow[];
   liveSessions: ProfLiveSession[];

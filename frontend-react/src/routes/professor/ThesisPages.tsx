@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -78,20 +79,17 @@ export function ProfessorThesisPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-800 to-violet-700 text-white">
-        <CardContent className="p-5">
-          <h1 className="text-base font-black">پایان‌نامه‌های من</h1>
-          <p className="mt-0.5 text-xs text-indigo-100">
-            پرونده‌هایی که شما استاد راهنما یا مشاور آن‌ها هستید — از تأیید درخواست دفاع تا نتیجهٔ نهایی و نمرهٔ کیفی.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-4 text-xs">
-            <span>در انتظار تأیید: <b>{faNumber(data.pending.length)}</b></span>
-            <span>دفاع پیش‌رو: <b>{faNumber(data.upcoming.length)}</b></span>
-            <span>نمرهٔ در انتظار: <b>{faNumber(data.pendingGrades.length)}</b></span>
-            <span>بایگانی: <b>{faNumber(data.archive.length)}</b></span>
-          </div>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="🔬" eyebrow="کارتابل استاد"
+        title="پایان‌نامه‌های من"
+        subtitle="پرونده‌هایی که شما استاد راهنما یا مشاور آن‌ها هستید — از تأیید درخواست دفاع تا نتیجهٔ نهایی و نمرهٔ کیفی."
+        stats={[
+          { label: 'در انتظار تأیید', value: faNumber(data.pending.length), tone: 'text-amber-600 dark:text-amber-300' },
+          { label: 'دفاع پیش‌رو', value: faNumber(data.upcoming.length), tone: 'text-indigo-700 dark:text-indigo-300' },
+          { label: 'نمرهٔ در انتظار', value: faNumber(data.pendingGrades.length), tone: 'text-slate-700 dark:text-slate-200' },
+          { label: 'بایگانی', value: faNumber(data.archive.length), tone: 'text-slate-500' },
+        ]}
+      />
       {msg ? <p className="text-xs text-muted-foreground">{msg}</p> : null}
 
       <Link to="/professor/thesis-requests"
@@ -273,14 +271,11 @@ export function ProfessorThesisRequestsPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-800 to-violet-700 text-white">
-        <CardContent className="p-5">
-          <h1 className="text-base font-black">درخواست‌های راهنمایی پایان‌نامه/رساله</h1>
-          <p className="mt-0.5 text-xs text-indigo-100">
-            ظرفیت راهنمایی خود را می‌بینید؛ درخواست‌ها را تأیید/رد کنید، برای اصلاح به دانشجو ارجاع دهید یا عنوان را ویرایش کنید.
-          </p>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="📑" eyebrow="کارتابل استاد"
+        title="درخواست‌های راهنمایی"
+        subtitle="ظرفیت راهنمایی خود را می‌بینید؛ درخواست‌های پایان‌نامه/رساله را تأیید/رد کنید، برای اصلاح به دانشجو ارجاع دهید یا عنوان را ویرایش کنید."
+      />
       {msg ? <p className="text-xs text-muted-foreground">{msg}</p> : null}
 
       {data.quotas.length > 0 ? (
@@ -435,14 +430,11 @@ export function ProfessorThesisResearchAreasPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-800 to-violet-700 text-white">
-        <CardContent className="p-5">
-          <h1 className="text-base font-black">حوزه‌های پژوهشی من</h1>
-          <p className="mt-0.5 text-xs text-indigo-100">
-            پس از تأیید سهمیه، حوزه‌های پژوهشی را ثبت کنید. انتخاب حوزه توسط دانشجو اختیاری است.
-          </p>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="🧭" eyebrow="کارتابل استاد"
+        title="حوزه‌های پژوهشی"
+        subtitle="پس از تأیید سهمیه، حوزه‌های پژوهشی خود را ثبت کنید. انتخاب حوزه توسط دانشجو اختیاری است."
+      />
       {msg ? <p className="text-xs text-muted-foreground">{msg}</p> : null}
 
       <Card>

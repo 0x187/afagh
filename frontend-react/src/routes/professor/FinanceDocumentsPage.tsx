@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
+import PanelHero from '@/components/PanelHero';
 
 import { ProfessorContractPage } from '@/routes/professor/ContractPage';
 import { ProfessorDocumentsPage } from '@/routes/professor/DocumentsPage';
@@ -15,12 +16,13 @@ export function ProfessorFinanceDocumentsPage() {
   ] as const;
   return (
     <div className="space-y-4">
+      <PanelHero
+        tone="indigo" icon="📑" eyebrow="کارتابل استاد"
+        title="قرارداد، مالی و اسناد"
+        subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی، امضای دیجیتال و فهرست اسناد الکترونیک شما"
+      />
       <div>
-        <h1 className="text-lg font-black">قرارداد، مالی و اسناد</h1>
-        <p className="mt-1 text-xs text-muted-foreground">
-          فرم رسمی قرارداد حق‌التدریس، جزئیات مالی، امضای دیجیتال و فهرست اسناد الکترونیک شما
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {tabs.map((t) => (
             <Link key={t.key} to={t.href}
               className={`rounded-lg border px-3 py-1.5 text-xs font-black ${tab === t.key
@@ -31,7 +33,7 @@ export function ProfessorFinanceDocumentsPage() {
           ))}
         </div>
       </div>
-      {tab === 'documents' ? <ProfessorDocumentsPage /> : <ProfessorContractPage />}
+      {tab === 'documents' ? <ProfessorDocumentsPage embedded /> : <ProfessorContractPage embedded />}
     </div>
   );
 }

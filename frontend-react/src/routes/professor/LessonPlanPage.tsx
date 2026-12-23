@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -73,9 +74,14 @@ function Editor({ data }: { data: ProfPlanData }) {
 
   return (
     <div className="space-y-4">
+      <PanelHero
+        tone="indigo" icon="📋" eyebrow="کارتابل استاد"
+        title="طرح درس"
+        subtitle="تدوین طرح درس نیمسال، اهداف، منابع، جلسات و وزن‌بندی ارزیابی دروس شما"
+      />
       <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
         <div>
-          <h1 className="text-sm font-black">طرح درس — {data.courseTitle}</h1>
+          <h2 className="text-sm font-black">طرح درس — {data.courseTitle}</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             وضعیت فعلی: {data.plan ? (data.plan.status === 'SUBMITTED' ? 'ثبت نهایی‌شده' : 'پیش‌نویس') : 'بدون طرح'}
             {data.plan?.submittedAt ? ` · انتشار: ${data.plan.submittedAt.slice(0, 10)}` : ''}

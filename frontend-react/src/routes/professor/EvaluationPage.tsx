@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, MessageSquareText } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faNumber } from '@/lib/fa';
@@ -60,7 +60,7 @@ function Radar({ axes }: { axes: { label: string; mine: number | null; dept: num
   );
 }
 
-export function ProfessorEvaluationPage() {
+export function ProfessorEvaluationPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { data, isLoading, isError } = useQuery({ queryKey: ['professor-evaluation'], queryFn: getEvaluation, staleTime: 60_000 });
 
   if (isLoading) {
@@ -74,33 +74,30 @@ export function ProfessorEvaluationPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 text-white">
-        <CardContent className="space-y-3 p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold">کارنامهٔ ارزشیابی من</span>
-            {data.flagged ? <Badge className="border-transparent bg-rose-500 text-white">زیر آستانهٔ بحرانی</Badge> : null}
-          </div>
-          <h1 className="text-lg font-black">{data.name}{data.rank ? ` — ${data.rank}` : ''}</h1>
-          <p className="text-xs text-indigo-200">
-            {data.department ? `${data.department} · ` : ''}ترم {data.term}{data.period ? ` · دورهٔ ${data.period}` : ''}
-          </p>
-          {hasAny ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {[
-                ['نمرهٔ من', data.score == null ? '—' : faNumber(data.score), data.flagged ? 'text-rose-300' : 'text-emerald-300'],
-                ['میانگین گروه', data.deptAvg == null ? '—' : faNumber(data.deptAvg), 'text-slate-200'],
-                ['پاسخ‌دهنده', faNumber(data.respondents), 'text-indigo-200'],
-                ['آستانهٔ بحرانی', faNumber(data.threshold), 'text-amber-300'],
-              ].map(([k, v, cls]) => (
-                <div key={k} className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                  <div className="text-[11px] text-indigo-200/80">{k}</div>
-                  <div className={`mt-1 font-mono text-2xl font-extrabold ${cls}`}>{v}</div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+      {!embedded && (
+        <PanelHero
+          tone="indigo" icon="📈" eyebrow="کارتابل استاد"
+          title="کارنامهٔ ارزشیابی"
+          subtitle={(
+            <>
+              {data.name}{data.rank ? ` — ${data.rank}` : ''}{data.department ? ` · ${data.department}` : ''}
+              {' '}· ترم {data.term}{data.period ? ` · دوره: ${data.period}` : ''}
+            </>
+          )}
+          stats={[
+            { label: 'نمرهٔ من', value: data.score == null ? '—' : faNumber(data.score), tone: data.flagged ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300' },
+            { label: 'میانگین گروه', value: data.deptAvg == null ? '—' : faNumber(data.deptAvg), tone: 'text-slate-700 dark:text-slate-200' },
+            { label: 'پاسخ‌دهنده', value: faNumber(data.respondents), tone: 'text-indigo-700 dark:text-indigo-300' },
+            { label: 'آستانهٔ بحرانی', value: faNumber(data.threshold), tone: 'text-amber-600 dark:text-amber-300' },
+          ]}
+        >
+          {data.flagged && (
+            <p className="max-w-[38ch] rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200">
+              <span aria-hidden="true">⚠</span> نمرهٔ شما زیر آستانهٔ {faNumber(data.threshold)} است؛ کارگروه کیفیت تدریس برای دورهٔ بعد برنامهٔ پشتیبانی تعیین می‌کند.
+            </p>
+          )}
+        </PanelHero>
+      )}
 
       {!hasAny ? (
         <Card>

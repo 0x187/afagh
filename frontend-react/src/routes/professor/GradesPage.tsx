@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardCheck, Lock, LockOpen, Save, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Lock, LockOpen, Save, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -370,25 +371,25 @@ export function ProfessorGradesPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-700 to-violet-700 text-white">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15">
-              <ClipboardCheck className="size-5" aria-hidden />
-            </span>
-            <div>
-              <h1 className="text-base font-black">دفترچهٔ نمرات</h1>
-              <p className="mt-0.5 text-xs text-white/85">
-                {data.professor.name} · {data.term.title || '—'}
-                {offering?.gradeDeadline ? ` · مهلت ثبت: ${faDigits(offering.gradeDeadline.slice(0, 10))}` : ''}
-              </p>
-            </div>
-          </div>
-          <div className="text-xs text-white/85">
-            {faNumber(offering?.students.length ?? 0)} دانشجو · {offering?.isFinalized ? 'نهایی‌شده' : 'قابل ویرایش'}
-          </div>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="📊" eyebrow="کارتابل استاد"
+        title="نمرات و بارم‌بندی"
+        subtitle="ثبت و مشاهدهٔ نمرات دانشجویان دروسِ نیمسال جاری"
+      />
+      {/* بنر راهنمای بالای صفحهٔ نمرات: ترم، تعداد دروس و درس فعال */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+          {data.professor.name} · {data.term.title || '—'}
+          {offering?.gradeDeadline ? ` · مهلت ثبت: ${faDigits(offering.gradeDeadline.slice(0, 10))}` : ''}
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+          <span>تعداد دروس این نیمسال: <b className="text-slate-800 dark:text-slate-100">{faNumber(data.offerings.length)}</b></span>
+          <span>{faNumber(offering?.students.length ?? 0)} دانشجو · {offering?.isFinalized ? 'نهایی‌شده' : 'قابل ویرایش'}</span>
+          {offering ? (
+            <span>درس فعال: <b className="text-indigo-700 dark:text-indigo-300">{offering.title}</b></span>
+          ) : null}
+        </div>
+      </div>
 
       {msg ? <div className="rounded-xl border border-border bg-card px-4 py-2 text-xs shadow-xs">{msg}</div> : null}
 
