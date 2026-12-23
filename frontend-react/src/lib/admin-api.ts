@@ -140,6 +140,7 @@ export type WeeklyBoardRow = {
   departmentName: string | null;
   enrolledCount: number;
   capacity: number;
+  weekType: 'ALL' | 'EVEN' | 'ODD' | 'BOTH';
 };
 
 export type WeeklyBoardData = {

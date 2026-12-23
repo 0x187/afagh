@@ -25,6 +25,7 @@ type BoardRow struct {
 	Department    *string `json:"departmentName"`
 	EnrolledCount int     `json:"enrolledCount"`
 	Capacity      int     `json:"capacity"`
+	WeekType      string  `json:"weekType"`
 }
 
 // WeeklyBoardData is the board response.
@@ -59,7 +60,7 @@ func (s *Service) GetWeeklyBoard(ctx context.Context, user *session.User, uniCoo
 		       coalesce(c."courseNature",''), s."dayOfWeek", s."startTime"::text, s."endTime"::text,
 		       s."roomId", cr.name, cr."buildingName",
 		       coalesce(u."firstName" || ' ' || u."lastName",''),
-		       d.name, coalesce(o."enrolledCount",0), o.capacity
+		       d.name, coalesce(o."enrolledCount",0), o.capacity, s."weekPattern", s."scheduleType"
 		  from schedules s
 		  join course_offerings o on o.id = s."offeringId"
 		  join courses c on c.id = o."courseId"
@@ -75,9 +76,11 @@ func (s *Service) GetWeeklyBoard(ctx context.Context, user *session.User, uniCoo
 	defer rows.Close()
 	for rows.Next() {
 		var r BoardRow
+		var weekPattern, scheduleType *string
 		if err := rows.Scan(&r.OfferingID, &r.Group, &r.Code, &r.Title, &r.CourseType,
 			&r.DayOfWeek, &r.StartTime, &r.EndTime, &r.RoomID, &r.RoomName, &r.BuildingName,
-			&r.Professor, &r.Department, &r.EnrolledCount, &r.Capacity); err == nil {
+			&r.Professor, &r.Department, &r.EnrolledCount, &r.Capacity, &weekPattern, &scheduleType); err == nil {
+			r.WeekType = boardWeekType(weekPattern, scheduleType)
 			r.StartTime = clock5(r.StartTime)
 			r.EndTime = clock5(r.EndTime)
 			r.Professor = strings.TrimSpace(r.Professor)
@@ -113,6 +116,25 @@ func (s *Service) GetWeeklyBoard(ctx context.Context, user *session.User, uniCoo
 	}
 	sortOptions(resp.Professors)
 	return resp, nil
+}
+
+// boardWeekType ports weekly-board mapBoardWeekType: weekPattern primary
+// (EVERY/ALL → every week), legacy scheduleType fallback, BOTH preserved.
+func boardWeekType(weekPattern, scheduleType *string) string {
+	for _, v := range []*string{weekPattern, scheduleType} {
+		if v == nil {
+			continue
+		}
+		switch strings.ToUpper(strings.TrimSpace(*v)) {
+		case "EVEN":
+			return "EVEN"
+		case "ODD":
+			return "ODD"
+		case "BOTH":
+			return "BOTH"
+		}
+	}
+	return "ALL"
 }
 
 func sortOptions(list []Option) {

@@ -257,9 +257,17 @@ export function AdminExamDayPage() {
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">{r.statusLabel}</span>
                   </td>
                   <td className="p-2.5 text-center">
-                    {data.isAdmin && r.ended && r.absent > 0
-                      ? <RemoveAbsenteesForm row={r} onDone={(ok, text) => setNotice({ ok, text })} />
-                      : <span className="text-slate-400">—</span>}
+                    <div className="flex flex-wrap items-center justify-center gap-1">
+                      <Link
+                        to={`/admin/online-exams/${r.id}/monitor`}
+                        className="rounded border border-indigo-300 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-800"
+                      >
+                        پایش / غایبین
+                      </Link>
+                      {data.isAdmin && r.ended && r.absent > 0
+                        ? <RemoveAbsenteesForm row={r} onDone={(ok, text) => setNotice({ ok, text })} />
+                        : null}
+                    </div>
                   </td>
                 </tr>
               ))}
