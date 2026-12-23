@@ -157,6 +157,13 @@ const AlumniPage = lazyNamed(() => import('@/routes/public/PublicRestPages'), 'A
 const ProctorPage = lazyNamed(() => import('@/routes/public/PublicRestPages'), 'ProctorPage');
 const PublicProfilePage = lazyNamed(() => import('@/routes/public/PublicRestPages'), 'PublicProfilePage');
 
+// Wave E (edu): thesis quotas/supervision pages
+const AdminThesisQuotasPage = lazyNamed(() => import('@/routes/admin/ThesisQuotasPage'), 'AdminThesisQuotasPage');
+const StudentThesisSupervisorPage = lazyNamed(() => import('@/routes/student/ThesisSupervisorPage'), 'StudentThesisSupervisorPage');
+const ProfessorThesisPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisPage');
+const ProfessorThesisRequestsPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisRequestsPage');
+const ProfessorThesisResearchAreasPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisResearchAreasPage');
+
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
 import { ChangePassword } from '@/routes/ChangePassword';
@@ -337,6 +344,12 @@ export function App() {
           <Route path="admin/c/:group" element={<AdminCategoryPage />} />
           <Route path="admin/curriculum" element={<AdminCurriculumPage />} />
           <Route path="admin/templates" element={<AdminTemplatesPage />} />
+          {/* Wave E (edu): thesis quotas/supervision */}
+          <Route path="admin/thesis-quotas" element={<AdminThesisQuotasPage />} />
+          <Route path="student/thesis-supervisor" element={<StudentThesisSupervisorPage />} />
+          <Route path="professor/thesis" element={<ProfessorThesisPage />} />
+          <Route path="professor/thesis-requests" element={<ProfessorThesisRequestsPage />} />
+          <Route path="professor/thesis-research-areas" element={<ProfessorThesisResearchAreasPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

@@ -1,0 +1,364 @@
+// ═══ Wave E API client: thesis quotas/requests/research areas + remaining
+// education/admin/student pages (Go /api/v2, edu module) ═══
+import { apiGet, apiPost } from '@/lib/api';
+
+// ── Thesis supervision (0148) ──
+
+export type QuotaRow = {
+  id: number;
+  universityId: number;
+  academicYear: number;
+  majorId: number;
+  majorName: string | null;
+  supervisorStaffId: number;
+  supervisorName: string | null;
+  supervisorUserId: number | null;
+  proposedCapacity: number;
+  approvedCapacity: number | null;
+  reservedCount: number;
+  confirmedCount: number;
+  legacyConfirmedCount: number;
+  remaining: number;
+  used: number;
+  status: string;
+  isLegacy: boolean;
+  proposedAt: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  supervisedCount: number;
+};
+
+export const QUOTA_STATUS_FA: Record<string, string> = {
+  DRAFT: 'پیش‌نویس',
+  PROPOSED: 'در انتظار تأیید معاون آموزش',
+  APPROVED: 'تأییدشده',
+  REJECTED: 'ردشده',
+  SUSPENDED: 'تعلیق‌شده',
+};
+
+export const REQUEST_STATUS_FA: Record<string, string> = {
+  SUBMITTED: 'در انتظار پاسخ استاد',
+  SUPERVISOR_APPROVED: 'تأیید استاد — در انتظار نهایی‌سازی',
+  SUPERVISOR_REJECTED: 'ردشده توسط استاد',
+  CONFIRMED: 'قطعی‌شده',
+  RETURNED: 'ارجاع‌شده به دانشجو جهت اصلاح',
+  CANCELLED: 'لغوشده توسط دانشجو',
+  EXPIRED: 'منقضی‌شده',
+  SUPERSEDED: 'جایگزین‌شده با درخواست جدید',
+};
+
+export type AdminThesisRequest = {
+  id: number;
+  status: string;
+  studentId: number;
+  studentName: string;
+  studentCode: string;
+  majorName: string | null;
+  supervisorName: string | null;
+  titleFa: string | null;
+  academicYear: number;
+  createdAt: string | null;
+};
+
+export type CohortSummary = {
+  majorId: number;
+  entryYear: number;
+  activeCount: number;
+  requestedCount: number;
+  assignedCount: number;
+  pendingCount: number;
+  noActionCount: number;
+};
+
+export type ThesisBoard = {
+  academicYear: number;
+  currentAcademicYear: number;
+  quotaYearBasis: 'ACADEMIC_YEAR' | 'STUDENT_ENTRY_YEAR';
+  role: string;
+  defaultCapacity: number;
+  requireApproval: boolean;
+  departments: { id: number; name: string }[];
+  majors: {
+    id: number; name: string; majorCode: string; departmentId: number | null;
+    departmentName: string; degreeLevelCode: string; isPostgraduate: boolean;
+  }[];
+  professors: { id: number; name: string; departmentId: number | null; staffCode: string; academicRank: string }[];
+  quotas: QuotaRow[];
+  requests: AdminThesisRequest[];
+  cohorts: CohortSummary[];
+};
+
+export async function getThesisBoard(academicYear?: number): Promise<ThesisBoard> {
+  const q = academicYear ? `?academicYear=${academicYear}` : '';
+  const res = await apiGet<{ ok: boolean; data: ThesisBoard }>(`/admin/thesis-quotas${q}`);
+  return res.data;
+}
+
+export async function proposeQuota(input: {
+  majorId: number; supervisorStaffId: number; proposedCapacity: number; note?: string; academicYear?: number;
+}): Promise<void> {
+  await apiPost('/admin/thesis-quotas/propose', input);
+}
+
+export async function reviewQuota(input: {
+  quotaId: number; decision: 'APPROVE' | 'REJECT'; approvedCapacity?: number | null; note?: string;
+}): Promise<void> {
+  await apiPost('/admin/thesis-quotas/review', input);
+}
+
+export async function adjustQuotaCapacity(input: { quotaId: number; approvedCapacity: number; note: string }): Promise<void> {
+  await apiPost('/admin/thesis-quotas/adjust', input);
+}
+
+export async function confirmThesisRequest(requestId: number, note?: string): Promise<void> {
+  await apiPost('/admin/thesis-quotas/confirm', { requestId, note });
+}
+
+export type CohortStudent = {
+  studentId: number;
+  studentCode: string;
+  studentName: string;
+  majorId: number;
+  entryYear: number;
+  requestStatus: string | null;
+  supervisorName: string | null;
+  state: 'ASSIGNED' | 'PENDING' | 'NONE';
+};
+
+export async function getCohortStudents(majorId: number, entryYear: number): Promise<CohortStudent[]> {
+  const res = await apiGet<{ ok: boolean; students: CohortStudent[] }>(
+    `/admin/thesis-quotas/cohort-students?majorId=${majorId}&entryYear=${entryYear}`,
+  );
+  return res.students;
+}
+
+export type TeamItem = { staffId: number; role: string; contributionPercent: number; name?: string | null };
+
+export const MEMBER_ROLE_FA: Record<string, string> = {
+  SUPERVISOR: 'استاد راهنمای اول',
+  CO_SUPERVISOR: 'استاد راهنمای دوم',
+  ADVISOR_1: 'استاد مشاور اول',
+  ADVISOR_2: 'استاد مشاور دوم',
+};
+
+export async function getSupervisionTeam(studentId: number): Promise<{
+  team: TeamItem[]; remunerationRials: number; roles: string[];
+}> {
+  const res = await apiGet<{ ok: boolean; data: { team: TeamItem[]; remunerationRials: number; roles: string[] } }>(
+    `/admin/thesis-quotas/team?studentId=${studentId}`,
+  );
+  return res.data;
+}
+
+export async function setSupervisionTeam(studentId: number, items: TeamItem[]): Promise<TeamItem[]> {
+  const res = await apiPost<{ ok: boolean; team: TeamItem[] }>('/admin/thesis-quotas/team', { studentId, items });
+  return res.team;
+}
+
+// ── Student thesis-supervisor ──
+
+export type RequestAttachment = { documentId: number; label: string | null; fileName: string };
+
+export type StudentThesisRequest = {
+  id: number;
+  status: string;
+  academicYear: number;
+  titleFa: string | null;
+  supervisorName: string | null;
+  researchAreaTitle: string | null;
+  createdAt: string | null;
+  supervisorDecisionNote: string | null;
+  attachments: RequestAttachment[];
+};
+
+export type StudentSupervisorData = {
+  studentUserId: number;
+  quotaEnabled: boolean;
+  eligibility: {
+    ok: boolean; mode: string; hasThesisEnrollment: boolean;
+    warning?: string; reason?: string; termId: number | null; majorId: number | null;
+  };
+  supervisors: {
+    id: number; supervisorName: string | null; majorName: string | null;
+    remaining: number; areas: { id: number; title: string }[];
+  }[];
+  requests: StudentThesisRequest[];
+  basisYear: number;
+  basis: 'ACADEMIC_YEAR' | 'STUDENT_ENTRY_YEAR';
+  allowOtherEntryYears: boolean;
+  defaultBasisYear: number;
+};
+
+export async function getStudentThesisSupervisor(year?: number): Promise<StudentSupervisorData> {
+  const q = year ? `?year=${year}` : '';
+  const res = await apiGet<{ ok: boolean; data: StudentSupervisorData }>(`/student/thesis-supervisor${q}`);
+  return res.data;
+}
+
+export type SupervisionRequestInput = {
+  quotaId: number;
+  requestedResearchAreaId?: number | null;
+  titleFa: string;
+  titleEn?: string;
+  abstractText?: string;
+  keywords?: string;
+  attachments?: { documentId: number; label?: string | null }[];
+};
+
+export async function submitSupervisorRequest(
+  input: SupervisionRequestInput,
+): Promise<{ requestId: number; warning?: string }> {
+  return apiPost('/student/thesis-supervisor/submit', input);
+}
+
+export async function reviseSupervisorRequest(input: {
+  requestId: number; titleFa?: string; titleEn?: string; abstractText?: string;
+  keywords?: string; attachments?: { documentId: number; label?: string | null }[];
+}): Promise<void> {
+  await apiPost('/student/thesis-supervisor/revise', input);
+}
+
+export async function cancelSupervisorRequest(requestId: number): Promise<void> {
+  await apiPost('/student/thesis-supervisor/cancel', { requestId });
+}
+
+export async function thesisAttachmentCategory(): Promise<number> {
+  const res = await apiPost<{ ok: boolean; categoryId: number }>('/student/thesis-supervisor/attachment-category');
+  return res.categoryId;
+}
+
+export async function uploadThesisAttachment(file: File, categoryId: number): Promise<number> {
+  if (file.size > 10 * 1024 * 1024) throw new Error(`حجم «${file.name}» بیش از 10 مگابایت است.`);
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('categoryId', String(categoryId));
+  const res = await fetch('/api/v2/student/thesis-supervisor/attachment-upload', {
+    method: 'POST', credentials: 'same-origin', body: fd,
+  });
+  const payload = (await res.json().catch(() => null)) as { ok?: boolean; docId?: number; error?: string } | null;
+  if (!res.ok || !payload?.ok || !payload.docId) {
+    throw new Error(payload?.error || `بارگذاری «${file.name}» ناموفق بود.`);
+  }
+  return payload.docId;
+}
+
+// ── Professor thesis / thesis-requests / research areas ──
+
+export type ProfessorThesisRow = {
+  auditId: number;
+  studentName: string;
+  studentCode: string;
+  title: string;
+  similarity?: number | null;
+  requestedAt?: string | null;
+  canDecide?: boolean;
+  sessionId?: number;
+  scheduledAt?: string | null;
+  roomName?: string;
+  roleLabel?: string;
+  status?: string | null;
+  defenseResult?: string | null;
+  sessionResult?: string | null;
+  at?: string | null;
+};
+
+export type ProfessorThesisData = {
+  pending: ProfessorThesisRow[];
+  upcoming: ProfessorThesisRow[];
+  pendingGrades: ProfessorThesisRow[];
+  archive: ProfessorThesisRow[];
+  pendingSupervisorRequests: number;
+};
+
+export async function getProfessorThesis(): Promise<ProfessorThesisData> {
+  const res = await apiGet<{ ok: boolean; data: ProfessorThesisData }>('/professor/thesis');
+  return res.data;
+}
+
+export async function professorDefenseDecision(input: {
+  auditId: number; approved: boolean; reason?: string;
+}): Promise<string> {
+  const res = await apiPost<{ ok: boolean; message: string }>('/professor/thesis/defense-decision', input);
+  return res.message;
+}
+
+export type SupervisorInboxRow = {
+  id: number;
+  status: string;
+  studentName: string;
+  studentCode: string;
+  majorName: string | null;
+  titleFa: string | null;
+  academicYear: number;
+  createdAt: string | null;
+  supervisorDecisionNote: string | null;
+  attachments: RequestAttachment[];
+};
+
+export async function getProfessorThesisRequests(): Promise<{
+  rows: SupervisorInboxRow[]; quotas: QuotaRow[]; academicYear: number | null;
+}> {
+  const res = await apiGet<{
+    ok: boolean;
+    data: { rows: SupervisorInboxRow[]; quotas: QuotaRow[]; academicYear: number | null };
+  }>('/professor/thesis-requests');
+  return res.data;
+}
+
+export async function decideSupervisorRequest(input: {
+  requestId: number; decision: 'APPROVE' | 'REJECT'; note?: string;
+}): Promise<void> {
+  await apiPost('/professor/thesis-requests/decide', input);
+}
+
+export async function returnSupervisorRequest(requestId: number, note: string): Promise<void> {
+  await apiPost('/professor/thesis-requests/return', { requestId, note });
+}
+
+export async function editSupervisorRequestTitle(requestId: number, titleFa: string): Promise<void> {
+  await apiPost('/professor/thesis-requests/edit-title', { requestId, titleFa });
+}
+
+export type ResearchArea = {
+  id: number;
+  quotaId: number | null;
+  supervisorStaffId: number;
+  academicYear: number;
+  majorId: number;
+  title: string;
+  description: string | null;
+  keywords: string | null;
+  isActive: boolean;
+  sortOrder: number;
+};
+
+export async function getProfessorResearchAreas(): Promise<{
+  quotas: { id: number; majorName: string | null; academicYear: number; status: string }[];
+  areas: ResearchArea[];
+}> {
+  const res = await apiGet<{
+    ok: boolean;
+    data: {
+      quotas: { id: number; majorName: string | null; academicYear: number; status: string }[];
+      areas: ResearchArea[];
+    };
+  }>('/professor/thesis-research-areas');
+  return res.data;
+}
+
+export async function createResearchArea(input: {
+  quotaId: number; title: string; description?: string; keywords?: string; sortOrder?: number;
+}): Promise<void> {
+  await apiPost('/professor/thesis-research-areas', input);
+}
+
+export async function updateResearchArea(input: {
+  id: number; title?: string; description?: string | null; keywords?: string | null;
+  isActive?: boolean; sortOrder?: number | null;
+}): Promise<void> {
+  await apiPost('/professor/thesis-research-areas/update', input);
+}
+
+export async function deactivateResearchArea(id: number): Promise<void> {
+  await apiPost('/professor/thesis-research-areas/deactivate', { id });
+}

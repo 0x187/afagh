@@ -1199,7 +1199,30 @@ export const ADMIN_MODULES: AdminModule[] = [
     "emoji": "⚙️",
     "inNav": true,
     "inGrid": true
-  }
+  },
+  // Wave E (edu): thesis quotas
+  {
+    "href": "/admin/thesis-quotas",
+    "title": "سهمیهٔ راهنمایی و درخواست‌های پایان‌نامه",
+    "desc": "پیشنهاد ظرفیت استادان، تأیید معاون آموزش و بررسی درخواست دانشجویان",
+    "group": "research",
+    "roles": [
+      "ADMIN",
+      "DEP_HEAD",
+      "VICE_EDU",
+      "EDU_EXPERT"
+    ],
+    "permissions": [
+      "thesis:quota_propose",
+      "thesis:quota_approve",
+      "thesis:request_review"
+    ],
+    "accent": "from-slate-900 to-teal-950 border-slate-600/60",
+    "iconBg": "bg-teal-700/80 border-teal-500/50",
+    "emoji": "📊",
+    "inNav": true,
+    "inGrid": true
+  },
 ];
 
 /**
