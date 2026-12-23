@@ -91,6 +91,7 @@ export function StudentEnrollPage() {
   const [acceptRisk, setAcceptRisk] = useState(false);
   const [conflicts, setConflicts] = useState<{ hard: ExamConflict[]; soft: ExamConflict[] } | null>(null);
   const [remain, setRemain] = useState(CART_TTL_SECONDS);
+  const [pageNow] = useState(() => Date.now());
 
   const offeringIds = useMemo(() => (data?.offerings ?? []).map((o) => o.id), [data]);
   const liveQuery = useQuery({
@@ -373,7 +374,7 @@ export function StudentEnrollPage() {
             </p>
             <div className="space-y-2">
               {(data.registeredEnrollments ?? []).map((r) => {
-                const now = Date.now();
+                const now = pageNow;
                 const start = data.term.addDropStartDate ? Date.parse(data.term.addDropStartDate) : null;
                 const end = data.term.addDropEndDate ? Date.parse(data.term.addDropEndDate) : null;
                 const dropWindowOpen = (start == null || now >= start) && (end == null || now <= end);

@@ -64,7 +64,7 @@ function PaymentPanel({ data, payResult }: { data: FinanceData; payResult: strin
     try {
       const res = await startPayment({ kind, termId: data.paymentTermId, amount });
       if (!res.redirectUrl) throw new Error('شروع پرداخت انجام نشد. لطفاً دوباره تلاش کنید.');
-      window.location.href = res.redirectUrl;
+      window.location.assign(res.redirectUrl);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ارتباط با سامانه پرداخت برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
       setBusy(null);
