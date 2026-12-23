@@ -183,12 +183,53 @@ function jalaliSmart(value: unknown, withTime = false): string {
   }
 }
 
+type PhysicalCol = { key: string; title: string; format?: string; bottom?: { key: string; title: string; format?: string } };
+
+// Sama forms: pair columns (top/bottom) share one physical column.
+function physicalCols(columns: { key: string; title: string; format?: string; pair?: string; line?: string }[]): PhysicalCol[] {
+  const out: PhysicalCol[] = [];
+  for (const c of columns) {
+    if (c.pair && c.line === 'bottom') {
+      const top = out[out.length - 1];
+      if (top) { top.bottom = c; continue; }
+    }
+    out.push({ key: c.key, title: c.title, format: c.format });
+  }
+  return out;
+}
+
+// «ستون‌های بیشتر» — همان کاتالوگ report-extra-columns (گزارش‌های فهرست دانشجو)
+const EXTRA_COLS: { key: string; title: string; group: string }[] = [
+  { key: 'nc', title: 'کد ملی', group: 'هویتی و تماس' }, { key: 'fatherName', title: 'نام پدر', group: 'هویتی و تماس' },
+  { key: 'gender', title: 'جنسیت', group: 'هویتی و تماس' }, { key: 'mobile', title: 'موبایل', group: 'هویتی و تماس' },
+  { key: 'email', title: 'ایمیل', group: 'هویتی و تماس' }, { key: 'birthDate', title: 'تاریخ تولد', group: 'هویتی و تماس' },
+  { key: 'birthCertNo', title: 'شماره شناسنامه', group: 'هویتی و تماس' }, { key: 'placeOfBirth', title: 'محل تولد', group: 'هویتی و تماس' },
+  { key: 'address', title: 'نشانی', group: 'هویتی و تماس' }, { key: 'postalCode', title: 'کد پستی', group: 'هویتی و تماس' },
+  { key: 'st', title: 'وضعیت تحصیلی', group: 'تحصیلی' }, { key: 'y', title: 'سال ورود', group: 'تحصیلی' },
+  { key: 'entryTerm', title: 'نیمسال ورود', group: 'تحصیلی' }, { key: 'entryDate', title: 'تاریخ ورود', group: 'تحصیلی' },
+  { key: 'currentTermNo', title: 'شمارهٔ ترم جاری', group: 'تحصیلی' }, { key: 'totalAverage', title: 'معدل کل', group: 'تحصیلی' },
+  { key: 'totalTakenUnits', title: 'واحد اخذشده', group: 'تحصیلی' }, { key: 'totalPassedUnits', title: 'واحد گذرانده', group: 'تحصیلی' },
+  { key: 'totalFailedUnits', title: 'واحد مردودی', group: 'تحصیلی' }, { key: 'studyingMode', title: 'نحوهٔ تحصیل', group: 'تحصیلی' },
+  { key: 'militaryStatus', title: 'وضعیت نظام وظیفه', group: 'تحصیلی' },
+  { key: 'quotaType', title: 'سهمیه', group: 'پذیرش و سهمیه' }, { key: 'scholarshipType', title: 'نوع بورس', group: 'پذیرش و سهمیه' },
+  { key: 'admissionSource', title: 'منبع پذیرش', group: 'پذیرش و سهمیه' }, { key: 'sanjeshFileNumber', title: 'شمارهٔ پروندهٔ سنجش', group: 'پذیرش و سهمیه' },
+  { key: 'nativeType', title: 'بومی / غیربومی', group: 'پذیرش و سهمیه' },
+  { key: 'faculty', title: 'دانشکده', group: 'گروه و رشته' }, { key: 'department', title: 'گروه آموزشی', group: 'گروه و رشته' },
+  { key: 'majorCode', title: 'کد رشته', group: 'گروه و رشته' }, { key: 'degreeCode', title: 'کد مقطع', group: 'گروه و رشته' },
+  { key: 'graduateDate', title: 'تاریخ دانش‌آموختگی', group: 'پایان تحصیلات' },
+  { key: 'eduEndYear', title: 'سال پایان تحصیل', group: 'پایان تحصیلات' },
+  { key: 'eduEndSemester', title: 'نیمسال پایان تحصیل', group: 'پایان تحصیلات' },
+];
+const EXTRA_COL_KINDS = new Set(['tuition', 'tuition-statement', 'total-payments', 'student-payments']);
+
 function fmtCell(value: unknown, format?: string): string {
   if (value === null || value === undefined || value === '') return '—';
   switch (format) {
     case 'DATE': return jalaliSmart(value);
     case 'DATETIME': return jalaliSmart(value, true);
     case 'MONEY': return `${faNum(Math.round(Number(value) || 0).toLocaleString('en-US'))} ریال`;
+    case 'AMOUNT': return faNum(Math.round(Number(value) || 0).toLocaleString('en-US'));
+    case 'YEAR': return faNum(value);
     case 'NUMBER': return faNum(Number(value).toLocaleString('en-US'));
     default: return String(value);
   }
@@ -224,6 +265,9 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
   const [nationalCode, setNationalCode] = useState('');
   const [miss, setMiss] = useState('national');
   const [extra, setExtra] = useState<Record<string, string>>(props.initialCourseCode ? { courseCode: props.initialCourseCode } : {});
+  const [termMode, setTermMode] = useState<'one' | 'many'>('one');
+  const [manyTerms, setManyTerms] = useState<string[]>([]);
+  const [extraCols, setExtraCols] = useState<string[]>([]);
   const [res, setRes] = useState<ReportResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -253,6 +297,8 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
 
   const filters: ReportFilters = {
     term: card?.needsTerm ? termValue : '',
+    terms: card?.needsTerm && termMode === 'many' && manyTerms.length > 1 ? manyTerms.join(',') : undefined,
+    extraCols: EXTRA_COL_KINDS.has(kind) && extraCols.length ? extraCols.join(',') : undefined,
     degreeId, facultyId, departmentId, majorId, entryYear,
     q: q.trim(), nationalCode: nationalCode.trim(), miss, page: 1,
     ...extra,
@@ -298,6 +344,66 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
     setRes(null);
     setErr('');
     setExtra({});
+    setExtraCols([]);
+  }
+
+  async function fetchExport() {
+    return (scope === 'finance' ? exportFinanceReport : exportEduReport)(kind, { ...filters, page: 1 });
+  }
+
+  // خروجی صفحه‌گسترده (XLS = SpreadsheetML) از همان دادهٔ CSV
+  async function doExcel() {
+    setExporting(true);
+    setErr('');
+    try {
+      const { header, lines } = await fetchExport();
+      const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const row = (cells: string[]) => `<Row>${cells.map((c) => `<Cell><Data ss:Type="String">${esc(c)}</Data></Cell>`).join('')}</Row>`;
+      const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n'
+        + '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+        + `<Worksheet ss:Name="گزارش"><Table>${row(header)}${lines.map(row).join('')}</Table></Worksheet></Workbook>`;
+      const blob = new Blob(['\ufeff' + xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `report-${kind}.xls`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'خطای نامشخص در خروجی');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  // نمای چاپی: همهٔ ردیف‌های خروجی + سربرگ دانشگاه و امضاکنندگان
+  async function doPrint() {
+    setExporting(true);
+    setErr('');
+    try {
+      const { header, lines } = await fetchExport();
+      const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const signers = opts?.signers?.length
+        ? `<div style="display:flex;gap:16px;margin-top:24px;text-align:center">${opts.signers.map((sg) => `<div style="flex:1"><div style="height:40px"></div>${esc(sg)}</div>`).join('')}</div>`
+        : '';
+      const html = `<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><title>${esc(card?.title ?? 'گزارش')}</title>`
+        + '<style>body{font-family:Tahoma,sans-serif;font-size:11px}table{width:100%;border-collapse:collapse}'
+        + 'th,td{border:1px solid #999;padding:4px;text-align:right}th{background:#eee}</style></head><body>'
+        + `<h2>${esc(opts?.universityTitle ?? '')}</h2><h3>${esc(card?.title ?? 'گزارش')}</h3>`
+        + (res?.summary ? `<p>${esc(res.summary)}</p>` : '')
+        + `<table><thead><tr>${header.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>`
+        + `<tbody>${lines.map((l) => `<tr>${l.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+        + signers + '</body></html>';
+      const w = window.open('', '_blank');
+      if (!w) throw new Error('پنجرهٔ چاپ باز نشد؛ مسدودکنندهٔ پنجره را بررسی کنید.');
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      w.print();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'خطای نامشخص در چاپ');
+    } finally {
+      setExporting(false);
+    }
   }
 
   const autoRan = useRef(false);
@@ -336,6 +442,8 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
           <div className="flex flex-wrap gap-2">
             <Button size="sm" className="bg-white text-slate-900 hover:bg-white/90" disabled={loading} onClick={() => void run(1)}>{loading ? 'در حال اجرا…' : '▶ اجرای گزارش'}</Button>
             <Button size="sm" variant="outline" className="border-white/25 bg-white/10 text-white hover:bg-white/20" disabled={exporting} onClick={() => void doExport()}>{exporting ? '⏳…' : '📥 خروجی CSV'}</Button>
+            <Button size="sm" variant="outline" className="border-white/25 bg-white/10 text-white hover:bg-white/20" disabled={exporting} onClick={() => void doExcel()}>📊 خروجی Excel</Button>
+            <Button size="sm" variant="outline" className="border-white/25 bg-white/10 text-white hover:bg-white/20" disabled={exporting} onClick={() => void doPrint()}>🖨️ چاپ</Button>
           </div>
         </CardContent>
       </Card>
@@ -375,6 +483,26 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
                 <select value={termValue} onChange={(e) => setTerm(e.target.value)} className="h-8 w-full rounded-lg border border-input bg-card px-1.5 text-[11px] font-bold"><option value="">—</option>{opts.terms.map((t) => <option key={t.code} value={t.code}>{t.code} {t.title ? `— ${t.title}` : ''}</option>)}</select>
               </label>
             ) : null}
+            {card?.needsTerm ? (
+              <div className="space-y-1 text-[10px] font-bold text-muted-foreground sm:col-span-2 lg:col-span-3">
+                <span>حالت ترم</span>
+                <div className="flex gap-1">
+                  <button type="button" onClick={() => setTermMode('one')} className={`h-8 rounded-lg px-2 text-[11px] font-bold ${termMode === 'one' ? 'bg-indigo-700 text-white' : 'border border-border bg-card'}`}>یک ترم</button>
+                  <button type="button" onClick={() => setTermMode('many')} className={`h-8 rounded-lg px-2 text-[11px] font-bold ${termMode === 'many' ? 'bg-indigo-700 text-white' : 'border border-border bg-card'}`}>چند ترم</button>
+                </div>
+                {termMode === 'many' ? (
+                  <div className="flex max-h-24 flex-wrap gap-1 overflow-y-auto rounded-lg border border-border p-1.5">
+                    {opts.terms.map((t) => (
+                      <label key={t.code} className="flex items-center gap-1 rounded bg-muted/50 px-1.5 py-0.5 text-[10px]">
+                        <input type="checkbox" checked={manyTerms.includes(t.code)} onChange={(e) => setManyTerms(e.target.checked ? [...manyTerms, t.code].slice(0, 60) : manyTerms.filter((x) => x !== t.code))} />
+                        {faNum(t.code)}
+                      </label>
+                    ))}
+                    <span className="w-full text-[10px]">{faNum(manyTerms.length)} ترم انتخاب‌شده (حداکثر ۶۰)</span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {showStudentFilters ? (
               <>
                 <label className="space-y-1 text-[10px] font-bold text-muted-foreground"><span>مقطع</span><select value={degreeId} onChange={(e) => setDegreeId(Number(e.target.value))} className="h-8 w-full rounded-lg border border-input bg-card px-1.5 text-[11px] font-bold"><option value={0}>همه</option>{opts.degrees.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></label>
@@ -406,6 +534,24 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
               ))}
             </div>
           ) : null}
+          {EXTRA_COL_KINDS.has(kind) ? (
+            <details className="rounded-lg border border-border p-2">
+              <summary className="cursor-pointer text-[11px] font-bold">ستون‌های بیشتر{extraCols.length ? ` (${faNum(extraCols.length)} انتخاب‌شده)` : ''}</summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                {[...new Set(EXTRA_COLS.map((c) => c.group))].map((g) => (
+                  <div key={g} className="space-y-1">
+                    <p className="text-[10px] font-black text-muted-foreground">{g}</p>
+                    {EXTRA_COLS.filter((c) => c.group === g).map((c) => (
+                      <label key={c.key} className="flex items-center gap-1 text-[11px]">
+                        <input type="checkbox" checked={extraCols.includes(c.key)} onChange={(e) => setExtraCols(e.target.checked ? [...extraCols, c.key] : extraCols.filter((x) => x !== c.key))} />
+                        {c.title}
+                      </label>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
           <div className="flex justify-end"><Button size="sm" disabled={loading} onClick={() => void run(1)}>{loading ? 'در حال اجرا…' : 'اجرا'}</Button></div>
         </CardContent>
       </Card>
@@ -424,14 +570,46 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
               <>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-right text-[11px]">
-                    <thead className="bg-muted/60 text-muted-foreground"><tr>{res.columns.map((c) => <th key={c.key} className="whitespace-nowrap p-2 text-right font-black">{c.title}</th>)}</tr></thead>
+                    <thead className="bg-muted/60 text-muted-foreground"><tr>{physicalCols(res.columns).map((c) => (
+                      <th key={c.key} className="whitespace-nowrap p-2 text-right font-black">
+                        {c.bottom ? <span className="flex flex-col leading-4"><span>{c.title}</span><span className="border-t border-border/60">{c.bottom.title}</span></span> : c.title}
+                      </th>))}</tr></thead>
                     <tbody>
-                      {res.rows.map((row, i) => (
-                        <tr key={i} className="border-t border-border/50">
-                          {res.columns.map((c) => <td key={c.key} className="whitespace-nowrap p-2">{fmtCell(row[c.key], c.format)}</td>)}
+                      {res.rows.map((row, i) => row.__kind === 'band' ? (
+                        <tr key={i} className="border-t border-border/50 bg-indigo-50 font-black dark:bg-indigo-950/40">
+                          <td colSpan={physicalCols(res.columns).length} className="whitespace-pre-line p-2">{String(row.__label ?? '')}</td>
+                        </tr>
+                      ) : (
+                        <tr key={i} className={`border-t border-border/50 ${row.__kind === 'subtotal' ? 'bg-muted/60 font-black' : ''}`}>
+                          {physicalCols(res.columns).map((c) => (
+                            <td key={c.key} className="whitespace-nowrap p-2">
+                              {c.bottom ? (
+                                <span className="flex flex-col leading-4">
+                                  <span>{fmtCell(row[c.key], c.format)}</span>
+                                  <span className="border-t border-border/40">{fmtCell(row[c.bottom.key], c.bottom.format)}</span>
+                                </span>
+                              ) : fmtCell(row[c.key], c.format)}
+                            </td>
+                          ))}
                         </tr>
                       ))}
                     </tbody>
+                    {res.totals ? (
+                      <tfoot>
+                        <tr className="border-t-2 border-border bg-muted/70 font-black">
+                          {physicalCols(res.columns).map((c) => (
+                            <td key={c.key} className="whitespace-nowrap p-2">
+                              {c.bottom ? (
+                                <span className="flex flex-col leading-4">
+                                  <span>{fmtCell(res.totals?.[c.key], c.format)}</span>
+                                  <span className="border-t border-border/40">{fmtCell(res.totals?.[c.bottom.key], c.bottom.format)}</span>
+                                </span>
+                              ) : fmtCell(res.totals?.[c.key], c.format)}
+                            </td>
+                          ))}
+                        </tr>
+                      </tfoot>
+                    ) : null}
                   </table>
                 </div>
                 {opts.signers?.length ? (

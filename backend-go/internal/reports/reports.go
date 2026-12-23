@@ -86,6 +86,10 @@ type Column struct {
 	Key    string `json:"key"`
 	Title  string `json:"title"`
 	Format string `json:"format,omitempty"`
+	// Pair/Line: two-line physical columns of the Sama forms (fqSumTa) —
+	// columns sharing a Pair render stacked (top/bottom) in one cell.
+	Pair string `json:"pair,omitempty"`
+	Line string `json:"line,omitempty"`
 }
 
 // Result is one report page result.
@@ -97,6 +101,12 @@ type Result struct {
 	Per        int              `json:"per"`
 	TotalPages int              `json:"totalPages"`
 	Summary    string           `json:"summary,omitempty"`
+	// Totals is the grand-total row (report-helpers totals) — not part of
+	// Rows, so pagination/CSV stay intact; CSV appends it as a last line.
+	Totals map[string]any `json:"totals,omitempty"`
+	// Multi-term merge bookkeeping (expectedTotal/truncated).
+	ExpectedTotal int  `json:"expectedTotal,omitempty"`
+	Truncated     bool `json:"truncated,omitempty"`
 }
 
 // ExportResult is the client-ready CSV output (formatted headers and rows).
@@ -143,6 +153,10 @@ type Filters struct {
 	DateFrom      string  `json:"dateFrom"`
 	DateTo        string  `json:"dateTo"`
 	VoucherNo     string  `json:"voucherNo"`
+	StudentCodes  string  `json:"studentCodes"`
+	Scope         string  `json:"scope"`
+	ExtraCols     string  `json:"extraCols"`
+	Terms         string  `json:"terms"`
 }
 
 // Service is the reports service.
@@ -263,6 +277,17 @@ func (s *Service) Run(ctx context.Context, user *session.User, uniCookie, kind s
 	}
 	f.UniversityID = *uniID
 
+	// Multi-term runs (runReport): merge per-term executions; the GL
+	// balance sheet is as-of, so the newest term wins instead.
+	if terms := parseTermSelection(f.Terms); len(terms) > 1 {
+		if kind == "gl-balance-sheet" {
+			f.Terms = ""
+			f.Term = terms[len(terms)-1]
+		} else {
+			return s.runMultiTerm(ctx, user, uniCookie, kind, f, terms)
+		}
+	}
+
 	switch kind {
 	case "tuition":
 		return s.runTuition(ctx, f)
@@ -310,6 +335,9 @@ func (s *Service) Run(ctx context.Context, user *session.User, uniCookie, kind s
 		return res, err
 	}
 	if res, err := s.runProfClass(ctx, user, kind, f); res != nil || err != nil {
+		return res, err
+	}
+	if res, err := s.runFinanceReports(ctx, kind, f); res != nil || err != nil {
 		return res, err
 	}
 	if IsReportKind(kind) {
@@ -500,9 +528,17 @@ func (s *Service) runTuition(ctx context.Context, f Filters) (*Result, error) {
 	whereArgs := append([]any{}, args...)
 	debtIn := inList(&args, finance.DebtLedgerTypes)
 	creditIn := inList(&args, finance.CreditLedgerTypes)
+	columns := []Column{
+		{Key: "code", Title: "شماره دانشجویی"}, {Key: "name", Title: "نام"},
+		{Key: "major", Title: "رشته"}, {Key: "degree", Title: "مقطع"},
+		{Key: "debt", Title: "بدهی (ریال)", Format: "MONEY"}, {Key: "credit", Title: "اعتبار (ریال)", Format: "MONEY"},
+		{Key: "balance", Title: "مانده (ریال)", Format: "MONEY"}, {Key: "txCount", Title: "تراکنش"},
+	}
+	extras := resolveExtraColumns("tuition", f.ExtraCols, columns)
 	from := `FROM students s JOIN users u ON u.id = s."userId"
 		LEFT JOIN majors m ON m.id = s."majorId"
 		LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+		` + extraOrgJoins(extras) + `
 		LEFT JOIN student_ledger sl ON sl."studentId" = s.id
 		LEFT JOIN academic_terms t ON t.id = sl."termId"`
 	where := strings.Join(conds, " AND ")
@@ -512,21 +548,16 @@ func (s *Service) runTuition(ctx context.Context, f Filters) (*Result, error) {
 		COALESCE(SUM(CASE WHEN sl."transactionType" IN (` + creditIn + `) THEN sl.amount ELSE 0 END), 0)::float8 AS credit,
 		(COALESCE(SUM(CASE WHEN sl."transactionType" IN (` + debtIn + `) THEN sl.amount ELSE 0 END), 0)
 			- COALESCE(SUM(CASE WHEN sl."transactionType" IN (` + creditIn + `) THEN sl.amount ELSE 0 END), 0))::float8 AS balance,
-		COUNT(sl.id)::int AS "txCount"`
-	groupBy := `s."studentCode", u."firstName", u."lastName", m.name, d.title`
+		COUNT(sl.id)::int AS "txCount"` + extraSelectSuffix(extras)
+	groupBy := `s."studentCode", u."firstName", u."lastName", m.name, d.title` + extraGroupSuffix(extras)
 	rows, total, totalPages, err := s.pagedQueryArgs(ctx, selectCols, from, where, groupBy, `ORDER BY balance DESC`, whereArgs, args, f.Page)
 	if err != nil {
 		return nil, err
 	}
 	summary := fmt.Sprintf("%s ردیف (مانده = بدهی − اعتبار، بر پایهٔ واژگان کانونی دفتر کل)",
 		faNumInt(int64(total)))
-	columns := []Column{
-		{Key: "code", Title: "شماره دانشجویی"}, {Key: "name", Title: "نام"},
-		{Key: "major", Title: "رشته"}, {Key: "degree", Title: "مقطع"},
-		{Key: "debt", Title: "بدهی (ریال)", Format: "MONEY"}, {Key: "credit", Title: "اعتبار (ریال)", Format: "MONEY"},
-		{Key: "balance", Title: "مانده (ریال)", Format: "MONEY"}, {Key: "txCount", Title: "تراکنش"},
-	}
-	return &Result{Columns: columns, Rows: rows, Total: total, Page: clampPage(f.Page, totalPages), Per: Per, TotalPages: totalPages, Summary: summary}, nil
+	applyExtraLabels(rows, extras)
+	return &Result{Columns: append(columns, extraColumnDefs(extras)...), Rows: rows, Total: total, Page: clampPage(f.Page, totalPages), Per: Per, TotalPages: totalPages, Summary: summary}, nil
 }
 
 func clampPage(page, totalPages int) int {
@@ -626,9 +657,18 @@ func (s *Service) runStatement(ctx context.Context, f Filters) (*Result, error) 
 		args = append(args, f.Term)
 		ledgerJoin += ` AND sl."termId" = (SELECT id FROM academic_terms WHERE "termCode" = $` + strconv.Itoa(len(args)) + ` LIMIT 1)`
 	}
+	columns := []Column{
+		{Key: "code", Title: "شماره دانشجویی"}, {Key: "name", Title: "نام"},
+		{Key: "major", Title: "رشته"}, {Key: "degree", Title: "مقطع"},
+		{Key: "y", Title: "ورودی"}, {Key: "charge", Title: "بدهی شهریه", Format: "MONEY"},
+		{Key: "discount", Title: "تخفیف", Format: "MONEY"}, {Key: "paid", Title: "پرداختی", Format: "MONEY"},
+		{Key: "balance", Title: "مانده بدهی", Format: "MONEY"}, {Key: "txns", Title: "تراکنش"},
+	}
+	extras := resolveExtraColumns("tuition-statement", f.ExtraCols, columns)
 	from := `FROM students s JOIN users u ON u.id = s."userId"
 		LEFT JOIN majors m ON m.id = s."majorId"
 		LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+		` + extraOrgJoins(extras) + `
 		` + ledgerJoin
 	charge := `sl."transactionType" IN ('TUITION_FIXED','TUITION_VARIABLE','SUBJECT_ADDITIVE','TUITION_CHARGE','CHARGE','TUITION_ADJUST_DEC')`
 	disc := `sl."transactionType" IN ('DISCOUNT_FIXED','DISCOUNT_VARIABLE','SUBJECT_DEDUCTIVE','TUITION_BATES','TUITION_ADJUST_INC')`
@@ -641,19 +681,13 @@ func (s *Service) runStatement(ctx context.Context, f Filters) (*Result, error) 
 		(COALESCE(SUM(sl.amount) FILTER (WHERE ` + charge + `), 0)
 			- COALESCE(SUM(sl.amount) FILTER (WHERE ` + disc + `), 0)
 			- COALESCE(SUM(sl.amount) FILTER (WHERE ` + paid + `), 0))::float8 AS balance,
-		COUNT(sl.id)::int AS txns`
-	groupBy := `s.id, s."studentCode", u."firstName", u."lastName", m.name, d.title, s."entryYear"`
+		COUNT(sl.id)::int AS txns` + extraSelectSuffix(extras)
+	groupBy := `s.id, s."studentCode", u."firstName", u."lastName", m.name, d.title, s."entryYear"` + extraGroupSuffix(extras)
 	rows, total, totalPages, err := s.pagedQuery(ctx, selectCols, from, where, groupBy, `ORDER BY balance DESC`, args, f.Page)
 	if err != nil {
 		return nil, err
 	}
-	columns := []Column{
-		{Key: "code", Title: "شماره دانشجویی"}, {Key: "name", Title: "نام"},
-		{Key: "major", Title: "رشته"}, {Key: "degree", Title: "مقطع"},
-		{Key: "y", Title: "ورودی"}, {Key: "charge", Title: "بدهی شهریه", Format: "MONEY"},
-		{Key: "discount", Title: "تخفیف", Format: "MONEY"}, {Key: "paid", Title: "پرداختی", Format: "MONEY"},
-		{Key: "balance", Title: "مانده بدهی", Format: "MONEY"}, {Key: "txns", Title: "تراکنش"},
-	}
+	applyExtraLabels(rows, extras)
 	summary := faNumInt(int64(total)) + " دانشجو"
 	if f.Term != "" {
 		summary += " — ترم " + f.Term
@@ -661,7 +695,7 @@ func (s *Service) runStatement(ctx context.Context, f Filters) (*Result, error) 
 		summary += " — همه ترم‌ها"
 	}
 	summary += " (مانده = بدهی − تخفیف − پرداختی)"
-	return &Result{Columns: columns, Rows: rows, Total: total, Page: clampPage(f.Page, totalPages), Per: Per, TotalPages: totalPages, Summary: summary}, nil
+	return &Result{Columns: append(columns, extraColumnDefs(extras)...), Rows: rows, Total: total, Page: clampPage(f.Page, totalPages), Per: Per, TotalPages: totalPages, Summary: summary}, nil
 }
 
 // ─────────────────── 4) Finance workbasket ───────────────────
@@ -881,8 +915,23 @@ func (s *Service) Export(ctx context.Context, user *session.User, uniCookie, kin
 	lines := make([][]string, 0, len(all))
 	for _, row := range all {
 		line := make([]string, len(first.Columns))
+		if row["__kind"] == "band" {
+			// Faculty band row of the Sama forms: label in the first cell.
+			if len(line) > 0 {
+				line[0] = csvGuard(strOf(row["__label"]))
+			}
+			lines = append(lines, line)
+			continue
+		}
 		for i, c := range first.Columns {
 			line[i] = csvGuard(FormatCell(row[c.Key], c.Format))
+		}
+		lines = append(lines, line)
+	}
+	if first.Totals != nil {
+		line := make([]string, len(first.Columns))
+		for i, c := range first.Columns {
+			line[i] = csvGuard(FormatCell(first.Totals[c.Key], c.Format))
 		}
 		lines = append(lines, line)
 	}
@@ -941,6 +990,11 @@ func FormatCell(value any, format string) string {
 		return jalaliSmart(value, true)
 	case "MONEY":
 		return faNumInt(int64(math.Round(numOf(value)))) + " ریال"
+	case "AMOUNT":
+		// Sama-form amounts: grouped Persian digits, no «ریال» suffix.
+		return faNumInt(int64(math.Round(numOf(value))))
+	case "YEAR":
+		return jalali.FaDigits(fmt.Sprint(value))
 	case "NUMBER":
 		return faNumInt(int64(math.Round(numOf(value))))
 	}
