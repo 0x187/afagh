@@ -40,6 +40,12 @@ type FilterOptions struct {
 	EntryYears   []int              `json:"entryYears"`
 	LatestTerm   string             `json:"latestTerm"`
 	Universities []UniversityOption `json:"universities"`
+	// Print brand (getReportPrintBrand) + role-based allowed kinds
+	// (allowedReportKinds; null = ADMIN, all kinds).
+	UniversityTitle   string   `json:"universityTitle"`
+	UniversityLogoURL string   `json:"universityLogoUrl"`
+	Signers           []string `json:"signers"`
+	AllowedKinds      []string `json:"allowedKinds"`
 }
 
 // TermOption is a term option.
@@ -134,6 +140,9 @@ type Filters struct {
 	GPATermFrom   string  `json:"gpaTermFrom"`
 	TopN          int     `json:"topN"`
 	UniversityID  int64   `json:"universityId"`
+	DateFrom      string  `json:"dateFrom"`
+	DateTo        string  `json:"dateTo"`
+	VoucherNo     string  `json:"voucherNo"`
 }
 
 // Service is the reports service.
@@ -151,7 +160,8 @@ func New(pool *pgxpool.Pool, financeSvc *admin.Service, payrollEngine *payroll.E
 }
 
 // Options ports getFilterOptions — university isolation is fail-closed.
-func (s *Service) Options(ctx context.Context, user *session.User, uniCookie string) (*FilterOptions, error) {
+// signerForm selects the signer set ('finance-report' | 'edu-report').
+func (s *Service) Options(ctx context.Context, user *session.User, uniCookie, signerForm string) (*FilterOptions, error) {
 	opts := &FilterOptions{
 		Terms: []TermOption{}, Degrees: []DegreeOption{}, Faculties: []NamedOption{},
 		Departments: []NamedCodeOption{}, Majors: []NamedCodeOption{}, EntryYears: []int{},
@@ -231,11 +241,20 @@ func (s *Service) Options(ctx context.Context, user *session.User, uniCookie str
 	if len(opts.Terms) > 0 {
 		opts.LatestTerm = opts.Terms[0].Code
 	}
+	if signerForm == "" {
+		signerForm = "edu-report"
+	}
+	opts.UniversityTitle, opts.UniversityLogoURL, opts.Signers = s.printBrand(ctx, signerForm, uid)
+	opts.AllowedKinds = s.AllowedKinds(ctx, user)
 	return opts, nil
 }
 
 // Run executes a finance center report.
 func (s *Service) Run(ctx context.Context, user *session.User, uniCookie, kind string, f Filters) (*Result, error) {
+	// assertReportPermission runs before anything else (executeReport).
+	if err := s.AssertPermission(ctx, user, kind); err != nil {
+		return nil, err
+	}
 	empty := &Result{Columns: []Column{}, Rows: []map[string]any{}, Page: 1, Per: Per, TotalPages: 1}
 	uniID := s.Finance.UniversityID(ctx, user, uniCookie)
 	if uniID == nil {
@@ -289,6 +308,14 @@ func (s *Service) Run(ctx context.Context, user *session.User, uniCookie, kind s
 	}
 	if res, err := s.runEduFinal(ctx, kind, f); res != nil || err != nil {
 		return res, err
+	}
+	if res, err := s.runProfClass(ctx, user, kind, f); res != nil || err != nil {
+		return res, err
+	}
+	if IsReportKind(kind) {
+		// In the canonical catalog but its engine is not ported yet —
+		// say so explicitly instead of a silent empty result.
+		empty.Summary = "این گزارش در فهرست گزارش‌ها هست اما موتور اجرای آن هنوز به نسخهٔ Go منتقل نشده است."
 	}
 	return empty, nil
 }
@@ -828,11 +855,9 @@ func (s *Service) runBIFacilities(ctx context.Context, f Filters) (*Result, erro
 
 // Export ports exportReport — pages through all pages up to a cap of 5000 rows.
 func (s *Service) Export(ctx context.Context, user *session.User, uniCookie, kind string, f Filters) (*ExportResult, error) {
-	first, err := s.Run(ctx, user, uniCookie, kind, Filters{
-		Term: f.Term, DegreeID: f.DegreeID, FacultyID: f.FacultyID, DepartmentID: f.DepartmentID,
-		MajorID: f.MajorID, EntryYear: f.EntryYear, Q: f.Q, NationalCode: f.NationalCode,
-		Miss: f.Miss, Page: 1, OnlyDebtors: f.OnlyDebtors, DossierStatus: f.DossierStatus,
-	})
+	firstFilters := f
+	firstFilters.Page = 1
+	first, err := s.Run(ctx, user, uniCookie, kind, firstFilters)
 	if err != nil {
 		return nil, err
 	}

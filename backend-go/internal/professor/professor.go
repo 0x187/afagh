@@ -153,12 +153,21 @@ func mapCourseType(raw string) string {
 	return "اصلی"
 }
 
-func mapWeekType(raw string) string {
-	switch strings.ToUpper(raw) {
-	case "EVEN":
-		return "EVEN"
-	case "ODD":
-		return "ODD"
+// mapWeekType ports mapBoardWeekType: weekPattern primary (EVERY/ALL →
+// every week, BOTH → even+odd), legacy scheduleType as fallback.
+func mapWeekType(weekPattern, scheduleType *string) string {
+	for _, v := range []*string{weekPattern, scheduleType} {
+		if v == nil {
+			continue
+		}
+		switch strings.ToUpper(strings.TrimSpace(*v)) {
+		case "EVEN":
+			return "EVEN"
+		case "ODD":
+			return "ODD"
+		case "BOTH":
+			return "BOTH"
+		}
 	}
 	return "ALL"
 }
@@ -179,7 +188,7 @@ func (s *Service) ScheduleRows(ctx context.Context, staffID, termID int64, unive
 	rows, err := s.DB.Pool.Query(ctx, `
 		select o.id, c.code, c.title, c.units, coalesce(c."courseNature",''),
 		       coalesce(o."groupNumber",0), coalesce(o."enrolledCount",0), o.capacity,
-		       sc.id, sc."scheduleType", sc."dayOfWeek", sc."startTime"::text, sc."endTime"::text,
+		       sc.id, sc."scheduleType", sc."weekPattern", sc."dayOfWeek", sc."startTime"::text, sc."endTime"::text,
 		       cr.name, cr."buildingName", o."sharedScheduleGroupKey"
 		  from course_offerings o
 		  join courses c on c.id = o."courseId"
@@ -202,13 +211,14 @@ func (s *Service) ScheduleRows(ctx context.Context, staffID, termID int64, unive
 			courseNature   string
 			scheduleID     *int64
 			scheduleType   *string
+			weekPattern    *string
 			day            *int
 			start, end     *string
 			room, building *string
 			sharedKey      *string
 		)
 		if err := rows.Scan(&r.ID, &r.Code, &r.Title, &r.Units, &courseNature,
-			&r.GroupNumber, &r.EnrolledCount, &r.Capacity, &scheduleID, &scheduleType,
+			&r.GroupNumber, &r.EnrolledCount, &r.Capacity, &scheduleID, &scheduleType, &weekPattern,
 			&day, &start, &end, &room, &building, &sharedKey); err != nil {
 			continue
 		}
@@ -245,11 +255,7 @@ func (s *Service) ScheduleRows(ctx context.Context, staffID, termID int64, unive
 		if building != nil {
 			r.BuildingName = *building
 		}
-		wt := ""
-		if scheduleType != nil {
-			wt = *scheduleType
-		}
-		r.WeekType = mapWeekType(wt)
+		r.WeekType = mapWeekType(weekPattern, scheduleType)
 		r.HasSchedule = r.DayOfWeek != nil && r.StartTime != "" && r.EndTime != ""
 		r.SharedKey = sharedKey
 		if p, ok := partners[r.ID]; ok {

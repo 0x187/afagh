@@ -307,7 +307,7 @@ function CreateModal({ majors, onClose, onSaved }: {
   onSaved: (text: string) => Promise<void>;
 }) {
   void majors;
-  const [form, setForm] = useState({ majorId: '', versionCode: '', title: '', entryYearFrom: '1406', entryYearTo: '', totalRequiredUnits: '', cloneFromId: '' });
+  const [form, setForm] = useState({ majorId: '', versionCode: '', title: '', entryYearFrom: '1406', entryYearTo: '', totalRequiredUnits: '', cloneFromId: '', planningMode: 'TERM_MAPPED' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   async function save() {
@@ -322,6 +322,7 @@ function CreateModal({ majors, onClose, onSaved }: {
         entryYearTo: form.entryYearTo ? Number(form.entryYearTo) : null,
         totalRequiredUnits: form.totalRequiredUnits ? Number(form.totalRequiredUnits) : null,
         cloneFromId: form.cloneFromId ? Number(form.cloneFromId) : null,
+        planningMode: form.planningMode,
       });
       await onSaved(r.message);
     } catch (e) {
@@ -346,6 +347,12 @@ function CreateModal({ majors, onClose, onSaved }: {
         ] as const).map(([k, l]) => (
           <label key={k} className="block space-y-1 text-[10px] text-muted-foreground"><span>{l}</span><Input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} className="h-8 text-[11px]" dir={k === 'versionCode' ? 'ltr' : 'auto'} /></label>
         ))}
+        <label className="block space-y-1 text-[10px] text-muted-foreground"><span>حالت برنامه‌ریزی</span>
+          <select value={form.planningMode} onChange={(e) => setForm({ ...form, planningMode: e.target.value })} className="h-8 w-full rounded-md border border-input bg-background px-2 text-[11px]">
+            <option value="TERM_MAPPED">ترم‌به‌ترم</option>
+            <option value="COURSE_LIST">فهرست بدون ترم</option>
+          </select>
+        </label>
         <div className="flex justify-end gap-2 pt-1"><Button size="sm" variant="outline" onClick={onClose}>انصراف</Button><Button size="sm" disabled={busy || !form.majorId || !form.versionCode.trim()} onClick={() => void save()}>ذخیره</Button></div>
       </div>
     </div>

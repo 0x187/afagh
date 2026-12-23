@@ -159,15 +159,20 @@ type ScheduleResponse struct {
 
 var dayNames = []string{"شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"}
 
-func classWeekType(scheduleType *string) string {
-	if scheduleType == nil {
-		return "ALL"
-	}
-	switch strings.ToUpper(*scheduleType) {
-	case "EVEN":
-		return "EVEN"
-	case "ODD":
-		return "ODD"
+// classWeekType ports student/schedule classWeekType: weekPattern is the
+// primary source (EVERY/ALL → every week); legacy scheduleType ODD/EVEN is
+// only a fallback for old rows.
+func classWeekType(weekPattern, scheduleType *string) string {
+	for _, v := range []*string{weekPattern, scheduleType} {
+		if v == nil {
+			continue
+		}
+		switch strings.ToUpper(strings.TrimSpace(*v)) {
+		case "EVEN":
+			return "EVEN"
+		case "ODD":
+			return "ODD"
+		}
 	}
 	return "ALL"
 }
@@ -346,7 +351,7 @@ func (s *Service) GetSchedule(ctx context.Context, userID int64, userName string
 	examMap := map[int64]*ExamSlot{}
 	if len(offeringIDs) > 0 {
 		srows, err := s.Pool.Query(ctx, `
-			select sc."offeringId", sc."scheduleType", sc."dayOfWeek", sc."examDate"::text,
+			select sc."offeringId", sc."scheduleType", sc."weekPattern", sc."dayOfWeek", sc."examDate"::text,
 			       sc."startTime"::text, sc."endTime"::text, cr.name, cr."buildingName"
 			  from schedules sc
 			  join course_offerings o on o.id = sc."offeringId"
@@ -357,11 +362,11 @@ func (s *Service) GetSchedule(ctx context.Context, userID int64, userName string
 		}
 		for srows.Next() {
 			var offeringID int64
-			var scheduleType, startTime, endTime *string
+			var scheduleType, weekPattern, startTime, endTime *string
 			var dayOfWeek *int
 			var examDate *string
 			var roomName, buildingName *string
-			if err := srows.Scan(&offeringID, &scheduleType, &dayOfWeek, &examDate,
+			if err := srows.Scan(&offeringID, &scheduleType, &weekPattern, &dayOfWeek, &examDate,
 				&startTime, &endTime, &roomName, &buildingName); err != nil {
 				srows.Close()
 				return nil, err
@@ -398,7 +403,7 @@ func (s *Service) GetSchedule(ctx context.Context, userID int64, userName string
 			classMap[offeringID] = append(classMap[offeringID], ClassSlot{
 				DayOfWeek: dayOfWeek, DayName: name,
 				StartTime: st, EndTime: et, Room: room, Building: building,
-				WeekType: classWeekType(scheduleType),
+				WeekType: classWeekType(weekPattern, scheduleType),
 			})
 		}
 		srows.Close()

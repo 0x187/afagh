@@ -29,7 +29,7 @@ export type ProfScheduleRow = {
   endTime: string;
   roomName: string;
   buildingName: string;
-  weekType: 'ALL' | 'EVEN' | 'ODD';
+  weekType: 'ALL' | 'EVEN' | 'ODD' | 'BOTH';
   isCoTaught: boolean;
   coPartnerName: string | null;
   hasSchedule: boolean;

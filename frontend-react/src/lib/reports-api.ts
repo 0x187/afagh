@@ -27,6 +27,11 @@ export type ReportOptions = {
   entryYears: number[];
   latestTerm: string;
   universities: { id: number; code: string; title: string; kind: string }[];
+  universityTitle: string;
+  universityLogoUrl: string;
+  signers: string[];
+  // null = ADMIN (all kinds); otherwise role/permission-filtered kinds.
+  allowedKinds: string[] | null;
 };
 
 export type ReportFilters = {
@@ -49,6 +54,18 @@ export type ReportFilters = {
   onlyDebtors?: boolean;
   dossierStatus?: string;
   universityId?: number;
+  courseCode?: string;
+  professorCode?: string;
+  status?: string;
+  gradeStatus?: string;
+  samaCode?: string;
+  gpaMode?: string;
+  gpaTerm?: string;
+  gpaTermFrom?: string;
+  topN?: number;
+  dateFrom?: string;
+  dateTo?: string;
+  voucherNo?: string;
 };
 
 export async function getReportOptions(): Promise<ReportOptions> {

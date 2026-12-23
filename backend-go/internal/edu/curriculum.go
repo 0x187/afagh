@@ -357,6 +357,10 @@ func (s *Service) CourseModeSave(ctx context.Context, user *session.User, uniCoo
 	if in.AppliesTuition != 0 {
 		in.AppliesTuition = 1
 	}
+	// finance-base course-modes entity: note maxLength 400.
+	if in.Note != nil && len([]rune(*in.Note)) > 400 {
+		return 0, errors.New("یادداشت حداکثر ۴۰۰ نویسه است.")
+	}
 	uniID, _ := s.UniversityID(ctx, user, uniCookie)
 	var uniArg *int64
 	if uniID > 0 {

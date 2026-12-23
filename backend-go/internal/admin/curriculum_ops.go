@@ -85,6 +85,7 @@ func (s *Service) GetCurriculumOverview(ctx context.Context, user *session.User,
 	}
 	vrows, err := s.DB.Pool.Query(ctx, `
 		select v.id, v."majorId", v."degreeLevelId", v."trackId", v."versionCode", v.title, v.status,
+		       coalesce(v."planningMode",'TERM_MAPPED'),
 		       v."entryYearFrom", v."entryYearTo", coalesce(v."totalRequiredUnits",'0')::text,
 		       (select count(*)::int from curriculum_courses cc where cc."curriculumVersionId" = v.id)
 		  from curriculum_versions v`+vscope+`
@@ -95,7 +96,10 @@ func (s *Service) GetCurriculumOverview(ctx context.Context, user *session.User,
 	for vrows.Next() {
 		var r CurriculumVersionRow
 		if err := vrows.Scan(&r.ID, &r.MajorID, &r.DegreeLevelID, &r.TrackID, &r.VersionCode, &r.Title, &r.Status,
-			&r.EntryYearFrom, &r.EntryYearTo, &r.TotalRequiredUnits, &r.CourseCount); err == nil {
+			&r.PlanningMode, &r.EntryYearFrom, &r.EntryYearTo, &r.TotalRequiredUnits, &r.CourseCount); err == nil {
+			if r.PlanningMode != "COURSE_LIST" {
+				r.PlanningMode = "TERM_MAPPED"
+			}
 			out.Versions = append(out.Versions, r)
 		}
 	}
@@ -150,7 +154,7 @@ func (s *Service) GetCurriculumDetail(ctx context.Context, versionID int64) (*Cu
 	detail.Version = CurriculumVersionRow{
 		ID: v["id"].(int64), MajorID: v["majorId"].(int64), DegreeLevelID: v["degreeLevelId"].(int64),
 		TrackID: v["trackId"].(*int64), VersionCode: v["versionCode"].(string), Title: v["title"].(string),
-		Status: v["status"].(string), EntryYearFrom: v["entryYearFrom"].(int),
+		Status: v["status"].(string), PlanningMode: normalizePlanningMode(fmt.Sprint(v["planningMode"])), EntryYearFrom: v["entryYearFrom"].(int),
 		EntryYearTo: v["entryYearTo"].(*int), TotalRequiredUnits: v["totalRequiredUnits"].(string),
 		MaxUnitsPerTerm: v["maxUnitsPerTerm"].(*int),
 	}
@@ -247,6 +251,14 @@ func (s *Service) RunCurriculumChecks(ctx context.Context, versionID int64) ([]C
 
 // ── Versions ──
 
+// normalizePlanningMode: anything but COURSE_LIST is TERM_MAPPED (0146).
+func normalizePlanningMode(mode string) string {
+	if mode == "COURSE_LIST" {
+		return "COURSE_LIST"
+	}
+	return "TERM_MAPPED"
+}
+
 type CurriculumCreateInput struct {
 	MajorID            int64    `json:"majorId"`
 	DegreeLevelID      *int64   `json:"degreeLevelId"`
@@ -257,6 +269,7 @@ type CurriculumCreateInput struct {
 	EntryYearTo        *int     `json:"entryYearTo"`
 	TotalRequiredUnits *float64 `json:"totalRequiredUnits"`
 	MaxUnitsPerTerm    *int     `json:"maxUnitsPerTerm"`
+	PlanningMode       string   `json:"planningMode"`
 	CloneFromID        *int64   `json:"cloneFromId"`
 }
 
@@ -314,9 +327,9 @@ func (s *Service) CreateCurriculumVersion(ctx context.Context, user *session.Use
 	var createdID int64
 	if err := tx.QueryRow(ctx, `
 		insert into curriculum_versions ("universityId","majorId","degreeLevelId","trackId","versionCode",title,status,
-		                                "entryYearFrom","entryYearTo","totalRequiredUnits","maxUnitsPerTerm","createdByStaffId")
-		values ($1,$2,$3,$4,$5,$6,'DRAFT',$7,$8,$9,$10,null) returning id`,
-		uniID, in.MajorID, *deg, in.TrackID, code, title, in.EntryYearFrom, in.EntryYearTo, total, in.MaxUnitsPerTerm).Scan(&createdID); err != nil {
+		                                "planningMode","entryYearFrom","entryYearTo","totalRequiredUnits","maxUnitsPerTerm","createdByStaffId")
+		values ($1,$2,$3,$4,$5,$6,'DRAFT',$7,$8,$9,$10,$11,null) returning id`,
+		uniID, in.MajorID, *deg, in.TrackID, code, title, normalizePlanningMode(in.PlanningMode), in.EntryYearFrom, in.EntryYearTo, total, in.MaxUnitsPerTerm).Scan(&createdID); err != nil {
 		return 0, "", err
 	}
 	clonedFrom := int64(0)
@@ -458,10 +471,11 @@ func (s *Service) CreateCurriculumRevision(ctx context.Context, user *session.Us
 	var createdID int64
 	if err := tx.QueryRow(ctx, `
 		insert into curriculum_versions ("universityId","majorId","degreeLevelId","trackId","versionCode",title,status,
-		                                "entryYearFrom","entryYearTo","effectiveFrom","effectiveTo",
+		                                "planningMode","entryYearFrom","entryYearTo","effectiveFrom","effectiveTo",
 		                                "totalRequiredUnits","maxUnitsPerTerm")
-		values ($1,$2,$3,$4,$5,$6,'DRAFT',$7,$8,$9,$10,$11,$12) returning id`,
+		values ($1,$2,$3,$4,$5,$6,'DRAFT',$7,$8,$9,$10,$11,$12,$13) returning id`,
 		uniID, src["majorId"], src["degreeLevelId"], src["trackId"], newCode, title,
+		normalizePlanningMode(fmt.Sprint(src["planningMode"])),
 		src["entryYearFrom"], src["entryYearTo"], src["effectiveFrom"], src["effectiveTo"],
 		src["totalRequiredUnits"], src["maxUnitsPerTerm"]).Scan(&createdID); err != nil {
 		return 0, "", err

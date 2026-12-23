@@ -161,6 +161,7 @@ type CurriculumVersionRow struct {
 	VersionCode        string `json:"versionCode"`
 	Title              string `json:"title"`
 	Status             string `json:"status"`
+	PlanningMode       string `json:"planningMode"`
 	EntryYearFrom      int    `json:"entryYearFrom"`
 	EntryYearTo        *int   `json:"entryYearTo"`
 	TotalRequiredUnits string `json:"totalRequiredUnits"`
@@ -221,6 +222,7 @@ type CurriculumOverview struct {
 func (s *Service) curriculumVersion(ctx context.Context, id int64) (map[string]any, error) {
 	rows, err := s.DB.Pool.Query(ctx, `
 		select id, "majorId", "degreeLevelId", "trackId", "versionCode", title, status,
+		       coalesce("planningMode",'TERM_MAPPED'),
 		       "entryYearFrom", "entryYearTo", coalesce("totalRequiredUnits",'0')::text,
 		       "maxUnitsPerTerm", "effectiveFrom", "effectiveTo", "minRoleUnits", "universityId"
 		  from curriculum_versions where id = $1`, id)
@@ -237,11 +239,11 @@ func (s *Service) curriculumVersion(ctx context.Context, id int64) (map[string]a
 	var effFrom, effTo *string
 	var minRoleUnits *string
 	var uniID *int64
-	var code, title, status string
+	var code, title, status, planningMode string
 	var entryFrom int
 	var entryTo *int
 	var totalRequired string
-	if err := rows.Scan(&id2, &majorID, &degreeID, &trackID, &code, &title, &status,
+	if err := rows.Scan(&id2, &majorID, &degreeID, &trackID, &code, &title, &status, &planningMode,
 		&entryFrom, &entryTo, &totalRequired, &maxUnits, &effFrom, &effTo, &minRoleUnits, &uniID); err != nil {
 		return nil, err
 	}
@@ -252,7 +254,7 @@ func (s *Service) curriculumVersion(ctx context.Context, id int64) (map[string]a
 	}
 	return map[string]any{
 		"id": id2, "majorId": majorID, "degreeLevelId": degreeID, "trackId": trackID,
-		"versionCode": code, "title": title, "status": status,
+		"versionCode": code, "title": title, "status": status, "planningMode": planningMode,
 		"entryYearFrom": entryFrom, "entryYearTo": entryTo,
 		"totalRequiredUnits": totalRequired, "maxUnitsPerTerm": maxUnitsInt,
 		"effectiveFrom": effFrom, "effectiveTo": effTo,

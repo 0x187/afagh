@@ -42,7 +42,7 @@ export function AdminWeeklyBoardPage() {
           dayOfWeek: r.dayOfWeek,
           startTime: r.startTime,
           endTime: r.endTime,
-          weekType: 'ALL' as const,
+          weekType: r.weekType ?? 'ALL',
           code: r.courseCode,
           title: r.courseTitle,
           groupNumber: r.groupNumber,
@@ -128,7 +128,7 @@ export function AdminWeeklyBoardPage() {
           <table className="w-full border-collapse text-right text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/60 text-muted-foreground">
-                <th className="p-2">روز</th><th className="p-2">ساعت</th><th className="p-2">درس</th>
+                <th className="p-2">روز</th><th className="p-2">هفته</th><th className="p-2">ساعت</th><th className="p-2">درس</th>
                 <th className="p-2 text-center">گروه</th><th className="p-2">استاد</th><th className="p-2">کلاس</th>
                 <th className="p-2 text-center">ظرفیت</th>
               </tr>
@@ -137,6 +137,7 @@ export function AdminWeeklyBoardPage() {
               {filtered.map((r, i) => (
                 <tr key={`${r.offeringId}-${i}`} className="border-b border-border/50 last:border-0">
                   <td className="p-2">{r.dayOfWeek == null ? '—' : DAYS[r.dayOfWeek]}</td>
+                  <td className="p-2">{r.weekType === 'EVEN' ? 'زوج' : r.weekType === 'ODD' ? 'فرد' : r.weekType === 'BOTH' ? 'زوج/فرد' : 'هر هفته'}</td>
                   <td className="p-2 font-mono" dir="ltr">{faDigits(r.startTime)}–{faDigits(r.endTime)}</td>
                   <td className="p-2 font-semibold">{r.courseTitle} <span className="font-mono text-[10px] text-muted-foreground" dir="ltr">{r.courseCode}</span></td>
                   <td className="p-2 text-center">{faNumber(r.groupNumber)}</td>
