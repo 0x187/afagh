@@ -65,7 +65,7 @@ export function evaluateComprehensiveExam(
     v.comprehensive_exam_alternatives.includes(input.approvedAlternative) &&
     input.alternativeConfirmed;
 
-  // مهلتهای مادههای ۳۲/۳۳/۴۵
+  // مهلت‌های ماده‌های ۳۲/۳۳/۴۵
   if (input.supervisorAssignedSemester == null) {
     warnings.push(`استاد راهنما هنوز معرفی نشده است؛ مهلت تا نیمسال ${v.supervisor_deadline_semester} است.`);
   } else if (input.supervisorAssignedSemester > v.supervisor_deadline_semester) {

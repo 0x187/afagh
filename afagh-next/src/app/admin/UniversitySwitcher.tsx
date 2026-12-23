@@ -4,18 +4,18 @@ import { uniDot } from '@/lib/university-theme';
  * انتخاب «دانشگاه فعال» — با POST ساده به `/api/scope/university`.
  *
  * ⚠ چرا `<details>` بومی و نه دکمهٔ React؟
- *   نسخهٔ قبلی با `useState` باز/بسته می‌شد؛ اگر هایدریشن صفحه انجام نشود
- *   (باندل کهنه پس از استقرار، خطای JS، شبکهٔ کند) کلیک روی دکمه هیچ کاری
- *   نمی‌کند و کاربر فکر می‌کند سوییچر خراب است. `<details>/<summary>` را
- *   خودِ مرورگر مدیریت می‌کند: **بدون جاوااسکریپت** باز می‌شود و هر گزینه
- *   یک فرم POST معمولی است.
+ * نسخهٔ قبلی با `useState` باز/بسته می‌شد؛ اگر هایدریشن صفحه انجام نشود
+ * (باندل کهنه پس از استقرار، خطای JS، شبکهٔ کند) کلیک روی دکمه هیچ کاری
+ * نمی‌کند و کاربر فکر می‌کند سوییچر خراب است. `<details>/<summary>` را
+ * خودِ مرورگر مدیریت می‌کند: **بدون جاوااسکریپت** باز می‌شود و هر گزینه
+ * یک فرم POST معمولی است.
  *
  * نکته: فرم با POST کامل صفحه را ترک می‌کند، پس بستن دستی لازم نیست.
  */
 export default function UniversitySwitcher({
   universities, currentCode, buttonClass,
 }: {
-  universities: { code: string; title: string; kind: string }[];
+  universities: { code: string; title: string; kind: string; logoUrl?: string | null }[];
   currentCode: string;
   buttonClass?: string;
 }) {
@@ -28,7 +28,12 @@ export default function UniversitySwitcher({
         title="دانشگاه فعال — همهٔ لیست‌ها بر اساس این انتخاب فیلتر می‌شود"
         className={`${buttonClass ?? 'bg-indigo-700 hover:bg-indigo-600 border-indigo-500'} list-none [&::-webkit-details-marker]:hidden text-white border rounded-lg px-2 py-1.5 text-xs font-bold cursor-pointer flex items-center gap-1.5 select-none`}
       >
-        <span className={`inline-block w-2.5 h-2.5 rounded-full ${uniDot(cur.code)} ring-1 ring-white/40`} />
+        {cur.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={cur.logoUrl} alt="" className="w-5 h-5 rounded bg-white object-contain p-px shrink-0" />
+        ) : (
+          <span className={`inline-block w-2.5 h-2.5 rounded-full ${uniDot(cur.code)} ring-1 ring-white/40`} />
+        )}
         <span className="max-w-36 truncate">{cur.title}{cur.kind === 'DISSOLVED' ? ' (منحله)' : ''}</span>
         <span className="text-3xs opacity-70">▾</span>
       </summary>
@@ -45,7 +50,12 @@ export default function UniversitySwitcher({
                   active ? 'bg-slate-700 font-extrabold text-white' : 'text-slate-200 hover:bg-slate-800'
                 }`}
               >
-                <span className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${uniDot(u.code)}`} />
+                {u.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={u.logoUrl} alt="" className="w-5 h-5 rounded bg-white object-contain p-px shrink-0" />
+                ) : (
+                  <span className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${uniDot(u.code)}`} />
+                )}
                 <span className="flex-1 truncate">
                   {u.title}{u.kind === 'DISSOLVED' ? ' (منحله)' : ''}
                 </span>

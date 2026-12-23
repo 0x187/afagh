@@ -94,7 +94,7 @@ export default function ClassroomRowForm(props: Props) {
       )}
       <label className="flex items-center gap-1 text-slate-500">
         <input type="checkbox" name="isExamHall" value="1" defaultChecked={isExamHall === 1} className="w-4 h-4" />
-        قابل استفاده به عنوان سالن امتحان
+        قابل استفاده به‌عنوان سالن امتحان
       </label>
       <label className="text-slate-500">
         ظرفیت امتحان

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { verifyExamTicket } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
         <div className="w-full max-w-lg">
           <div className={`space-y-4 rounded-3xl border-2 p-6 text-center shadow-2xl ${tone === 'amber' ? 'border-amber-500 bg-slate-900' : 'border-rose-500 bg-slate-900'}`}>
             <div className={`mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl ${tone === 'amber' ? 'bg-amber-950 text-amber-300' : 'bg-rose-950 text-rose-400'}`}>
-              {tone === 'amber' ? '⚠' : '✕'}
+              {tone === 'amber' ? <><span aria-hidden="true">{"⚠"}</span></> : '✕'}
             </div>
             <div>
               <h2 className={`text-xl font-black ${tone === 'amber' ? 'text-amber-300' : 'text-rose-400'}`}>
@@ -65,6 +66,9 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-4 font-sans text-slate-100" dir="rtl">
+      <header className="sticky top-0 z-40 mb-4 w-full border-b border-slate-800 bg-slate-950 py-3 print:hidden">
+        <p className="text-sm font-black text-white">گیت ورود به حوزهٔ امتحانات دانشگاه آفاق</p>
+      </header>
       <div className="w-full max-w-lg space-y-5 rounded-3xl border border-indigo-900/60 bg-slate-900 p-6 shadow-2xl">
         {/* سربرگ */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -91,8 +95,8 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
               <img src={photo} alt="عکس دانشجو" className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center text-slate-500">
-                <span className="text-2xl">👤</span>
-                <span className="mt-1 text-[9px] font-bold">بدون عکس</span>
+                <span className="text-2xl" aria-hidden>👤</span>
+                <span className="mt-1 text-xs font-bold">بدون عکس</span>
               </div>
             )}
           </div>
@@ -120,7 +124,7 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
 
         {/* برنامهٔ امتحانات */}
         <div className="space-y-3 text-xs">
-          <h2 className="font-bold text-slate-300">📋 دروس امتحانی و صندلی‌های تخصیص‌یافته:</h2>
+          <h2 className="font-bold text-slate-300"><span aria-hidden>📋</span> دروس امتحانی و صندلی‌های تخصیص‌یافته:</h2>
           {res.exams.length === 0 ? (
             <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-center text-slate-400">
               برای این دانشجو در ترم جاری امتحانی زمان‌بندی نشده است.
@@ -135,10 +139,10 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-2xs text-slate-400">
-                  <div>📅 تاریخ: {faNum(ex.examDate) || '—'}</div>
-                  <div>⏱️ ساعت: {faNum(ex.examTime)}</div>
-                  <div>🏛️ سالن: {ex.hallName ?? '—'}{ex.buildingName ? ` (${ex.buildingName})` : ''}</div>
-                  <div>👨‍🏫 استاد: {ex.professorName ?? '—'}</div>
+                  <div><span aria-hidden>📅</span> تاریخ: {faNum(ex.examDate) || '—'}</div>
+                  <div><span aria-hidden>⏱️</span> ساعت: {faNum(ex.examTime)}</div>
+                  <div><span aria-hidden>🏛️</span> سالن: {ex.hallName ?? '—'}{ex.buildingName ? ` (${ex.buildingName})` : ''}</div>
+                  <div><span aria-hidden>👨‍🏫</span> استاد: {ex.professorName ?? '—'}</div>
                 </div>
               </div>
             ))
@@ -146,7 +150,7 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
         </div>
 
         <div className="text-center font-mono text-3xs text-slate-500">
-          استعلام زنده در {new Date(res.checkedAt).toLocaleString('fa-IR')}
+          استعلام زنده در {formatJalaliDateTime(res.checkedAt)}
         </div>
 
         <Link prefetch={false}

@@ -202,6 +202,8 @@ async function main(): Promise<void> {
     buildPrereq: async (_s: number) => ({ passed: new Map(), ruleByCourse: new Map(), titles: new Map(), defaultPassing: 10 }),
     getDebtThreshold: async () => 0,
     notifyEnrollmentDone: async (a: { userId: number; registered: string[]; waitlisted: string[] }) => { counters.notified++; counters.notifiedPayload = a; },
+    requireChart: false,
+    resolveCurriculumScope: async () => ({ resolved: false, reason: 'NO_MAJOR_OR_DEGREE', versionId: null, versionCode: null, planningMode: 'TERM_MAPPED', courseIds: new Set(), recommendedByCourse: new Map(), grantedCourseIds: new Set() }),
   });
 
   const freshCounters = () => ({ seatCalls: 0, releaseCalls: 0, wlCalls: 0, wlSeq: 0, warmupCalls: 0, claimCalls: 0, freshCalls: 0, freshIds: [] as number[], compCalls: 0, notified: 0, notifiedPayload: null as any });
@@ -389,6 +391,8 @@ async function main(): Promise<void> {
         buildPrereq: async () => ({ passed: new Map(), ruleByCourse: new Map(), titles: new Map(), defaultPassing: 10 }),
         getDebtThreshold: async () => 0,
         notifyEnrollmentDone: async () => {},
+        requireChart: false,
+        resolveCurriculumScope: async () => ({ resolved: false, reason: 'NO_MAJOR_OR_DEGREE', versionId: null, versionCode: null, planningMode: 'TERM_MAPPED', courseIds: new Set(), recommendedByCourse: new Map(), grantedCourseIds: new Set() }),
       };
       const out = await M.processQueuedSubmit(2000 + i, 100 + i, false, deps);
       return { out, releases };

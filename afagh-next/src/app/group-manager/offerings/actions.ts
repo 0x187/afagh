@@ -8,7 +8,7 @@ import { cart_items, course_offerings, schedules } from '@/db/schema';
 import { back, courseInDept, num, optNum, requireDepHead, str } from '@/lib/group-manager';
 import {
   capacityWarning, detectScheduleConflicts, findDuplicateOffering,
-  professorInUniversity, readClassroom, roomAllowedForSchedule, validateEntryYearRange,
+  professorInUniversity, readClassroom, roomAllowedForSchedule, validateEntrySemesterRange,
   validateScheduleWindow,
 } from '@/lib/offering-scheduling';
 
@@ -34,7 +34,8 @@ export async function createOfferingAction(fd: FormData) {
   const termId = num(fd, 'termId');
   // H3: بازهٔ وارونهٔ سال ورودی ارائه را برای همه نامرئی می‌کند — خطای پیکربندی
   const ys = optNum(fd, 'ys'), ye = optNum(fd, 'ye');
-  const eyErr = validateEntryYearRange(ys, ye);
+  const termStart = optNum(fd, 'termStart'), termEnd = optNum(fd, 'termEnd');
+  const eyErr = validateEntrySemesterRange(ys, termStart, ye, termEnd);
   if (eyErr) back('/group-manager/offerings', 'err', eyErr);
   // وقتی چارت تحصیلی در انتخاب واحد الزامی نیست، هدف‌گیریِ هر ارائه تنها راه
   // کنترلِ دسترسی است → رشتهٔ مجاز و بازهٔ ورودی باید حتماً مشخص شوند.
@@ -51,6 +52,7 @@ export async function createOfferingAction(fd: FormData) {
     waitlistCapacity: num(fd, 'waitCap'), professorId,
     targetDegreeLevelId: optNum(fd, 'deg'), targetMajorId: optNum(fd, 'major'),
     entryYearStart: ys, entryYearEnd: ye,
+    entryTermStart: termStart, entryTermEnd: termEnd,
     universityId: me.universityId ?? null,
   }).returning({ id: course_offerings.id });
   revalidatePath('/group-manager/offerings');
@@ -73,7 +75,8 @@ export async function updateOfferingAction(fd: FormData) {
   if (dupId != null) back('/group-manager/offerings', 'err', 'این درس با همین گروه در ترم جاری قبلاً ارائه شده است.');
   // H3: بازهٔ وارونهٔ سال ورودی — خطای پیکربندی (ارائه برای همه نامرئی می‌شود)
   const ys = optNum(fd, 'ys'), ye = optNum(fd, 'ye');
-  const eyErr = validateEntryYearRange(ys, ye);
+  const termStart = optNum(fd, 'termStart'), termEnd = optNum(fd, 'termEnd');
+  const eyErr = validateEntrySemesterRange(ys, termStart, ye, termEnd);
   if (eyErr) back('/group-manager/offerings', 'err', eyErr);
   // وقتی چارت تحصیلی در انتخاب واحد الزامی نیست، هدف‌گیریِ هر ارائه تنها راه
   // کنترلِ دسترسی است → رشتهٔ مجاز و بازهٔ ورودی باید حتماً مشخص شوند.
@@ -87,6 +90,7 @@ export async function updateOfferingAction(fd: FormData) {
     professorId,
     targetDegreeLevelId: optNum(fd, 'deg'), targetMajorId: optNum(fd, 'major'),
     entryYearStart: ys, entryYearEnd: ye,
+    entryTermStart: termStart, entryTermEnd: termEnd,
   }).where(eq(course_offerings.id, id));
   revalidatePath('/group-manager/offerings');
   revalidatePath('/student/enroll');
@@ -98,7 +102,7 @@ export async function deactivateOfferingAction(fd: FormData) {
   const id = num(fd, 'id');
   if (!(await offeringInDept(id, deptId))) back('/group-manager/offerings', 'err', 'این ارائه متعلق به گروه شما نیست.');
   const [cur] = await db.select().from(course_offerings).where(eq(course_offerings.id, id)).limit(1);
-  // سبدهای کهنه حاوی این ارائه در هر دو مسیر پاک می‌شوند (G4): ثبت نهایی
+  // سبد‌های کهنه حاوی این ارائه در هر دو مسیر پاک می‌شوند (G4): ثبت نهایی
   // دیگر isActive=0 را قبول نمی‌کند و سبد نباید ردیف مرده نگه دارد.
   await db.delete(cart_items).where(eq(cart_items.offeringId, id));
   if (cur.enrolledCount > 0) {

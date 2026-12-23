@@ -6,6 +6,7 @@ import { saveAs } from 'file-saver';
 import FinancialTranscript from '@/components/FinancialTranscript';
 import { doPrintTranscript } from '@/components/print-transcript';
 import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, LineElement, PointElement);
 
@@ -44,6 +45,11 @@ interface StatementRow {
   netPayable: number;
   coursesBasis?: 'TARIFF' | 'LEDGER';
   tariffGroupCode?: string | null;
+  // ── چهار کد سربرگ ترم کارنامهٔ نوع الف (از دیتابیس) ──
+  variablePriceCode?: string | null;
+  fixedPriceCode?: string | null;
+  initialFixedPriceCode?: string | null;
+  initialVariablePriceCode?: string | null;
   courses?: {
     courseCode: string | null;
     courseTitle: string | null;
@@ -57,6 +63,10 @@ interface StatementRow {
     courseNature?: string | null;
     theoreticalUnits?: number;
     practicalUnits?: number;
+    // ── ستونهای کارنامهٔ مالی نوع الف ──
+    selectionType?: string | null;
+    gradeStatusCode?: string | null;
+    tuitionCoefficient?: number | null;
   }[];
 }
 
@@ -64,9 +74,17 @@ interface Props {
   studentId: number;
   studentName: string;
   studentCode: string;
+  /** کد رشته / کد مقطع و عنوانشان — سربرگ کارنامهٔ نوع الف */
+  majorCode?: string | null;
+  degreeCode?: string | null;
+  majorTitle?: string | null;
+  degreeTitle?: string | null;
   universityTitle?: string | null;
   logoUrl?: string | null;
-  verify?: { url: string; qr: string; expiresAt: string | null } | null;
+  verify?: { url: string; qr: string; expiresAt: string | null; code?: string | null } | null;
+  /** صادرکنندهٔ نسخه (فوتر «چاپ/صدور توسط …») — از سرور */
+  issuerName?: string | null;
+  issuerRole?: string | null;
 }
 
 function generateCSV(data: StatementRow[], studentName: string, studentCode: string): string {
@@ -76,7 +94,7 @@ function generateCSV(data: StatementRow[], studentName: string, studentCode: str
     fa(d.subjectAdditive), fa(d.subjectDeductive), fa(d.sponsorship), fa(d.payments), fa(d.posPayments), fa(d.loans), fa(d.balance)
   ]);
   const titleRow = [`صورت حساب مالی - ${studentName} (${studentCode})`, '', '', '', '', '', '', '', '', '', '', '', ''];
-  const dateRow = [`تاریخ: ${new Date().toLocaleString('fa-IR')}`, '', '', '', '', '', '', '', '', '', '', '', ''];
+  const dateRow = [`تاریخ: ${formatJalaliDateTime(new Date())}`, '', '', '', '', '', '', '', '', '', '', '', ''];
   return [titleRow, dateRow, headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
 }
 
@@ -90,7 +108,7 @@ function generateText(data: StatementRow[], studentName: string, studentCode: st
     .map((v, i) => pad(v, colWidths[i])).join(' | ')).join('\n');
   const totals = ['جمع کل', '', fa(data.reduce((s, d) => s + d.tuitionFixed, 0)), fa(data.reduce((s, d) => s + d.tuitionVariable, 0)), fa(data.reduce((s, d) => s + d.discountFixed, 0)), fa(data.reduce((s, d) => s + d.discountVariable, 0)), fa(data.reduce((s, d) => s + d.subjectAdditive, 0)), fa(data.reduce((s, d) => s + d.subjectDeductive, 0)), fa(data.reduce((s, d) => s + d.sponsorship, 0)), fa(data.reduce((s, d) => s + d.payments, 0)), fa(data.reduce((s, d) => s + d.posPayments, 0)), fa(data.reduce((s, d) => s + d.loans, 0)), fa(data.reduce((s, d) => s + d.balance, 0))]
     .map((v, i) => pad(v, colWidths[i])).join(' | ');
-  return `صورت حساب مالی - ${studentName} (${studentCode})\nتاریخ: ${new Date().toLocaleString('fa-IR')}\n\n${headerLine}\n${sepLine}\n${body}\n${sepLine}\n${totals}`;
+  return `صورت حساب مالی - ${studentName} (${studentCode})\nتاریخ: ${formatJalaliDateTime(new Date())}\n\n${headerLine}\n${sepLine}\n${body}\n${sepLine}\n${totals}`;
 }
 
 /** کارت خلاصهٔ عددی بالای صورت‌حساب */
@@ -105,7 +123,10 @@ function SumBox({ icon, label, value, tone, sub }: { icon: string; label: string
   );
 }
 
-export default function StudentStatementClient({ studentId, studentName, studentCode, universityTitle, logoUrl, verify }: Props) {
+export default function StudentStatementClient({
+  studentId, studentName, studentCode, majorCode, degreeCode, majorTitle, degreeTitle,
+  universityTitle, logoUrl, verify, issuerName, issuerRole,
+}: Props) {
   const [data, setData] = useState<StatementRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'table' | 'chart'>('table');
@@ -191,7 +212,7 @@ export default function StudentStatementClient({ studentId, studentName, student
   /** چاپ: همان منطق کارنامهٔ تحصیلی (کپی ایزولهٔ .transcript-print-area + A4) */
   const printStatement = () => doPrintTranscript('landscape');
 
-  if (loading) return <div className="card p-6 text-center text-slate-500">⏳ در حال بارگذاری صورت حساب...</div>;
+  if (loading) return <div className="card p-6 text-center text-slate-500"><span aria-hidden="true">⏳</span> در حال بارگذاری صورت حساب...</div>;
 
   const totals = data.reduce(
     (acc, d) => ({
@@ -215,34 +236,35 @@ export default function StudentStatementClient({ studentId, studentName, student
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-l from-slate-800 via-indigo-900 to-indigo-700 p-4 text-white shadow-lg print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-base font-black sm:text-lg">📄 صورت‌حساب مالی — {studentName}</h1>
+            <h1 className="text-base font-black sm:text-lg"><span aria-hidden="true">📄</span> صورت‌حساب مالی — {studentName}</h1>
             <p className="mt-1 text-2xs text-indigo-100/90">
               شمارهٔ دانشجویی: <span dir="ltr" className="font-mono">{studentCode}</span> — ۹ مشخصهٔ سما (ثابت/متغیر/پرداختی/تخفیف ثابت/متغیر/موضوعی + و − /بنیاد/وام)
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={printStatement} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm">
-              🖨️ چاپ / PDF رسمی
+              
+              <span aria-hidden="true">🖨️</span> چاپ / PDF رسمی
             </button>
             <button
               onClick={() => setViewMode(v => v === 'table' ? 'chart' : 'table')}
               className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
             >
-              {viewMode === 'table' ? '📊 نمودار روند' : '📊 بستن نمودار'}
+              {viewMode === 'table' ? <><span aria-hidden="true">{"📊"}</span>{" نمودار روند"}</> : <><span aria-hidden="true">{"📊"}</span>{" بستن نمودار"}</>}
             </button>
             <button
               onClick={exportCSV}
               disabled={exporting === 'csv'}
               className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
             >
-              {exporting === 'csv' ? '⏳…' : '📥 CSV'}
+              {exporting === 'csv' ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📥"}</span>{" CSV"}</>}
             </button>
             <button
               onClick={exportText}
               disabled={exporting === 'txt'}
               className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
             >
-              {exporting === 'txt' ? '⏳…' : '📥 متن'}
+              {exporting === 'txt' ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📥"}</span>{" متن"}</>}
             </button>
           </div>
         </div>
@@ -271,7 +293,7 @@ export default function StudentStatementClient({ studentId, studentName, student
       {/* سند رسمی — همیشه رندر می‌شود تا چاپ از هر حالتی درست خروجی دهد */}
       <div className="print-area">
         <FinancialTranscript
-          student={{ fullName: studentName, studentCode }}
+          student={{ fullName: studentName, studentCode, majorCode, degreeCode, majorTitle, degreeTitle }}
           terms={data.map((d) => ({
             termId: d.termId,
             termTitle: d.termTitle,
@@ -296,13 +318,19 @@ export default function StudentStatementClient({ studentId, studentName, student
             courses: d.courses ?? [],
             coursesBasis: d.coursesBasis ?? 'LEDGER',
             tariffGroupCode: d.tariffGroupCode ?? null,
+            variablePriceCode: d.variablePriceCode ?? null,
+            fixedPriceCode: d.fixedPriceCode ?? null,
+            initialFixedPriceCode: d.initialFixedPriceCode ?? null,
+            initialVariablePriceCode: d.initialVariablePriceCode ?? null,
           }))}
           totals={totals}
           showEvents={false}
           viewerRole="FINANCE"
           universityTitle={universityTitle}
           logoUrl={logoUrl}
-          verifyBlock={verify ? <FinanceVerifyBlock url={verify.url} qr={verify.qr} expiresAt={verify.expiresAt} /> : undefined}
+          issuerName={issuerName ?? undefined}
+          issuerRole={issuerRole ?? undefined}
+          verifyBlock={verify ? <FinanceVerifyBlock url={verify.url} qr={verify.qr} expiresAt={verify.expiresAt} code={verify.code} /> : undefined}
         />
       </div>
     </div>

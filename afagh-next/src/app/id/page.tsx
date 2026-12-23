@@ -53,7 +53,8 @@ export default function SecurityGuardScannerPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-4 font-sans text-slate-100" dir="rtl">
       <div className="w-full max-w-md space-y-6 rounded-3xl border border-indigo-900/60 bg-slate-900 p-6 text-center shadow-2xl sm:p-8">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-700 to-indigo-500 text-2xl font-black text-white shadow-lg shadow-indigo-600/40">
-          🛡️
+          
+          <span aria-hidden="true">🛡️</span>
         </div>
 
         <div>
@@ -64,7 +65,7 @@ export default function SecurityGuardScannerPage() {
         {/* نمای دوربین */}
         <div className="group relative flex h-48 w-full flex-col items-center justify-center space-y-2 overflow-hidden rounded-2xl border-2 border-dashed border-indigo-500/60 bg-slate-950">
           <div className="absolute inset-x-8 top-1/2 h-0.5 animate-pulse bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-          <span className="text-3xl">📷</span>
+          <span className="text-3xl"><span aria-hidden="true">📷</span></span>
           <span className="text-xs font-bold text-slate-400">بارکد کارت دانشجویی را در کادر قرار دهید</span>
         </div>
 
@@ -79,7 +80,8 @@ export default function SecurityGuardScannerPage() {
             dir="ltr"
           />
           <button type="submit" className="w-full rounded-xl bg-indigo-600 py-3 text-xs font-black text-white shadow-lg transition hover:bg-indigo-500">
-            🔍 بررسی وضعیت کارت در پایگاه داده
+            
+            <span aria-hidden="true">🔍</span> بررسی وضعیت کارت در پایگاه داده
           </button>
         </form>
 
@@ -100,7 +102,7 @@ export default function SecurityGuardScannerPage() {
               disabled={busy}
               className="rounded-xl bg-slate-800 px-4 text-xs font-bold text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
             >
-              {busy ? '⏳' : 'استعلام'}
+              {busy ? <><span aria-hidden="true">{"⏳"}</span></> : 'استعلام'}
             </button>
           </div>
           {message && <p className="text-2xs font-bold text-amber-300">{message}</p>}

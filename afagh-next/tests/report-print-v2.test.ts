@@ -61,8 +61,8 @@ ok(/universityLogoUrl: uniRow\?\.logoUrl\?\.trim\(\) \|\| globalLogo\.trim\(\)/.
   'اولویت: آرم دانشگاه ← آرم سراسری تنظیمات');
 ok(/getReportPrintBrand\(signerForm/.test(actions), 'مراکز گزارش از همان منبع واحد هویت چاپی استفاده میکنند');
 const meta = /<div className="rp-meta">[\s\S]*?<\/div>/.exec(printCompCode)?.[0] ?? '';
-ok(/تعداد ردیفها/.test(meta) && /تاریخ تهیۀ گزارش/.test(meta), 'ردیف متا دو قلم دارد');
-ok(meta.indexOf('تعداد ردیفها') < meta.indexOf('تاریخ تهیۀ گزارش'),
+ok(/تعداد ردیف‌ها/.test(meta) && /تاریخ تهیۀ گزارش/.test(meta), 'ردیف متا دو قلم دارد');
+ok(meta.indexOf('تعداد ردیف‌ها') < meta.indexOf('تاریخ تهیۀ گزارش'),
   'در RTL، تاریخ دومین فرزند است ⇒ سمت چپ قرار میگیرد');
 
 console.log('\n— ۲) شمارهگذاری واقعی برگهها (نه «صفحۀ ۱ از ۱» وب) —');
@@ -86,7 +86,7 @@ ok(/export async function getFormSigners\(form: string\)/.test(settings),
   'هلپر خواندن امضاکنندگان به تفکیک فرم وجود دارد');
 ok(/signerForm: 'finance-report'/.test(financePage) && /signerForm: 'edu-report'/.test(eduPage),
   'هر مرکز گزارش، فرم امضای خودش را به سرور میدهد');
-ok(/امضاکنندگان فرمها و اسناد/.test(settings), 'گروه تنظیمات امضاکنندگان در پنل مدیر دیده میشود');
+ok(/امضاکنندگان فرم‌ها و اسناد/.test(settings), 'گروه تنظیمات امضاکنندگان در پنل مدیر دیده میشود');
 
 console.log('\n— ۴) اعداد بلند دیگر به ستون تاریخ سرریز نمیکنند —');
 const numRule = /#report-print-root table\.rp-table td\.rp-num \{[\s\S]*?\}/.exec(globals)?.[0] ?? '';
@@ -99,7 +99,7 @@ ok(/شماره\|فیش\|حساب\|پیگیری\|سند\|شناسه\|کد\|شبا
 
 console.log('\n— ۵) فیلتر ترم: یک / چند / همه —');
 ok(/useState<'one' \| 'many' \| 'all'>/.test(client), 'فیلتر ترم سه حالت دارد');
-ok(/<option value="all">همهٔ ترمها<\/option>/.test(client), 'گزینهٔ «همهٔ ترمها» در UI هست');
+ok(/<option value="all">همهٔ ترم‌ها<\/option>/.test(client), 'گزینهٔ «همهٔ ترمها» در UI هست');
 ok(/<option value="many">چند ترم…<\/option>/.test(client), 'گزینهٔ «چند ترم» در UI هست');
 ok(/manyTerms/.test(client) && /type="checkbox"/.test(client), 'چند ترم با چکباکس انتخاب میشوند');
 ok(/termMode === 'all' \? '' :/.test(clientCode), 'همهٔ ترمها = فیلتر ترم خالی (بدون فیلتر SQL)');

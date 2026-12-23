@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { getBbbConfig } from '@/lib/settings';
 
 // فراخوانی‌های سمت سرور به API بیگ‌بلوباتن (create / isMeetingRunning / getMeetingInfo).
-// کلید مخفی و رمزهای عمومی فقط در سرور استفاده می‌شوند و هرگز به مرورگر نمی‌روند.
+// کلید مخفی و رمز‌های عمومی فقط در سرور استفاده می‌شوند و هرگز به مرورگر نمی‌روند.
 // نام جلسه‌ها ثابت و بر پایهٔ شناسهٔ ارائه است، پس ساخت دوباره بی‌خطر (idempotent) است.
 
 type BbbConfig = Awaited<ReturnType<typeof getBbbConfig>>;

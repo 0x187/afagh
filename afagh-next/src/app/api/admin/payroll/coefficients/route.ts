@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     const rawBody = await req.json();
     const result = coefficientSchema.safeParse(rawBody);
     if (!result.success) {
-      return NextResponse.json({ ok: false, error: 'پارامترهای نامعتبر' }, { status: 400 });
+      return NextResponse.json({ ok: false, error: 'پارامتر‌های نامعتبر' }, { status: 400 });
     }
     const { ruleName, multiplier } = result.data;
     const uni = await getCurrentUniversity().catch(() => null);

@@ -72,9 +72,17 @@ export async function setSessionLock(userId: number): Promise<void> {
 export async function clearSessionLock(userId: number): Promise<void> {
   mem.delete(userId);
   pendingClear.add(userId);
-  await flushClears();
-  // بازگشایی = فعالیت: ساعت بیکاری از این لحظه از نو شمرده شود، وگرنه بلافاصله دوباره قفل می‌شد
-  await touchActivity(userId);
+  // نوشتن اجباری (دور زدن breaker + تلاش مجدد): tombstone قفل باید حتماً به
+  // Redis برسد، وگرنه worker بعدی همان «۱» کهنه را می‌خواند و کاربر پس از
+  // ورود و رمزِ درست دوباره صفحهٔ قفل می‌بیند. پاک‌سازی‌های عقب‌افتادهٔ
+  // باقی‌مانده در فراخوانی‌های بعدی (flushClears) تلاش می‌شوند.
+  const cleared = await forceSet(KEY(userId), '0', TTL_SEC);
+  if (cleared) pendingClear.delete(userId);
+  // بازگشایی = فعالیت: ساعت بیکاری از این لحظه از نو شمرده شود، وگرنه بلافاصله دوباره قفل می‌شد.
+  // لمسِ اجباری: مسیر عادی best-effort است و در استقرار چند-worker، نوشتنِ
+  // درون‌حافظه‌ایِ workerِ لاگین برای worker بعدی نامرئی می‌ماند (ریشهٔ باگ
+  // انقضای فوری)؛ این مسیر با تلاش مجدد تا رسیدن به Redis اصرار می‌کند.
+  await touchActivityNow(userId);
 }
 
 /** آیا کاربر هم‌اکنون قفل است؟ (layoutها هنگام رندر می‌خوانند) */
@@ -145,6 +153,53 @@ export async function touchActivity(userId: number, at: number = Date.now()): Pr
   seenMem.set(userId, at);
   pendingSeen.set(userId, at);
   await flushSeen();
+}
+
+async function waitRedisReady(timeoutMs = 400): Promise<void> {
+  if (lockRedis.status === 'ready') return;
+  await new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, timeoutMs);
+    lockRedis.once('ready', () => { clearTimeout(t); resolve(); });
+  });
+}
+
+/**
+ * نوشتن اجباریِ مقاومِ یک کلید: دور زدن breaker و تلاش مجدد تا آماده‌شدن
+ * اتصال. فقط برای مسیرهای حساس (ورود/بازگشایی/ترمیم نشست تازه)؛ مسیرهای
+ * عادی همچنان best-effort با breaker می‌مانند تا درخواست‌های معمولی معطل نشوند.
+ */
+async function forceSet(key: string, value: string, ttlSec: number): Promise<boolean> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await waitRedisReady(400);
+      await lockRedis.set(key, value, 'EX', ttlSec);
+      downUntil = 0;
+      return true;
+    } catch {
+      if (attempt < 3) await new Promise((r) => setTimeout(r, 300 * attempt));
+    }
+  }
+  console.warn(JSON.stringify({ evt: 'sess_redis_force_failed', attempts: 3 }));
+  return false;
+}
+
+/**
+ * لمسِ اجباریِ فعالیت — مسیر ورود و ترمیم نشست تازه. برخلاف `touchActivity`
+ * که best-effort است و شکستش فقط در حافظهٔ همین پروسه می‌ماند (در استقرار
+ * چند-worker نامرئی برای بقیه)، این تابع اصرار می‌کند تا مقدار در Redis
+ * (منبع حقیقت همهٔ workerها) بنشیند.
+ */
+export async function touchActivityNow(userId: number): Promise<void> {
+  const at = Date.now();
+  seenMem.set(userId, at);
+  pendingSeen.set(userId, at);
+  const ok = await forceSet(SEEN_KEY(userId), String(at), SEEN_TTL_SEC);
+  if (ok && pendingSeen.get(userId) === at) pendingSeen.delete(userId);
+}
+
+/** رویداد انقضای reaauth — فقط عدد و نام پرتال، هرگز شناسه/نشانه. */
+export function logReauthExpiry(portal: string, awayMin: number, reauthMin: number): void {
+  console.warn(JSON.stringify({ evt: 'sess_reauth_expired', portal, awayMin: Math.round(awayMin), reauthMin }));
 }
 
 /** زمان آخرین فعالیت — null یعنی هنوز برای این کاربر ثبت نشده. */

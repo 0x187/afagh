@@ -12,7 +12,7 @@
  */
 'use server';
 
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { createHash } from 'node:crypto';
 import { db } from '@/db';
@@ -27,14 +27,32 @@ import {
 } from '@/db/schema';
 import { getStaffByUser, isDemoMode, requireRole } from '@/lib/auth';
 import { globalCompliance } from '@/lib/compliance-integrations';
+import { formatJalaliDateTime, formatJalaliTime } from '@/lib/calendar';
+import { assertGradeDeadline, assertMidtermGradeWindow } from '@/lib/grades/finalize-lock';
 import { legacyOtpDigest, newOtpCode, otpDigest, otpEqual } from '@/lib/otp';
 import { rateLimit } from '@/lib/rateLimit';
 import { notifyUserMultichannel, sendSms } from '@/lib/messaging';
 import { ensureGradePersistence, resolveStudentRow } from '@/lib/demo-grades-seed';
 import { logGradeChange, logBulkGradeChange } from '@/lib/grade-change-log';
+import { writeAuditEntry } from '@/lib/audit-writer';
+import {
+  OBJECTION_AUDIT_ACTIONS,
+  buildObjectionAuditDetails,
+  validateProfessorReply,
+} from '@/lib/grade-objection-core';
 import { resolveSamaGradeStatusCode } from '@/lib/resolve-sama-code';
 import type { StudentGradeField } from './types';
-import { DEFAULT_RUBRIC, SCORE_FIELDS, rubricFieldMax } from './grades-core';
+import {
+  COMPONENT_SCORE_COLUMN,
+  DEFAULT_RUBRIC,
+  EXPLICIT_FINAL_SCORE_FIELD,
+  SCORE_FIELDS,
+  calculateFinalFromComponents,
+  isComponentScoreField,
+  isExplicitFinalScoreField,
+  rubricFieldMax,
+  type ComponentScores,
+} from './grades-core';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // انواع
@@ -58,7 +76,7 @@ export interface SaveGradePayload {
   studentCode: string;
   fullName: string;
   entryYear: number;
-  field: StudentGradeField;
+  field: StudentGradeField | typeof EXPLICIT_FINAL_SCORE_FIELD;
   value: number | null;     // null = پاک کردن
   rubricMax: number;        // سقف بارم همان فیلد (برای اعتبارسنجی سمت سرور)
   coTaughtRole?: 'THEORY' | 'LAB'; // نقش فعلی استاد در درس مشترک
@@ -71,6 +89,55 @@ function fail(err: unknown): SaveGradeState {
 
 function invalid(message: string): SaveGradeState {
   return { ok: false, error: message };
+}
+
+/** ستون‌های جزء نمره در یک ردیف enrollments (همه numeric ⇒ رشته یا NULL) */
+type EnrollmentComponentRow = {
+  midtermScore: string | null;
+  finalExamScore: string | null;
+  homeworkScore: string | null;
+  participationScore: string | null;
+  theoryProfScore: string | null;
+  labProfScore: string | null;
+  practicalScore: string | null;
+};
+
+/**
+ * نگاشت ردیف دیتابیس به هفت جزء نمره (منبع واحد برای هر دو مسیر بازمحاسبه).
+ * NULL/نامعتبر ⇒ undefined؛ همان قراردادی که calculateFinalScore با «صفر»
+ * رفتار می‌کند.
+ */
+function componentsOf(row: EnrollmentComponentRow): ComponentScores {
+  const num = (v: string | null): number | undefined => {
+    if (v === null || v === '') return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  return {
+    midtermScore: num(row.midtermScore),
+    finalExamScore: num(row.finalExamScore),
+    homeworkScore: num(row.homeworkScore),
+    participationScore: num(row.participationScore),
+    theoryProfScore: num(row.theoryProfScore),
+    labProfScore: num(row.labProfScore),
+    practicalScore: num(row.practicalScore),
+  };
+}
+
+/**
+ * نسبت‌های سروریِ درس مشترک (از serverCoTeach) → زمینهٔ محاسبهٔ نمرهٔ نهایی.
+ * برای درس تک‌استادی null برمی‌گردد (جمع بارم).
+ */
+function ratiosOf(co: {
+  isCoTaught: boolean;
+  theoryWeightRatio?: number;
+  labWeightRatio?: number;
+}): { theoryWeightRatio: number; labWeightRatio: number } | null {
+  if (!co.isCoTaught || co.theoryWeightRatio === undefined) return null;
+  return {
+    theoryWeightRatio: co.theoryWeightRatio,
+    labWeightRatio: co.labWeightRatio ?? 1 - co.theoryWeightRatio,
+  };
 }
 
 function mergedTargets(payload: { offeringId: number; memberOfferingIds?: number[] }): number[] {
@@ -96,19 +163,36 @@ async function memberOwnershipOk(staffId: number, targets: number[]): Promise<bo
  * نقش/وضعیت درس مشترک از پایگاه داده (مرجع — نه ادعای کلاینت).
  * نگاشت نقش از professor-data.ts: ‏PRACTICAL/LAB → بخش عملی، بقیه → تئوری.
  * درس مشترک = حداقل دو ردیف در offering_professors (همان قاعدهٔ coTaughtPartners).
+ *
+ * نسبت‌های وزنی هم از همین پرس‌وجو (sharePercentage) ساخته می‌شوند تا هر دو
+ * مسیر بازمحاسبهٔ نمرهٔ نهایی (ثبت جزء و دکمهٔ صریح محاسبه) دقیقاً یک منبع
+ * داشته باشند: سهم استاد با بیشترین درصد = سهم تئوری، باقی = سهم عملی
+ * (همان تعریفِ page.tsx در ساخت coTaughtDetails).
  */
 async function serverCoTeach(
   offeringId: number,
   staffId: number,
-): Promise<{ isCoTaught: boolean; role?: 'THEORY' | 'LAB' }> {
+): Promise<{
+  isCoTaught: boolean;
+  role?: 'THEORY' | 'LAB';
+  theoryWeightRatio?: number;
+  labWeightRatio?: number;
+}> {
   const rows = await db
-    .select({ staffId: offering_professors.staffId, role: offering_professors.role })
+    .select({
+      staffId: offering_professors.staffId,
+      role: offering_professors.role,
+      sharePercentage: offering_professors.sharePercentage,
+    })
     .from(offering_professors)
     .where(eq(offering_professors.offeringId, offeringId));
   if (rows.length < 2) return { isCoTaught: false };
   const mine = rows.find(r => r.staffId === staffId);
   const role = mine && (mine.role === 'PRACTICAL' || mine.role === 'LAB') ? 'LAB' as const : 'THEORY' as const;
-  return { isCoTaught: true, role };
+  const lead = rows.slice().sort((a, b) => Number(b.sharePercentage ?? 0) - Number(a.sharePercentage ?? 0))[0];
+  const theoryWeightRatio = Math.max(0, Math.min(1, Number(lead?.sharePercentage ?? 0) / 100));
+  const labWeightRatio = Math.max(0, Math.min(1, 1 - theoryWeightRatio));
+  return { isCoTaught: true, role, theoryWeightRatio, labWeightRatio };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -127,6 +211,14 @@ export async function saveGradeAction(
     // 🔒 مالکیت: فقط استادِ خودِ ارائه می‌تواند نمره ثبت کند (همان الگوی submitTemporaryAction)
     if (!(await memberOwnershipOk(me.id, [payload.offeringId]))) return invalid('شما استاد مسئول این درس نیستید.');
 
+    // 🔒 مهلت ثبت نمره (مهلت اختصاصی ارائه یا مهلت ترم — مقایسه در SQL)
+    const deadline = await assertGradeDeadline(payload.offeringId);
+    if (!deadline.ok) return invalid(deadline.error!);
+    if (payload.field === 'midtermScore') {
+      const midtermWindow = await assertMidtermGradeWindow(payload.offeringId);
+      if (!midtermWindow.ok) return invalid(midtermWindow.error!);
+    }
+
     // 🔒 قفل نهایی: پس از finalize هیچ ویرایشی از این مسیر مجاز نیست.
     // بازگشایی فقط توسط مدیر انجام می‌شود (قلاب آینده: اکشن unfinalize مخصوص ADMIN که
     // gradesFinalizedAt را پاک می‌کند — این‌جا فقط رد می‌کنیم، UI بازگشایی ساخته نمی‌شود).
@@ -140,7 +232,9 @@ export async function saveGradeAction(
     }
 
     // ۱) اعتبارسنجی فیلد
-    if (!SCORE_FIELDS.includes(payload.field)) {
+    // هفت جزء نمره + فیلد صریح «نمرهٔ نهایی» (calculatedFinalScore).
+    // هر چیز دیگری رد می‌شود؛ پس هیچ رشتهٔ دلخواهی به ستون دیتابیس نمی‌رسد.
+    if (!isComponentScoreField(payload.field) && !isExplicitFinalScoreField(payload.field) && !SCORE_FIELDS.includes(payload.field as StudentGradeField)) {
       return invalid('فیلد نمره نامعتبر است.');
     }
 
@@ -184,45 +278,109 @@ export async function saveGradeAction(
       }],
     });
 
-    // ۴) ثبت در enrollments (فقط اگر ردیف‌های واقعی موجود باشند)
+    // ۴) ثبت در enrollments — فقط روی ردیفِ ثبت‌نامِ موجود همان دانشجو
     const row = await resolveStudentRow(payload.offeringId, payload.studentCode);
-    let persisted = false;
-    if (row) {
-      // 🔒 قفل نمرهٔ نهایی‌شده: این اکشن با `onConflictDoUpdate` ردیف را
-      //    DRAFT می‌کرد، یعنی استاد می‌توانست نمرهٔ قطعیِ تأییدشده را خودش
-      //    برگرداند. حالا فقط با درخواست بازگشاییِ تأییدشده ممکن است.
-      {
-        const { assertGradeWriteAllowed } = await import('@/lib/grades/finalize-lock');
-        const gate = await assertGradeWriteAllowed(payload.offeringId);
-        if (!gate.ok) return invalid(gate.error!);
-      }
-      const gradeValue = payload.value === null ? null : String(Number(payload.value.toFixed(2)));
-      await db
-        .insert(enrollments)
-        .values({
-          studentId: row.student.id,
-          offeringId: payload.offeringId,
-          status: 'REGISTERED',
-          gradeValue,
-          gradeStatus: 'DRAFT',
+    if (!row) {
+      // شاملِ ارائهٔ بدون دانشگاه (resolveStudentRow به‌صورت fail-closed null می‌دهد)
+      return invalid('دانشجو با این کد دانشجویی در دانشگاه این ارائه یافت نشد؛ ثبت نمره ممکن نیست.');
+    }
+    if (!row.enrollment) {
+      return invalid('این دانشجو در این ارائه ثبت‌نام نکرده است؛ ثبت نمره ممکن نیست.');
+    }
+    if (row.enrollment.status === 'DROPPED' || row.enrollment.status === 'REJECTED') {
+      return invalid('ثبت‌نام این دانشجو در این ارائه حذف یا رد شده است؛ ثبت نمره ممکن نیست.');
+    }
+    if (row.enrollment.gradeStatus === 'FINALIZED') {
+      return invalid('نمرهٔ این دانشجو قطعی شده است؛ برای تغییر آن درخواست بازگشایی ثبت کنید.');
+    }
+
+    // 🔒 قفل نمرهٔ نهایی‌شده در سطح ارائه: این اکشن پیش‌تر با
+    //    `onConflictDoUpdate` ردیف را DRAFT می‌کرد، یعنی استاد می‌توانست
+    //    نمرهٔ قطعیِ تأییدشده را خودش برگرداند. حالا فقط با درخواست
+    //    بازگشاییِ تأییدشده ممکن است.
+    {
+      const { assertGradeWriteAllowed } = await import('@/lib/grades/finalize-lock');
+      const gate = await assertGradeWriteAllowed(payload.offeringId);
+      if (!gate.ok) return invalid(gate.error!);
+    }
+
+    const storedValue = payload.value === null ? null : String(Number(payload.value.toFixed(2)));
+    // ⚠️ هیچ insert/onConflictDoUpdateای این‌جا نیست: insert می‌توانست ردیفِ
+    //    حذف‌شده را زنده کند یا (با کد دانشجوی هم‌کد) ردیف دانشجوی دیگری را
+    //    بازنویسی کند. فقط به‌روزرسانیِ ردیفِ ثبت‌نامِ همان دانشجو توسط id.
+    if (isComponentScoreField(payload.field)) {
+      // ── مسیر «جزء نمره» ──
+      // ۱) اجزای فعلی همان ردیف را می‌خوانیم (یک SELECT) تا بتوانیم بدون
+      //    دو رفت‌وبرگشت، نمرهٔ نهایی را از «همهٔ» اجزا بازمحاسبه کنیم.
+      const [existing] = await db
+        .select({
+          gradeValue: enrollments.gradeValue,
+          gradeStatus: enrollments.gradeStatus,
+          midtermScore: enrollments.midtermScore,
+          finalExamScore: enrollments.finalExamScore,
+          homeworkScore: enrollments.homeworkScore,
+          participationScore: enrollments.participationScore,
+          theoryProfScore: enrollments.theoryProfScore,
+          labProfScore: enrollments.labProfScore,
+          practicalScore: enrollments.practicalScore,
         })
-        .onConflictDoUpdate({
-          target: [enrollments.studentId, enrollments.offeringId],
-          set: { gradeValue, gradeStatus: 'DRAFT' },
-        });
+        .from(enrollments)
+        .where(eq(enrollments.id, row.enrollment.id))
+        .limit(1);
+      if (!existing) return invalid('ردیف ثبت‌نام این دانشجو یافت نشد؛ ثبت نمره ممکن نیست.');
+
+      // ۲) مقدار ذخیره‌شدهٔ همین فیلد را با اجزای بارگذاری‌شده ادغام می‌کنیم.
+      //    پاک‌سازی (null) یعنی جزء غایب ⇒ مثل calculateFinalScore، صفر.
+      const components = componentsOf(existing);
+      components[payload.field] = storedValue === null ? undefined : Number(storedValue);
+
+      // ۳) بازمحاسبه با همان تابع مشترک و نسبت‌های سروری (serverCo بالاتر
+      //    از خودِ offering_professors خوانده شد؛ هیچ مقداری از کلاینت نیست).
+      const finalValue = calculateFinalFromComponents(components, {
+        rubric: DEFAULT_RUBRIC,
+        coTaughtRatios: ratiosOf(serverCo),
+      });
+      const finalGradeValue = String(Number(finalValue.toFixed(2)));
+
+      // ۴) جزء + نمرهٔ بازمحاسبه‌شده در یک UPDATE اتمی؛ وضعیت همیشه DRAFT.
+      const column = COMPONENT_SCORE_COLUMN[payload.field];
+      // کلید پویا با نگاشت ثابتِ COMPONENT_SCORE_COLUMN ساخته می‌شود؛ cast فقط
+      // برای این است که Drizzle کلید محاسبه‌شده را به ستون همان جدول نسبت دهد.
+      const componentPatch = {
+        [column]: storedValue,
+        gradeValue: finalGradeValue,
+        gradeStatus: 'DRAFT',
+      } as Partial<Record<keyof typeof COMPONENT_SCORE_COLUMN, string | null>> & {
+        gradeValue: string;
+        gradeStatus: string;
+      };
+      await db
+        .update(enrollments)
+        .set(componentPatch)
+        .where(eq(enrollments.id, row.enrollment.id));
+
+      await logGradeChange({
+        enrollmentId: row.enrollment.id, studentId: row.student.id, offeringId: payload.offeringId,
+        action: 'DRAFT',
+        oldGradeValue: existing.gradeValue, newGradeValue: finalGradeValue,
+        oldGradeStatus: existing.gradeStatus, newGradeStatus: 'DRAFT',
+        reason: `ثبت جزء نمره (${payload.field}) و بازمحاسبهٔ نمرهٔ نهایی از اجزا`,
+        actorUserId: user.id, actorRole: 'PROFESSOR',
+      });
+    } else {
+      // ── مسیر «نمرهٔ نهاییِ صریح» ──
+      // رفتار امروز بدون تغییر: gradeValue + DRAFT (هرگز FINALIZED از این مسیر).
+      await db
+        .update(enrollments)
+        .set({ gradeValue: storedValue, gradeStatus: 'DRAFT' })
+        .where(eq(enrollments.id, row.enrollment.id));
 
       // ثبت تکی در audit log
-      const [enr] = await db.select({ id: enrollments.id }).from(enrollments)
-        .where(and(eq(enrollments.studentId, row.student.id), eq(enrollments.offeringId, payload.offeringId))).limit(1);
-      if (enr) {
-        await logGradeChange({
-          enrollmentId: enr.id, studentId: row.student.id, offeringId: payload.offeringId,
-          action: 'DRAFT', newGradeValue: gradeValue, newGradeStatus: 'DRAFT',
-          actorUserId: user.id, actorRole: 'PROFESSOR',
-        });
-      }
-
-      persisted = true;
+      await logGradeChange({
+        enrollmentId: row.enrollment.id, studentId: row.student.id, offeringId: payload.offeringId,
+        action: 'DRAFT', newGradeValue: storedValue, newGradeStatus: 'DRAFT',
+        actorUserId: user.id, actorRole: 'PROFESSOR',
+      });
     }
 
     // ۵) همگام‌سازی کش
@@ -230,8 +388,8 @@ export async function saveGradeAction(
 
     return {
       ok: true,
-      persisted,
-      savedAt: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      persisted: true,
+      savedAt: formatJalaliTime(new Date(), { seconds: true }),
     };
   } catch (err) {
     return fail(err);
@@ -253,6 +411,10 @@ export async function submitTemporaryAction(
 
     const targets = mergedTargets(payload);
     if (!(await memberOwnershipOk(me.id, targets))) return invalid('شما استاد مسئول این درس نیستید.');
+
+    // 🔒 مهلت ثبت نمره (مهلت اختصاصی ارائه یا مهلت ترم — مقایسه در SQL)
+    const deadline = await assertGradeDeadline(payload.offeringId);
+    if (!deadline.ok) return invalid(deadline.error!);
 
     // 🔒 قفل نهایی: ثبت موقت مجدد روی ارائهٔ نهایی‌شده ممنوع است (همان قاعدهٔ saveGradeAction).
     // تغییر نمرهٔ نهایی‌شده فقط از مسیر دومرحله‌ای درخواست بازگشایی (unfinalize) می‌گذرد.
@@ -278,17 +440,179 @@ export async function submitTemporaryAction(
       .update(course_offerings)
       .set({ gradesTemporaryAt: new Date() })
       .where(inArray(course_offerings.id, targets));
+
+    // 🔒 ردیف‌های FINALIZED هرگز نباید به TEMPORARY تنزل یابند؛ فقط برای
+    //    ردیف‌های غیرقطعی به‌روزرسانی می‌شود و تعدادِ رد‌شده گزارش می‌شود.
+    const finalizedRows = await db
+      .select({ id: enrollments.id })
+      .from(enrollments)
+      .where(and(
+        inArray(enrollments.offeringId, targets),
+        eq(enrollments.gradeStatus, 'FINALIZED'),
+      ));
+    const skipped = finalizedRows.length;
+
     await db
       .update(enrollments)
       .set({ gradeStatus: 'TEMPORARY' })
-      .where(inArray(enrollments.offeringId, targets));
+      .where(and(
+        inArray(enrollments.offeringId, targets),
+        ne(enrollments.gradeStatus, 'FINALIZED'),
+      ));
 
     for (const id of targets) {
       await logBulkGradeChange(id, 'TEMPORARY', user.id, 'PROFESSOR', 'ثبت موقت نمرات توسط استاد');
     }
 
     revalidatePath('/professor/grades');
-    return { ok: true, persisted: true };
+    const skippedNote = skipped > 0
+      ? `؛ ${skipped.toLocaleString('fa-IR')} ردیف قطعی‌شده بدون تغییر ماند`
+      : '';
+    return { ok: true, persisted: true, message: `ثبت موقت نمرات انجام شد${skippedNote}.` };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// محاسبهٔ صریح نمرهٔ نهایی از اجزای ذخیره‌شده (بدون بازمحاسبهٔ خودکار)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * بازمحاسبهٔ صریح (دستی) نمرهٔ نهایی از اجزای ذخیره‌شده و نوشتن آن در
+ * `gradeValue` با وضعیت DRAFT.
+ *
+ * این اکشن با کلیک استاد روی «محاسبهٔ نمرهٔ نهایی از اجزا» اجرا می‌شود.
+ * مسیر ثبت هر جزء (saveGradeAction) هم با «همان» تابع خالص
+ * calculateFinalFromComponents بازمحاسبه را انجام می‌دهد؛ این اکشن برای
+ * بازمحاسبهٔ دستی/ترمیمی پس از ویرایش‌های مستقیم داده باقی می‌ماند.
+ * نسبت‌های درس مشترک در هر دو مسیر از پایگاه داده خوانده می‌شوند و هرگز
+ * از کلاینت گرفته نمی‌شوند.
+ */
+export async function computeFinalFromComponentsAction(
+  offeringId: number,
+  studentCode: string,
+): Promise<SaveGradeState> {
+  try {
+    const user = await requireRole(['PROFESSOR']);
+    const me = await getStaffByUser(user.id);
+    if (!me) return invalid('پروندهٔ هیئت علمی یافت نشد.');
+
+    // 🔒 مالکیت (همان قاعدهٔ saveGradeAction)
+    if (!(await memberOwnershipOk(me.id, [offeringId]))) return invalid('شما استاد مسئول این درس نیستید.');
+
+    // 🔒 مهلت ثبت نمره
+    const deadline = await assertGradeDeadline(offeringId);
+    if (!deadline.ok) return invalid(deadline.error!);
+
+    // 🔒 قفل نهایی در سطح ارائه
+    const [offeringLock] = await db
+      .select({ gradesFinalizedAt: course_offerings.gradesFinalizedAt })
+      .from(course_offerings)
+      .where(eq(course_offerings.id, offeringId))
+      .limit(1);
+    if (offeringLock?.gradesFinalizedAt) {
+      return invalid('نمرات این ارائه نهایی شده است؛ تغییر فقط با بازگشایی توسط مدیر.');
+    }
+
+    const row = await resolveStudentRow(offeringId, studentCode);
+    if (!row) {
+      return invalid('دانشجو با این کد دانشجویی در دانشگاه این ارائه یافت نشد؛ محاسبهٔ نمره ممکن نیست.');
+    }
+    if (!row.enrollment) {
+      return invalid('این دانشجو در این ارائه ثبت‌نام نکرده است؛ محاسبهٔ نمره ممکن نیست.');
+    }
+    if (row.enrollment.status === 'DROPPED' || row.enrollment.status === 'REJECTED') {
+      return invalid('ثبت‌نام این دانشجو در این ارائه حذف یا رد شده است؛ محاسبهٔ نمره ممکن نیست.');
+    }
+    // 🔒 قفل ردیف: نمرهٔ قطعی هرگز از این مسیر بازنویسی نمی‌شود.
+    if (row.enrollment.gradeStatus === 'FINALIZED') {
+      return invalid('نمرهٔ این دانشجو قطعی شده است؛ برای تغییر آن درخواست بازگشایی ثبت کنید.');
+    }
+
+    // 🔒 همان گیت مرکزی نوشتنِ نمرهٔ نهایی‌شده
+    {
+      const { assertGradeWriteAllowed } = await import('@/lib/grades/finalize-lock');
+      const gate = await assertGradeWriteAllowed(offeringId);
+      if (!gate.ok) return invalid(gate.error!);
+    }
+
+    const [stored] = await db
+      .select({
+        id: enrollments.id,
+        gradeValue: enrollments.gradeValue,
+        gradeStatus: enrollments.gradeStatus,
+        midtermScore: enrollments.midtermScore,
+        finalExamScore: enrollments.finalExamScore,
+        homeworkScore: enrollments.homeworkScore,
+        participationScore: enrollments.participationScore,
+        theoryProfScore: enrollments.theoryProfScore,
+        labProfScore: enrollments.labProfScore,
+        practicalScore: enrollments.practicalScore,
+      })
+      .from(enrollments)
+      .where(eq(enrollments.id, row.enrollment.id))
+      .limit(1);
+    if (!stored) return invalid('ردیف ثبت‌نام این دانشجو یافت نشد؛ محاسبهٔ نمره ممکن نیست.');
+
+    const components = componentsOf(stored);
+
+    // نسبت‌های درس مشترک و نقش، از همان helper سروریِ saveGradeAction
+    // (offering_professors.sharePercentage — هرگز از کلاینت).
+    const co = await serverCoTeach(offeringId, me.id);
+    const isCoTaught = co.isCoTaught;
+    const role: 'THEORY' | 'LAB' = co.role ?? 'THEORY';
+
+    // الزام حداقل جزء کلیدی: بدون آن، «نمرهٔ صفر» ثبت می‌شد.
+    if (isCoTaught && role === 'THEORY' && components.theoryProfScore === undefined) {
+      return invalid('نمرهٔ بخش تئوری این دانشجو ثبت نشده است؛ ابتدا آن را وارد کنید.');
+    }
+    if (isCoTaught && role === 'LAB' && components.labProfScore === undefined) {
+      return invalid('نمرهٔ بخش عملی این دانشجو ثبت نشده است؛ ابتدا آن را وارد کنید.');
+    }
+    if (!isCoTaught && [
+      components.midtermScore, components.finalExamScore, components.homeworkScore,
+      components.participationScore, components.practicalScore,
+    ].every(v => v === undefined)) {
+      return invalid('هیچ جزئی از نمره برای این دانشجو ثبت نشده است؛ ابتدا اجزا را وارد کنید.');
+    }
+
+    // همان تابع مشترک با saveGradeAction (بدون فرمول موازی)
+    const finalValue = calculateFinalFromComponents(components, {
+      rubric: DEFAULT_RUBRIC,
+      coTaughtRatios: ratiosOf(co),
+    });
+    const gradeValue = String(Number(finalValue.toFixed(2)));
+
+    // ✅ نوشتن صریح نمرهٔ نهایی به‌صورت پیش‌نویس (هرگز FINALIZED از این مسیر)
+    await db
+      .update(enrollments)
+      .set({ gradeValue, gradeStatus: 'DRAFT' })
+      .where(eq(enrollments.id, stored.id));
+
+    await logGradeChange({
+      enrollmentId: stored.id,
+      studentId: row.student.id,
+      offeringId,
+      action: 'DRAFT',
+      oldGradeValue: stored.gradeValue,
+      newGradeValue: gradeValue,
+      oldGradeStatus: stored.gradeStatus,
+      newGradeStatus: 'DRAFT',
+      reason: 'محاسبهٔ نمرهٔ نهایی از اجزا (اقدام صریح استاد)',
+      actorUserId: user.id,
+      actorRole: 'PROFESSOR',
+    });
+
+    revalidatePath('/professor/grades');
+
+    const shown = finalValue.toLocaleString('fa-IR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return {
+      ok: true,
+      persisted: true,
+      message: `نمرهٔ نهایی از اجزا محاسبه شد: ${shown} از ۲۰ (پیش‌نویس — برای قطعی‌شدن باید با OTP نهایی شود).`,
+      savedAt: formatJalaliTime(new Date(), { seconds: true }),
+    };
   } catch (err) {
     return fail(err);
   }
@@ -379,6 +703,10 @@ export async function finalizeSignedAction(
       return invalid('شما استاد مسئول این درس نیستید.');
     }
 
+    // 🔒 مهلت ثبت نمره (مهلت اختصاصی ارائه یا مهلت ترم — مقایسه در SQL)
+    const deadline = await assertGradeDeadline(payload.offeringId);
+    if (!deadline.ok) return invalid(deadline.error!);
+
     // 🔒 بررسی OTP: هش کد ورودی باید با ردیف فعالِ استفاده‌نشده و غیرمنقضی یکی باشد
     const [row] = await db.select().from(grade_submission_otps)
       .where(and(
@@ -423,6 +751,18 @@ export async function finalizeSignedAction(
         if (penalized.has(g.id)) (g as { gradeValue: string | null }).gradeValue = '0';
       }
     }
+    // 🔒 کامل بودن: نهایی‌سازیِ ردیفِ بدون نمره/کد وضعیت، نمرهٔ ناقص را مهرِ
+    //    قطعی می‌زند و بعد از آن فقط با بازگشایی اصلاح می‌شود. این بررسی پس از
+    //    اعمال سیاست صفرِ غیبت انجام می‌شود تا ردیف‌های مشمول مادهٔ ۷ مسدود نشوند.
+    const incomplete = grades.filter(g => {
+      const hasNumericGrade = g.gradeValue !== null && g.gradeValue !== ''
+        && Number.isFinite(Number(g.gradeValue));
+      return !hasNumericGrade && !g.samaGradeStatusCode;
+    });
+    if (incomplete.length > 0) {
+      return invalid(`${incomplete.length.toLocaleString('fa-IR')} دانشجو بدون نمره یا کد وضعیت مانده‌اند؛ ابتدا تکمیل کنید.`);
+    }
+
     // 🔗 زنجیره‌سازی: هشِ قبلیِ هر ارائه در ورودی هش جدید گنجانده می‌شود تا
     // نهایی‌سازیِ مجدد روی مقادیر دستکاری‌شده، زنجیره را آشکارا ادامه دهد
     // (ستون gradesHash از قبل وجود دارد — نیازی به مهاجرت نیست).
@@ -431,6 +771,16 @@ export async function finalizeSignedAction(
       .from(course_offerings)
       .where(inArray(course_offerings.id, targets));
     const prevHashById = new Map(prevHashRows.map(r => [r.id, r.gradesHash]));
+
+    // 🔒 اگر یکی از ارائه‌های هدف قبلاً نهایی شده باشد، هیچ‌کدام مهر نمی‌خورد
+    //    (جلوگیری از نهایی‌سازیِ نیمه‌کاره در درس مشترک).
+    const alreadySealed = await db
+      .select({ id: course_offerings.id })
+      .from(course_offerings)
+      .where(and(inArray(course_offerings.id, targets), isNotNull(course_offerings.gradesFinalizedAt)))
+      .limit(1);
+    if (alreadySealed.length > 0) return invalid('نمرات این درس قبلاً نهایی شده است.');
+
     for (const targetId of targets) {
       const memberGrades = grades.filter(gr => gr.offeringId === targetId);
       const chainInput = JSON.stringify({
@@ -440,10 +790,14 @@ export async function finalizeSignedAction(
         grades: memberGrades.map(gr => [gr.studentId, gr.gradeValue, gr.gradeStatus]),
       });
       const memberHash = 'SHA256:' + createHash('sha256').update(chainInput).digest('hex');
-      await db
+      // 🔒 مهرِ ارائه فقط اگر هنوز نهایی نشده باشد؛ وگرنه مسابقهٔ دو نهایی‌سازی
+      //    باعث می‌شد هشِ نفرِ دوم روی نمراتِ مهرشدهٔ نفرِ اول بنشیند.
+      const sealed = await db
         .update(course_offerings)
         .set({ gradesFinalizedAt: now, gradesHash: memberHash })
-        .where(eq(course_offerings.id, targetId));
+        .where(and(eq(course_offerings.id, targetId), isNull(course_offerings.gradesFinalizedAt)))
+        .returning({ id: course_offerings.id });
+      if (sealed.length === 0) return invalid('نمرات این درس قبلاً نهایی شده است.');
     }
 
     // نهایی‌سازی + محاسبه کد وضعیت سما برای هر دانشجو
@@ -451,7 +805,7 @@ export async function finalizeSignedAction(
       const samaCode = await resolveSamaGradeStatusCode(g.studentId, g.offeringId, g.gradeValue, g.samaGradeStatusCode ?? null);
       await db
         .update(enrollments)
-        .set({ gradeStatus: 'FINALIZED', samaGradeStatusCode: samaCode })
+        .set({ gradeStatus: 'FINALIZED', samaGradeStatusCode: samaCode, gradeValue: g.gradeValue })
         .where(eq(enrollments.id, g.id));
 
       await logGradeChange({
@@ -542,7 +896,9 @@ export async function resolveAppealAction(
         (!Number.isFinite(payload.newGrade) || payload.newGrade < 0 || payload.newGrade > 20)) {
       return invalid('نمرهٔ جدید باید بین ۰ تا ۲۰ باشد.');
     }
-    if (payload.reply.length > 1000) return invalid('متن پاسخ بیش از حد طولانی است.');
+    const replyCheck = validateProfessorReply(payload.reply);
+    if (!replyCheck.ok) return invalid(replyCheck.error);
+    const cleanReply = replyCheck.value;
 
     const [appeal] = await db
       .select()
@@ -587,39 +943,71 @@ export async function resolveAppealAction(
     }
     serverNewGrade = Math.max(0, Math.min(20, Number(Number(serverNewGrade).toFixed(2))));
 
-    await db
-      .update(grade_appeals)
-      .set({
-        status: payload.decision,
-        professorReply: payload.reply,
-        newGrade: payload.decision === 'ACCEPTED' ? String(serverNewGrade) : undefined,
-      })
-      .where(eq(grade_appeals.id, payload.appealId));
+    const txOutcome = await db.transaction(async tx => {
+      const updated = await tx
+        .update(grade_appeals)
+        .set({
+          status: payload.decision,
+          professorReply: cleanReply,
+          newGrade: payload.decision === 'ACCEPTED' ? String(serverNewGrade) : undefined,
+        })
+        .where(and(eq(grade_appeals.id, payload.appealId), eq(grade_appeals.status, 'OPEN')))
+        .returning({ id: grade_appeals.id });
+      if (updated.length === 0) {
+        return { ok: false as const, error: 'اعتراض یافت نشد یا قبلاً بسته شده است.' };
+      }
 
-    if (payload.decision === 'ACCEPTED') {
-      const row = await resolveStudentRow(payload.offeringId, payload.studentCode);
-      if (row) {
+      let gradeChanged = false;
+      let gradeLog: Parameters<typeof logGradeChange>[0] | null = null;
+      if (payload.decision === 'ACCEPTED') {
         const newGradeStr = String(serverNewGrade);
-        const [enr] = await db.select({ id: enrollments.id, gradeValue: enrollments.gradeValue, gradeStatus: enrollments.gradeStatus }).from(enrollments)
-          .where(and(eq(enrollments.studentId, row.student.id), eq(enrollments.offeringId, payload.offeringId))).limit(1);
-
-        // وضعیت نمره دست نمی‌خورد: به‌ویژه نمرهٔ FINALIZED نباید به TEMPORARY تنزل یابد.
-        await db
-          .update(enrollments)
-          .set({ gradeValue: newGradeStr })
-          .where(and(eq(enrollments.studentId, row.student.id), eq(enrollments.offeringId, payload.offeringId)));
-
+        const [enr] = await tx.select({
+          id: enrollments.id, gradeValue: enrollments.gradeValue, gradeStatus: enrollments.gradeStatus,
+        }).from(enrollments)
+          .where(and(eq(enrollments.studentId, appealEnr.studentId), eq(enrollments.offeringId, payload.offeringId)))
+          .limit(1);
         if (enr) {
-          await logGradeChange({
-            enrollmentId: enr.id, studentId: row.student.id, offeringId: payload.offeringId,
+          // وضعیت نمره دست نمی‌خورد: به‌ویژه نمرهٔ FINALIZED نباید به TEMPORARY تنزل یابد.
+          await tx.update(enrollments).set({ gradeValue: newGradeStr }).where(eq(enrollments.id, enr.id));
+          const oldNum = enr.gradeValue == null ? null : Number(enr.gradeValue);
+          gradeChanged = oldNum == null || Math.abs(oldNum - serverNewGrade) > 0.0001;
+          gradeLog = {
+            enrollmentId: enr.id, studentId: appealEnr.studentId, offeringId: payload.offeringId,
             action: 'APPEAL', oldGradeValue: enr.gradeValue, newGradeValue: newGradeStr,
             oldGradeStatus: enr.gradeStatus, newGradeStatus: enr.gradeStatus,
-            reason: `پذیرش اعتراض: ${payload.reply}`,
+            reason: `پذیرش اعتراض: ${cleanReply}`,
             actorUserId: user.id,
             actorRole: 'PROFESSOR',
-          });
+          };
         }
       }
+
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.PROFESSOR_APPEAL_RESOLVE,
+        entityType: 'grade_appeal',
+        entityId: appeal.id,
+        details: buildObjectionAuditDetails({
+          requestId: appeal.id,
+          universityId: appeal.universityId,
+          kind: 'APPEAL',
+          source: 'PROFESSOR_GRADE_APPEAL',
+          status: payload.decision,
+          previousStatus: 'OPEN',
+          oldTotal: appeal.oldGrade ?? appealEnr.gradeValue,
+          proposedTotal: payload.decision === 'ACCEPTED' ? serverNewGrade : appealEnr.gradeValue,
+          decision: payload.decision,
+          gradeChanged,
+          hasReply: true,
+        }),
+      });
+
+      return { ok: true as const, data: { gradeLog } };
+    });
+
+    if (!txOutcome.ok) return invalid(txOutcome.error);
+    if (txOutcome.data.gradeLog) {
+      await logGradeChange(txOutcome.data.gradeLog).catch(() => undefined);
     }
 
     revalidatePath('/professor/grades');
@@ -702,7 +1090,7 @@ export async function getMyUnfinalizeRequests(
       if (!(r.offeringId in out)) {
         out[r.offeringId] = {
           status: r.status,
-          createdAt: r.createdAt ? new Date(r.createdAt).toLocaleString('fa-IR') : '',
+          createdAt: r.createdAt ? formatJalaliDateTime(r.createdAt) : '',
         };
       }
     }

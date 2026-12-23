@@ -14,7 +14,7 @@ export type ResourceType = 'page' | 'api' | 'field' | 'action' | 'button';
 
 interface PermissionCache {
   userPermissions: Map<number, Set<string>>;
-  /** مجوزهایی که صرفاً از نقش‌های «سفارشی» (isSystem=0) آمده‌اند — مبنای نمایش لینک داشبورد مدیریت */
+  /** مجوز‌هایی که صرفاً از نقش‌های «سفارشی» (isSystem=0) آمده‌اند — مبنای نمایش لینک داشبورد مدیریت */
   userCustomPermissions: Map<number, Set<string>>;
   lastRefresh: number;
 }
@@ -42,8 +42,8 @@ export async function refreshPermissionCache(): Promise<void> {
     .innerJoin(permissions, eq(permissions.id, role_permissions.permissionId));
 
   const newMap = new Map<number, Set<string>>();
-  // مجوزهای آمده از نقش‌های سفارشی (isSystem=0) — تنها مبنای نمایش لینک داشبورد مدیریت.
-  // نقش‌های سیستمی (ADMIN/EDU_EXPERT/…/DEP_HEAD/PROFESSOR/STUDENT) هرکدام مجوزهای
+  // مجوز‌های آمده از نقش‌های سفارشی (isSystem=0) — تنها مبنای نمایش لینک داشبورد مدیریت.
+  // نقش‌های سیستمی (ADMIN/EDU_EXPERT/…/DEP_HEAD/PROFESSOR/STUDENT) هرکدام مجوز‌های
   // پیش‌فرض خود را دارند؛ اگر این‌ها هم شمرده شوند، هر «مدیر گروه» یا «استاد» لینک
   // مدیریت می‌گیرد — که باگ گزارش‌شده بود. پس فقط isSystem=0 شمرده می‌شود.
   const newCustomMap = new Map<number, Set<string>>();
@@ -81,13 +81,13 @@ export async function getUserPermissionCodes(userId: number): Promise<string[]> 
 }
 
 /**
- * فقط مجوزهایی که از نقش‌های «سفارشی» (isSystem=0) آمده‌اند.
+ * فقط مجوز‌هایی که از نقش‌های «سفارشی» (isSystem=0) آمده‌اند.
  *
  * چرا جدا از getUserPermissionCodes؟ چون نقش‌های سیستمی (ADMIN، EDU_EXPERT،
- * DEP_HEAD، PROFESSOR، STUDENT، …) هرکدام مجوزهای پیش‌فرض دارند و اگر آن‌ها هم
+ * DEP_HEAD، PROFESSOR، STUDENT، …) هرکدام مجوز‌های پیش‌فرض دارند و اگر آن‌ها هم
  * شمرده شوند، هر «مدیر گروه» یا «استاد» لینک «داشبورد مدیریت» می‌گیرد — همان
- * باگی که گزارش شد. نمایش لینک مدیریت باید فقط بر پایهٔ مجوزهای سفارشی باشد
- * (نقش‌هایی که ادمین خودش ساخته و مجوز داده)، نه مجوزهای ذاتیِ نقش سیستمی.
+ * باگی که گزارش شد. نمایش لینک مدیریت باید فقط بر پایهٔ مجوز‌های سفارشی باشد
+ * (نقش‌هایی که ادمین خودش ساخته و مجوز داده)، نه مجوز‌های ذاتیِ نقش سیستمی.
  */
 export async function getUserCustomPermissionCodes(userId: number): Promise<string[]> {
   if (Date.now() - cache.lastRefresh > CACHE_TTL_MS || cache.userPermissions.size === 0) {
@@ -96,7 +96,7 @@ export async function getUserCustomPermissionCodes(userId: number): Promise<stri
   return [...(cache.userCustomPermissions.get(userId) ?? new Set<string>())].sort();
 }
 
-/** نتیجهٔ گارد ترکیبی «نقش یاهمجوز» — همان شکل SessionUser + مجوزهای کاربر */
+/** نتیجهٔ گارد ترکیبی «نقش یاهمجوز» — همان شکل SessionUser + مجوز‌های کاربر */
 export type PermissionAuthResult = {
   id: number;
   name: string;

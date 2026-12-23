@@ -24,14 +24,14 @@ export async function qrSvg(text: string, opts: QrOptions = {}): Promise<string>
   const svg = await QRCode.toString(text || ' ', {
     type: 'svg',
     errorCorrectionLevel: opts.errorCorrectionLevel ?? 'Q',
-    // حاشیهٔ سکوت استاندارد (۴ ماژول): بدون آن اسکنرهای موبایل QR چاپی را نمی‌خوانند.
+    // حاشیهٔ سکوت استاندارد (۴ ماژول): بدون آن اسکنر‌های موبایل QR چاپی را نمی‌خوانند.
     margin: opts.margin ?? 4,
     color: { dark: opts.dark ?? '#0f172a', light: opts.light ?? '#ffffff' },
   });
   return svg.replace('<svg ', `<svg width="${size}" height="${size}" `);
 }
 
-/** تولید DataURL (PNG) برای جاهایی که تصویر لازم است */
+/** تولید DataURL (PNG) برای جا‌هایی که تصویر لازم است */
 export async function qrDataUrl(text: string, opts: QrOptions = {}): Promise<string> {
   return QRCode.toDataURL(text || ' ', {
     type: 'image/png',

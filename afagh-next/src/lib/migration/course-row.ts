@@ -59,8 +59,8 @@ export const COURSE_ALIASES = {
   department: ['نام گروه آموزشی', 'گروه آموزشی', 'گروه', 'گروه درسی', 'دپارتمان', 'department', 'dept'],
   departmentCode: ['کد گروه آموزشی', 'کد گروه', 'department_code', 'dept_code'],
   // ── سه ستونی که در مهاجرت قبلی از دست می‌رفتند ──
-  prereq: ['پیش نیاز', 'پیش‌نیاز', 'پیشنیاز', 'پیش نیازها', 'پیش‌نیازها', 'دروس پیش نیاز', 'دروس پیش‌نیاز', 'prereq', 'prerequisite', 'prerequisites', 'pre_requisite'],
-  coreq: ['هم نیاز', 'هم‌نیاز', 'همنیاز', 'هم نیازها', 'هم‌نیازها', 'دروس هم نیاز', 'co requisite', 'corequisite', 'coreq', 'co_requisite'],
+  prereq: ['پیش نیاز', 'پیش‌نیاز', 'پیش‌نیاز', 'پیش نیاز‌ها', 'پیش‌نیاز‌ها', 'دروس پیش نیاز', 'دروس پیش‌نیاز', 'prereq', 'prerequisite', 'prerequisites', 'pre_requisite'],
+  coreq: ['هم نیاز', 'هم‌نیاز', 'هم‌نیاز', 'هم نیاز‌ها', 'هم‌نیاز‌ها', 'دروس هم نیاز', 'co requisite', 'corequisite', 'coreq', 'co_requisite'],
   equiv: ['هم ارز', 'هم‌ارز', 'همارز', 'دروس هم ارز', 'دروس هم‌ارز', 'معادل', 'دروس معادل', 'درس معادل', 'equivalent', 'equivalent_courses', 'equivalents'],
 } as const;
 

@@ -132,7 +132,7 @@ export async function setNewCodeAction(input: {
   return { ok: true };
 }
 
-/** پیشنهاد خودکار برای همهٔ کدهای بی‌نگاشت یک دامنه */
+/** پیشنهاد خودکار برای همهٔ کد‌های بی‌نگاشت یک دامنه */
 export async function autoSuggestAction(sourceCode: string, domain: MapDomain): Promise<{ ok: boolean; suggested: number; confirmed: number; untouched: number }> {
   await guard();
   const r = await autoSuggestDomain(clean(sourceCode), domain);
@@ -248,13 +248,13 @@ export async function listBatchesAction(sourceCode: string): Promise<{ ok: boole
   return { ok: true, batches: await listBatches(clean(sourceCode)) };
 }
 
-/** سطرهای یک دسته (پیش‌فرض فقط خطادارها) */
+/** سطر‌های یک دسته (پیش‌فرض فقط خطادار‌ها) */
 export async function batchRowsAction(batchId: number, status = 'ERROR') {
   await guard();
   return { ok: true, rows: await batchRows(batchId, status) };
 }
 
-/** پردازش دوبارهٔ سطرهای خطادار یک دسته پس از تکمیل نگاشت کدها */
+/** پردازش دوبارهٔ سطر‌های خطادار یک دسته پس از تکمیل نگاشت کد‌ها */
 export async function reprocessBatchAction(batchId: number, all = false): Promise<{ ok: boolean; error?: string; reprocessed?: number; inserted?: number; updated?: number; invalid?: number }> {
   const user = await guard();
   try {

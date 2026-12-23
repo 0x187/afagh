@@ -305,15 +305,16 @@ export async function listVirtualClassroomsAdminAction(termId?: number | null): 
 export async function syncVirtualClassStatusAction(classroomId?: number | null): Promise<{ ok: boolean; error?: string; updated?: number }> {
   try {
     const me = await requireRole(['PROFESSOR', 'ADMIN', 'EDU_EXPERT']);
-    const st = await getStaffByUser(me.id);
+    await getStaffByUser(me.id);
     const base = db.select({ id: virtual_classrooms.id, meetingId: virtual_classrooms.bbbMeetingId }).from(virtual_classrooms);
     const rows = classroomId
       ? await base.where(eq(virtual_classrooms.id, classroomId))
       : await base;
     let updated = 0;
+    let lastError: string | undefined;
     for (const r of rows) {
       const stt = await getBbbStatus(r.meetingId);
-      if (!stt.ok) continue;
+      if (!stt.ok) { lastError = stt.error || lastError; continue; }
       await db.update(virtual_classrooms).set({
         isRunning: stt.running ? 1 : 0,
         currentAttendanceCount: stt.participantCount,
@@ -321,6 +322,9 @@ export async function syncVirtualClassStatusAction(classroomId?: number | null):
         ...(stt.running ? { lastRunningAt: new Date() } : {}),
       }).where(eq(virtual_classrooms.id, r.id));
       updated++;
+    }
+    if (rows.length > 0 && updated === 0) {
+      return { ok: false, error: lastError || 'هیچ کلاسی به‌روزرسانی نشد؛ لطفاً وضعیت سرویس BBB و دسترسی‌ها را بررسی کنید.' };
     }
     return { ok: true, updated };
   } catch (e) {
@@ -527,7 +531,7 @@ export async function upsertVirtualClassroomAction(offeringId: number, meetingNa
     const memberIds = members.length ? members : [offeringId];
     const primaryId = Math.min(...memberIds);
     const meetingId = `afagh-off-${primaryId}`;
-    // رمزها: از تنظیمات؛ اگر خالی بود، مقدار پایدار بر پایهٔ جلسه (BBB رمز خالی را رد می‌کند)
+    // رمز‌ها: از تنظیمات؛ اگر خالی بود، مقدار پایدار بر پایهٔ جلسه (BBB رمز خالی را رد می‌کند)
     const modPw = (cfg.moderatorPw || `mod-${primaryId}`).slice(0, 50);
     const attPw = (cfg.attendeePw || `att-${primaryId}`).slice(0, 50);
 

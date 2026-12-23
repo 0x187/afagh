@@ -5,7 +5,7 @@ import { getPlatformAdminUser } from '@/lib/backup-auth';
 
 export const dynamic = 'force-dynamic';
 
-// فقط کلیدهای ساخته‌شده توسط بکاپ (پیشوند afagh-backup/، پسوند sql/sql.gz/zip) مجازند —
+// فقط کلید‌های ساخته‌شده توسط بکاپ (پیشوند afagh-backup/، پسوند sql/sql.gz/zip) مجازند —
 // جلوگیری از دسترسی به سایر اشیاء باکت آرشیو.
 const KEY_RE = /^afagh-backup\/[A-Za-z0-9][A-Za-z0-9._\-/]*\.(?:sql\.gz|sql|zip)$/;
 

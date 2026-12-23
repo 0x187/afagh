@@ -14,6 +14,9 @@ export interface FormulaLike {
   majorId: number | null;
   entryYearFrom: number | null;
   entryYearTo: number | null;
+  /** بازهٔ اعتبار نیمسال (کد نیمسال مثل ۱۴۰۵۱) — تهی = همهٔ نیمسال‌ها */
+  termFrom?: string | null;
+  termTo?: string | null;
   fixedAmount: number | string | null;
   perUnitTheory: number | string | null;
   perUnitPractical: number | string | null;
@@ -26,6 +29,8 @@ export interface FormulaContext {
   degreeLevelId: number | null;
   majorId: number | null;
   entryYear: number | null;
+  /** کد نیمسالِ ترمِ در حال محاسبه — داده شود، قواعد خارج از بازهٔ termFrom/termTo کنار می‌روند */
+  termCode?: string | null;
 }
 
 /** آیا این فرمول با بافت دانشجو سازگار است؟ (فیلد تهی = بدون محدودیت) */
@@ -40,6 +45,18 @@ export function formulaMatches(f: FormulaLike, ctx: FormulaContext): boolean {
   }
   if (f.entryYearTo !== null && f.entryYearTo !== undefined) {
     if (year === null || year === undefined || year > f.entryYearTo) return false;
+  }
+
+  // بازهٔ نیمسال: فقط وقتی فراخوانده کد نیمسال داده باشد سنجیده می‌شود
+  // (فراخواندهٔ بدون نیمسال = جستجوی عمومی، محدودیت نیمسال نادیده).
+  if (ctx.termCode !== undefined) {
+    const code = ctx.termCode === null ? NaN : Number(ctx.termCode);
+    if (f.termFrom !== null && f.termFrom !== undefined && f.termFrom !== '') {
+      if (!Number.isFinite(code) || code < Number(f.termFrom)) return false;
+    }
+    if (f.termTo !== null && f.termTo !== undefined && f.termTo !== '') {
+      if (!Number.isFinite(code) || code > Number(f.termTo)) return false;
+    }
   }
   return true;
 }
@@ -57,7 +74,24 @@ export function pickFormula<T extends FormulaLike>(
   formulas: T[],
   ctx: FormulaContext
 ): T | null {
-  const canonical: TuitionRuleLike[] = (formulas || []).map((f) => ({
+  // وقتی کد نیمسال داده شده (محاسبهٔ واقعی شهریهٔ یک ترم):
+  //   ۱) ابتدا فقط قواعدِ دارای بازهٔ termFrom/termTo که نیمسال در بازه‌شان
+  //      می‌افتد کاندید می‌شوند — «تخصیص گروهی نیمسال-محدود» بر قاعدهٔ پایه
+  //      مقدم است (معنای فرم گروهی سیستم قدیمی آفاق).
+  //   ۲) اگر هیچ قاعدهٔ بازه‌داری نخواند، قواعد بدون بازه (پایه) لحاظ می‌شوند.
+  //   ۳) فراخواندهٔ بدون termCode (جستجوی عمومی UI) = رفتار قبلی، بدون فیلتر نیمسال.
+  let pool: T[] = formulas || [];
+  if (ctx.termCode !== undefined) {
+    const matched = pool.filter((f) => formulaMatches(f, ctx));
+    const rangedMatched = matched.filter(
+      (f) =>
+        (f.termFrom !== null && f.termFrom !== undefined && f.termFrom !== '') ||
+        (f.termTo !== null && f.termTo !== undefined && f.termTo !== ''),
+    );
+    pool = rangedMatched.length > 0 ? rangedMatched : matched;
+  }
+
+  const canonical: TuitionRuleLike[] = pool.map((f) => ({
     id: f.id,
     degreeLevelId: f.degreeLevelId,
     majorId: f.majorId,
@@ -79,7 +113,7 @@ export function pickFormula<T extends FormulaLike>(
     entryYear: ctx.entryYear,
   });
   if (!best) return null;
-  return (formulas || []).find((f) => f.id === best.id) ?? null;
+  return pool.find((f) => f.id === best.id) ?? null;
 }
 
 /** سطل‌های واحد یک درس */
@@ -90,10 +124,10 @@ export interface UnitBuckets {
 }
 
 /**
- * تفکیک واحدهای یک درس به سطل نظری/عملی/عمومی.
+ * تفکیک واحد‌های یک درس به سطل نظری/عملی/عمومی.
  *
  * درس عمومی از روی courseType تشخیص داده می‌شود و کل واحدهایش در سطل عمومی
- * می‌نشیند؛ در غیر این صورت واحدها بر اساس ستون‌های نظری/عملی درس تقسیم
+ * می‌نشیند؛ در غیر این صورت واحد‌ها بر اساس ستون‌های نظری/عملی درس تقسیم
  * می‌شوند و باقی در سطل نظری.
  *
  * ⚠️ مقادیر legacy اغلب با املای عربی (ي/ك) و فاصلهٔ اضافه ذخیره شده‌اند؛
@@ -136,7 +170,7 @@ export function totalBuckets(courses: UnitBuckets[]): UnitBuckets {
  * کاربرد: ریز شهریهٔ متغیر دروس. مبلغِ رسمی سند، جمعِ ردیف‌های دفتر کل
  * (`TUITION_VARIABLE`) است؛ ریز محاسباتی باید *دقیقاً* با آن یکی شود.
  * بنابراین سهم هر درس = وزن آن × (جمع دفتر کل ÷ جمع وزن‌ها) و باقی‌ماندهٔ
- * گردکردن به روشِ «باقی‌ماندهٔ بزرگ‌تر» به سطرها اضافه می‌شود تا هیچ ریالی
+ * گردکردن به روشِ «باقی‌ماندهٔ بزرگ‌تر» به سطر‌ها اضافه می‌شود تا هیچ ریالی
  * نه گم شود و نه اضافه بیاید.
  *
  * وزن‌های صفر (تعرفهٔ ثبت‌نشده) → تقسیم مساوی؛ تا ریز به‌جای جدولِ صفر،
@@ -154,7 +188,7 @@ export function allocateWeightedShares(weights: number[], target: number): numbe
 
   const sum = clean.reduce((a, b) => a + b, 0);
   if (sum <= 0) {
-    // وزن‌ها صفرند → تقسیم مساوی (باقی‌مانده به ترتیب سطرها)
+    // وزن‌ها صفرند → تقسیم مساوی (باقی‌مانده به ترتیب سطر‌ها)
     const base = Math.floor(total / n);
     const out = clean.map(() => base);
     for (let i = 0; i < total - base * n; i++) out[i] += 1;
@@ -172,7 +206,7 @@ export function allocateWeightedShares(weights: number[], target: number): numbe
     out[o.i] += 1;
     remainder -= 1;
   }
-  // بازماندهٔ نظری (خطای ممیز شناور) — به ترتیب سطرها
+  // بازماندهٔ نظری (خطای ممیز شناور) — به ترتیب سطر‌ها
   for (let i = 0; remainder > 0; i = (i + 1) % n) {
     out[i] += 1;
     remainder -= 1;

@@ -26,3 +26,10 @@ conn-*.mts
 # خروجی TSV حجیمِ بک‌فیلِ مستندسازت (با scp به سرور منتقل می‌شود، نه git)
 scripts/legacy-payment-provenance.tsv
 scripts/sama-course-nature.tsv
+
+# خروجی اجرای بنچمارک (baseline.json و thresholds عمداً track می‌شوند، خروجی‌ها نه)
+benchmarks/out/
+benchmarks/*.local.json
+
+# آرشیو آرتیفکتهای قدیمی ایجنتها (غیرکد — track نمیشود)
+_archive/

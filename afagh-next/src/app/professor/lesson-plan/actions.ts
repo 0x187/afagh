@@ -499,7 +499,7 @@ export async function listLessonPlanStatus(
   else if (want === 'NONE') conds.push(sql`${lesson_plans.status} IS NULL`);
   const where = and(...conds);
 
-  // ── آمارِ سربرگ در SQL — مستقل از فیلترها و ارزان ──
+  // ── آمارِ سربرگ در SQL — مستقل از فیلتر‌ها و ارزان ──
   const [stats] = await db
     .select({
       total: sql<number>`count(*)::int`,

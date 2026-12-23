@@ -6,7 +6,7 @@ import { uniTheme, type UniTheme } from './university-theme';
 
 /**
  * ادغامِ برندِ ذخیره‌شدهٔ دانشگاه روی تمِ پیش‌فرض.
- * فقط کلیدهای معتبر و رشته‌ای را می‌پذیرد؛ هر مقدارِ نامعتبر/ناموجود → همان تمِ پیش‌فرض.
+ * فقط کلید‌های معتبر و رشته‌ای را می‌پذیرد؛ هر مقدارِ نامعتبر/ناموجود → همان تمِ پیش‌فرض.
  */
 export function mergeBrand(base: UniTheme, brandJson: unknown): UniTheme {
   if (!brandJson || typeof brandJson !== 'object' || Array.isArray(brandJson)) return base;

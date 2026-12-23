@@ -5,6 +5,7 @@
  * چون src/lib/finance-rules.ts هیچ وابستگی به دیتابیس یا Next ندارد،
  * بدون نیاز به PostgreSQL قابل اجراست.
  */
+import fs from 'node:fs';
 import {
   allocateWeightedShares,
   applyDiscounts,
@@ -473,6 +474,50 @@ eq('متن چک گذشته از سررسید متفاوت است',
   buildChequeReminderText({ chequeNo: '۱', amount: 100 }, -3, true).includes('گذشته'), true);
 eq('متن چک آینده از سررسید می‌گوید',
   buildChequeReminderText({ chequeNo: '۱', amount: 100 }, 5, false).includes('سررسید'), true);
+
+// ── ۹. گاردهای صفحهٔ پوشش فرمول‌ها و موتور حقوق ─────────────
+section('پوشش فرمول‌ها و قواعد حقوق');
+const coverageClient = fs.readFileSync(new URL('../src/app/admin/payroll/coverage/CoverageClient.tsx', import.meta.url), 'utf8');
+eq('بارگذاری اولیهٔ صفحه کوئری سنگین نمی‌زند',
+  /useEffect\(\(\) => \{ if \(termId\) load/.test(coverageClient), false);
+eq('دکمهٔ «بررسی پوشش» برای اجرای دستی هست', /بررسی پوشش/.test(coverageClient), true);
+eq('حالت اولیه/پوسته و پیام شروع وجود دارد',
+  /loaded/.test(coverageClient) && /برای شروع/.test(coverageClient), true);
+const payrollEngine = fs.readFileSync(new URL('../src/lib/payroll-engine.ts', import.meta.url), 'utf8');
+eq('قاعدهٔ عمومی حقوق به‌عنوان fallback حفظ می‌شود', /قاعدهٔ عمومی/.test(payrollEngine), true);
+eq('فیلتر قدیمی که قواعد عمومی را حذف می‌کرد باقی نمانده است',
+  /\.filter\(r => r\.offeringType/.test(payrollEngine), false);
+eq('قواعد حقوق به دانشگاه فعال محدود می‌شوند', /loadPayRules\(universityId\)/.test(payrollEngine), true);
+eq('موتور مسیر محاسبه (سفارشی/استاندارد) را برمی‌گرداند',
+  /calcPath: rule \? 'RULE' : hourlyRate > 0 \? 'STANDARD' : 'NO_RATE'/.test(payrollEngine), true);
+eq('موتور از تطبیق مقاومِ نرخ (rate-match) استفاده می‌کند',
+  /pickTeachingHourlyRate\(termRateRows/.test(payrollEngine), true);
+eq('تطبیق نرخ فقط بر اساس رتبه+پایه است (بدون بُعد مدرک)',
+  /pickTeachingHourlyRate/.test(payrollEngine)
+    && !/pickTeachingHourlyRate\(termRateRows, rateRows, \{[^}]*degree/.test(payrollEngine), true);
+eq('مبنای پرداخت، ساعت واقعی × نرخ ساعتی است',
+  /payableHours \* hourlyRate/.test(payrollEngine), true);
+eq('نرخ ساعتی ترم از teaching_term_rates خوانده می‌شود',
+  /from\(teaching_term_rates\)/.test(payrollEngine), true);
+const termRatesMigration = fs.readFileSync(new URL('../drizzle/0154_teaching_term_rates.sql', import.meta.url), 'utf8');
+eq('مهاجرت 0154 جدول نرخ ساعتی ترم را می‌سازد',
+  /CREATE TABLE IF NOT EXISTS "teaching_term_rates"/.test(termRatesMigration), true);
+const journalRates = fs.readFileSync(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8');
+eq('مهاجرت 0154 در ژورنال ثبت شده است', /"tag": "0154_teaching_term_rates"/.test(journalRates), true);
+const hardeningScript = fs.readFileSync(new URL('../scripts/hardening.mjs', import.meta.url), 'utf8');
+const pgHardening = fs.readFileSync(new URL('../src/db/pg-hardening.sql', import.meta.url), 'utf8');
+eq('RLS نرخ ساعتی ترم در سخت‌سازی ثبت شده است',
+  /'teaching_term_rates'/.test(hardeningScript) && /teaching_term_rates_admin_read/.test(pgHardening), true);
+const profilesMigration = fs.readFileSync(new URL('../drizzle/0155_professor_term_profiles.sql', import.meta.url), 'utf8');
+eq('مهاجرت 0155 جدول مشخصات ترمی استاد را می‌سازد',
+  /CREATE TABLE IF NOT EXISTS "professor_term_profiles"/.test(profilesMigration), true);
+eq('مهاجرت 0155 در ژورنال ثبت شده است', /"tag": "0155_professor_term_profiles"/.test(journalRates), true);
+eq('RLS مشخصات ترمی استاد در سخت‌سازی ثبت شده است',
+  /'professor_term_profiles'/.test(hardeningScript) && /professor_term_profiles_admin_read/.test(pgHardening), true);
+eq('موتور، مشخصات ترمی استاد را بر پرونده مقدم می‌کند',
+  /for \(const p of profileRows\)/.test(payrollEngine), true);
+eq('پوشش، مسیر ضرایب استاندارد را جدا از «بدون فرمول» نشان می‌دهد',
+  /مسیر ضرایب استاندارد/.test(coverageClient) && /مسیر محاسبه \/ فرمول/.test(coverageClient), true);
 
 console.log(`\nنتیجه: ${pass} موفق، ${fail} ناموفق`);
 process.exit(fail === 0 ? 0 : 1);

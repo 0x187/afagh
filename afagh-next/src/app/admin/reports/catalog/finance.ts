@@ -11,6 +11,7 @@
  */
 
 import type { ReportSource, ReportField } from './types';
+import { DEBT_LEDGER_TYPES, DISCOUNT_LEDGER_TYPES, PAID_LEDGER_TYPES, ledgerTypesCsv } from '@/lib/ledger-balance';
 
 /** ۱۷ نوع تراکنش دفتر مالی (منبع حقیقت: ck_student_ledger_txn_type در schema.ts) */
 export const LEDGER_TYPES: { value: string; label: string }[] = [
@@ -29,7 +30,7 @@ export const LEDGER_TYPES: { value: string; label: string }[] = [
   { value: 'SPONSORSHIP', label: 'سازمانِ حامی' },
   { value: 'LOAN', label: 'وام' },
   { value: 'CREDIT', label: 'بستانکاری' },
-  { value: 'TUITION_BATES', label: 'بیتسِ قدیمی (اعتبار)' },
+  { value: 'TUITION_BATES', label: 'تخفیفِ قدیمی (اعتبار)' },
   { value: 'TUITION_ADJUST_INC', label: 'تعدیل افزایشی شهریه' },
 ];
 
@@ -54,10 +55,12 @@ export const PAYMENT_STATUSES: { value: string; label: string }[] = [
   { value: 'EXPIRED', label: 'منقضی' },
 ];
 
-// ── گروه‌های تراکنش (عین r-finance.ts) ──
-const CHARGE_TYPES = `('TUITION_FIXED','TUITION_VARIABLE','SUBJECT_ADDITIVE','TUITION_CHARGE','CHARGE','TUITION_ADJUST_DEC')`;
-const DISC_TYPES = `('DISCOUNT_FIXED','DISCOUNT_VARIABLE','SUBJECT_DEDUCTIVE','TUITION_BATES','TUITION_ADJUST_INC')`;
-const PAID_TYPES = `('PAYMENT','POS_PAYMENT','LOAN','SPONSORSHIP')`;
+// ── گروه‌های تراکنش (واژگان کانونی ledger-balance.ts) ──
+// تعریفِ محلیِ تازه ممنوع: CREDIT (پرداختیِ دادهٔ مهاجرت) و زیرنوع‌های
+// TUITION_BATES_* قبلاً جا می‌افتادند و «مانده» را اشتباه نشان می‌دادند.
+const CHARGE_TYPES = `(${ledgerTypesCsv(DEBT_LEDGER_TYPES)})`;
+const DISC_TYPES = `(${ledgerTypesCsv(DISCOUNT_LEDGER_TYPES)})`;
+const PAID_TYPES = `(${ledgerTypesCsv(PAID_LEDGER_TYPES)})`;
 
 /**
  * جمعِ دفترِ مالیِ یک دانشجو — به‌ازای هر دانشجو **یک** ردیف.
@@ -73,17 +76,31 @@ const PAID_TYPES = `('PAYMENT','POS_PAYMENT','LOAN','SPONSORSHIP')`;
  *
  * 🔒 شرطِ هم‌دانشگاهی: ردیف‌های دفترِ مالیِ دانشجویی که دانشگاهشان با خودِ
  *   دانشجو نمی‌خواند (دادهٔ کهنه/ناهماهنگ) شمرده نمی‌شوند.
+ *
+ * 🔒 سقفِ تخفیف در سطح (دانشجو × ترم): تخفیفِ هر ترم نمی‌تواند از شهریهٔ همان
+ *   ترم بیشتر شود. اگر تخفیف را روی کلِ دوره جمع بزنیم، تخفیفِ اضافیِ یک ترم
+ *   بدهیِ ترمِ دیگر را خنثی می‌کند و «مانده» کمتر از واقعیت درمی‌آید.
+ *   همین قاعده در `ledgerCte()` صورت‌های مالی (r-finance-statements.ts) هست؛
+ *   برای همین دو سطح جمع داریم: اول per (دانشجو، ترم)، بعد per دانشجو.
  */
 const BALANCE_LEDGER_JOIN = `LEFT JOIN LATERAL (
-      SELECT sl2."studentId" AS "studentId",
-        COALESCE(SUM(sl2."amount") FILTER (WHERE sl2."transactionType" IN ${CHARGE_TYPES}), 0)::bigint AS "charge",
-        COALESCE(SUM(sl2."amount") FILTER (WHERE sl2."transactionType" IN ${DISC_TYPES}), 0)::bigint AS "discount",
-        COALESCE(SUM(sl2."amount") FILTER (WHERE sl2."transactionType" IN ${PAID_TYPES}), 0)::bigint AS "paid",
-        COUNT(sl2.id)::int AS "txnCount"
-      FROM student_ledger sl2
-      WHERE sl2."studentId" = s.id
-        AND (sl2."universityId" = s."universityId" OR sl2."universityId" IS NULL)
-      GROUP BY sl2."studentId"
+      SELECT t."studentId" AS "studentId",
+        COALESCE(SUM(t."charge"), 0)::bigint AS "charge",
+        COALESCE(SUM(LEAST(t."discount", t."charge")), 0)::bigint AS "discount",
+        COALESCE(SUM(t."paid"), 0)::bigint AS "paid",
+        COALESCE(SUM(t."txnCount"), 0)::int AS "txnCount"
+      FROM (
+        SELECT sl2."studentId", sl2."termId",
+          COALESCE(SUM(sl2."amount") FILTER (WHERE sl2."transactionType" IN ${CHARGE_TYPES}), 0) AS "charge",
+          COALESCE(SUM(sl2."amount") FILTER (WHERE sl2."transactionType" IN ${DISC_TYPES}), 0) AS "discount",
+          COALESCE(SUM(sl2."amount") FILTER (WHERE sl2."transactionType" IN ${PAID_TYPES}), 0) AS "paid",
+          COUNT(sl2.id)::int AS "txnCount"
+        FROM student_ledger sl2
+        WHERE sl2."studentId" = s.id
+          AND (sl2."universityId" = s."universityId" OR sl2."universityId" IS NULL)
+        GROUP BY sl2."studentId", sl2."termId"
+      ) t
+      GROUP BY t."studentId"
     ) sl ON TRUE`;
 
 // ══════════════════════════════════════════════════════════════════════
@@ -95,7 +112,7 @@ const LEDGER_FIELDS: ReportField[] = [
   { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCode"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
   { key: 'major', title: 'رشته', sql: `m.name`, type: 'text', filterable: true, ops: ['like'], groupable: true },
   { key: 'degree', title: 'مقطع', sql: `d.title`, type: 'text', filterable: true, ops: ['like'], groupable: true },
-  { key: 'entryYear', title: 'سال ورود', sql: `s."entryYear"`, type: 'number', filterable: true, ops: ['eq', 'gte', 'lte', 'between'], groupable: true },
+  { key: 'entryYear', title: 'سال ورود', sql: `s."entryYear"`, type: 'number', format: 'YEAR', filterable: true, ops: ['eq', 'gte', 'lte', 'between'], groupable: true },
   { key: 'termCode', title: 'نیمسال', sql: `t."termCode"`, type: 'text', filterable: true, ops: ['eq', 'in'], ref: 'terms', groupable: true },
   { key: 'finTermCode', title: 'نیمسال مالی', sql: `ft."termCode"`, type: 'text', filterable: true, ops: ['eq', 'in'], ref: 'financialTerms', groupable: true },
   {
@@ -126,7 +143,7 @@ const BALANCE_FIELDS: ReportField[] = [
   { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCode"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
   { key: 'major', title: 'رشته', sql: `m.name`, type: 'text', filterable: true, ops: ['like'], groupable: true },
   { key: 'degree', title: 'مقطع', sql: `d.title`, type: 'text', filterable: true, ops: ['like'], groupable: true },
-  { key: 'entryYear', title: 'سال ورود', sql: `s."entryYear"`, type: 'number', filterable: true, ops: ['eq', 'gte', 'lte', 'between'], groupable: true },
+  { key: 'entryYear', title: 'سال ورود', sql: `s."entryYear"`, type: 'number', format: 'YEAR', filterable: true, ops: ['eq', 'gte', 'lte', 'between'], groupable: true },
   { key: 'charge', title: 'بدهی شهریه', sql: `COALESCE(sl."charge", 0)::bigint`, type: 'money', format: 'MONEY', hint: 'جمعِ اقلامِ بدهی‌ساز' },
   { key: 'discount', title: 'تخفیف', sql: `COALESCE(sl."discount", 0)::bigint`, type: 'money', format: 'MONEY', hint: 'جمعِ اقلامِ اعتباری' },
   { key: 'paid', title: 'پرداختی', sql: `COALESCE(sl."paid", 0)::bigint`, type: 'money', format: 'MONEY', hint: 'جمعِ پرداخت/وام/حمایت' },

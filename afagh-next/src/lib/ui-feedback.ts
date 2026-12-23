@@ -25,7 +25,7 @@ export type ConfirmOptions = {
 
 /* دو شکافِ جدا، نه یک شیء مشترک: ToastProvider بیرونِ ConfirmProvider است و
    افکتِ فرزند پیش از والد اجرا می‌شود؛ با یک رجیستریِ واحد، ثبتِ والد ثبتِ
-   فرزند را بازنویسی می‌کرد و همهٔ تأییدها بی‌صدا «false» می‌شدند. */
+   فرزند را بازنویسی می‌کرد و همهٔ تأیید‌ها بی‌صدا «false» می‌شدند. */
 type ToastFn = (text: string, kind?: ToastKind) => void;
 type ConfirmFn = (opts: ConfirmOptions) => Promise<boolean>;
 

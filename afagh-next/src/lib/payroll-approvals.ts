@@ -26,7 +26,7 @@ import { getCurrentUniversity } from '@/lib/university-scope';
 //    DEPT_HEAD_APPROVED|DEAN_APPROVED ─(RETURN)→ DRAFT یا MID_TERM_PAID
 //    * ─(REJECT)→ REJECTED (پایانی)
 //
-//  درزها (seam) با مالکیت‌های دیگر — دست‌نخورده رها شده‌اند:
+//  درز‌ها (seam) با مالکیت‌های دیگر — دست‌نخورده رها شده‌اند:
 //   ۱) settleFinal در payroll-engine.ts است (مالک: موتور). پیش‌شرط
 //      DEAN_APPROVED در لایهٔ ما (settleApproved) پیش از فراخوانی چک
 //      می‌شود، نه داخل تراکنش موتور؛ پنجرهٔ رقابت کوچک ولی واقعی است.

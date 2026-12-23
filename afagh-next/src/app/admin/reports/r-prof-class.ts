@@ -23,7 +23,7 @@
 
 import type { ReportFilters, ReportResult } from './report-helpers';
 import { paged } from './report-helpers';
-import { escapeLikeChars, toEnDigits } from '@/lib/persian-search';
+import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { requireRole } from '@/lib/auth';
@@ -71,9 +71,11 @@ function uniCond(f: ReportFilters) {
 function searchCond(f: ReportFilters, withCourse: boolean) {
   if (!f.q) return null;
   const like = `%${escapeLikeChars(String(f.q))}%`;
+  // نام استاد با «نام + نام خانوادگی» و هر ترتیبی
+  const nameCond = fullNameCond(sql`u."firstName"`, sql`u."lastName"`, String(f.q)) ?? sql`1 = 0`;
   return withCourse
-    ? sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR u."firstName" ILIKE ${like} ESCAPE '\\' OR u."lastName" ILIKE ${like} ESCAPE '\\' OR c.code ILIKE ${like} ESCAPE '\\' OR c.title ILIKE ${like} ESCAPE '\\')`
-    : sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR u."firstName" ILIKE ${like} ESCAPE '\\' OR u."lastName" ILIKE ${like} ESCAPE '\\')`;
+    ? sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR ${nameCond} OR c.code ILIKE ${like} ESCAPE '\\' OR c.title ILIKE ${like} ESCAPE '\\')`
+    : sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR ${nameCond})`;
 }
 
 const RATE = sql`(CASE WHEN agg.planned > 0 THEN ROUND(100.0 * agg.formed / agg.planned)::int ELSE NULL END)`;

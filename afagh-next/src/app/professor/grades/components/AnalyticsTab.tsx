@@ -59,7 +59,7 @@ export default function AnalyticsTab({ offering }: AnalyticsTabProps) {
 
       {/* نمودار توزیع */}
       <div className="space-y-3">
-        <div className="text-xs font-black text-slate-700">📊 توزیع فراوانی نمرات</div>
+        <div className="text-xs font-black text-slate-700"><span aria-hidden="true">📊</span> توزیع فراوانی نمرات</div>
         {gradedCount === 0 && (
           <p className="text-xs font-bold text-slate-500 bg-slate-50 border border-dashed border-slate-300 rounded-xl p-4 text-center">
             هنوز داده‌ای ثبت نشده است — هیچ نمره‌ای برای این درس وارد نشده، بنابراین توزیعی برای نمایش وجود ندارد.
@@ -80,7 +80,8 @@ export default function AnalyticsTab({ offering }: AnalyticsTabProps) {
       </div>
 
       <p className="text-3xs text-slate-400 font-bold leading-5">
-        💡 تحلیل فوق به‌صورت زنده از آخرین نمرات محاسبه می‌شود؛ پس از قفل قطعی درس، این آمار برای نیمسال بایگانی می‌گردد.
+        
+        <span aria-hidden="true">💡</span> تحلیل فوق به‌صورت زنده از آخرین نمرات محاسبه می‌شود؛ پس از قفل قطعی درس، این آمار برای نیمسال بایگانی می‌گردد.
       </p>
     </div>
   );

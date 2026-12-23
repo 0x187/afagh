@@ -8,7 +8,7 @@
  *   ۲. دسترسی به یک فایل با شناسه، ابتدا مالکیت آن را بررسی می‌کند؛ در غیر این
  *      صورت `null` برمی‌گردد و صفحه پیام «یافت نشد» می‌دهد (نه نشت داده).
  *
- * استثنا: رکوردهای با `universityId = null` (قالب‌های پیش‌فرض سراسری) برای همه
+ * استثنا: رکورد‌های با `universityId = null` (قالب‌های پیش‌فرض سراسری) برای همه
  * قابل خواندن‌اند.
  */
 
@@ -18,7 +18,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { db } from '@/db';
 import { sanjesh_files } from '@/db/schema';
 
-/** شرط دامنه: رکوردهای همین دانشگاه یا رکوردهای سراسری (NULL) */
+/** شرط دامنه: رکورد‌های همین دانشگاه یا رکورد‌های سراسری (NULL) */
 export function universityScope(col: PgColumn, universityId: number | null): SQL | undefined {
   if (universityId == null) return undefined;
   return or(eq(col, universityId), isNull(col));

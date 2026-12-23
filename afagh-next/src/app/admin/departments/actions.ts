@@ -36,7 +36,7 @@ export type DeptRow = {
 /** فهرست گروه‌ها با مدیر، تعداد اعضا، دروس و رشته‌ها */
 export async function listDepartments(): Promise<DeptRow[]> {
   await requireRole(['ADMIN', 'VICE_EDU']);
-  // دانشگاه فعال — گروه‌های همین دانشگاه + رکوردهای سراسری (universityId=null)
+  // دانشگاه فعال — گروه‌های همین دانشگاه + رکورد‌های سراسری (universityId=null)
   const uniId = (await getCurrentUniversity()).id;
   const rows = await db
     .select({
@@ -146,7 +146,7 @@ export async function listStaffPicks(): Promise<StaffPick[]> {
 
 export async function listFaculties() {
   await requireRole(['ADMIN', 'VICE_EDU']);
-  // دانشگاه فعال — دانشکده‌های همین دانشگاه + رکوردهای سراسری (universityId=null)
+  // دانشگاه فعال — دانشکده‌های همین دانشگاه + رکورد‌های سراسری (universityId=null)
   const uniId = (await getCurrentUniversity()).id;
   return db
     .select({ id: faculties.id, name: faculties.name, code: faculties.facultyCode })
@@ -345,7 +345,7 @@ export async function setStaffDepartmentAction(fd: FormData): Promise<{ ok: bool
     if (!d) return { ok: false, error: 'گروه یافت نشد.' };
     facultyId = d.facultyId;
   }
-  await db.update(staff).set({ departmentId: deptId, ...(facultyId ? { facultyId } : {}) }).where(eq(staff.id, staffId));
+  await db.update(staff).set({ departmentId: deptId, facultyId: deptId ? facultyId : null }).where(eq(staff.id, staffId));
   revalidatePath('/admin/departments');
   revalidatePath('/admin/staff');
   return { ok: true };

@@ -73,7 +73,7 @@ export async function createDutyRole(input: {
   return row;
 }
 
-/** ویرایش سمت (فقط فیلدهای عددی/عنوان — کد ثابت می‌ماند) */
+/** ویرایش سمت (فقط فیلد‌های عددی/عنوان — کد ثابت می‌ماند) */
 export async function updateDutyRole(
   id: number,
   universityId: number | null,

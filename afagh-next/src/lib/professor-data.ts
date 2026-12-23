@@ -33,10 +33,17 @@ function mapCourseType(raw: string | null | undefined): ProfessorScheduleRow['co
   return 'اصلی';
 }
 
-function mapWeekType(raw: string | null | undefined): ProfessorScheduleRow['weekType'] {
-  const v = String(raw ?? '').toUpperCase();
-  if (v === 'EVEN') return 'EVEN';
-  if (v === 'ODD') return 'ODD';
+function mapWeekType(
+  weekPattern: string | null | undefined,
+  scheduleType?: string | null | undefined,
+): ProfessorScheduleRow['weekType'] {
+  // `weekPattern` منبع اصلی است؛ fallback به scheduleType برای داده‌های قدیمی.
+  const wp = String(weekPattern ?? '').toUpperCase();
+  if (wp === 'EVEN') return 'EVEN';
+  if (wp === 'ODD') return 'ODD';
+  const st = String(scheduleType ?? '').toUpperCase();
+  if (st === 'EVEN') return 'EVEN';
+  if (st === 'ODD') return 'ODD';
   return 'ALL';
 }
 
@@ -74,6 +81,7 @@ export async function professorScheduleRows(staffId: number, termId: number, uni
       capacity: course_offerings.capacity,
       scheduleId: schedules.id,
       scheduleType: schedules.scheduleType,
+      weekPattern: schedules.weekPattern,
       dayOfWeek: schedules.dayOfWeek,
       startTime: schedules.startTime,
       endTime: schedules.endTime,
@@ -115,7 +123,7 @@ export async function professorScheduleRows(staffId: number, termId: number, uni
       endTime,
       roomName: r.roomName ?? '',
       buildingName: r.buildingName ?? '',
-      weekType: mapWeekType(r.scheduleType),
+      weekType: mapWeekType(r.weekPattern, r.scheduleType),
       isCoTaught: !!partner,
       coRole: partner ? (partner.role === 'PRACTICAL' || partner.role === 'LAB' ? 'LAB' : 'THEORY') : undefined,
       coPartnerName: partner?.name,

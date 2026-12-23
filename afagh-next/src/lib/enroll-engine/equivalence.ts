@@ -92,7 +92,7 @@ export async function applyEquivalenceBatch(input: {
     return { ok: false, message: NO_UNIVERSITY_MSG, termsCreated: 0, registered, rejected };
   }
 
-  // مادهٔ ۱۲ (الف): حداقل نمره و واحدهای هر نیمسال، مقطعی و قابل اورراید
+  // مادهٔ ۱۲ (الف): حداقل نمره و واحد‌های هر نیمسال، مقطعی و قابل اورراید
   const limits = await effectiveEquivLimits(input.studentId);
 
   // ۱) فیلتر نمره و تطبیق درس مقصد (فقط چارت دانشگاه خودِ دانشجو)

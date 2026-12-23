@@ -138,7 +138,7 @@ export async function resolveMergedSessionTargets(px: {
   const merged = mine?.merged === true;
   const createdSessionIds: number[] = [];
 
-  // ── تکمیلِ عضوهای بی‌جلسه (فقط برای ادغامِ دستی) ──
+  // ── تکمیلِ عضو‌های بی‌جلسه (فقط برای ادغامِ دستی) ──
   const key = await manualKeyOf(offeringId);
   if (key) {
     const siblings = await siblingOfferingIds(key, offeringId);

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { db } from '@/db';
 import { asc, eq, isNull, or } from 'drizzle-orm';
@@ -7,6 +6,7 @@ import {
   tuition_coefficients, tuition_discount_types, tuition_rules, tuition_sponsors,
 } from '@/db/schema';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { getLeaveWithdrawalRules } from '@/lib/leave-tuition';
 import RulesClient from './RulesClient';
 
 export const dynamic = 'force-dynamic';
@@ -16,6 +16,7 @@ const FINANCE = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE'];
 export default async function FinanceRulesPage() {
   await requireRole(FINANCE);
   const uniId = (await getCurrentUniversity()).id;
+  const { leave: leaveRule, withdrawal: withdrawalRules } = await getLeaveWithdrawalRules().catch(() => ({ leave: { fixedCoefficient: 1, variableUnits: 0 }, withdrawal: [] as import('@/lib/leave-tuition').WithdrawalRule[] }));
 
   const [discountTypes, sponsors, formulas, degreeRows, loanRows, majorRows, coeffRows, subjectFeeRows, termRows] = await Promise.all([
     db.select().from(tuition_discount_types)
@@ -68,17 +69,11 @@ export default async function FinanceRulesPage() {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">⚙️ تعاریف موتور مالی</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">⚙️</span> تعاریف موتور مالی</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
-              انواع تخفیف شهریه، بنیادهای حامی، فرمول‌ها، ضریب افزایشی نیمسال و مبالغ موضوعی
+              انواع تخفیف شهریه، بنیاد‌های حامی، فرمول‌ها، ضریب افزایشی نیمسال و مبالغ موضوعی
             </p>
           </div>
-          <Link prefetch={false}
-            href="/admin/finance"
-            className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
-          >
-            ↩️ بازگشت به کارتابل
-          </Link>
         </div>
       </div>
 
@@ -98,6 +93,7 @@ export default async function FinanceRulesPage() {
           id: f.id, code: f.code ?? '', title: f.title ?? '',
           degreeLevelId: f.degreeLevelId, majorId: f.majorId,
           entryYearFrom: f.entryYearFrom, entryYearTo: f.entryYearTo,
+          termFrom: f.termFrom ?? null, termTo: f.termTo ?? null,
           fixedAmount: Number(f.fixedAmount), perUnitTheory: Number(f.perUnitTheory),
           perUnitPractical: Number(f.perUnitPractical), perUnitGeneral: Number(f.perUnitGeneral),
           priority: f.priority, isActive: f.isActive === 1, note: f.note,
@@ -125,6 +121,8 @@ export default async function FinanceRulesPage() {
           appliesTo: s.appliesTo, isActive: s.isActive === 1, note: s.note,
         }))}
         terms={termRows}
+        leaveRule={leaveRule}
+        withdrawalRules={withdrawalRules}
       />
     </div>
   );

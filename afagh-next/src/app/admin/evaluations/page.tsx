@@ -5,40 +5,70 @@ import { requireRole } from '@/lib/auth';
 import { sortTermsChronologically } from '@/lib/term-scope';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import {
+  addEvaluationQuestionAction,
+  createEvaluationFormAction,
   createEvaluationPeriodAction,
+  createFormAssignmentAction,
+  deleteEvaluationFormAction,
+  deleteEvaluationQuestionAction,
+  deleteFormAssignmentAction,
+  listEvaluationBankData,
   listEvaluationPeriods,
   toggleEvaluationPeriodAction,
 } from './actions';
 import DeletePeriodButton from './DeletePeriodButton';
+import JalaliDateTimeField from '@/components/JalaliDateTimeField';
+import { toJalali, faDigits } from '@/lib/calendar';
+import {
+  EVALUATION_TARGET_LABELS,
+  QUESTION_TYPE_LABELS,
+  publicationStatusLabel,
+  questionTypeLabel,
+  targetLabel,
+} from '@/lib/evaluation-bank-core';
 
 export const dynamic = 'force-dynamic';
 
-/** Date → مقدار ورودی `datetime-local` به وقت تهران (UTC+3:30 ثابت) */
+/** Date → مقدار ورودی `datetime-local` به وقت تهران (UTC+3:30) */
 const toLocalInput = (d: Date): string =>
   new Date(d.getTime() + 3.5 * 3600 * 1000).toISOString().slice(0, 16);
 
+/** تاریخ/ساعت → نمایش شمسی به وقت تهران (بدون وابستگی به ICU). */
 const fmt = (d: Date | null): string => {
   if (!d) return '—';
   try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-      timeZone: 'Asia/Tehran',
-    }).format(d);
+    const t = new Date(d.getTime() + 3.5 * 3600 * 1000); // تهران = UTC+3:30
+    const { jy, jm, jd } = toJalali(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+    const hh = String(t.getUTCHours()).padStart(2, '0');
+    const mi = String(t.getUTCMinutes()).padStart(2, '0');
+    return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')} - ${hh}:${mi}`);
   } catch {
     return d.toISOString();
   }
 };
 
+type TabKey = 'periods' | 'bank' | 'assign';
+
+const TAB_LABELS: Record<TabKey, string> = {
+  periods: 'دوره‌های ارزشیابی',
+  bank: 'بانک سؤال',
+  assign: 'تخصیص فرم',
+};
+
+function normalizeTab(value?: string): TabKey {
+  if (value === 'bank' || value === 'assign') return value;
+  return 'periods';
+}
+
 export default async function AdminEvaluationsPage({
   searchParams,
 }: {
-  // ⚠ Next.js 15/16: `searchParams` یک Promise است. خواندنِ آن به‌صورت آبجکت
-  // خام باعث می‌شد پیام‌های msg/err (که با redirect برگردانده می‌شوند) هرگز
-  // نمایش داده نشوند. گارد: tests/searchparams-await.test.ts
-  searchParams: Promise<{ msg?: string; err?: string }>;
+  // Next.js 15/16: `searchParams` یک Promise است.
+  searchParams: Promise<{ msg?: string; err?: string; tab?: string }>;
 }) {
   await requireRole(['ADMIN']);
   const sp = (await searchParams) ?? {};
+  const tab = normalizeTab(sp.tab);
   const uni = await getCurrentUniversity();
 
   const terms = sortTermsChronologically(
@@ -50,6 +80,7 @@ export default async function AdminEvaluationsPage({
   );
 
   const { rows: periods } = await listEvaluationPeriods();
+  const bank = await listEvaluationBankData();
   const now = new Date();
   const defaultStart = toLocalInput(now);
   const defaultEnd = toLocalInput(new Date(now.getTime() + 7 * 24 * 3600 * 1000));
@@ -59,101 +90,313 @@ export default async function AdminEvaluationsPage({
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h1 className="text-lg font-black text-slate-900">پنجرهٔ ارزشیابی اساتید و کلاس‌ها</h1>
         <p className="mt-1 text-xs leading-6 text-slate-600">
-          ارزشیابی دانشجو فقط داخل دوره‌های فعالِ این صفحه پذیرفته می‌شود (ثبت ارزشیابی در کارت امتحان).
-          بازه را طوری تعیین کنید که <b>پیش از شروع امتحانات</b> باشد و پس از پایان نمرات بسته شود.
-          بدون دورهٔ فعال، ارزشیابی برای همه بسته است.
+          مدیریت دوره‌های فعال، بانک سؤال و تخصیص فرم‌های ارزشیابی. بدون دورهٔ فعال، پاسخ‌گویی دانشجو بسته است.
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(Object.keys(TAB_LABELS) as TabKey[]).map((key) => {
+            const active = tab === key;
+            return (
+              <a
+                key={key}
+                href={`/admin/evaluations?tab=${key}`}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  active ? 'bg-indigo-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {TAB_LABELS[key]}
+              </a>
+            );
+          })}
+        </div>
       </div>
 
       {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {sp.msg}</p>}
-      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">⛔ {sp.err}</p>}
+      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">⚠ {sp.err}</p>}
 
-      {/* ساخت دورهٔ جدید */}
-      <form action={createEvaluationPeriodAction} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
-        <label className="space-y-1 text-xs font-bold text-slate-700">
-          <span className="block">عنوان دوره</span>
-          <input name="title" required placeholder="مثلاً ارزشیابی نیمسال ۱۴۰۵۱" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
-        </label>
-        <label className="space-y-1 text-xs font-bold text-slate-700">
-          <span className="block">ترم</span>
-          <select name="termId" required defaultValue={terms[0]?.id ?? ''} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
-            {terms.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select>
-        </label>
-        <label className="space-y-1 text-xs font-bold text-slate-700">
-          <span className="block">شروع (به وقت تهران)</span>
-          <input name="start" type="datetime-local" required defaultValue={defaultStart} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
-        </label>
-        <label className="space-y-1 text-xs font-bold text-slate-700">
-          <span className="block">پایان (به وقت تهران)</span>
-          <input name="end" type="datetime-local" required defaultValue={defaultEnd} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
-        </label>
-        <div className="flex items-end gap-2">
-          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-            <input type="checkbox" name="isActive" defaultChecked className="rounded border-slate-300" />
-            فعال
-          </label>
-          <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">
-            ساخت دوره
-          </button>
-        </div>
-      </form>
+      {tab === 'periods' && (
+        <>
+          <form action={createEvaluationPeriodAction} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">عنوان دوره</span>
+              <input name="title" required placeholder="مثلاً ارزشیابی نیمسال ۴۰۴۲" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            </label>
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">ترم</span>
+              <select name="termId" required defaultValue={terms[0]?.id ?? ''} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                {terms.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">شروع (شمسی)</span>
+              <JalaliDateTimeField name="start" defaultValue={defaultStart} />
+            </label>
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">پایان (شمسی)</span>
+              <JalaliDateTimeField name="end" defaultValue={defaultEnd} />
+            </label>
+            <div className="flex items-end gap-2">
+              <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                <input type="checkbox" name="isActive" defaultChecked className="rounded border-slate-300" />
+                فعال
+              </label>
+              <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">
+                ساخت دوره
+              </button>
+            </div>
+          </form>
 
-      {/* فهرست دوره‌ها */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 className="mb-2 text-sm font-bold text-slate-800">دوره‌های تعیین‌شده ({periods.length})</h2>
-        {periods.length === 0 ? (
-          <p className="text-xs text-slate-500">هنوزه دوره‌ای ساخته نشده — ارزشیابی بسته است.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b text-right text-slate-500">
-                  <th className="p-2">عنوان</th>
-                  <th className="p-2">ترم</th>
-                  <th className="p-2">شروع</th>
-                  <th className="p-2">پایان</th>
-                  <th className="p-2">وضعیت</th>
-                  <th className="p-2">عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {periods.map(p => {
-                  const inside = p.startDate != null && p.endDate != null && now >= p.startDate && now <= p.endDate;
-                  return (
-                    <tr key={p.id} className="border-b last:border-0">
-                      <td className="p-2 font-bold text-slate-800">{p.title}</td>
-                      <td className="p-2 text-slate-600">{p.termTitle ?? '—'}</td>
-                      <td className="p-2 text-slate-600">{fmt(p.startDate)}</td>
-                      <td className="p-2 text-slate-600">{fmt(p.endDate)}</td>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 className="mb-2 text-sm font-bold text-slate-800">دوره‌های تعریف‌شده ({periods.length})</h2>
+            {periods.length === 0 ? (
+              <p className="text-xs text-slate-500">هنوز دوره‌ای ساخته نشده — ارزشیابی بسته است.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <caption className="sr-only">دوره‌های تعریف‌شده</caption>
+                  <thead>
+                    <tr className="border-b text-right text-slate-500">
+                      <th scope="col" className="p-2">عنوان</th>
+                      <th scope="col" className="p-2">ترم</th>
+                      <th scope="col" className="p-2">شروع</th>
+                      <th scope="col" className="p-2">پایان</th>
+                      <th scope="col" className="p-2">وضعیت</th>
+                      <th scope="col" className="p-2">عملیات</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {periods.map((p) => {
+                      const inside = p.startDate != null && p.endDate != null && now >= p.startDate && now <= p.endDate;
+                      return (
+                        <tr key={p.id} className="border-b last:border-0">
+                          <td className="p-2 font-bold text-slate-800">{p.title}</td>
+                          <td className="p-2 text-slate-600">{p.termTitle ?? '—'}</td>
+                          <td className="p-2 text-slate-600">{fmt(p.startDate)}</td>
+                          <td className="p-2 text-slate-600">{fmt(p.endDate)}</td>
+                          <td className="p-2">
+                            {p.isActive !== 1 ? (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600">غیرفعال</span>
+                            ) : inside ? (
+                              <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">باز</span>
+                            ) : (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-700">فعالی خارج از بازه</span>
+                            )}
+                          </td>
+                          <td className="p-2">
+                            <div className="flex gap-1">
+                              <form action={toggleEvaluationPeriodAction} className="inline">
+                                <input type="hidden" name="id" value={p.id} />
+                                <button className="rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">
+                                  {p.isActive === 1 ? 'غیرفعال کن' : 'فعال کن'}
+                                </button>
+                              </form>
+                              <DeletePeriodButton id={p.id} />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {tab === 'bank' && (
+        <>
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">
+            وضعیت انتشار فرم در حال حاضر بر اساس وجود تخصیص محاسبه می‌شود (بدون ستون وضعیت در پایگاه داده). ذخیرهٔ وضعیت انتشار صریح نیازمند migration است.
+          </div>
+
+          <form action={createEvaluationFormAction} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">عنوان فرم</span>
+              <input name="title" required placeholder="مثلاً ارزشیابی استاد" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            </label>
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">هدف فرم</span>
+              <select name="targetType" required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                {Object.entries(EVALUATION_TARGET_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-end">
+              <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">ساخت فرم</button>
+            </div>
+          </form>
+
+          <div className="space-y-3">
+            {bank.forms.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">فرمی ثبت نشده است.</div>
+            ) : bank.forms.map((form) => (
+              <div key={form.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-black text-slate-900">{form.title}</h3>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-bold text-slate-700">{targetLabel(form.targetType ?? '')}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-2xs font-bold ${form.status === 'PUBLISHED' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {publicationStatusLabel(form.status)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-2xs text-slate-500">شناسه فرم: {faDigits(String(form.id))} | تعداد سؤال: {faDigits(String(form.questions.length))} | تعداد تخصیص: {faDigits(String(form.assignments.length))}</p>
+                    {!form.publishCheck.ok && (
+                      <p className="mt-1 text-2xs text-amber-700">برای آمادگی انتشار: {form.publishCheck.errors[0]}</p>
+                    )}
+                  </div>
+                  <form action={deleteEvaluationFormAction}>
+                    <input type="hidden" name="formId" value={form.id} />
+                    <button className="rounded-lg bg-red-50 px-2 py-1 text-2xs font-bold text-red-700 hover:bg-red-100">حذف فرم</button>
+                  </form>
+                </div>
+
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <caption className="sr-only">بانک سؤال‌های ارزشیابی</caption>
+                    <thead>
+                      <tr className="border-b text-right text-slate-500">
+                        <th scope="col" className="p-2">سؤال</th>
+                        <th scope="col" className="p-2">نوع</th>
+                        <th scope="col" className="p-2">وزن</th>
+                        <th scope="col" className="p-2">گزینه‌ها</th>
+                        <th scope="col" className="p-2">عملیات</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {form.questions.length === 0 ? (
+                        <tr><td className="p-2 text-slate-500" colSpan={5}>سؤالی ثبت نشده است.</td></tr>
+                      ) : form.questions.map((q) => (
+                        <tr key={q.id} className="border-b last:border-0 align-top">
+                          <td className="p-2 text-slate-800">{q.questionText}</td>
+                          <td className="p-2 text-slate-600">{questionTypeLabel(q.questionType ?? '')}</td>
+                          <td className="p-2 text-slate-600">{faDigits(String(q.weight ?? '۱'))}</td>
+                          <td className="p-2 text-slate-600">
+                            {q.options.length === 0 ? '—' : q.options.map((o) => `${o.optionLabel} (${faDigits(String(o.scoreValue ?? ''))})`).join('، ')}
+                          </td>
+                          <td className="p-2">
+                            <form action={deleteEvaluationQuestionAction}>
+                              <input type="hidden" name="questionId" value={q.id} />
+                              <button className="rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">حذف</button>
+                            </form>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <form action={addEvaluationQuestionAction} className="mt-3 grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:grid-cols-2 lg:grid-cols-6">
+                  <input type="hidden" name="formId" value={form.id} />
+                  <label className="space-y-1 text-2xs font-bold text-slate-700 lg:col-span-2">
+                    <span className="block">متن سؤال</span>
+                    <input name="questionText" required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" placeholder="متن سؤال" />
+                  </label>
+                  <label className="space-y-1 text-2xs font-bold text-slate-700">
+                    <span className="block">نوع سؤال</span>
+                    <select name="questionType" defaultValue="SCALE" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                      {Object.entries(QUESTION_TYPE_LABELS).map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="space-y-1 text-2xs font-bold text-slate-700">
+                    <span className="block">وزن</span>
+                    <input name="weight" defaultValue="1" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                  </label>
+                  <label className="space-y-1 text-2xs font-bold text-slate-700">
+                    <span className="block">ترتیب</span>
+                    <input name="orderIndex" placeholder="اختیاری" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                  </label>
+                  <div className="flex items-end">
+                    <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">افزودن سؤال</button>
+                  </div>
+                  <label className="space-y-1 text-2xs font-bold text-slate-700 sm:col-span-2 lg:col-span-6">
+                    <span className="block">گزینه‌ها (برای چندگزینه‌ای/طیفی؛ هر خط: برچسب|امتیاز)</span>
+                    <textarea name="options" rows={3} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" placeholder={'خیلی کم|1\nکم|2\nمتوسط|3\nزیاد|4\nخیلی زیاد|5'} />
+                  </label>
+                </form>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {tab === 'assign' && (
+        <>
+          <form action={createFormAssignmentAction} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">فرم</span>
+              <select name="formId" required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                <option value="">انتخاب فرم</option>
+                {bank.forms.map((f) => (
+                  <option key={f.id} value={f.id}>{f.title} ({targetLabel(f.targetType ?? '')})</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">گروه آموزشی (اختیاری)</span>
+              <select name="departmentId" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                <option value="">همه گروه‌ها</option>
+                {bank.departments.map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-bold text-slate-700">
+              <span className="block">نوع درس (اختیاری)</span>
+              <input name="courseType" placeholder="مثلاً نظری" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            </label>
+            <label className="flex items-end gap-2 text-xs font-bold text-slate-700">
+              <input type="checkbox" name="practicalOnly" className="rounded border-slate-300" />
+              فقط دروس عملی
+            </label>
+            <div className="flex items-end">
+              <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">ثبت تخصیص</button>
+            </div>
+          </form>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 className="mb-2 text-sm font-bold text-slate-800">تخصیص‌های ثبت‌شده</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <caption className="sr-only">تخصیص‌های ثبت‌شده</caption>
+                <thead>
+                  <tr className="border-b text-right text-slate-500">
+                    <th scope="col" className="p-2">فرم</th>
+                    <th scope="col" className="p-2">هدف</th>
+                    <th scope="col" className="p-2">گروه آموزشی</th>
+                    <th scope="col" className="p-2">نوع درس</th>
+                    <th scope="col" className="p-2">فقط عملی</th>
+                    <th scope="col" className="p-2">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bank.forms.flatMap((f) => f.assignments.map((a) => ({ ...a, formTitle: f.title, targetType: f.targetType }))).length === 0 ? (
+                    <tr><td className="p-2 text-slate-500" colSpan={6}>تخصیصی ثبت نشده است.</td></tr>
+                  ) : bank.forms.flatMap((f) => f.assignments.map((a) => ({ ...a, formTitle: f.title, targetType: f.targetType }))).map((a) => (
+                    <tr key={a.id} className="border-b last:border-0">
+                      <td className="p-2 font-bold text-slate-800">{a.formTitle}</td>
+                      <td className="p-2 text-slate-600">{targetLabel(a.targetType ?? '')}</td>
+                      <td className="p-2 text-slate-600">{a.departmentName ?? 'همه گروه‌ها'}</td>
+                      <td className="p-2 text-slate-600">{a.courseType || 'همه انواع'}</td>
+                      <td className="p-2 text-slate-600">{a.practicalOnly === 1 ? 'بله' : 'خیر'}</td>
                       <td className="p-2">
-                        {p.isActive !== 1 ? (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600">غیرفعال</span>
-                        ) : inside ? (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">باز</span>
-                        ) : (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-700">فعال، خارج از بازه</span>
-                        )}
-                      </td>
-                      <td className="p-2">
-                        <div className="flex gap-1">
-                          <form action={toggleEvaluationPeriodAction} className="inline">
-                            <input type="hidden" name="id" value={p.id} />
-                            <button className="rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">
-                              {p.isActive === 1 ? 'غیرفعال کن' : 'فعال کن'}
-                            </button>
-                          </form>
-                          <DeletePeriodButton id={p.id} />
-                        </div>
+                        <form action={deleteFormAssignmentAction}>
+                          <input type="hidden" name="assignmentId" value={a.id} />
+                          <button className="rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">حذف</button>
+                        </form>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }
+

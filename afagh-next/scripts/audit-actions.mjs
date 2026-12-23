@@ -36,7 +36,7 @@ const ROOT = path.join(process.cwd(), 'src/app');
 
 // گاردهای شناخته‌شده. `requireRoleOrPermission` همان کار requireRole را
 // می‌کند (نقش یا مجوز ریزدانه) و باید در همین لیست باشد.
-const GUARDS = /requireRole\(|requireRoleOrPermission\(|requireDepHead\(|requireMigrationAdmin\(|requirePlatformAdmin\(|getSessionUser\(|requireStudentScope\(|assertServerActionOrigin\(/;
+const GUARDS = /requireRole\(|requireRoleOrPermission\(|requireDepHead\(|requireMigrationAdmin\(|requirePlatformAdmin\(|assertAdmin\(|assertPlatformAdmin\(|getSessionUser\(|requireStudentScope\(|assertServerActionOrigin\(/;
 
 // مسیرهای عمومی عمدی (نیاز به گارد ندارند) — با دلیل
 const PUBLIC_FILES = [
@@ -84,15 +84,34 @@ function collect(dir, out = []) {
   return out;
 }
 
-/** helperهای محلی گارددار: «async function name(...)[: ReturnType] { ... }» */
+/** helperهای محلی گارددار: `async function` و `const x = async () => { ... }` */
 function localHelpers(src) {
-  const names = [];
-  const helperRe = /async\s+function\s+([A-Za-z0-9_]+)\s*\([^)]*\)\s*(?::[^{;]+)?\{([\s\S]*?)\n\}/g;
-  let hm;
-  while ((hm = helperRe.exec(src)) !== null) {
-    if (GUARDS.test(hm[2]) || /getStudentByUser\(|getStaffByUser\(/.test(hm[2])) names.push(hm[1]);
+  const bodies = new Map();
+  const patterns = [
+    /async\s+function\s+([A-Za-z0-9_]+)\s*\([^)]*\)\s*(?::[^{;]+)?\{([\s\S]*?)\n\}/g,
+    /const\s+([A-Za-z0-9_]+)\s*=\s*async\s*\([^)]*\)\s*(?::[^{=>]+)?=>\s*\{([\s\S]*?)\n\}/g,
+  ];
+  for (const re of patterns) {
+    let m;
+    while ((m = re.exec(src)) !== null) bodies.set(m[1], m[2]);
   }
-  return names;
+
+  const names = new Set();
+  for (const [name, body] of bodies) {
+    if (GUARDS.test(body) || /getStudentByUser\(|getStaffByUser\(/.test(body)) names.add(name);
+  }
+  // helperای که فقط helper دیگری را صدا میزند (مثل guardDossier → guard) هم گارددار است.
+  for (let round = 0; round < 3; round++) {
+    let changed = false;
+    for (const [name, body] of bodies) {
+      if (names.has(name)) continue;
+      for (const g of names) {
+        if (new RegExp(`\\b${g}\\s*\\(`).test(body)) { names.add(name); changed = true; break; }
+      }
+    }
+    if (!changed) break;
+  }
+  return [...names];
 }
 
 /** بدنهٔ هر تابع export شدهٔ async در فایل */

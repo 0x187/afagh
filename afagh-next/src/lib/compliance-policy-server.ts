@@ -1,16 +1,16 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  لایهٔ سروری سیاستهای انطباق — خواندن دامنهدارِ اوررایدها، حل هوشمند
-//  آییننامهٔ حاکم، و سازگاری با تنظیمات/پیکربندیهای قدیمی.
+//  لایهٔ سروری سیاست‌های انطباق — خواندن دامنهدارِ اوررایدها، حل هوشمند
+//  آیین‌نامهٔ حاکم، و سازگاری با تنظیمات/پیکربندی‌های قدیمی.
 //
 //  «هوشمندانه» یعنی:
-//    • آییننامه بر اساس سال ورود + مقطع + دانشگاه + بازهٔ اثر حل میشود (مادهٔ ۵۳)،
+//    • آیین‌نامه بر اساس سال ورود + مقطع + دانشگاه + بازهٔ اثر حل میشود (مادهٔ ۵۳)،
 //      نه «اولین ردیف جدول».
-//    • اورراید دامنهدار است: دانشگاه → مقطع → آییننامه → سال ورود؛ خاصترین برنده است.
+//    • اورراید دامنهدار است: دانشگاه → مقطع → آیین‌نامه → سال ورود؛ خاصترین برنده است.
 //    • اگر ردیف ۱۴۰۲ ارشد/دکتری در دیتابیس نباشد، پریست قانونی جایگزین میشود
 //      (بدون نیاز به seed اجباری و بدون ریختن مقادیر کارشناسی روی ارشد).
 //    • پیکربندی کهنهای که قانون لازمالاجرا را نقض میکند اعمال نمیشود، ولی
 //      اورراید صریح و مستدل مدیر همچنان مقدم است.
-//    • کش کوتاهمدت + ابطال صریح ⇒ بدون کوئری اضافی در مسیرهای داغ.
+//    • کش کوتاهمدت + ابطال صریح ⇒ بدون کوئری اضافی در مسیر‌های داغ.
 // ════════════════════════════════════════════════════════════════════════════
 import 'server-only';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -71,7 +71,7 @@ async function allOverrides(): Promise<OverrideRow[]> {
       updatedAt: r.updatedAt ?? null,
     }));
   } catch {
-    // جدول پیش از مهاجرت وجود ندارد ⇒ بدون اورراید، فقط پیشفرض قانونی
+    // جدول پیش از مهاجرت وجود ندارد ⇒ بدون اورراید، فقط پیش‌فرض قانونی
     rows = [];
   }
   overrideCache = { at: Date.now(), rows };
@@ -106,14 +106,14 @@ function overridesFor(ctx: ComplianceContext, rows: readonly OverrideRow[]): Rec
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  تشخیص مقطع و خانوادهٔ آییننامه
+//  تشخیص مقطع و خانوادهٔ آیین‌نامه
 // ════════════════════════════════════════════════════════════════════════════
 
 export function toComplianceLevel(codeOrTitle: string | number | null | undefined): ComplianceLevel {
   return maghtaGroup(codeOrTitle) as ComplianceLevel;
 }
 
-/** «آییننامهٔ ۱۴۰۲» با هر برچسب فارسی/لاتینی که نوشته شده باشد شناسایی میشود. */
+/** «آیین‌نامهٔ ۱۴۰۲» با هر برچسب فارسی/لاتینی که نوشته شده باشد شناسایی میشود. */
 export function toRegulationFamily(row: {
   title?: string | null;
   effectiveFromYear?: number | null;
@@ -131,7 +131,7 @@ function safeParseRules(raw: unknown): Record<string, any> {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  بافت دانشجو + حل نهایی سیاستها
+//  بافت دانشجو + حل نهایی سیاست‌ها
 // ════════════════════════════════════════════════════════════════════════════
 
 export interface StudentComplianceContext extends ComplianceContext {
@@ -176,7 +176,7 @@ export async function loadStudentComplianceContext(studentId: number): Promise<S
   return {
     studentId,
     studentStatus: row.status ?? null,
-    // مادهٔ ۱: «دکتری حرفهای» از شمول آییننامه خارج است ⇒ خانوادهٔ قدیمی حفظ میشود
+    // مادهٔ ۱: «دکتری حرفهای» از شمول آیین‌نامه خارج است ⇒ خانوادهٔ قدیمی حفظ میشود
     family: /حرفه/.test(String(row.degreeTitle ?? '')) ? 'LEGACY' : family,
     level: toComplianceLevel(row.degreeCode ?? row.degreeTitle),
     entryYear: Number(row.entryYear ?? 0),
@@ -190,7 +190,7 @@ export async function loadStudentComplianceContext(studentId: number): Promise<S
   };
 }
 
-/** بافت بدون دانشجو (برای پنل مدیر، شبیهساز و گزارشها). */
+/** بافت بدون دانشجو (برای پنل مدیر، شبیهساز و گزارش‌ها). */
 export async function makeContext(opts: {
   level?: ComplianceLevel;
   entryYear?: number;
@@ -248,7 +248,7 @@ async function settingCandidates(): Promise<Partial<Record<ComplianceKey, unknow
   return out as Partial<Record<ComplianceKey, unknown>>;
 }
 
-/** حل نهایی — نقطهٔ واحدی که همهٔ موتورها باید صدا بزنند. */
+/** حل نهایی — نقطهٔ واحدی که همهٔ موتور‌ها باید صدا بزنند. */
 export async function getCompliance(ctx: ComplianceContext, extraLayers?: ComplianceLayers): Promise<ResolvedCompliance> {
   const [rows, settings] = await Promise.all([allOverrides(), settingCandidates()]);
   const regulation = (extraLayers?.regulation ?? {}) as Record<string, unknown>;
@@ -265,7 +265,7 @@ export async function getComplianceValues(ctx: ComplianceContext): Promise<Compl
   return (await getCompliance(ctx)).values;
 }
 
-/** میانبر برای دانشجو: بافت + مقادیر، با سقوط امن به بافت پیشفرض. */
+/** میانبر برای دانشجو: بافت + مقادیر، با سقوط امن به بافت پیش‌فرض. */
 export async function getStudentCompliance(studentId: number): Promise<{
   ctx: StudentComplianceContext | null;
   values: ComplianceValues;
@@ -278,7 +278,7 @@ export async function getStudentCompliance(studentId: number): Promise<{
   sourceLedToOfficialDegree: boolean;
 }> {
   let ctx: StudentComplianceContext | null = null;
-  try { ctx = await loadStudentComplianceContext(studentId); } catch { /* بافت پیشفرض */ }
+  try { ctx = await loadStudentComplianceContext(studentId); } catch { /* بافت پیش‌فرض */ }
   const regLayer = ctx?.rulesConfig?.compliance && typeof ctx.rulesConfig.compliance === 'object'
     ? ctx.rulesConfig.compliance as Record<string, unknown> : {};
   const resolved = await getCompliance(ctx ?? await makeContext(), { regulation: regLayer });
@@ -303,7 +303,7 @@ export async function getStudentCompliance(studentId: number): Promise<{
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  گام ۱ / مادهٔ ۵۳ — حل هوشمند آییننامهٔ حاکم هنگام پذیرش
+//  گام ۱ / مادهٔ ۵۳ — حل هوشمند آیین‌نامهٔ حاکم هنگام پذیرش
 // ════════════════════════════════════════════════════════════════════════════
 
 export interface AdmissionResolution {
@@ -314,9 +314,9 @@ export interface AdmissionResolution {
 }
 
 /**
- * انتخاب آییننامه: ابتدا ردیف منطبق با دانشگاه + مقطع + بازهٔ اثر + سال ورود،
+ * انتخاب آیین‌نامه: ابتدا ردیف منطبق با دانشگاه + مقطع + بازهٔ اثر + سال ورود،
  * سپس مقطع، سپس همخانواده، و نهایتاً همان «اولین ردیف» قدیمی بهعنوان last resort
- * تا هیچ پذیرشهای بهدلیل نبود ردیف شکست نخورد.
+ * تا هیچ پذیرش‌های بهدلیل نبود ردیف شکست نخورد.
  */
 export async function resolveRegulationIdForAdmission(opts: {
   entryYear: number;
@@ -358,7 +358,7 @@ export async function resolveRegulationIdForAdmission(opts: {
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  اوررایدها و seed پریستهای قانونی (برای پنل مدیر)
+//  اوررایدها و seed پریست‌های قانونی (برای پنل مدیر)
 // ════════════════════════════════════════════════════════════════════════════
 
 export async function listComplianceOverrides(universityId?: number | null): Promise<OverrideRow[]> {
@@ -383,7 +383,7 @@ export async function saveComplianceOverride(input: {
   const normalized = normalizePolicyValue(def, input.value);
   if (normalized === null) return { ok: false, error: 'مقدار واردشده برای این سیاست معتبر نیست.' };
   const reason = String(input.reason ?? '').trim();
-  if (reason.length < 3) return { ok: false, error: 'برای تغییر یک حکم آییننامهای ثبت دلیل الزامی است.' };
+  if (reason.length < 3) return { ok: false, error: 'برای تغییر یک حکم آیین‌نامهای ثبت دلیل الزامی است.' };
 
   const scope = {
     universityId: input.universityId ?? null,
@@ -430,8 +430,8 @@ export async function deleteComplianceOverride(id: number): Promise<{ ok: boolea
 }
 
 /**
- * گام ۲: ساخت ایدمپوتنت ردیفهای ۱۴۰۲ ارشد/دکتری. هر اجرا فقط ردیفهای
- * ناقص را میسازد و ردیفهای موجود را دست نمیزند ⇒ قابل اجرا چندباره.
+ * گام ۲: ساخت ایدمپوتنت ردیف‌های ۱۴۰۲ ارشد/دکتری. هر اجرا فقط ردیف‌های
+ * ناقص را میسازد و ردیف‌های موجود را دست نمیزند ⇒ قابل اجرا چندباره.
  */
 export async function seed1402GraduateRegulations(universityId: number): Promise<{
   ok: boolean; created: string[]; skipped: string[]; error?: string;
@@ -460,7 +460,7 @@ export async function seed1402GraduateRegulations(universityId: number): Promise
         if (exists) { skipped.push(`${t.label} / ${deg.title}`); continue; }
         await db.insert(educational_regulations).values({
           universityId,
-          title: `آیین نامه ۱۴۰۲ — ${t.label}`,
+          title: `آیین‌نامه ۱۴۰۲ — ${t.label}`,
           degreeLevelId: deg.id,
           effectiveFromYear: 1402,
           effectiveToYear: null,
@@ -471,6 +471,6 @@ export async function seed1402GraduateRegulations(universityId: number): Promise
     }
     return { ok: true, created, skipped };
   } catch (e: any) {
-    return { ok: false, created, skipped, error: e?.message ?? 'خطا در ایجاد ردیفها.' };
+    return { ok: false, created, skipped, error: e?.message ?? 'خطا در ایجاد ردیف‌ها.' };
   }
 }

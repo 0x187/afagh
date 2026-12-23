@@ -1,11 +1,14 @@
 'use server';
 
+import { friendlyErrorMessage } from '@/lib/user-error';
+import { actionFail } from '@/lib/error-engine';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
 import { academic_terms, universities } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { termContainsToday } from '@/lib/term-scope';
+import { clearReportFilterCache } from '@/app/admin/reports/filter-cache';
 
 export type TermActivationResult =
   | { ok: true; message: string; activated: number; cleared: number; missing: string[] }
@@ -28,6 +31,9 @@ function revalidateTermPaths(): void {
   revalidatePath('/admin/terms');
   revalidatePath('/admin');
   revalidatePath('/admin/scheduling');
+  // کش گزینه‌های فیلتر گزارش‌ها و کش ترم باید فوراً تازه شوند
+  clearReportFilterCache();
+  void import('@/lib/term-scope').then(m => m.invalidateTermCache());
 }
 
 async function applyActivation(
@@ -106,7 +112,7 @@ export async function activateTermAction(termId: number): Promise<TermActivation
     };
   } catch (err: any) {
     console.error('activateTermAction:', err);
-    return { ok: false, error: err?.message || 'خطا در فعال‌سازی نیمسال', activated: 0, cleared: 0, missing: [] };
+    return { ok: false, error: friendlyErrorMessage(err, 'خطا در فعال‌سازی نیمسال'), activated: 0, cleared: 0, missing: [] };
   }
 }
 
@@ -168,7 +174,7 @@ export async function bulkActivateTermsAction(
     };
   } catch (err: any) {
     console.error('bulkActivateTermsAction:', err);
-    return { ok: false, error: err?.message || 'خطا در فعال‌سازی گروهی', activated: 0, cleared: 0, missing: [] };
+    return { ok: false, error: friendlyErrorMessage(err, 'خطا در فعال‌سازی گروهی'), activated: 0, cleared: 0, missing: [] };
   }
 }
 
@@ -244,7 +250,7 @@ export async function syncTermsWithDateAction(): Promise<SyncResult> {
     return { ok: true, message, activated, unchanged, noContaining, cleared };
   } catch (err: any) {
     console.error('syncTermsWithDateAction:', err);
-    return { ok: false, error: err?.message || 'خطا در همگام‌سازی با تاریخ' };
+    return actionFail(err, { message: 'خطا در همگام‌سازی با تاریخ' });
   }
 }
 

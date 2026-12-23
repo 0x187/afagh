@@ -14,7 +14,7 @@ import {
   allBankSelected, BANK_VISIBLE_LIMIT, buildRuleTree, CURRICULUM_TABS, departmentNames, dependencyWarningText,
   dependencyWarnings, dependencyWarningsMap, EXTRA_ROLE_LABELS, faDate,
   faNum, facultyNames, filterBankCourses, filterMajorsByTree, groupBySemester, isOverflowSemester,
-  leafCourseCodesOf, leafTotalOf, overflowSemesters, resolveTab, roleLabel, ROLE_LABELS, ROLE_TARGET_KEYS, semLabel,
+  leafCourseCodesOf, leafTotalOf, overflowSemesters, plannedChartUnits, resolveTab, roleLabel, ROLE_LABELS, ROLE_TARGET_KEYS, semLabel,
   semesterUnitTotal, STATUS_UI, TABS, termGrid, typeSummaryRows, unitsByRoleMap, validateMinGrade,
   visibleBank,
 } from '../src/app/admin/curriculum/curriculum-core.ts';
@@ -114,6 +114,8 @@ eq('فهرست خالی', groupBySemester([]), { bySemester: {}, unassigned: [] 
 eq('تعریف‌نشده مثل خالی است', groupBySemester(undefined), { bySemester: {}, unassigned: [] });
 eq('جمع واحد یک ترم', semesterUnitTotal(grouped.bySemester.get(1)), 7);
 eq('جمع واحد همهٔ دروس', semesterUnitTotal(cs), 10);
+eq('جمع واحد چارت = فقط دروس ترم‌بندی‌شده (بدون دروس بدون ترم)', plannedChartUnits(cs), 9);
+eq('چارت بدون درس ترم‌بندی‌شده → صفر', plannedChartUnits([{ units: 3, recommendedSemester: null } as never]), 0);
 eq('فهرست تعریف‌نشده → صفر', semesterUnitTotal(undefined), 0);
 eq('واحد نامعتبر صفر حساب می‌شود', semesterUnitTotal([{ units: NaN } as never]), 0);
 const plan4 = planSemesters(4);

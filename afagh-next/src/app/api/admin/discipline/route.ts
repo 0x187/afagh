@@ -10,7 +10,7 @@ import { escapeLikeChars } from '@/lib/persian-search';
 //  DELETE → حذف پرونده (فقط ADMIN)
 //
 //  جدول: discipline_cases + discipline_case_documents (schema-discipline.ts)
-//  قراردادها: src/lib/discipline.ts (وضعیت/تصمیم فارسی = مقدار ذخیره‌شده)
+//  قرارداد‌ها: src/lib/discipline.ts (وضعیت/تصمیم فارسی = مقدار ذخیره‌شده)
 // ══════════════════════════════════════════════════════════════════════
 import { NextRequest, NextResponse } from 'next/server';
 import { and, count, desc, eq, gte, lte, or, sql, type SQL } from 'drizzle-orm';
@@ -35,7 +35,7 @@ const ACTION_CREATE = 'DISCIPLINE_CASE_CREATED';
 const ACTION_UPDATE = 'DISCIPLINE_CASE_UPDATED';
 const ACTION_DELETE = 'DISCIPLINE_CASE_DELETED';
 
-// مجوز: انضباطی زیر معاونت آموزشی است — همان کلیدهای آموزشی صفحات ادمین
+// مجوز: انضباطی زیر معاونت آموزشی است — همان کلید‌های آموزشی صفحات ادمین
 const ALLOWED = ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'];
 
 const createSchema = z.object({

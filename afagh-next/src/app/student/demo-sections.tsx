@@ -85,15 +85,15 @@ export function DemoDashboard({
 
               <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-xs">
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 font-bold">
-                  <span>💳 وضعیت مالی:</span>
+                  <span><span aria-hidden="true">💳</span> وضعیت مالی:</span>
                   <span className="text-white font-black">{DEMO_DASHBOARD.financialStatusText}</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500/20 border border-teal-400/30 text-teal-200 font-bold">
-                  <span>🪪 نظام وظیفه (سخا):</span>
+                  <span><span aria-hidden="true">🪪</span> نظام وظیفه (سخا):</span>
                   <span className="text-white font-black">{DEMO_STUDENT.militaryStatus}</span>
                 </div>
                 <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 font-bold">
-                  <span>🏛️ ترم جاری:</span>
+                  <span><span aria-hidden="true">🏛️</span> ترم جاری:</span>
                   <span className="text-white font-black">{termTitle ?? '—'}</span>
                 </div>
               </div>
@@ -105,7 +105,8 @@ export function DemoDashboard({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-slate-500">معدل کل تحصیلی (GPA)</span>
                 <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-sm font-black">
-                  📊
+                  
+                  <span aria-hidden="true">📊</span>
                 </span>
               </div>
               <div className="my-2">
@@ -128,9 +129,10 @@ export function DemoDashboard({
 
             <div className="card p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-500">واحدهای گذرانده کل</span>
+                <span className="text-xs font-black text-slate-500">واحد‌های گذرانده کل</span>
                 <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-sm font-black">
-                  📚
+                  
+                  <span aria-hidden="true">📚</span>
                 </span>
               </div>
               <div className="my-2">
@@ -151,9 +153,10 @@ export function DemoDashboard({
 
             <div className="card p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-500">واحدهای ترم جاری</span>
+                <span className="text-xs font-black text-slate-500">واحد‌های ترم جاری</span>
                 <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-sm font-black">
-                  🛒
+                  
+                  <span aria-hidden="true">🛒</span>
                 </span>
               </div>
               <div className="my-2">
@@ -178,7 +181,8 @@ export function DemoDashboard({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-slate-500">کارت آزمون و شماره صندلی</span>
                 <span className="w-8 h-8 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center text-sm font-black">
-                  📇
+                  
+                  <span aria-hidden="true">📇</span>
                 </span>
               </div>
               <div className="my-2">
@@ -201,7 +205,7 @@ export function DemoDashboard({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
-                <span>⚡ دسترسی سریع به درگاه‌ها و خدمات آموزشی</span>
+                <span><span aria-hidden="true">⚡</span> دسترسی سریع به درگاه‌ها و خدمات آموزشی</span>
               </h2>
               <span className="text-xs text-slate-500 font-bold">سامانه یکپارچه آفاق</span>
             </div>
@@ -222,7 +226,7 @@ export function DemoDashboard({
                   </div>
                   <div className="mt-3">
                     <h3 className="font-black text-slate-900 text-xs sm:text-sm">{a.title}</h3>
-                    <p className="text-2xs text-slate-500 mt-0.5 line-clamp-1">{a.subtitle}</p>
+                    {/* توضیح در hover از طریق title */}
                   </div>
                 </Link>
               ))}
@@ -233,7 +237,7 @@ export function DemoDashboard({
             <div className="card bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3.5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl">💻</span>
+                  <span className="text-xl"><span aria-hidden="true">💻</span></span>
                   <div>
                     <h3 className="font-black text-slate-900 text-sm">
                       کلاس‌های آنلاین و جلسات وبینار LMS (امروز)
@@ -315,12 +319,12 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
             <div>
               رشته: {DEMO_STUDENT.majorName} · مقطع: {DEMO_STUDENT.degreeTitle} · سال ورود: {DEMO_STUDENT.entryYearFa}
             </div>
-            <div>☑ = درس گذرانده‌شده · ☐ = پاس‌نشده</div>
+            <div><span aria-hidden="true">☑</span> = درس گذرانده‌شده · ☐ = پاس‌نشده</div>
           </div>
           <div className="card !p-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white border-0 shadow-md print:hidden">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="text-base font-extrabold">🗺️ چارت تحصیلی و کاتالوگ سرفصل دروس مصوب</h1>
+                <h1 className="text-base font-extrabold"><span aria-hidden="true">🗺️</span> چارت تحصیلی و کاتالوگ سرفصل دروس مصوب</h1>
                 <p className="text-xs text-emerald-200 mt-0.5">
                   رشته: {DEMO_STUDENT.majorName} — مقطع: {DEMO_STUDENT.degreeTitle} (مجموع{' '}
                   {DEMO_CURRICULUM_TOTAL_UNITS_TEXT})
@@ -330,7 +334,7 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
                 href="/student/enroll"
                 className="text-xs bg-white text-emerald-900 font-bold px-3 py-2 rounded-xl hover:bg-emerald-50 transition-colors shadow-sm inline-flex items-center gap-1.5"
               >
-                <span>🛒</span>
+                <span><span aria-hidden="true">🛒</span></span>
                 <span>ورود به انتخاب واحد</span>
               </Link>
             </div>
@@ -353,22 +357,24 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
                         href="/student/enroll"
                         className="text-2xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition-colors print:hidden"
                       >
-                        ⚡ انتخاب هوشمند این ترم
+                        
+                        <span aria-hidden="true">⚡</span> انتخاب هوشمند این ترم
                       </Link>
                     )}
                   </div>
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-right text-xs rt">
+              <caption className="sr-only">جدول اطلاعات</caption>
                       <thead>
                         <tr className="bg-slate-50 text-slate-500 border-b border-slate-200">
-                          <th className="p-2 text-center w-8" title="تیک گذرانده‌ها">✓</th>
-                          <th className="p-2">کد درس</th>
-                          <th className="p-2">عنوان درس</th>
-                          <th className="p-2 text-center">واحد</th>
-                          <th className="p-2">نوع</th>
-                          <th className="p-2">پیش‌نیازها</th>
-                          <th className="p-2 text-left">وضعیت شما</th>
+                          <th scope="col" className="p-2 text-center w-8" title="تیک گذرانده‌ها">✓</th>
+                          <th scope="col" className="p-2">کد درس</th>
+                          <th scope="col" className="p-2">عنوان درس</th>
+                          <th scope="col" className="p-2 text-center">واحد</th>
+                          <th scope="col" className="p-2">نوع</th>
+                          <th scope="col" className="p-2">پیش‌نیاز‌ها</th>
+                          <th scope="col" className="p-2 text-left">وضعیت شما</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -377,7 +383,7 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
                             <td className="p-2 text-center">
                               {/* تیک: ترم ۱ دمو گذرانده شده؛ بقیه خالی */}
                               {sem.semester === 1 ? (
-                                <span className="text-emerald-700 font-black text-base leading-none" title="گذرانده‌شده">☑</span>
+                                <span className="text-emerald-700 font-black text-base leading-none" title="گذرانده‌شده"><span aria-hidden="true">☑</span></span>
                               ) : (
                                 <span className="text-slate-400 text-base leading-none" title="پاس‌نشده">☐</span>
                               )}
@@ -392,15 +398,18 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
                             <td className="p-2 text-left">
                               {sem.semester === 1 ? (
                                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-3xs">
-                                  ✅ گذرانده‌شده
+                                  
+                                  <span aria-hidden="true">✅</span> گذرانده‌شده
                                 </span>
                               ) : sem.semester === 2 ? (
                                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold text-3xs">
-                                  ⏳ ترم جاری (پیشنهادی)
+                                  
+                                  <span aria-hidden="true">⏳</span> ترم جاری (پیشنهادی)
                                 </span>
                               ) : (
                                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium text-3xs">
-                                  🔒 ترم‌های بعد
+                                  
+                                  <span aria-hidden="true">🔒</span> ترم‌های بعد
                                 </span>
                               )}
                             </td>
@@ -415,8 +424,9 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
           </div>
 
           <div className="rounded-xl bg-amber-50/80 p-3.5 text-xs text-amber-900 border border-amber-200">
-            💡 <b>راهنمای سرفصل:</b> بر اساس چارت مصوب رشته، در صورت تمایل به اخذ دروس ترم‌های بالاتر، رعایت تمامی پیش‌نیازها و
-            سقف واحدهای ترم الزامی است.
+            
+            <span aria-hidden="true">💡</span> <b>راهنمای سرفصل:</b> بر اساس چارت مصوب رشته، در صورت تمایل به اخذ دروس ترم‌های بالاتر، رعایت تمامی پیش‌نیاز‌ها و
+            سقف واحد‌های ترم الزامی است.
           </div>
         </>
       )}
@@ -429,7 +439,7 @@ export function DemoFinance({ filteredTermTitle }: { filteredTermTitle: string |
     <div className="space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
-          <h1 className="font-extrabold text-slate-800 text-base sm:text-lg">💳 امور مالی من</h1>
+          <h1 className="font-extrabold text-slate-800 text-base sm:text-lg"><span aria-hidden="true">💳</span> امور مالی من</h1>
           <p className="text-xs text-slate-500 mt-1">کارنامهٔ مالی ترم‌به‌ترم، چک‌ها و وام‌ها</p>
         </div>
       </div>
@@ -487,7 +497,7 @@ export function DemoFinance({ filteredTermTitle }: { filteredTermTitle: string |
                 </div>
                 <div>
                   <p className="text-lg font-bold text-indigo-700">{fa(0)}</p>
-                  <p className="text-2xs text-slate-500">پوشش بنیادها</p>
+                  <p className="text-2xs text-slate-500">پوشش بنیاد‌ها</p>
                 </div>
                 <div>
                   <p className="text-lg font-bold text-emerald-700">{fa(0)}</p>

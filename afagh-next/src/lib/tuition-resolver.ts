@@ -65,7 +65,7 @@ export interface TuitionRuleContext {
   /**
    * دانشگاهِ دانشجو. قاعدهٔ متعلق به دانشگاه دیگر (universityId ست‌شده و
    * متفاوت) هرگز تطبیق نمی‌شود. اگر بافت دانشگاه را ندهد، این قید اعمال
-   * نمی‌شود تا مسیرهای قدیمی (فرمول‌های بدون دانشگاه) نشکنند.
+   * نمی‌شود تا مسیر‌های قدیمی (فرمول‌های بدون دانشگاه) نشکنند.
    */
   universityId?: number | null;
   /**
@@ -152,7 +152,7 @@ export function resolveTuitionRule<T extends TuitionRuleLike>(
   return matched.reduce((best, r) => (compareTuitionRules(r, best) < 0 ? r : best));
 }
 
-/** نرخ‌های هر واحد از یک قاعده — برای تطبیق آسان با موتورها */
+/** نرخ‌های هر واحد از یک قاعده — برای تطبیق آسان با موتور‌ها */
 export interface TuitionRates {
   fixed: number;
   theory: number;

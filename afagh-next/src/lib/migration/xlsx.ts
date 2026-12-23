@@ -27,7 +27,7 @@ const MAX_ENTRY_BYTES = 25 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const TOO_BIG = 'فایل اکسل بیش از حد بزرگ است (احتمال فشرده‌سازی مخرب).';
 
-/** استخراج همهٔ عضوهای یک آرشیو ZIP (روش‌های store و deflate) */
+/** استخراج همهٔ عضو‌های یک آرشیو ZIP (روش‌های store و deflate) */
 export function unzip(buf: Buffer): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   let total = 0;
@@ -135,7 +135,7 @@ export function escapeXml(s: string): string {
   return String(s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&apos;')
-    // کاراکترهای کنترلی غیرمجاز در XML 1.0 را دور می‌ریزیم
+    // کاراکتر‌های کنترلی غیرمجاز در XML 1.0 را دور می‌ریزیم
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 }
 

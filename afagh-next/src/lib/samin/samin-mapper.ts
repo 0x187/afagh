@@ -136,7 +136,7 @@ export async function buildSaminPayloadForStudent(studentId: number): Promise<Sa
     (await resolveCityMinistry(row.placeOfIssue).catch(() => null));
   const addrGeo = await resolveCityMinistry(row.address).catch(() => null);
 
-  // نگاشت ۱:۱ — فیلدهای الزامی ثمین باید پر باشند
+  // نگاشت ۱:۱ — فیلد‌های الزامی ثمین باید پر باشند
   const nationalCode = row.nationalCode || row.NationalCode;
   const studentCode = row.studentCode;
 

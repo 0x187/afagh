@@ -7,9 +7,13 @@ import React from 'react';
  *
  * صفحه‌ها جدولِ دسکتاپ خود را نگه می‌دارند (با کلاس `rt` که روی موبایل توسط
  * MobileTableEnhancer به کارت تبدیل می‌شود) و برای نمای موبایلِ «واقعی»
- * (کنترلِ کامل روی سربرگ/فیلدها/دکمه‌ها) این کامپوننت را کنار آن اضافه
+ * (کنترلِ کامل روی سربرگ/فیلد‌ها/دکمه‌ها) این کامپوننت را کنار آن اضافه
  * می‌کنند. خودِ کامپوننت روی دسکتاپ مخفی است (`.mc-list` در CSS) و فقط در
  * عرض‌های ≤۷۶۸px نمایش داده می‌شود، پس دو بار رندر شدن باعث تداخل نمی‌شود.
+ *
+ * جهت متن (نقشهٔ دسکتاپ P1-4): مقادیر کارت متن آزادِ دیتابیس‌اند (نام،
+ * عنوان درس، پیام) و ممکن است با نویسهٔ لاتین آغاز شوند؛ پس عنوان/زیرعنوان
+ * و مقدار هر فیلد `dir="auto"` دارد تا در بستر RTL وارونه رندر نشوند.
  */
 export type CardColumn<T> = {
   /** کلیدِ فیلد روی سطر (برای مقدار پیش‌فرض) */
@@ -18,9 +22,9 @@ export type CardColumn<T> = {
   label: string;
   /** نمایشِ سفارشی به‌جای مقدارِ خامِ row[key] */
   render?: (row: T, index: number) => React.ReactNode;
-  /** نمایش به عنوان تیترِ کارت (ضخیم، بالا) */
+  /** نمایش به‌عنوان تیترِ کارت (ضخیم، بالا) */
   title?: boolean;
-  /** نمایش به عنوان زیرتیتر زیر تیتر */
+  /** نمایش به‌عنوان زیرتیتر زیر تیتر */
   subtitle?: boolean;
   /** عرضِ کلاسِ اضافه روی ردیفِ فیلد */
   className?: string;
@@ -38,7 +42,9 @@ export type MobileCardListProps<T> = {
   renderHeader?: (row: T, index: number) => React.ReactNode;
   /** دکمه‌های پایینِ کارت */
   renderActions?: (row: T, index: number) => React.ReactNode;
-  /** نمایش به صورت ستونی (بلوک) به جای گرید */
+  /** دکمه‌های `renderActions` بلافاصله زیر سربرگ (نزدیک عنوان) نمایش داده شوند */
+  actionsFirst?: boolean;
+  /** نمایش به‌صورت ستونی (بلوک) به جای گرید */
   block?: boolean;
   /** متن/المانِ خالی */
   empty?: React.ReactNode;
@@ -52,6 +58,7 @@ export default function MobileCardList<T>({
   renderLead,
   renderHeader,
   renderActions,
+  actionsFirst,
   block,
   empty,
   className,
@@ -82,12 +89,12 @@ export default function MobileCardList<T>({
               {renderLead?.(row, i)}
               <div className="mc-card__head-main">
                 {titles.map((c) => (
-                  <p key={c.key} className="mc-card__title">
+                  <p key={c.key} className="mc-card__title" dir="auto">
                     {c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}
                   </p>
                 ))}
                 {subtitles.map((c) => (
-                  <p key={c.key} className="mc-card__subtitle">
+                  <p key={c.key} className="mc-card__subtitle" dir="auto">
                     {c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}
                   </p>
                 ))}
@@ -95,16 +102,20 @@ export default function MobileCardList<T>({
             </div>
           ) : null}
 
+          {renderActions && actionsFirst && (
+            <div className="mc-card__foot mc-card__foot--first">{renderActions(row, i)}</div>
+          )}
+
           {fields.length > 0 && (
             <div className="mc-card__body">
               {fields.map((c) => (
                 <div key={c.key} className={`mc-field ${c.className ?? ''}`}>
                   {c.bare ? (
-                    <span className="mc-field__value">{c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}</span>
+                    <span className="mc-field__value" dir="auto">{c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}</span>
                   ) : (
                     <>
                       <span className="mc-field__label">{c.label}</span>
-                      <span className="mc-field__value">
+                      <span className="mc-field__value" dir="auto">
                         {c.render ? c.render(row, i) : (row as Record<string, React.ReactNode>)[c.key]}
                       </span>
                     </>
@@ -114,7 +125,7 @@ export default function MobileCardList<T>({
             </div>
           )}
 
-          {renderActions && (
+          {renderActions && !actionsFirst && (
             <div className="mc-card__foot">{renderActions(row, i)}</div>
           )}
         </div>

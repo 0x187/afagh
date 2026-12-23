@@ -1,19 +1,19 @@
 // ════════════════════════════════════════════════════════════════════════
 //  لایهٔ مشترک اکشن‌های برنامهٔ درسی — تایپ‌های نتیجه، فهرست نقش‌ها و
-//  helperهای DB‌دار (بارگذاری نسخه، گارد DRAFT، یکتایی کد نسخه، ورودی
-//  موتور اعتبارسنجی، کپی عمیق، revalidate).
+//  helperهای DB‌دار (بارگذاری نسخه + گاردِ دانشگاهی/چندمؤسسه‌ای، گارد DRAFT،
+//  یکتایی کد نسخه، ورودی موتور اعتبارسنجی، کپی عمیق، revalidate).
 //  «use server» ندارد: عمداً این‌جا هیچ اکشنی export نمی‌شود تا فایل‌های
 //  اکشن فقط «تابع async» export کنند (قانون Next) و ممیز CI (audit-actions)
 //  هم هر اکشن را با گارد مستقیم خودش ببیند.
 //  (پیش از این همه در یک فایل ۱۱۸۰ سطری بود؛ این دور جدا شد — متن بدنه عیناً منتقل شده.)
 // ════════════════════════════════════════════════════════════════════════
 
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
 import { course_rules, courses, curriculum_courses, curriculum_versions, degree_level_configs, majors, staff } from '@/db/schema';
 import { type SessionUser } from '@/lib/auth';
-import { CheckResult, CurriculumVersionStatus, assertTransition, canEditStatus, collectCourseCodes } from '@/lib/curriculum-types';
+import { CheckResult, CurriculumVersionStatus, assertTransition, canDeleteStatus, canEditStatus, collectCourseCodes } from '@/lib/curriculum-types';
 import { defaultMinRoles, parseRoleUnitTargets, validateCurriculumCore } from '@/lib/curriculum-validator';
 import { buildRulesWithCatalogFallback } from '@/lib/curriculum-rules';
 
@@ -33,16 +33,65 @@ export const PHASE = 'curriculum';
 // ─────────────────────────── helpers (غیر export — گارد CI) ───────────────────────────
 
 
-// ─────────────────────────── helpers (غیر export — گارد CI) ───────────────────────────
+// ─────────────────────────── گاردِ چندمؤسسه‌ای (تنها درِ ورود) ───────────────────────────
+//
+// چرا این‌جاست: شناسهٔ نسخه از کلاینت می‌آید و پیش‌تر فقط با کلید اصلی خوانده
+// می‌شد؛ یعنی ADMIN/EDU_EXPERT دانشگاه A می‌توانست با حدسِ id، چارت دانشگاه B
+// را ویرایش/تأیید/منتشر/بایگانی/حذف کند. حالا هر مسیری که به یک نسخه دست
+// می‌زند از `getVersionOrThrow` می‌گذرد و آن هم این گارد را اعمال می‌کند —
+// یک در، نه چند تکهٔ پراکنده.
+
+/**
+ * دانشگاهِ مالکِ یک نسخه.
+ * اولویت: `universityId` خودِ نسخه؛ اگر NULL بود، `universityId` رشتهٔ مالک.
+ * خروجی `null` یعنی «مالک نامشخص» و هرگز نباید به «همهٔ دانشگاه‌ها» ترجمه شود.
+ */
+export async function resolveVersionUniversityId(
+  version: { universityId: number | null; majorId: number },
+): Promise<number | null> {
+  const { isRealUniversityId } = await import('@/lib/university-scope');
+  if (isRealUniversityId(version.universityId)) return version.universityId;
+  const [m] = await db
+    .select({ universityId: majors.universityId })
+    .from(majors)
+    .where(eq(majors.id, version.majorId))
+    .limit(1);
+  return isRealUniversityId(m?.universityId) ? m.universityId : null;
+}
+
+/**
+ * گاردِ مالکیتِ دانشگاهی — در صورت تخلف **throw** می‌کند (نه خروجیِ boolean)،
+ * چون همهٔ اکشن‌های این ماژول خطا را از catch خودشان به پیام فارسی تبدیل
+ * می‌کنند و شکل خروجی‌شان تغییر نمی‌کند.
+ *
+ * @returns شناسهٔ دانشگاهِ مالک (واقعی) — برای کوئری‌های هم‌دامنه در ادامهٔ اکشن
+ */
+export async function assertVersionTenant(
+  version: { universityId: number | null; majorId: number },
+): Promise<number> {
+  const { getCurrentUniversity, isRealUniversityId } = await import('@/lib/university-scope');
+  const actingUniId = (await getCurrentUniversity().catch(() => null))?.id ?? null;
+  if (!isRealUniversityId(actingUniId)) {
+    throw new Error('دانشگاه فعال مشخص نیست.');
+  }
+  const ownerUniId = await resolveVersionUniversityId(version);
+  if (!isRealUniversityId(ownerUniId)) {
+    throw new Error('دانشگاهِ مالکِ این نسخهٔ چارت مشخص نیست؛ نسخه باید به یک دانشگاه تعلق داشته باشد.');
+  }
+  if (ownerUniId !== actingUniId) {
+    throw new Error('این نسخهٔ چارت متعلق به دانشگاه دیگری است.');
+  }
+  return ownerUniId;
+}
 
 export async function getVersionOrThrow(versionId: number) {
   const [v] = await db.select().from(curriculum_versions).where(eq(curriculum_versions.id, versionId)).limit(1);
   if (!v) throw new Error('نسخهٔ برنامهٔ درسی یافت نشد.');
+  // 🔒 گارد چندمؤسسه‌ای — همهٔ اکشن‌ها (ویرایش، تأیید، انتشار، بایگانی، حذف، خواندن)
+  // از همین‌جا ارث می‌برند؛ هیچ مسیری نباید جداگانه و بی‌گارد نسخه بخواند.
+  await assertVersionTenant(v);
   return v;
 }
-
-/** قاعدهٔ طلایی: ویرایش فقط در DRAFT؛ هر گذار با assertTransition قفل شده */
-
 
 /** قاعدهٔ طلایی: ویرایش فقط در DRAFT؛ هر گذار با assertTransition قفل شده */
 export async function assertEditable(versionId: number) {
@@ -53,8 +102,24 @@ export async function assertEditable(versionId: number) {
   return v;
 }
 
-/** برای ثبت رویداد تأیید، حساب کاربر باید به پروندهٔ کارکنان متصل باشد */
-
+/**
+ * گاردِ «برداشتن درس از چارت» — یک پله بازتر از ویرایش.
+ *
+ * چرا: اگر درسی اشتباهی به کاتالوگ اضافه شده باشد، حذفش یک **اصلاح** است نه
+ * تغییرِ محتوا؛ و تا وقتی نسخه منتشر نشده، سابقهٔ تحصیلی هیچ دانشجویی به آن
+ * گره نخورده. پس همان قاعدهٔ «حذف نسخه» این‌جا هم اعمال می‌شود:
+ * DRAFT / REVIEW / APPROVED مجاز، PUBLISHED / ARCHIVED ممنوع.
+ */
+export async function assertRemovable(versionId: number) {
+  const v = await getVersionOrThrow(versionId);
+  if (!canDeleteStatus(v.status as CurriculumVersionStatus)) {
+    throw new Error(
+      `نسخه در وضعیت «${v.status}» منتشر/بایگانی شده است و برداشتن درس از آن مجاز نیست؛ `
+      + 'برای تغییر چارتِ منتشرشده، ابتدا نسخهٔ جدید (R+1) بسازید.',
+    );
+  }
+  return v;
+}
 
 /** برای ثبت رویداد تأیید، حساب کاربر باید به پروندهٔ کارکنان متصل باشد */
 export async function requireActorStaff(user: SessionUser): Promise<number> {
@@ -85,58 +150,106 @@ export async function assertUniqueVersionCode(majorId: number, degreeLevelId: nu
   }
 }
 
-/** بارگیری کامل دادهٔ یک نسخه + دروس + قواعد + بانک کدها — برای اعتبارسنجی */
+/** بارگیری کامل دادهٔ یک نسخه + دروس + قواعد + کد‌های بانکِ ارجاع‌شده — برای اعتبارسنجی */
 
 
-/** بارگیری کامل دادهٔ یک نسخه + دروس + قواعد + بانک کدها — برای اعتبارسنجی */
+/** بارگیری کامل دادهٔ یک نسخه + دروس + قواعد + کد‌های بانکِ ارجاع‌شده — برای اعتبارسنجی */
 export async function loadVersionData(versionId: number) {
-  const version = await getVersionOrThrow(versionId);
-  const rows = await db
-    .select({
-      courseId: curriculum_courses.courseId,
-      code: courses.code,
-      title: courses.title,
-      clusterId: courses.clusterId,                            // خوشهٔ هم‌ارزی — چک ۱۰
-      units: courses.units,                                    // واحد بانک (numeric → number)
-      versionUnits: curriculum_courses.units,                  // override نسخه
-      roleType: curriculum_courses.roleType,
-      isRequired: curriculum_courses.isRequired,
-      isElective: curriculum_courses.isElective,
-      isGraduationRequired: curriculum_courses.isGraduationRequired,
-      recommendedSemester: curriculum_courses.recommendedSemester,
-      minGrade: curriculum_courses.minGrade,                    // کف قبولی خاص نسخه (numeric → number|null)
-      autoCorequisiteAllowed: curriculum_courses.autoCorequisiteAllowed,
-      passGradeStatusCode: curriculum_courses.passGradeStatusCode,
-      failGradeStatusCode: curriculum_courses.failGradeStatusCode,
-      // منبعِ سراسری قواعد از «جدول دروس» — برای fallback پایین
-      prereqText: courses.prereqText,
-      coRequisites: courses.coRequisites,
-      courseType: courses.courseType,
-      equivalentCourseCodes: courses.equivalentCourseCodes,
-      prereqMinUnits: courses.prereqMinUnits,
-      prereqMinTerm: courses.prereqMinTerm,
-    })
-    .from(curriculum_courses)
-    .innerJoin(courses, eq(courses.id, curriculum_courses.courseId))
-    .where(eq(curriculum_courses.curriculumVersionId, versionId))
-    .orderBy(asc(curriculum_courses.recommendedSemester));
-  const rulesRows = await db
-    .select()
-    .from(course_rules)
-    .where(eq(course_rules.syllabusId, versionId));
-  const bankCodes = await db.select({ code: courses.code, title: courses.title }).from(courses);
+  const { getCurrentUniversity, isRealUniversityId } = await import('@/lib/university-scope');
+  // چهار خواندنِ مستقل با هم (پیش‌تر سریالی بود ⇒ چهار رفت‌وبرگشتِ جدا به DB).
+  // گاردِ چندمؤسسه‌ای همچنان `getVersionOrThrow` است؛ اگر رد کند، نتیجهٔ بقیهٔ
+  // خواندن‌ها هرگز به کلاینت برنمی‌گردد.
+  const [version, rows, rulesRows, uni] = await Promise.all([
+    getVersionOrThrow(versionId),
+    db
+      .select({
+        courseId: curriculum_courses.courseId,
+        code: courses.code,
+        title: courses.title,
+        clusterId: courses.clusterId,                            // خوشهٔ هم‌ارزی — چک ۱۰
+        units: courses.units,                                    // واحد بانک (numeric → number)
+        versionUnits: curriculum_courses.units,                  // override نسخه
+        roleType: curriculum_courses.roleType,
+        isRequired: curriculum_courses.isRequired,
+        isElective: curriculum_courses.isElective,
+        isGraduationRequired: curriculum_courses.isGraduationRequired,
+        recommendedSemester: curriculum_courses.recommendedSemester,
+        minGrade: curriculum_courses.minGrade,                    // کف قبولی خاص نسخه (numeric → number|null)
+        autoCorequisiteAllowed: curriculum_courses.autoCorequisiteAllowed,
+        passGradeStatusCode: curriculum_courses.passGradeStatusCode,
+        failGradeStatusCode: curriculum_courses.failGradeStatusCode,
+        // منبعِ سراسری قواعد از «جدول دروس» — برای fallback پایین
+        prereqText: courses.prereqText,
+        coRequisites: courses.coRequisites,
+        courseType: courses.courseType,
+        equivalentCourseCodes: courses.equivalentCourseCodes,
+        prereqMinUnits: courses.prereqMinUnits,
+        prereqMinTerm: courses.prereqMinTerm,
+      })
+      .from(curriculum_courses)
+      .innerJoin(courses, eq(courses.id, curriculum_courses.courseId))
+      .where(eq(curriculum_courses.curriculumVersionId, versionId))
+      .orderBy(asc(curriculum_courses.recommendedSemester)),
+    db
+      .select()
+      .from(course_rules)
+      .where(eq(course_rules.syllabusId, versionId)),
+    getCurrentUniversity().catch(() => null),
+  ]);
 
   const rules = buildRulesWithCatalogFallback(rows, rulesRows);
 
+  // ── بانک کد‌ها: فقط کد‌های ارجاع‌شده، نه اسکنِ کلِ `courses` ────────────────
+  // پیش‌تر `db.select().from(courses)` بدون هیچ فیلتری اجرا می‌شد و در دانشگاه
+  // بزرگ، کلِ بانک دروس (چندهزار ردیف) برای ساختن یک Set خوانده می‌شد؛ در حالی
+  // که فقط دو چیز لازم است:
+  //   ۱) `existingCodes` برای چک «ارجاع نامعتبر» (فقط کد‌های داخل درخت قواعد)،
+  //   ۲) `extraTitles` برای کد‌های ارجاع‌شده‌ای که در این چارت نیستند.
+  // پس همان مجموعهٔ ارجاع‌شده (کد‌های چارت + کد‌های درخت قواعد) با inArray
+  // خوانده می‌شود. اعتبارسنجی تضعیف نمی‌شود: کدی که در این مجموعه نباشد،
+  // قبلاً هم فقط «در بانک نیست» شمرده می‌شد و اکنون هم در existingCodes نیست
+  // ⇒ همان خطای PREREQ_REFERENCES_VALID.
+  const inVersion = new Set(rows.map((r) => r.code));
+  const referenced = new Set<string>(inVersion);
+  for (const r of rules) for (const code of collectCourseCodes(r.logicTree)) referenced.add(code);
+  const referencedCodes = [...referenced].filter((c) => c.length > 0);
+  // فیلتر دانشگاهِ فعال؛ دروسِ بدون دانشگاه (رکورد‌های مهاجرت قدیم) معتبر می‌مانند
+  // (همان قاعدهٔ admin/codes و api/admin/curriculum/bank). شناسهٔ غیرواقعی (۰) =
+  // بدون فیلتر، تا DENY_UNI باعث خطای کاذب «کد ناموجود» نشود.
+  const uniId = uni?.id ?? null;
+  const actingUniId = isRealUniversityId(uniId) ? uniId : null;
+  const bankQuery = () => db.select({ code: courses.code, title: courses.title }).from(courses);
+  let bankCodes: { code: string; title: string | null }[] = referencedCodes.length === 0
+    ? []
+    : await bankQuery().where(and(
+      inArray(courses.code, referencedCodes),
+      actingUniId != null
+        ? or(eq(courses.universityId, actingUniId), isNull(courses.universityId))
+        : undefined,
+    ));
+  // کد‌های ارجاع‌شده‌ای که در دامنهٔ این دانشگاه پیدا نشدند ممکن است در بانک
+  // (دانشگاه دیگر / رکورد بی‌مالکِ مهاجرت) موجود باشند. برای اینکه چک
+  // PREREQ_REFERENCES_VALID هیچ خطای کاذبی ندهد، فقط همان چند کدِ گمشده را
+  // بدون فیلتر می‌پرسیم — مسیر رایج (صفرِ گمشده) کوئری دومی اجرا نمی‌کند.
+  const foundCodes = new Set(bankCodes.map((b) => b.code));
+  const missingCodes = referencedCodes.filter((c) => !foundCodes.has(c));
+  if (missingCodes.length > 0) {
+    const extra = await bankQuery().where(inArray(courses.code, missingCodes));
+    bankCodes = [...bankCodes, ...extra];
+  }
+
   // عنوانِ دروسِ ارجاع‌شده در قواعد که در این چارت نیستند (از بانک) — تا ستون
   // «پیش‌نیاز / هم‌نیاز» به‌جای کدِ خالی، نام درس را نشان دهد.
-  const inVersion = new Set(rows.map((r) => r.code));
-  const referenced = new Set<string>();
-  for (const r of rules) for (const code of collectCourseCodes(r.logicTree)) referenced.add(code);
   const extraTitles: Record<string, string> = {};
   for (const b of bankCodes) {
     if (referenced.has(b.code) && !inVersion.has(b.code) && b.title) extraTitles[b.code] = b.title;
   }
+
+  // کد‌های خودِ چارت با innerJoin قطعاً در بانک موجودند؛ افزودنشان به مجموعه
+  // باعث می‌شود فیلتر دانشگاهِ بالا هرگز «کد چارت = ناموجود» نسازد، پس
+  // اعتبارسنجی هیچ‌جا تضعیف نمی‌شود — فقط دامنهٔ اسکن کوچک شده است.
+  const existingCodes = new Set<string>(inVersion);
+  for (const b of bankCodes) existingCodes.add(b.code);
 
   return {
     version,
@@ -162,7 +275,7 @@ export async function loadVersionData(versionId: number) {
     })),
     rules,
     extraTitles,
-    existingCodes: new Set(bankCodes.map((c) => c.code)),
+    existingCodes,
   };
 }
 
@@ -194,6 +307,7 @@ export async function buildCheckInput(data: Awaited<ReturnType<typeof loadVersio
     maxUnitsPerTerm,
     trackId: data.version.trackId,
     versionCode: data.version.versionCode,
+    planningMode: ((data.version as any).planningMode === 'COURSE_LIST' ? 'COURSE_LIST' : 'TERM_MAPPED') as 'TERM_MAPPED' | 'COURSE_LIST',
     courses: data.courses,
     rules: data.rules,
     existingCodes: data.existingCodes,
@@ -249,8 +363,20 @@ export async function deepCopyCourseData(tx: any, fromVersionId: number, toVersi
 }
 
 
-export function revalidateCurriculumPaths() {
+/**
+ * باطل‌سازی کش مسیر‌های وابسته به چارت پس از یک نوشتن.
+ *
+ * `scope`:
+ *  • `'full'` (پیش‌فرض) — تغییر ساختاری/انتشار: چارت، برنامه‌ریزی، انتخاب واحد،
+ *    فارغ‌التحصیلی. رفتار پیش‌فرض عیناً همان ۴ مسیر قبلی است تا هیچ فراخوانیِ
+ *    موجودی تغییر نکند.
+ *  • `'light'` — ویرایش تک‌فیلدیِ یک ردیف (نقش/الزامی/شرط فارغ‌التحصیلی/ترم/کد
+ *    نمره): این‌ها فقط نمای خودِ پنل برنامهٔ درسی را عوض می‌کنند و نباید کش
+ *    برنامه‌ریزی/انتخاب واحد/فارغ‌التحصیلی را بی‌دلیل بشکنند.
+ */
+export function revalidateCurriculumPaths(scope: 'light' | 'full' = 'full') {
   revalidatePath('/admin/curriculum');
+  if (scope === 'light') return;
   revalidatePath('/admin/scheduling');
   revalidatePath('/student/enroll');
   revalidatePath('/admin/graduation');
@@ -268,7 +394,7 @@ export interface CurriculumOverviewData {
   }[];
   versions: {
     id: number; majorId: number; degreeLevelId: number; trackId: number | null;
-    versionCode: string; title: string; status: string;
+    versionCode: string; title: string; status: string; planningMode: string;
     entryYearFrom: number; entryYearTo: number | null;
     totalRequiredUnits: string; courseCount: number;
   }[];
@@ -341,6 +467,7 @@ export interface CreateVersionInput {
   trackId?: number | null;
   versionCode: string;
   title?: string;
+  planningMode?: 'TERM_MAPPED' | 'COURSE_LIST';
   entryYearFrom: number;
   entryYearTo?: number | null;
   /** نیم‌سال ورودی (financial_terms.id) — در انتقال/کپی هم قابل تعیین است */

@@ -1,0 +1,24 @@
+{
+  "name": "public",
+  "description": "صفحه‌های عمومی بدون احراز هویت — سریع‌ترین سناریوی دودی برای هر محیط",
+  "steps": [
+    {
+      "name": "login",
+      "method": "GET",
+      "path": "/login",
+      "expect": [200]
+    },
+    {
+      "name": "root",
+      "method": "GET",
+      "path": "/",
+      "expect": [200, 302, 307, 308]
+    },
+    {
+      "name": "login-again",
+      "method": "GET",
+      "path": "/login",
+      "expect": [200]
+    }
+  ]
+}

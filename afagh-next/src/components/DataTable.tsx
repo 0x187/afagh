@@ -5,6 +5,11 @@
  * دو حالت:
  *  ۱) کلاینتی (داده کامل دست مرورگر است): useClientTable
  *  ۲) سروری (صفحه‌بندی سمت سرور): ServerTh + FilterBox که با nav/canonical URL کار می‌کند
+ *
+ * لایهٔ جدول دسکتاپ (نقشهٔ دسکتاپ P0-2): هر دو سرستون وضعیت مرتب‌سازی را
+ * با `aria-sort` روی `<th>` به صفحه‌خوان اعلام می‌کنند (جهتِ نشانه صرفاً
+ * بصری است و `aria-hidden` دارد). سرستون چسبان با کلاس `dt-head` روی
+ * `<table>` فعال می‌شود (قاعده در `globals.css`، فقط `screen` و عرض ≥۷۶۹px).
  */
 
 import { useMemo, useState } from 'react';
@@ -105,13 +110,22 @@ export function ClientTh<T>({
 }) {
   const active = sortKey === col.key;
   return (
-    <th className={`p-2 align-top ${col.className ?? ''}`}>
+    <th
+      scope="col"
+      aria-sort={col.sortable === false ? undefined : active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={`p-2 align-top ${col.className ?? ''}`}
+    >
       {col.sortable === false ? (
         <span className="whitespace-nowrap">{col.label}</span>
       ) : (
-        <button onClick={onSort} title="مرتب‌سازی" className={`font-bold hover:text-indigo-700 whitespace-nowrap ${active ? 'text-indigo-700' : ''}`}>
+        <button
+          onClick={onSort}
+          title="مرتب‌سازی"
+          aria-label={`مرتب‌سازی بر اساس ${col.label}`}
+          className={`inline-flex min-h-[44px] items-center font-bold hover:text-indigo-700 whitespace-nowrap sm:min-h-0 ${active ? 'text-indigo-700' : ''}`}
+        >
           {col.label}{' '}
-          <span className="inline-block w-4 text-center">
+          <span aria-hidden className="inline-block w-4 text-center">
             {active ? (sortDir === 'asc' ? '▲' : '▼') : <span className="opacity-30">⇅</span>}
           </span>
         </button>
@@ -122,7 +136,8 @@ export function ClientTh<T>({
           onChange={e => onFilter(e.target.value)}
           onClick={e => e.stopPropagation()}
           placeholder="فیلتر…"
-          className="mt-1 block h-7 w-full min-w-0 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-2xs font-normal"
+          aria-label={`فیلتر ${col.label}`}
+          className="mt-1 block min-h-[44px] w-full min-w-0 rounded border border-slate-300 bg-white px-1.5 py-2 text-2xs font-normal sm:min-h-0 sm:h-7 sm:py-0.5"
         />
       )}
     </th>
@@ -150,7 +165,7 @@ const escCsv = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"`
 
 /**
  * دکمه‌های خروجی بالای لیست (سمت چپ) + پنل انتخاب ستون‌ها.
- * getRows: ماتریس رشته‌ای سطرها به ترتیب ستون‌های انتخاب‌شده.
+ * getRows: ماتریس رشته‌ای سطر‌ها به ترتیب ستون‌های انتخاب‌شده.
  */
 export function ExportButtons({
   columns,
@@ -188,12 +203,12 @@ export function ExportButtons({
       <button
         onClick={() => setOpen(o => !o)}
         disabled={pending || busy}
-        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold rounded disabled:opacity-50"
+        className="min-h-[44px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold rounded disabled:opacity-50 sm:min-h-0"
       >
-        {busy ? 'در حال آماده‌سازی…' : '📤 خروجی'}
+        {busy ? 'در حال آماده‌سازی…' : <><span aria-hidden="true">{"📤"}</span>{" خروجی"}</>}
       </button>
       {open && (
-        <div className="absolute left-0 top-full mt-1 z-30 w-64 rounded-xl border border-slate-300 bg-white p-3 shadow-xl space-y-2">
+        <div className="absolute left-0 top-full mt-1 z-30 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-300 bg-white p-3 shadow-xl space-y-2">
           <p className="text-2xs font-bold text-slate-600">ستون‌های خروجی:</p>
           <div className="max-h-48 overflow-y-auto space-y-1">
             {columns.map(c => (
@@ -236,10 +251,14 @@ export function ServerTh({
 }) {
   const active = activeKey === sortKey;
   return (
-    <th className={`p-2 align-top ${className ?? ''}`}>
-      <button onClick={onSort} title="مرتب‌سازی" className={`font-bold hover:text-indigo-700 whitespace-nowrap ${active ? 'text-indigo-700' : ''}`}>
+    <th
+      scope="col"
+      aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={`p-2 align-top ${className ?? ''}`}
+    >
+      <button onClick={onSort} title="مرتب‌سازی" aria-label={`مرتب‌سازی بر اساس ${label}`} className={`inline-flex min-h-[44px] items-center font-bold hover:text-indigo-700 whitespace-nowrap sm:min-h-0 ${active ? 'text-indigo-700' : ''}`}>
         {label}{' '}
-        <span className="inline-block w-4 text-center">
+        <span aria-hidden className="inline-block w-4 text-center">
           {active ? (dir === 'asc' ? '▲' : '▼') : <span className="opacity-30">⇅</span>}
         </span>
       </button>
@@ -249,7 +268,7 @@ export function ServerTh({
           onChange={e => onFilter(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onApply?.(); } }}
           placeholder={filterPlaceholder ?? 'فیلتر…'}
-          className="mt-1 block h-7 w-full min-w-0 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-2xs font-normal"
+          className="mt-1 block min-h-[44px] w-full min-w-0 rounded border border-slate-300 bg-white px-1.5 py-2 text-2xs font-normal sm:min-h-0 sm:h-7 sm:py-0.5"
         />
       )}
     </th>

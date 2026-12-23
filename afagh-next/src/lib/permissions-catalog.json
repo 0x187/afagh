@@ -98,6 +98,12 @@
       "description": "صدور مجوز ورود موقت (تعهد) بدون کارت"
     },
     {
+      "code": "edu:attendance_control",
+      "title": "ثبت حضور و غیاب کلاس‌ها",
+      "category": "آموزش و نمرات",
+      "description": "ثبت تشکیل کلاس و حضور استاد از کنسول کنترل حضور و غیاب (به‌نام استاد هر درس)"
+    },
+    {
       "code": "grades:enter_temporary",
       "title": "ثبت نمرهٔ موقت",
       "category": "آموزش و نمرات",
@@ -654,6 +660,42 @@
       "title": "مرکز گزارش‌های مالی",
       "category": "گزارش‌ها",
       "description": "دسترسی به مرکز گزارش‌های مالی — همهٔ kinds مالی"
+    },
+    {
+      "code": "thesis:quota_propose",
+      "title": "پیشنهاد سهمیهٔ راهنمایی استاد",
+      "category": "فارغ‌التحصیلی و مدارک",
+      "description": "مدیر گروه ظرفیت راهنمایی استادان گروه خود را برای سال تحصیلی پیشنهاد می‌کند"
+    },
+    {
+      "code": "thesis:quota_approve",
+      "title": "تأیید سهمیهٔ راهنمایی استاد",
+      "category": "فارغ‌التحصیلی و مدارک",
+      "description": "معاون آموزش ظرفیت پیشنهادی مدیر گروه را تأیید، اصلاح یا رد می‌کند"
+    },
+    {
+      "code": "thesis:request_review",
+      "title": "بررسی درخواست راهنمایی پایان‌نامه",
+      "category": "فارغ‌التحصیلی و مدارک",
+      "description": "کارشناس آموزش/فارغ‌التحصیلی درخواست انتخاب استاد را بررسی و نهایی می‌کند"
+    },
+    {
+      "code": "thesis:research_area_manage",
+      "title": "مدیریت حوزه‌های پژوهشی استاد",
+      "category": "فارغ‌التحصیلی و مدارک",
+      "description": "استاد حوزه‌های پژوهشی قابل انتخاب دانشجو را برای سهمیهٔ تأییدشدهٔ خود ثبت می‌کند"
+    },
+    {
+      "code": "thesis:report_view_all",
+      "title": "گزارش فراگیر پایان‌نامه‌ها",
+      "category": "فارغ‌التحصیلی و مدارک",
+      "description": "مشاهدهٔ فهرست دانشجویان، عنوان‌ها، مراحل و نقش‌های استادان در سطح دانشگاه/دانشکده"
+    },
+    {
+      "code": "thesis:external_juror_manage",
+      "title": "مدیریت داوران خارجی",
+      "category": "فارغ‌التحصیلی و مدارک",
+      "description": "دعوت، احراز هویت و مدیریت حساب داوران خارجی برای جلسات دفاع"
     }
   ],
   "roleDefaults": {
@@ -665,14 +707,17 @@
       "portal:professor_self",
       "grades:enter_temporary",
       "grades:finalize_otp",
-      "grades:resolve_appeals"
+      "grades:resolve_appeals",
+      "thesis:research_area_manage"
     ],
     "DEP_HEAD": [
       "students:view_dossier",
       "curriculum:manage_versions",
       "scheduling:manage_chart",
       "scheduling:assign_professors",
-      "edu:manage_enrollment"
+      "edu:manage_enrollment",
+      "thesis:quota_propose",
+      "thesis:report_view_all"
     ],
     "EDU_EXPERT": [
       "students:view_dossier",
@@ -684,14 +729,18 @@
       "exams:plan_calendar",
       "exams:manage_halls",
       "grades:resolve_appeals",
-      "reports:edu"
+      "reports:edu",
+      "edu:attendance_control",
+      "thesis:request_review"
     ],
     "VICE_EDU": [
       "students:view_dossier",
       "curriculum:manage_versions",
       "scheduling:approve_plan",
       "grades:resolve_appeals",
-      "graduation:review_dossier"
+      "graduation:review_dossier",
+      "thesis:quota_approve",
+      "thesis:report_view_all"
     ],
     "FINANCE_EXPERT": [
       "finance:view_ledger",
@@ -716,6 +765,9 @@
     "VAULT_MANAGER": [
       "exams:vault_handover",
       "exams:manage_halls"
+    ],
+    "ATTENDANCE_CONTROLLER": [
+      "edu:attendance_control"
     ]
   }
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { notify, askConfirm } from '@/lib/ui-feedback';
+import Modal from '@/components/ui/Modal';
 
 function toJalali(gy: number, gm: number, gd: number): string {
   const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
@@ -135,7 +136,7 @@ export default function StudentFormulaClient() {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">🎯 فرمول ویژهٔ شهریهٔ دانشجو</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🎯</span> فرمول ویژهٔ شهریهٔ دانشجو</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               مبلغ ثابت و نرخ واحد اختصاصی که جایگزین قاعدهٔ عمومی شهریه می‌شود (اولویت: ترم خاص، بعد همهٔ ترم‌ها)
             </p>
@@ -177,32 +178,33 @@ export default function StudentFormulaClient() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-xs rt">
-          <thead>
+        <table className="w-full min-w-[860px] text-xs rt">
+          <caption className="sr-only">فرمول ویژهٔ شهریهٔ دانشجو</caption>
+          <thead className="sticky top-0 z-10 bg-white">
             <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2 px-2 text-right">دانشجو</th>
-              <th className="py-2 px-2 text-right">دامنه</th>
-              <th className="py-2 px-2 text-right">مبلغ ثابت (ریال)</th>
-              <th className="py-2 px-2 text-right">نرخ هر واحد (ریال)</th>
-              <th className="py-2 px-2 text-right">دلیل</th>
-              <th className="py-2 px-2 text-right">وضعیت</th>
-              <th className="py-2 px-2 text-right">عملیات</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دانشجو</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دامنه</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">مبلغ ثابت (ریال)</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">نرخ هر واحد (ریال)</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دلیل</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">وضعیت</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">عملیات</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
+              <tr key={r.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50/70">
                 <td className="py-2 px-2">
                   <div className="font-medium text-slate-800">{r.studentName}</div>
                   <div className="text-2xs text-slate-500">{r.studentCode}</div>
                 </td>
-                <td className="py-2 px-2">{r.termTitle}</td>
-                <td className="py-2 px-2">{faNum(r.fixedAmount)}</td>
-                <td className="py-2 px-2">{faNum(r.perUnitAmount)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-start">{r.termTitle}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(r.fixedAmount)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(r.perUnitAmount)}</td>
                 <td className="py-2 px-2 max-w-48 truncate" title={r.reason ?? ''}>
                   {r.reason ?? '—'}
                 </td>
-                <td className="py-2 px-2">
+                <td className="whitespace-nowrap py-2 px-2 text-start">
                   <span
                     className={`rounded-full px-2 py-0.5 text-2xs ${
                       r.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
@@ -212,11 +214,11 @@ export default function StudentFormulaClient() {
                   </span>
                 </td>
                 <td className="py-2 px-2">
-                  <div className="flex gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => toggle(r)}
                       disabled={busy}
-                      className="rounded bg-slate-100 hover:bg-slate-200 px-2 py-1 text-2xs"
+                      className="inline-flex min-h-8 items-center rounded border border-slate-200 bg-slate-50 px-2 py-1 text-2xs font-medium text-slate-700 hover:bg-slate-100"
                     >
                       {r.isActive ? 'غیرفعال' : 'فعال'}
                     </button>
@@ -229,7 +231,7 @@ export default function StudentFormulaClient() {
                     <button
                       onClick={() => remove(r)}
                       disabled={busy}
-                      className="rounded bg-rose-100 hover:bg-rose-200 px-2 py-1 text-2xs text-rose-700"
+                      className="inline-flex min-h-8 items-center rounded border border-rose-200 bg-rose-50 px-2 py-1 text-2xs font-medium text-rose-700 hover:bg-rose-100"
                     >
                       حذف
                     </button>
@@ -380,92 +382,13 @@ function FormulaForm({
     'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-lg rounded-xl bg-white p-4 shadow-xl" dir="rtl">
-        <h2 className="font-bold text-slate-800 mb-3">{edit ? 'ویرایش فرمول ویژه' : 'فرمول ویژهٔ جدید'}</h2>
-        <div className="space-y-3">
-          {!edit && (
-            <label className="flex flex-col gap-1 relative">
-              <span className="text-2xs font-medium text-slate-600">دانشجو</span>
-              <input
-                value={studentQ}
-                onChange={(e) => {
-                  setStudentQ(e.target.value);
-                  setStudentId(null);
-                }}
-                placeholder="نام یا شماره دانشجویی…"
-                className={inputCls}
-              />
-              {hits.length > 0 && (
-                <div className="absolute top-full z-10 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg max-h-40 overflow-auto">
-                  {hits.map((h) => (
-                    <button
-                      key={h.studentId}
-                      type="button"
-                      onClick={() => {
-                        setStudentId(h.studentId);
-                        setStudentQ(`${h.name} (${h.studentCode})`);
-                        setHits([]);
-                      }}
-                      className="block w-full px-3 py-1.5 text-right text-xs hover:bg-slate-100"
-                    >
-                      {h.name} — {h.studentCode}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </label>
-          )}
-          <label className="flex flex-col gap-1">
-            <span className="text-2xs font-medium text-slate-600">دامنه (خالی = همهٔ ترم‌ها)</span>
-            <select value={termId} onChange={(e) => setTermId(e.target.value)} className={inputCls}>
-              <option value="">همهٔ ترم‌ها</option>
-              {terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title} ({t.termCode})
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="text-2xs font-medium text-slate-600">مبلغ ثابت (ریال)</span>
-              <input
-                value={fixed}
-                onChange={(e) => setFixed(e.target.value)}
-                inputMode="numeric"
-                dir="ltr"
-                className={inputCls}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-2xs font-medium text-slate-600">نرخ هر واحد (ریال)</span>
-              <input
-                value={perUnit}
-                onChange={(e) => setPerUnit(e.target.value)}
-                inputMode="numeric"
-                dir="ltr"
-                className={inputCls}
-              />
-            </label>
-          </div>
-          <label className="flex flex-col gap-1">
-            <span className="text-2xs font-medium text-slate-600">دلیل / مصوبه</span>
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={2}
-              className={inputCls}
-              placeholder="مثلاً: مصوبهٔ کمیسیون موارد خاص…"
-            />
-          </label>
-          {!edit && (
-            <p className="text-2xs text-amber-700 bg-amber-50 rounded-lg px-2.5 py-1.5">
-              با ثبت فرمول جدید، فرمول فعال قبلی همین دانشجو در همین دامنه غیرفعال می‌شود.
-            </p>
-          )}
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
+    <Modal
+      open
+      onClose={onClose}
+      title={edit ? 'ویرایش فرمول ویژه' : 'فرمول ویژهٔ جدید'}
+      size="md"
+      footer={
+        <div className="ms-auto flex items-center gap-2">
           <button onClick={onClose} className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs">
             انصراف
           </button>
@@ -477,7 +400,90 @@ function FormulaForm({
             {saving ? 'در حال ذخیره…' : 'ذخیره'}
           </button>
         </div>
+      }
+    >
+      <div className="space-y-3">
+        {!edit && (
+          <label className="flex flex-col gap-1 relative">
+            <span className="text-2xs font-medium text-slate-600">دانشجو</span>
+            <input
+              value={studentQ}
+              onChange={(e) => {
+                setStudentQ(e.target.value);
+                setStudentId(null);
+              }}
+              placeholder="نام یا شماره دانشجویی…"
+              className={inputCls}
+            />
+            {hits.length > 0 && (
+              <div className="absolute top-full z-10 mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg max-h-40 overflow-auto">
+                {hits.map((h) => (
+                  <button
+                    key={h.studentId}
+                    type="button"
+                    onClick={() => {
+                      setStudentId(h.studentId);
+                      setStudentQ(`${h.name} (${h.studentCode})`);
+                      setHits([]);
+                    }}
+                    className="block w-full px-3 py-1.5 text-right text-xs hover:bg-slate-100"
+                  >
+                    {h.name} — {h.studentCode}
+                  </button>
+                ))}
+              </div>
+            )}
+          </label>
+        )}
+        <label className="flex flex-col gap-1">
+          <span className="text-2xs font-medium text-slate-600">دامنه (خالی = همهٔ ترم‌ها)</span>
+          <select value={termId} onChange={(e) => setTermId(e.target.value)} className={inputCls}>
+            <option value="">همهٔ ترم‌ها</option>
+            {terms.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title} ({t.termCode})
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-2xs font-medium text-slate-600">مبلغ ثابت (ریال)</span>
+            <input
+              value={fixed}
+              onChange={(e) => setFixed(e.target.value)}
+              inputMode="numeric"
+              dir="ltr"
+              className={inputCls}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-2xs font-medium text-slate-600">نرخ هر واحد (ریال)</span>
+            <input
+              value={perUnit}
+              onChange={(e) => setPerUnit(e.target.value)}
+              inputMode="numeric"
+              dir="ltr"
+              className={inputCls}
+            />
+          </label>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-2xs font-medium text-slate-600">دلیل / مصوبه</span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={2}
+            className={inputCls}
+            placeholder="مثلاً: مصوبهٔ کمیسیون موارد خاص…"
+          />
+        </label>
+        {!edit && (
+          <p className="text-2xs text-amber-700 bg-amber-50 rounded-lg px-2.5 py-1.5">
+            با ثبت فرمول جدید، فرمول فعال قبلی همین دانشجو در همین دامنه غیرفعال می‌شود.
+          </p>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

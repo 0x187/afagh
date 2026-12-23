@@ -47,7 +47,8 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-black text-lg shadow-md shadow-indigo-600/30">
-            📡
+            
+            <span aria-hidden="true">📡</span>
           </div>
           <div>
             <h3 className="font-black text-slate-900 text-sm sm:text-base">
@@ -135,16 +136,16 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
                   >
                     {isJoiningThis ? (
                       <>
-                        <span className="animate-spin text-xs">⏳</span>
+                        <span className="animate-spin text-xs"><span aria-hidden="true">⏳</span></span>
                         <span>اتصال به سرور بیگ‌بلوباتن...</span>
                       </>
                     ) : user.role === 'PROFESSOR' ? (
                       <>
-                        <span>🔴 شروع جلسه (اتاق فرمان / Moderator)</span>
+                        <span><span aria-hidden="true">🔴</span> شروع جلسه (اتاق فرمان / Moderator)</span>
                       </>
                     ) : (
                       <>
-                        <span>🟢 ورود به کلاس آنلاین (Attendee)</span>
+                        <span><span aria-hidden="true">🟢</span> ورود به کلاس آنلاین (Attendee)</span>
                       </>
                     )}
                   </button>
@@ -154,7 +155,8 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
                       onClick={() => setActiveModalRoom(sess.meetingId)}
                       className="w-full py-1 text-3xs text-indigo-900 hover:text-indigo-950 font-bold text-center block"
                     >
-                      🎥 مشاهده آرشیو ویدیوهای ضبط‌شده ({faNum(sess.recordingsCount)} جلسه)
+                      
+                      <span aria-hidden="true">🎥</span> مشاهده آرشیو ویدیو‌های ضبط‌شده ({faNum(sess.recordingsCount)} جلسه)
                     </button>
                   )}
                 </div>
@@ -170,7 +172,7 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
           <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 space-y-4 text-slate-900 animate-scaleUp">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-black text-sm text-slate-900">
-                آرشیو ویدیوهای ضبط‌شده در سرور بیگ‌بلوباتن (Moodle Cloud)
+                آرشیو ویدیو‌های ضبط‌شده در سرور بیگ‌بلوباتن (Moodle Cloud)
               </h3>
               <button onClick={() => setActiveModalRoom(null)} className="text-slate-400 hover:text-slate-700">
                 ✕
@@ -180,7 +182,7 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
             <div className="space-y-2 text-xs">
               {!recordings || recordings.length === 0 ? (
                 <p className="p-4 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-2xs text-slate-500 font-bold">
-                  فهرست ویدیوهای ضبط‌شدهٔ این اتاق در سامانه ثبت نشده است.
+                  فهرست ویدیو‌های ضبط‌شدهٔ این اتاق در سامانه ثبت نشده است.
                 </p>
               ) : (
                 recordings.map(r => (
@@ -196,7 +198,8 @@ export default function VirtualClassroomWidget({ user, initialSessions, recordin
                       onClick={() => notify('در حال بازپخش ویدیوی جلسه…', 'info')}
                       className="px-3 py-1.5 rounded-xl bg-indigo-900 text-white font-bold text-2xs"
                     >
-                      پخش آنلاین ▶
+                      
+                      پخش آنلاین <span aria-hidden="true">▶</span>
                     </button>
                   </div>
                 ))

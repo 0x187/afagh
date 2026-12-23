@@ -1,4 +1,5 @@
 import { generateSvgQrCode } from '@/lib/certificate-engine';
+import { formatJalaliDate } from '@/lib/calendar';
 import { getPublicBaseUrl } from '@/lib/settings';
 import { verifyDegree } from '@/lib/graduation-engine';
 import QrSvg from '@/components/QrSvg';
@@ -29,7 +30,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
 
         {!r.found ? (
           <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-center">
-            <div className="text-3xl">⛔</div>
+            <div className="text-3xl"><span aria-hidden="true">⛔</span></div>
             <p className="text-sm font-black text-rose-800 mt-2">مدرکی با کد استعلام «{code}» یافت نشد.</p>
             <p className="text-2xs text-rose-700 mt-1">لطفاً کد را بررسی کنید یا با اداره آموزش تماس بگیرید.</p>
           </div>
@@ -37,7 +38,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
           <>
             <div className={`rounded-xl p-4 text-center border ${
               r.revoked ? 'bg-rose-50 border-rose-200' : r.valid ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
-              <div className="text-3xl">{r.revoked ? '⛔' : r.valid ? '✅' : '⚠️'}</div>
+              <div className="text-3xl">{r.revoked ? <><span aria-hidden="true">{"⛔"}</span></> : r.valid ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⚠️"}</span></>}</div>
               <p className={`text-sm font-black mt-2 ${r.revoked ? 'text-rose-800' : r.valid ? 'text-emerald-800' : 'text-amber-800'}`}>
                 {r.revoked ? `این مدرک باطل شده است. ${r.revokeReason ?? ''}`
                   : r.valid ? 'این مدرک معتبر و مورد تأیید دانشگاه است.'
@@ -45,7 +46,7 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
               </p>
             </div>
 
-            <dl className="grid grid-cols-2 gap-2 text-xs">
+            <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
               {([
                 ['نوع مدرک', DEGREE_LABEL[r.degreeType] ?? r.degreeType],
                 ['نام و نام خانوادگی', String((r.snapshot as Record<string, unknown>).fullName ?? '—')],
@@ -57,10 +58,10 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
                 ['واحد گذرانده', faNum((r.snapshot as Record<string, unknown>).passedUnits)],
                 ['شمارهٔ سریال', r.serialNo],
                 ['کد صحت وزارت علوم', r.ministryVerificationCode ?? '—'],
-                ['تاریخ صدور', faNum(new Date(r.issuedAt).toLocaleDateString('fa-IR'))],
+                ['تاریخ صدور', formatJalaliDate(r.issuedAt)],
               ] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="bg-slate-50 border border-slate-200 rounded-lg p-2">
-                  <dt className="text-3xs text-slate-500 font-bold">{k}</dt>
+                  <dt className="text-xs text-slate-500 font-bold lg:text-3xs">{k}</dt>
                   <dd className="text-[12px] font-black text-slate-800 break-all">{v}</dd>
                 </div>
               ))}
@@ -68,9 +69,9 @@ export default async function VerifyDegreePage({ params }: { params: Promise<{ c
 
             <div className="flex items-center gap-3 border-t border-slate-100 pt-3">
               <QrSvg svg={qr} className="w-24 h-24 shrink-0" />
-              <div className="text-3xs text-slate-500 leading-5 break-all">
+              <div className="min-w-0 text-xs text-slate-500 leading-5 break-all lg:text-3xs">
                 <div className="font-black text-slate-700 mb-1">اثر انگشت دیجیتال (SHA-256):</div>
-                <code>{r.documentHash}</code>
+                <code dir="ltr" className="block">{r.documentHash}</code>
               </div>
             </div>
           </>

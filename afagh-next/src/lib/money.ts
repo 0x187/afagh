@@ -65,7 +65,7 @@ export function ratioOf(amountInt: number, numerator: number, denominator: numbe
   return mulberryRound((amountInt * Number(numerator)) / d);
 }
 
-/** جمع دقیق فهرستی از واحدهای مقیاس‌شده */
+/** جمع دقیق فهرستی از واحد‌های مقیاس‌شده */
 export function sumUnits(values: Iterable<number>): number {
   let s = 0;
   for (const v of values) s += Math.round(Number(v) || 0);

@@ -151,7 +151,7 @@ async function legacyToken(): Promise<string> {
 /**
  * احراز هویت + تعیین دامنهٔ مؤسسه‌ای (tenant scope).
  *
- * خروجی موفق همیشه `scope` دارد؛ مسیرها موظف‌اند `universityId = scope.universityId`
+ * خروجی موفق همیشه `scope` دارد؛ مسیر‌ها موظف‌اند `universityId = scope.universityId`
  * را به همهٔ کوئری‌های اصلی اضافه کنند. `null` یا «همهٔ دانشگاه‌ها» وجود ندارد.
  */
 export async function authenticateLms(req: NextRequest): Promise<LmsAuthResult> {

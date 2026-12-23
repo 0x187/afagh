@@ -26,7 +26,7 @@ export interface ChequeReminderDecision {
  * آیا این چک نیاز به یادآوری دارد؟
  *
  * شرط‌ها: وضعیت در انتظار وصول، هنوز یادآوری نشده، و سررسید در افقِ
- * «روزهای پیش از سررسید» باشد. چکِ گذشته از سررسید هم یادآوری می‌شود
+ * «روز‌های پیش از سررسید» باشد. چکِ گذشته از سررسید هم یادآوری می‌شود
  * (daysLeft منفی) — بی‌خبر گذاشتن دانشجو از چک برگشت‌خوردنی کمکی نیست.
  */
 export function chequeNeedsReminder(
@@ -49,7 +49,7 @@ export function chequeNeedsReminder(
   return { remind, daysLeft, overdue };
 }
 
-/** متن پیام یادآوری چک — فارسی، با مبلغ ریالی و روزهای باقی‌مانده */
+/** متن پیام یادآوری چک — فارسی، با مبلغ ریالی و روز‌های باقی‌مانده */
 export function buildChequeReminderText(c: {
   chequeNo?: string | null;
   amount: number | string | null;

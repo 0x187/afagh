@@ -18,7 +18,7 @@ function trustFlagOn(value: string | undefined): boolean {
 export async function requestClientIp(): Promise<string | null> {
   try {
     return trustedClientIp(await headers(), {
-      // هر دو نام پشتیبانی می‌شوند تا استقرارهای قدیمی (TRUSTED_PROXY) نشکنند.
+      // هر دو نام پشتیبانی می‌شوند تا استقرار‌های قدیمی (TRUSTED_PROXY) نشکنند.
       enabled: trustFlagOn(process.env.AFAGH_TRUST_PROXY) || trustFlagOn(process.env.TRUSTED_PROXY),
       secret: process.env.AFAGH_PROXY_SECRET ?? '',
     });
@@ -26,7 +26,7 @@ export async function requestClientIp(): Promise<string | null> {
 }
 
 /**
- * مقدار پیش‌فرضِ امن برای جاهایی که به یک رشتهٔ غیر-null نیاز دارند.
+ * مقدار پیش‌فرضِ امن برای جا‌هایی که به یک رشتهٔ غیر-null نیاز دارند.
  * ⚠ برای کلید rate-limit از `clientIp()` در rateLimit.ts استفاده کنید؛ آن تابع
  * در نبودِ پروکسیِ تأییدشده به‌جای سطل مشترک، کلید اثرانگشتِ یکتا می‌سازد.
  */

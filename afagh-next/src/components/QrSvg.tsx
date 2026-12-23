@@ -25,7 +25,7 @@ type Props = {
   className?: string;
 };
 
-/** الگوهای ممنوعه در یک SVG بی‌خطر */
+/** الگو‌های ممنوعه در یک SVG بی‌خطر */
 const FORBIDDEN = /<script|<foreignObject|\son[a-z]+\s*=|javascript:/i;
 
 /** آیا این رشته یک SVG خالص و بی‌خطر است؟ */

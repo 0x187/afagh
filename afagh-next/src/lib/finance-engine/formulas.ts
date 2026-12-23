@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db } from '@/db';
-import { course_offerings, courses, enrollments, students, tuition_rules } from '@/db/schema';
+import { academic_terms, course_offerings, courses, enrollments, students, tuition_rules } from '@/db/schema';
 import { bucketCourseUnits, pickFormula, totalBuckets, tuitionFromFormula } from '../finance-rules';
 
 // ══════════════════════════════════════════════════════════════════════
@@ -40,6 +40,10 @@ export async function computeFormulaTuition(
   };
   if (!student) return empty;
 
+  // کد نیمسالِ ترم — برای قواعد دارای بازهٔ اعتبار نیمسال (فرم گروهی قدیمی)
+  const [term] = await db.select({ termCode: academic_terms.termCode })
+    .from(academic_terms).where(eq(academic_terms.id, termId)).limit(1);
+
   const formulas = await db.select().from(tuition_rules)
     .where(eq(tuition_rules.isActive, 1));
 
@@ -47,6 +51,7 @@ export async function computeFormulaTuition(
     degreeLevelId: student.degreeLevelId,
     majorId: student.majorId,
     entryYear: student.entryYear,
+    termCode: term?.termCode ?? null,
   });
   if (!formula) return empty;
 

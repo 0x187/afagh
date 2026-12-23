@@ -42,7 +42,7 @@ export function checkDbSecret(name: string, value: string | undefined, allowWeak
     return { ok: false, reason: `${name} بیش از حد کوتاه است (${v.length} کاراکتر؛ کف مطلق ${MIN_HARD_LEN})` };
   }
   if (v.length < minLen) {
-    // کوتاه اما غیرقابل‌حدس → هشدار (فیکسچرهای تست و نصب‌های دستی را نکوبد)
+    // کوتاه اما غیرقابل‌حدس → هشدار (فیکسچر‌های تست و نصب‌های دستی را نکوبد)
     return { ok: true, short: true, reason: `${name} کوتاه‌تر از توصیهٔ سیاست است (${v.length}<${minLen})` };
   }
   // هم‌سو با scripts/lib/secret-policy.mjs: تکرار چهارتایی کاراکتر = رمز ضعیف
@@ -65,7 +65,7 @@ function appRoleSecret(): string {
 }
 
 /**
- * کلیدهای S3/MinIO — همان قرارداد objectStore.ts (S3_* وگرنه MINIO_ROOT_*).
+ * کلید‌های S3/MinIO — همان قرارداد objectStore.ts (S3_* وگرنه MINIO_ROOT_*).
  * خالی یعنی «تنظیم نشده»؛ پر بودن با پیش‌فرض توسعه یعنی «نصب ناامن».
  */
 function s3AccessKey(): string {
@@ -82,9 +82,9 @@ export const S3_DEV_DEFAULT_SECRET_KEY = 'afagh-secret';
 export const MIN_LEN_OBJECT_STORE = 16;
 
 /**
- * گارد fail-closed کلیدهای Object Storage.
+ * گارد fail-closed کلید‌های Object Storage.
  *
- * برخلاف رمزهای نقش DB، اینجا سیاست «طول/ساختار» اعمال نمی‌شود (کلید دسترسی S3
+ * برخلاف رمز‌های نقش DB، اینجا سیاست «طول/ساختار» اعمال نمی‌شود (کلید دسترسی S3
  * می‌تواند کوتاه باشد)؛ فقط دو حالت کشنده رد می‌شود:
  *   ۱) هرکدام تنظیم نشده → objectStore با پیش‌فرض داخلی بالا می‌آمد (پیش‌تر فقط
  *      هشدار می‌داد ⇒ در سکوت نصب ناامن بود).
@@ -99,12 +99,12 @@ export function checkObjectStoreCredentials(allowWeak = process.env.ALLOW_WEAK_S
   if (!access || !secret) {
     return allowWeak
       ? { ok: true, weak: true }
-      : { ok: false, reason: 'کلیدهای Object Storage (S3_ACCESS_KEY / S3_SECRET_KEY یا MINIO_ROOT_USER / MINIO_ROOT_PASSWORD) تنظیم نشده‌اند' };
+      : { ok: false, reason: 'کلید‌های Object Storage (S3_ACCESS_KEY / S3_SECRET_KEY یا MINIO_ROOT_USER / MINIO_ROOT_PASSWORD) تنظیم نشده‌اند' };
   }
   if (access === S3_DEV_DEFAULT_ACCESS_KEY || secret === S3_DEV_DEFAULT_SECRET_KEY) {
     return allowWeak
       ? { ok: true, weak: true }
-      : { ok: false, reason: 'کلیدهای Object Storage یکی از پیش‌فرض‌های عمومی توسعه (afagh / afagh-secret) است — در پروداکشن پذیرفته نمی‌شود' };
+      : { ok: false, reason: 'کلید‌های Object Storage یکی از پیش‌فرض‌های عمومی توسعه (afagh / afagh-secret) است — در پروداکشن پذیرفته نمی‌شود' };
   }
   return { ok: true };
 }
@@ -133,7 +133,7 @@ export function assertProdSecrets(): void {
     console.warn(
       '🚨 [CRITICAL] ALLOW_WEAK_SECRETS=1 در پروداکشن فعال است — سکرت‌های ضعیف/کوتاه پذیرفته می‌شوند.\n' +
       '   این حالت فقط برای دمو/نمایش (showcase) است و روی سرور واقعی ممنوع است.\n' +
-      '   برای پروداکشن: ALLOW_WEAK_SECRETS را بردارید و رمزها را با `make env` بسازید.',
+      '   برای پروداکشن: ALLOW_WEAK_SECRETS را بردارید و رمز‌ها را با `make env` بسازید.',
     );
   }
   const checks = [checkDbSecret('AFAGH_APP_DB_PASSWORD', appRoleSecret(), allowWeak)];
@@ -143,7 +143,7 @@ export function assertProdSecrets(): void {
       checks.push(checkDbSecret('رمز کاربر مالک در DATABASE_URL', owner, allowWeak));
     } catch { /* URL غیراستاندارد — اتصال خودش خطا می‌دهد */ }
   }
-  // P1: کلیدهای S3/MinIO هم fail-closed. objectStore.ts همین گارد را هنگام ساخت
+  // P1: کلید‌های S3/MinIO هم fail-closed. objectStore.ts همین گارد را هنگام ساخت
   // کلاینت صدا می‌زند؛ اینجا فقط لایهٔ startup است تا علت همان‌جا دیده شود.
   checks.push(checkObjectStoreCredentials(allowWeak));
   const access = s3AccessKey();

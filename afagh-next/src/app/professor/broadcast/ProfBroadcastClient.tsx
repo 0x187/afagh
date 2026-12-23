@@ -10,6 +10,8 @@ import {
   type MyMsgRecord,
 } from './actions';
 import type { Channel } from '@/lib/messaging';
+import { formatJalaliDateTime } from '@/lib/calendar';
+import { askConfirm } from '@/lib/ui-feedback';
 
 const CHANNELS: { key: Channel; label: string }[] = [
   { key: 'INAPP', label: '📥 داخل پورتال' },
@@ -18,7 +20,7 @@ const CHANNELS: { key: Channel; label: string }[] = [
   { key: 'EITAA', label: '🟠 ایتا' },
 ];
 
-const CH_FA: Record<string, string> = { SOROUSH: 'سروش', BALE: 'بله', EITAA: 'ایتا', SMS: 'پیامک' };
+const CH_FA: Record<string, string> = { INAPP: 'داخل پورتال', SOROUSH: 'سروش', BALE: 'بله', EITAA: 'ایتا', SMS: 'پیامک' };
 
 export default function ProfBroadcastClient({ classes }: { classes: MyClass[] }) {
   const [offeringId, setOfferingId] = useState(classes[0] ? String(classes[0].offeringId) : '');
@@ -46,7 +48,7 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
       if (r.ok) setCount(r.count);
       else setError(r.error);
     } catch {
-      setError('خطا در ارتباط با سرور.');
+      setError('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setBusy(false);
     }
@@ -57,7 +59,12 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
       setError('اول متن پیام را بنویسید.');
       return;
     }
-    if (!window.confirm(`به دانشجویان این کلاس (${selCls?.label ?? ''}) ارسال شود؟`)) return;
+    const ok = await askConfirm({
+      title: `به دانشجویان این کلاس (${selCls?.label ?? ''}) ارسال شود؟`,
+      confirmText: 'ارسال کن',
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     setReport(null);
@@ -70,7 +77,7 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
         setError(r.error);
       }
     } catch {
-      setError('خطا در ارتباط با سرور.');
+      setError('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setBusy(false);
     }
@@ -87,7 +94,7 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
   return (
     <div className="space-y-4" dir="rtl">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-        <label className="block text-xs font-bold text-slate-700">🏫 کلاس من
+        <label className="block text-xs font-bold text-slate-700"><span aria-hidden="true">🏫</span> کلاس من
           <select
             value={offeringId}
             onChange={e => { setOfferingId(e.target.value); setCount(null); setReport(null); }}
@@ -123,25 +130,25 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
         />
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={preview} disabled={busy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-900 disabled:opacity-60">
-            {busy ? '…' : '🔍 شمارش'}
+            {busy ? '…' : <><span aria-hidden="true">{"🔍"}</span>{" شمارش"}</>}
           </button>
           {count !== null && <span className="text-xs font-black text-indigo-800">{count.toLocaleString('fa-IR')} دانشجوی فعال</span>}
           <button onClick={send} disabled={busy || !offeringId} className="mr-auto rounded-xl bg-indigo-700 px-6 py-2.5 text-sm font-black text-white hover:bg-indigo-800 disabled:opacity-60">
-            {busy ? 'در حال ارسال…' : '🚀 ارسال به کلاس'}
+            {busy ? 'در حال ارسال…' : <><span aria-hidden="true">{"🚀"}</span>{" ارسال به کلاس"}</>}
           </button>
         </div>
       </div>
 
       {report && (
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50/70 p-4 text-xs leading-7">
-          <p className="font-black text-emerald-900">✅ ارسال شد — {report.total.toLocaleString('fa-IR')} نفر:</p>
+          <p className="font-black text-emerald-900"><span aria-hidden="true">✅</span> ارسال شد — {report.total.toLocaleString('fa-IR')} نفر:</p>
           <ul className="mt-1 list-disc pr-5 text-emerald-900">
-            <li>📥 صندوق داخل پورتال: <strong>{report.inbox.toLocaleString('fa-IR')} نفر</strong></li>
+            <li><span aria-hidden="true">📥</span> صندوق داخل پورتال: <strong>{report.inbox.toLocaleString('fa-IR')} نفر</strong></li>
             {report.sent.map(s => (
-              <li key={s.channel}>🟣 {CH_FA[s.channel] ?? s.channel}: <strong>{s.n.toLocaleString('fa-IR')} ارسال شد</strong></li>
+              <li key={s.channel}><span aria-hidden="true">🟣</span> {CH_FA[s.channel] ?? 'کانال پیام‌رسان'}: <strong>{s.n.toLocaleString('fa-IR')} ارسال شد</strong></li>
             ))}
             {report.noAddress.map(s => (
-              <li key={s.channel}>{CH_FA[s.channel] ?? s.channel}: {s.n.toLocaleString('fa-IR')} نفر عضو نیستند</li>
+              <li key={s.channel}>{CH_FA[s.channel] ?? 'کانال پیام‌رسان'}: {s.n.toLocaleString('fa-IR')} نفر عضو نیستند</li>
             ))}
             {report.failedRequests > 0 && <li className="text-red-700">{report.failedRequests.toLocaleString('fa-IR')} خطا</li>}
           </ul>
@@ -151,12 +158,13 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
 
       {history.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
-          <h3 className="text-sm font-black text-slate-900">🗂️ پیام‌های قبلی من به کلاس‌ها</h3>
+          <h3 className="text-sm font-black text-slate-900"><span aria-hidden="true">🗂️</span> پیام‌های قبلی من به کلاس‌ها</h3>
           {history.map(h => (
             <div key={h.eventCode} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs leading-6">
               <p className="font-bold text-slate-800">{h.body || '—'}</p>
               <p className="text-2xs text-slate-500">
-                🕐 {h.sentAt ? new Date(h.sentAt).toLocaleString('fa-IR') : '—'} · 👥 {h.total.toLocaleString('fa-IR')} نفر
+                
+                <span aria-hidden="true">🕐</span> {formatJalaliDateTime(h.sentAt)}  · <span aria-hidden="true">👥</span> {h.total.toLocaleString('fa-IR')} نفر
               </p>
             </div>
           ))}

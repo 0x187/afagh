@@ -1,5 +1,6 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 // ════════════════════════════════════════════════════════════════════════
 // فاز ۸ (گام ۵ نقشهٔ ۱۰ گامی) — Server Actions صفحهٔ اداری امتحانات
 // ────────────────────────────────────────────────────────────────────────
@@ -7,20 +8,57 @@
 // auditChain + { ok,error } فارسی. هیچ دادهٔ Mock در کلاینت؛ همه از DB.
 // ════════════════════════════════════════════════════════════════════════
 
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
 import {
   academic_terms, course_exam_sessions, course_offerings, courses, exam_attendances,
-  exam_halls, exam_sessions, invigilators, schedules, staff, users,
+  exam_halls,
+  classrooms, exam_sessions, invigilators, schedules, staff, users,
 } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
-import { getCurrentUniversity } from '@/lib/university-scope';
+import { getCurrentUniversity, universityEq } from '@/lib/university-scope';
 import { pickEffectiveTerm } from '@/lib/term-scope';
 import * as engine from '@/lib/exam-engine';
 import { normalizeExamDate } from '@/lib/shamsi';
 
 const EDITORS = ['ADMIN', 'EDU_EXPERT'];
+
+/**
+ * 🔒 مرز دانشگاه برای کنش‌های مبتنی بر `sessionId`/`offeringId`.
+ *
+ * چرا: اکشن‌ها فقط `requireRole` داشتند و موتور هم (به‌صراحت در کامنت خودش)
+ * هویتِ دانشگاهِ فراخواننده را نمی‌داند؛ نتیجه این بود که کارشناسِ یک دانشگاه
+ * با شناسهٔ خام می‌توانست برای سانس/ارائهٔ دانشگاه دیگر حضور صادر کند یا
+ * صورت‌جلسه امضا کند.
+ */
+async function assertSessionTenant(sessionId: number): Promise<number> {
+  const uni = await getCurrentUniversity().catch(() => null);
+  const uid = Number(uni?.id ?? 0);
+  if (!Number.isFinite(uid) || uid <= 0) throw new Error('دانشگاه فعال نامشخص است — دسترسی رد شد.');
+  const [row] = await db
+    .select({ universityId: exam_sessions.universityId })
+    .from(exam_sessions)
+    .where(eq(exam_sessions.id, sessionId))
+    .limit(1);
+  if (!row) throw new Error('سانس امتحان یافت نشد.');
+  if (Number(row.universityId) !== uid) throw new Error('این سانس متعلق به دانشگاه دیگری است.');
+  return uid;
+}
+
+async function assertOfferingTenant(offeringId: number): Promise<number> {
+  const uni = await getCurrentUniversity().catch(() => null);
+  const uid = Number(uni?.id ?? 0);
+  if (!Number.isFinite(uid) || uid <= 0) throw new Error('دانشگاه فعال نامشخص است — دسترسی رد شد.');
+  const [row] = await db
+    .select({ universityId: course_offerings.universityId })
+    .from(course_offerings)
+    .where(eq(course_offerings.id, offeringId))
+    .limit(1);
+  if (!row) throw new Error('ارائه یافت نشد.');
+  if (Number(row.universityId) !== uid) throw new Error('این ارائه متعلق به دانشگاه دیگری است.');
+  return uid;
+}
 
 /** نرمال‌سازی تاریخ سشن به شمسی YYYY/MM/DD (ردیف قدیمی میلادی → تبدیل) */
 function normSessionDate(v: unknown): string {
@@ -30,7 +68,7 @@ function normSessionDate(v: unknown): string {
 // ─────────────────────────── helpers (غیر export — گارد CI) ───────────────────────────
 
 async function listRealTerms(universityId?: number) {
-  const where = universityId ? eq(academic_terms.universityId, universityId) : undefined;
+  const where = universityEq(academic_terms.universityId, universityId);
   return db
     .select({
       id: academic_terms.id,
@@ -49,9 +87,7 @@ async function listRealTerms(universityId?: number) {
 
 /** سشن‌های واقعی ترم + مراقبین هر سشن + آمار حضور */
 async function loadSessions(termId: number, universityId?: number) {
-  const where = universityId
-    ? and(eq(exam_sessions.termId, termId), eq(exam_sessions.universityId, universityId))
-    : eq(exam_sessions.termId, termId);
+  const where = and(eq(exam_sessions.termId, termId), universityEq(exam_sessions.universityId, universityId));
   const sessions = await db
     .select()
     .from(exam_sessions)
@@ -113,7 +149,7 @@ async function loadSessions(termId: number, universityId?: number) {
 /** دروس امتحانی: schedules با scheduleType='EXAM' + جزئیات + بستهٔ اوراق */
 async function loadExamCourses(termId: number, universityId?: number) {
   // فیلتر دانشگاه از روی ارائهٔ درس (نه سالن) تا ردیف‌های بدون سالن حذف نشوند
-  const uniFilter = universityId ? eq(course_offerings.universityId, universityId) : undefined;
+  const uniFilter = universityEq(course_offerings.universityId, universityId);
   const rows = await db
     .select({
       offeringId: course_offerings.id,
@@ -167,7 +203,46 @@ async function loadExamCourses(termId: number, universityId?: number) {
 }
 
 async function loadHalls(universityId?: number) {
-  const where = universityId ? eq(exam_halls.universityId, universityId) : undefined;
+  const where = universityEq(exam_halls.universityId, universityId);
+
+  // خودترمیم: کلاس‌هایی که در تنظیمات «سالن امتحان» علامت خورده‌اند
+  // ولی هنوز در exam_halls رکورد ندارند، یک‌بار خودکار ثبت می‌شوند (بدون تنظیم دستی مجدد).
+  const classWhere = and(
+    eq(classrooms.isExamHall, 1),
+    eq(classrooms.isActive, 1),
+    universityId ? eq(classrooms.universityId, universityId) : isNull(classrooms.universityId),
+  );
+  const examRooms = await db
+    .select({
+      name: classrooms.name,
+      buildingName: classrooms.buildingName,
+      capacity: classrooms.capacity,
+      examCapacity: classrooms.examCapacity,
+      rowsCount: classrooms.rowsCount,
+      colsCount: classrooms.colsCount,
+      universityId: classrooms.universityId,
+    })
+    .from(classrooms)
+    .where(classWhere);
+
+  if (examRooms.length > 0) {
+    const existing = await db.select({ name: exam_halls.name, universityId: exam_halls.universityId }).from(exam_halls).where(where);
+    const existingKeys = new Set(existing.map((r) => `${r.universityId ?? 'n'}::${(r.name || '').trim()}`));
+    for (const r of examRooms) {
+      const key = `${r.universityId ?? 'n'}::${(r.name || '').trim()}`;
+      if (existingKeys.has(key)) continue;
+      await db.insert(exam_halls).values({
+        name: r.name,
+        buildingName: r.buildingName ?? null,
+        totalCapacity: r.examCapacity ?? r.capacity ?? 1,
+        rowsCount: r.rowsCount ?? null,
+        colsCount: r.colsCount ?? null,
+        universityId: r.universityId ?? null,
+      });
+      existingKeys.add(key);
+    }
+  }
+
   const rows = await db
     .select({
       id: exam_halls.id,
@@ -248,7 +323,7 @@ export async function getExamWorkspaceAction(termId?: number, universityId?: num
       },
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگذاری کارتابل امتحانات.' };
+    return actionFail(e, { message: 'خطا در بارگذاری کارتابل امتحانات.' });
   }
 }
 
@@ -256,11 +331,12 @@ export async function getExamWorkspaceAction(termId?: number, universityId?: num
 export async function issueExamAttendanceAction(sessionId: number) {
   try {
     const user = await requireRole(EDITORS);
+    await assertSessionTenant(sessionId);
     const out = await engine.issueExamAttendance(user.id, sessionId);
     revalidatePath('/admin/exams');
     return { ok: true, issued: Number((out as any).issued ?? 0), skipped: Number((out as any).skipped ?? 0) };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در صدور حضور و غیاب.' };
+    return actionFail(e, { message: 'خطا در صدور حضور و غیاب.' });
   }
 }
 
@@ -274,11 +350,12 @@ export async function signExamMinutesAction(px: {
 }) {
   try {
     const user = await requireRole(EDITORS);
+    await assertSessionTenant(px.sessionId);
     const out = await engine.signHallMinutes(user.id, px);
     revalidatePath('/admin/exams');
     return { ok: true, ...(out as object) };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در امضای صورت‌جلسه.' };
+    return actionFail(e, { message: 'خطا در امضای صورت‌جلسه.' });
   }
 }
 
@@ -286,11 +363,12 @@ export async function signExamMinutesAction(px: {
 export async function deliverToInstructorAction(px: { offeringId: number; instructorId: number; vaultManagerId: number }) {
   try {
     const user = await requireRole(EDITORS);
+    await assertOfferingTenant(px.offeringId);
     const out = await engine.deliverToInstructor(user.id, px);
     revalidatePath('/admin/exams');
     return { ok: true, ...(out as object) };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در تحویل به استاد.' };
+    return actionFail(e, { message: 'خطا در تحویل به استاد.' });
   }
 }
 
@@ -324,7 +402,7 @@ export async function getExamPlanningAction(termId: number, universityId?: numbe
       planning.examCapacityRadar(termId, uid),
       planning.listEquivClusters(termId, uid),
     ]);
-    const hallWhere = uid ? eq(exam_halls.universityId, uid) : undefined;
+    const hallWhere = universityEq(exam_halls.universityId, uid);
     const halls = await db.select().from(exam_halls).where(hallWhere).orderBy(asc(exam_halls.id));
     return {
       ok: true,
@@ -337,7 +415,7 @@ export async function getExamPlanningAction(termId: number, universityId?: numbe
       },
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در بارگیری کارتابل برنامه‌ریزی امتحانات.' };
+    return actionFail(e, { message: 'خطا در بارگیری کارتابل برنامه‌ریزی امتحانات.' });
   }
 }
 
@@ -354,9 +432,9 @@ export async function upsertExamZoningAction(termId: number, zoning: {
     const uid = serverUni?.id ?? universityId;
     const out = await planning.saveExamZoning(user.id, termId, zoning, uid);
     revalidatePath('/admin/exams');
-    return out.ok ? { ok: true, message: 'بازه‌های تقویم امتحانات ذخیره شد.' } : { ok: false, error: out.error ?? 'خطا' };
+    return out.ok ? { ok: true, message: 'بازه‌های تقویم امتحانات ذخیره شد.' } : { ok: false, error: out.error ?? 'عملیات انجام نشد. لطفاً دوباره تلاش کنید.' };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ذخیرهٔ تقویم امتحانات.' };
+    return actionFail(e, { message: 'خطا در ذخیرهٔ تقویم امتحانات.' });
   }
 }
 
@@ -374,7 +452,7 @@ export async function scheduleExamSlotAction(px: {
     revalidatePath('/admin/exams');
     return out;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در رزرو شیفت امتحان.' };
+    return actionFail(e, { message: 'خطا در رزرو شیفت امتحان.' });
   }
 }
 
@@ -390,7 +468,7 @@ export async function scheduleUnifiedClusterAction(px: {
     revalidatePath('/admin/exams');
     return out;
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در ثبت امتحان تجمیعی.' };
+    return actionFail(e, { message: 'خطا در ثبت امتحان تجمیعی.' });
   }
 }
 
@@ -403,7 +481,7 @@ export async function suggestExamSlotsAction(termId: number, offeringId: number,
     const suggestions = await planning.suggestExamSlots(termId, offeringId, serverUni?.id ?? universityId);
     return { ok: true, data: suggestions };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در محاسبهٔ پیشنهادهای زمان امتحان.' };
+    return actionFail(e, { message: 'خطا در محاسبهٔ پیشنهادهای زمان امتحان.' });
   }
 }
 
@@ -422,6 +500,6 @@ export async function generateSeatAllocationsAction(termId: number, universityId
       data: out,
     };
   } catch (e: any) {
-    return { ok: false, error: e?.message ?? 'خطا در تخصیص صندلی.' };
+    return actionFail(e, { message: 'خطا در تخصیص صندلی.' });
   }
 }

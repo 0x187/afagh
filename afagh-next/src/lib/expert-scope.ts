@@ -24,7 +24,7 @@ export async function expertScopesOf(userId: number): Promise<ExpertScopeFilters
   };
 }
 
-/** فیلترهای کاربر جاری اگر EDU_EXPERT دارای scope باشد */
+/** فیلتر‌های کاربر جاری اگر EDU_EXPERT دارای scope باشد */
 export async function currentExpertFilters(): Promise<ExpertScopeFilters | null> {
   const me = await getSessionUser();
   if (!me) return null;
@@ -37,7 +37,7 @@ export async function currentExpertFilters(): Promise<ExpertScopeFilters | null>
 /**
  * برای دانشکده/گروه/رشتهٔ محدود، شناسهٔ رشته‌های مجاز را برمی‌گرداند:
  * major → خودش؛ department → رشته‌های آن گروه؛ faculty → رشته‌های آن دانشکده.
- * معنای اجتماع (OR): هر رشته‌ای که با «هر یک» از قیدها بخورد مجاز است.
+ * معنای اجتماع (OR): هر رشته‌ای که با «هر یک» از قید‌ها بخورد مجاز است.
  * null = هیچ دامنه‌ای تعریف نشده (نامحدود)؛ [] = دامنه تعریف شده ولی تهی (deny-all).
  */
 export async function scopedMajorIds(f: ExpertScopeFilters | null, uniId: number | null): Promise<number[] | null> {

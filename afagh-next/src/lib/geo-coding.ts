@@ -32,7 +32,7 @@ export async function getGeoProvinces() {
 }
 
 /**
- * دریافت لیست شهرهای یک استان (یا همه)
+ * دریافت لیست شهر‌های یک استان (یا همه)
  */
 export async function getGeoCities(provinceCode?: string) {
   if (provinceCode) {
@@ -60,7 +60,7 @@ export async function getGeoDistricts(provinceCode?: string, cityCode?: string) 
 }
 
 /**
- * حل عنوان شهر و استان بر اساس کدها
+ * حل عنوان شهر و استان بر اساس کد‌ها
  */
 export async function resolveGeoLocation(params: {
   provinceCode?: string | null;

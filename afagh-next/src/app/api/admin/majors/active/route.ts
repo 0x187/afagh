@@ -5,8 +5,8 @@ import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 
 /**
- * گزینه‌های «رشتهٔ مقصد» برای فیلدهای select با optionsEndpoint.
- * خروجی عمداً هم {value,label} می‌دهد (قرارداد رندرر فرم پویا) و هم فیلدهای
+ * گزینه‌های «رشتهٔ مقصد» برای فیلد‌های select با optionsEndpoint.
+ * خروجی عمداً هم {value,label} می‌دهد (قرارداد رندرر فرم پویا) و هم فیلد‌های
  * خام، تا مصرف‌کننده‌های دیگر بتوانند کد/نام/مقطع را جدا بخوانند.
  */
 export async function GET() {

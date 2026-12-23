@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 const log = createLogger({ mod: 'api.admin.dorm' });
 const ALLOWED = ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'] as const;
 
-// nullish فیلدها به null تبدیل می‌شوند تا با DormResidenceInput (که null ندارد) سازگار شوند
+// nullish فیلد‌ها به null تبدیل می‌شوند تا با DormResidenceInput (که null ندارد) سازگار شوند
 const bodySchema = z.object({
   studentId: z.number().int().positive(),
   dormName: z.string().max(150).nullish(),

@@ -1,0 +1,422 @@
+# INACTIVE — GitHub فقط .github/workflows/ ریشه مخزن را میخواند. jobها به ../../.github/workflows/ci.yml منتقل شدند.
+name: Benchmark gate
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'tests/perf/**'
+      - 'benchmarks/**'
+      - 'package.json'
+      - 'package-lock.json'
+  push:
+    branches: [main, FINAL]
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: 'Fail the job on a regression (recommended)'
+        type: boolean
+        default: true
+  schedule:
+    # Nightly, 02:30 UTC (06:00 Tehran)
+    - cron: '30 2 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  micro:
+    name: Micro benchmarks (always)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      # Pull requests are advisory (warn-only): a noisy shared runner must not block
+      # a merge. Pushes to main/FINAL, the nightly run and manual runs are strict.
+      - name: Run micro benchmarks and compare against baseline
+        env:
+          BENCH_MODE: smoke
+          BENCH_METRIC: mean
+          BENCH_MAX_REGRESSION: '10'
+          BENCH_STRICT: ${{ (github.event_name == 'pull_request' && '0') || '1' }}
+        run: node scripts/bench-all.mjs --mode=smoke
+
+      - name: Publish summary
+        if: always()
+        run: |
+          latest=$(ls -1t benchmarks/out/bench-all-*.json 2>/dev/null | head -1 || true)
+          if [ -z "$latest" ]; then
+            echo "No bench-all summary was produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "### Benchmark stages"
+            echo ""
+            echo "| stage | status | duration | reason |"
+            echo "|---|---|---|---|"
+            node -e '
+              const fs = require("fs");
+              const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              for (const r of data.results) {
+                const reason = (r.reason || "").replace(/\|/g, "\\|");
+                console.log(`| ${r.stage} | ${r.status} | ${(r.durationMs / 1000).toFixed(1)}s | ${reason} |`);
+              }
+            ' "$latest"
+            echo ""
+            echo "Baseline: \`benchmarks/baseline.json\` — strict gate compares \`mean\` with a 10% threshold."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  db:
+    name: DB benchmarks (nightly)
+    # Heavy and environment-dependent: nightly or manual only. Enabled by default;
+    # set the repository variable BENCH_ENABLE_DB=false to skip it.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: afagh
+          POSTGRES_DB: afagh_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check opt-in variable
+        id: gate
+        run: echo "enabled=${{ vars.BENCH_ENABLE_DB != 'false' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Apply schema
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+        run: |
+          npm run db:migrate
+          npm run db:base
+
+      - name: Seed dataset and run full benchmark
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+          BENCH_MODE: full
+          BENCH_SEED_RESET: '1'
+          BENCH_STRICT: '1'
+          BENCH_RUNS: '10'
+        run: node scripts/bench-all.mjs --mode=full --strict
+
+      - name: Explain why the job did nothing
+        if: steps.gate.outputs.enabled != 'true'
+        run: |
+          echo "BENCH_ENABLE_DB=false — DB benchmarks skipped." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out-db
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  infra:
+    name: Infra benchmarks (nightly)
+    # Redis/MinIO/PostgreSQL are cheap service containers; no app image needed.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: afagh
+          POSTGRES_DB: afagh_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: bench
+          MINIO_ROOT_PASSWORD: bench-minio-secret-123456
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Ensure bench bucket exists
+        run: |
+          node -e '
+            const Minio = require("minio");
+            const c = new Minio.Client({
+              endPoint: "127.0.0.1", port: 9000, useSSL: false,
+              accessKey: "bench", secretKey: "bench-minio-secret-123456", pathStyle: true,
+            });
+            c.bucketExists("bench").then((ok) => ok ? null : c.makeBucket("bench")).catch((e) => { console.error(e); process.exit(1); });
+          '
+
+      - name: Run infra benchmarks
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+          REDIS_URL: redis://127.0.0.1:6379
+          MINIO_ENDPOINT: 127.0.0.1
+          MINIO_PORT: '9000'
+          MINIO_ACCESS_KEY: bench
+          MINIO_SECRET_KEY: bench-minio-secret-123456
+          MINIO_BUCKET: bench
+          MINIO_PATH_STYLE: '1'
+          BENCH_OUT: benchmarks/out/infra.json
+        run: node scripts/bench-infra.mjs --runs=10
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out-infra
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  scenario:
+    name: HTTP scenario (nightly)
+    # Needs a booted app + seeded DB. Enabled by default; set
+    # the repository variable BENCH_ENABLE_APP=false to skip it.
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.BENCH_ENABLE_APP != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: afagh
+          POSTGRES_DB: afagh_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: bench
+          MINIO_ROOT_PASSWORD: bench-minio-secret-123456
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Prepare bench app env
+        run: |
+          cp .env.example .env
+          {
+            echo "PORT=3000"
+            echo "DATABASE_URL=postgres://afagh:afagh@127.0.0.1:5432/afagh_bench"
+            echo "REDIS_URL=redis://127.0.0.1:6379"
+            echo "S3_ENDPOINT=127.0.0.1"
+            echo "S3_PORT=9000"
+            echo "S3_BUCKET=bench"
+            echo "S3_ACCESS_KEY=bench"
+            echo "S3_SECRET_KEY=bench-minio-secret-123456"
+            echo "AFAGH_PII_KEY=$(openssl rand -hex 32)"
+            echo "AFAGH_CERT_SALT=$(openssl rand -hex 32)"
+            echo "TICKET_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "SAMIN_MASTER_KEY=$(openssl rand -hex 32)"
+          } >> .env
+
+      - name: Ensure bench bucket exists
+        run: |
+          node -e '
+            const Minio = require("minio");
+            const c = new Minio.Client({
+              endPoint: "127.0.0.1", port: 9000, useSSL: false,
+              accessKey: "bench", secretKey: "bench-minio-secret-123456", pathStyle: true,
+            });
+            c.bucketExists("bench").then((ok) => ok ? null : c.makeBucket("bench")).catch((e) => { console.error(e); process.exit(1); });
+          '
+
+      - name: Apply schema and seed dataset
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+        run: |
+          npm run db:migrate
+          npm run db:base
+
+      - name: Start app and wait for /login
+        run: |
+          npm run dev > /tmp/bench-app.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login || true)
+            if [ "$code" = "200" ]; then echo "app ready after $i checks"; exit 0; fi
+            sleep 2
+          done
+          cat /tmp/bench-app.log
+          exit 1
+
+      - name: Run public HTTP scenario
+        env:
+          LOAD_URL: http://127.0.0.1:3000
+        run: node scripts/bench-scenarios.mjs --scenario benchmarks/scenarios/public-pages.json --runs 5 --out benchmarks/out/scenario.json
+
+      - name: Run HTTP harness
+        env:
+          LOAD_URL: http://127.0.0.1:3000
+          LOAD_PATHS: /login,/
+          LOAD_DURATION_SEC: '20'
+          LOAD_CONNECTIONS: '10'
+          LOAD_WARMUP: '3'
+          LOAD_OUT: benchmarks/out/http.json
+        run: npx tsx scripts/http-load-run.mts
+
+      - name: Upload app log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-app-log
+          path: /tmp/bench-app.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out-scenario
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  pool:
+    name: Pool saturation (nightly)
+    # Read-only SELECT 1 ladder; no schema/seed needed.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: afagh
+          POSTGRES_DB: afagh_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run pool saturation benchmark
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+          BENCH_OUT: benchmarks/out/pool.json
+          BENCH_POOL_CLIENTS: 5,10,20,40
+          BENCH_POOL_ITERATIONS: '1000'
+          BENCH_POOL_MAX: '20'
+        run: node scripts/bench-pool.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out-pool
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  scenario-notice:
+    name: Scenario skip notice
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.BENCH_ENABLE_APP == 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "BENCH_ENABLE_APP=false — HTTP scenario job skipped." >> "$GITHUB_STEP_SUMMARY"

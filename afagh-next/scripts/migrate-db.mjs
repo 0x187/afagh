@@ -33,6 +33,15 @@ if (!URL) { console.error('❌ DATABASE_URL الزامی است.'); process.exit
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(HERE, '..', 'drizzle');
 const BASELINE = process.argv.includes('--baseline');
+const MIGRATE_LOCK_KEY = 918273645;
+
+function nonNegativeInt(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
+const LOCK_TIMEOUT_MS = nonNegativeInt(process.env.AFAGH_MIGRATE_LOCK_TIMEOUT_MS, 5000);
+const STATEMENT_TIMEOUT_MS = nonNegativeInt(process.env.AFAGH_MIGRATE_STATEMENT_TIMEOUT_MS, 30 * 60 * 1000);
 
 // ── ۱) پشتیبان پیش از استقرار (fail-closed: اگر پشتیبان نشد، توقف) ──
 const backup = spawnSync(process.execPath, [path.join(HERE, 'backup-db.mjs')], { stdio: 'inherit' });
@@ -61,6 +70,44 @@ const files = journal.entries.map((e) => {
 
 const c = new pg.Client({ connectionString: URL });
 await c.connect();
+const startedAt = Date.now();
+
+await c.query("SET application_name = 'afagh-migrator'");
+await c.query(`SET lock_timeout = '${LOCK_TIMEOUT_MS}ms'`);
+await c.query(`SET statement_timeout = '${STATEMENT_TIMEOUT_MS}ms'`);
+
+const lockRes = await c.query('SELECT pg_try_advisory_lock($1) AS acquired', [MIGRATE_LOCK_KEY]);
+if (!lockRes.rows[0]?.acquired) {
+  console.error('❌ migrator دیگری در حال اجراست (advisory lock آزاد نشد) — این اجرا متوقف شد.');
+  await c.end();
+  process.exit(7);
+}
+
+async function releaseAndExit(code) {
+  try { await c.query('SELECT pg_advisory_unlock($1)', [MIGRATE_LOCK_KEY]); } catch {}
+  try { await c.end(); } catch {}
+  process.exit(code);
+}
+
+console.log(`🔐 قفل migrator گرفته شد؛ lock_timeout=${LOCK_TIMEOUT_MS}ms statement_timeout=${STATEMENT_TIMEOUT_MS}ms`);
+
+const invalid = await c.query(`
+  SELECT count(*)::int AS n
+  FROM pg_index i
+  JOIN pg_class idx ON idx.oid = i.indexrelid
+  JOIN pg_namespace ns ON ns.oid = idx.relnamespace
+  WHERE NOT i.indisvalid
+    AND ns.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast')
+`);
+const invalidCount = invalid.rows[0]?.n ?? 0;
+if (invalidCount > 0) {
+  console.warn(`⚠ ${invalidCount} ایندکس INVALID در پایگاه‌داده وجود دارد؛ پیش از استقرار بعدی بررسی شود.`);
+  if (process.env.AFAGH_MIGRATE_FAIL_ON_INVALID_INDEX === '1') {
+    console.error('❌ AFAGH_MIGRATE_FAIL_ON_INVALID_INDEX=1 — مهاجرت به‌دلیل وجود ایندکس INVALID متوقف شد.');
+    await releaseAndExit(8);
+  }
+}
+
 const db = drizzle(c);
 
 // ── ۳) دفتر مهاجرت (همان ساختار drizzle — سازگار با `drizzle-kit migrate`) ──
@@ -81,8 +128,8 @@ if (BASELINE) {
   }
   console.log(`✅ baseline: ${marked} مهاجرت به‌عنوان اعمال‌شده ثبت شد (${files.length} مهاجرت موجود).`);
   console.log('   از این پس تغییرات اسکیما فقط از راه drizzle/*.sql وارد می‌شوند.');
-  await c.end();
-  process.exit(0);
+  console.log(`⏱ مدت اجرا: ${((Date.now() - startedAt) / 1000).toFixed(1)} ثانیه`);
+  await releaseAndExit(0);
 }
 
 // ── ۳-ب) P0-3: دیتابیس‌های قدیمی که اسکیما را با `drizzle-kit push` ساخته‌اند ──
@@ -98,7 +145,7 @@ if (BASELINE) {
     if (t.rows.length) {
       if (process.env.AFAGH_MIGRATE_NO_AUTO_BASELINE === '1') {
         console.error('❌ جدول‌ها موجودند ولی دفتر مهاجرت خالی است — یا --baseline بزنید یا AFAGH_MIGRATE_NO_AUTO_BASELINE را بردارید.');
-        await c.end(); process.exit(6);
+        await releaseAndExit(6);
       }
       let marked = 0;
       for (const f of files) {
@@ -120,8 +167,8 @@ const applied = rows[0].n;
 console.log(`✅ مهاجرت انجام شد: ${applied}/${files.length} مهاجرت در دفتر ثبت است.`);
 if (applied < files.length) {
   console.error(`❌ ناهماهنگی: ${files.length - applied} مهاجرت ثبت نشده — بررسی کنید.`);
-  await c.end();
-  process.exit(5);
+  await releaseAndExit(5);
 }
-await c.end();
 console.log('🏁 اسکیما در وضعیت مورد انتظار است.');
+console.log(`⏱ مدت اجرا: ${((Date.now() - startedAt) / 1000).toFixed(1)} ثانیه`);
+await releaseAndExit(0);

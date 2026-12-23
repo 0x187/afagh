@@ -22,7 +22,7 @@ export const FIELD_SPECS: Record<string, FieldSpec[]> = {
   major: [
     { key: 'کد رشته', title: 'کد رشته', aliases: ['کد رشته', 'کدرشته', 'major_code', 'code'], required: true },
     { key: 'نام رشته', title: 'نام رشته', aliases: ['نام رشته', 'رشته', 'عنوان رشته', 'major', 'major_name', 'name'], required: true },
-    { key: 'مقطع', title: 'مقطع تحصیلی', aliases: ['مقطع', 'مقطع تحصیلی', 'سطح', 'degree', 'degree_level'], required: true, hint: 'اگر عنوان مقطع با سامانه فرق دارد، در سربرگ «تطبیق کدها» نگاشتش کنید' },
+    { key: 'مقطع', title: 'مقطع تحصیلی', aliases: ['مقطع', 'مقطع تحصیلی', 'سطح', 'degree', 'degree_level'], required: true, hint: 'اگر عنوان مقطع با سامانه فرق دارد، در سربرگ «تطبیق کد‌ها» نگاشتش کنید' },
     { key: 'گروه آموزشی', title: 'گروه آموزشی', aliases: ['گروه آموزشی', 'گروه', 'دپارتمان', 'department', 'dept'] },
     { key: 'دانشکده', title: 'دانشکده', aliases: ['دانشکده', 'نام دانشکده', 'کد دانشکده', 'faculty'] },
     { key: 'گرایش', title: 'گرایش', aliases: ['گرایش', 'نام گرایش', 'track', 'orientation'], hint: 'چند سطر با یک کد رشته = یک رشته و چند گرایش' },
@@ -138,7 +138,7 @@ export const FIELD_SPECS: Record<string, FieldSpec[]> = {
     { key: 'هر واحد عملی', title: 'هر واحد عملی', aliases: ['هر واحد عملی', 'واحد عملی', 'per_unit_practical'] },
     { key: 'هر واحد عمومی', title: 'هر واحد عمومی', aliases: ['هر واحد عمومی', 'واحد عمومی', 'per_unit_general'] },
     { key: 'فرمول', title: 'فرمول', aliases: ['فرمول', 'عبارت', 'expression', 'formula'] },
-    { key: 'متغیرها', title: 'متغیرها', aliases: ['متغیرها', 'variables'] },
+    { key: 'متغیر‌ها', title: 'متغیر‌ها', aliases: ['متغیر‌ها', 'variables'] },
     { key: 'یادداشت', title: 'یادداشت', aliases: ['یادداشت', 'توضیحات', 'note'] },
   ],
   'legacy-financial': [
@@ -205,7 +205,7 @@ export function inspectTables(kind: string, tables: Table[]): { kind: string; sh
   return { kind, sheets, best };
 }
 
-/** بازسازی سطرهای خام یک جدول برای ذخیره در staging (JSONB) */
+/** بازسازی سطر‌های خام یک جدول برای ذخیره در staging (JSONB) */
 export function rawRows(table: Table): { rowNumber: number; rawData: Record<string, string> }[] {
   return iterate(table).map(r => ({ rowNumber: r.line, rawData: r.raw }));
 }

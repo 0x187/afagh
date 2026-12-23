@@ -71,6 +71,8 @@ function ctx(extra: Record<string, unknown> = {}) {
     ruleCourseId: 22, setRuleCourseId: noop,
     ruleForm: { pre: ['CM101'], preOp: 'AND' as const, co: [], coOp: 'OR' as const, minGrade: '12', passGradeStatusCode: '', failGradeStatusCode: '', minUnits: '', minTerm: '' }, setRuleForm: noop,
     toggleRuleCode: noop, handleSaveRules: noop, handleCreateVersion: noop, handleTransferToMajor: noop,
+    handleDeleteVersion: noop, handleUndoTransfer: noop,
+    transfers: [], transfersLoading: false, reloadTransfers: async () => {},
     handleValidate: noop, handleSubmit: noop, handleApprove: noop, handleReject: noop, handlePublish: noop,
     handleArchive: noop, handleCreateRevision: noop, handleSyncRoles: noop, handleMarkGradReq: noop,
     handleRemoveCourse: noop, handleAssignSemester: noop, handleUpdateMaxUnits: noop, handleUpdateRequired: noop,
@@ -105,12 +107,27 @@ const CASES: [string, React.ComponentType, string[], Record<string, unknown>?][]
   ['CurriculumToast', CurriculumToast, ['نسخه ذخیره شد'], undefined],
   ['CurriculumHeader', CurriculumHeader, ['مدیریت نسخه‌های برنامهٔ درسی', 'دانشکده:', 'مهندسی کامپیوتر', 'چارت ۴ ترمه'], undefined],
   ['CurriculumTabsBar', CurriculumTabsBar, ['تعریف کاتالوگ رشته', 'نسخهٔ فعال: 1402-1', 'پیش‌نویس'], undefined],
-  ['CatalogTab', CatalogTab, ['🗂️ نسخه‌های این رشته', 'کد نسخه', '1402-1'], { activeTab: 'CATALOG' }],
+  ['CatalogTab', CatalogTab, ['🗂️ نسخه‌های این رشته', 'کد نسخه', '1402-1', '🗑️ حذف'], { activeTab: 'CATALOG' }],
+  // حذف فقط برای نسخهٔ منتشرنشده: تأییدشده دکمه دارد، منتشرشده ندارد
+  ['CatalogTab (تأییدشده)', CatalogTab, ['تأییدشده', '🗑️ حذف'], { activeTab: 'CATALOG', majorVersions: [{ ...detail.version, status: 'APPROVED' }] }],
+  ['CatalogTab (منتشرشده)', CatalogTab, ['منتشرشده', '🗓️ ورودی', '!🗑️ حذف'], { activeTab: 'CATALOG', majorVersions: [{ ...detail.version, status: 'PUBLISHED' }] }],
   ['DetailHeaderBar', DetailHeaderBar, ['برنامهٔ کارشناسی ۱۴۰۲', 'ایجاد نسخهٔ جدید'], { activeTab: 'COURSES' }],
   ['VerifyTab', VerifyTab, ['🎯 سهم واحد هر نوع درس', 'جمع واحدها از سقف واحد ترم کمتر است', 'واحد (Enter/Blur برای ذخیره)', '!در حال بارگذاری جزئیات از سرور'], { activeTab: 'VERIFY' }],
-  ['CoursesTab', CoursesTab, ['مبانی برنامه‌سازی', 'پیش‌نیاز / هم‌نیاز', 'افزودن درس از بانک'], { activeTab: 'COURSES' }],
-  ['SemestersTab', SemestersTab, ['تابستان', 'نامشخص', 'ساختار داده'], { activeTab: 'SEMESTERS' }],
-  ['TransferTab', TransferTab, ['نسخهٔ جدید (R+1) از همین نسخه', 'مهندسی کامپیوتر'], { activeTab: 'TRANSFER' }],
+  ['CoursesTab', CoursesTab, ['مبانی برنامه‌سازی', 'پیش‌نیاز / هم‌نیاز', 'افزودن درس از بانک', '🗑️ حذف', 'درس بدون ترم'], { activeTab: 'COURSES' }],
+  // نسخهٔ منتشرشده: دکمهٔ حذف درس نیست، به‌جایش نشان «قفل» با توضیح R+1
+  ['CoursesTab (منتشرشده)', CoursesTab, ['🔒 قفل', '!🗑️ حذف'], {
+    activeTab: 'COURSES',
+    detail: { ...detail, version: { ...detail.version, status: 'PUBLISHED' } },
+  }],
+  ['SemestersTab', SemestersTab, ['تابستان', 'نامشخص', 'ساختار داده', '🗑', 'حذف کامل'], { activeTab: 'SEMESTERS' }],
+  // نسخهٔ منتشرشده: دکمهٔ حذف کامل درس در ترم‌بندی هم نیست (فقط مشاهده)
+  ['SemestersTab (منتشرشده)', SemestersTab, ['فقط مشاهده مجاز است', '!🗑', '!حذف کامل'], {
+    activeTab: 'SEMESTERS',
+    isDraft: false,
+    selectedVersion: { ...detail.version, status: 'PUBLISHED' },
+    detail: { ...detail, version: { ...detail.version, status: 'PUBLISHED' } },
+  }],
+  ['TransferTab', TransferTab, ['نسخهٔ جدید (R+1) از همین نسخه', 'مهندسی کامپیوتر', 'لغو انتقال'], { activeTab: 'TRANSFER' }],
   ['NewVersionModal', NewVersionModal, ['ایجاد نسخهٔ جدید برای', '1404-1', 'کپی عمیق از نسخهٔ دیگر'], { modal: 'NEW_VERSION' }],
   ['NewCourseModal', NewCourseModal, ['معرفی درس جدید در بانک دروس', 'CM900', 'عددی'], { modal: 'NEW_COURSE' }],
   ['CourseRulesModal', CourseRulesModal, ['پیش‌نیاز / هم‌نیاز — CM102', 'مبانی برنامه‌سازی', 'درس به‌عنوان پیش‌نیاز انتخاب شد'], { modal: 'RULES', ruleCourse: courses[1] }],
@@ -118,6 +135,8 @@ const CASES: [string, React.ComponentType, string[], Record<string, unknown>?][]
   ['RejectModal', RejectModal, ['رد نسخه و بازگشت به پیش‌نویس', 'کسری واحد عمومی'], { modal: 'REJECT' }],
   ['RoleTargetsEditor', RoleTargetsCase, ['۳ واحد (کسری ۵۷)', 'ذخیره سهم‌ها', 'کسری ۵۷'], undefined],
   ['VersionDetailPanel', VersionDetailPanel, ['ساختار داده', 'پیش‌نیاز / هم‌نیاز'], { activeTab: 'COURSES' }],
+  // حالت «تب سفید»: جزئیات بارگذاری نشده → کارت خطا + دکمهٔ تلاش دوباره
+  ['VersionDetailPanel (بدون جزئیات)', VersionDetailPanel, ['جزئیات این نسخه بارگذاری نشد', 'تلاش دوباره', 'بارگذاری مجدد صفحه'], { activeTab: 'SEMESTERS', detail: null, detailError: 'خطای شبکه' }],
   ['CurriculumShell', CurriculumShell, ['مدیریت نسخه‌های برنامهٔ درسی', 'تعریف کاتالوگ رشته', '🗂️ نسخه‌های این رشته'], undefined],
 ];
 
@@ -129,7 +148,9 @@ for (const [name, Comp, markers, extra] of CASES) {
         <Comp />
       </CurriculumCtx.Provider>
     );
-    const missing = markers.filter(m => m.startsWith('!') ? html.includes(m.slice(1)) : !html.includes(m));
+    // ایموجی‌های تزئینی داخل span با aria-hidden هستند؛ متن بدون تگ هم بررسی می‌شود
+    const plain = html.replace(/<[^>]+>/g, '');
+    const missing = markers.filter(m => m.startsWith('!') ? (html.includes(m.slice(1)) || plain.includes(m.slice(1))) : !(html.includes(m) || plain.includes(m)));
     const ok = html.length > 40 && missing.length === 0;
     if (!ok) fail++;
     console.log(`  ${ok ? '✅' : '❌'} ${name.padEnd(20)} ${String(html.length).padStart(6)} کاراکتر${missing.length ? ` — ماکر نبود: ${JSON.stringify(missing)}` : ''}`);

@@ -1,0 +1,7 @@
+[
+  { "route": "/login", "lcp": 1820, "cls": 0.02, "inp": 110, "mobile": true, "ts": 1764320000000 },
+  { "route": "/login", "lcp": 2140, "cls": 0.04, "inp": 145, "mobile": false, "ts": 1764320000001 },
+  { "route": "/admin/finance/:id", "lcp": 1980, "cls": 0.03, "inp": 160, "mobile": false, "ts": 1764320000002 },
+  { "route": "/student/transcript", "lcp": 2250, "cls": 0.06, "inp": 175, "mobile": true, "ts": 1764320000003 },
+  { "route": "/student/schedule", "lcp": 1760, "cls": 0.01, "inp": 95, "mobile": true, "ts": 1764320000004 }
+]

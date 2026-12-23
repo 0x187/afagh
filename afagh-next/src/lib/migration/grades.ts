@@ -45,7 +45,7 @@ const QUALITATIVE: Record<string, { value: number | null; status: string }> = {
 
 export type ParsedGrade = { value: number | null; status: string; note?: string };
 
-/** تفسیر مقدار خام نمره با کمک نگاشت کدهای کاربر (دامنهٔ GRADE_STATUS) */
+/** تفسیر مقدار خام نمره با کمک نگاشت کد‌های کاربر (دامنهٔ GRADE_STATUS) */
 export function parseGrade(raw: string, statusRaw: string, statusMap: Map<string, { code: string | null }>): ParsedGrade {
   const r = norm(raw);
   const s = norm(statusRaw);
@@ -62,13 +62,13 @@ export function parseGrade(raw: string, statusRaw: string, statusMap: Map<string
   if (q) return { value: q.value, status: mappedStatus ?? q.status };
   if (mappedStatus) return { value: null, status: mappedStatus };
   if (!r) return { value: null, status: 'PENDING' };
-  return { value: null, status: 'PENDING', note: `مقدار نمره «${raw}» شناخته نشد — در تطبیق کدها (وضعیت نمره) تعریفش کنید.` };
+  return { value: null, status: 'PENDING', note: `مقدار نمره «${raw}» شناخته نشد — در تطبیق کد‌ها (وضعیت نمره) تعریفش کنید.` };
 }
 
 const emptyReport = (kind: string, fileName: string, sheet: string): ImportReport =>
   ({ kind, fileName, sheet, total: 0, inserted: 0, updated: 0, invalid: 0, errors: [], warnings: [], sample: [] });
 
-/** واردسازی نمرات قدیمی در جدول staging + ثبت خودکار کدهای دیده‌شده در میز تطبیق */
+/** واردسازی نمرات قدیمی در جدول staging + ثبت خودکار کد‌های دیده‌شده در میز تطبیق */
 export async function importGrades(sourceCode: string, tables: Table[], fileName: string, batchId?: number | null): Promise<ImportReport> {
   const table = pickTable(tables, [['شماره دانشجویی', 'student_code'], ['کد درس', 'course_code'], ['نمره', 'grade']]);
   if (!table) return { ...emptyReport('grades', fileName, '-'), errors: [{ row: 0, msg: 'فایل خالی است.' }] };
@@ -127,7 +127,7 @@ export async function importGrades(sourceCode: string, tables: Table[], fileName
     if (rep.sample.length < 5) rep.sample.push({ studentCode, courseCode, termCode, grade: values.gradeValue ?? parsed.status });
   }
 
-  // کدهای دیده‌شده وارد میز تطبیق می‌شوند تا کاربر یک‌جا تعیین تکلیف کند
+  // کد‌های دیده‌شده وارد میز تطبیق می‌شوند تا کاربر یک‌جا تعیین تکلیف کند
   for (const [code, title] of seenCourses) await upsertLegacyCode({ sourceCode, domain: 'COURSE', legacyCode: code, legacyTitle: title });
   for (const [code, title] of seenTerms) await upsertLegacyCode({ sourceCode, domain: 'TERM', legacyCode: code, legacyTitle: title });
 
@@ -152,7 +152,7 @@ const fmtGrade = (value: string | number | null, status: string) =>
 
 /**
  * مقایسهٔ نمرات قدیمی با سامانهٔ جدید.
- * ترم و درس از طریق میز تطبیق کدها ترجمه می‌شوند (و اگر تطبیق نبود، تطابق مستقیم کد).
+ * ترم و درس از طریق میز تطبیق کد‌ها ترجمه می‌شوند (و اگر تطبیق نبود، تطابق مستقیم کد).
  */
 export async function compareGrades(sourceCode: string, termCode?: string): Promise<GradeCompare> {
   const where = termCode

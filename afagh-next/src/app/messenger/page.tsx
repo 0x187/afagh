@@ -12,7 +12,7 @@ export default async function MessengerConnectPage() {
     <div className="min-h-screen bg-slate-100 p-4 sm:p-8" dir="rtl">
       <div className="max-w-2xl mx-auto space-y-4">
         <div className="card">
-          <h1 className="font-black text-base sm:text-lg">🔗 اتصال پیام‌رسان برای اعلان‌ها</h1>
+          <h1 className="font-black text-base sm:text-lg"><span aria-hidden="true">🔗</span> اتصال پیام‌رسان برای اعلان‌ها</h1>
           <p className="mt-1 text-xs leading-6 text-slate-500">
             نمره، کلاس جبرانی و فیش حقوقی را در پیام‌رسان بگیرید. رمز عبورتان را <b>هیچ‌وقت</b> در چت ننویسید —
             اتصال با کد یک‌بارمصرف (۱۰ دقیقه اعتبار) انجام می‌شود.

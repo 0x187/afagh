@@ -1,15 +1,18 @@
 'use server';
 
+import { actionFail } from '@/lib/error-engine';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
-import { academic_terms, course_offerings, courses, educational_regulations, enrollments, legacy_code_maps, legacy_grades, roles, staff, student_term_states, students, universities, user_roles, users, sessions, signature_otps, doc_sign_otps, grade_submission_otps } from '@/db/schema';
-import { and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
+import { academic_terms, course_offerings, courses, educational_regulations, enrollments, legacy_code_maps, legacy_grades, roles, staff, student_term_states, students, term_status_types, universities, user_roles, users, sessions, signature_otps, doc_sign_otps, grade_submission_otps } from '@/db/schema';
+import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { hashPassword, requireRole } from '@/lib/auth';
 import { z } from 'zod';
 import { clearPermissionCache } from '@/lib/permissions-enforcer';
 import { getSessionUser } from '@/lib/auth';
-import { getCurrentUniversity } from '@/lib/university-scope';
+import { appendAudit } from '@/lib/audit';
+import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
+import { samaStatusToInternal } from '@/lib/student-labels';
 import { requireStudentUniversity } from '@/lib/security';
 import { resolveCityMinistry } from '@/lib/shared-coding';
 import { toGregorian } from '@/lib/calendar';
@@ -17,6 +20,16 @@ import { legacyRowOfSource, legacySourceCodeFor } from './transcript-utils';
 import type { StaffItem } from './types';
 import { execRowCount, execRows } from '@/lib/db-result';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
+import {
+  PRINT_FORM_ROLES,
+  buildPrintFormMeta,
+  buildPrintFormRows,
+  validatePrintFormInput,
+} from '@/lib/print-forms-core';
+import {
+  loadPrintFormStudent,
+  recordPrintFormGenerated,
+} from '@/lib/print-forms-server';
 
 /**
  * 🔐 رمز یکبارمصرف تصادفی با آنتروپی کافی (۹۶ بیت).
@@ -64,6 +77,9 @@ export async function getCohortStats(studentId: number, scope: 'year' | 'term' =
   avgPassed: number | null;
 } | null> {
   await requireRole(['ADMIN', 'EDU_EXPERT', 'ARCHIVE_EXPERT', 'MILITARY_OFFICER', 'GRADUATEAFFAIRS']);
+  // 🔒 مثل getTranscriptRegulation: نقش کافی نیست؛ دانشجو باید در دانشگاه مجاز باشد.
+  const uniGate = await requireStudentUniversity(studentId);
+  if (!uniGate.ok) return null;
   const [me] = await db
     .select({ id: students.id, majorId: students.majorId, entryYear: students.entryYear, entryTerm: students.entryTerm, universityId: students.universityId })
     .from(students)
@@ -102,7 +118,7 @@ export async function getCohortStats(studentId: number, scope: 'year' | 'term' =
   return { scope, rank, total: gpas.length, avgGpa, avgPassed };
 }
 
-/** تغییر آیین‌نامه ملاک دانشجو (از پرونده یا مرکز آیین‌نامه‌ها) + بازمحاسبه کدهای وضعیت همه نمرات */
+/** تغییر آیین‌نامه ملاک دانشجو (از پرونده یا مرکز آیین‌نامه‌ها) + بازمحاسبه کد‌های وضعیت همه نمرات */
 export async function setStudentRegulationAction(
   studentId: number, regulationId: number,
 ): Promise<{ ok: boolean; error?: string; scanned?: number; updated?: number }> {
@@ -127,7 +143,7 @@ export async function setStudentRegulationAction(
       or(eq(students.universityId, uni.id), isNull(students.universityId)),
     ));
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   const actorRole = user.roles.includes('ADMIN')
     ? 'ADMIN' as const
@@ -158,7 +174,7 @@ export async function setStudentRegulationAction(
       const cur = enr.currentCode?.trim() || null;
       // کد قبولی خاص (مثل ۱۲ جبرانی) که دستی یا تعریفی ثبت شده حفظ شود
       if (cur && cur !== '1' && isPassedStatusCode(cur)) continue;
-      // کدهای منجمد (۵/۶/۷/۲۲) هرگز با آبشار آیین‌نامه عوض نمی‌شوند
+      // کد‌های منجمد (۵/۶/۷/۲۲) هرگز با آبشار آیین‌نامه عوض نمی‌شوند
       if (cur && REGULATION_FROZEN_CODES.has(cur)) continue;
       const correct = await resolveSamaGradeStatusCode(studentId, enr.offeringId, enr.gradeValue, cur);
       if (correct === cur) continue;
@@ -193,7 +209,7 @@ export async function setStudentRegulationAction(
         await syncStudentCourseRegulations(studentId, cid, { actorUserId: user.id, actorRole });
       } catch { /* ادامه با بقیه دروس */ }
     }
-  } catch { /* آیین‌نامه عوض شده؛ خطای بازبینی کدها را گزارش نمی‌کنیم */ }
+  } catch { /* آیین‌نامه عوض شده؛ خطای بازبینی کد‌ها را گزارش نمی‌کنیم */ }
   revalidatePath('/admin/students');
   return { ok: true, scanned, updated };
 }
@@ -207,6 +223,8 @@ export type TranscriptRow = {
   courseTitle: string;
   units: string | null;
   courseType: string | null;
+  /** حداقل نمرهٔ قبولی (minPassedMark) از میز وضع نمره خوانده می‌شود */
+  courseMinMark?: number | null;
   gradeValue: string | null;
   gradeStatus: string;
   /** عین عنوان ستون «عنوان» فایل وضع نمره (از میز تطبیق GRADE_STATUS) */
@@ -299,6 +317,7 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
       courseTitle: courses.title,
       units: courses.units,
       courseType: courses.courseType,
+      courseMinMark: sql<string | null>`${courses.minPassedMark}`,
       gradeValue: enrollments.gradeValue,
       gradeStatus: enrollments.gradeStatus,
       offeringType: course_offerings.offeringType,
@@ -334,6 +353,9 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
         courseTitle: r.courseTitle,
         units: r.units ? String(r.units) : null,
         courseType: r.courseType,
+        courseMinMark: r.courseMinMark == null || Number.isNaN(Number(r.courseMinMark))
+          ? null
+          : Number(r.courseMinMark),
         gradeValue: r.gradeValue ? String(r.gradeValue) : null,
         gradeStatus: r.gradeStatus,
         gradeStatusTitle: exactTitle(code),
@@ -379,6 +401,7 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
           courseTitle: l.courseTitle || `درس ${l.courseCode}`,
           units: l.units ? String(l.units) : null,
           courseType: null,
+          courseMinMark: null,
           gradeValue: l.gradeValue ? String(l.gradeValue) : null,
           gradeStatus: l.gradeStatus,
           gradeStatusTitle: exactTitle(code),
@@ -436,7 +459,7 @@ export async function getTranscript(studentId: number): Promise<TranscriptRow[]>
 
 /** فعال/غیرفعال‌سازی «کامل» حساب کاربر (دانشجو / استاد / کاربر) — فقط ADMIN
  *  غیرفعال‌سازی = تمام نشست‌ها حذف می‌شوند، پرونده‌های استاف/دانشجو غیرفعال،
- *  کدهای یک‌بار مصرف (OTP) معلق لغو می‌شوند. ورود وب، کارتابل، برنامه‌ریزی
+ *  کد‌های یک‌بار مصرف (OTP) معلق لغو می‌شوند. ورود وب، کارتابل، برنامه‌ریزی
  *  و APIها برای این کاربر قطع می‌شود. */
 export async function setUserActiveAction(
   userId: number, active: boolean,
@@ -469,7 +492,7 @@ export async function setUserActiveAction(
       }
     });
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
@@ -516,92 +539,10 @@ export async function resetUserPasswordAction(
     });
     await ensureAccountRoles(userId);
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
-}
-
-/**
- * بازنشانی گروهی رمز حساب‌های دانشجویان/اساتید با رمز یکبارمصرف تصادفی — فقط ADMIN.
- * نام تابع برای سازگاری با کلاینت حفظ شده است؛ دیگر رمز از کد ملی ساخته نمی‌شود.
- */
-export async function bulkResetToNationalCodeAction(
-  scope: 'student' | 'professor',
-): Promise<{ ok: boolean; error?: string; count?: number; passwords?: { nationalCode: string; password: string }[] }> {
-  try {
-    await requireRole(['ADMIN']);
-  } catch {
-    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازه این عملیات را دارد.' };
-  }
-  const scopeWhere = scope === 'professor'
-    ? `EXISTS (SELECT 1 FROM staff st WHERE st."userId" = users.id)`
-    : `EXISTS (SELECT 1 FROM students st WHERE st."userId" = users.id)`;
-  // 🔧 رفع باگ SQL: در INSERT زیر جدول با نام مستعار u آمده، پس شرط دامنه هم باید u.id باشد
-  const scopeWhereAlias = scope === 'professor'
-    ? `EXISTS (SELECT 1 FROM staff st WHERE st."userId" = u.id)`
-    : `EXISTS (SELECT 1 FROM students st WHERE st."userId" = u.id)`;
-  const roleCode = scope === 'professor' ? 'PROFESSOR' : 'STUDENT';
-  const uni = await getCurrentUniversity().catch(() => null);
-  if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
-  const uniWhere = sql`(users."universityId" = ${uni.id} OR users."universityId" IS NULL)`;
-  try {
-    type ResetRow = { id: number; nationalCode: string | null };
-    const res = await db.execute(sql`
-      SELECT id, "nationalCode" FROM users
-      WHERE "isActive" = 1 AND "nationalCode" IS NOT NULL AND LENGTH("nationalCode") = 10 AND ${sql.raw(scopeWhere)} AND ${uniWhere}
-    `);
-    const rows = execRows<ResetRow>(res);
-    let count = 0;
-    const affectedIds: number[] = [];
-    // ⚠️ رمزهای تولیدشده فقط یک‌بار به مدیر بازگردانده می‌شوند؛ در دیتابیس فقط هش ذخیره می‌شود.
-    const generatedPasswords: { nationalCode: string; password: string }[] = [];
-    // 🔒 ریست رمز = ابطال نشست‌ها در همان تراکنش (الگوی setUserActiveAction)
-    await db.transaction(async (tx) => {
-      // ① تولید هش (bcrypt عمداً کند است — ترتیبی می‌ماند)
-      const hashes: { id: number; hash: string }[] = [];
-      for (const row of rows) {
-        if (!row.nationalCode) continue;
-        // 🔐 رمز یکبارمصرف تصادفی — دیگر از کد ملی مشتق نمی‌شود (کد ملی قابل‌حدس است)
-        const oneTimePassword = randomOneTimePassword();
-        const hash = await hashPassword(oneTimePassword);
-        hashes.push({ id: Number(row.id), hash });
-        affectedIds.push(Number(row.id));
-        generatedPasswords.push({ nationalCode: String(row.nationalCode), password: oneTimePassword });
-        count++;
-      }
-      // ② نوشتن هش‌ها دسته‌ای — پیش‌تر یک UPDATE به‌ازای هر کاربر می‌رفت
-      //    (مثلاً ۲٬۰۰۰ کاربر = ۲٬۰۰۰ رفت‌وبرگشت داخل یک تراکنش طولانی).
-      const BATCH = 200;
-      for (let i = 0; i < hashes.length; i += BATCH) {
-        const chunk = hashes.slice(i, i + BATCH);
-        const valuesSql = sql.join(chunk.map(h => sql`(${h.id}::int, ${h.hash}::text)`), sql`, `);
-        await tx.execute(sql`
-          UPDATE users AS u SET "passwordHash" = v.hash, "mustChangePassword" = 1
-          FROM (VALUES ${valuesSql}) AS v(id, hash)
-          WHERE u.id = v.id
-        `);
-      }
-      if (affectedIds.length) {
-        await tx.delete(sessions).where(inArray(sessions.userId, affectedIds));
-      }
-    });
-    // ساخت نقش برای حساب‌های گروهی که ردیف user_roles ندارند
-    await db.execute(sql`
-      INSERT INTO user_roles ("userId", "roleId")
-      SELECT u.id, r.id FROM users u
-      JOIN roles r ON r.code = ${roleCode}
-      WHERE ${sql.raw(scopeWhereAlias)}
-        AND (u."universityId" = ${uni.id} OR u."universityId" IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM user_roles ur WHERE ur."userId" = u.id AND ur."roleId" = r.id)
-      ON CONFLICT ("userId", "roleId") DO NOTHING
-    `);
-    return { ok: true, count, passwords: generatedPasswords };
-  } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
-  } finally {
-    revalidatePath('/admin/students');
-  }
 }
 
 /** بازنشانی گروهی رمز حساب‌های دانشجویان/اساتید (+ ساخت نقش‌های جاافتاده) — فقط ADMIN */
@@ -660,7 +601,7 @@ export async function bulkResetPasswordsAction(
     `);
     return { ok: true, count };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
+    return actionFail(e, { message: 'انجام نشد.' });
   } finally {
     revalidatePath('/admin/students');
   }
@@ -702,7 +643,7 @@ export async function bulkForcePasswordChangeAction(
     const count = execRowCount(upd);
     return { ok: true, count };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
+    return actionFail(e, { message: 'انجام نشد.' });
   } finally {
     revalidatePath('/admin/students');
   }
@@ -730,7 +671,7 @@ export async function backfillRolesAction(): Promise<{ ok: boolean; error?: stri
     }
     return { ok: true, inserted };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'انجام نشد.' };
+    return actionFail(e, { message: 'انجام نشد.' });
   } finally {
     revalidatePath('/admin/students');
   }
@@ -741,7 +682,7 @@ export async function createStaffExpertAction(input: {
   nationalCode: string; firstName: string; lastName: string;
   fatherName?: string; birthCertNo?: string; gender?: string; mobile?: string;
   email?: string; staffCode?: string; staffType?: string;
-}): Promise<{ ok: boolean; error?: string; userId?: number }> {
+}): Promise<{ ok: boolean; error?: string; userId?: number; reused?: boolean }> {
   try {
     await requireRole(['ADMIN']);
   } catch {
@@ -756,45 +697,296 @@ export async function createStaffExpertAction(input: {
   const uni = await getCurrentUniversity().catch(() => null);
   if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   try {
-    const dupNc = await db.select({ id: users.id }).from(users).where(and(eq(users.nationalCode, nc), or(eq(users.universityId, uni.id), isNull(users.universityId)))).limit(1);
-    if (dupNc.length) return { ok: false, error: 'کاربری با این کد ملی از قبل وجود دارد.' };
-    const dupSc = await db.select({ id: staff.id }).from(staff).where(and(eq(staff.staffCode, sc), or(eq(staff.universityId, uni.id), isNull(staff.universityId)))).limit(1);
-    if (dupSc.length) return { ok: false, error: 'کد پرسنلی تکراری است.' };
-    const tempPassword = randomBytes(9).toString('base64url').slice(0, 12);
-            const passwordHash = await hashPassword(tempPassword);
-    const [u] = await db.insert(users).values({
-      universityId: uni.id,
-      nationalCode: nc, firstName: fn, lastName: ln,
-      fatherName: String(input.fatherName || '').trim() || null,
-      birthCertNo: String(input.birthCertNo || '').trim() || null,
-      gender: String(input.gender || '').trim() || null,
-      mobile: String(input.mobile || '').trim() || null,
-      email: String(input.email || '').trim() || null,
-      passwordHash, isActive: 1, mustChangePassword: 1,
-    }).returning({ id: users.id });
-    await db.insert(staff).values({
-      universityId: uni.id,
-      userId: u.id, staffCode: sc,
-      staffType: String(input.staffType || '').trim() || 'اداری',
-    }).onConflictDoNothing();
+    const existingUser = await db.select({ id: users.id }).from(users)
+      .where(and(eq(users.nationalCode, nc), or(eq(users.universityId, uni.id), isNull(users.universityId))))
+      .limit(1);
+
+    let userId: number;
+    let reused = false;
+    if (existingUser.length) {
+      userId = existingUser[0].id;
+      reused = true;
+      // اگر قبلاً رکورد staff با همین کد پرسنلی برای شخص دیگری هست، خطا بده
+      const dupScOther = await db.select({ id: staff.id, userId: staff.userId }).from(staff)
+        .where(and(eq(staff.staffCode, sc), or(eq(staff.universityId, uni.id), isNull(staff.universityId))))
+        .limit(1);
+      if (dupScOther.length && dupScOther[0].userId !== userId) {
+        return { ok: false, error: 'کد پرسنلی تکراری است.' };
+      }
+      const existingStaff = await db.select({ id: staff.id }).from(staff)
+        .where(and(eq(staff.userId, userId), or(eq(staff.universityId, uni.id), isNull(staff.universityId))))
+        .limit(1);
+      if (!existingStaff.length) {
+        await db.insert(staff).values({
+          universityId: uni.id,
+          userId, staffCode: sc,
+          staffType: String(input.staffType || '').trim() || 'اداری',
+        }).onConflictDoNothing();
+      }
+    } else {
+      const dupSc = await db.select({ id: staff.id }).from(staff).where(and(eq(staff.staffCode, sc), or(eq(staff.universityId, uni.id), isNull(staff.universityId)))).limit(1);
+      if (dupSc.length) return { ok: false, error: 'کد پرسنلی تکراری است.' };
+      const tempPassword = randomBytes(9).toString('base64url').slice(0, 12);
+      const passwordHash = await hashPassword(tempPassword);
+      const [u] = await db.insert(users).values({
+        universityId: uni.id,
+        nationalCode: nc, firstName: fn, lastName: ln,
+        fatherName: String(input.fatherName || '').trim() || null,
+        birthCertNo: String(input.birthCertNo || '').trim() || null,
+        gender: String(input.gender || '').trim() || null,
+        mobile: String(input.mobile || '').trim() || null,
+        email: String(input.email || '').trim() || null,
+        passwordHash, isActive: 1, mustChangePassword: 1,
+      }).returning({ id: users.id });
+      userId = u.id;
+      await db.insert(staff).values({
+        universityId: uni.id,
+        userId, staffCode: sc,
+        staffType: String(input.staffType || '').trim() || 'اداری',
+      }).onConflictDoNothing();
+    }
     // اگر نوع سمت آموزشی است، همین‌جا نقش «استاد» را می‌دهیم تا بدون نقش نماند
     const stType = String(input.staffType || '').trim();
     if (stType.includes('هیئت') || stType.includes('مربی') || stType.includes('استاد')) {
       const [prof] = await db.select({ id: roles.id }).from(roles).where(eq(roles.code, 'PROFESSOR')).limit(1);
       if (prof) {
-        await db.insert(user_roles).values({ userId: u.id, roleId: prof.id }).onConflictDoNothing();
+        await db.insert(user_roles).values({ userId, roleId: prof.id }).onConflictDoNothing();
         clearPermissionCache();
       }
     }
     revalidatePath('/admin/students');
     revalidatePath('/admin/staff');
-    return { ok: true, userId: u.id };
+    return { ok: true, userId, reused };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
 }
 
 /** تنظیم نقش‌های یک کاربر (کارشناس/استاد) — فقط ADMIN؛ از تب اساتید در پنل دانشجویان */
+/**
+ * تعیین «وضعیت تحصیلی» از کدینگ term_status_types روی آخرین وضعیت ترم دانشجو.
+ * همان عنوانی که کنار شمارهٔ دانشجویی نمایش داده می‌شود.
+ */
+export async function setStudentTermStatusAction(
+  studentId: number,
+  code: number,
+): Promise<{ ok: boolean; error?: string; title?: string }> {
+  try {
+    await requireRole(['ADMIN', 'EDU_EXPERT']);
+  } catch {
+    return { ok: false, error: 'دسترسی به تغییر وضعیت تحصیلی ندارید.' };
+  }
+  const id = Number(studentId);
+  const c = Number(code);
+  if (!Number.isInteger(id) || !Number.isInteger(c)) return { ok: false, error: 'ورودی نامعتبر است.' };
+  const [t] = await db
+    .select({ code: term_status_types.code, title: term_status_types.title })
+    .from(term_status_types)
+    .where(eq(term_status_types.code, c))
+    .limit(1);
+  if (!t) return { ok: false, error: 'این کد وضعیت در کدینگ وجود ندارد.' };
+  const [st] = await db
+    .select({ id: student_term_states.id })
+    .from(student_term_states)
+    .where(eq(student_term_states.studentId, id))
+    .orderBy(desc(student_term_states.termId))
+    .limit(1);
+  if (!st) return { ok: false, error: 'این دانشجو هیچ رکورد وضعیت ترم ندارد؛ ابتدا ترم را ثبت کنید.' };
+  await db.update(student_term_states).set({
+    statusCode: String(t.code),
+    statusTitle: t.title,
+    normalizedStatusCode: String(t.code),
+    normalizedStatusTitle: t.title,
+  }).where(eq(student_term_states.id, st.id));
+  revalidatePath('/admin/students');
+  return { ok: true, title: t.title };
+}
+
+/**
+ * تغییر وضعیت یک نیمسالِ مشخصِ دانشجو (با دلیل و گاردِ مرخصی).
+ * - فقط ADMIN / EDU_EXPERT / GRADUATEAFFAIRS.
+ * - اگر رکورد وضعیت ترم وجود ندارد، ساخته می‌شود (فعال‌سازی/ثبت ترم مرخصی).
+ * - تغییر به «مرخصی» وقتی در آن ترم ثبت‌نام (درس) وجود دارد مسدود است.
+ */
+export async function setStudentTermStateAction(input: {
+  studentId: number;
+  termCode: string;
+  statusCode: number;
+  reason: string;
+}): Promise<{ ok: boolean; error?: string; title?: string }> {
+  try {
+    const user = await requireRole(['ADMIN', 'EDU_EXPERT', 'GRADUATEAFFAIRS']);
+    const studentId = Number(input.studentId);
+    const statusCode = Number(input.statusCode);
+    const termCode = String(input.termCode ?? '').trim();
+    const reason = String(input.reason ?? '').trim();
+    if (!Number.isInteger(studentId) || !Number.isInteger(statusCode) || !termCode) {
+      return { ok: false, error: 'ورودی نامعتبر است.' };
+    }
+    if (reason.length < 3) return { ok: false, error: 'دلیل تغییر وضعیت الزامی است.' };
+
+    const uniGate = await requireStudentUniversity(studentId);
+    if (!uniGate.ok) return { ok: false, error: 'دانشجو خارج از دامنهٔ دانشگاه شماست.' };
+
+    const [stu] = await db
+      .select({ id: students.id, universityId: students.universityId })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .limit(1);
+    if (!stu) return { ok: false, error: 'دانشجو یافت نشد.' };
+
+    const [t] = await db
+      .select({ code: term_status_types.code, title: term_status_types.title, isGraduateStatus: term_status_types.isGraduateStatus, allowRegister: term_status_types.allowRegister })
+      .from(term_status_types)
+      .where(eq(term_status_types.code, statusCode))
+      .limit(1);
+    if (!t) return { ok: false, error: 'این کد وضعیت در کدینگ وجود ندارد.' };
+
+    const uni = await getCurrentUniversity().catch(() => null);
+    const termWhere = uni && isRealUniversityId(uni.id)
+      ? and(eq(academic_terms.termCode, termCode), eq(academic_terms.universityId, uni.id))
+      : eq(academic_terms.termCode, termCode);
+    const [term] = await db.select({ id: academic_terms.id, termCode: academic_terms.termCode }).from(academic_terms).where(termWhere).limit(1);
+    if (!term) return { ok: false, error: 'ترم یافت نشد.' };
+
+    // گارد مرخصی: اگر در این ترم ثبت‌نام دارد، اجازهٔ مرخصی نیست.
+    const isLeave = t.title.includes('مرخص');
+    if (isLeave) {
+      const [enr] = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(enrollments)
+        .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
+        .where(and(eq(enrollments.studentId, studentId), eq(course_offerings.termId, term.id)));
+      if ((enr?.n ?? 0) > 0) {
+        return { ok: false, error: 'این دانشجو در این نیمسال درس ثبت‌شده دارد؛ اول دروس را باید حذف کنید.' };
+      }
+    }
+
+    const [existing] = await db
+      .select({ id: student_term_states.id, statusCode: student_term_states.statusCode, statusTitle: student_term_states.statusTitle })
+      .from(student_term_states)
+      .where(and(eq(student_term_states.studentId, studentId), eq(student_term_states.termId, term.id)))
+      .limit(1);
+
+    const now = new Date();
+    await db.transaction(async (tx) => {
+      if (existing) {
+        await tx.update(student_term_states).set({
+          statusCode: String(t.code),
+          statusTitle: t.title,
+          sourceStatusCode: String(t.code),
+          sourceStatusTitle: t.title,
+          normalizedStatusCode: String(t.code),
+          normalizedStatusTitle: t.title,
+          activatedByUserId: existing.id ? user.id : user.id,
+          activatedAt: now,
+          universityId: stu.universityId ?? null,
+        }).where(eq(student_term_states.id, existing.id));
+      } else {
+        await tx.insert(student_term_states).values({
+          studentId,
+          termId: term.id,
+          termCode: term.termCode,
+          statusCode: String(t.code),
+          statusTitle: t.title,
+          sourceStatusCode: String(t.code),
+          sourceStatusTitle: t.title,
+          normalizedStatusCode: String(t.code),
+          normalizedStatusTitle: t.title,
+          activatedByUserId: user.id,
+          activatedAt: now,
+          universityId: stu.universityId ?? null,
+        } as typeof student_term_states.$inferInsert);
+      }
+      await appendAudit(tx, {
+        actorUserId: user.id,
+        action: existing ? 'STUDENT_TERM_STATUS_CHANGED' : 'STUDENT_TERM_ACTIVATED',
+        entityType: 'student_term_state',
+        entityId: existing?.id ?? studentId,
+        details: JSON.stringify({
+          studentId,
+          termCode: term.termCode,
+          termId: term.id,
+          fromCode: existing?.statusCode ?? null,
+          fromTitle: existing?.statusTitle ?? null,
+          toCode: String(t.code),
+          toTitle: t.title,
+          reason,
+        }),
+      });
+    });
+
+    revalidatePath('/admin/students');
+    return { ok: true, title: t.title };
+  } catch (e) {
+    return actionFail(e, { message: 'خطا در تغییر وضعیت ترم.' });
+  }
+}
+
+/**
+ * حذف کاملِ پروندهٔ دانشجو — فقط وقتی هیچ سابقهٔ درسی/مالی/ترمی ندارد.
+ * گارد دوم به‌صورت پویا همهٔ FKهای جدول students را چک می‌کند تا حذف،
+ * دادهٔ وابسته را یتیم نکند یا با خطای پایگاه‌داده شکست نخورد.
+ */
+export async function deleteStudentCompletelyAction(studentId: number): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await requireRole(['ADMIN']);
+  } catch {
+    return { ok: false, error: 'فقط مدیر سیستم (ADMIN) اجازهٔ حذف دانشجو را دارد.' };
+  }
+  const id = Number(studentId);
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'شناسهٔ دانشجو نامعتبر است.' };
+  const uni = await getCurrentUniversity().catch(() => null);
+  const [row] = await db
+    .select({ universityId: students.universityId, code: students.studentCode })
+    .from(students)
+    .where(eq(students.id, id))
+    .limit(1);
+  if (!row) return { ok: false, error: 'دانشجو یافت نشد.' };
+  if (row.universityId !== null && uni && row.universityId !== uni.id) {
+    return { ok: false, error: 'دانشجو متعلق به دانشگاه دیگری است.' };
+  }
+
+  const counts = await db.execute<{ enr: number; led: number; sts: number }>(sql`
+    SELECT
+      (SELECT count(*)::int FROM enrollments WHERE "studentId" = ${id}) AS enr,
+      (SELECT count(*)::int FROM student_ledger WHERE "studentId" = ${id}) AS led,
+      (SELECT count(*)::int FROM student_term_states WHERE "studentId" = ${id}) AS sts`);
+  const c = counts.rows[0];
+  const blockers = [
+    Number(c?.enr) > 0 ? 'ثبت‌نام درس' : null,
+    Number(c?.led) > 0 ? 'سابقهٔ مالی' : null,
+    Number(c?.sts) > 0 ? 'وضعیت ترم' : null,
+  ].filter(Boolean);
+  if (blockers.length) {
+    return { ok: false, error: `این دانشجو ${blockers.join('، ')} دارد و حذف کامل انجام نشد.` };
+  }
+
+  // هر جدولی که به students.id ارجاع می‌دهد — حتی یک ردیف = توقف
+  const fks = await db.execute<{ t: string; c: string }>(sql`
+    SELECT tc.table_name AS t, kcu.column_name AS c
+    FROM information_schema.table_constraints tc
+    JOIN information_schema.key_column_usage kcu
+      ON kcu.constraint_name = tc.constraint_name AND kcu.table_schema = tc.table_schema
+    JOIN information_schema.constraint_column_usage ccu
+      ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
+    WHERE tc.constraint_type = 'FOREIGN KEY'
+      AND ccu.table_name = 'students' AND ccu.column_name = 'id'`);
+  for (const fk of fks.rows) {
+    if (fk.t === 'students' || fk.t.startsWith('backup_') || /_bak|_backup/.test(fk.t)) continue;
+    const q = await db.execute<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM ${sql.identifier(fk.t)} WHERE ${sql.identifier(fk.c)} = ${id}`);
+    if (Number(q.rows[0]?.n) > 0) {
+      return { ok: false, error: `این دانشجو در «${fk.t}» سابقه دارد و حذف کامل انجام نشد.` };
+    }
+  }
+
+  await db.delete(students).where(eq(students.id, id));
+  revalidatePath('/admin/students');
+  revalidatePath('/admin/finance');
+  return { ok: true };
+}
+
 export async function saveUserRolesAction(userId: number, roleIds: number[]): Promise<{ ok: boolean; error?: string; added?: number; removed?: number }> {
   try {
     await requireRole(['ADMIN']);
@@ -814,7 +1006,7 @@ export async function saveUserRolesAction(userId: number, roleIds: number[]): Pr
   }
   let added = 0;
   let removed = 0;
-  // 🔒 تغییر نقش = ابطال نشست‌ها در همان تراکنش تا مجوزهای کش‌شدهٔ نشست‌های باز سوءاستفاده نشوند
+  // 🔒 تغییر نقش = ابطال نشست‌ها در همان تراکنش تا مجوز‌های کش‌شدهٔ نشست‌های باز سوءاستفاده نشوند
   await db.transaction(async (tx) => {
     for (const rid of [...want]) {
       if (!have.has(rid)) {
@@ -837,8 +1029,20 @@ export async function saveUserRolesAction(userId: number, roleIds: number[]): Pr
   return { ok: true, added, removed };
 }
 
-/** فیلدهای قابل‌ذخیرهٔ پروندهٔ دانشجو (هم‌گام با تفاوت‌های types.ts) */
+/** فیلد‌های قابل‌ذخیرهٔ پروندهٔ دانشجو (هم‌گام با تفاوت‌های types.ts) */
 export type StudentProfilePatch = {
+  firstName?: string | null;
+  birthDate?: string | null;
+  lastName?: string | null;
+  nationalCode?: string | null;
+  status?: string | null;
+  samaStatusCode?: string | null;
+  degreeLevelId?: number | null;
+  majorId?: number | null;
+  quotaType?: string | null;
+  acceptanceType?: string | null;
+  studyingMode?: string | null;
+  trainingMethod?: string | null;
   fatherName?: string | null;
   birthCertNo?: string | null;
   placeOfBirth?: string | null;
@@ -888,6 +1092,18 @@ export type StudentProfilePatch = {
 
 /** Zod allow-list گیت اعتبارسنجی وصلهٔ پروندهٔ دانشجو (maxها هم‌گام با slicing داخل اکشن) */
 const studentProfilePatchSchema = z.object({
+  firstName: z.coerce.string().max(100).nullish(),
+  birthDate: z.coerce.string().max(20).nullish(),
+  lastName: z.coerce.string().max(100).nullish(),
+  nationalCode: z.coerce.string().max(10).nullish(),
+  status: z.coerce.string().max(30).nullish(),
+  samaStatusCode: z.coerce.string().max(10).nullish(),
+  degreeLevelId: z.coerce.number().int().positive().nullish(),
+  majorId: z.coerce.number().int().positive().nullish(),
+  quotaType: z.coerce.string().max(50).nullish(),
+  acceptanceType: z.coerce.string().max(50).nullish(),
+  studyingMode: z.coerce.string().max(50).nullish(),
+  trainingMethod: z.coerce.string().max(50).nullish(),
   fatherName: z.coerce.string().max(100).nullish(),
   birthCertNo: z.coerce.string().max(20).nullish(),
   placeOfBirth: z.coerce.string().max(150).nullish(),
@@ -946,7 +1162,7 @@ export async function updateStudentProfileAction(
   }
   if (!z.coerce.number().int().positive().safeParse(studentId).success) return { ok: false, error: 'شناسهٔ دانشجو یا مقادیر نامعتبر است.' };
   const gated = studentProfilePatchSchema.safeParse(patch);
-  if (!gated.success) return { ok: false, error: gated.error.errors[0]?.message ?? 'مقادیر نامعتبر است.' };
+  if (!gated.success) return { ok: false, error: gated.error.issues[0]?.message ?? 'مقادیر نامعتبر است.' };
   if (!studentId || !patch || typeof patch !== 'object') return { ok: false, error: 'شناسهٔ دانشجو یا مقادیر نامعتبر است.' };
   const uni = await getCurrentUniversity().catch(() => null);
   if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
@@ -967,7 +1183,6 @@ export async function updateStudentProfileAction(
     return isNaN(n) ? null : n;
   };
   try {
-    // ── سال/ترم ورود: سال ۱۳۰۰..۱۵۰۰، ترم ۱..۳ (می‌آید از کد ورود ۵ رقمی کلاینت) ──
     if ('entryYear' in patch || 'entryTerm' in patch) {
       const ey = patch.entryYear == null ? undefined : Number(patch.entryYear);
       const et = patch.entryTerm == null ? undefined : Number(patch.entryTerm);
@@ -979,7 +1194,26 @@ export async function updateStudentProfileAction(
       }
     }
     const userSet: Record<string, unknown> = {};
+    // ── نام و کد ملی روی users هستند و کد ملی یکتاست؛ پیش از نوشتن چک شود ──
+    if ('nationalCode' in patch) {
+      const nc = clean((patch as Record<string, unknown>).nationalCode, 10);
+      if (nc !== undefined && nc !== null && !/^\d{10}$/.test(nc)) {
+        return { ok: false, error: 'کد ملی باید ۱۰ رقم باشد.' };
+      }
+      if (nc) {
+        const dup = await db.select({ id: users.id }).from(users)
+          .where(and(eq(users.nationalCode, nc), ne(users.id, row.userId))).limit(1);
+        if (dup.length) return { ok: false, error: 'این کد ملی برای کاربر دیگری ثبت شده است.' };
+      }
+    }
+    if ('birthDate' in patch) {
+      const bd = clean((patch as Record<string, unknown>).birthDate, 20);
+      if (bd && !/^\d{4}-\d{2}-\d{2}$/.test(bd)) {
+        return { ok: false, error: 'قالب تاریخ تولد نامعتبر است.' };
+      }
+    }
     const us = [
+      ['firstName', 100], ['lastName', 100], ['nationalCode', 10], ['birthDate', 20],
       ['fatherName', 100], ['birthCertNo', 20], ['placeOfBirth', 150], ['placeOfIssue', 150],
       ['gender', 10], ['mobile', 11], ['email', 150], ['postalCode', 10], ['address', 300],
       ['passportNumber', 20], ['nationality', 10],
@@ -1008,11 +1242,21 @@ export async function updateStudentProfileAction(
       'guardianPhone', 'guardianAddress', 'guardianEmail', 'diplomaType', 'diplomaPlace',
       'diplomaYear', 'diplomaGrade', 'pishdPlace', 'pishdYear', 'pishdGrade', 'tuitionType',
       'englishExamType', 'englishScore', 'documentDeficiency', 'entryDate',
+      'status', 'samaStatusCode', 'quotaType', 'acceptanceType', 'studyingMode', 'trainingMethod',
     ] as const;
     for (const k of ss) {
       if (k in patch) { const v = clean((patch as Record<string, unknown>)[k], 300); if (v !== undefined) stuSet[k] = v; }
     }
-    const ns = ['hasDorm', 'tuitionPayer', 'certIssued3m', 'unitsRemaining', 'eqSemesters', 'entryYear', 'entryTerm'] as const;
+    // «وضعیت تحصیلی» از کدینگ سما می‌آید؛ وضعیت داخلی هم از همان کد مشتق می‌شود
+    // تا برچسب کنار شمارهٔ دانشجویی و فیلد پرونده یکی باشند.
+    if ('samaStatusCode' in patch) {
+      const code = clean((patch as Record<string, unknown>).samaStatusCode, 10);
+      if (code !== undefined) {
+        stuSet.samaStatusCode = code;
+        if (code) stuSet.status = samaStatusToInternal(code, uni.code);
+      }
+    }
+    const ns = ['hasDorm', 'tuitionPayer', 'certIssued3m', 'unitsRemaining', 'eqSemesters', 'entryYear', 'entryTerm', 'degreeLevelId', 'majorId'] as const;
     for (const k of ns) {
       if (k in patch) { const v = cleanNum((patch as Record<string, unknown>)[k]); if (v !== undefined) stuSet[k] = v; }
     }
@@ -1023,7 +1267,7 @@ export async function updateStudentProfileAction(
       ));
     }
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
@@ -1075,7 +1319,7 @@ export async function updateStaffProfileAction(
   }
   if (!z.coerce.number().int().positive().safeParse(staffId).success) return { ok: false, error: 'شناسهٔ پرونده یا مقادیر نامعتبر است.' };
   const gated = staffProfilePatchSchema.safeParse(patch);
-  if (!gated.success) return { ok: false, error: gated.error.errors[0]?.message ?? 'مقادیر نامعتبر است.' };
+  if (!gated.success) return { ok: false, error: gated.error.issues[0]?.message ?? 'مقادیر نامعتبر است.' };
   if (!staffId || !patch || typeof patch !== 'object') return { ok: false, error: 'شناسهٔ پرونده یا مقادیر نامعتبر است.' };
   const uni = await getCurrentUniversity().catch(() => null);
   if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
@@ -1101,10 +1345,10 @@ export async function updateStaffProfileAction(
       const nc = clean(patch.nationalCode, 10);
       if (nc !== undefined && nc !== (row.nationalCode ?? null)) {
         // مقدار جدید است → باید کد ملی معتبر ۱۰ رقمی باشد.
-        // قید یکتایی (UNIQUE nationalCode) حذف شده؛ دوقلوها/اشخاص با کد
+        // قید یکتایی (UNIQUE nationalCode) حذف شده؛ دوقلو‌ها/اشخاص با کد
         // مشترک قانونی‌اند و دیگر برخورد (clash) را رد نمی‌کنیم.
-        // اگر کاربر کد را دست نزده (حتی کدهای قدیمی SA/SS/…)، بدون اعتبارسنجی
-        // رد می‌شویم تا ویرایش بقیهٔ فیلدها (موبایل و…) قفل نشود.
+        // اگر کاربر کد را دست نزده (حتی کد‌های قدیمی SA/SS/…)، بدون اعتبارسنجی
+        // رد می‌شویم تا ویرایش بقیهٔ فیلد‌ها (موبایل و…) قفل نشود.
         if (!/^\d{10}$/.test(nc)) return { ok: false, error: 'کد ملی باید ۱۰ رقم باشد.' };
         userSet.nationalCode = nc;
       }
@@ -1146,7 +1390,7 @@ export async function updateStaffProfileAction(
       ));
     }
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'ثبت نشد.' };
+    return actionFail(e, { message: 'ثبت نشد.' });
   }
   revalidatePath('/admin/students');
   return { ok: true };
@@ -1158,7 +1402,7 @@ export async function updateStaffProfileAction(
  * خوانده و به کلاینت فرستاده می‌شد؛ نتیجه HTML ۱.۶۶MB و رندر ۶۷۳ms بود.
  * حالا فقط وقتی ادمین تب «استادان» را باز می‌کند یک‌بار واکشی می‌شود.
  *
- * 🔒 همان گاردِ خود صفحه: نقش‌ها/مجوزها + دامنهٔ دانشگاه فعال.
+ * 🔒 همان گاردِ خود صفحه: نقش‌ها/مجوز‌ها + دامنهٔ دانشگاه فعال.
  */
 export async function loadStaffListAction(q?: string): Promise<{
   ok: boolean;
@@ -1183,6 +1427,223 @@ export async function loadStaffListAction(q?: string): Promise<{
     });
     return { ok: true, staffList, userRoleIds, total };
   } catch (e: unknown) {
-    return { ok: false, error: e instanceof Error ? e.message : 'فهرست استادان بارگذاری نشد.' };
+    return actionFail(e, { message: 'فهرست استادان بارگذاری نشد.' });
+  }
+}
+
+
+/**
+ * حذف/حذف‌آموزشی یک درس دانشجو توسط کارشناس مجاز.
+ * - educational_drop: ثبت حذف آموزشی (کد ۴۰۰) بدون نیاز به نمره.
+ * - delete_no_grade: حذف کامل درس بدون‌نمره وقتی هنوز نمره‌ای ثبت نشده.
+ */
+
+/**
+ * حذف آموزشی گروهی — چند درس از یک (یا چند) نیمسال با یک دلیل و یک لاگ.
+ *
+ * چرا جدا از نسخهٔ تک‌درس: کارشناس در پایان ترم ده‌ها درس را باید حذف کند و
+ * تک‌تک زدن هم کند است و هم احتمال جاافتادن/اشتباه دارد. هر ردیف لاگ ممیزی
+ * مستقل می‌گیرد و ردیف‌های دارای نمرهٔ ثبت‌شده **حذف نمی‌شوند** (فقط گزارش
+ * می‌شوند) تا نمرهٔ رسمی بی‌سروصدا پاک نشود.
+ */
+export async function adminBulkEducationalDropAction(input: {
+  studentId: number;
+  enrollmentIds: number[];
+  reason: string;
+}): Promise<{ ok: boolean; dropped?: number; skipped?: { id: number; why: string }[]; error?: string }> {
+  try {
+    const user = await requireRole(['ADMIN', 'EDU_EXPERT', 'GRADUATEAFFAIRS']);
+    if (!user.roles.includes('ADMIN') && !user.roles.includes('GRADUATEAFFAIRS')) {
+      const { expertCanEditGrades } = await import('@/lib/expert-scope');
+      if (!(await expertCanEditGrades(user.id))) {
+        return { ok: false, error: 'شما مجوز حذف درس را ندارید.' };
+      }
+    }
+    const studentId = Number(input.studentId);
+    const reason = String(input.reason ?? '').trim();
+    const ids = [...new Set((input.enrollmentIds ?? []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
+    if (!Number.isInteger(studentId) || ids.length === 0) return { ok: false, error: 'شناسه نامعتبر است.' };
+    if (ids.length > 60) return { ok: false, error: 'حداکثر ۶۰ درس در هر بار قابل حذف است.' };
+    if (reason.length < 3) return { ok: false, error: 'دلیل حذف الزامی است.' };
+
+    const uniGate = await requireStudentUniversity(studentId);
+    if (!uniGate.ok) return { ok: false, error: 'دسترسی خارج از دانشگاه مجاز نیست.' };
+
+    const rows = await db
+      .select({
+        id: enrollments.id,
+        gradeValue: enrollments.gradeValue,
+        gradeStatus: enrollments.gradeStatus,
+        offeringId: enrollments.offeringId,
+      })
+      .from(enrollments)
+      .where(and(eq(enrollments.studentId, studentId), inArray(enrollments.id, ids)));
+
+    const found = new Set(rows.map(r => r.id));
+    const skipped: { id: number; why: string }[] = [];
+    for (const id of ids) if (!found.has(id)) skipped.push({ id, why: 'ثبت‌نام یافت نشد.' });
+
+    const droppable = rows.filter(r => {
+      const hasGrade = r.gradeValue !== null && String(r.gradeValue).trim() !== '';
+      if (hasGrade) { skipped.push({ id: r.id, why: 'نمرهٔ ثبت‌شده دارد؛ اول نمره را پاک کنید.' }); return false; }
+      return true;
+    });
+
+    if (droppable.length === 0) {
+      return { ok: false, error: 'هیچ درسی قابل حذف نبود.', skipped };
+    }
+
+    await db.transaction(async (tx) => {
+      for (const r of droppable) {
+        await tx.update(enrollments).set({
+          samaGradeStatusCode: '400',
+          gradeStatus: 'FINALIZED',
+          gradeValue: null,
+        }).where(eq(enrollments.id, r.id));
+        await appendAudit(tx, {
+          actorUserId: user.id,
+          action: 'ENROLLMENT_EDUCATIONAL_DROP',
+          entityType: 'enrollment',
+          entityId: r.id,
+          details: JSON.stringify({ studentId, enrollmentId: r.id, offeringId: r.offeringId, reason, code: '400', bulk: true }),
+        });
+      }
+    });
+    revalidatePath('/admin/students');
+    return { ok: true, dropped: droppable.length, skipped };
+  } catch (e) {
+    return actionFail(e, { message: 'خطا در حذف آموزشی گروهی.' });
+  }
+}
+export async function adminDropEnrollmentAction(input: {
+  studentId: number;
+  enrollmentId: number;
+  reason: string;
+  mode: 'educational_drop' | 'delete_no_grade';
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const user = await requireRole(['ADMIN', 'EDU_EXPERT', 'GRADUATEAFFAIRS']);
+    if (!user.roles.includes('ADMIN') && !user.roles.includes('GRADUATEAFFAIRS')) {
+      const { expertCanEditGrades } = await import('@/lib/expert-scope');
+      if (!(await expertCanEditGrades(user.id))) {
+        return { ok: false, error: 'شما مجوز ثبت‌نمره/حذف درس را ندارید.' };
+      }
+    }
+    const studentId = Number(input.studentId);
+    const enrollmentId = Number(input.enrollmentId);
+    const reason = String(input.reason ?? '').trim();
+    const mode = input.mode;
+    if (!Number.isInteger(studentId) || !Number.isInteger(enrollmentId)) return { ok: false, error: 'شناسه نامعتبر است.' };
+    if (reason.length < 3) return { ok: false, error: 'دلیل الزامی است.' };
+
+    const uniGate = await requireStudentUniversity(studentId);
+    if (!uniGate.ok) return { ok: false, error: 'دسترسی خارج از دانشگاه مجاز نیست.' };
+
+    const [row] = await db
+      .select({
+        id: enrollments.id,
+        studentId: enrollments.studentId,
+        gradeValue: enrollments.gradeValue,
+        gradeStatus: enrollments.gradeStatus,
+        samaGradeStatusCode: enrollments.samaGradeStatusCode,
+        offeringId: enrollments.offeringId,
+      })
+      .from(enrollments)
+      .where(and(eq(enrollments.id, enrollmentId), eq(enrollments.studentId, studentId)))
+      .limit(1);
+    if (!row) return { ok: false, error: 'درس/ثبت‌نام یافت نشد.' };
+
+    if (mode === 'delete_no_grade') {
+      const hasGrade = row.gradeValue !== null && String(row.gradeValue).trim() !== '';
+      const isFinal = String(row.gradeStatus || '').toUpperCase() === 'FINALIZED';
+      if (hasGrade || isFinal) {
+        return { ok: false, error: 'این درس قبلاً نمره/وضعیت نهایی دارد؛ ابتدا نمره را پاک کنید سپس حذف کنید.' };
+      }
+      await db.transaction(async (tx) => {
+        await tx.delete(enrollments).where(eq(enrollments.id, enrollmentId));
+        await appendAudit(tx, {
+          actorUserId: user.id,
+          action: 'ENROLLMENT_DELETED_NO_GRADE',
+          entityType: 'enrollment',
+          entityId: enrollmentId,
+          details: JSON.stringify({ studentId, enrollmentId, offeringId: row.offeringId, reason }),
+        });
+      });
+      revalidatePath('/admin/students');
+      return { ok: true };
+    }
+
+    // educational_drop
+    await db.transaction(async (tx) => {
+      await tx.update(enrollments).set({
+        samaGradeStatusCode: '400',
+        gradeStatus: 'FINALIZED',
+        gradeValue: null,
+      }).where(eq(enrollments.id, enrollmentId));
+      await appendAudit(tx, {
+        actorUserId: user.id,
+        action: 'ENROLLMENT_EDUCATIONAL_DROP',
+        entityType: 'enrollment',
+        entityId: enrollmentId,
+        details: JSON.stringify({ studentId, enrollmentId, offeringId: row.offeringId, reason, code: '400' }),
+      });
+    });
+    revalidatePath('/admin/students');
+    return { ok: true };
+  } catch (e) {
+    return actionFail(e, { message: 'خطا در حذف/ثبت حذف آموزشی.' });
+  }
+}
+
+/**
+ * تولید فرمهای چاپی ثبتنام/تعهد/تأییدیه (P2-02) — فقط نقشهای مجاز و دانشگاه فعال.
+ * منطق ماسک و متادیتا در هستهٔ خالص است؛ این لایه فقط دانشجوی دانشگاه فعال را
+ * میخواند و تولید فرم را ممیزی میکند.
+ */
+export async function generateStudentPrintFormAction(input: {
+  studentId: number;
+  kind?: unknown;
+  copy?: unknown;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  meta?: ReturnType<typeof buildPrintFormMeta>;
+  rows?: ReturnType<typeof buildPrintFormRows>;
+}> {
+  try {
+    const user = await requireRole([...PRINT_FORM_ROLES]);
+    const uni = await getCurrentUniversity().catch(() => null);
+    if (!isRealUniversityId(uni?.id)) return { ok: false, error: 'دانشگاه فعال مشخص نیست.' };
+
+    const studentId = Number(input.studentId);
+    if (!Number.isInteger(studentId) || studentId <= 0) return { ok: false, error: 'دانشجو نامعتبر است.' };
+
+    const student = await loadPrintFormStudent({ universityId: uni.id, studentId });
+    if (!student) return { ok: false, error: 'دانشجو در دانشگاه فعال یافت نشد.' };
+
+    const validation = validatePrintFormInput({ kind: input.kind, copy: input.copy, student });
+    if (!validation.ok || !validation.kind || !validation.copy) {
+      return { ok: false, error: validation.errors.join(' ') || 'ورودی فرم نامعتبر است.' };
+    }
+
+    const record = await recordPrintFormGenerated({
+      actorUserId: user.id,
+      universityId: uni.id,
+      kind: validation.kind,
+      copy: validation.copy,
+      studentId,
+    });
+
+    const meta = buildPrintFormMeta({
+      kind: validation.kind,
+      copy: validation.copy,
+      generatedAt: record.generatedAtIso,
+      version: record.version,
+    });
+    const rows = buildPrintFormRows({ kind: validation.kind, copy: validation.copy, student });
+
+    return { ok: true, meta, rows };
+  } catch (e) {
+    return actionFail(e, { message: 'خطا در تولید فرم چاپی.' });
   }
 }

@@ -5,8 +5,8 @@
  *   ۱) نقش کاربر را با requireRole تأیید می‌کند؛
  *   ۲) هویت را از نشست می‌گیرد (کاربر/استاد/دانشجو/مراقب) و هرگز از payload؛
  *   ۳) مالکیت را چک می‌کند (IDOR: دانشجو فقط اعتراض خودش، استاد فقط درس خودش)؛
- *   ۴) موتور را با هویت سرور صدا می‌زند (پارامترهای هویتی payload نیستند)؛
- *   ۵) کش مسیرهای وابسته را revalidate می‌کند.
+ *   ۴) موتور را با هویت سرور صدا می‌زند (پارامتر‌های هویتی payload نیستند)؛
+ *   ۵) کش مسیر‌های وابسته را revalidate می‌کند.
  *
  * قرارداد: هرگز throw نمی‌کند — همیشه { ok: true, ... } یا { ok: false, error }.
  */
@@ -152,7 +152,7 @@ export async function examProctorScanAction(px: { sessionId: number; hallId: num
   };
 }
 
-// ── ③ امضای صورتجلسه (فقط مراقبِ همان سالن) ──
+// ── ③ امضای صورت‌جلسه (فقط مراقبِ همان سالن) ──
 export async function examSignMinutesAction(px: {
   sessionId: number;
   hallId: number;
@@ -204,7 +204,7 @@ export async function examFinalizeHandoverAction(px: { sessionId: number }) {
  * تحویلگیرنده کد QR تحویل را اسکن میکند (یا میچسباند) و همین اکشن، مرحلهٔ
  * متناظر زنجیرهٔ تحویل را اجرا میکند:
  *   ▸ VAULT      — مراقب → مخزن: `vaultReceiveHall`
- *   ▸ FINALIZE   — نهاییسازی تحویل همهٔ سالنهای جلسه: `finalizeVaultHandover`
+ *   ▸ FINALIZE   — نهاییسازی تحویل همهٔ سالن‌های جلسه: `finalizeVaultHandover`
  *   ▸ INSTRUCTOR — مخزن → استاد: `deliverToInstructor` (فقط استادِ مالک درس یا اداری)
  * هویت از نشست گرفته میشود، نه از payload؛ توکن فقط «کدام تحویل» را میگوید.
  */

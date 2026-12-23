@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { electronic_documents } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
+import { formatJalaliDate } from '@/lib/calendar';
 import { professorTermFilter } from '@/lib/professor-term-filter';
 import ProfessorTermFilterBanner from '../term-filter-banner';
 
@@ -48,8 +49,8 @@ export default async function DocumentsPage() {
           <div>
             <p className="font-medium">{d.title}</p>
             <p className="text-xs text-slate-500">
-              {(d.docType ? DOC_TYPE_LABEL[d.docType] ?? d.docType : 'سند')}
-              {d.createdAt ? ` · ${new Date(d.createdAt).toLocaleDateString('fa-IR')}` : ''}
+              {(d.docType ? DOC_TYPE_LABEL[d.docType] ?? 'سند الکترونیک' : 'سند الکترونیک')}
+              {d.createdAt ? ` · ${formatJalaliDate(d.createdAt)}` : ''}
             </p>
           </div>
           <span className={'badge ' + (d.signatureStatus === 'SIGNED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>

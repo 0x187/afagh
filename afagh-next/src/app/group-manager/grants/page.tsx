@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { db } from '@/db';
 import { academic_terms, courses, majors, students, users } from '@/db/schema';
 import { requireDepHead } from '@/lib/group-manager';
+import { getCurrentUniversity } from '@/lib/university-scope';
 import { resolveStudentCurriculumScope } from '@/lib/enroll-curriculum-scope';
 import { termOrdinalForEntry } from '@/lib/term-scope';
 import { grantCourseAction, revokeGrantAction } from './actions';
@@ -20,7 +21,7 @@ export default async function GrantsPage({
   /**
    * ⚠ در Next.js 15/16 `searchParams` یک **Promise** است. پیش‌تر اینجا به‌صورت
    * آبجکت خام تایپ و خوانده می‌شد؛ نتیجه این بود که `sp.major`/`sp.year`/`sp.student`
-   * همیشه undefined می‌ماندند و پارامترهای فرمِ «نمایش دانشجویان» (که با GET
+   * همیشه undefined می‌ماندند و پارامتر‌های فرمِ «نمایش دانشجویان» (که با GET
    * ارسال می‌شوند) **بی‌صدا نادیده گرفته می‌شدند** — صفحه با رشته/ورودیِ پیش‌فرض
    * رندر می‌شد و فهرست دانشجویان خالی می‌ماند. (باگ گزارش‌شدهٔ کاربر)
    */
@@ -29,6 +30,8 @@ export default async function GrantsPage({
   const { depts } = await requireDepHead();
   const deptIds = depts.map(d => d.id);
   const sp = (await searchParams) ?? {};
+  const uni = await getCurrentUniversity().catch(() => null);
+  const uniId = uni?.id ?? 0;
 
   const majorsInScope = deptIds.length
     ? await db.select({ id: majors.id, name: majors.name, departmentId: majors.departmentId })
@@ -53,7 +56,11 @@ export default async function GrantsPage({
 
   const firstMajorWithStudents = majorsInScope.find(m => pairs.some(p => p.majorId === m.id)) ?? majorsInScope[0];
 
-  const majorId = sp.major ? Number(sp.major) : (firstMajorWithStudents?.id ?? 0);
+  const requestedMajorId = sp.major ? Number(sp.major) : 0;
+  // 🔒 `?major=` فقط اگر در گروه‌های تحت مدیریت باشد پذیرفته می‌شود
+  const majorId = requestedMajorId && majorsInScope.some(m => m.id === requestedMajorId)
+    ? requestedMajorId
+    : (firstMajorWithStudents?.id ?? 0);
 
   const yearOptions = yearsFor(majorId);
   const year = sp.year ? Number(sp.year) : (yearOptions[0] ?? 0);
@@ -73,12 +80,18 @@ export default async function GrantsPage({
       .from(students)
       .innerJoin(majors, eq(majors.id, students.majorId))
       .innerJoin(users, eq(users.id, students.userId))
-      .where(and(eq(students.majorId, majorId), eq(students.entryYear, year)))
+      .where(and(
+        eq(students.majorId, majorId),
+        eq(students.entryYear, year),
+        uniId > 0 ? eq(students.universityId, uniId) : eq(students.universityId, -1),
+      ))
       .orderBy(users.lastName, users.firstName)
     : [];
 
   // ── جزئیات دانشجوی انتخاب‌شده ──
   const selectedStudentId = sp.student ? Number(sp.student) : 0;
+  /* 🔒 `?student=` دلخواه ممنوع: فقط دانشجویانِ همان گروه‌های تحت مدیریت.
+     قبلاً با یک شناسهٔ دلخواه، نام/کد و کل چارت هر دانشجوی هر دانشگاه باز می‌شد. */
   const selected = selectedStudentId
     ? (studentRows.find(s => s.id === selectedStudentId)
        ?? (await db.select({
@@ -89,7 +102,11 @@ export default async function GrantsPage({
           .from(students)
           .innerJoin(majors, eq(majors.id, students.majorId))
           .innerJoin(users, eq(users.id, students.userId))
-          .where(eq(students.id, selectedStudentId)).limit(1))[0] ?? null)
+          .where(and(
+            eq(students.id, selectedStudentId),
+            majorsInScope.length ? inArray(majors.departmentId, majorsInScope.map(m => m.departmentId).filter((v): v is number => v != null)) : eq(majors.departmentId, -1),
+            uniId > 0 ? eq(students.universityId, uniId) : eq(students.universityId, -1),
+          )).limit(1))[0] ?? null)
     : null;
 
   // شمارهٔ ترم جاریِ دانشجو (برای تشخیص درس ترم بالاتر)
@@ -136,7 +153,7 @@ export default async function GrantsPage({
       </div>
 
       {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {sp.msg}</p>}
-      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">⛔ {sp.err}</p>}
+      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800"><span aria-hidden="true">⛔</span> {sp.err}</p>}
 
       {/* گام ۱: انتخاب رشته و ورودی */}
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -166,19 +183,20 @@ export default async function GrantsPage({
           <p className="text-xs text-slate-500">دانشجویی با این رشته/ورودی یافت نشد.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-xs rt">
+              <caption className="sr-only">فهرست دانشجویان گروه برای نقشه درسی</caption>
               <thead>
                 <tr className="border-b text-right text-slate-500">
-                  <th className="p-2">نام</th>
-                  <th className="p-2">شمارهٔ دانشجویی</th>
-                  <th className="p-2">ورودی</th>
-                  <th className="p-2"></th>
+                  <th scope="col" className="p-2">نام</th>
+                  <th scope="col" className="p-2">شمارهٔ دانشجویی</th>
+                  <th scope="col" className="p-2">ورودی</th>
+                  <th scope="col" className="p-2"></th>
                 </tr>
               </thead>
               <tbody>
                 {studentRows.map(s => (
                   <tr key={s.id} className={`border-b last:border-0 ${s.id === selectedStudentId ? 'bg-teal-50' : ''}`}>
-                    <td className="p-2 font-bold text-slate-800">{s.firstName} {s.lastName}</td>
+                    <td className="p-2 font-bold text-slate-800" dir="auto">{s.firstName} {s.lastName}</td>
                     <td className="p-2 dir-ltr text-right font-mono text-slate-600">{s.studentCode}</td>
                     <td className="p-2 text-slate-600">{faNum(s.entryYear)}{s.entryTerm === 2 ? '/۲' : ''}</td>
                     <td className="p-2">
@@ -211,7 +229,8 @@ export default async function GrantsPage({
 
           {!scope?.resolved ? (
             <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-              ⚠️ برای این دانشجو چارت منتشرشده‌ای حل نشده است — تخصیص فقط برای دروس داخل چارت معنا دارد.
+              
+              <span aria-hidden="true">⚠️</span> برای این دانشجو چارت منتشرشده‌ای حل نشده است — تخصیص فقط برای دروس داخل چارت معنا دارد.
               ابتدا چارت این رشته را در بخش برنامهٔ درسی منتشر کنید.
             </p>
           ) : (
@@ -220,15 +239,16 @@ export default async function GrantsPage({
                 {faNum(chartRows.length)} درس در چارت · {faNum(higherCount)} درس ترم بالاتر (قابل تخصیص)
               </p>
               <div className="mt-3 overflow-x-auto">
-                <table className="w-full text-xs">
+                <table className="w-full text-xs rt">
+                  <caption className="sr-only">نمودار درسی ترم‌به‌ترم دانشجو</caption>
                   <thead>
                     <tr className="border-b text-right text-slate-500">
-                      <th className="p-2">کد</th>
-                      <th className="p-2">درس</th>
-                      <th className="p-2">واحد</th>
-                      <th className="p-2">ترم چارت</th>
-                      <th className="p-2">وضعیت</th>
-                      <th className="p-2">عملیات</th>
+                      <th scope="col" className="p-2">کد</th>
+                      <th scope="col" className="p-2">درس</th>
+                      <th scope="col" className="p-2">واحد</th>
+                      <th scope="col" className="p-2">ترم چارت</th>
+                      <th scope="col" className="p-2">وضعیت</th>
+                      <th scope="col" className="p-2">عملیات</th>
                     </tr>
                   </thead>
                   <tbody>

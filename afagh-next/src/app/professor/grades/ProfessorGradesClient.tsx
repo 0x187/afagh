@@ -125,7 +125,8 @@ export default function ProfessorGradesClient({
       {coTaught && currentOffering.coTaughtDetails && (
         <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs font-black text-slate-700">
-            🔗 درس به‌صورت مشترک برگزار می‌شود:
+            
+            <span aria-hidden="true">🔗</span> درس به‌صورت مشترک برگزار می‌شود:
             <span className="text-indigo-800"> {currentOffering.coTaughtDetails.theoryProfName} </span>
             (تئوری، سهم {faNum(currentOffering.coTaughtDetails.theoryWeightRatio * 100)}٪)
             و

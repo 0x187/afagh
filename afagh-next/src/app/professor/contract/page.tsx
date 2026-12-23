@@ -2,14 +2,14 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { electronic_documents, universities, users } from '@/db/schema';
 import { getSetting } from '@/lib/settings';
+import { formatJalaliDateTime } from '@/lib/calendar';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { ensureContractDocument } from '@/lib/contract-engine';
 import { universityTitle } from '@/lib/professor-data';
-import { professorTermFilter } from '@/lib/professor-term-filter';
+import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/professor-term-filter';
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import { DEMO_UNIVERSITY_TITLE, demoContractView } from '@/lib/demo-professor-data';
 import ProfessorContractClient, { type ContractView } from './ProfessorContractClient';
-import ProfessorTermFilterBanner from '../term-filter-banner';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +34,16 @@ export default async function ProfessorContractPage() {
   if (demo) {
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} demo />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+            {demoProfessorTermFilterNotice(selectedTerm.title)}
+          </p>
+        </div>
+      )}
         <ProfessorContractClient
           demo
           initialContract={demoContractView({
@@ -62,9 +71,15 @@ export default async function ProfessorContractPage() {
   if (!res.ok) {
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
         <div className="card text-center p-8">
-          <p className="text-rose-700 font-bold">{res.error}</p>
+          <p className="text-rose-700 font-bold">{res.error}{(res as any).nextStep ? <span className="block mt-1 text-xs opacity-90">{(res as any).nextStep}</span> : null}</p>
         </div>
       </div>
     );
@@ -73,7 +88,13 @@ export default async function ProfessorContractPage() {
   if (res.contract.lines.length === 0) {
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
         <div className="card text-center p-8 space-y-2">
           <p className="text-slate-600 font-bold">
             {selectedTerm
@@ -101,13 +122,19 @@ export default async function ProfessorContractPage() {
   const contract: ContractView = {
     ...res.contract,
     signatureStatus: res.signed ? 'SIGNED' : 'PENDING',
-    signedAt: doc?.signedAt ? doc.signedAt.toLocaleString('fa-IR') : null,
+    signedAt: doc?.signedAt ? formatJalaliDateTime(doc.signedAt) : null,
     digitalHash: doc?.hash ?? null,
   };
 
   return (
     <div className="space-y-3">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
       <ProfessorContractClient
         initialContract={contract}
         universityTitle={universityTitleText ?? ''}

@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { requirePlatformAdmin } from '@/lib/platform-admin';
-import { resetSettings, saveSettings, SETTING_BY_KEY } from '@/lib/settings';
+import { resetSettings, saveSettings, SETTING_BY_KEY, getSetting } from '@/lib/settings';
+import { saveSettingsWithAudit } from '@/lib/settings-audit';
 import { SECRET_MASK } from '@/lib/settings-shared';
 import { magicMatches } from '@/lib/safe-input';
 
@@ -16,8 +17,9 @@ export interface SettingsActionResult {
  * مقادیر محرمانه اگر دست‌نخورده (••••) باشند، بازنویسی نمی‌شوند.
  */
 export async function saveSettingsAction(values: Record<string, string>): Promise<SettingsActionResult> {
+  let adminId: number;
   try {
-    await requirePlatformAdmin();
+    adminId = (await requirePlatformAdmin()).id;
   } catch {
     return { ok: false, message: 'دسترسی لازم را ندارید.' };
   }
@@ -31,7 +33,7 @@ export async function saveSettingsAction(values: Record<string, string>): Promis
     if (def.type === 'url' && v.trim() && !/^https?:\/\//i.test(v.trim())) {
       return { ok: false, message: `نشانی «${def.label}» باید با http:// یا https:// شروع شود.` };
     }
-    // گارد SSRF: همهٔ کلیدهای نشانی/وب‌هوک باید https بدون userinfo باشند؛
+    // گارد SSRF: همهٔ کلید‌های نشانی/وب‌هوک باید https بدون userinfo باشند؛
     // برای مقاصد fetch سرور، DNS هم باید به IP عمومی تفکیک شود.
     if ((def.type === 'url' || /(_BASE_URL|_URL|WEBHOOK)$/i.test(key)) && v.trim()) {
       const { assertSafeUrl, LINK_ONLY_KEYS } = await import('@/lib/ssrf-guard');
@@ -47,9 +49,23 @@ export async function saveSettingsAction(values: Record<string, string>): Promis
     clean[key] = v;
   }
 
-  const n = await saveSettings(clean);
+  // حالتِ قبلیِ باز بودن اعلام حضور — برای تشخیصِ گذارِ به NEXT (ارسال اطلاعیه)
+  const oldAvMode = (await getSetting('AVAILABILITY_TERM_MODE'))?.trim() || 'ACTIVE';
+
+  const n = await saveSettingsWithAudit(clean, adminId);
   revalidatePath('/admin/settings');
-  return { ok: true, message: `${n} تنظیم ذخیره شد.` };
+
+  let message = `${n} تنظیم ذخیره شد.`;
+  if (clean.AVAILABILITY_TERM_MODE === 'NEXT' && oldAvMode !== 'NEXT') {
+    // گذار به «ترم فعال + ترم بعدی» → اطلاعیهٔ خودکارِ درخواستِ اعلام حضور
+    // به همهٔ اساتید (درخواست ۱۴۰۵/۰۸/۲۸) — شکستش ذخیرهٔ تنظیمات را نبندد.
+    try {
+      const { notifyAvailabilityNextTerm } = await import('@/lib/availability-notify');
+      const sent = await notifyAvailabilityNextTerm();
+      if (sent > 0) message = `${message} اطلاعیهٔ «درخواست اعلام حضور ترم آینده» برای ${sent} استاد ارسال شد.`;
+    } catch { /* اطلاعیه جانبی است */ }
+  }
+  return { ok: true, message };
 }
 
 /**

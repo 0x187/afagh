@@ -5,6 +5,7 @@
  * چون src/lib/tuition-rules.ts هیچ وابستگی به دیتابیس یا Next ندارد، بدون
  * نیاز به PostgreSQL قابل اجراست.
  */
+import fs from 'node:fs';
 import { mapLegacyFeeRules, normalizeEquivFixedMode, pickFeeRule, shouldChargeFixed, termTypeOf, toNum } from '../src/lib/tuition-rules.ts';
 import { resolveTuitionRule, type TuitionRuleLike } from '../src/lib/tuition-resolver.ts';
 import { pickTariffRate, shiftPriceCodeYear, tariffAmountOrZero, tariffCourseAmount, type TariffRate } from '../src/lib/tuition-tariff-core.ts';
@@ -220,6 +221,28 @@ eq('۳۵۴۰۳۹۵۲ (سال ۱۴۰۳) → ۳۵۴۰۴۹۵۲ برای ۱۴۰۴', 
 eq('کدی که الگو را نمی‌خواند دست‌نخورده می‌ماند', shiftPriceCodeYear('39430405', 1405, 1406), '39430405');
 eq('کد خالی → null', shiftPriceCodeYear('', 1405, 1406), null);
 eq('کد غیرعددی دست‌نخورده', shiftPriceCodeYear('MANUAL-1', 1405, 1406), 'MANUAL-1');
+
+console.log('\n۱۴) گاردهای سطح-سورس: نمایش رشته در قواعد شهریه');
+const tuitionClient = fs.readFileSync(new URL('../src/app/admin/tuition/TuitionRulesClient.tsx', import.meta.url), 'utf8');
+eq('ستون رشته در جدول قواعد هست', /'رشته'/.test(tuitionClient), true);
+eq('فرم، majorId را به اکشن می‌فرستد', /majorId/.test(tuitionClient), true);
+eq('فیلتر رشته در صفحه هست', /filterMajor/.test(tuitionClient), true);
+eq('جدول در عرض کم اسکرول افقی دارد', /overflow-x-auto/.test(tuitionClient), true);
+eq('جدول برای حجم زیاد صفحه‌بندی دارد', /PAGE_SIZE/.test(tuitionClient) && /pagedRules/.test(tuitionClient), true);
+const tuitionPage = fs.readFileSync(new URL('../src/app/admin/tuition/page.tsx', import.meta.url), 'utf8');
+eq('صفحه، رشته‌ها را از دیتابیس می‌خواند', /from\(majors\)/.test(tuitionPage), true);
+eq('صفحه، majorId هر قاعده را به کلاینت می‌دهد', /majorId: r\.majorId/.test(tuitionPage), true);
+const tuitionActions = fs.readFileSync(new URL('../src/app/admin/tuition/actions.ts', import.meta.url), 'utf8');
+eq('اکشن، majorId را ذخیره می‌کند', /majorId,/.test(tuitionActions), true);
+eq('اکشن، رشته را در محدودهٔ دانشگاه اعتبارسنجی می‌کند', /majors\.universityId/.test(tuitionActions), true);
+eq('اکشن، هم‌خوانی رشته با مقطع را بررسی می‌کند', /major\.degreeLevelId !== requestedDegreeLevelId/.test(tuitionActions), true);
+eq('اکشن، مقطع را از رشته استنباط می‌کند', /degreeLevelId = major\.degreeLevelId/.test(tuitionActions), true);
+eq('UI مقطع را از رشته استنباط می‌کند', /ruleDegreeId/.test(tuitionClient), true);
+const degreeBackfill = fs.readFileSync(new URL('../drizzle/0153_tuition_rules_degree_backfill.sql', import.meta.url), 'utf8');
+eq('مهاجرت 0153 مقطع قواعد رشته‌محور را پر می‌کند',
+  /UPDATE "tuition_rules"/.test(degreeBackfill) && /FROM "majors"/.test(degreeBackfill), true);
+const journal = fs.readFileSync(new URL('../drizzle/meta/_journal.json', import.meta.url), 'utf8');
+eq('مهاجرت 0153 در ژورنال ثبت شده است', /"tag": "0153_tuition_rules_degree_backfill"/.test(journal), true);
 
 console.log(`\nنتیجه: ${pass} موفق، ${fail} ناموفق`);
 process.exit(fail === 0 ? 0 : 1);

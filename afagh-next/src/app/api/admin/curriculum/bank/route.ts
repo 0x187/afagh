@@ -211,7 +211,7 @@ export async function PATCH(req: NextRequest) {
   if (body.clusterId !== undefined) patch.clusterId = body.clusterId || null;
   if (body.offeringScope != null) patch.offeringScope = body.offeringScope;
   if (body.locationType != null) patch.locationType = body.locationType;
-  // فیلدهای جدید سما
+  // فیلد‌های جدید سما
   if (body.courseNature != null) patch.courseNature = body.courseNature || null;
   if (body.englishName != null) patch.englishName = body.englishName || null;
   if (body.description != null) patch.description = body.description || null;
@@ -309,7 +309,7 @@ export async function POST(req: NextRequest) {
     clusterId,
     offeringScope: String(body.offeringScope || 'DEPARTMENTAL'),
     locationType: String(body.locationType || 'IN_CAMPUS'),
-    // فیلدهای جدید سما
+    // فیلد‌های جدید سما
     courseNature: body.courseNature || null,
     englishName: body.englishName || null,
     description: body.description || null,

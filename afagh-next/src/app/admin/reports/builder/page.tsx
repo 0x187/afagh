@@ -26,14 +26,14 @@ export default async function ReportBuilderPage({
     getCatalogOptions(),
     getCurrentUniversity().catch(() => null),
   ]);
-  // چاپ پیشنمایشِ گزارشساز همان موتور چاپ گزارشهای مالی/آموزشی را میگیرد
+  // چاپ پیش‌نمایشِ گزارشساز همان موتور چاپ گزارش‌های مالی/آموزشی را میگیرد
   const brand = await getReportPrintBrand('custom-report', uni?.id);
 
   return (
     <div className="space-y-4">
       <div className="card !p-4 flex items-center justify-between">
         <div>
-          <h1 className="text-base font-extrabold text-slate-900">🛠️ گزارش‌ساز</h1>
+          <h1 className="text-base font-extrabold text-slate-900"><span aria-hidden="true">🛠️</span> گزارش‌ساز</h1>
           <p className="text-xs text-slate-500 mt-0.5">
             منبع را انتخاب کن، ستون‌ها و شرط‌ها را بچین، به گزارش نام بده و ذخیره کن — بعد هرکس مجاز باشد می‌تواند اجرایش کند.
           </p>

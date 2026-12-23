@@ -12,22 +12,58 @@ import {
   degreeCodeFor,
 } from '@/lib/student-id-formula';
 import { pickExistingProfile } from '@/lib/admissions-dedupe';
+import { toGregorian } from '@/lib/calendar';
 import { resolveRegulationIdForAdmission } from '@/lib/compliance-policy-server';
 import { globalCompliance } from '@/lib/compliance-integrations';
 import {
   admissions_staging,
+  applicant_submissions,
   degree_level_configs,
   educational_regulations,
   majors,
+  persons,
+  roles,
   sanjesh_mappings,
   student_id_formulas,
   students,
+  user_roles,
   users,
 } from '@/db/schema';
+import { canAssignStudentNumberForApplicant } from '@/lib/applicant-portal-core';
 
-// خطاهای خام Postgres می‌توانند مقدار نقض‌شده (کد ملی) را در پیام داشته باشند؛
-// پس همهٔ خطاها از لاگر ماسک‌دار عبور می‌کنند.
+// خطا‌های خام Postgres می‌توانند مقدار نقض‌شده (کد ملی) را در پیام داشته باشند؛
+// پس همهٔ خطا‌ها از لاگر ماسک‌دار عبور می‌کنند.
 const log = createLogger({ mod: 'admissions' });
+
+/** جنسیت سنجش: هم کد (۱=زن، ۲=مرد طبق قالب‌های رسمی) و هم متن. */
+function mapGender(raw?: string | null): string | null {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (!v) return null;
+  if (v === '1' || v === 'female' || v === 'f' || v.includes('زن')) return 'FEMALE';
+  if (v === '2' || v === 'male' || v === 'm' || v.includes('مرد')) return 'MALE';
+  return null;
+}
+
+/** سهمیهٔ سنجش (عنوان یا کد) → کد داخلی students.quotaType. */
+function mapQuota(raw?: string | null): string {
+  const v = String(raw ?? '');
+  if (/شاهد|شهید|ایثار/.test(v)) return 'SHAHED';
+  if (/کارمند|هیئت علمی|هیأت علمی/.test(v)) return 'STAFF';
+  if (/استعداد/.test(v)) return 'TOP_TALENT';
+  return 'NORMAL';
+}
+
+/** تاریخ شمسی `YYYY-MM-DD`/`YYYY/MM/DD` → ISO میلادی برای کاربر. */
+function jalaliToIso(raw?: string | null): string | null {
+  const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/.exec(String(raw ?? '').trim());
+  if (!m) return null;
+  const jy = Number(m[1]);
+  const jm = Number(m[2]);
+  const jd = Number(m[3]);
+  if (jy < 1300 || jy > 1500 || jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+  const { gy, gm, gd } = toGregorian(jy, jm, jd);
+  return `${gy}-${String(gm).padStart(2, '0')}-${String(gd).padStart(2, '0')}`;
+}
 
 // ============================================================================
 // نمونه داده‌های نگاشت اولیه سازمان سنجش (Default Sanjesh Mappings)
@@ -184,7 +220,7 @@ export async function ensureDefaultSanjeshMappings() {
         if (!major) {
           // به‌جای نسبت دادن بی‌صدا به «اولین رشتهٔ دیتابیس» (که می‌تواند رشتهٔ کاملاً
           // نامرتبط باشد)، از ایجاد نگاشت صرف‌نظر می‌کنیم و هشدار می‌دهیم؛
-          // رکوردهای سنجشِ بدون نگاشت با وضعیت PENDING_MAPPING می‌مانند و
+          // رکورد‌های سنجشِ بدون نگاشت با وضعیت PENDING_MAPPING می‌مانند و
           // کارشناس بعداً می‌تواند به‌صورت دستی نگاشت کند.
           log.warn('sanjesh_mapping_missing', { majorName: sm.majorName, sanjeshCode: sm.sanjeshCode });
           continue;
@@ -233,7 +269,7 @@ async function maxSeqForDegree(q: any, degreeLevelId: number): Promise<number> {
 }
 
 async function maxSeqForMajor(q: any, majorId: number, codePrefix?: string): Promise<number> {
-  // بیشینهٔ سریالِ در استفاده. اگر codePrefix داده شود فقط کدهای هم‌پیشوند
+  // بیشینهٔ سریالِ در استفاده. اگر codePrefix داده شود فقط کد‌های هم‌پیشوند
   // (همان سال و همان رشته) لحاظ می‌شوند تا شماره‌گذاری هر سال مستقل باشد.
   const res: any = codePrefix
     ? await q.execute(sql`
@@ -405,7 +441,7 @@ export async function generateStudentId(
       quotaCode: params.quotaCode,
     });
 
-    // تداخل فقط در محدودهٔ همین دانشگاه (یا رکوردهای بدون دانشگاه) معنا دارد.
+    // تداخل فقط در محدودهٔ همین دانشگاه (یا رکورد‌های بدون دانشگاه) معنا دارد.
     const clashScope = params.universityId != null
       ? or(eq(students.universityId, params.universityId), isNull(students.universityId))
       : isNull(students.universityId);
@@ -438,7 +474,7 @@ export function renderStudentCode(
     majorCode?: string;
     seq: number;
     quotaCode?: number;
-    /** متغیرهای تکمیلی از دادهٔ سنجش (جنسیت، استان، بومی‌گری، دیپلم، ترم) */
+    /** متغیر‌های تکمیلی از دادهٔ سنجش (جنسیت، استان، بومی‌گری، دیپلم، ترم) */
     extra?: Record<string, string>;
   },
 ): string {
@@ -547,7 +583,7 @@ const maskNc = (nc: string) => {
   return s.length <= 4 ? '[REDACTED]' : `${s.slice(0, 3)}*******${s.slice(-1)}`;
 };
 
-export async function parseAndStageSanjeshData(rawText: string, entryYear = 1405) {
+export async function parseAndStageSanjeshData(rawText: string, entryYear = 1405, universityId: number | null = null) {
   await ensureDefaultSanjeshMappings();
 
   const lines = rawText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
@@ -595,7 +631,7 @@ export async function parseAndStageSanjeshData(rawText: string, entryYear = 1405
     }
     existingCodes.add(nationalCode);
 
-    // تطبیق با جدول نگاشت کدهای سنجش
+    // تطبیق با جدول نگاشت کد‌های سنجش
     const match = mappings.find(m => m.sanjeshCode === sanjeshCode);
     const mappedMajorId = match ? match.internalMajorId : null;
     const status = mappedMajorId ? 'RESOLVED' : 'PENDING_MAPPING';
@@ -624,6 +660,9 @@ export async function parseAndStageSanjeshData(rawText: string, entryYear = 1405
         mobile: mobile || null,
         status,
         onboardingStatus: 'IMPORTED',
+        // 🔒 بدون دانشگاه، ردیفِ stage بعداً دانشجوی `universityId = NULL`
+        //    می‌سازد و آن دانشجو به همهٔ دانشگاه‌ها نمایش داده می‌شود.
+        universityId,
       })
       .returning();
 
@@ -644,16 +683,16 @@ export async function parseAndStageSanjeshData(rawText: string, entryYear = 1405
 }
 
 // ============================================================================
-// تبدیل رکوردهای Staging به دانشجو و کاربر نهایی (Batch Import to Users & Students)
+// تبدیل رکورد‌های Staging به دانشجو و کاربر نهایی (Batch Import to Users & Students)
 // ============================================================================
 
 /**
- * تبدیل رکوردهای staging به کاربر + دانشجو.
+ * تبدیل رکورد‌های staging به کاربر + دانشجو.
  *
  * هر رکورد در یک **تراکنش مستقل** پردازش می‌شود: ایجاد کاربر، تولید شمارهٔ
  * دانشجویی، ایجاد پرونده و به‌روزرسانی staging یا کاملاً موفق است یا کاملاً
  * برمی‌گردد — کاربر بدون پروندهٔ دانشجویی (یا شمارهٔ سوزانده‌شده) باقی نمی‌ماند.
- * شکست یک رکورد، بقیهٔ رکوردهای دسته را از کار نمی‌اندازد و در خروجی گزارش می‌شود.
+ * شکست یک رکورد، بقیهٔ رکورد‌های دسته را از کار نمی‌اندازد و در خروجی گزارش می‌شود.
  */
 export async function assignStudentNumbers(
   stagingIds: number[],
@@ -664,6 +703,28 @@ export async function assignStudentNumbers(
     .select()
     .from(admissions_staging)
     .where(inArray(admissions_staging.id, stagingIds));
+
+  // پروندهٔ خودخدمت داوطلب: فقط پس از تأیید بازبینی آموزش اجازهٔ شماره‌دهی دارد.
+  const applicantRows = stagingIds.length
+    ? await db
+        .select({
+          stagingId: applicant_submissions.stagingId,
+          status: applicant_submissions.status,
+          reviewStatus: applicant_submissions.reviewStatus,
+        })
+        .from(applicant_submissions)
+        .where(inArray(applicant_submissions.stagingId, stagingIds))
+        .orderBy(desc(applicant_submissions.id))
+    : [];
+  const applicantByStaging = new Map<number, { status: string; reviewStatus: string }>();
+  for (const applicant of applicantRows) {
+    if (applicant.stagingId && !applicantByStaging.has(applicant.stagingId)) {
+      applicantByStaging.set(applicant.stagingId, {
+        status: applicant.status,
+        reviewStatus: applicant.reviewStatus,
+      });
+    }
+  }
 
   const [defaultReg] = await db.select().from(educational_regulations).limit(1);
   const importedResults: any[] = [];
@@ -684,12 +745,25 @@ export async function assignStudentNumbers(
     const nationalCode = row.nationalCode;
     const universityId = row.universityId ?? 0;
 
+    // دروازهٔ بازبینی آموزش: پروندهٔ ثبت‌نهایی‌شدهٔ داوطلب تا تأیید آموزش
+    // شمارهٔ دانشجویی نمی‌گیرد (ردشده و در‌انتظار هر دو مسدودند).
+    const applicant = applicantByStaging.get(row.id);
+    if (applicant?.status === 'SUBMITTED' && !canAssignStudentNumberForApplicant(applicant.reviewStatus)) {
+      failures.push({
+        stagingId: row.id,
+        error: applicant.reviewStatus === 'REJECTED'
+          ? 'پروندهٔ داوطلب در بازبینی آموزش رد شده است؛ صدور شمارهٔ دانشجویی مجاز نیست.'
+          : 'پروندهٔ داوطلب هنوز در بازبینی آموزش تأیید نشده است؛ صدور شمارهٔ دانشجویی مجاز نیست.',
+      });
+      continue;
+    }
+
     let parsed: any = {};
     try {
       if (row.rawSanjeshData) parsed = JSON.parse(row.rawSanjeshData);
     } catch (_) {}
 
-    // متغیرهای تکمیلی فرمول از دادهٔ سنجش — فقط اگر واقعاً موجود باشند
+    // متغیر‌های تکمیلی فرمول از دادهٔ سنجش — فقط اگر واقعاً موجود باشند
     // (مقدار خالی در applyFormula خطا می‌دهد، نه صفر جعلی).
     let pf: Record<string, string> = {};
     try {
@@ -713,11 +787,14 @@ export async function assignStudentNumbers(
           .where(and(eq(users.nationalCode, nationalCode), eq(users.universityId, universityId)))
           .limit(1);
 
+        let generatedPassword: string | null = null;
+        let personIdForStudent: number | null = null;
         if (!user) {
           // رمز پیش‌فرض با همان موتور امنیتی سراسری (scrypt + salt تصادفی) —
           // نه sha256 خام؛ و فلگ «تغییر اجباری رمز» برای اولین ورود ست می‌شود.
           const tempPassword = crypto.randomBytes(9).toString('base64url').slice(0, 12);
             const passwordHash = await hashPassword(tempPassword);
+          generatedPassword = tempPassword;
           [user] = await tx
             .insert(users)
             .values({
@@ -725,12 +802,54 @@ export async function assignStudentNumbers(
               firstName: parsed.firstName || row.fullName?.split(' ')[0] || 'دانشجو',
               lastName: parsed.lastName || row.fullName?.split(' ').slice(1).join(' ') || 'پذیرفته‌شده',
               mobile: row.mobile || parsed.mobile || null,
+              fatherName: pf.fatherName || null,
+              birthCertNo: pf.idNumber || null,
+              birthDate: jalaliToIso(pf.birthDate) ? new Date(jalaliToIso(pf.birthDate) as string) : undefined,
+              gender: mapGender(pf.gender) ?? undefined,
+              placeOfBirth: pf.cityBirthTitle || undefined,
+              email: pf.email || null,
+              address: pf.address || null,
+              postalCode: pf.postalCode || null,
               passwordHash,
               isActive: 1,
               mustChangePassword: 1,
               universityId,
             })
             .returning();
+          // نقشِ STUDENT — بدون آن، دانشجو پس از پذیرش نمی‌تواند وارد شود
+          // (`homeFor` کاربر بدون نقش را به `/login?e=norole` می‌فرستد).
+          const [studentRole] = await tx
+            .select({ id: roles.id })
+            .from(roles)
+            .where(eq(roles.code, 'STUDENT'))
+            .limit(1);
+          if (studentRole) {
+            await tx
+              .insert(user_roles)
+              .values({ userId: user.id, roleId: studentRole.id })
+              .onConflictDoNothing();
+          }
+          // پروندهٔ هویت (persons) — مبنای تطبیق فایل‌های بعدی و گزارش‌های هویتی
+          if (nationalCode) {
+            const [person] = await tx
+              .insert(persons)
+              .values({
+                canonicalNationalCode: nationalCode,
+                canonicalFirstName: user.firstName,
+                canonicalLastName: user.lastName,
+                canonicalFatherName: pf.fatherName || null,
+                canonicalBirthDate: jalaliToIso(pf.birthDate) ?? null,
+              })
+              .onConflictDoUpdate({
+                target: persons.canonicalNationalCode,
+                set: { canonicalFirstName: user.firstName, canonicalLastName: user.lastName, updatedAt: new Date() },
+              })
+              .returning({ id: persons.id });
+            if (person) {
+              personIdForStudent = person.id;
+              await tx.update(users).set({ personId: person.id }).where(eq(users.id, user.id));
+            }
+          }
         }
 
         // ۲. هر پذیرش یک پروندهٔ تازه با شماره دانشجویی جدید می‌گیرد؛ پرونده‌های قبلی دست‌نخورده می‌مانند.
@@ -877,11 +996,12 @@ export async function assignStudentNumbers(
           .insert(students)
           .values({
             userId: user.id,
+            personId: personIdForStudent ?? user.personId ?? null,
             studentCode,
             universityId: row.universityId ?? null,
             majorId: mappedMajorId,
             degreeLevelId,
-            // مادهٔ ۵۳: آییننامه بر اساس سال ورود + مقطع + دانشگاه حل میشود، نه «اولین ردیف»
+            // مادهٔ ۵۳: آیین‌نامه بر اساس سال ورود + مقطع + دانشگاه حل میشود، نه «اولین ردیف»
             regulationId: (await resolveRegulationIdForAdmission({
               entryYear: Number(entryYear || 1405),
               degreeLevelId: Number(degreeLevelId),
@@ -891,7 +1011,27 @@ export async function assignStudentNumbers(
             entryYear,
             entryTerm: 1,
             status: 'ACTIVE',
-            quotaType,
+            quotaType: mapQuota(pf.quotaAdmitTitle || pf.quotaFinalTitle || pf.quotaRegTitle || quotaType),
+            // انتقال کامل فیلد‌های سنجش به پرونده (هیچ فیلد موجودی دور ریخته نمی‌شود)
+            diplomaType: pf.diplomaTypeCode || null,
+            diplomaPlace: pf.provinceDiplomaTitle || null,
+            diplomaYear: pf.diplomaYear || null,
+            diplomaGrade: pf.diplomaGpa || null,
+            pishdYear: pf.preUniversityYear || null,
+            residenceProvince: pf.provinceResidenceTitle || null,
+            residenceCity: pf.cityResidenceTitle || null,
+            birthProvince: pf.provinceBirthTitle || null,
+            birthCity: pf.cityBirthTitle || null,
+            nativeType: pf.nativeFlag || null,
+            militaryStatus: pf.militaryStatusCode || null,
+            isaarCode: pf.veteranTypeCode || null,
+            admissionMethod: pf.admitStatus || null,
+            entranceExamRank: pf.totalRank ? String(pf.totalRank) : null,
+            foreignStudentId: pf.foreignerCode || null,
+            previousMajorCode: pf.graduatedMajorCode || null,
+            previousMajorTitle: pf.graduatedMajorTitle || null,
+            teachingMode: pf.courseCode || null,
+            studyType: pf.courseTitle || null,
             currentTermNo: 1,
             acceptanceType: opts.entryMethod,
             admissionSource: fromSanjesh ? 'SANJESH' : 'MANUAL',
@@ -914,7 +1054,7 @@ export async function assignStudentNumbers(
           })
           .where(eq(admissions_staging.id, row.id));
 
-        return { studentCode, userId: user.id, firstName: user.firstName, lastName: user.lastName, linked: false, linkReason: null };
+        return { studentCode, userId: user.id, firstName: user.firstName, lastName: user.lastName, linked: false, linkReason: null, tempPassword: generatedPassword };
       });
 
       importedResults.push({
@@ -924,6 +1064,7 @@ export async function assignStudentNumbers(
         nationalCode: row.nationalCode,
         linked: result.linked === true,
         linkReason: result.linkReason ?? null,
+        tempPassword: result.tempPassword ?? null,
       });
     } catch (err: any) {
       // رکورد ناموفق به‌طور کامل rollback شد — بقیهٔ دسته ادامه می‌یابد.
@@ -997,7 +1138,7 @@ export async function registerManualStudent(params: {
     
     // Get universityId from params or current user's university
     const universityId = params.universityId ?? (await getCurrentUniversity())?.id ?? 1;
-    // مادهٔ ۵۳: حل هوشمند آییننامهٔ حاکم (SMART پیشفرض؛ FIRST_ROW فقط اورراید عیبیابی)
+    // مادهٔ ۵۳: حل هوشمند آیین‌نامهٔ حاکم (SMART پیش‌فرض؛ FIRST_ROW فقط اورراید عیبیابی)
     const admissionPolicy = await globalCompliance(universityId).catch(() => null);
     const resolvedReg = await resolveRegulationIdForAdmission({
       entryYear: Number(entryYear || 1405),
@@ -1124,7 +1265,7 @@ export async function findExistingRecordsForStaging(universityId: number | null)
   }
 
   // نام رشتهٔ «نگاشت‌شدهٔ» ردیف صف — برای تطبیق نام‌محور لازم است، چون جدول
-  // majors رکوردهای هم‌نام با شناسهٔ متفاوت دارد.
+  // majors رکورد‌های هم‌نام با شناسهٔ متفاوت دارد.
   const mappedIds = [...new Set(
     rows.map(r => r.mappedMajorId).filter((x): x is number => x != null),
   )];

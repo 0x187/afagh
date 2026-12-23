@@ -27,7 +27,7 @@ export default function PlanView({ offeringId, data }: { offeringId: number; dat
     return (
       <div className="space-y-4 font-sans">
         <div className="bg-white rounded-2xl p-10 text-center border border-slate-200 shadow-sm space-y-2">
-          <div className="text-4xl">📋</div>
+          <div className="text-4xl"><span aria-hidden="true">📋</span></div>
           <h2 className="font-extrabold text-slate-800 text-lg">طرح درس هنوز منتشر نشده</h2>
           <p className="text-xs text-slate-500 leading-6">
             استاد درس هنوز طرح درس این ارائه را ثبت و منتشر نکرده است. پس از انتشار، برنامه جلسات، اهداف و
@@ -54,7 +54,7 @@ export default function PlanView({ offeringId, data }: { offeringId: number; dat
             <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-emerald-400 text-slate-950">
               طرح درس منتشرشده
             </span>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1">📋 طرح درس ارائه‌شده توسط استاد</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1"><span aria-hidden="true">📋</span> طرح درس ارائه‌شده توسط استاد</h1>
             <p className="text-xs text-indigo-200 mt-1">
               {faNum(data.sessions.length)} جلسه · جمع بارم: {faNum(weightsSum)} از ۱۰۰
             </p>
@@ -115,10 +115,11 @@ export default function PlanView({ offeringId, data }: { offeringId: number; dat
           <h3 className="font-extrabold text-slate-900 text-base">بارم‌بندی ارزشیابی</h3>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs rt">
+              <caption className="sr-only">جدول اطلاعات</caption>
               <thead>
                 <tr className="bg-slate-900 text-white text-center">
-                  <th className="p-2.5 border border-slate-800">عنوان</th>
-                  <th className="p-2.5 border border-slate-800 w-28">درصد</th>
+                  <th scope="col" className="p-2.5 border border-slate-800">عنوان</th>
+                  <th scope="col" className="p-2.5 border border-slate-800 w-28">درصد</th>
                 </tr>
               </thead>
               <tbody>

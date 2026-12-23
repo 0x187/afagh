@@ -38,7 +38,7 @@ export function mapSahamValue(maps: Record<string, Record<string, string>>, fiel
 
 /**
  * نام استان/شهر از جدول‌های مرجع geo.
- * سهام «نام» می‌خواهد نه کد؛ شهرها فقط با (استان+کد) یکتا هستند
+ * سهام «نام» می‌خواهد نه کد؛ شهر‌ها فقط با (استان+کد) یکتا هستند
  * (کد ۱۱ هم در اردبیل هست هم ارومیه!) پس lookup شهر حتماً با استان است.
  */
 export interface GeoTitles {
@@ -65,7 +65,7 @@ export async function loadGeoTitles(): Promise<GeoTitles> {
   return { province: pm, city: cm, cityScoped: scoped };
 }
 
-/** نام شهر با قید استان (جلوگیری از تداخل کدهای تکراری بین استان‌ها) */
+/** نام شهر با قید استان (جلوگیری از تداخل کد‌های تکراری بین استان‌ها) */
 export function cityTitle(geo: GeoTitles, provinceCode: string | null, cityCode: string | null): string {
   if (!provinceCode || !cityCode) return '';
   return geo.cityScoped[`${provinceCode}:${cityCode}`] ?? '';
@@ -104,7 +104,7 @@ export async function loadSahamInstituteCodes(): Promise<Map<number, SahamInstit
  * انتخاب سطر کد سهام برای یک دانشگاه + دانشکده.
  * فقط تطبیق دقیق دانشکده؛ اگر دانشکده کدی نداشت، خالی برمی‌گردد —
  * حدس «حوزه ستادی» برای دانشجو ممنوع است (دادهٔ غلط بدتر از خالی).
- * تکمیل کدها از صفحهٔ تنظیمات سهام انجام می‌شود.
+ * تکمیل کد‌ها از صفحهٔ تنظیمات سهام انجام می‌شود.
  */
 export function pickSahamCode(
   byUni: Map<number, SahamInstituteCode[]>,

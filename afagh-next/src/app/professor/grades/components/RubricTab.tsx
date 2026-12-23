@@ -3,8 +3,8 @@
 /**
  * RubricTab — تنظیمات بارم‌بندی (سهم‌بندی آزمون‌ها و تکالیف)
  *
- * تمام منطق (کلمپ دانشجویان به بارم جدید، الگوهای آماده) در gradesReducer و
- * grades-core است؛ این کامپوننت فقط رویدادها را dispatch می‌کند.
+ * تمام منطق (کلمپ دانشجویان به بارم جدید، الگو‌های آماده) در gradesReducer و
+ * grades-core است؛ این کامپوننت فقط رویداد‌ها را dispatch می‌کند.
  */
 import type { GradingCourseOffering, RubricField, RubricPreset } from '../types';
 import { faNum } from '../types';
@@ -97,7 +97,8 @@ export default function RubricTab({ offering, dispatch }: RubricTabProps) {
 
       {!valid && (
         <p className="text-2xs font-black text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3">
-          ⚠ مجموع بارم‌بندی برابر {faNum(total)} است و باید دقیقاً ۲۰ باشد. تا قبل از اصلاح، امکان «ثبت موقت» و «قفل قطعی» وجود ندارد.
+          
+          <span aria-hidden="true">⚠</span> مجموع بارم‌بندی برابر {faNum(total)} است و باید دقیقاً ۲۰ باشد. تا قبل از اصلاح، امکان «ثبت موقت» و «قفل قطعی» وجود ندارد.
         </p>
       )}
     </div>

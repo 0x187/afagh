@@ -38,7 +38,7 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
         setResult({ ok: false, message: 'بررسی ممکن نشد؛ لینک را دوباره باز کنید.' });
       }
     } catch {
-      setResult({ ok: false, message: 'خطا در ارتباط با سرور.' });
+      setResult({ ok: false, message: 'ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
     } finally {
       setBusy(false);
     }
@@ -49,13 +49,14 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
     : 'rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs';
   const label = dark ? 'text-slate-400' : 'text-slate-500';
   const input = dark
-    ? 'w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-100'
-    : 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-800';
+    ? 'w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-mono text-sm text-slate-100 lg:min-h-0'
+    : 'w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-800 lg:min-h-0';
 
   return (
     <div className={wrap}>
       <p className={`mb-2 font-bold ${dark ? 'text-slate-300' : 'text-slate-700'}`}>
-        🔎 تأیید کد ملی (بدون نمایش کد در سند)
+        
+        <span aria-hidden="true">🔎</span> تأیید کد ملی (بدون نمایش کد در سند)
       </p>
       <p className={`mb-2 leading-5 ${label}`}>
         کد ملی روی این صفحه نمایش داده نمی‌شود تا لینک استعلام به «پروندهٔ هویتی کامل» تبدیل نشود.
@@ -77,7 +78,7 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
           type="button"
           onClick={() => void submit()}
           disabled={busy || value.replace(/\D/g, '').length !== 10}
-          className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-black text-white transition hover:bg-indigo-700 disabled:opacity-40"
+          className="inline-flex min-h-[44px] items-center rounded-lg bg-indigo-600 px-3 py-2 text-xs font-black text-white transition hover:bg-indigo-700 disabled:opacity-40 lg:min-h-0"
         >
           {busy ? '…' : 'تأیید'}
         </button>
@@ -90,7 +91,7 @@ export default function NationalIdCheck({ token, dark = false }: { token: string
           </span>
         )}
       </div>
-      <p className={`mt-2 text-3xs ${label}`}>
+      <p className={`mt-2 text-xs lg:text-3xs ${label}`}>
         تلاش‌ها محدود است ({fa(8)} بار در {fa(10)} دقیقه برای هر سند).
       </p>
     </div>

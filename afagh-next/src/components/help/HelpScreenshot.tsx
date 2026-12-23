@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
 type Props = {
   role: string;
@@ -17,6 +18,9 @@ function faNum(n: number): string {
 export default function HelpScreenshot({ role, slug, n, caption, alt }: Props) {
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const [open, setOpen] = useState(false);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  /* نورگیر دیالوگ است: دام فوکوس + Escape + بازگشت فوکوس به تصویر (P0-3). */
+  useFocusTrap(lightboxRef, open && stage < 2, () => setOpen(false));
   const png = `/help/${role}/${slug}-${n}.png`;
   const svg = `/help/${role}/${slug}-${n}.svg`;
   const src = stage === 0 ? png : svg;
@@ -44,7 +48,7 @@ export default function HelpScreenshot({ role, slug, n, caption, alt }: Props) {
           role="img"
           aria-label={alt}
         >
-          <span className="text-2xl">🖼️</span>
+          <span className="text-2xl"><span aria-hidden="true">🖼️</span></span>
           <span className="text-xs font-black text-slate-500">تصویر این مرحله</span>
           <span className="max-w-md text-2xs leading-relaxed text-slate-400">{caption}</span>
         </div>
@@ -57,6 +61,7 @@ export default function HelpScreenshot({ role, slug, n, caption, alt }: Props) {
       </figcaption>
       {open && stage < 2 && (
         <div
+          ref={lightboxRef}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4"
           onClick={() => setOpen(false)}
           role="dialog"

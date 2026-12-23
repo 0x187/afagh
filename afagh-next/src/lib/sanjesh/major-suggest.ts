@@ -17,7 +17,7 @@ export function normalizeFa(input: string): string {
     .replace(/\u0643/g, 'ک') // ك عربی
     .replace(/[\u0623\u0625\u0622]/g, 'ا')
     .replace(/\u0629/g, 'ه') // ة
-    .replace(/[\u200B-\u200F\uFEFF]/g, '') // نیم‌فاصله و کاراکترهای جهت
+    .replace(/[\u200B-\u200F\uFEFF]/g, '') // نیم‌فاصله و کاراکتر‌های جهت
     .replace(/[()\[\]{}«»"'،,.:;؛\-_/\\]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

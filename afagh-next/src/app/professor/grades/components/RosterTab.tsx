@@ -22,6 +22,7 @@ import { askConfirm } from '@/lib/ui-feedback';
 import {
   SaveGradePayload,
   SaveGradeState,
+  computeFinalFromComponentsAction,
   finalizeSignedAction,
   getMyUnfinalizeRequests,
   requestUnfinalizeAction,
@@ -57,6 +58,17 @@ type OptimisticUpdate = {
   field: StudentGradeField;
   value: number | undefined;
 };
+
+/** برچسب کوتاه هفت جزء نمره (نمایش فقط‌خواندنی) */
+const COMPONENT_CHIPS: { field: StudentGradeField; label: string }[] = [
+  { field: 'midtermScore', label: 'میان‌ترم' },
+  { field: 'homeworkScore', label: 'تکالیف' },
+  { field: 'participationScore', label: 'حضور' },
+  { field: 'practicalScore', label: 'عملی' },
+  { field: 'finalExamScore', label: 'پایان‌ترم' },
+  { field: 'theoryProfScore', label: 'تئوری' },
+  { field: 'labProfScore', label: 'عملی استاد' },
+];
 
 export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onRequestFinalizeOtp, dispatch }: RosterTabProps) {
   /* پیام‌ها از توستِ سراسری می‌آیند (نه alert بومی): ثبت نمره جریان پیوسته‌ای
@@ -96,7 +108,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
           const s = m[offering.id]?.status ?? offering.memberOfferingIds?.map(id => m[id]?.status).find(Boolean);
           if (s) setUnfinalizeStatus(s);
         }
-        toast(res.error || 'ثبت درخواست ناموفق بود.', 'error');
+        toast(((res.error || 'ثبت درخواست ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
         return;
       }
       setUnfinalizeStatus('PENDING');
@@ -120,6 +132,78 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
 
   const isFinalized = !!offering.isFinalized;
   const isLoading = isSaving;
+
+  // ── محاسبهٔ صریح نمرهٔ نهایی از اجزا (فقط با کلیک استاد — نه خودکار) ──
+  const [computeBusyFor, setComputeBusyFor] = useState<number | null>(null);
+  const [computeResult, setComputeResult] = useState<Record<number, { ok: boolean; text: string }>>({});
+  useEffect(() => { setComputeResult({}); }, [offering.id]);
+
+  const handleComputeFinal = async (st: StudentGradeItem) => {
+    if (isFinalized || st.status === 'FINALIZED' || computeBusyFor !== null) return;
+    setComputeBusyFor(st.studentId);
+    try {
+      const res = await computeFinalFromComponentsAction(
+        st.enrollmentOfferingId ?? offering.id,
+        st.studentCode,
+      );
+      const text = res.ok
+        ? (res.message ?? 'نمرهٔ نهایی از اجزا محاسبه شد.')
+        : ((res.error ?? 'محاسبهٔ نمرهٔ نهایی ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''));
+      setComputeResult(prev => ({ ...prev, [st.studentId]: { ok: res.ok, text } }));
+      toast(text, res.ok ? 'success' : 'error');
+    } catch {
+      const text = 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.';
+      setComputeResult(prev => ({ ...prev, [st.studentId]: { ok: false, text } }));
+      toast(text, 'error');
+    } finally {
+      setComputeBusyFor(null);
+    }
+  };
+
+  /** چیپ‌های فقط‌خواندنی هفت جزء ثبت‌شدهٔ دانشجو */
+  const renderComponentChips = (st: StudentGradeItem) => (
+    <div className="flex flex-wrap items-center justify-center gap-1" dir="rtl">
+      {COMPONENT_CHIPS.map(c => {
+        const v = st[c.field];
+        return (
+          <span
+            key={c.field}
+            title={`${c.label}: ${v === undefined ? 'ثبت نشده' : faNum(v)}`}
+            className={`px-1.5 py-0.5 rounded-md border text-3xs font-bold ${
+              v === undefined
+                ? 'bg-slate-100 text-slate-400 border-slate-200'
+                : 'bg-white text-slate-700 border-slate-300'
+            }`}
+          >
+            {c.label}: {v === undefined ? '—' : faNum(v)}
+          </span>
+        );
+      })}
+    </div>
+  );
+
+  /** دکمهٔ «محاسبهٔ نمرهٔ نهایی از اجزا» + پیام نتیجهٔ همان ردیف */
+  const renderComputeFinal = (st: StudentGradeItem) => {
+    const busy = computeBusyFor === st.studentId;
+    const res = computeResult[st.studentId];
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <button
+          type="button"
+          onClick={() => void handleComputeFinal(st)}
+          disabled={isFinalized || st.status === 'FINALIZED' || computeBusyFor !== null}
+          aria-label={`محاسبهٔ نمرهٔ نهایی از اجزا برای ${st.fullName}`}
+          title="نمرهٔ نهایی فقط از اجزای ثبت‌شده محاسبه و به‌صورت پیش‌نویس ذخیره می‌شود (قطعی نمی‌شود)"
+          className="px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 text-indigo-900 border border-indigo-200 font-bold text-3xs transition whitespace-nowrap"
+        >
+          {busy ? 'در حال محاسبه…' : 'محاسبهٔ نمرهٔ نهایی از اجزا'}
+        </button>
+        {res && (
+          <span className={`text-3xs font-bold ${res.ok ? 'text-emerald-700' : 'text-rose-700'}`}>{res.text}</span>
+        )}
+      </div>
+    );
+  };
 
   const handleScoreChange = (st: StudentGradeItem, field: StudentGradeField, raw: string) => {
     if (isFinalized) return;
@@ -166,7 +250,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
       return;
     }
     dispatch({ type: 'SUBMIT_TEMPORARY' });
-    flashToast(dispatch, '✅ نمرات به صورت «موقت» ثبت گردید. کارنامه دانشجویان باز شده و مهلت اعتراض ۳ روزه آغاز شد.', 6000);
+    flashToast(dispatch, '✅ نمرات به‌صورت «موقت» ثبت گردید. کارنامه دانشجویان باز شده و مهلت اعتراض ۳ روزه آغاز شد.', 6000);
     void submitTemporaryAction({ ok: true } as SaveGradeState, {
       offeringId: offering.id,
       offeringCode: offering.code,
@@ -188,7 +272,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
           <p className="text-xs text-slate-500 mt-0.5">جدول نمرات بر اساس ثبت‌نام‌های فعال همین ارائه ساخته می‌شود.</p>
         </div>
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center space-y-1">
-          <div className="text-3xl">📝</div>
+          <div className="text-3xl"><span aria-hidden="true">📝</span></div>
           <p className="font-black text-slate-700 text-sm">هنوز داده‌ای ثبت نشده است</p>
           <p className="text-xs text-slate-500 leading-6">
             برای این گروه درسی هیچ دانشجویی ثبت‌نام نشده است. پس از ثبت‌نام دانشجویان در این ارائه،
@@ -209,7 +293,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
           : 'border-slate-300 text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500';
     return (
       <div className="flex items-center justify-center gap-1">
-        {locked && <span className="text-slate-400 text-xs" title="فقط استاد بخش مربوطه مجاز به تغییر است">🔒</span>}
+        {locked && <span className="text-slate-400 text-xs" title="فقط استاد بخش مربوطه مجاز به تغییر است"><span aria-hidden="true">🔒</span></span>}
         <input
           type="number"
           min={0}
@@ -236,7 +320,8 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
             </h3>
             {isFinalized && (
               <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-emerald-600 text-white shadow-xs">
-                🔒 فریز و قفل قطعی شده
+                
+                <span aria-hidden="true">🔒</span> فریز و قفل قطعی شده
               </span>
             )}
             {isLoading && <span className="text-3xs font-bold text-sky-600 animate-pulse">در حال همگام‌سازی...</span>}
@@ -247,8 +332,31 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
               : `بر اساس بارم: میان‌ترم (${faNum(offering.rubric.midterm)})، تکالیف (${faNum(offering.rubric.homework)})، حضور (${faNum(offering.rubric.participation)})، عملی (${faNum(offering.rubric.practical)})، پایان‌ترم (${faNum(offering.rubric.finalExam)})`}
           </p>
           <p className="text-3xs text-slate-400 font-bold mt-1">
-            ⏱ ذخیرهٔ خودکار آخرین بار: {faNum(lastAutoSaveTime)}
+            
+            <span aria-hidden="true">⏱</span> ذخیرهٔ خودکار آخرین بار: {faNum(lastAutoSaveTime)}
           </p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-3xs font-black ${
+                offering.gradeDeadline
+                  ? 'border-amber-300 bg-amber-50 text-amber-900'
+                  : 'border-slate-300 bg-slate-50 text-slate-600'
+              }`}
+              title={
+                offering.gradeDeadline
+                  ? 'آخرین مهلت ثبت/ویرایش نمرهٔ این درس در سامانه'
+                  : 'مهلت ثبت نمرهٔ این درس نه به‌صورت اختصاصی و نه در سطح نیمسال تعیین نشده است.'
+              }
+            >
+              
+              <span aria-hidden="true">⏳</span> {offering.gradeDeadline ? `مهلت ثبت نمره: ${faNum(offering.gradeDeadline)}` : 'مهلت ثبت نمره در سامانه تعیین نشده است'}
+            </span>
+            {!offering.gradeDeadline && (
+              <span className="text-3xs font-bold text-slate-400">
+                برای تعیین مهلت با مدیر آموزش هماهنگ کنید.
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -267,21 +375,21 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
             disabled={isFinalized}
             className="w-full sm:w-auto px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-900 border border-amber-200 font-bold text-xs transition"
           >
-            <span>✨ ارفاق گروهی (+۰.۵ نمره)</span>
+            <span><span aria-hidden="true">✨</span> ارفاق گروهی (+۰.۵ نمره)</span>
           </button>
           <button
             onClick={() => flashToast(dispatch, 'پیش‌نویس نمرات با موفقیت ذخیره شد (دانشجویان هنوز دسترسی رویت ندارند).')}
             disabled={isFinalized}
             className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 font-bold text-xs transition"
           >
-            <span>💾 ذخیره پیش‌نویس</span>
+            <span><span aria-hidden="true">💾</span> ذخیره پیش‌نویس</span>
           </button>
           <button
             onClick={handleSubmitTemporary}
             disabled={isFinalized}
             className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-40 text-slate-950 font-black text-xs shadow-xs transition"
           >
-            <span>📢 ثبت موقت و رویت دانشجو</span>
+            <span><span aria-hidden="true">📢</span> ثبت موقت و رویت دانشجو</span>
           </button>
           <button
             onClick={async () => {
@@ -292,7 +400,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
               try {
                 const res = await onRequestFinalizeOtp();
                 if (res.ok && res.demoOtp) setDemoOtp(res.demoOtp);
-                if (!res.ok && res.error) toast(res.error, 'error');
+                if (!res.ok && res.error) toast(((res.error || 'خطا در انجام عملیات.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
               } finally {
                 setOtpBusy(false);
               }
@@ -303,9 +411,9 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
             <span>
               {offering.isCoTaught && offering.coTaughtDetails
                 ? offering.coTaughtDetails.currentProfRole === 'THEORY'
-                  ? '🔒 قفل و امضای بخش تئوری با OTP'
-                  : '🔒 قفل و امضای بخش عملی با OTP'
-                : '🔒 قفل قطعی نمرات با OTP'}
+                  ? <><span aria-hidden="true">{"🔒"}</span>{" قفل و امضای بخش تئوری با رمز یکبارمصرف"}</>
+                  : <><span aria-hidden="true">{"🔒"}</span>{" قفل و امضای بخش عملی با رمز یکبارمصرف"}</>
+                : <><span aria-hidden="true">{"🔒"}</span>{" قفل قطعی نمرات با رمز یکبارمصرف"}</>}
             </span>
           </button>
         </div>
@@ -317,23 +425,25 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
           <div className="flex flex-wrap items-center gap-2">
             {offering.gradeDeadline && (
               <span className="px-2.5 py-1 rounded-full bg-white border border-amber-300 text-amber-900 text-2xs font-black">
-                ⏳ مهلت ثبت نمرهٔ ترم: {faNum(offering.gradeDeadline)}
+                
+                <span aria-hidden="true">⏳</span> مهلت ثبت نمرهٔ ترم: {faNum(offering.gradeDeadline)}
               </span>
             )}
             {offering.isThesis && (
               <span className="px-2.5 py-1 rounded-full bg-purple-800 text-white text-2xs font-black">
-                🎓 پایان‌نامه
+                
+                <span aria-hidden="true">🎓</span> پایان‌نامه
               </span>
             )}
           </div>
           {unfinalizeStatus === 'PENDING' ? (
-            <p className="text-xs font-black text-amber-900">در انتظار بررسی ⏳ — درخواست شما ثبت شده و هنوز بررسی نشده است.</p>
+            <p className="text-xs font-black text-amber-900">در انتظار بررسی <span aria-hidden="true">⏳</span> — درخواست شما ثبت شده و هنوز بررسی نشده است.</p>
           ) : unfinalizeStatus === 'REVIEWED' ? (
             <p className="text-xs font-black text-amber-900">تأیید مرحلهٔ اول، در انتظار معاون آموزشی — تا تأیید نهایی هیچ تغییری اعمال نمی‌شود.</p>
           ) : unfinalizeStatus === 'REJECTED' ? (
             <p className="text-xs font-black text-rose-700">درخواست قبلی رد شد؛ در صورت نیاز می‌توانید درخواست جدید ثبت کنید.</p>
           ) : unfinalizeStatus === 'APPLIED' ? (
-            <p className="text-xs font-black text-emerald-800">بازگشایی نمرات تأیید و انجام شد ✅ — در صورت نیاز، برای تغییر بعدی درخواست تازه ثبت کنید.</p>
+            <p className="text-xs font-black text-emerald-800">بازگشایی نمرات تأیید و انجام شد <span aria-hidden="true">✅</span> — در صورت نیاز، برای تغییر بعدی درخواست تازه ثبت کنید.</p>
           ) : null}
           {unfinalizeStatus !== 'PENDING' && unfinalizeStatus !== 'REVIEWED' && (
             <>
@@ -342,17 +452,18 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
                   onClick={() => setUnfinalizeOpen(true)}
                   className="px-4 py-2 rounded-xl bg-white border-2 border-amber-400 hover:bg-amber-100 text-amber-900 font-black text-xs transition"
                 >
-                  🔓 درخواست بازگشایی نمرات
+                  
+                  <span aria-hidden="true">🔓</span> درخواست بازگشایی نمرات
                 </button>
               ) : (
                 <div className="space-y-3 bg-white rounded-xl border border-amber-200 p-3">
                   <div className="rounded-xl bg-slate-900 text-white p-3 text-2xs font-bold leading-6">
-                    <div className="font-black text-amber-300 mb-1">⚠ پیامدهای بازگشایی:</div>
+                    <div className="font-black text-amber-300 mb-1"><span aria-hidden="true">⚠</span> پیامد‌های بازگشایی:</div>
                     <ol className="list-decimal pr-5 space-y-0.5">
                       <li>بازگشایی با نام شما در لاگ ممیزی ثبت می‌شود.</li>
                       <li>تا تأیید نهایی معاون آموزشی هیچ تغییری اعمال نمی‌شود.</li>
-                      <li>پس از تأیید، نمرات به «موقت» برمی‌گردند و باید دوباره با OTP نهایی کنید.</li>
-                      <li>مهلت ثبت نمرهٔ ترم: {offering.gradeDeadline ? faNum(offering.gradeDeadline) : '—'} — پایان‌نامه‌ها و دروس دیرمعرفی‌شده با مهلت اختصاصی بررسی می‌شوند.</li>
+                      <li>پس از تأیید، نمرات به «موقت» برمی‌گردند و باید دوباره با رمز یکبارمصرف نهایی کنید.</li>
+                      <li>مهلت ثبت نمره: {offering.gradeDeadline ? faNum(offering.gradeDeadline) : 'تنظیم نشده (ثبت نمره بسته است)'} — ثبت نمره فقط در بازهٔ زمان‌بندی مجاز است؛ کارآموزی/پایان‌نامه (نوع درس) و معرفی به استاد (نحوه ارائه) زمان‌بندی جداگانه دارند.</li>
                     </ol>
                   </div>
                   <textarea
@@ -368,7 +479,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
                       disabled={unfinalizeBusy}
                       className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs transition disabled:opacity-50"
                     >
-                      {unfinalizeBusy ? 'در حال ثبت…' : '📨 ثبت درخواست بازگشایی'}
+                      {unfinalizeBusy ? 'در حال ثبت…' : <><span aria-hidden="true">{"📨"}</span>{" ثبت درخواست بازگشایی"}</>}
                     </button>
                     <button
                       onClick={() => { setUnfinalizeOpen(false); setUnfinalizeReason(''); }}
@@ -399,38 +510,40 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
       </div>
 
       {/* جدول دسکتاپ */}
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full border-collapse text-xs rt">
+      <div className="rt-wrap overflow-x-auto">
+        <table className="w-full border-collapse text-xs rt rt--scroll">
+              <caption className="sr-only">جدول اطلاعات</caption>
           <thead>
             <tr className="bg-slate-900 text-white text-center">
-              <th className="p-2.5 border border-slate-800 w-12 font-bold">ردیف</th>
-              <th className="p-2.5 border border-slate-800 font-bold">شماره دانشجویی</th>
-              <th className="p-2.5 border border-slate-800 font-bold text-right">نام دانشجو</th>
+              <th scope="col" className="p-2.5 border border-slate-800 w-12 font-bold">ردیف</th>
+              <th scope="col" className="p-2.5 border border-slate-800 font-bold">شماره دانشجویی</th>
+              <th scope="col" className="p-2.5 border border-slate-800 font-bold text-right">نام دانشجو</th>
               {offering.isCoTaught ? (
                 <>
-                  <th className="p-2.5 border border-slate-800 font-bold bg-indigo-950">
+                  <th scope="col" className="p-2.5 border border-slate-800 font-bold bg-indigo-950">
                     نمره تئوری (از ۲۰)
                     <div className="text-3xs text-indigo-300 font-normal">سهم {faNum((offering.coTaughtDetails?.theoryWeightRatio || 0.6) * 100)}٪</div>
                   </th>
-                  <th className="p-2.5 border border-slate-800 font-bold bg-purple-950">
+                  <th scope="col" className="p-2.5 border border-slate-800 font-bold bg-purple-950">
                     نمره عملی (از ۲۰)
                     <div className="text-3xs text-purple-300 font-normal">سهم {faNum((offering.coTaughtDetails?.labWeightRatio || 0.4) * 100)}٪</div>
                   </th>
                 </>
               ) : (
                 <>
-                  <th className="p-2 border border-slate-800 font-bold">میان‌ترم ({faNum(offering.rubric.midterm)})</th>
-                  <th className="p-2 border border-slate-800 font-bold">تکالیف ({faNum(offering.rubric.homework)})</th>
-                  <th className="p-2 border border-slate-800 font-bold">حضور ({faNum(offering.rubric.participation)})</th>
+                  <th scope="col" className="p-2 border border-slate-800 font-bold">میان‌ترم ({faNum(offering.rubric.midterm)})</th>
+                  <th scope="col" className="p-2 border border-slate-800 font-bold">تکالیف ({faNum(offering.rubric.homework)})</th>
+                  <th scope="col" className="p-2 border border-slate-800 font-bold">حضور ({faNum(offering.rubric.participation)})</th>
                   {offering.rubric.practical > 0 && (
-                    <th className="p-2 border border-slate-800 font-bold">عملی ({faNum(offering.rubric.practical)})</th>
+                    <th scope="col" className="p-2 border border-slate-800 font-bold">عملی ({faNum(offering.rubric.practical)})</th>
                   )}
-                  <th className="p-2 border border-slate-800 font-bold">پایان‌ترم ({faNum(offering.rubric.finalExam)})</th>
+                  <th scope="col" className="p-2 border border-slate-800 font-bold">پایان‌ترم ({faNum(offering.rubric.finalExam)})</th>
                 </>
               )}
-              <th className="p-2.5 border border-slate-800 font-black bg-slate-950 text-amber-300">نمره کل (از ۲۰)</th>
-              <th className="p-2.5 border border-slate-800 font-bold">نتیجه</th>
-              <th className="p-2.5 border border-slate-800 font-bold">وضعیت</th>
+              <th scope="col" className="p-2.5 border border-slate-800 font-black bg-slate-950 text-amber-300">نمره کل (از ۲۰)</th>
+              <th scope="col" className="p-2.5 border border-slate-800 font-bold">نتیجه</th>
+              <th scope="col" className="p-2.5 border border-slate-800 font-bold">وضعیت</th>
+              <th scope="col" className="p-2 border border-slate-800 font-bold">محاسبه از اجزا</th>
             </tr>
           </thead>
           <tbody>
@@ -450,7 +563,8 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
                       <span>{st.fullName}</span>
                       {offering.appeals.find(a => a.studentId === st.studentId) && (
                         <span className="mt-1 text-3xs text-amber-800 font-bold">
-                          📩 {offering.appeals.find(a => a.studentId === st.studentId)?.status === 'OPEN' ? 'اعتراض باز' : 'اعتراض بسته'}
+                          
+                          <span aria-hidden="true">📩</span> {offering.appeals.find(a => a.studentId === st.studentId)?.status === 'OPEN' ? 'اعتراض باز' : 'اعتراض بسته'}
                         </span>
                       )}
                     </div>
@@ -491,13 +605,14 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
                   </td>
                   <td className="p-2 border border-slate-200 text-center">
                     {isFinalized || st.status === 'FINALIZED' ? (
-                      <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold text-3xs">🔒 قطعی</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold text-3xs"><span aria-hidden="true">🔒</span> قطعی</span>
                     ) : st.status === 'TEMPORARY' ? (
-                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-3xs">📢 موقت</span>
+                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-3xs"><span aria-hidden="true">📢</span> موقت</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-3xs">پیش‌نویس</span>
                     )}
                   </td>
+                  <td className="p-2 border border-slate-200 text-center">{renderComputeFinal(st)}</td>
                 </tr>
               );
             })}
@@ -534,6 +649,10 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
                   </>
                 )}
               </div>
+              <div className="pt-1 border-t border-slate-200 space-y-2">
+                {renderComponentChips(st)}
+                {renderComputeFinal(st)}
+              </div>
             </div>
           );
         })}
@@ -543,7 +662,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
       {otpModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" dir="rtl">
           <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl space-y-4 text-center">
-            <div className="text-3xl">🔐</div>
+            <div className="text-3xl"><span aria-hidden="true">🔐</span></div>
             <h4 className="font-black text-slate-900">تأیید هویت با کد یکبارمصرف</h4>
             <p className="text-xs text-slate-500 font-bold leading-5">
               {otpBusy ? 'در حال صدور کد تأیید…' : demoOtp
@@ -577,7 +696,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
                       memberOfferingIds: offering.memberOfferingIds,
                     });
                     if (!res.ok) {
-                      toast(res.error || 'تأیید ناموفق بود.', 'error');
+                      toast(((res.error || 'تأیید ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
                       return;
                     }
                     dispatch({ type: 'SIGN_OFFERING' });
@@ -605,7 +724,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
       )}
 
       {saveState?.error && (
-        <p className="text-2xs font-bold text-rose-600">⚠ خطای ذخیره: {saveState.error}</p>
+        <p className="text-2xs font-bold text-rose-600"><span aria-hidden="true">⚠</span> خطای ذخیره: {saveState.error}</p>
       )}
     </div>
   );

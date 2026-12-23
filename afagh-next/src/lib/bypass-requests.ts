@@ -2,13 +2,18 @@ import 'server-only';
 
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { appendAudit } from '@/lib/audit';
 import {
   academic_terms, cart_items, course_offerings, courses, departments,
   enroll_bypass_requests, enrollments, expert_scopes, majors, roles,
-  staff, students, user_roles, users,
+  staff, student_course_grants, students, user_roles, users,
 } from '@/db/schema';
+import { resolveStudentCurriculumScope } from '@/lib/enroll-curriculum-scope';
 import { notifyUserMultichannel } from '@/lib/messaging';
 import { evaluateStudentRegulationStatus } from '@/lib/regulations-engine';
+import { assertEnrollmentWrite } from '@/lib/enrollment-window';
+import { assertFinancialClearance } from '@/lib/enrollment-financial-gate';
+import { recountOffering } from '@/lib/enrollment-count';
 import {
   BYPASS_KIND_LABEL,
   BYPASS_REASON_LABEL,
@@ -29,19 +34,37 @@ export {
 
 const HOUR = 3600 * 1000;
 
+/** عبارت خوانا برای موضوع درخواست — «اخذ از ترم بالاتر» با «بدون رعایت …» نمی‌آید */
+function requestSubject(kind: string, title: string): string {
+  const k = kind as BypassKind;
+  if (k === 'HIGHER_TERM') return `اخذ درس «${title}» از ترم بالاتر`;
+  return `ثبت درس «${title}» بدون رعایت ${BYPASS_KIND_LABEL[k] ?? 'محدودیت'}`;
+}
+
+function overrideReason(kind: string): string {
+  const k = kind as BypassKind;
+  if (k === 'HIGHER_TERM') return 'تأیید درخواست اخذ از ترم بالاتر';
+  return `تأیید درخواست بدون رعایت ${BYPASS_KIND_LABEL[k] ?? 'محدودیت'}`;
+}
+
 function hoursOf(value: number | null | undefined, fallback: number): number {
   const n = Number(value ?? fallback);
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-/** آزادسازی صندلی رزروشده (هرگز منفی نمی‌شود) */
+/** آزادسازی صندلی رزروشده — با بازشماریِ کامل (هرگز منفی نمی‌شود) */
 export async function releaseReservedSeat(offeringId: number): Promise<void> {
-  await db.execute(sql`UPDATE "course_offerings" SET "enrolledCount" = GREATEST("enrolledCount" - 1, 0) WHERE id = ${offeringId}`);
+  await recountOffering(offeringId).catch(() => {});
 }
 
-/** رزرو اتمی صندلی؛ false یعنی ظرفیت پر است */
-async function claimSeat(offeringId: number): Promise<boolean> {
-  const rows = await db.update(course_offerings)
+/**
+ * رزرو اتمی صندلی؛ false یعنی ظرفیت پر است.
+ *
+ * این `+1` قفلِ ظرفیت است (ردیفِ درخواست هنوز ساخته نشده)؛ بلافاصله پس از
+ * درجِ ردیفِ bypass، شمارنده از تعریفِ یکتا بازشماری می‌شود (`recountOffering`).
+ */
+async function claimSeat(offeringId: number, exec?: any): Promise<boolean> {
+  const rows = await (exec ?? db).update(course_offerings)
     .set({ enrolledCount: sql`${course_offerings.enrolledCount} + 1` })
     .where(and(
       eq(course_offerings.id, offeringId),
@@ -178,6 +201,11 @@ export async function createBypassRequest(input: {
   const [term] = await db.select().from(academic_terms).where(eq(academic_terms.id, off.termId)).limit(1);
   if (!term) return { ok: false, error: 'ترم یافت نشد.' };
 
+  // ⏳ گیت پنجرهٔ انتخاب واحد (دفاع در عمق) — درخواست هم صندلی رزرو می‌کند،
+  // پس باید همان قید زمانی مسیر ثبت نهایی را داشته باشد.
+  const winGate = await assertEnrollmentWrite(term.id, 'ADD');
+  if (!winGate.ok) return { ok: false, error: winGate.error };
+
   const [dup] = await db.select({ id: enroll_bypass_requests.id })
     .from(enroll_bypass_requests)
     .innerJoin(course_offerings, eq(course_offerings.id, enroll_bypass_requests.offeringId))
@@ -189,7 +217,7 @@ export async function createBypassRequest(input: {
     .limit(1);
   if (dup) return { ok: false, error: 'برای این درس یک درخواست باز دارید.' };
 
-  // ✅ سقف واحد ترم: واحدهای ثبت‌شده + درخواست‌های باز + همین درس
+  // ✅ سقف واحد ترم: واحد‌های ثبت‌شده + درخواست‌های باز + همین درس
   {
     const [reg] = await db.select({
       units: sql<string>`COALESCE(SUM(${courses.units}), 0)`,
@@ -222,40 +250,53 @@ export async function createBypassRequest(input: {
       if (used > cap) {
         return {
           ok: false,
-          error: `سقف واحد مجاز این ترم ${cap} واحد است و با این درس ${used} واحد می‌شود. ابتدا واحدهای دیگر را حذف کنید.`,
+          error: `سقف واحد مجاز این ترم ${cap} واحد است و با این درس ${used} واحد می‌شود. ابتدا واحد‌های دیگر را حذف کنید.`,
         };
       }
     }
   }
 
-  if (!(await claimSeat(input.offeringId))) {
-    return { ok: false, error: 'ظرفیت این درس پر است.' };
-  }
-
   const managerHours = hoursOf(term.bypassManagerHours, 48);
   const managerDeadlineAt = new Date(Date.now() + managerHours * HOUR);
 
+  // رزرو + درجِ درخواست + بازشماری در **یک تراکنش**: هیچ لحظه‌ای رزروِ
+  // بی‌ردیف یا شمارندهٔ ناهمگام باقی نمی‌ماند و در صورت خطا هر دو برمی‌گردند.
+  let insertedId = 0;
   try {
-    const [ins] = await db.insert(enroll_bypass_requests).values({
-      studentId: input.studentId,
-      offeringId: input.offeringId,
-      termId: off.termId,
-      universityId: stu.universityId ?? term.universityId ?? null,
-      kind: input.kind,
-      status: 'PENDING_MANAGER',
-      managerDeadlineAt,
-      seatReserved: 1,
-    }).returning({ id: enroll_bypass_requests.id });
-
-    const managers = await managerUserIdsForCourse(off.courseId);
-    await notify(managers, 'BYPASS_SUBMITTED',
-      `درخواست ${stu.firstName ?? ''} ${stu.lastName ?? ''} برای ثبت درس «${off.courseTitle}» بدون رعایت ${BYPASS_KIND_LABEL[input.kind]} ثبت شد. مهلت بررسی: ${faDate(managerDeadlineAt)}.`);
-
-    return { ok: true, id: ins.id };
+    await db.transaction(async (tx) => {
+      if (!(await claimSeat(input.offeringId, tx))) {
+        const err = new Error('SEAT_FULL') as Error & { code?: string };
+        err.code = 'SEAT_FULL';
+        throw err;
+      }
+      const [ins] = await tx.insert(enroll_bypass_requests).values({
+        studentId: input.studentId,
+        offeringId: input.offeringId,
+        termId: off.termId,
+        universityId: stu.universityId ?? term.universityId ?? null,
+        kind: input.kind,
+        status: 'PENDING_MANAGER',
+        managerDeadlineAt,
+        seatReserved: 1,
+      }).returning({ id: enroll_bypass_requests.id });
+      insertedId = ins.id;
+      // شمارنده = REGISTERED + رزرو‌های معتبر؛ نه یک «+1» کورِ دیگر
+      await recountOffering(input.offeringId, tx);
+    });
   } catch (e) {
+    if ((e as { code?: string })?.code === 'SEAT_FULL') {
+      return { ok: false, error: 'ظرفیت این درس پر است.' };
+    }
+    // بهترین تلاش: شمارنده را با واقعیت هم‌تراز کن (اگر چیزی نیمه‌کاره مانده باشد)
     await releaseReservedSeat(input.offeringId);
     return { ok: false, error: `ثبت درخواست ناموفق بود: ${(e as Error).message}` };
   }
+
+  const managers = await managerUserIdsForCourse(off.courseId);
+  await notify(managers, 'BYPASS_SUBMITTED',
+    `درخواست ${stu.firstName ?? ''} ${stu.lastName ?? ''} برای ${requestSubject(input.kind, off.courseTitle)} ثبت شد. مهلت بررسی: ${faDate(managerDeadlineAt)}.`);
+
+  return { ok: true, id: insertedId };
 }
 
 /** درخواست‌های بازِ یک دانشجو (برای نمایش در صفحهٔ انتخاب واحد) */
@@ -340,34 +381,92 @@ export async function bypassOverviewForVice(): Promise<BypassRequestRow[]> {
 }
 
 /** ثبت نهایی درس پس از تأیید (صندلی از قبل رزرو شده است) */
-async function fulfillEnrollment(requestId: number, actorUserId: number): Promise<{ ok: boolean; error?: string }> {
+async function fulfillEnrollment(requestId: number, actorUserId: number, exec?: any): Promise<{ ok: boolean; error?: string }> {
   const [req] = await db.select().from(enroll_bypass_requests).where(eq(enroll_bypass_requests.id, requestId)).limit(1);
   if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
 
-  const [stu] = await db.select({ universityId: students.universityId }).from(students).where(eq(students.id, req.studentId)).limit(1);
+  const [stu] = await db
+    .select({ universityId: students.universityId, status: students.status })
+    .from(students)
+    .where(eq(students.id, req.studentId))
+    .limit(1);
 
-  await db.insert(enrollments).values({
+  // ── گیت‌های تأیید ────────────────────────────────────────────────────────
+  // پیش‌تر این تابع بی‌قیدوشرط ثبت می‌کرد: نه وضعیت دانشجو، نه پنجرهٔ زمانی،
+  // نه تسویهٔ مالی. یعنی «تأیید درخواست» یک کلید همه‌کاره برای دور زدن گیت بدهی
+  // و پنجره بود. اکنون:
+  //   ۱) دانشجو باید ACTIVE باشد.
+  //   ۲) زمان *ثبت درخواست* باید داخل پنجرهٔ انتخاب واحد بوده باشد (تأیید دیرهنگام
+  //      مجاز است، ولی درخواستِ ساخته‌شده بیرون از پنجره پذیرفته نمی‌شود).
+  //   ۳) تسویهٔ مالی همان ترم الزامی است — bypass فقط برای پیش‌نیاز/تداخل است،
+  //      نه برای بدهی.
+  if (!stu || stu.status !== 'ACTIVE') {
+    return { ok: false, error: 'وضعیت دانشجو برای ثبت انتخاب واحد فعال نیست.' };
+  }
+
+  const [term] = await db.select().from(academic_terms).where(eq(academic_terms.id, req.termId)).limit(1);
+  if (term) {
+    const at = req.createdAt ? new Date(req.createdAt) : new Date();
+    const start = term.enrollmentStartDate ? new Date(term.enrollmentStartDate) : null;
+    const end = term.enrollmentEndDate ? new Date(term.enrollmentEndDate) : null;
+    if ((start && at < start) || (end && at > end)) {
+      return { ok: false, error: 'این درخواست بیرون از پنجرهٔ انتخاب واحد ثبت شده است؛ قابل تأیید نیست.' };
+    }
+  }
+
+  const finGate = await assertFinancialClearance(req.studentId, req.termId, stu.universityId ?? null);
+  if (!finGate.ok) {
+    return { ok: false, error: `${finGate.error} (درخواست بدون رعایت پیش‌نیاز/تداخل، گیت تسویهٔ مالی را دور نمی‌زند.)` };
+  }
+
+  const reason = overrideReason(req.kind);
+  await (exec ?? db).insert(enrollments).values({
     studentId: req.studentId,
     offeringId: req.offeringId,
     status: 'REGISTERED',
     universityId: stu?.universityId ?? null,
     enrollOverride: 1,
-    enrollOverrideReason: `تأیید درخواست بدون رعایت ${BYPASS_KIND_LABEL[req.kind as BypassKind] ?? 'محدودیت'}`,
+    enrollOverrideReason: reason,
     enrolledByUserId: actorUserId,
   }).onConflictDoUpdate({
     target: [enrollments.studentId, enrollments.offeringId],
     set: {
       status: 'REGISTERED',
       enrollOverride: 1,
-      enrollOverrideReason: `تأیید درخواست بدون رعایت ${BYPASS_KIND_LABEL[req.kind as BypassKind] ?? 'محدودیت'}`,
+      enrollOverrideReason: reason,
       enrolledByUserId: actorUserId,
     },
   });
 
-  await db.delete(cart_items).where(and(
+  await (exec ?? db).delete(cart_items).where(and(
     eq(cart_items.studentId, req.studentId),
     eq(cart_items.offeringId, req.offeringId),
   ));
+
+  // درخواست «اخذ از ترم بالاتر» پس از تأیید، درس را برای این دانشجو در چارت
+  // باز می‌کند تا در کاتالوگ/گیت‌های بعدی هم مجاز بماند (همان مکانیزم تخصیص مدیر گروه).
+  if (req.kind === 'HIGHER_TERM') {
+    try {
+      const [off] = await db
+        .select({ courseId: course_offerings.courseId })
+        .from(course_offerings)
+        .where(eq(course_offerings.id, req.offeringId))
+        .limit(1);
+      if (off) {
+        const scope = await resolveStudentCurriculumScope(req.studentId);
+        await (exec ?? db).insert(student_course_grants).values({
+          studentId: req.studentId,
+          courseId: off.courseId,
+          curriculumVersionId: scope.versionId,
+          termOrdinal: scope.recommendedByCourse.get(off.courseId) ?? null,
+          reason: `تأیید درخواست اخذ از ترم بالاتر #${req.id}`,
+          grantedByUserId: actorUserId,
+        }).onConflictDoNothing();
+      }
+    } catch {
+      /* ثبت تخصیص نباید ثبت‌نام تأییدشده را متوقف کند */
+    }
+  }
 
   return { ok: true };
 }
@@ -379,6 +478,8 @@ export async function approveBypassRequest(input: {
   requestId: number;
   actorUserId: number;
   actorRole: BypassActorRole;
+  /** یادداشت اختیاری تأییدکننده — فقط در ردیفِ حسابرسی ثبت می‌شود */
+  note?: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
   const [req] = await db.select().from(enroll_bypass_requests).where(eq(enroll_bypass_requests.id, input.requestId)).limit(1);
   if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
@@ -386,17 +487,40 @@ export async function approveBypassRequest(input: {
     return { ok: false, error: 'این درخواست قبلاً بسته شده است.' };
   }
 
-  const done = await fulfillEnrollment(input.requestId, input.actorUserId);
+  // تصمیم + ثبت خودکار درس + ردیف حسابرسی در **یک تراکنش**: شکستِ نوشتنِ
+  // حسابرسی، تأیید را هم برمی‌گرداند (تصمیم بدون رد حسابرسی کامیت نمی‌شود).
+  const done = await db.transaction(async (tx) => {
+    const enrolled = await fulfillEnrollment(input.requestId, input.actorUserId, tx);
+    if (!enrolled.ok) return enrolled;
+    await tx.update(enroll_bypass_requests).set({
+      status: 'APPROVED',
+      decidedRole: input.actorRole,
+      decidedByUserId: input.actorUserId,
+      decidedAt: new Date(),
+      seatReserved: 0,
+      updatedAt: new Date(),
+    }).where(eq(enroll_bypass_requests.id, input.requestId));
+    await appendAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: 'bypass_request_approved',
+      entityType: 'enroll_bypass_requests',
+      entityId: input.requestId,
+      details: JSON.stringify({
+        studentId: req.studentId,
+        offeringId: req.offeringId,
+        kind: req.kind,
+        from: req.status,
+        to: 'APPROVED',
+        ...(input.note?.trim() ? { note: input.note.trim() } : {}),
+      }),
+    });
+    return { ok: true };
+  });
   if (!done.ok) return done;
 
-  await db.update(enroll_bypass_requests).set({
-    status: 'APPROVED',
-    decidedRole: input.actorRole,
-    decidedByUserId: input.actorUserId,
-    decidedAt: new Date(),
-    seatReserved: 0,
-    updatedAt: new Date(),
-  }).where(eq(enroll_bypass_requests.id, input.requestId));
+  // تبدیلِ رزرو به ثبت‌نام: هم ردیفِ REGISTERED ساخته شد و هم seatReserved=0 شد.
+  // بازشماری پس از هر دو نوشتن، شمارشِ مضاعفِ همان صندلی را قطعی حذف می‌کند.
+  await recountOffering(req.offeringId);
 
   const stu = await studentNameAndMajor(req.studentId);
   const [off] = await db.select({ courseTitle: courses.title })
@@ -405,7 +529,7 @@ export async function approveBypassRequest(input: {
 
   if (stu) {
     await notify([stu.userId], 'BYPASS_APPROVED',
-      `درخواست ثبت درس «${off?.courseTitle ?? ''}» بدون رعایت ${BYPASS_KIND_LABEL[req.kind as BypassKind] ?? 'محدودیت'} تأیید شد و درس به‌صورت خودکار در انتخاب واحد شما ثبت گردید.`);
+      `درخواست شما برای ${requestSubject(req.kind, off?.courseTitle ?? '')} تأیید شد و درس به‌صورت خودکار در انتخاب واحد شما ثبت گردید.`);
   }
   return { ok: true };
 }
@@ -429,16 +553,32 @@ export async function rejectBypassRequest(input: {
     return { ok: false, error: 'این درخواست قبلاً بسته شده است.' };
   }
 
-  await db.update(enroll_bypass_requests).set({
-    status: 'REJECTED',
-    reasonCode: input.reasonCode,
-    reasonText: input.reasonText ?? null,
-    decidedRole: input.actorRole,
-    decidedByUserId: input.actorUserId,
-    decidedAt: new Date(),
-    seatReserved: 0,
-    updatedAt: new Date(),
-  }).where(eq(enroll_bypass_requests.id, input.requestId));
+  await db.transaction(async (tx) => {
+    await tx.update(enroll_bypass_requests).set({
+      status: 'REJECTED',
+      reasonCode: input.reasonCode,
+      reasonText: input.reasonText ?? null,
+      decidedRole: input.actorRole,
+      decidedByUserId: input.actorUserId,
+      decidedAt: new Date(),
+      seatReserved: 0,
+      updatedAt: new Date(),
+    }).where(eq(enroll_bypass_requests.id, input.requestId));
+    await appendAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: 'bypass_request_rejected',
+      entityType: 'enroll_bypass_requests',
+      entityId: input.requestId,
+      details: JSON.stringify({
+        studentId: req.studentId,
+        offeringId: req.offeringId,
+        kind: req.kind,
+        from: req.status,
+        to: 'REJECTED',
+        reason: input.reasonText?.trim() || input.reasonCode,
+      }),
+    });
+  });
 
   if (req.seatReserved) await releaseReservedSeat(req.offeringId);
 
@@ -451,7 +591,7 @@ export async function rejectBypassRequest(input: {
     const reason = BYPASS_REASON_LABEL[input.reasonCode] ?? input.reasonCode;
     const extra = (input.reasonText ?? '').trim();
     await notify([stu.userId], 'BYPASS_REJECTED',
-      `درخواست ثبت درس «${off?.courseTitle ?? ''}» بدون رعایت ${BYPASS_KIND_LABEL[req.kind as BypassKind] ?? 'محدودیت'} رد شد. دلیل: ${reason}.${extra ? ` ${extra}` : ''} این درس طبق قوانین آموزشی برایتان ثبت نشد.`);
+      `درخواست شما برای ${requestSubject(req.kind, off?.courseTitle ?? '')} رد شد. دلیل: ${reason}.${extra ? ` ${extra}` : ''} این درس طبق قوانین آموزشی برایتان ثبت نشد.`);
   }
   return { ok: true };
 }
@@ -483,11 +623,49 @@ export async function returnBypassRequest(input: {
 
   if (input.target === 'MANAGER') {
     const deadline = new Date(now.getTime() + hoursOf(term?.bypassManagerHours, 48) * HOUR);
-    await db.update(enroll_bypass_requests).set({
-      status: 'PENDING_MANAGER',
-      managerDeadlineAt: deadline,
-      expertDeadlineAt: null,
-      escalatedAt: null,
+    await db.transaction(async (tx) => {
+      await tx.update(enroll_bypass_requests).set({
+        status: 'PENDING_MANAGER',
+        managerDeadlineAt: deadline,
+        expertDeadlineAt: null,
+        escalatedAt: null,
+        managerReminderAt: null,
+        expertReminderAt: null,
+        studentWarnedAt: null,
+        decidedRole: null,
+        decidedByUserId: null,
+        decidedAt: null,
+        updatedAt: now,
+      }).where(eq(enroll_bypass_requests.id, input.requestId));
+      await appendAudit(tx, {
+        actorUserId: input.actorUserId,
+        action: 'bypass_request_returned',
+        entityType: 'enroll_bypass_requests',
+        entityId: input.requestId,
+        details: JSON.stringify({
+          studentId: req.studentId,
+          offeringId: req.offeringId,
+          kind: req.kind,
+          from: req.status,
+          to: 'PENDING_MANAGER',
+        }),
+      });
+    });
+
+    if (off) {
+      const managers = await managerUserIdsForCourse(off.courseId);
+      await notify(managers, 'BYPASS_SUBMITTED',
+        `درخواست ${stu ? `${stu.firstName} ${stu.lastName}` : 'دانشجو'} برای ${requestSubject(req.kind, off.courseTitle)} از سوی معاون آموزش برای بررسی مجدد به شما بازگردانده شد. مهلت بررسی: ${faDate(deadline)}.`);
+    }
+    return { ok: true };
+  }
+
+  const deadline = new Date(now.getTime() + hoursOf(term?.bypassExpertHours, 12) * HOUR);
+  await db.transaction(async (tx) => {
+    await tx.update(enroll_bypass_requests).set({
+      status: 'ESCALATED_EXPERT',
+      expertDeadlineAt: deadline,
+      escalatedAt: now,
       managerReminderAt: null,
       expertReminderAt: null,
       studentWarnedAt: null,
@@ -496,34 +674,26 @@ export async function returnBypassRequest(input: {
       decidedAt: null,
       updatedAt: now,
     }).where(eq(enroll_bypass_requests.id, input.requestId));
-
-    if (off) {
-      const managers = await managerUserIdsForCourse(off.courseId);
-      await notify(managers, 'BYPASS_SUBMITTED',
-        `درخواست ${stu ? `${stu.firstName} ${stu.lastName}` : 'دانشجو'} برای ثبت درس «${off.courseTitle}» بدون رعایت ${kindLabel} از سوی معاون آموزش برای بررسی مجدد به شما بازگردانده شد. مهلت بررسی: ${faDate(deadline)}.`);
-    }
-    return { ok: true };
-  }
-
-  const deadline = new Date(now.getTime() + hoursOf(term?.bypassExpertHours, 12) * HOUR);
-  await db.update(enroll_bypass_requests).set({
-    status: 'ESCALATED_EXPERT',
-    expertDeadlineAt: deadline,
-    escalatedAt: now,
-    managerReminderAt: null,
-    expertReminderAt: null,
-    studentWarnedAt: null,
-    decidedRole: null,
-    decidedByUserId: null,
-    decidedAt: null,
-    updatedAt: now,
-  }).where(eq(enroll_bypass_requests.id, input.requestId));
+    await appendAudit(tx, {
+      actorUserId: input.actorUserId,
+      action: 'bypass_request_escalated',
+      entityType: 'enroll_bypass_requests',
+      entityId: input.requestId,
+      details: JSON.stringify({
+        studentId: req.studentId,
+        offeringId: req.offeringId,
+        kind: req.kind,
+        from: req.status,
+        to: 'ESCALATED_EXPERT',
+      }),
+    });
+  });
 
   if (off) {
     const experts = await expertUserIdsForMajor(stu?.majorId ?? null);
     if (experts.length) {
       await notify(experts, 'BYPASS_ESCALATED_TO_EXPERT',
-        `درخواست ${stu ? `${stu.firstName} ${stu.lastName}` : 'دانشجو'} برای ثبت درس «${off.courseTitle}» بدون رعایت ${kindLabel} از سوی معاون آموزش با دستور بررسی به شما ارجاع شد. مهلت بررسی: ${faDate(deadline)}.`);
+        `درخواست ${stu ? `${stu.firstName} ${stu.lastName}` : 'دانشجو'} برای ${requestSubject(req.kind, off.courseTitle)} از سوی معاون آموزش با دستور بررسی به شما ارجاع شد. مهلت بررسی: ${faDate(deadline)}.`);
     }
   }
   return { ok: true };
@@ -536,8 +706,24 @@ export async function cancelBypassRequest(requestId: number, studentId: number):
   if (!['PENDING_MANAGER', 'ESCALATED_EXPERT'].includes(req.status)) {
     return { ok: false, error: 'این درخواست قابل لغو نیست.' };
   }
-  await db.update(enroll_bypass_requests).set({ status: 'CANCELLED', seatReserved: 0, updatedAt: new Date() })
-    .where(eq(enroll_bypass_requests.id, requestId));
+  const stu = await studentNameAndMajor(req.studentId);
+  await db.transaction(async (tx) => {
+    await tx.update(enroll_bypass_requests).set({ status: 'CANCELLED', seatReserved: 0, updatedAt: new Date() })
+      .where(eq(enroll_bypass_requests.id, requestId));
+    await appendAudit(tx, {
+      actorUserId: stu?.userId ?? null,
+      action: 'bypass_request_cancelled',
+      entityType: 'enroll_bypass_requests',
+      entityId: requestId,
+      details: JSON.stringify({
+        studentId: req.studentId,
+        offeringId: req.offeringId,
+        kind: req.kind,
+        from: req.status,
+        to: 'CANCELLED',
+      }),
+    });
+  });
   if (req.seatReserved) await releaseReservedSeat(req.offeringId);
   return { ok: true };
 }
@@ -574,18 +760,33 @@ export async function runBypassDeadlines(): Promise<{
       if (req.managerDeadlineAt.getTime() <= now.getTime()) {
         const expertHours = hoursOf(row.term.bypassExpertHours, 12);
         const expertDeadlineAt = new Date(now.getTime() + expertHours * HOUR);
-        await db.update(enroll_bypass_requests).set({
-          status: 'ESCALATED_EXPERT',
-          escalatedAt: now,
-          expertDeadlineAt,
-          updatedAt: now,
-        }).where(eq(enroll_bypass_requests.id, req.id));
+        await db.transaction(async (tx) => {
+          await tx.update(enroll_bypass_requests).set({
+            status: 'ESCALATED_EXPERT',
+            escalatedAt: now,
+            expertDeadlineAt,
+            updatedAt: now,
+          }).where(eq(enroll_bypass_requests.id, req.id));
+          await appendAudit(tx, {
+            actorUserId: null,
+            action: 'bypass_request_escalated',
+            entityType: 'enroll_bypass_requests',
+            entityId: req.id,
+            details: JSON.stringify({
+              studentId: req.studentId,
+              offeringId: req.offeringId,
+              kind: req.kind,
+              from: req.status,
+              to: 'ESCALATED_EXPERT',
+            }),
+          });
+        });
         stats.escalated += 1;
 
         const experts = await expertUserIdsForMajor(stu?.majorId ?? null);
         const targets = experts.length ? experts : await viceEducationUserIds();
         await notify(targets, 'BYPASS_ESCALATED_TO_EXPERT',
-          `درخواست ${stu?.firstName ?? ''} ${stu?.lastName ?? ''} برای درس «${row.courseTitle}» بدون رعایت ${kindLabel} به دلیل عدم پاسخ مدیر گروه به شما ارجاع شد. مهلت بررسی: ${faDate(expertDeadlineAt)}.`);
+          `درخواست ${stu?.firstName ?? ''} ${stu?.lastName ?? ''} برای ${requestSubject(req.kind, row.courseTitle)} به دلیل عدم پاسخ مدیر گروه به شما ارجاع شد. مهلت بررسی: ${faDate(expertDeadlineAt)}.`);
         continue;
       }
 
@@ -605,31 +806,47 @@ export async function runBypassDeadlines(): Promise<{
     const expertDeadline = req.expertDeadlineAt;
     if (expertDeadline) {
       if (expertDeadline.getTime() <= now.getTime()) {
-        await db.update(enroll_bypass_requests).set({
-          status: 'AUTO_REJECTED',
-          reasonCode: 'NO_RESPONSE',
-          decidedRole: 'SYSTEM',
-          decidedAt: now,
-          seatReserved: 0,
-          updatedAt: now,
-        }).where(eq(enroll_bypass_requests.id, req.id));
+        await db.transaction(async (tx) => {
+          await tx.update(enroll_bypass_requests).set({
+            status: 'AUTO_REJECTED',
+            reasonCode: 'NO_RESPONSE',
+            decidedRole: 'SYSTEM',
+            decidedAt: now,
+            seatReserved: 0,
+            updatedAt: now,
+          }).where(eq(enroll_bypass_requests.id, req.id));
+          await appendAudit(tx, {
+            actorUserId: null,
+            action: 'bypass_request_auto_rejected',
+            entityType: 'enroll_bypass_requests',
+            entityId: req.id,
+            details: JSON.stringify({
+              studentId: req.studentId,
+              offeringId: req.offeringId,
+              kind: req.kind,
+              from: req.status,
+              to: 'AUTO_REJECTED',
+              reason: 'NO_RESPONSE',
+            }),
+          });
+        });
         if (req.seatReserved) await releaseReservedSeat(req.offeringId);
         stats.expired += 1;
 
         if (stu) {
           await notify([stu.userId], 'BYPASS_AUTO_REJECTED',
-            `درس «${row.courseTitle}» به دلیل عدم رعایت ${kindLabel} و طبق قوانین آموزشی برایتان ثبت نشد (بدون پاسخ در مهلت تعیین‌شده). برای پیگیری به آموزش ${stu.majorName ?? 'رشته'} مراجعه کنید.`);
+            `درخواست شما برای ${requestSubject(req.kind, row.courseTitle)} به دلیل عدم پاسخ در مهلت تعیین‌شده طبق قوانین آموزشی پذیرفته نشد. برای پیگیری به آموزش ${stu.majorName ?? 'رشته'} مراجعه کنید.`);
         }
         const vice = await viceEducationUserIds();
         await notify(vice, 'BYPASS_VICE_NOTICE',
-          `یک درخواست بدون رعایت ${kindLabel} برای درس «${row.courseTitle}» (${stu?.firstName ?? ''} ${stu?.lastName ?? ''}) در مهلت پاسخ‌دادهی بی‌پاسخ ماند و به‌صورت خودکار رد شد. جهت بررسی به داشبورد معاون آموزش مراجعه فرمایید.`);
+          `یک درخواست «${kindLabel}» برای درس «${row.courseTitle}» (${stu?.firstName ?? ''} ${stu?.lastName ?? ''}) در مهلت پاسخ‌دادهی بی‌پاسخ ماند و به‌صورت خودکار رد شد. جهت بررسی به داشبورد معاون آموزش مراجعه فرمایید.`);
         continue;
       }
 
       if (!req.studentWarnedAt && expertDeadline.getTime() - warningMs <= now.getTime()) {
         if (stu) {
           await notify([stu.userId], 'BYPASS_STUDENT_FOLLOWUP_WARNING',
-            `درخواست شما برای ثبت درس «${row.courseTitle}» بدون رعایت ${kindLabel} هنوز بررسی نشده است. لطفاً سریعاً از آموزش رشته پیگیری کنید، وگرنه این درس برایتان ثبت نخواهد شد.`);
+            `درخواست شما برای ${requestSubject(req.kind, row.courseTitle)} هنوز بررسی نشده است. لطفاً سریعاً از آموزش رشته پیگیری کنید، وگرنه این درس برایتان ثبت نخواهد شد.`);
         }
         await db.update(enroll_bypass_requests).set({ studentWarnedAt: now, updatedAt: now })
           .where(eq(enroll_bypass_requests.id, req.id));

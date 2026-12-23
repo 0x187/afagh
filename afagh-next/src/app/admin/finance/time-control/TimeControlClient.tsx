@@ -3,6 +3,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LockState } from '@/lib/finance-time-control';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500';
@@ -11,7 +13,7 @@ const btnCls =
   'rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50';
 
 const fa = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString('fa-IR') : '—';
+  iso ? formatJalaliDateTime(iso) : '—';
 
 /** Date → مقدار محلیِ input[type=datetime-local] (بدون منطقهٔ زمانی) */
 function toLocalInput(iso: string | null | undefined): string {
@@ -32,10 +34,20 @@ export default function TimeControlClient({ initial }: { initial: LockState }) {
   const [closesAt, setClosesAt] = useState(toLocalInput(initial.period?.closesAt));
   const [isLocked, setIsLocked] = useState(initial.period?.isLocked ?? false);
 
-  function save() {
+    function save() {
     setMsg(null);
     if (!opensAt || !closesAt) {
-      setMsg({ ok: false, text: 'تاریخ شروع و پایان دوره الزامی است' });
+      setMsg({ ok: false, text: 'تاریخ شروع و پایان دوره الزامی است.' });
+      return;
+    }
+    const opens = new Date(opensAt);
+    const closes = new Date(closesAt);
+    if (Number.isNaN(opens.getTime()) || Number.isNaN(closes.getTime())) {
+      setMsg({ ok: false, text: 'تاریخ شروع یا پایان معتبر نیست.' });
+      return;
+    }
+    if (opens >= closes) {
+      setMsg({ ok: false, text: 'تاریخ شروع باید قبل از تاریخ پایان باشد.' });
       return;
     }
     startTransition(async () => {
@@ -44,12 +56,10 @@ export default function TimeControlClient({ initial }: { initial: LockState }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            // اگر دوره‌ای از قبل هست، همان به‌روز می‌شود؛ وگرنه دورهٔ جدید ثبت می‌شود
             ...(initial.period ? { id: initial.period.id } : {}),
             periodName,
-            // datetime-local = زمان محلی کاربر → ISO برای سرور
-            opensAt: new Date(opensAt).toISOString(),
-            closesAt: new Date(closesAt).toISOString(),
+            opensAt: opens.toISOString(),
+            closesAt: closes.toISOString(),
             isLocked,
           }),
         });
@@ -61,7 +71,7 @@ export default function TimeControlClient({ initial }: { initial: LockState }) {
           setMsg({ ok: false, text: data.error || 'خطا در ذخیرهٔ دورهٔ مالی' });
         }
       } catch (e) {
-        setMsg({ ok: false, text: e instanceof Error ? e.message : 'خطای ناشناخته' });
+        setMsg({ ok: false, text: e instanceof Error ? e.message : 'خطایی ناشناخته' });
       }
     });
   }
@@ -113,12 +123,12 @@ export default function TimeControlClient({ initial }: { initial: LockState }) {
 
           <label className={labelCls}>
             <span>آغاز دوره (تاریخ و ساعت)</span>
-            <input type="datetime-local" className={inputCls} value={opensAt} onChange={(e) => setOpensAt(e.target.value)} />
+            <JalaliDateTimeInput className="w-full" value={opensAt} onChange={setOpensAt} showPicker={false} />
           </label>
 
           <label className={labelCls}>
             <span>پایان دوره (تاریخ و ساعت)</span>
-            <input type="datetime-local" className={inputCls} value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
+            <JalaliDateTimeInput className="w-full" value={closesAt} onChange={setClosesAt} showPicker={false} />
           </label>
         </div>
 
@@ -131,6 +141,30 @@ export default function TimeControlClient({ initial }: { initial: LockState }) {
           />
           قفل دستی دوره (حتی داخل بازه هم ثبت مالی ممنوع شود)
         </label>
+
+        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+          <p className="font-bold text-slate-700">پیش‌نمایش وضعیت</p>
+          <p className="mt-1">
+            {opensAt && closesAt
+              ? (new Date(opensAt) < new Date(closesAt)
+                  ? `دوره از ${fa(new Date(opensAt).toISOString())} تا ${fa(new Date(closesAt).toISOString())} فعال خواهد بود.`
+                  : 'بازهٔ زمانی نامعتبر است: شروع باید قبل از پایان باشد.')
+              : 'برای مشاهدهٔ پیش‌نمایش، شروع و پایان دوره را وارد کنید.'}
+          </p>
+          {isLocked && <p className="mt-1 text-rose-700">قفل دستی فعال است و ثبت مالی مسدود می‌شود.</p>}
+        </div>
+
+        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+          <p className="font-bold text-slate-700">پیش‌نمایش وضعیت</p>
+          <p className="mt-1">
+            {opensAt && closesAt
+              ? (new Date(opensAt) < new Date(closesAt)
+                  ? `دوره از ${fa(new Date(opensAt).toISOString())} تا ${fa(new Date(closesAt).toISOString())} فعال خواهد بود.`
+                  : 'بازهٔ زمانی نامعتبر است: شروع باید قبل از پایان باشد.')
+              : 'برای مشاهدهٔ پیش‌نمایش، شروع و پایان دوره را وارد کنید.'}
+          </p>
+          {isLocked && <p className="mt-1 text-rose-700">قفل دستی فعال است و ثبت مالی مسدود می‌شود.</p>}
+        </div>
 
         {msg && (
           <p className={`mt-3 rounded-lg px-3 py-2 text-xs ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>

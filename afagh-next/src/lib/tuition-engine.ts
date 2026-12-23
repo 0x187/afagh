@@ -1,11 +1,11 @@
 import 'server-only';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  academic_terms, course_offerings, courses, enrollments, student_ledger,
+  academic_terms, course_modes, course_offerings, courses, enrollments, student_ledger,
   students, tuition_rules, tuition_coefficients, subject_fee_types, student_subject_fees,
 } from '@/db/schema';
-import { student_tuition_overrides } from '@/db/schema-welfare';
+import { student_course_tuition_overrides, student_tuition_overrides } from '@/db/schema-welfare';
 
 /**
  * موتور شهریهٔ آفاق — بدون هیچ نرخ سخت‌کد.
@@ -30,7 +30,7 @@ export type { TermType, ResolvedRule, FeeRuleParams, FeeRuleLike } from './tuiti
 import { normalizeEquivFixedMode, termTypeOf, toNum,
   type EquivFixedMode, type FeeRuleParams, type ResolvedRule, type TermType } from './tuition-rules';
 import { resolveTuitionRule } from './tuition-resolver';
-import { bucketCourseUnits } from './finance-rules';
+import { bucketCourseUnits, tuitionAppliesForMode } from './finance-rules';
 import { getSetting } from './settings';
 import { createLogger } from './logger';
 
@@ -237,6 +237,24 @@ export async function computeTermTuition(
   const override = await findActiveTuitionOverride(studentId, termId);
   const overrideRate = override ? toNum(override.perUnitAmount) : 0;
 
+  // شهریهٔ ویژهٔ «یک درس» (دقیق‌تر از override کلِ دانشجو) — نگاشت courseId → نرخ واحد
+  const perCourseOverrides = new Map<number, number>();
+  try {
+    const rowsO = await db
+      .select()
+      .from(student_course_tuition_overrides)
+      .where(and(
+        eq(student_course_tuition_overrides.studentId, studentId),
+        eq(student_course_tuition_overrides.isActive, 1),
+      ));
+    for (const o of rowsO) {
+      if (o.termId !== null && o.termId !== termId) continue;
+      perCourseOverrides.set(o.courseId, toNum(o.perUnitAmount));
+    }
+  } catch {
+    // نبودِ جدول نباید محاسبهٔ شهریه را بشکند
+  }
+
   // شهریهٔ ثابت — یک‌بار به ازای نوع ترم؛ فقط قواعد سطح ترم (بدون offeringType)
   const fixedRule = resolveTuitionRule(feeRules, {
     degreeLevelId, majorId, termType, entryYear, termLevelOnly: true, universityId,
@@ -249,6 +267,7 @@ export async function computeTermTuition(
   // دروس ثبت‌شدهٔ دانشجو در این ترم + نوع گذراندن هر درس
   const rows = await db
     .select({
+      courseId: courses.id,
       courseCode: courses.code,
       courseTitle: courses.title,
       units: courses.units,
@@ -272,7 +291,23 @@ export async function computeTermTuition(
   let variableTuition = 0;
   for (const r of rows) {
     const units = toNum(r.units);
-    // فرمول ویژه: نرخ واحدِ اختصاصی برای همهٔ دروس (بدون سطل‌بندی نوع درس)
+    // ① شهریهٔ ویژهٔ همین درس (بالاترین اولویت)
+    const courseRate = perCourseOverrides.get(r.courseId);
+    if (courseRate !== undefined) {
+      const amount = Math.round(units * courseRate);
+      variableTuition += amount;
+      lines.push({
+        courseCode: r.courseCode,
+        courseTitle: r.courseTitle,
+        offeringType: r.offeringType,
+        units,
+        perUnit: courseRate,
+        amount,
+      });
+      continue;
+    }
+
+    // ② فرمول ویژهٔ دانشجو: نرخ واحدِ اختصاصی برای همهٔ دروس
     if (override) {
       const amount = Math.round(units * overrideRate);
       variableTuition += amount;
@@ -290,7 +325,7 @@ export async function computeTermTuition(
       degreeLevelId, majorId, termType, entryYear, offeringType: r.offeringType, universityId,
     });
     const src = rule ?? fixedRule;
-    // نرخ هر واحد بر حسب نوع درس (نظری/عملی/عمومی) + سطل‌بندی واحدهای درس
+    // نرخ هر واحد بر حسب نوع درس (نظری/عملی/عمومی) + سطل‌بندی واحد‌های درس
     const buckets = bucketCourseUnits(r);
     const amount = Math.round(
       buckets.theory * toNum(src?.perUnitTheory ?? 0) +
@@ -390,11 +425,12 @@ export async function chargeTermTuition(
   // شارژ همزمانِ یک ترم دو ردیف نسازد (بک‌استاپ: ایندکس یکتای جزئی
   // uq_student_ledger_tuition_charge). universityId همیشه ست می‌شود.
   return db.transaction(async (tx) => {
-    const [stu] = await tx.select({ universityId: students.universityId })
+    const [stu] = await tx.select({ universityId: students.universityId, studyingMode: students.studyingMode })
       .from(students).where(eq(students.id, studentId)).limit(1);
     if (!stu) throw new Error('دانشجو یافت نشد');
     if (stu.universityId === null) throw new Error('دانشگاه دانشجو نامشخص است؛ شارژ ممکن نیست');
 
+    // 🔒 قفل ردیف شارژ پیش از گیت — تا دو فراخوانی همزمان سریال شوند
     const [existing] = await tx
       .select({ id: student_ledger.id })
       .from(student_ledger)
@@ -405,6 +441,23 @@ export async function chargeTermTuition(
       ))
       .limit(1)
       .for('update');
+
+    // 🎓 گیت شمول شهریه (ماتریس ۱): کد دورهٔ معاف اقلام TUITION_* نمیگیرد.
+    // fail-closed مشمول: کد تهی یا بدون رکورد در course_modes → رفتار فعلی.
+    const cmRows = await tx
+      .select({ code: course_modes.code, appliesTuition: course_modes.appliesTuition })
+      .from(course_modes)
+      .where(or(eq(course_modes.universityId, stu.universityId), isNull(course_modes.universityId)));
+    if (!tuitionAppliesForMode(stu.studyingMode, cmRows)) {
+      const descExempt = `معاف از سیستم شهریه — کد دوره «${stu.studyingMode ?? '—'}»`;
+      if (existing) {
+        // شارژ قبلی صفر می‌شود (معافیتِ بعد از شارژ = بازگشت مالی)
+        await tx.update(student_ledger)
+          .set({ amount: '0', description: descExempt })
+          .where(eq(student_ledger.id, existing.id));
+      }
+      return { charged: 0, totalTuition: 0 };
+    }
 
     // چیزی برای شارژ نیست و پیش‌تر هم شارژی ثبت نشده → هیچ کاری لازم نیست
     if (amount === 0 && !existing) return { charged: 0, totalTuition: t.totalTuition };

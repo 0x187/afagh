@@ -4,7 +4,7 @@
  * اکشن‌های ماژول «تبدیل اطلاعات سازمان سنجش»
  *
  * جریان ۶ مرحله‌ای:
- *   فایل‌ها → تطبیق فیلدها → براورد → لیست سنجش → تطبیق داده شده → ثبت‌نام‌شده
+ *   فایل‌ها → تطبیق فیلد‌ها → براورد → لیست سنجش → تطبیق داده شده → ثبت‌نام‌شده
  *
  * ⚠ قاعده: `redirect()` هرگز داخل `try` صدا زده نمی‌شود. `redirect` در Next با
  * پرتاب یک خطای ویژه کار می‌کند و `catch` آن را می‌بلعد. پس هر اکشن ابتدا
@@ -138,7 +138,7 @@ export async function deleteSanjeshFileAction(formData: FormData) {
 }
 
 /* ------------------------------------------------------------------ */
-/* مرحلهٔ ۲ — تطبیق فیلدها                                            */
+/* مرحلهٔ ۲ — تطبیق فیلد‌ها                                            */
 /* ------------------------------------------------------------------ */
 
 export async function saveFieldMappingAction(formData: FormData) {
@@ -485,7 +485,7 @@ export async function saveTemplateAction(formData: FormData) {
 
 /**
  * ساخت قالب از روی یک فایل — تعداد و طول ستون‌ها از خود فایل گرفته می‌شود.
- * فیلدهای مقصد خالی می‌مانند تا مدیر تعیین کند.
+ * فیلد‌های مقصد خالی می‌مانند تا مدیر تعیین کند.
  */
 export async function buildTemplateFromFileAction(formData: FormData) {
   const user = await requireRole(ROLES);
@@ -537,7 +537,7 @@ export async function buildTemplateFromFileAction(formData: FormData) {
       notes: `ساخته‌شده از فایل «${file.name}» (${parsed.rowCount} ردیف، ${parsed.colCount} ستون).`,
     });
     revalidatePath(dest);
-    outcome = { to: `${BASE}/templates/${id}`, msg: `قالب با ${parsed.colCount} ستون ساخته شد؛ فیلدهای مقصد را تعیین کنید.` };
+    outcome = { to: `${BASE}/templates/${id}`, msg: `قالب با ${parsed.colCount} ستون ساخته شد؛ فیلد‌های مقصد را تعیین کنید.` };
   } catch (e) {
     outcome = { to: dest, msg: reason(e, 'ساخت قالب از فایل ناموفق بود.'), err: true };
   }

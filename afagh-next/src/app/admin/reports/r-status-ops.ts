@@ -8,7 +8,7 @@
 // - جدول تاریخچهٔ «تغییر وضعیت» به‌صورت صریح وجود ندارد؛ نزدیک‌ترین دادهٔ
 //   واقعی student_term_states است (وضعیت هر دانشجو در هر نیمسال) + audit_logs
 //   عمومی → گزارش از student_term_states ساخته می‌شود.
-// - جدول outbox/export پرتال وجود ندارد؛ نزدیک‌ترین موجودها alumni_profiles
+// - جدول outbox/export پرتال وجود ندارد؛ نزدیک‌ترین موجود‌ها alumni_profiles
 //   (پورتال دانش‌آموختگان) و samin_staging (ثمین، نه پرتال) هستند → ارسال به
 //   پرتال = ساخت ردیف alumni_profiles برای فارغ‌التحصیلان بدون پروفایل.
 
@@ -102,7 +102,7 @@ export async function run(kind: string, f: Filters): Promise<ReportResult | null
   await requireRole(READ_ROLES);
 
   switch (kind) {
-    // ── وضعیت دانشجویان: شمارش + فهرست با همهٔ فیلترهای استاندارد ──
+    // ── وضعیت دانشجویان: شمارش + فهرست با همهٔ فیلتر‌های استاندارد ──
     case 'status-report': {
       const stFilter = typeof f.status === 'string' && f.status ? f.status : '';
       const conds = [...studentWhere(f)];
@@ -304,7 +304,7 @@ export async function graduateStudents(idsInput: unknown, graduateDateInput?: un
   if (!ids.length) return { ok: false, error: 'شناسه‌ای انتخاب نشده است' };
   const rawGd = typeof graduateDateInput === 'string' ? graduateDateInput.trim() : '';
   if (rawGd && !/^\d{4}-\d{2}-\d{2}$/.test(rawGd)) return { ok: false, error: 'تاریخ فارغ‌التحصیلی باید به شکل YYYY-MM-DD باشد' };
-  // مواد ۳۸ و ۵۰: تاریخ دانشآموختگی = تاریخ دفاع (پیشفرض قانونی). تاریخ دستی
+  // مواد ۳۸ و ۵۰: تاریخ دانشآموختگی = تاریخ دفاع (پیش‌فرض قانونی). تاریخ دستی
   // فقط وقتی مقدم است که مدیر «مبنای دستی» را اورراید کرده باشد.
   let updated = 0;
   for (const id of ids) {
@@ -351,7 +351,7 @@ export async function bulkSetRegulation(idsInput: unknown, regulationIdInput: un
   return { ok: true, updated: r.rows.length };
 }
 
-// فیلدهای مجاز ویرایش تکی پرونده (ستون‌های واقعی students)
+// فیلد‌های مجاز ویرایش تکی پرونده (ستون‌های واقعی students)
 const RECORD_ALLOWLIST = [
   'advisorCode', 'documentStatus', 'scholarshipType', 'militaryStatus', 'militaryExemptionNo',
   'homeTell', 'studentCardStatus', 'archiveNo', 'parvandehNo', 'dormName', 'dormRoom', 'hasDorm',
@@ -363,7 +363,7 @@ const RECORD_ALLOWLIST = [
   'extraAllowedSemesters', 'extraAllowedProbations', 'currentTermNo',
 ] as const;
 
-/** اصلاح تکی پروندهٔ دانشجو — فقط فیلدهای allowlist */
+/** اصلاح تکی پروندهٔ دانشجو — فقط فیلد‌های allowlist */
 export async function updateStudentRecord(idInput: unknown, patchInput: unknown): Promise<MutationResult> {
   await requireRole(ADMIN_ROLE);
   const id = Number(idInput);

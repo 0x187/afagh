@@ -20,15 +20,15 @@ import {
 const log = createLogger({ mod: 'scheduled-warnings' });
 
 // ══════════════════════════════════════════════════════════════════════
-//  هشدارهای زمان‌بندی‌شدهٔ دانشجو — موتور ارسال
+//  هشدار‌های زمان‌بندی‌شدهٔ دانشجو — موتور ارسال
 //
-//  سیستم قدیم (سما) هشدارهایی مثل یادآوری شهریه، غیبت زیاد و نقص مدارک
+//  سیستم قدیم (سما) هشدار‌هایی مثل یادآوری شهریه، غیبت زیاد و نقص مدارک
 //  را در موعد مقرر می‌فرستاد. در آفاق این ماژول با اتصال به
 //  notifyUserMultichannel همان کار را روی همهٔ کانال‌های فعال انجام می‌دهد:
 //  داخل‌پورتال + پیامک + تلگرام/بله/ایتا/سروش/ای‌گپ (هرکدام فعال باشند).
 //
 //  اجرا: runPendingWarnings() توسط کرون /api/cron/scheduled-warnings
-//  هر SCHED_WARNINGS_INTERVAL_MIN دقیقه (پیشفرض ۱۵).
+//  هر SCHED_WARNINGS_INTERVAL_MIN دقیقه (پیش‌فرض ۱۵).
 // ══════════════════════════════════════════════════════════════════════
 
 // ثابت‌ها و کمک‌تابع‌های خالص از فایل client-safe می‌آیند تا کامپوننت‌های
@@ -48,7 +48,7 @@ export interface WarnRunResult {
   failed: number;
 }
 
-/** گروه‌های کانال از تنظیم SCHED_WARN_CHANNELS (پیشفرض: همهٔ کانال‌های فعال) */
+/** گروه‌های کانال از تنظیم SCHED_WARN_CHANNELS (پیش‌فرض: همهٔ کانال‌های فعال) */
 async function warnChannels(): Promise<Channel[] | undefined> {
   const raw = ((await getSetting('SCHED_WARN_CHANNELS')) || '').trim();
   if (!raw) return undefined; // undefined → خودِ notifyUserMultichannel همهٔ کانال‌های فعال را می‌فرستد
@@ -57,7 +57,7 @@ async function warnChannels(): Promise<Channel[] | undefined> {
 }
 
 /**
- * ارسال هشدارهای سررسیدشده — هر ردیفِ pending با sendAt <= NOW.
+ * ارسال هشدار‌های سررسیدشده — هر ردیفِ pending با sendAt <= NOW.
  * ضدتکرار: فقط ردیف‌های در همین اجرا «sent» می‌شوند؛ اگر ارسال شکست بخورد
  * ردیف pending می‌ماند تا دور بعد دوباره تلاش شود (failed اما pending).
  */
@@ -124,7 +124,7 @@ export async function runPendingWarnings(): Promise<WarnRunResult> {
   return result;
 }
 
-/** شمارش هشدارهای در انتظار (برای نوار ادمین) */
+/** شمارش هشدار‌های در انتظار (برای نوار ادمین) */
 export async function pendingWarningsCount(universityId?: number | null): Promise<number> {
   const rows = await db
     .select({ id: scheduled_warnings.id })
@@ -137,7 +137,7 @@ export async function pendingWarningsCount(universityId?: number | null): Promis
   return rows.length;
 }
 
-/** لغو گروهی هشدارهای در انتظارِ یک دانشجو (مثلاً پس از پرداخت شهریه) */
+/** لغو گروهی هشدار‌های در انتظارِ یک دانشجو (مثلاً پس از پرداخت شهریه) */
 export async function cancelWarningsForStudent(studentId: number, type?: WarningType): Promise<number> {
   const rows = await db
     .select({ id: scheduled_warnings.id })

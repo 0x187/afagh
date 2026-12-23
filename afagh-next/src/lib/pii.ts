@@ -23,7 +23,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, scryptSync }
  *  گام ۱: افزودن دو ستون تازه به جدول‌های دارندهٔ کد ملی:
  *          `nationalCodeIndex` (text, nullable) و `nationalCodeEnc` (text, nullable).
  *          در همین گام برای هر دو ستون ایندکس (ترجیحاً یکتا روی شاخص) ساخته می‌شود.
- *  گام ۲: backfill در جاهای خالی — برای هر ردیف موجود:
+ *  گام ۲: backfill در جا‌های خالی — برای هر ردیف موجود:
  *          `nationalCodeEnc = encryptPii(nationalCode)` و
  *          `nationalCodeIndex = blindIndex(nationalCode, '<جدول>.nationalCode')`.
  *          backfill باید idempotent باشد (`WHERE nationalCodeEnc IS NULL`).
@@ -80,7 +80,7 @@ const TAG_BYTES = 16;
  */
 const PASSPHRASE_SALT = 'afagh:pii:v1';
 
-/** پارامترهای scrypt — هزینهٔ حافظهٔ ۱۶ مگابایت، مطابق الگوی مهاجرت پروژه */
+/** پارامتر‌های scrypt — هزینهٔ حافظهٔ ۱۶ مگابایت، مطابق الگوی مهاجرت پروژه */
 const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } as const;
 
 /**
@@ -118,7 +118,7 @@ function keyFromEnv(name: string): Buffer | null {
   const cached = keyCache.get(cacheKey);
   if (cached) return cached;
   const key = deriveKey(raw);
-  // تعداد کلیدهای ممکن در یک پروسه بسیار کم است؛ سقف کوچک برای جلوگیری از رشد نامحدود
+  // تعداد کلید‌های ممکن در یک پروسه بسیار کم است؛ سقف کوچک برای جلوگیری از رشد نامحدود
   if (keyCache.size >= 8) keyCache.clear();
   keyCache.set(cacheKey, key);
   return key;

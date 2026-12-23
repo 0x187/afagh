@@ -36,7 +36,7 @@ export const ENTITIES: { id: Entity; title: string; sample: string }[] = [
   { id: 'course', title: 'دروس', sample: 'کد درس, نام درس, واحد, واحد نظری, واحد عملی, نوع, کد مقطع, مقطع, کد گروه آموزشی, نام گروه آموزشی' },
   { id: 'term', title: 'ترم‌ها', sample: 'کد ترم, عنوان ترم, ترم جاری' },
   { id: 'enrollment', title: 'ثبت‌نام‌ها و نمرات (آموزشی)', sample: 'شماره دانشجویی, کد درس, کد ترم, نمره, وضعیت نمره' },
-  { id: 'ledger', title: 'صورتحساب دانشجویان (مالی)', sample: 'شماره دانشجویی, کد ترم, نوع, مبلغ, شرح, تاریخ' },
+  { id: 'ledger', title: 'صورت‌حساب دانشجویان (مالی)', sample: 'شماره دانشجویی, کد ترم, نوع, مبلغ, شرح, تاریخ' },
   { id: 'clearance', title: 'تسویه‌حساب ترمی (مالی)', sample: 'شماره دانشجویی, کد ترم, تسویه' },
   { id: 'curriculum', title: 'چارت/برنامهٔ درسی رشته', sample: 'کد رشته, نام رشته, کد مقطع, مقطع, از ورودی, تا ورودی, کد درس, نام درس, واحد, ترم پیشنهادی, نقش, الزامی' },
 ];
@@ -52,7 +52,8 @@ export type Report = {
 const STUDENT_STATUS: Record<string, string> = {
   'فعال': 'ACTIVE', 'active': 'ACTIVE',
   'مسدود': 'BLOCKED_COMMISSION', 'blocked': 'BLOCKED_COMMISSION',
-  'فارغ التحصیل': 'GRADUATED', 'فارغ‌التحصیل': 'GRADUATED', 'graduated': 'GRADUATED',
+  // کلیدها بدون نیم‌فاصله/فاصله نرمال شده‌اند؛ ورودیِ اکسل هم پیش از جست‌وجو نرمال می‌شود.
+  'فارغالتحصیل': 'GRADUATED', 'graduated': 'GRADUATED',
   'اخراج': 'EXPELLED', 'انصراف': 'EXPELLED', 'expelled': 'EXPELLED',
 };
 const GRADE_STATUS: Record<string, string> = { 'قطعی': 'FINALIZED', 'موقت': 'TEMPORARY', 'finalized': 'FINALIZED', 'temporary': 'TEMPORARY' };
@@ -77,6 +78,32 @@ function hashDefault(password: string): string {
  */
 function randomOneTimePassword(): string {
   return randomBytes(18).toString('base64url').slice(0, 24);
+}
+
+/**
+ * فایل اصلاحی روی نسخهٔ چارت موجود: فقط مقادیری که فایل صریحاً داده و با ردیف
+ * فعلی متفاوت است به‌صورت patch برگردانده می‌شود.
+ * - ترم پیشنهادی: null در فایل = دست‌نزدن به مقدار فعلی (idempotent).
+ * - نقش: فقط وقتی فایل نقش صریح دارد (خالی = از بانک دروس، بازنویسی نشود).
+ * - الزامی: با «شرط فارغ‌التحصیلی» هم‌گام می‌شود.
+ */
+export function curriculumCoursePatch(
+  existing: { roleType: string | null; isRequired: number | string | null; recommendedSemester: number | string | null },
+  want: { roleType: string | null; isRequired: boolean; recommendedSemester: number | null },
+): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  if (want.recommendedSemester != null && Number(existing.recommendedSemester ?? null) !== want.recommendedSemester)
+    patch.recommendedSemester = want.recommendedSemester;
+  if (want.roleType && existing.roleType !== want.roleType) {
+    patch.roleType = want.roleType;
+    patch.isElective = want.roleType === 'ELECTIVE' ? 1 : 0;
+  }
+  const wantRequired = want.isRequired ? 1 : 0;
+  if (Number(existing.isRequired ?? 1) !== wantRequired) {
+    patch.isRequired = wantRequired;
+    patch.isGraduationRequired = wantRequired; // شرط فارغ‌التحصیلی همراه الزامی
+  }
+  return patch;
 }
 
 export type Prepared = {
@@ -155,7 +182,8 @@ export function prepare(entity: Entity, tables: Table[], fileName: string): Prep
       if (!majorCode && majorName && !degreeName && !degreeCode)
         warn(`رشتهٔ «${majorName}» فقط با نام می‌آید (بدون «کد رشته» و بدون مقطع) — اگر رشتهٔ هم‌نامی در مقطع یا دانشکدهٔ دیگر باشد، خطر تطبیق اشتباه هست.`);
       else if (!degreeName && !degreeCode) warn(`مقطع ذکر نشده — رشته ممکن است با مقطع دیگر هم‌نام باشد و اشتباه تطبیق یابد.`);
-      const status = STUDENT_STATUS[statusFa] ?? (/^[A-Z_]+$/.test(statusFa) ? statusFa : 'ACTIVE');
+      // هر دو نگارش «فارغ‌التحصیل» و «فارغ التحصیل» پذیرفته شود (نیم‌فاصله/فاصله مهم نیست)
+      const status = STUDENT_STATUS[statusFa.replace(/[\u200c\s]/g, '')] ?? (/^[A-Z_]+$/.test(statusFa) ? statusFa : 'ACTIVE');
       const gender = GENDER[genderFa ?? ''] ?? (/^(MALE|FEMALE)$/i.test(genderFa ?? '') ? (genderFa as string).toUpperCase() : null);
       rows.push({
         nationalCode: nc, firstName: first, lastName: last, studentCode: code,
@@ -228,7 +256,7 @@ export function prepare(entity: Entity, tables: Table[], fileName: string): Prep
     }
 
     if (entity === 'curriculum') {
-      // ⚠️ کدها با codeOf خوانده می‌شوند: اکسلِ خروجی پایتون عدد را «84.0» می‌دهد
+      // ⚠️ کد‌ها با codeOf خوانده می‌شوند: اکسلِ خروجی پایتون عدد را «84.0» می‌دهد
       //    و بدون این، رشته/مقطع/درسِ موجود هم «یافت نشد» می‌شد.
       const majorCode = codeOf(get(['کد رشته', 'کدرشته', 'major_code']));
       const majorName = get(['نام رشته', 'رشته', 'major', 'major_name']);
@@ -370,11 +398,11 @@ export async function dryRun(entity: Entity, tables: Table[], fileName: string, 
 export async function commit(
   userId: number, entity: Entity, tables: Table[], fileName: string,
   sourceCode = 'LEGACY',
-  /** جایگزینی کد قدیمی با «کد جدید»ِ تأییدشده در میز تطبیق کدها (پیش‌فرض: روشن) */
+  /** جایگزینی کد قدیمی با «کد جدید»ِ تأییدشده در میز تطبیق کد‌ها (پیش‌فرض: روشن) */
   rewriteCodes = true,
   /**
    * دانشگاه مقصد. در سامانهٔ چنددانشگاهی، کاربر پیش از انتقال انتخاب می‌کند؛
-   * رکوردهای ساخته‌شده به همین دانشگاه می‌چسبند و تطبیق رشته هم فقط داخل
+   * رکورد‌های ساخته‌شده به همین دانشگاه می‌چسبند و تطبیق رشته هم فقط داخل
    * همین دانشگاه انجام می‌شود تا کد مشترکِ دو دانشگاه، رشتهٔ اشتباه را نگیرد.
    */
   universityId: number | null = null,
@@ -401,7 +429,7 @@ export async function commit(
     const majorRows = await db.select().from(majors);
     const degreeRows = await db.select().from(degree_level_configs);
     const regRows = await db.select().from(educational_regulations);
-    const majorMap = await resolverFor(sourceCode, 'MAJOR');       // میز تطبیق کدها
+    const majorMap = await resolverFor(sourceCode, 'MAJOR');       // میز تطبیق کد‌ها
     const degreeMap = await resolverFor(sourceCode, 'DEGREE');     // میز تطبیق مقطع
     const statusMap = await resolverFor(sourceCode, 'STUDENT_STATUS');
     for (const r of rows) {
@@ -415,7 +443,7 @@ export async function commit(
         degree = degreeRows.find(d => norm(d.code) === dCode)
           ?? (degreeMap.get(dCode)?.id ? degreeRows.find(d => d.id === degreeMap.get(dCode)!.id) : null)
           ?? null;
-        if (!degree) report.warnings.push({ row: 0, msg: `کد مقطع «${r.degreeCode}» شناخته نشد — در میز «تطبیق کدها» دامنهٔ «مقطع تحصیلی» را کامل کنید.` });
+        if (!degree) report.warnings.push({ row: 0, msg: `کد مقطع «${r.degreeCode}» شناخته نشد — در میز «تطبیق کد‌ها» دامنهٔ «مقطع تحصیلی» را کامل کنید.` });
       }
       if (!degree && dKey) {
         degree = (degreeMap.get(dKey)?.id ? degreeRows.find(d => d.id === degreeMap.get(dKey)!.id) : null)
@@ -432,12 +460,12 @@ export async function commit(
       let major: (typeof majorRows)[number] | null = null;
       if (mCode) {
         major = majorRows.find(m => norm(m.majorCode ?? '') === mCode) ?? null;
-        // میز تطبیق کدها: کد قدیمی → رشتهٔ جدید
+        // میز تطبیق کد‌ها: کد قدیمی → رشتهٔ جدید
         if (!major) {
           const byMap = majorMap.get(mCode);
           if (byMap?.id) major = majorRows.find(m => m.id === byMap.id) ?? null;
         }
-        if (!major) report.warnings.push({ row: 0, msg: `کد رشتهٔ «${r.majorCode}»${r.majorName ? ` («${r.majorName}»)` : ''} در سامانه نیست — رشته‌ها را وارد کنید یا در میز «تطبیق کدها» دامنهٔ «رشته» را کامل کنید.` });
+        if (!major) report.warnings.push({ row: 0, msg: `کد رشتهٔ «${r.majorCode}»${r.majorName ? ` («${r.majorName}»)` : ''} در سامانه نیست — رشته‌ها را وارد کنید یا در میز «تطبیق کد‌ها» دامنهٔ «رشته» را کامل کنید.` });
         else if (degId != null && major.degreeLevelId !== degId) {
           // کد و مقطعِ فایل با هم نمی‌خوانند؛ کد را معتبر می‌گیریم ولی صدایش می‌زنیم
           report.warnings.push({ row: 0, msg: `کد رشتهٔ «${r.majorCode}» در سامانه مقطع دیگری دارد؛ کد ملاک قرار گرفت و مقطع فایل («${r.degreeName}») نادیده شد.` });
@@ -452,7 +480,7 @@ export async function commit(
         if (!major && byName.length > 1) {
           report.errors.push({ row: 0, msg: `«${r.majorName}» به چند رشته می‌خورد و «کد رشته» در فایل نیست — تطبیق قطعی ممکن نیست؛ ستون «کد رشته» را به فایل دانشجو اضافه کنید.` });
         } else if (!major) {
-          report.warnings.push({ row: 0, msg: `رشتهٔ «${r.majorName}»${degId ? ` (مقطع ${r.degreeName})` : ''} تطبیق نخورد — بدون رشته ثبت شد (میز تطبیق کدها).` });
+          report.warnings.push({ row: 0, msg: `رشتهٔ «${r.majorName}»${degId ? ` (مقطع ${r.degreeName})` : ''} تطبیق نخورد — بدون رشته ثبت شد (میز تطبیق کد‌ها).` });
         }
       }
 
@@ -503,7 +531,7 @@ export async function commit(
       });
       if (res.studentInserted) {
         inserted++;
-        // 📣 رمز یکبارمصرف از همان کانال گزارش مهاجرت (هشدارهای گزارش) یک‌بار به مدیر نشان داده می‌شود
+        // 📣 رمز یکبارمصرف از همان کانال گزارش مهاجرت (هشدار‌های گزارش) یک‌بار به مدیر نشان داده می‌شود
         if (res.userCreated) report.warnings.push({ row: 0, msg: `🔐 رمز یکبارمصرف دانشجو ${r.studentCode} (کد ملی ${r.nationalCode}): ${oneTimePassword} — در اولین ورود تغییر اجباری است.` });
       } else existing++;
     }
@@ -641,7 +669,7 @@ export async function commit(
         ?? degreeRows.find(d => norm(d.title) === dk)
         ?? degreeRows.find(d => norm(d.code) === dk);
       if (!degree) {
-        report.errors.push({ row: 0, msg: `رشتهٔ «${r.name}» (${r.code}) ثبت نشد — مقطع «${r.degreeName ?? 'خالی'}» شناخته نشد؛ در میز «تطبیق کدها» دامنهٔ «مقطع تحصیلی» را کامل کنید.` });
+        report.errors.push({ row: 0, msg: `رشتهٔ «${r.name}» (${r.code}) ثبت نشد — مقطع «${r.degreeName ?? 'خالی'}» شناخته نشد؛ در میز «تطبیق کد‌ها» دامنهٔ «مقطع تحصیلی» را کامل کنید.` });
         continue;
       }
 
@@ -676,7 +704,7 @@ export async function commit(
         const [cur] = await db.select().from(majors).where(eq(majors.majorCode, finalCode)).limit(1);
         if (!cur) continue;
         majorId = cur.id;
-        // تکمیل فیلدهای خالیِ رشتهٔ موجود (بدون بازنویسی دادهٔ پرشده)
+        // تکمیل فیلد‌های خالیِ رشتهٔ موجود (بدون بازنویسی دادهٔ پرشده)
         const patch: Record<string, unknown> = {};
         if (cur.universityId == null && universityId != null) patch.universityId = universityId;
         if (cur.departmentId == null && departmentId != null) patch.departmentId = departmentId;
@@ -707,7 +735,7 @@ export async function commit(
 
   if (entity === 'professor') {
     /**
-     * فیلدهای هویتیِ استاد که در جدول users می‌نشینند (فایل قدیمی همان
+     * فیلد‌های هویتیِ استاد که در جدول users می‌نشینند (فایل قدیمی همان
      * ستون‌های فایل دانشجویان را دارد: نام پدر، شناسنامه، تولد، آدرس…).
      * تاریخ تولد شمسی است و باید به تاریخ میلادی تبدیل شود.
      */
@@ -770,7 +798,7 @@ export async function commit(
 
       if (dup) {
         existing++;
-        // فقط فیلدهای خالی تکمیل می‌شوند (دادهٔ ویرایش‌شدهٔ دستی حفظ می‌شود)
+        // فقط فیلد‌های خالی تکمیل می‌شوند (دادهٔ ویرایش‌شدهٔ دستی حفظ می‌شود)
         const [cur] = await db.select().from(staff).where(eq(staff.id, dup.id)).limit(1);
         const patch: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(staffFields)) {
@@ -852,10 +880,10 @@ export async function commit(
 
   if (entity === 'course') {
     const rw = await rewriter('COURSE');
-    let enriched = 0;   // درس‌های موجود که فیلدهای خالی‌شان از این فایل کامل شد
+    let enriched = 0;   // درس‌های موجود که فیلد‌های خالی‌شان از این فایل کامل شد
     let prereqImported = 0, coreqImported = 0, equivImported = 0;   // قواعد خوانده‌شده از جدول دروس
     const warnedOnce = new Set<string>();   // هر مقطع/گروهِ تطبیق‌نخورده فقط یک بار هشدار بگیرد
-    // ── حل «مقطع» و «گروه آموزشی» با همان سازوکار میز تطبیق کدها ──
+    // ── حل «مقطع» و «گروه آموزشی» با همان سازوکار میز تطبیق کد‌ها ──
     const degreeMap = await resolverFor(sourceCode, 'DEGREE');
     const deptMap = await resolverFor(sourceCode, 'DEPARTMENT');
     const typeMap = await resolverFor(sourceCode, 'COURSE_TYPE');
@@ -871,7 +899,7 @@ export async function commit(
         ?? degreeRows.find(d => norm(d.code) === k);
       if (!hit && !warnedOnce.has('D:' + k)) {
         warnedOnce.add('D:' + k);
-        report.warnings.push({ row: 0, msg: `مقطع «${name}» تطبیق نخورد — درس‌های مربوطه بدون مقطع (مشترک) ثبت شدند؛ در میز «تطبیق کدها» دامنهٔ «مقطع تحصیلی» را کامل کنید.` });
+        report.warnings.push({ row: 0, msg: `مقطع «${name}» تطبیق نخورد — درس‌های مربوطه بدون مقطع (مشترک) ثبت شدند؛ در میز «تطبیق کد‌ها» دامنهٔ «مقطع تحصیلی» را کامل کنید.` });
       }
       return hit?.id ?? null;
     };
@@ -889,7 +917,7 @@ export async function commit(
         if (byCode) return byCode.id;
         if (!warnedOnce.has('PC:' + cKey)) {
           warnedOnce.add('PC:' + cKey);
-          report.warnings.push({ row: 0, msg: `کد گروه آموزشی «${code}» شناخته نشد — در میز «تطبیق کدها» دامنهٔ «گروه آموزشی» را کامل کنید.` });
+          report.warnings.push({ row: 0, msg: `کد گروه آموزشی «${code}» شناخته نشد — در میز «تطبیق کد‌ها» دامنهٔ «گروه آموزشی» را کامل کنید.` });
         }
       }
       if (!nKey) return null;
@@ -906,7 +934,7 @@ export async function commit(
       }
       if (!warnedOnce.has('P:' + nKey)) {
         warnedOnce.add('P:' + nKey);
-        report.warnings.push({ row: 0, msg: `گروه آموزشی «${name}» تطبیق نخورد — درس‌های مربوطه بدون گروه ثبت شدند؛ در میز «تطبیق کدها» دامنهٔ «گروه آموزشی» را کامل کنید.` });
+        report.warnings.push({ row: 0, msg: `گروه آموزشی «${name}» تطبیق نخورد — درس‌های مربوطه بدون گروه ثبت شدند؛ در میز «تطبیق کد‌ها» دامنهٔ «گروه آموزشی» را کامل کنید.` });
       }
       return null;
     };
@@ -948,7 +976,7 @@ export async function commit(
         continue;
       }
 
-      // درس از قبل هست: فقط جاهای خالی را پر می‌کنیم (دادهٔ دستیِ کاربر بازنویسی نمی‌شود).
+      // درس از قبل هست: فقط جا‌های خالی را پر می‌کنیم (دادهٔ دستیِ کاربر بازنویسی نمی‌شود).
       // بدون این گام، فایلِ کاملِ دوم هیچ اثری نداشت و «مقطع/گروه/واحد عملی» تا ابد خالی می‌ماند.
       existing++;
       const [cur] = await db
@@ -995,7 +1023,7 @@ export async function commit(
             msg: `${sync.prereqRules} قاعدهٔ پیش‌نیاز و ${sync.coreqRules} قاعدهٔ هم‌نیاز از جدول دروس به چارت ${sync.versions} نسخه اضافه شد.`,
           });
         } else if (sync.versions === 0) {
-          report.warnings.push({ row: 0, msg: 'پیش‌نیازها خوانده شد ولی هنوز هیچ چارتی درس ندارد؛ پس از تعریف چارت، دکمهٔ «همگام‌سازی پیش‌نیاز از جدول دروس» را بزنید.' });
+          report.warnings.push({ row: 0, msg: 'پیش‌نیاز‌ها خوانده شد ولی هنوز هیچ چارتی درس ندارد؛ پس از تعریف چارت، دکمهٔ «همگام‌سازی پیش‌نیاز از جدول دروس» را بزنید.' });
         }
         if (sync.unresolvedCodes.length) {
           report.warnings.push({ row: 0, msg: `${sync.unresolvedCodes.length} کد پیش‌نیاز/هم‌نیاز در بانک دروس نبود (نمونه: ${sync.unresolvedCodes.slice(0, 6).join('، ')}).` });
@@ -1099,6 +1127,9 @@ export async function commit(
     // ── انتقال چارت: برای هر (رشته/مقطع/بازهٔ ورودی) یک نسخهٔ PUBLISHED می‌سازیم
     //    و درس‌های آن را در curriculum_courses درج می‌کنیم (idempotent). اگر
     //    سرفصل بعد از دو سال عوض شد، دو بازهٔ مختلف دو نسخهٔ جدا می‌گیرند.
+    //    🆕 فایل اصلاحی: درسِ تکراریِ نسخهٔ موجود بی‌صدا رد نمی‌شود — اگر فایل برای
+    //    «ترم پیشنهادی» مقدار دارد یا نقش/الزامی متفاوت است، ردیف موجود به‌روزرسانی
+    //    می‌شود (ترمِ خالیِ فایل = دست‌نزدن به مقدار فعلی).
     const degreeRows = await db.select({ id: degree_level_configs.id, code: degree_level_configs.code, title: degree_level_configs.title }).from(degree_level_configs);
     const degreeMap = await resolverFor(sourceCode, 'DEGREE');
     const majorRows = await db.select({ id: majors.id, code: majors.majorCode, name: majors.name, degreeLevelId: majors.degreeLevelId }).from(majors)
@@ -1131,7 +1162,7 @@ export async function commit(
       });
     }
 
-    let versionsMade = 0, coursesLinked = 0, rolesFromBank = 0;
+    let versionsMade = 0, coursesLinked = 0, rolesFromBank = 0, coursesUpdated = 0;
     const zeroUnitWarned = new Set<string>();
     for (const g of groups.values()) {
       // نسخهٔ چارتِ این رشته/مقطع/بازهٔ ورودی — با وضعیت «پیش‌نویس»
@@ -1139,7 +1170,7 @@ export async function commit(
       const verLabel = g.entryYearTo ? `${g.entryYearFrom}–${g.entryYearTo}` : `${g.entryYearFrom} به بعد`;
       const versionCode = `LEGACY-${g.entryYearFrom}${g.entryYearTo ? `-${g.entryYearTo}` : ''}`;
 
-      // محاسبهٔ خودکار جمع واحدها بر حسب نقش و کل واحد لازم برای فارغ‌التحصیلی
+      // محاسبهٔ خودکار جمع واحد‌ها بر حسب نقش و کل واحد لازم برای فارغ‌التحصیلی
       // نقشِ خالی از بانک دروس خوانده می‌شود (نه «پایه» به‌صورت پیش‌فرض)
       const roleOf = (it: ChartRow): string => {
         if (it.roleType) return it.roleType;
@@ -1200,21 +1231,41 @@ export async function commit(
           report.warnings.push({ row: 0, msg: `درس ${c.code} در بانک دروس «۰ واحد» است — همان ۰ در چارت ثبت شد؛ واحد را در بانک دروس اصلاح کنید.` });
         }
         if (!it.roleType) rolesFromBank++;
-        const r0 = await db.insert(curriculum_courses).values({
-          curriculumVersionId: versionId, courseId: c.id, roleType,
-          units: c.units != null ? String(c.units) : null,
-          isRequired: it.isRequired ? 1 : 0, isElective: roleType === 'ELECTIVE' ? 1 : 0,
-          // «الزامی» در فایل باید «شرط فارغ‌التحصیلی» هم بشود، وگرنه اعتبارسنجی
-          // چارت با خطای GRADUATION_COVERAGE («هیچ درسی علامت‌گذاری نشده») می‌افتد.
-          // پایان‌نامه و کارآموزی هم شرط فارغ‌التحصیلی‌اند، نه فقط پایه/اصلی/تخصصی.
-          isGraduationRequired: it.isRequired ? 1 : 0,
-          recommendedSemester: it.recommendedSemester,
-        }).onConflictDoNothing().returning({ id: curriculum_courses.id });
-        if (r0.length) { coursesLinked++; inserted++; } else existing++;
+        const [exRow] = await db.select({
+          id: curriculum_courses.id, roleType: curriculum_courses.roleType,
+          isRequired: curriculum_courses.isRequired, isElective: curriculum_courses.isElective,
+          recommendedSemester: curriculum_courses.recommendedSemester,
+        }).from(curriculum_courses)
+          .where(and(eq(curriculum_courses.curriculumVersionId, versionId), eq(curriculum_courses.courseId, c.id)))
+          .limit(1);
+        if (exRow) {
+          // فایل اصلاحی روی نسخهٔ موجود: مقادیر متفاوتِ فایل بازنویسی می‌شود؛
+          // ترمِ خالیِ فایل یعنی مقدار فعلی دست‌نخورده بماند (idempotent).
+          const patch = curriculumCoursePatch(exRow, {
+            roleType: it.roleType, isRequired: it.isRequired, recommendedSemester: it.recommendedSemester,
+          });
+          if (Object.keys(patch).length) {
+            await db.update(curriculum_courses).set(patch).where(eq(curriculum_courses.id, exRow.id));
+            coursesUpdated++; coursesLinked++; inserted++;
+          } else existing++;
+        } else {
+          const r0 = await db.insert(curriculum_courses).values({
+            curriculumVersionId: versionId, courseId: c.id, roleType,
+            units: c.units != null ? String(c.units) : null,
+            isRequired: it.isRequired ? 1 : 0, isElective: roleType === 'ELECTIVE' ? 1 : 0,
+            // «الزامی» در فایل باید «شرط فارغ‌التحصیلی» هم بشود، وگرنه اعتبارسنجی
+            // چارت با خطای GRADUATION_COVERAGE («هیچ درسی علامت‌گذاری نشده») می‌افتد.
+            // پایان‌نامه و کارآموزی هم شرط فارغ‌التحصیلی‌اند، نه فقط پایه/اصلی/تخصصی.
+            isGraduationRequired: it.isRequired ? 1 : 0,
+            recommendedSemester: it.recommendedSemester,
+          }).onConflictDoNothing().returning({ id: curriculum_courses.id });
+          if (r0.length) { coursesLinked++; inserted++; } else existing++;
+        }
       }
     }
     if (versionsMade) report.warnings.push({ row: 0, msg: `${versionsMade} نسخهٔ چارت با وضعیت «پیش‌نویس (DRAFT)» ساخته شد — پس از بازبینی، خودتان منتشر کنید.` });
     if (coursesLinked) report.warnings.push({ row: 0, msg: `${coursesLinked} درس به چارت‌ها وصل شد.` });
+    if (coursesUpdated) report.warnings.push({ row: 0, msg: `${coursesUpdated} درسِ موجود با مقادیر جدید فایل (ترم پیشنهادی/نقش/الزامی) به‌روزرسانی شد.` });
     if (rolesFromBank) report.warnings.push({ row: 0, msg: `نقش ${rolesFromBank} درس در فایل خالی بود — نوع درس از بانک دروس خوانده و اعمال شد.` });
     reportRewrites(rwCourse, 'درس (چارت)');
   }

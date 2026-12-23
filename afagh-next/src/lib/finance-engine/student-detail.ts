@@ -43,6 +43,8 @@ export interface StudentFinanceDetail {
     courseType: string | null;
     /** کد نوع دوره (studyingMode / COURSTYPE) */
     courseTypeCode: string | null;
+    /** شمارهٔ پروندهٔ سما (students.parvandehNo) — منبعِ «شماره پرونده» سربرگ */
+    parvandehNo: string | null;
     admissionMethod: string | null;
     entryDate: string | null;
     entryTerm: number | null;
@@ -66,7 +68,7 @@ export interface StudentFinanceDetail {
 }
 
 /** همهٔ اقلام مالی یک دانشجو + کارنامهٔ ترم‌به‌ترم
- *  universityId: محدودکردن نتیجه به دانشگاه جاری (صفحات ادمین) — رکوردهای
+ *  universityId: محدودکردن نتیجه به دانشگاه جاری (صفحات ادمین) — رکورد‌های
  *  legacy با universityId = NULL هم دیده می‌شوند (قرارداد بقیهٔ صفحات ادمین). */
 export async function getStudentFinance(
   studentId: number,
@@ -86,8 +88,10 @@ export async function getStudentFinance(
     entryYear: students.entryYear,
     status: students.status,
     quotaType: students.quotaType,
-    courseType: students.tuitionType,
+    // «نوع دوره» = studyingMode (COURSTYPE سما) — همگام با کارنامهٔ تحصیلی؛ tuitionType اکثراً خالی
+    courseType: students.studyingMode,
     courseTypeCode: students.studyingMode,
+    parvandehNo: students.parvandehNo,
     admissionMethod: students.admissionMethod,
     entryDate: students.entryDate,
     entryTerm: students.entryTerm,
@@ -131,7 +135,7 @@ export async function getStudentFinance(
       db.select().from(student_ledger)
         .where(eq(student_ledger.studentId, studentId))
         // ترتیب زمانی واقعی: تاریخ واریز، و اگر نبود تاریخ ثبت.
-        // رکوردهای مهاجرتی همه createdAt یکسان (روز ایمپورت) دارند.
+        // رکورد‌های مهاجرتی همه createdAt یکسان (روز ایمپورت) دارند.
         .orderBy(sql`COALESCE(${student_ledger.depositDate}, ${student_ledger.createdAt})`, asc(student_ledger.id)),
 
       db.select({
@@ -222,7 +226,7 @@ export async function getStudentFinance(
     termCodes[String(t.id)] = t.termCode;
   }
 
-  // تخفیف‌ها و پوشش بنیادها از computeTermAdjustments می‌آیند — همان تابعی
+  // تخفیف‌ها و پوشش بنیاد‌ها از computeTermAdjustments می‌آیند — همان تابعی
   // که کارتابل هم صدایش می‌زند. دو پیاده‌سازی جدا یعنی دو عدد متفاوت برای
   // یک دانشجو؛ این اشتراک، سازگاری را ساختاری تضمین می‌کند.
   const NO_TERM = 0;
@@ -275,7 +279,7 @@ export async function getStudentFinance(
       description: t.description,
       createdAt: t.createdAt,
       // تاریخ/نوع واقعی واریز — کارنامه باید تاریخ فیش بانکی را نشان دهد،
-      // نه createdAt را که برای رکوردهای مهاجرتی همان روز ایمپورت است.
+      // نه createdAt را که برای رکورد‌های مهاجرتی همان روز ایمپورت است.
       depositDate: t.depositDate,
       depositType: t.depositType,
       // مستندسازت مهاجرت‌یافته از سیستم قدیمی (سما، مهاجرت ۰۱۲۱) — برای
@@ -371,6 +375,7 @@ export async function getStudentFinance(
       quotaCode: quotaMap?.legacyCode ?? null,
       courseType: studentRow.courseType,
       courseTypeCode: studentRow.courseTypeCode,
+      parvandehNo: studentRow.parvandehNo,
       admissionMethod: studentRow.admissionMethod,
       entryDate: studentRow.entryDate,
       entryTerm: studentRow.entryTerm,

@@ -24,8 +24,8 @@ import { NextRequest, NextResponse } from 'next/server';
  * نتیجه: این فایل هیچ‌گاه نقش یا mustChangePassword را decode نمی‌کند. کارِ آن
  * فقط دو چیز است:
  *  ۱) کوکیِ غایب یا بدیهی‌جعلی را زودتر به /login برگرداند (کاهش بار DB و
- *     ریدایرکت‌های تکراری) — یعنی fail-closed برای مسیرهای محافظت‌شده.
- *  ۲) مسیرهای عمومی (به‌ویژه /change-password) و دارایی‌های ایستا را دست‌نخورده
+ *     ریدایرکت‌های تکراری) — یعنی fail-closed برای مسیر‌های محافظت‌شده.
+ *  ۲) مسیر‌های عمومی (به‌ویژه /change-password) و دارایی‌های ایستا را دست‌نخورده
  *     رد کند؛ تنها استثنای fail-open دارایی‌های ایستا هستند.
  *
  * ⚠ هرگز هر دو فایل middleware.ts و proxy.ts نباید هم‌زمان وجود داشته باشند.
@@ -36,7 +36,7 @@ import { NextRequest, NextResponse } from 'next/server';
 // الگو فقط پسوند فایل را می‌بیند، پس هیچ مسیر صفحه‌ای زیر آن نمی‌افتد.
 const STATIC_ASSET = /\.(?:css|js|mjs|cjs|map|json|txt|xml|png|jpe?g|gif|svg|webp|avif|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf)$/i;
 
-// مسیرهایی که هرگز نباید توسط این پروکسی بسته شوند.
+// مسیر‌هایی که هرگز نباید توسط این پروکسی بسته شوند.
 // matcher پایین همین‌ها را کنار گذاشته است؛ این گارد تضمین می‌کند اگر روزی
 // matcher گسترده شد، کاربرِ «در انتظار تغییر رمز» باز هم به تنها مقصد مجازش
 // (/change-password) و مسیر خروج برسد و حلقهٔ قفل/ریدایرکت ایجاد نشود.
@@ -48,19 +48,19 @@ export function proxy(req: NextRequest) {
   // ۱) دارایی‌های ایستا: بدون بررسی کوکی رد شوند (fail-open مجاز — فقط همین‌جا).
   if (STATIC_ASSET.test(pathname)) return NextResponse.next();
 
-  // ۲) مسیرهای عمومی/خروج: هرگز بسته نشوند.
+  // ۲) مسیر‌های عمومی/خروج: هرگز بسته نشوند.
   for (const p of NEVER_BLOCK) {
     if (pathname === p || pathname.startsWith(p + '/')) return NextResponse.next();
   }
 
-  // ۳) مسیرهای محافظت‌شده: فقط وجود و قالب کوکی. اعتبار/نقش/پرچم رمز اینجا نه.
+  // ۳) مسیر‌های محافظت‌شده: فقط وجود و قالب کوکی. اعتبار/نقش/پرچم رمز اینجا نه.
   const token = req.cookies.get('token')?.value;
   // توکنِ معتبر همیشه hex کوچک است؛ حرف بزرگ هرگز در DB تطبیق نمی‌خورد و
   // ردکردنش در لبه فقط یک رفت‌وبرگشت DB را حذف می‌کند.
   if (!token || !/^[0-9a-f]{64}$/.test(token)) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
-    // پارامترهای کوئریِ مسیر محافظت‌شده را دور بریز تا `next` تکراری/کهنه نماند.
+    // پارامتر‌های کوئریِ مسیر محافظت‌شده را دور بریز تا `next` تکراری/کهنه نماند.
     url.search = '';
     url.searchParams.set('next', pathname);
     return NextResponse.redirect(url);

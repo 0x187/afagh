@@ -16,6 +16,7 @@
 #    GREETINGS_INTERVAL_MIN          تبریک‌های خودکار         پیش‌فرض ۱۴۴۰
 #    SCHED_WARNINGS_INTERVAL_MIN     هشدارهای زمان‌بندی‌شده   پیش‌فرض ۱۵
 #    MSG_LINK_PURGE_INTERVAL_MIN     پاکسازی لینک پیام‌رسان   پیش‌فرض ۱۴۴۰
+#    EXAM_WEBCAM_PURGE_INTERVAL_MIN  پاکسازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز) — پیش‌فرض ۱۴۴۰
 #
 #  ⚠️ روش فراخوانی: مسیرهای /api/cron/* کار واقعی را **فقط با POST** انجام می‌دهند؛
 #  GET فقط وضعیت خواندنی می‌دهد و هیچ اثری ندارد. پس همهٔ فراخوانی‌های این حلقه
@@ -51,6 +52,7 @@ WF_MIN="$(num "${WORKFLOW_EVENTS_INTERVAL_MIN:-60}" 60)"
 GREET_MIN="$(num "${GREETINGS_INTERVAL_MIN:-1440}" 1440)"
 WARN_MIN="$(num "${SCHED_WARNINGS_INTERVAL_MIN:-15}" 15)"
 MSGLINK_MIN="$(num "${MSG_LINK_PURGE_INTERVAL_MIN:-1440}" 1440)"
+WEBCAM_MIN="$(num "${EXAM_WEBCAM_PURGE_INTERVAL_MIN:-1440}" 1440)"
 
 # کلید اختصاصی هر مسیر — نام متغیر = کلیدی که همان route در DB می‌خواند.
 # GRAD_CRON_SECRET کلیدِ نسل اول بود و دیگر هیچ مسیری آن را نمی‌خواند؛ اگر امروز
@@ -62,6 +64,7 @@ BI_SECRET="${BI_CRON_SECRET:-}"
 GREET_SECRET="${GREETINGS_CRON_SECRET:-}"
 WARN_SECRET="${SCHED_WARN_CRON_SECRET:-}"
 MSGLINK_SECRET="${MSG_LINK_CRON_SECRET:-}"
+WEBCAM_SECRET="${EXAM_WEBCAM_CRON_SECRET:-}"
 
 now_min() { echo $(( $(date +%s) / 60 )); }
 
@@ -78,10 +81,11 @@ now_min() { echo $(( $(date +%s) / 60 )); }
 RETRY_MIN=$(num "${SCHEDULER_RETRY_MIN:-5}" 5)
 FAIL_ALERT_AT=$(num "${SCHEDULER_FAIL_ALERT_AT:-3}" 3)
 
-# call <برچسب> <مسیر> <کلید> <نام متغیرِ next> <بازهٔ عادی دقیقه>
+# call <برچسب> <مسیر> <کلید> <نام متغیرِ next> <بازهٔ عادی دقیقه> [مهلت ثانیه]
 # در POSIX ش (alpine) مقداردهی متغیر پویا فقط با eval ممکن است.
 call() {
   _label="$1" _path="$2" _secret="$3" _nextvar="$4" _interval="$5"
+  _timeout="${6:-180}"
   if [ -z "$_secret" ]; then
     echo "[scheduler] $_label: کلید محرمانه تنظیم نشده — فراخوانی نشد"
     return 0
@@ -89,7 +93,11 @@ call() {
   _tmp=$(mktemp 2>/dev/null || echo /tmp/afagh-cron.$$)
   # ⚠️ مسیرهای /api/cron/* کار واقعی را فقط با POST انجام می‌دهند؛ GET فقط
   #    وضعیت خواندنی می‌دهد. بدون --post-data همهٔ پویش‌ها بی‌صدا no-op بودند.
-  _err=$(wget -q -O "$_tmp" --post-data="" --header="x-cron-secret: $_secret" "$APP_URL$_path" 2>&1)
+  # ⚠️ `-T`: بدون سقف زمانی، یک endpointِ گیرکرده کل حلقه را می‌خواباند و
+  #    پویش‌های بعدی (مثل پاک‌سازی وب‌کم که آخر صف است) هرگز اجرا نمی‌شوند.
+  #    این واقعاً رخ داد: پس از ری‌استارت اپ، درخواست پویش فارغ‌التحصیلی بی‌پاسخ
+  #    ماند و حلقه ۹ دقیقه پشت همان یک تماس ایستاد.
+  _err=$(wget -q -T "$_timeout" -O "$_tmp" --post-data="" --header="x-cron-secret: $_secret" "$APP_URL$_path" 2>&1)
   _rc=$?
   _body=$(head -c 220 "$_tmp" 2>/dev/null | tr '\n' ' ')
   rm -f "$_tmp"
@@ -138,6 +146,7 @@ next_wf=$start
 next_greet=$start
 next_warn=$start
 next_msglink=$start
+next_webcam=$start
 
 echo "[scheduler] شروع — app=$APP_URL tick=${TICK}s retry=${RETRY_MIN}min alert_after=${FAIL_ALERT_AT}"
 echo "[scheduler] فاصله‌ها (دقیقه): cheque=$CHEQUE_MIN grad=$GRAD_MIN bi=$BI_MIN workflow=$WF_MIN"
@@ -162,6 +171,9 @@ fi
 if [ -z "$WARN_SECRET" ]; then
   echo "[scheduler] هشدار: SCHED_WARN_CRON_SECRET خالی است — هشدارهای زمان‌بندی‌شده ارسال نمی‌شود"
 fi
+if [ -z "$WEBCAM_SECRET" ]; then
+  echo "[scheduler] هشدار: EXAM_WEBCAM_CRON_SECRET خالی است — پاک‌سازی تصاویر وب‌کم اجرا نمی‌شود"
+fi
 
 while :; do
   now=$(now_min)
@@ -171,7 +183,7 @@ while :; do
   fi
 
   if [ "$now" -ge "$next_grad" ]; then
-    call grad "/api/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN"
+    call grad "/api/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN" 600
   fi
 
   if [ "$now" -ge "$next_bi" ]; then
@@ -192,6 +204,10 @@ while :; do
 
   if [ "$now" -ge "$next_msglink" ]; then
     call msglink "/api/cron/messenger-link-purge" "$MSGLINK_SECRET" next_msglink "$MSGLINK_MIN"
+  fi
+
+  if [ "$now" -ge "$next_webcam" ]; then
+    call webcam "/api/cron/exam-webcam-purge" "$WEBCAM_SECRET" next_webcam "$WEBCAM_MIN"
   fi
 
   sleep "$TICK"

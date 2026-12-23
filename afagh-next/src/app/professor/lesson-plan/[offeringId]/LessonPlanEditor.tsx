@@ -151,12 +151,12 @@ export default function LessonPlanEditor({
         weights: weights.map(w => ({ title: w.title, percent: Number(w.percent) })),
       });
       if (!res.ok) {
-        setServerError(res.error || 'خطا در ذخیره طرح درس.');
+        setServerError(((res.error || 'خطا در ذخیره طرح درس.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       setSavedOk(target === 'SUBMITTED' ? 'طرح درس با موفقیت ثبت نهایی شد.' : 'پیش‌نویس طرح درس ذخیره شد.');
     } catch {
-      setServerError('خطا در ارتباط با سرور.');
+      setServerError('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
     } finally {
       setSaving(null);
     }
@@ -178,7 +178,7 @@ export default function LessonPlanEditor({
               </span>
               <span className="text-xs text-indigo-200">{initial.courseTitle || `ارائه ${faNum(offeringId)}`}</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">📋 تدوین طرح درس نیمسال</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight"><span aria-hidden="true">📋</span> تدوین طرح درس نیمسال</h1>
           </div>
           <Link prefetch={false}
             href="/professor/schedule"

@@ -52,7 +52,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
   if (sessions.length === 0) {
     return (
       <div className="card p-10 text-center" dir="rtl">
-        <div className="text-4xl mb-2">🗓️</div>
+        <div className="text-4xl mb-2" aria-hidden>🗓️</div>
         <p className="font-black text-slate-800">جلسهٔ امتحانی برای شما ثبت نشده است</p>
         <p className="text-xs text-slate-500 mt-2">با رسیدن نوبت مراقبت، تخصیص شما از کارتابل امتحانات به همین پنل اضافه می‌شود.</p>
       </div>
@@ -94,7 +94,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       const res = await examProctorClockInAction(session.id);
       showMsg(typeof res === 'object' && res !== null && 'ok' in res && res.ok ? '✅ ورود شما ثبت شد.' : 'خطا در ثبت ورود — از مدیر امتحانات پیگیری کنید.', !(typeof res === 'object' && res !== null && 'ok' in res && res.ok));
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
     }
@@ -121,10 +121,10 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       if (typeof res === 'object' && res !== null && 'ok' in res && res.ok) {
         showMsg('✅ حضور و غیاب سالن با موفقیت در سامانه ثبت شد.');
       } else {
-        showMsg('خطا در ثبت حضور: ' + (typeof res === 'object' && res !== null && 'error' in res ? String(res.error) : 'نامشخص'), true);
+        showMsg('خطا در ثبت حضور: ' + (typeof res === 'object' && res !== null && 'error' in res ? (String(res.error) + (((res as any).nextStep) ? ' — ' + (res as any).nextStep : '')) : 'نامشخص — اتصال یا پاسخ سرور را بررسی کنید.'), true);
       }
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
     }
@@ -150,7 +150,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
         showMsg('⛔ ' + err, true);
       }
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
       setScanValue('');
@@ -167,7 +167,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       if (d?.qr) { setHandoverQr(d); showMsg('QR تحویل ساخته شد — آن را به انباردار نشان دهید تا اسکن کند.'); }
       else showMsg('ساخت QR تحویل ممکن نشد.', true);
     } catch {
-      showMsg('خطا در ارتباط با سرور.', true);
+      showMsg('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', true);
     } finally {
       setBusy(false);
     }
@@ -176,7 +176,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
   return (
     <div className="space-y-5" dir="rtl">
       <div className="bg-gradient-to-l from-teal-950 via-teal-900 to-slate-900 rounded-3xl p-5 text-white shadow-lg">
-        <h1 className="font-black text-lg">👁️ پنل مراقب امتحان — {staffName}</h1>
+        <h1 className="font-black text-lg"><span aria-hidden>👁️</span> پنل مراقب امتحان — {staffName}</h1>
         <p className="text-xs text-teal-100 mt-1">
           {sessions.length} سالن تخصیصی · حضور و غیاب مستقیماً در سامانهٔ امتحانات ثبت می‌شود (زنجیرهٔ تحویل + ممیزی).
         </p>
@@ -189,12 +189,14 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
       )}
 
       {sessions.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto">
+        <div className="flex flex-wrap gap-2">
           {sessions.map(s => (
             <button
               key={s.id}
+              type="button"
+              aria-pressed={s.id === session?.id}
               onClick={() => setActiveSessionId(s.id)}
-              className={`px-4 py-2 rounded-xl text-xs font-black whitespace-nowrap transition ${s.id === session?.id ? 'bg-teal-800 text-white shadow' : 'bg-white text-teal-900 border border-teal-200'}`}
+              className={`inline-flex min-h-[44px] items-center justify-center whitespace-nowrap px-4 py-2 rounded-xl text-xs font-black transition ${s.id === session?.id ? 'bg-teal-800 text-white shadow' : 'bg-white text-teal-900 border border-teal-200'}`}
             >
               {s.hallName} — {faNum(s.examDate)}
             </button>
@@ -213,13 +215,13 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
             </div>
             <div className="flex items-center gap-2">
               <span className={`px-3 py-1.5 rounded-xl text-2xs font-black ${session.clockInStatus === 'PRESENT' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                {session.clockInStatus === 'PRESENT' ? '✓ حضور ثبت شده' : '⏳ ورود ثبت نشده'}
+                {session.clockInStatus === 'PRESENT' ? <><span aria-hidden>✓</span> حضور ثبت شده</> : <><span aria-hidden>⏳</span> ورود ثبت نشده</>}
               </span>
-              <button onClick={handleClockIn} disabled={busy} className="px-3.5 py-1.5 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-2xs font-black transition disabled:opacity-50">
-                🕐 ثبت ورود مراقب
+              <button onClick={handleClockIn} disabled={busy} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-2xs font-black transition disabled:opacity-50">
+                <span aria-hidden>🕐</span> ثبت ورود مراقب
               </button>
-              <button onClick={() => void showVaultQr()} disabled={busy} className="px-3.5 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-900 text-white text-2xs font-black transition disabled:opacity-50">
-                🔳 QR تحویل اوراق به مخزن
+              <button onClick={() => void showVaultQr()} disabled={busy} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-900 text-white text-2xs font-black transition disabled:opacity-50">
+                <span aria-hidden>🔳</span> QR تحویل اوراق به مخزن
               </button>
             </div>
           </div>
@@ -239,15 +241,15 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
           {/* خلاصهٔ زنده */}
           <div className="p-4 grid grid-cols-3 gap-3 text-center border-b border-slate-100">
             <div className="bg-emerald-50 rounded-2xl p-3 border border-emerald-200">
-              <p className="text-3xs font-bold text-emerald-700">حاضر</p>
+              <p className="text-xs font-bold text-emerald-700">حاضر</p>
               <p className="font-black text-emerald-900 text-xl">{faNum(presentCount)}</p>
             </div>
             <div className="bg-amber-50 rounded-2xl p-3 border border-amber-200">
-              <p className="text-3xs font-bold text-amber-700">در انتظار بررسی</p>
+              <p className="text-xs font-bold text-amber-700">در انتظار بررسی</p>
               <p className="font-black text-amber-900 text-xl">{faNum(pendingCount)}</p>
             </div>
             <div className="bg-slate-50 rounded-2xl p-3 border border-slate-200">
-              <p className="text-3xs font-bold text-slate-500">کل صندلی‌ها</p>
+              <p className="text-xs font-bold text-slate-500">کل صندلی‌ها</p>
               <p className="font-black text-slate-900 text-xl">{faNum(roster.length)}</p>
             </div>
           </div>
@@ -256,8 +258,8 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
           <div className="p-4 border-b border-slate-100 bg-teal-50/50">
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex-1 min-w-[240px]">
-                <span className="block text-2xs font-black text-teal-900 mb-1">
-                  📷 اسکن QR کارت ورود به جلسه (یا چسباندن کد)
+                <span className="block text-xs font-black text-teal-900 mb-1">
+                  <span aria-hidden>📷</span> اسکن QR کارت ورود به جلسه (یا چسباندن کد)
                 </span>
                 <input
                   type="text"
@@ -267,79 +269,112 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
                   placeholder="اسکنر را روی QR کارت بگیرید…"
                   dir="ltr"
                   autoFocus
-                  className="w-full rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full min-h-[44px] rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </label>
               <button
                 onClick={() => void handleScan()}
                 disabled={busy || !scanValue.trim()}
-                className="px-4 py-2 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-xs font-black transition disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center justify-center px-4 py-2 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-xs font-black transition disabled:opacity-50"
               >
                 ثبت حضور با اسکن
               </button>
             </div>
             {scanResult && (
-              <p className={`mt-2 text-2xs font-black ${scanResult.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
+              <p className={`mt-2 text-xs font-black ${scanResult.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
                 {scanResult.ok
-                  ? `✓ ${scanResult.name}${scanResult.code ? ` — ${scanResult.code}` : ''} به‌عنوان حاضر ثبت شد.`
-                  : `⛔ ${scanResult.name} در این جلسه/سالن نیست.`}
+                  ? <><span aria-hidden>✓</span> {scanResult.name}{scanResult.code ? ` — ${scanResult.code}` : ''} به‌عنوان حاضر ثبت شد.</>
+                  : <><span aria-hidden>⛔</span> {scanResult.name} در این جلسه/سالن نیست.</>}
               </p>
             )}
-            <p className="mt-1 text-3xs text-teal-800/80">
+            <p className="mt-1 text-xs text-teal-800/80">
               توکن کارت با امضای سامانه بررسی می‌شود؛ حضور فقط برای دانشجوی همین سالن ثبت می‌گردد و در زنجیرهٔ ممیزی می‌ماند.
-              دانشجویی که کارت نیاورده را از ستون «حاضر» تیک بزنید — به‌صورت خودکار با روش «ثبت دستی مراقب» و در صورتجلسه ثبت می‌شود.
+              دانشجویی که کارت نیاورده را از ستون «حاضر» تیک بزنید — به‌صورت خودکار با روش «ثبت دستی مراقب» و در صورت‌جلسه ثبت می‌شود.
             </p>
           </div>
 
-          {/* فهرست داوطلبان نشسته در این سالن */}
+          {/* فهرست داوطلبان نشسته در این سالن — جدول با `rt` در موبایل کارتی می‌شود */}
           <div className="overflow-x-auto">
             <table className="w-full text-xs rt">
+              <caption className="sr-only">فهرست حضور و غیاب داوطلبان جلسه آزمون</caption>
               <thead>
                 <tr className="bg-slate-900 text-white text-center text-2xs">
-                  <th className="p-2.5">صندلی</th>
-                  <th className="p-2.5">دانشجو</th>
-                  <th className="p-2.5">شمارهٔ دانشجویی</th>
-                  <th className="p-2.5">کد ملی</th>
-                  <th className="p-2.5">رشته</th>
-                  <th className="p-2.5">درس</th>
-                  <th className="p-2.5">حاضر</th>
-                  <th className="p-2.5">مجوز تعهد</th>
-                  <th className="p-2.5">وضعیت</th>
+                  <th scope="col" className="p-2.5">صندلی</th>
+                  <th scope="col" className="p-2.5">دانشجو</th>
+                  <th scope="col" className="p-2.5">شمارهٔ دانشجویی</th>
+                  <th scope="col" className="p-2.5">کد ملی</th>
+                  <th scope="col" className="p-2.5">رشته</th>
+                  <th scope="col" className="p-2.5">درس</th>
+                  <th scope="col" className="p-2.5">حاضر</th>
+                  <th scope="col" className="p-2.5">مجوز تعهد</th>
+                  <th scope="col" className="p-2.5">وضعیت</th>
                 </tr>
               </thead>
               <tbody>
+                {roster.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="p-8 text-center text-xs text-slate-500">
+                      <p className="font-bold text-slate-700">دانشجویی برای این سالن تخصیص نیافته است.</p>
+                      <p className="mt-1">در صورت انتظار دانشجو، تخصیص صندلی را از کارتابل امتحانات بررسی کنید.</p>
+                    </td>
+                  </tr>
+                )}
                 {roster.map(r => {
                   const key = `${session.id}-${r.studentId}`;
                   const present = marked[key]?.present ?? r.isPresent;
                   const permit = marked[key]?.permit ?? r.hasTemporaryPermit;
                   return (
-                    <tr key={key} className={`border-b border-slate-100 ${present ? 'bg-emerald-50/40' : ''}`}>
-                      <td className="p-2.5 text-center font-mono font-black text-teal-900">{faNum(r.seatNumber)}</td>
-                      <td className="p-2.5 font-black text-slate-900">{r.studentName}</td>
+                    <tr key={key} className={`border-b border-slate-100 ${present ? 'bg-emerald-50/40' : 'hover:bg-slate-50/60'}`}>
+                      <td className="p-2.5 text-center">
+                        <span className="font-mono font-black text-teal-900">{faNum(r.seatNumber)}</span>
+                        {r.blockKey ? <span className="mt-0.5 block text-3xs text-slate-400">بلوک {r.blockKey}</span> : null}
+                      </td>
+                      <td className="p-2.5">
+                        <div className="font-black text-slate-900" dir="auto">{r.studentName}</div>
+                        <div className="text-3xs text-slate-500 sm:hidden" dir="ltr">{r.studentCode}</div>
+                      </td>
                       <td className="p-2.5 font-mono text-slate-600" dir="ltr">{r.studentCode}</td>
                       <td className="p-2.5 font-mono text-slate-500" dir="ltr">{r.nationalCodeMasked}</td>
-                      <td className="p-2.5 text-slate-600 font-bold">{r.majorTitle}</td>
+                      <td className="p-2.5 text-slate-600 font-bold" dir="auto">{r.majorTitle}</td>
                       <td className="p-2.5">
-                        <span className="font-black text-indigo-950">{r.courseCode}</span>
-                        <span className="block text-3xs text-slate-500">{r.courseTitle}</span>
+                        <span className="font-black text-indigo-950" dir="ltr">{r.courseCode}</span>
+                        <span className="block text-xs text-slate-500" dir="auto">{r.courseTitle}</span>
                       </td>
-                      <td className="p-2.5 text-center">
-                        <input type="checkbox" checked={present} onChange={e => toggleMark(r.studentId, { present: e.target.checked })} className="w-4 h-4 accent-emerald-600" />
+                      {/* هدف لمسی ۴۴px: خودِ چک‌باکس ۲۴px است (کف WCAG 2.5.8)
+                          و label دورش ناحیهٔ قابل لمس ۴۴×۴۴ می‌سازد. */}
+                      <td className="p-1 text-center">
+                        <label className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`حضور ${r.studentName}`}
+                            checked={present}
+                            onChange={e => toggleMark(r.studentId, { present: e.target.checked })}
+                            className="h-6 w-6 accent-emerald-600"
+                          />
+                        </label>
                       </td>
-                      <td className="p-2.5 text-center">
-                        <input type="checkbox" checked={permit} onChange={e => toggleMark(r.studentId, { permit: e.target.checked })} className="w-4 h-4 accent-amber-500" />
+                      <td className="p-1 text-center">
+                        <label className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`مجوز تعهد ${r.studentName}`}
+                            checked={permit}
+                            onChange={e => toggleMark(r.studentId, { permit: e.target.checked })}
+                            className="h-6 w-6 accent-amber-500"
+                          />
+                        </label>
                       </td>
                       <td className="p-2.5 text-center">
                         {present ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-3xs">
-                            ✓ حاضر {r.checkInTime ? `(${faNum(r.checkInTime)})` : ''}
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs">
+                            <span aria-hidden>✓</span> حاضر {r.checkInTime ? `(${faNum(r.checkInTime)})` : ''}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-black text-3xs">—</span>
+                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-black text-xs">—</span>
                         )}
                         {present && (
-                          <span className={`mt-1 block text-[9px] font-black ${methodFor(r) === 'QR_SCAN' ? 'text-teal-700' : 'text-amber-700'}`}>
-                            {methodFor(r) === 'QR_SCAN' ? '🔳 اسکن کارت' : '✋ کارت نیاورده (ثبت دستی مراقب)'}
+                          <span className={`mt-1 block text-xs font-black ${methodFor(r) === 'QR_SCAN' ? 'text-teal-700' : 'text-amber-700'}`}>
+                            {methodFor(r) === 'QR_SCAN' ? <><span aria-hidden>🔳</span> اسکن کارت</> : <><span aria-hidden>✋</span> کارت نیاورده (ثبت دستی مراقب)</>}
                           </span>
                         )}
                       </td>
@@ -351,11 +386,11 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
           </div>
 
           <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-2xs text-slate-500 font-bold">
+            <p className="text-xs text-slate-500 font-bold">
               ثبت نهایی، حضور را در جدول «حضور و غیاب آزمون» (exam_attendances) با امضای مراقب ثبت می‌کند — قابل استعلام در زنجیرهٔ تحویل.
             </p>
-            <button onClick={handleVerify} disabled={busy} className="px-5 py-2.5 rounded-xl bg-teal-800 hover:bg-teal-900 text-white font-black text-xs transition shadow disabled:opacity-50">
-              {busy ? 'در حال ثبت…' : `📋 ثبت حضور و غیاب سالن (${faNum(presentCount)} حاضر)`}
+            <button onClick={handleVerify} disabled={busy} className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-teal-800 hover:bg-teal-900 text-white font-black text-xs transition shadow disabled:opacity-50">
+              {busy ? 'در حال ثبت…' : <><span aria-hidden>📋</span> ثبت حضور و غیاب سالن ({faNum(presentCount)} حاضر)</>}
             </button>
           </div>
         </div>

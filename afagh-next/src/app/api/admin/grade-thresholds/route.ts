@@ -27,7 +27,7 @@ const degreeLevelSchema = z.object({
 }).superRefine((v, ctx) => {
   v.thresholds?.forEach((t, i) => {
     if (t.minValue > t.maxValue) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['thresholds', i, 'minValue'], message: 'minValue باید ≤ maxValue باشد' });
+      ctx.addIssue({ code: 'custom', path: ['thresholds', i, 'minValue'], message: 'minValue باید ≤ maxValue باشد' });
     }
   });
 });

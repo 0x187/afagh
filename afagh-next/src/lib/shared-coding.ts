@@ -27,7 +27,7 @@ export type SharedCode = {
   ministryCode: string | null;
 };
 
-/** همهٔ رکوردهای یک دامنه — برای دراپ‌داون‌ها و نگاشت ثمین */
+/** همهٔ رکورد‌های یک دامنه — برای دراپ‌داون‌ها و نگاشت ثمین */
 export async function getSharedCodes(domain: SharedCodeDomain): Promise<SharedCode[]> {
   return (await db
     .select()
@@ -69,7 +69,7 @@ export function mapMilitarySamaToMinistry(status: string | null | undefined): st
 
 export type ResolvedCity = { cityCode: string; provinceCode: string };
 
-/** کد وزارت شهر (۶ رقمی) → کدهای وزارت (شهر + استان) */
+/** کد وزارت شهر (۶ رقمی) → کد‌های وزارت (شهر + استان) */
 export async function resolveCityMinistryByCode(code: string | null | undefined): Promise<ResolvedCity | null> {
   const c = String(code ?? '').trim();
   if (!c) return null;
@@ -88,7 +88,7 @@ export async function resolveCityMinistryByCode(code: string | null | undefined)
 }
 
 /**
- * عنوان شهر (مثل «خوی») → کدهای وزارت (شهر + استان).
+ * عنوان شهر (مثل «خوی») → کد‌های وزارت (شهر + استان).
  * فقط وقتی برمی‌گردد که دقیقاً یک کد متمایز بخورد (نقده با دو کد → null).
  */
 export async function resolveCityMinistry(title: string | null | undefined): Promise<ResolvedCity | null> {

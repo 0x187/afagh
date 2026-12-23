@@ -31,8 +31,9 @@ export default function AttendanceMatrixSheet({
   if (!students.length || !sessions.length) return null;
 
   return (
-    <div className="transcript-print-area tr-root bg-white border-2 border-slate-800 shadow-sm text-xs text-slate-800">
-      <table className="tr-doc rt">
+    <div className="transcript-print-area tr-root overflow-x-auto bg-white border-2 border-slate-800 shadow-sm text-xs text-slate-800">
+      <table className="tr-doc rt rt--scroll min-w-[980px]">
+              <caption className="sr-only">جدول ماتریس حضور و غیاب</caption>
         <thead>
           <tr>
             <td className="tr-doc-cell">
@@ -56,21 +57,31 @@ export default function AttendanceMatrixSheet({
           <tr className="tr-doc-row">
             <td className="tr-doc-cell">
               {/* ماتریس دانشجو × جلسه */}
-              <table className="tr-term-table w-full border-collapse text-center rt">
+              <table className="tr-term-table w-full table-fixed border-collapse text-center rt rt--scroll">
+                <caption className="sr-only">ماتریس دانشجو × جلسه</caption>
+                <colgroup>
+                  <col style={{ width: '8mm' }} />
+                  <col style={{ width: '24mm' }} />
+                  <col style={{ width: '42mm' }} />
+                  {sessions.map((s) => <col key={s.id} style={{ width: '7mm' }} />)}
+                  <col style={{ width: '10mm' }} />
+                  <col style={{ width: '10mm' }} />
+                  <col style={{ width: '12mm' }} />
+                </colgroup>
                 <thead>
                   <tr className="bg-slate-100 text-3xs text-slate-700">
-                    <th className="border border-slate-300 px-1 py-1">ردیف</th>
-                    <th className="border border-slate-300 px-1 py-1">شمارهٔ دانشجویی</th>
-                    <th className="border border-slate-300 px-1 py-1 text-right">نام و نام خانوادگی</th>
+                    <th scope="col" className="border border-slate-300 px-1 py-1">ردیف</th>
+                    <th scope="col" className="border border-slate-300 px-1 py-1 whitespace-nowrap">شمارهٔ دانشجویی</th>
+                    <th scope="col" className="border border-slate-300 px-1 py-1 text-right whitespace-nowrap">نام و نام خانوادگی</th>
                     {sessions.map(s => (
-                      <th key={s.id} className="border border-slate-300 px-0.5 py-1">
+                      <th scope="col" key={s.id} className="border border-slate-300 px-0.5 py-1">
                         {faNum(s.sessionNo)}
                         <span className="block font-normal text-[8px] text-slate-500">{s.sessionDate}</span>
                       </th>
                     ))}
-                    <th className="border border-slate-300 px-1 py-1">حاضر</th>
-                    <th className="border border-slate-300 px-1 py-1">غایب</th>
-                    <th className="border border-slate-300 px-1 py-1">درصد</th>
+                    <th scope="col" className="border border-slate-300 px-1 py-1">حاضر</th>
+                    <th scope="col" className="border border-slate-300 px-1 py-1">غایب</th>
+                    <th scope="col" className="border border-slate-300 px-1 py-1">درصد</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -83,8 +94,8 @@ export default function AttendanceMatrixSheet({
                     return (
                       <tr key={st.id} className="border-t border-slate-200">
                         <td className="border border-slate-200 px-1 py-0.5 text-slate-500">{faNum(i + 1)}</td>
-                        <td className="border border-slate-200 px-1 py-0.5 font-mono" dir="ltr">{st.studentCode}</td>
-                        <td className="tr-course-title border border-slate-200 px-1 py-0.5 text-right font-bold">{st.fullName}</td>
+                        <td className="border border-slate-200 px-1 py-0.5 font-mono whitespace-nowrap overflow-hidden" dir="ltr">{st.studentCode}</td>
+                        <td className="tr-course-title border border-slate-200 px-1 py-0.5 text-right font-bold whitespace-nowrap overflow-hidden">{st.fullName}</td>
                         {cells.map((c, j) => (
                           <td key={j} className={`border border-slate-200 px-0.5 py-0.5 font-black ${
                             c === 'ABSENT' ? 'bg-rose-50 text-rose-700'

@@ -1,5 +1,5 @@
 /**
- * نرمال‌سازیِ کلیدهای تطبیقِ سما ↔ آفاق.
+ * نرمال‌سازیِ کلید‌های تطبیقِ سما ↔ آفاق.
  *
  * ⚠ چرا این فایل جدا و «خالص» است: هر بار که همگام‌سازی دستی انجام شد،
  * اختلاف‌های الکی از همین‌جا می‌آمد — ارقامِ فارسی در یک ستون، صفرِ پیشرو در
@@ -21,7 +21,7 @@ export function normalizeDigits(input: unknown): string {
   return s.trim();
 }
 
-/** فقط ارقام؛ برای کلیدهای عددی. */
+/** فقط ارقام؛ برای کلید‌های عددی. */
 export function digitsOnly(input: unknown): string {
   return normalizeDigits(input).replace(/\D+/g, '');
 }

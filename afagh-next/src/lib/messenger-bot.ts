@@ -192,7 +192,7 @@ export async function sendToUser(channel: MessengerChannel, userId: number, text
   return sendMessage(channel, ch.address, text);
 }
 
-// ═══════════════════ سازگاری با کدهای قبلی ═══════════════════
+// ═══════════════════ سازگاری با کد‌های قبلی ═══════════════════
 
 /** @deprecated از sendToUser استفاده کنید */
 export const sendTelegramToUser = sendToUser;

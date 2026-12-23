@@ -16,7 +16,7 @@
  *      JSON خراب یا job منقضی ⇒ null.
  *
  *  ماژول خالص و بدون `'use server'` است ⇒ با یک `BackupJobKv` قلابی تست میشود
- *  و تستها هرگز به Redis واقعی وصل نمیشوند.
+ *  و تست‌ها هرگز به Redis واقعی وصل نمیشوند.
  * ════════════════════════════════════════════════════════════════════════
  */
 import Redis from 'ioredis';
@@ -154,7 +154,7 @@ function redisKv(): BackupJobKv | null {
   }
 }
 
-/** همان نمونه در تمام ماژولها/ hot-reloadها — وضعیت job گم نمیشود. */
+/** همان نمونه در تمام ماژول‌ها/ hot-reloadها — وضعیت job گم نمیشود. */
 export function getBackupJobStore(): BackupJobStore {
   if (!g.__afaghBackupJobStore) {
     g.__afaghBackupJobMemory ??= new Map<string, DbBackupJob>();

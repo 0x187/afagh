@@ -218,10 +218,10 @@ export async function syncEnrolledCountsAction() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// کدهای تخفیف دوره‌های آزاد — جدول واقعی short_term_discounts (نه state کلاینت)
+// کد‌های تخفیف دوره‌های آزاد — جدول واقعی short_term_discounts (نه state کلاینت)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** فهرست کدهای تخفیف (بر اساس دورهٔ اختیاری) */
+/** فهرست کد‌های تخفیف (بر اساس دورهٔ اختیاری) */
 export async function listDiscountCodesAction(courseId?: number) {
   await requireRole(['ADMIN', 'EDU_EXPERT']);
   const uni = await getCurrentUniversity().catch(() => null);

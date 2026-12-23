@@ -13,13 +13,17 @@ import {
   student_ledger,
   student_requests,
   students,
+  users,
 } from '@/db/schema';
 import { getFiscalYear, getSetting } from '@/lib/settings';
 import { dispatchWorkflowEvent, fireWorkflowEvent, type WorkflowEventCode } from '@/lib/workflow-events';
 import { notifyUserMultichannel } from '@/lib/messaging';
 import { createLogger } from '@/lib/logger';
 import { ledgerBalance } from '@/lib/ledger-balance';
-// import با اثر جانبی عمدی: بارگذاری این فایل، هندلرهای رویداد را رجیستر می‌کند
+import { assertRequestPolicyForSubmit, extractMessageLength, extractRequestedUnits } from '@/lib/request-policy';
+import { currentTermFor } from '@/lib/terms';
+import { hasActivePost } from '@/lib/org-posts-gate';
+// import با اثر جانبی عمدی: بارگذاری این فایل، هندلر‌های رویداد را رجیستر می‌کند
 import '@/lib/workflow-handlers';
 
 // ══════════════════════════════════════════════════════════════════════
@@ -68,6 +72,24 @@ export async function studentLedgerBalance(tx: DbTx | undefined, studentId: numb
   return ledgerBalance(rows);
 }
 
+/*
+ * انتخابِ «ترم جاری» از ماژول کانونیِ `@/lib/terms` گرفته می‌شود — همان که
+ * پنجرهٔ نیمسالِ سربرگ و صفحهٔ ثبت‌نام هم از آن استفاده می‌کنند و
+ * `tests/term-scope-current.test.ts` منطقش را می‌سنجد.
+ *
+ * چرا اینجا حیاتی است؟ پیش‌ز این، هر دو مسیرِ این فایل عبارت
+ * `WHERE "isCurrent" = 1 LIMIT 1` بدون فیلترِ دانشگاه و بدون `ORDER BY` بود:
+ * با دو ترمِ همزمانِ فعال (مثلاً یک ترم آزمایشیِ `universityId` خالی که
+ * اسکریپتِ تست RLS به‌جای می‌گذاشت)، PostgreSQL هر کدام را بدهد همان انتخاب
+ * می‌شد و احرازِ خودکارِ گواهی، دانشجویِ دارایِ ثبت‌نام را با پیامِ
+ * «بدون انتخاب واحد در ترم جاری» به بررسی دستی می‌فرستاد.
+ *
+ * `currentTermFor` تاریخ‌محور است (ترمِ شاملِ امروز، سپس پشتیبانِ `isCurrent`)
+ * و بدون دانشگاهِ معتبر هیچ ترمی برنمی‌گرداند. اگر ترمی پیدا نشد `null`
+ * برمی‌گردد تا فراخوان بتواند دلیل را صادقانه بگوید — و نه اینکه
+ * «بدون انتخاب واحد» را به حسابِ دانشجو بنویسد.
+ */
+
 /**
  * کد رهگیری یکتا.
  * پیش از این «سال ثابت ۱۴۰۵ + عدد تصادفی ۵ رقمی» بود؛ یعنی هم سال هاردکد بود
@@ -79,7 +101,7 @@ async function nextTrackingCode(tx: DbTx, prefix: string, year: string): Promise
   // 🎯 بازبینی ۵ (جای بهبود ۱): شماره از «دنبالهٔ دیتابیس» گرفته می‌شود، نه count+حلقهٔ ۵۰تایی.
   // nextval در چند نسخهٔ همزمان سرور بی‌رقابت است؛ هیچ برخوردی رخ نمی‌دهد و همیشه یکتا می‌ماند
   // (حتی اگر دو درخواست همزمان در دو سرور ثبت شوند). دنباله در apply-patches ساخته و
-  // بر اساس رکوردهای موجود پس‌زمینه‌سازی (setval) می‌شود؛ مصرف یک جای خالی در تراکنشِ
+  // بر اساس رکورد‌های موجود پس‌زمینه‌سازی (setval) می‌شود؛ مصرف یک جای خالی در تراکنشِ
   // برگشت‌خورده طبیعی است (شماره‌های پرشی — همان رفتار استاندارد sequences).
   try {
     const res = await tx.execute(sql`select nextval('tracking_code_seq')::text as n`);
@@ -118,19 +140,19 @@ async function safeMultichannel(userId: number | null | undefined, eventCode: st
 }
 
 // ============================================================================
-// عملیات آماده‌سازی و راه‌اندازی فرآیندها در پایگاه داده
+// عملیات آماده‌سازی و راه‌اندازی فرآیند‌ها در پایگاه داده
 // ============================================================================
 
 // 🎯 بازبینی ۵ (جای بهبود ۲): کش محلیِ ماژول (processCache) حذف شد.
 // در استقرار چند-نمونه‌ای (چند سرور/پاد)، هر نمونه کش خودش را داشت و پس از ویرایش
-// تعریف فرآیندها در یک نمونه، بقیه تا ۳۰ ثانیه تعریف کهنه را می‌دیدند (ناهماهنگی).
+// تعریف فرآیند‌ها در یک نمونه، بقیه تا ۳۰ ثانیه تعریف کهنه را می‌دیدند (ناهماهنگی).
 // بها: یک SELECT کوچک روی process_definitions (چند ردیف) به ازای هر فراخوانی؛
 // درستی بر بهینه‌سازیِ زودرس اولویت دارد. اگر پروفایل‌گیری بعداً نشان داد،
 // همان‌جا سراغ Redis/کش مشترک می‌رویم — نه در لایهٔ ماژول. (invalidProcessCache
 // هم حذف شد؛ فراخوانی‌اش از پنل مدیر — actions.ts — پاکسازی شد.)
 
 /**
- * اطمینان از وجود فرآیندهای پیش‌فرض.
+ * اطمینان از وجود فرآیند‌های پیش‌فرض.
  * به‌جای ۲ کوئری به ازای هر فرایند، یک واکشی جمعی + نوشتن فقط در صورت نیاز؛
  * کل عملیات هم در یک تراکنش است تا نیمه‌کاره نماند.
  */
@@ -220,6 +242,11 @@ export async function submitStudentRequest(params: {
   userId: number;
   processCode: string;
   formData: Record<string, any>;
+  targetMajorId?: number;
+  targetDegreeLevel?: string;
+  targetField?: string;
+  targetGroup?: string;
+  targetAcademicStatus?: string;
 }): Promise<SubmitResultRow> {
   await ensureDefaultProcesses();
 
@@ -229,6 +256,22 @@ export async function submitStudentRequest(params: {
     .where(eq(process_definitions.code, params.processCode))
     .limit(1);
   if (!proc) throw new Error('فرآیند مورد نظر یافت نشد.');
+
+  // ── P0-02: اعمال سروری سیاست ثبت درخواست (زمان‌بندی، سقف تعداد/واحد/نیمسال، تکراری، پیش‌نیاز) ──
+  const [policyStudent] = await db
+    .select({ universityId: students.universityId })
+    .from(students)
+    .where(eq(students.id, params.studentId))
+    .limit(1);
+  const policyCheck = await assertRequestPolicyForSubmit({
+    universityId: policyStudent?.universityId ?? null,
+    processId: proc.id,
+    processCode: proc.code,
+    studentId: params.studentId,
+    requestedUnits: extractRequestedUnits(params.formData),
+    messageLength: extractMessageLength(params.formData),
+  });
+  if (!policyCheck.ok) throw new Error(policyCheck.error);
 
   const steps = await db
     .select()
@@ -246,7 +289,8 @@ export async function submitStudentRequest(params: {
 
     // ── گواهی اشتغال به تحصیل: احراز خودکار (ثبت‌نام ترم جاری + تراز مالی صفر/مثبت) ──
     if (params.processCode === 'ENROLLMENT_CERT') {
-      const [currentTerm] = await tx.select({ id: academic_terms.id }).from(academic_terms).where(eq(academic_terms.isCurrent, 1)).limit(1);
+      // ترم جاریِ دانشگاهِ همین دانشجو — نه اولین ترمِ فعالِ کل پایگاه‌داده.
+      const currentTerm = await currentTermFor(policyStudent?.universityId ?? null);
 
       let hasEnrollment = false;
       if (currentTerm) {
@@ -300,7 +344,10 @@ export async function submitStudentRequest(params: {
         action: autoApprove ? 'APPROVE' : 'SUBMIT',
         note: autoApprove
           ? `احراز صلاحیت خودکار: ثبت‌نام ترم جاری و تراز مالی (${balance.toLocaleString('fa-IR')} ریال) تأیید و گواهی صادر شد.`
-          : `عدم احراز شرایط خودکار (${hasEnrollment ? 'ثبت‌نام ترم جاری دارد' : 'بدون انتخاب واحد در ترم جاری'}؛ تراز مالی ${balance.toLocaleString('fa-IR')} ریال) — در انتظار بررسی کارشناس آموزش.`,
+          : !currentTerm
+            // نبودِ ترم جاری، «نبودِ ثبت‌نامِ دانشجو» نیست — نباید به دانشجو نسبت داده شود.
+            ? `احراز خودکار انجام نشد (ترم جاری برای این دانشگاه تعریف نشده است) — در انتظار بررسی کارشناس آموزش.`
+            : `عدم احراز شرایط خودکار (${hasEnrollment ? 'ثبت‌نام ترم جاری دارد' : 'بدون انتخاب واحد در ترم جاری'}؛ تراز مالی ${balance.toLocaleString('fa-IR')} ریال) — در انتظار بررسی کارشناس آموزش.`,
         slaStatus: 'ON_TIME',
       });
 
@@ -336,6 +383,11 @@ export async function submitStudentRequest(params: {
           formData: JSON.stringify(params.formData),
           status: 'IN_REVIEW',
           updatedAt: now,
+          targetMajorId: params.targetMajorId ?? null,
+          targetDegreeLevel: params.targetDegreeLevel ?? null,
+          targetField: params.targetField ?? null,
+          targetGroup: params.targetGroup ?? null,
+          targetAcademicStatus: params.targetAcademicStatus ?? null,
         })
         .returning();
 
@@ -357,7 +409,7 @@ export async function submitStudentRequest(params: {
         assignedAt: now,
         actorRole: 'MULTI_CHECKPOINT',
         action: 'SUBMIT',
-        note: 'پرونده تسویه حساب موازی تشکیل شد و برای واحدهای پنج‌گانه ارسال گردید.',
+        note: 'پرونده تسویه حساب موازی تشکیل شد و برای واحد‌های پنج‌گانه ارسال گردید.',
         slaStatus: 'ON_TIME',
       });
 
@@ -366,7 +418,7 @@ export async function submitStudentRequest(params: {
       return { created: row };
     }
 
-    // ── سایر فرآیندهای عمومی ──
+    // ── سایر فرآیند‌های عمومی ──
     const [row] = await tx
       .insert(student_requests)
       .values({
@@ -377,6 +429,11 @@ export async function submitStudentRequest(params: {
         formData: JSON.stringify(params.formData),
         status: 'SUBMITTED',
         updatedAt: now,
+        targetMajorId: params.targetMajorId ?? null,
+        targetDegreeLevel: params.targetDegreeLevel ?? null,
+        targetField: params.targetField ?? null,
+        targetGroup: params.targetGroup ?? null,
+        targetAcademicStatus: params.targetAcademicStatus ?? null,
       })
       .returning();
 
@@ -393,7 +450,7 @@ export async function submitStudentRequest(params: {
     // هزینهٔ فرایند (در صورت تعریف) در همان تراکنش به دفتر مالی می‌نشیند
     const fee = Number(proc.feeAmount ?? 0);
     if (fee > 0) {
-      const [currentTerm] = await tx.select({ id: academic_terms.id }).from(academic_terms).where(eq(academic_terms.isCurrent, 1)).limit(1);
+      const currentTerm = await currentTermFor(policyStudent?.universityId ?? null);
       await tx.insert(student_ledger).values({
         studentId: params.studentId,
         termId: currentTerm?.id ?? null,
@@ -415,7 +472,7 @@ export async function submitStudentRequest(params: {
 }
 
 // ============================================================================
-// تعاریف پیش‌فرض فرآیندهای گردش کار (Built-in Dynamic BPM Process Templates)
+// تعاریف پیش‌فرض فرآیند‌های گردش کار (Built-in Dynamic BPM Process Templates)
 // ============================================================================
 
 export interface FormFieldSchema {
@@ -707,7 +764,7 @@ export const BUILTIN_PROCESSES: ProcessTemplate[] = [
         label: 'چکیده پایان‌نامه',
         type: 'textarea',
         required: true,
-        placeholder: 'خلاصه دستاوردها و روش پژوهش را در حداکثر ۲۰۰ کلمه بنویسید...',
+        placeholder: 'خلاصه دستاورد‌ها و روش پژوهش را در حداکثر ۲۰۰ کلمه بنویسید...',
       },
     ],
     steps: [
@@ -752,7 +809,7 @@ export const BUILTIN_PROCESSES: ProcessTemplate[] = [
         label: 'آدرس پستی جهت ارسال مدارک',
         type: 'textarea',
         required: true,
-        placeholder: 'نشانی دقیق پستی به همراه کد پستی ۱۰ رقمی...',
+        placeholder: 'نشانی دقیق پستی به‌همراه کد پستی ۱۰ رقمی...',
       },
       {
         key: 'postalCode',
@@ -793,7 +850,7 @@ export const BUILTIN_PROCESSES: ProcessTemplate[] = [
     code: 'EMERGENCY_DROP',
     title: 'درخواست حذف اضطراری تک‌درس',
     category: 'آموزش و سرفصل',
-    description: 'حذف یک عنوان درسی تئوری در بازه اضطراری پایان ترم با رعایت حداقل حدنصاب واحدهای ترم (۱۲ واحد).',
+    description: 'حذف یک عنوان درسی تئوری در بازه اضطراری پایان ترم با رعایت حداقل حدنصاب واحد‌های ترم (۱۲ واحد).',
     outputTemplate: 'DROP_REPORT',
     feeAmount: 0,
     formSchema: [
@@ -806,7 +863,7 @@ export const BUILTIN_PROCESSES: ProcessTemplate[] = [
       },
       {
         key: 'remainingUnits',
-        label: 'تعداد واحدهای باقی‌مانده پس از حذف',
+        label: 'تعداد واحد‌های باقی‌مانده پس از حذف',
         type: 'number',
         required: true,
         placeholder: 'حداقل ۱۲ واحد',
@@ -830,7 +887,7 @@ export const BUILTIN_PROCESSES: ProcessTemplate[] = [
       },
       {
         stepOrder: 2,
-        title: 'تأیید مدیر گروه و بررسی سقف حداقل واحدها',
+        title: 'تأیید مدیر گروه و بررسی سقف حداقل واحد‌ها',
         stepType: 'USER',
         roleCode: 'DEPARTMENT_HEAD',
         slaHours: 24,
@@ -852,16 +909,26 @@ export type AdvanceResult = {
     | 'MOVED_TO_NEXT_STEP'
     | 'APPROVED_FINAL'
     | 'ALREADY_FINAL'
-    | 'UNCHANGED';
+    | 'UNCHANGED'
+    /** گامِ دارای پستِ سازمانیِ الزامی، بدون پست فعالِ اقدام‌کننده اجرا نشد */
+    | 'POST_REQUIRED';
   nextStepTitle?: string;
   targetRole?: string;
   certificateNumber?: string;
+  /** پستِ سازمانیِ الزامیِ گام که برآورده نشد (فقط status=POST_REQUIRED) */
+  requiredPostId?: number;
   events?: { processed: number; failed: number; skipped: number };
 };
 
 export async function advanceWorkflowStep(params: {
   requestId: number;
   actorStaffId?: number;
+  /**
+   * شناسهٔ کاربرِ اقدام‌کننده (users.id) برای گیت پست سازمانی الزامی
+   * (`process_steps.requiredPostId`). اگر گام پستِ الزامی نداشته باشد یا
+   * شناسه تهی باشد، همان رفتار پیشین حفظ می‌شود (fail-open برای سازگاری).
+   */
+  actorUserId?: number;
   actorRole: string;
   action: 'APPROVE' | 'REJECT' | 'RETURN_FOR_REVISION' | 'ESCALATE';
   note?: string;
@@ -887,6 +954,32 @@ export async function advanceWorkflowStep(params: {
     const [currentStep] = req.currentStepId
       ? await tx.select().from(process_steps).where(eq(process_steps.id, req.currentStepId)).limit(1)
       : [undefined];
+
+    // ── گیت پست سازمانی الزامی (بخش B — G8): گامِ دارای requiredPostId فقط
+    //    برای کاربری قابل اجراست که در همان لحظه آن پست را فعال داشته باشد.
+    //    بدون actorUserId یا بدون requiredPostId → رفتار پیشین (fail-open برای سازگاری).
+    if (currentStep?.requiredPostId && params.actorUserId) {
+      const [actor] = await tx
+        .select({ universityId: users.universityId })
+        .from(users)
+        .where(eq(users.id, params.actorUserId))
+        .limit(1);
+      const allowed = await hasActivePost(
+        params.actorUserId,
+        actor?.universityId ?? 0,
+        currentStep.requiredPostId,
+        now,
+      );
+      if (!allowed) {
+        return {
+          result: {
+            status: 'POST_REQUIRED' as const,
+            requiredPostId: currentStep.requiredPostId,
+          } as AdvanceResult,
+          dispatch: null,
+        };
+      }
+    }
 
     const allSteps = await tx
       .select()
@@ -1025,7 +1118,7 @@ export async function advanceWorkflowStep(params: {
     // اجرای اثر تجاری پس از commit توسط هندلرِ ماژول صاحب اثر انجام می‌شود.
     await fireWorkflowEvent(tx, { requestId: req.id, processCode, eventCode: 'WORKFLOW_FINAL_APPROVED', formDataRaw: req.formData });
 
-    const text = `درخواست شما با کد رهگیری ${req.trackingCode} به طور کامل تایید و نهایی گردید.`;
+    const text = `درخواست شما با کد رهگیری ${req.trackingCode} به‌طور کامل تایید و نهایی گردید.`;
 
     return {
       result: { status: 'APPROVED_FINAL' as const, certificateNumber: certNumber },
@@ -1039,7 +1132,7 @@ export async function advanceWorkflowStep(params: {
     };
   });
 
-  // ── پس از commit: هندلرهای رویداد + اعلان بیرونی ──
+  // ── پس از commit: هندلر‌های رویداد + اعلان بیرونی ──
   if (dispatch) {
     const events = await dispatchWorkflowEvent(params.requestId, {
       processCode: dispatch.processCode,

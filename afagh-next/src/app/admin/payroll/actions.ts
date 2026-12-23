@@ -6,8 +6,9 @@ import { db } from '@/db';
 import { staff } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { assertServerActionOrigin } from '@/lib/security';
+import { getCurrentUniversity } from '@/lib/university-scope';
 import {
-  computeTermPayroll, exportBatch, getOverview, getStaffPayslip,
+  computeTermPayroll, currentTerm, exportBatch, getOverview, getStaffPayslip,
   listPayConfiguration, payMidterm, settleFinal,
 } from '@/lib/payroll-engine';
 
@@ -101,10 +102,13 @@ export async function payrollExportAction() {
 export async function payrollConfigAction() {
   try {
     await requireRole(['ADMIN', 'EDU_EXPERT']);
-    const cfg = await listPayConfiguration();
+    const uni = await getCurrentUniversity().catch(() => null);
+    const term = await currentTerm().catch(() => null);
+    const cfg = await listPayConfiguration(uni?.id, term?.id);
     return {
       ok: true as const,
       year: cfg.year,
+      termId: term?.id ?? null,
       coefs: cfg.coefs,
       crowded: cfg.crowded,
       sessions: cfg.sessions,
@@ -114,6 +118,11 @@ export async function payrollConfigAction() {
         academicBase: r.academicBase ?? null,
         baseRatePerUnit: Number(r.baseRatePerUnit), effectiveYear: r.effectiveYear,
       })),
+      termRates: cfg.termRates.map(t => ({
+        id: t.id, staffId: t.staffId,
+        academicRank: t.academicRank, academicBase: t.academicBase,
+        hourlyRate: Number(t.hourlyRate),
+      })),
       rules: cfg.rules.map(r => ({
         id: r.id, offeringType: r.offeringType, professorRole: r.professorRole,
         academicRank: r.academicRank, expression: r.expression,
@@ -121,6 +130,99 @@ export async function payrollConfigAction() {
         perStudentHours: r.perStudentHours, title: r.title,
       })),
     };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
+// نرخ ساعتی حق‌التدریس هر ترم (teaching_term_rates) — رتبه + پایه
+// ─────────────────────────────────────────────────────────────────
+
+export async function saveTermRateAction(input: {
+  id?: number;
+  academicRank: string;
+  academicBase?: string | null;
+  hourlyRate: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const og = await assertServerActionOrigin();
+    if (!og.ok) return fail(og.error);
+    await requireRole(['ADMIN', 'EDU_EXPERT', 'FINANCE_EXPERT', 'FINANCE']);
+    const { db } = await import('@/db');
+    const { teaching_term_rates } = await import('@/db/schema');
+    const { and, eq, isNull, or } = await import('drizzle-orm');
+    const { getCurrentUniversity } = await import('@/lib/university-scope');
+    const { currentTerm } = await import('@/lib/payroll-engine');
+
+    const uni = await getCurrentUniversity().catch(() => null);
+    if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
+    const term = await currentTerm();
+    if (!term) return { ok: false, error: 'ترم جاری مشخص نیست.' };
+
+    const rank = String(input.academicRank ?? '').trim();
+    if (!rank) return { ok: false, error: 'رتبهٔ علمی الزامی است.' };
+    const hourlyRate = Math.round(Number(input.hourlyRate));
+    if (!Number.isFinite(hourlyRate) || hourlyRate <= 0) {
+      return { ok: false, error: 'نرخ ساعتی باید عددی بزرگ‌تر از صفر باشد.' };
+    }
+    const base = input.academicBase == null || String(input.academicBase).trim() === ''
+      ? null
+      : String(input.academicBase).trim();
+
+    const row = {
+      academicRank: rank,
+      academicBase: base,
+      hourlyRate: String(hourlyRate),
+      updatedAt: new Date(),
+    };
+
+    if (input.id) {
+      const [own] = await db.select({ universityId: teaching_term_rates.universityId })
+        .from(teaching_term_rates).where(eq(teaching_term_rates.id, Number(input.id))).limit(1);
+      if (!own) return { ok: false, error: 'نرخ ترمی یافت نشد.' };
+      if (own.universityId !== null && own.universityId !== uni.id) {
+        return { ok: false, error: 'نرخ ترمی متعلق به دانشگاه دیگری است.' };
+      }
+      await db.update(teaching_term_rates).set(row).where(and(
+        eq(teaching_term_rates.id, Number(input.id)),
+        or(eq(teaching_term_rates.universityId, uni.id), isNull(teaching_term_rates.universityId)),
+      ));
+    } else {
+      await db.insert(teaching_term_rates).values({
+        termId: term.id, staffId: null, ...row, universityId: uni.id,
+      });
+    }
+    revalidatePath('/admin/payroll');
+    return { ok: true };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function deleteTermRateAction(id: number): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const og = await assertServerActionOrigin();
+    if (!og.ok) return fail(og.error);
+    await requireRole(['ADMIN', 'EDU_EXPERT', 'FINANCE_EXPERT', 'FINANCE']);
+    const { db } = await import('@/db');
+    const { teaching_term_rates } = await import('@/db/schema');
+    const { and, eq, isNull, or } = await import('drizzle-orm');
+    const { getCurrentUniversity } = await import('@/lib/university-scope');
+    const uni = await getCurrentUniversity().catch(() => null);
+    if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
+    const [own] = await db.select({ universityId: teaching_term_rates.universityId })
+      .from(teaching_term_rates).where(eq(teaching_term_rates.id, Number(id))).limit(1);
+    if (!own) return { ok: false, error: 'نرخ ترمی یافت نشد.' };
+    if (own.universityId !== null && own.universityId !== uni.id) {
+      return { ok: false, error: 'نرخ ترمی متعلق به دانشگاه دیگری است.' };
+    }
+    await db.delete(teaching_term_rates).where(and(
+      eq(teaching_term_rates.id, Number(id)),
+      or(eq(teaching_term_rates.universityId, uni.id), isNull(teaching_term_rates.universityId)),
+    ));
+    revalidatePath('/admin/payroll');
+    return { ok: true };
   } catch (err) {
     return fail(err);
   }

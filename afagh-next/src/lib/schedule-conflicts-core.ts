@@ -371,7 +371,7 @@ export function summarizeConflicts(pairs: readonly ConflictPair[]): ConflictSumm
   };
 }
 
-/** فهرستِ یکتا برای نمایش «کدام استادها / کدام سالن‌ها درگیرند» */
+/** فهرستِ یکتا برای نمایش «کدام استاد‌ها / کدام سالن‌ها درگیرند» */
 export function groupConflictsByEntity(pairs: readonly ConflictPair[]): {
   kind: ConflictKind;
   entityId: number;

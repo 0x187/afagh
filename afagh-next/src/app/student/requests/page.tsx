@@ -35,7 +35,7 @@ export default async function StudentRequestsPage({ searchParams }: { searchPara
   const [level] = me.degreeLevelId ? await db.select().from(degree_level_configs).where(eq(degree_level_configs.id, me.degreeLevelId)).limit(1) : [null];
   const [identity] = await db.select({ nationalCode: users.nationalCode }).from(users).where(eq(users.id, user.id)).limit(1);
 
-  // دریافت فرآیندهای فعال سیستم
+  // دریافت فرآیند‌های فعال سیستم
   const rawProcesses = await db
     .select()
     .from(process_definitions)

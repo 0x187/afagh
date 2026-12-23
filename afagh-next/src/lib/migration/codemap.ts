@@ -6,7 +6,7 @@ import {
 } from '@/db/schema';
 import { norm } from './normalize';
 
-// ═══ میز کار تطبیق کدها ═══
+// ═══ میز کار تطبیق کد‌ها ═══
 // سیستم قدیمی هر چیزی را با کد خودش می‌شناسد (رشتهٔ «۱۱۰۲»، مقطع «K»، ترم «۹۹۱»…).
 // اینجا هر کد قدیمی به موجودیت سامانهٔ جدید نگاشت می‌شود؛ موتور واردسازی نمرات و
 // مالی از همین جدول استفاده می‌کند، پس یک‌بار تطبیق ← همه‌جا درست.
@@ -219,7 +219,7 @@ export async function upsertLegacyCode(params: {
   return 'existing';
 }
 
-/** اجرای پیشنهاد خودکار روی کدهای بی‌نگاشت یک دامنه */
+/** اجرای پیشنهاد خودکار روی کد‌های بی‌نگاشت یک دامنه */
 export async function autoSuggestDomain(sourceCode: string, domain: MapDomain): Promise<{ suggested: number; confirmed: number; untouched: number }> {
   const options = await targetOptions(domain);
   const rows = await db.select().from(legacy_code_maps)
@@ -243,7 +243,7 @@ export async function autoSuggestDomain(sourceCode: string, domain: MapDomain): 
   return { suggested, confirmed, untouched };
 }
 
-/** نگاشت آمادهٔ مصرف موتورها: legacyCode → {targetId, targetCode} (فقط تأییدشده‌ها) */
+/** نگاشت آمادهٔ مصرف موتور‌ها: legacyCode → {targetId, targetCode} (فقط تأییدشده‌ها) */
 export async function resolverFor(sourceCode: string, domain: MapDomain): Promise<Map<string, { id: number | null; code: string | null; title: string | null }>> {
   const rows = await db.select().from(legacy_code_maps).where(and(
     eq(legacy_code_maps.sourceCode, sourceCode),
@@ -276,7 +276,7 @@ export async function mappingStats(sourceCode: string): Promise<{ domain: MapDom
 //  جایگزینی کد قدیمی با کد جدید در لحظهٔ انتقال (Code Rewrite)
 //
 //  سناریوی واقعی: کد درس/رشته/گروه در سیستم قدیمی «۱۲۳۴» است ولی دانشگاه
-//  می‌خواهد در سامانهٔ جدید «CE-101» ثبت شود. تا امروز میز «تطبیق کدها» فقط
+//  می‌خواهد در سامانهٔ جدید «CE-101» ثبت شود. تا امروز میز «تطبیق کد‌ها» فقط
 //  برای *پیدا کردن* رکورد متناظر استفاده می‌شد؛ حالا اگر ستون «کد جدید»
 //  (targetCode) پر و ردیف CONFIRMED باشد، همان کد جدید نوشته می‌شود و کد
 //  قدیمی صرفاً به‌عنوان ردِ حسابرسی در legacy_code_maps می‌ماند.
@@ -336,7 +336,7 @@ export async function codeRewriterFor(sourceCode: string, domain: MapDomain): Pr
   };
 }
 
-/** جایگزین‌کنندهٔ خنثی — وقتی کاربر گزینهٔ «جایگزینی کدها» را خاموش کرده است */
+/** جایگزین‌کنندهٔ خنثی — وقتی کاربر گزینهٔ «جایگزینی کد‌ها» را خاموش کرده است */
 export function noopRewriter(): CodeRewriter {
   return { apply: c => c, changed: () => false, used: () => [], size: 0 };
 }

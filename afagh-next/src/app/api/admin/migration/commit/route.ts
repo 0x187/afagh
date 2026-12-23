@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   // ترجیح کاربر در گام «بررسی ستون‌ها»: کدام شیت و کدام ستون یعنی چه
   const sheetWanted = String(form.get('sheet') || '').trim() || null;
   const columnMapRaw = String(form.get('columnMap') || '').trim() || null;
-  // جایگزینی کد قدیمی با کد جدید (میز تطبیق کدها) — به‌صورت پیش‌فرض روشن
+  // جایگزینی کد قدیمی با کد جدید (میز تطبیق کد‌ها) — به‌صورت پیش‌فرض روشن
   const rewriteCodes = String(form.get('rewriteCodes') ?? '1') !== '0';
   // دانشگاه مقصد (سامانهٔ چنددانشگاهی): اگر ارسال شده باشد، رشته‌ها/دانشجویان
   // ساخته‌شده به همین دانشگاه می‌چسبند و تطبیق رشته فقط داخل آن انجام می‌شود.

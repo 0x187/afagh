@@ -5,8 +5,10 @@
  *    هیچ HTMLِ محافظت‌شده‌ای کش نمی‌شود تا دادهٔ کهنه/نشستِ منقضی نشان داده نشود.
  *  - دارایی‌های ایستا (/_next/static، /fonts، /icons): cache-first (نسخه‌دار و امن).
  *  - درخواست‌های API و _next/data هرگز کش نمی‌شوند.
+ *  - صفحهٔ آفلاین (`offline.html`) هنگام نصب کش می‌شود و محتوای دروس/برنامه/
+ *    آزمون را از `localStorage` می‌خواند (اسنپ‌شات فقط‌خواندنیِ P2-1).
  */
-const CACHE = 'afagh-static-v1';
+const CACHE = 'afagh-static-v2';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (event) => {

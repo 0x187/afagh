@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { electronic_documents, users } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
+import { formatJalaliDateTime } from '@/lib/calendar';
 import { currentTermFor } from '@/lib/terms';
 import {
   attachProfessorIdentity, buildContractDraft, ensureContractDocument,
@@ -103,7 +104,7 @@ export async function signContractAction(otp: string): Promise<{ ok: boolean; er
       contract: {
         ...full,
         signatureStatus: 'SIGNED',
-        signedAt: doc?.signedAt ? doc.signedAt.toLocaleString('fa-IR') : new Date().toLocaleString('fa-IR'),
+        signedAt: formatJalaliDateTime(doc?.signedAt ?? new Date()),
         digitalHash: doc?.hash ?? null,
       },
     };

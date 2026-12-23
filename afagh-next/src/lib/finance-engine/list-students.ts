@@ -3,14 +3,32 @@ import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   degree_level_configs, majors, payment_cheques, student_discounts, student_ledger,
-  student_sponsorships, student_loans, students, users,
+  student_loans, student_sponsorships, students, users,
 } from '@/db/schema';
 import { computeTermAdjustments, toNum, type TermCharge } from '../finance-rules';
-import { DEBT_LEDGER_TYPES, CREDIT_LEDGER_TYPES } from '../ledger-balance';
-import { escapeLikeChars, toEnDigits } from '@/lib/persian-search';
+import { CREDIT_LEDGER_TYPES, DEBT_LEDGER_TYPES, ledgerTypesCsv } from '../ledger-balance';
+import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
+import { groupMajorRows, type MajorOption } from './major-groups';
 
-const DEBT_SET: ReadonlySet<string> = new Set(DEBT_LEDGER_TYPES);
-const CREDIT_SET: ReadonlySet<string> = new Set(CREDIT_LEDGER_TYPES);
+/**
+ * ══════════════════════════════════════════════════════════════════════
+ *  موتور کارتابل کارشناس مالی
+ * ══════════════════════════════════════════════════════════════════════
+ *
+ *  نکتهٔ کلیدی (درسِ یک باگِ واقعی): ترتیبِ کارها اهمیت دارد.
+ *  پیش‌تر ترتیب این بود:  «۵۰ ردیف از دیتابیس ← محاسبهٔ مانده ← فیلترِ
+ *  بدهکاران ← صفحه‌بندی». نتیجه: فیلترِ بدهکاران **بعد** از صفحه‌بندی
+ *  اعمال می‌شد، پس صفحه‌ها ناقص بودند و شمارنده‌ها با جمعیتِ واقعی
+ *  نمی‌خواندند (مثلاً «۳۱ از ۴٬۴۸۰» با صفحه‌های ۹۰تایی).
+ *
+ *  حالا ترتیب درست است: «جمعیتِ کامل ← ماندهٔ همه ← فیلترِ بدهکاران ←
+ *  مرتب‌سازی ← برشِ صفحه». مانده در SQL محاسبه می‌شود (روی کل جمعیتِ
+ *  فیلتر‌شده) تا هم شمارش دقیق باشد و هم KPIها روی همان جمعیت خوانده شود.
+ *
+ *  ماندهٔ SQL دقیقاً معادلِ `computeTermAdjustments` است برای اجزای دفتر
+ *  مالی (شهریه/اعتبار/پرداخت) — و تخفیف و بنیاد که درصدی‌اند همچنان با
+ *  همان موتورِ JS صیقل می‌خورند (مسیرِ نادرِ refinement).
+ */
 
 export interface FinanceStudentRow {
   studentId: number;
@@ -34,21 +52,26 @@ export interface FinanceStudentRow {
 }
 
 export interface FinanceListFilters {
+  /** وضعیت تحصیلی؛ پیش‌فرض ACTIVE و 'ALL' برای همهٔ وضعیت‌ها */
+  status?: string | null;
   majorId?: number | null;
+  /** گروهِ رشته (نمایندهٔ یک نامِ تکراری) — به همهٔ شناسه‌های گروه باز می‌شود */
+  majorIds?: number[] | null;
   degreeLevelId?: number | null;
   entryYear?: number | null;
   search?: string | null;
   /** فقط دانشجویان بدهکار */
   onlyDebtors?: boolean;
-  /** تعداد ردیف در هر صفحه (کارتابل حالا صفحه‌بندی شده است) */
+  /** محدودکردن به فهرستِ مشخصی از دانشجویان (داخلی) */
+  studentIds?: number[] | null;
+  /** تعداد ردیف در هر صفحه */
   limit?: number;
-  /** جابه‌جایی صفحه — فقط در حالت «ردیف‌ها» استفاده می‌شود */
+  /** جابه‌جایی صفحه */
   offset?: number;
   universityId?: number | null;
   /**
-   * دامنهٔ نیمسال: با تعویض سوییچر نیمسال، همهٔ اعداد (شهریه، تخفیف،
-   * بنیاد، پرداخت، چک، وام و مانده) فقط از همین نیمسال خوانده می‌شوند.
-   * `null` یعنی «همهٔ نیمسال‌ها» — رفتار قبلی و مبنای کارنامهٔ تجمیعی.
+   * دامنهٔ نیمسال: با تعویض سوییچر نیمسال، همهٔ اعداد فقط از همین نیمسال
+   * خوانده می‌شوند. `null` یعنی «همهٔ نیمسال‌ها».
    */
   termId?: number | null;
 }
@@ -73,27 +96,53 @@ const ZERO_SUMMARY: FinanceSummary = {
   debtorCount: 0, studentCount: 0,
 };
 
+/** انواعِ تراکنش به‌صورت آرایهٔ متنیِ SQL. */
+const DEBT_ARR = `ARRAY[${ledgerTypesCsv(DEBT_LEDGER_TYPES)}]::text[]`;
+/**
+ * «اعتبار» بدونِ پرداخت: در موتورِ JS، `PAYMENT`/`POS_PAYMENT` پیش از
+ * بررسیِ اعتبار به کیف «پرداخت» می‌روند و دیگر جزوِ اعتبار شمرده نمی‌شوند.
+ * همین تفکیک باید در SQL هم رعایت شود وگرنه پرداخت دوبار کسر می‌شود.
+ */
+const CREDIT_EX_PAY_TYPES = CREDIT_LEDGER_TYPES.filter(t => t !== 'PAYMENT' && t !== 'POS_PAYMENT');
+const CREDIT_ARR = `ARRAY[${ledgerTypesCsv(CREDIT_EX_PAY_TYPES)}]::text[]`;
+const PAY_ARR = `ARRAY['PAYMENT','POS_PAYMENT']::text[]`;
+
 /**
  * شرط‌های فیلتر مشترک برای لیست / خلاصه / شمارنده — یک منبع واحد.
  * 🔒 دامنهٔ دانشگاه همیشه اعمال می‌شود (fail-closed روی id=0).
  */
 function buildWhere(filters: FinanceListFilters, universityId?: number): SQL[] {
   const where: SQL[] = [];
-  if (filters.majorId) where.push(eq(students.majorId, filters.majorId));
+  // پیش‌فرض: فقط دانشجویان با وضعیت ACTIVE — فهرست ۴۰هزارنفری همهٔ وضعیت‌ها
+  // هم کند بود و هم بدهی/پرداختی دانش‌آموختگانِ قدیمی را با ترم جاری قاطی می‌کرد.
+  const scopeStatus = filters.status ?? 'ACTIVE';
+  if (scopeStatus !== 'ALL') where.push(eq(students.status, scopeStatus));
+  const majorIds = filters.majorIds?.length ? filters.majorIds : filters.majorId ? [filters.majorId] : null;
+  if (majorIds?.length) where.push(inArray(students.majorId, majorIds));
   if (filters.degreeLevelId) where.push(eq(students.degreeLevelId, filters.degreeLevelId));
   if (filters.entryYear) where.push(eq(students.entryYear, filters.entryYear));
+  if (filters.studentIds?.length) where.push(inArray(students.id, filters.studentIds));
   const effectiveUniversityId = universityId ?? filters.universityId;
   if (effectiveUniversityId === 0) return []; // DENY_UNI → هیچ
   if (effectiveUniversityId !== null && effectiveUniversityId !== undefined) {
     where.push(eq(students.universityId, effectiveUniversityId));
   }
   if (filters.search && filters.search.trim()) {
-    const needle = `%${escapeLikeChars(toEnDigits(filters.search.trim()))}%`;
+    const q = filters.search.trim();
+    /**
+     * نرمال‌سازی فارسی — هم‌راستا با «دانشجویان» و «کارت دانشجویی» (`normCol`).
+     * پیش‌تر نام‌ها با `ILIKE` خام سنجیده می‌شدند و «ي/ك/ة» یکسان نمی‌شدند؛
+     * یعنی کاربری که با کیبورد فارسی «ذکریا» می‌زند، دانشجوی «ذكريا» را
+     * پیدا نمی‌کرد (دادهٔ کهن با حروف عربی ذخیره شده است).
+     *  • نام‌ها: `fullNameCond` روی «نام + نام خانوادگی» — تا «علی رضایی» یک‌جا،
+     *    «رضایی علی» برعکس، و پسوندِ نام خانوادگی هر سه کار کنند.
+     *  • شناسه‌ها (کد ملی/دانشجویی): فقط ارقام (`toEnDigits`)؛ حروف دست‌نخورده.
+     */
+    const codeLike = `%${escapeLikeChars(toEnDigits(q))}%`;
     const searchCond = or(
-      sql`${users.firstName} ILIKE ${needle} ESCAPE '\\'`,
-      sql`${users.lastName} ILIKE ${needle} ESCAPE '\\'`,
-      sql`${users.nationalCode} ILIKE ${needle} ESCAPE '\\'`,
-      sql`${students.studentCode} ILIKE ${needle} ESCAPE '\\'`,
+      fullNameCond(users.firstName, users.lastName, q)!,
+      sql`${users.nationalCode} ILIKE ${codeLike} ESCAPE '\\'`,
+      sql`${students.studentCode} ILIKE ${codeLike} ESCAPE '\\'`,
     );
     if (searchCond) where.push(searchCond);
   }
@@ -104,6 +153,7 @@ function buildWhere(filters: FinanceListFilters, universityId?: number): SQL[] {
 function termConds(termId?: number | null) {
   const scopeTermId = typeof termId === 'number' && termId > 0 ? termId : null;
   return {
+    scopeTermId,
     ledgerTermCond: scopeTermId ? eq(student_ledger.termId, scopeTermId) : undefined,
     discountTermCond: scopeTermId ? eq(student_discounts.termId, scopeTermId) : undefined,
     sponsorTermCond: scopeTermId ? eq(student_sponsorships.termId, scopeTermId) : undefined,
@@ -113,69 +163,266 @@ function termConds(termId?: number | null) {
 }
 
 /**
- * موتور مشترک کارتابل.
- *
- *  - mode='rows'   → فقط یک صفحه (limit/offset) را برمی‌گرداند؛ بارِ شبکه و
- *                     پارس مرورگر ~۱۰برابر کمتر می‌شود (۱۰۰ ردیف به‌جای ۱۰۰۰+).
- *  - mode='totals' → روی **کل** دانشجویانِ فیلتر‌شده (سقف ۲۰۰۰) جمع می‌زند و
- *                     فقط خلاصهٔ اعداد را برمی‌گرداند — نوار KPI همچنان درست
- *                     است و با تعویض صفحه تغییر نمی‌کند.
- *
- * مانده از دفتر مالی جمع زده می‌شود: بدهی − پرداخت. چک وصول‌نشده «پرداخت»
- * شمرده نمی‌شود، ولی در ستون جداگانه نشان داده می‌شود.
+ * رشته‌های یکسان در جدول `majors` چند رکوردِ تکراری دارند (ورودِ کهنهٔ سما).
+ * کاربر در فهرستِ کشویی «الکتروتکنيک» را سه بار می‌دید و با انتخابِ یکی،
+ * بقیهٔ دانشجویانِ همان رشته گم می‌شدند. اینجا هر نامِ یکسان در یک مقطع
+ * به یک گروه تبدیل می‌شود و «نماینده» (بیشترین دانشجو) شناسهٔ گروه است.
  */
-async function computeFinance(
+
+/**
+ * بازکردنِ «نمایندهٔ رشته» به همهٔ شناسه‌های هم‌نامِ همان مقطع.
+ * بدون این کار، انتخابِ یکی از رکورد‌های تکراری، بقیهٔ دانشجویان را حذف می‌کرد.
+ */
+async function expandMajorIds(majorId: number | null | undefined, universityId: number | null | undefined): Promise<number[] | null> {
+  if (!majorId) return null;
+  const rows = await db
+    .select({ id: majors.id, name: majors.name, degreeLevelId: majors.degreeLevelId })
+    .from(majors)
+    .where(
+      and(
+        eq(majors.id, majorId),
+        universityId && universityId > 0 ? eq(majors.universityId, universityId) : undefined,
+      ),
+    )
+    .limit(1);
+  const rep = rows[0];
+  if (!rep) return [majorId];
+  const sibs = await db
+    .select({ id: majors.id })
+    .from(majors)
+    .where(
+      and(
+        eq(majors.name, rep.name),
+        rep.degreeLevelId ? eq(majors.degreeLevelId, rep.degreeLevelId) : undefined,
+        universityId && universityId > 0 ? eq(majors.universityId, universityId) : undefined,
+      ),
+    );
+  return sibs.length ? sibs.map((s) => s.id) : [majorId];
+}
+
+/** ردیف خامِ محاسبهٔ مانده (از SQL). */
+type RawBalance = {
+  sid: number;
+  code: string | null;
+  charges: number;
+  credits: number;
+  pays: number;
+  cheque_cleared: number;
+  cheque_pending: number;
+  loans: number;
+  balance: number;
+};
+
+/**
+ * درایور `pg` مقادیرِ numeric را به‌صورت رشته برمی‌گرداند و `db.execute`
+ * بسته به نسخه، خروجی را یا به‌صورت `QueryResult.rows` می‌دهد یا خودِ آرایه.
+ * این کمکی هر دو شکل را به یک آرایهٔ ساده تبدیل می‌کند.
+ */
+function extractRows(res: unknown): Record<string, unknown>[] {
+  const raw = (res as { rows?: unknown } | null)?.rows ?? res;
+  return Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
+}
+
+/**
+ * کوئریِ اصلیِ کارتابل: جمعیتِ کاملِ منطبق + ماندهٔ همه + شمارنده‌ها.
+ *
+ *  - `cand`  : دانشجویانِ منطبق با فیلتر (join کاربر فقط اگر جست‌وجو باشد)
+ *  - `g`     : گروه‌بندیِ دفتر مالی به (دانشجو، ترم، نوع)
+ *  - `bal`   : جمعِ شهریه/اعتبار/پرداخت در سطحِ دانشجو
+ *  - `f0`    : ماندهٔ پایه (= شهریه − اعتبار − پرداخت − وام)
+ *  - `f`     : همان با فیلترِ «فقط بدهکاران»
+ *  - پنجره‌ها (OVER) جمع‌های KPI و شمارنده‌ها را روی *کل* جمعیت می‌دهند.
+ */
+async function fetchBalances(
   filters: FinanceListFilters,
   universityId: number | undefined,
-  mode: 'rows' | 'totals',
-): Promise<FinanceStudentRow[] | FinanceSummary> {
+  tc: ReturnType<typeof termConds>,
+  opts: { onlyDebtors: boolean; limit: number | null; offset: number },
+): Promise<{ rows: RawBalance[]; total: number; debtorTotal: number; sums: Record<string, number> }> {
   const where = buildWhere(filters, universityId);
-  const eff = universityId ?? filters.universityId;
-  if (eff === 0) return mode === 'rows' ? [] : { ...ZERO_SUMMARY };
+  const hasSearch = !!(filters.search && filters.search.trim());
+  // شرطِ فیلتر + joinِ کاربر (فقط وقتی جست‌وجو هست) — در همهٔ CTEها تکرار می‌شود
+  // چون شرط‌ها به نامِ کاملِ جدول ارجاع می‌دهند (و alias‌کردن، آن‌ها را خراب می‌کند).
+  const whereSql = where.length ? and(...where) : sql`TRUE`;
+  const usersJoin = hasSearch ? sql`INNER JOIN users ON users.id = students."userId"` : sql``;
 
-  const scopeTermId = typeof filters.termId === 'number' && filters.termId > 0 ? filters.termId : null;
-  const tc = termConds(scopeTermId);
+  const res = await db.execute(sql`
+    WITH cand AS (
+      SELECT students.id AS sid, students."studentCode" AS code
+      FROM students
+      ${usersJoin}
+      WHERE ${whereSql}
+    ),
+    lg AS (
+      -- جمعِ تک‌سطحی در سطحِ دانشجو (به‌جای گروه‌بندیِ سه‌تاییِ دانشجو/ترم/نوع
+      -- که با ۴۲هزار دانشجو به ۶ ثانیه می‌رسید).
+      SELECT l."studentId" AS sid,
+        SUM(CASE WHEN l."transactionType" = ANY(${sql.raw(DEBT_ARR)}) THEN l.amount ELSE 0 END) AS debt_sum,
+        SUM(CASE WHEN l."transactionType" = ANY(${sql.raw(CREDIT_ARR)}) THEN l.amount ELSE 0 END) AS credits,
+        SUM(CASE WHEN l."transactionType" = ANY(${sql.raw(PAY_ARR)}) THEN l.amount ELSE 0 END) AS pays
+      FROM student_ledger l
+      JOIN students ON students.id = l."studentId"
+      ${usersJoin}
+      WHERE ${whereSql}
+      ${tc.scopeTermId ? sql`AND l."termId" = ${tc.scopeTermId}` : sql``}
+      GROUP BY 1
+    ),
+    negg AS (
+      -- اصلاحِ «گروه‌های منفی»: موتورِ JS مجموعِ هر گروهِ (دانشجو، ترم، نوع) را
+      -- در شهریه، به صفر کلیم می‌کند. اینجا فقط گروه‌های منفیِ نوعِ بدهی را
+      -- می‌گیریم و برمی‌گردانیم (در عمل تقریباً همیشه هیچ‌کدام نیستند).
+      SELECT l."studentId" AS sid, l."termId" AS tid, l."transactionType" AS tt, SUM(l.amount) AS amt
+      FROM student_ledger l
+      JOIN students ON students.id = l."studentId"
+      ${usersJoin}
+      WHERE ${whereSql}
+        AND l."transactionType" = ANY(${sql.raw(DEBT_ARR)})
+        AND l.amount < 0
+      ${tc.scopeTermId ? sql`AND l."termId" = ${tc.scopeTermId}` : sql``}
+      GROUP BY 1, 2, 3
+      HAVING SUM(l.amount) < 0
+    ),
+    negs AS (SELECT sid, SUM(amt) AS neg_sum FROM negg GROUP BY 1),
+    ln AS (
+      SELECT l."studentId" AS sid, SUM(l.amount) AS amt
+      FROM student_loans l
+      JOIN students ON students.id = l."studentId"
+      ${usersJoin}
+      WHERE ${whereSql}
+        AND l.status IN ('ACTIVE', 'SETTLED')
+      ${tc.scopeTermId ? sql`AND l."termId" = ${tc.scopeTermId}` : sql``}
+      GROUP BY 1
+    ),
+    ch AS (
+      SELECT c."studentId" AS sid,
+        SUM(CASE WHEN c.status = 'CLEARED' THEN c.amount ELSE 0 END) AS cleared,
+        SUM(CASE WHEN c.status = 'PENDING' THEN c.amount ELSE 0 END) AS pending
+      FROM payment_cheques c
+      JOIN students ON students.id = c."studentId"
+      ${usersJoin}
+      WHERE ${whereSql}
+      ${tc.scopeTermId ? sql`AND c."termId" = ${tc.scopeTermId}` : sql``}
+      GROUP BY 1
+    ),
+    bal AS (
+      SELECT c.sid, c.code,
+        COALESCE(lg.debt_sum, 0) - COALESCE(negs.neg_sum, 0) AS charges,
+        COALESCE(lg.credits, 0) AS credits,
+        COALESCE(lg.pays, 0) AS pays
+      FROM cand c
+      LEFT JOIN lg ON lg.sid = c.sid
+      LEFT JOIN negs ON negs.sid = c.sid
+    ),
+    f0 AS (
+      SELECT b.sid, b.code, b.charges, b.credits, b.pays,
+        COALESCE(c.cleared, 0) AS cheque_cleared,
+        COALESCE(c.pending, 0) AS cheque_pending,
+        COALESCE(l.amt, 0) AS loans,
+        (b.charges - b.credits - b.pays - COALESCE(l.amt, 0)) AS balance
+      FROM bal b
+      LEFT JOIN ln l ON l.sid = b.sid
+      LEFT JOIN ch c ON c.sid = b.sid
+    ),
+    tot AS (
+      SELECT COUNT(*) AS n_all, COUNT(*) FILTER (WHERE balance > 0) AS n_debt FROM f0
+    ),
+    f AS (
+      SELECT * FROM f0 ${opts.onlyDebtors ? sql`WHERE balance > 0` : sql``}
+    )
+    SELECT f.sid, f.code, f.charges, f.credits, f.pays,
+      f.cheque_cleared, f.cheque_pending, f.loans, f.balance,
+      (SELECT n_all FROM tot) AS total_all,
+      (SELECT n_debt FROM tot) AS total_debtors,
+      COALESCE(SUM(f.charges) OVER (), 0) AS sum_charges,
+      COALESCE(SUM(f.credits) OVER (), 0) AS sum_credits,
+      COALESCE(SUM(f.pays) OVER (), 0) AS sum_pays,
+      COALESCE(SUM(f.cheque_cleared) OVER (), 0) AS sum_cheque_cleared,
+      COALESCE(SUM(f.cheque_pending) OVER (), 0) AS sum_cheque_pending,
+      COALESCE(SUM(f.loans) OVER (), 0) AS sum_loans,
+      COALESCE(SUM(f.balance) OVER (), 0) AS sum_balance
+    FROM f
+    ORDER BY f.balance DESC, f.code ASC NULLS LAST
+    ${opts.limit !== null
+      // اگر کاربر صفحه‌ای بیرون از بازه را باز کند (مثلاً بعد از عوض‌کردن
+      // فیلتر)، به‌جای جدولِ خالی، آخرین ردیفِ موجود نمایش داده می‌شود.
+      ? sql`LIMIT ${opts.limit} OFFSET LEAST(${opts.offset}::bigint, GREATEST((SELECT COUNT(*) FROM f) - 1, 0))`
+      : sql``}
+  `);
 
-  const isRows = mode === 'rows';
-  const limit = isRows
-    ? Math.min(Math.max(filters.limit ?? 100, 1), 2000)
-    : Math.min(Math.max(filters.limit ?? 2000, 1), 2000);
-  const offset = isRows ? Math.max(filters.offset ?? 0, 0) : 0;
+  const list = extractRows(res);
+  const rows: RawBalance[] = list.map((r) => ({
+    sid: Number(r.sid),
+    code: (r.code ?? null) as string | null,
+    charges: Number(r.charges ?? 0),
+    credits: Number(r.credits ?? 0),
+    pays: Number(r.pays ?? 0),
+    cheque_cleared: Number(r.cheque_cleared ?? 0),
+    cheque_pending: Number(r.cheque_pending ?? 0),
+    loans: Number(r.loans ?? 0),
+    balance: Number(r.balance ?? 0),
+  }));
+  const meta = (Array.isArray(list) && list[0] ? list[0] : {}) as Record<string, unknown>;
+  const sum = (k: string) => Number(meta[k] ?? 0);
+  return {
+    rows,
+    total: Number(meta.total_all ?? 0),
+    debtorTotal: Number(meta.total_debtors ?? 0),
+    sums: {
+      charges: sum('sum_charges'),
+      credits: sum('sum_credits'),
+      pays: sum('sum_pays'),
+      chequesCleared: sum('sum_cheque_cleared'),
+      pendingCheques: sum('sum_cheque_pending'),
+      loans: sum('sum_loans'),
+      balance: sum('sum_balance'),
+    },
+  };
+}
 
-  const base = await db.select({
-    studentId: students.id,
-    userId: students.userId,
-    studentCode: students.studentCode,
-    firstName: users.firstName,
-    lastName: users.lastName,
-    nationalCode: users.nationalCode,
-    majorTitle: majors.name,
-    degreeTitle: degree_level_configs.title,
-    entryYear: students.entryYear,
-    status: students.status,
-  }).from(students)
-    .innerJoin(users, eq(users.id, students.userId))
-    .leftJoin(majors, eq(majors.id, students.majorId))
-    .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
-    .where(where.length ? and(...where) : undefined)
-    .orderBy(asc(students.studentCode))
-    .limit(limit)
-    .offset(offset);
+/**
+ * صیقلِ دقیق: تخفیف و بنیاد درصدی‌اند و باید با همان موتورِ JS
+ * (`computeTermAdjustments`) حساب شوند. اگر در دامنهٔ فیلتر هیچ
+ * تخفیف/بنیادی نباشد — که در عمل همیشه همین‌طور است — این مسیر خالی
+ * می‌ماند و صفر هزینه دارد.
+ */
+async function refineWithAdjustments(
+  filters: FinanceListFilters,
+  universityId: number | undefined,
+  tc: ReturnType<typeof termConds>,
+): Promise<Map<number, { discountAdj: number; sponsorAdj: number }>> {
+  const out = new Map<number, { discountAdj: number; sponsorAdj: number }>();
+  const where = buildWhere(filters, universityId);
+  const hasSearch = !!(filters.search && filters.search.trim());
+  const whereSql = where.length ? and(...where) : sql`TRUE`;
+  const usersJoin = hasSearch ? sql`INNER JOIN users ON users.id = students."userId"` : sql``;
+  const affected = await db.execute(sql`
+    SELECT DISTINCT d."studentId" AS sid
+    FROM student_discounts d
+    JOIN students ON students.id = d."studentId"
+    ${usersJoin}
+    WHERE d.status = 'APPROVED' AND ${whereSql}
+    ${tc.scopeTermId ? sql`AND d."termId" = ${tc.scopeTermId}` : sql``}
+    UNION
+    SELECT DISTINCT sp."studentId" AS sid
+    FROM student_sponsorships sp
+    JOIN students ON students.id = sp."studentId"
+    ${usersJoin}
+    WHERE sp.status IN ('CONFIRMED', 'PAID') AND ${whereSql}
+    ${tc.scopeTermId ? sql`AND sp."termId" = ${tc.scopeTermId}` : sql``}
+  `);
+  const affectedIds = extractRows(affected)
+    .map((r) => Number(r.sid))
+    .filter((n: number) => Number.isFinite(n));
+  if (!affectedIds.length) return out;
 
-  if (base.length === 0) return isRows ? [] : { ...ZERO_SUMMARY };
-  const ids = base.map((r) => r.studentId);
-
-  // شش کوئری تجمیعی به‌جای حلقه به ازای هر دانشجو — هزینه مستقل از تعداد
-  // دانشجویان است. مانده از همان computeTermAdjustments می‌آید که کارنامه
-  // استفاده می‌کند، پس عدد کارتابل و کارنامه نمی‌تواند واگرا شود.
-  const [ledgerAgg, discountRows, sponsorRows, chequeAgg, loanAgg] = await Promise.all([
+  const [ledgerAgg, discountRows, sponsorRows] = await Promise.all([
     db.select({
       studentId: student_ledger.studentId,
       termId: student_ledger.termId,
       transactionType: student_ledger.transactionType,
       total: sql<number>`SUM(${student_ledger.amount})`,
     }).from(student_ledger)
-      .where(and(inArray(student_ledger.studentId, ids), tc.ledgerTermCond))
+      .where(and(inArray(student_ledger.studentId, affectedIds), tc.ledgerTermCond))
       .groupBy(student_ledger.studentId, student_ledger.termId, student_ledger.transactionType),
 
     db.select({
@@ -186,7 +433,7 @@ async function computeFinance(
       percent: student_discounts.percent,
       amount: student_discounts.amount,
     }).from(student_discounts)
-      .where(and(inArray(student_discounts.studentId, ids), eq(student_discounts.status, 'APPROVED'), tc.discountTermCond)),
+      .where(and(inArray(student_discounts.studentId, affectedIds), eq(student_discounts.status, 'APPROVED'), tc.discountTermCond)),
 
     db.select({
       id: student_sponsorships.id,
@@ -197,53 +444,26 @@ async function computeFinance(
       amount: student_sponsorships.amount,
     }).from(student_sponsorships)
       .where(and(
-        inArray(student_sponsorships.studentId, ids),
+        inArray(student_sponsorships.studentId, affectedIds),
         inArray(student_sponsorships.status, ['CONFIRMED', 'PAID']),
         tc.sponsorTermCond,
       )),
-
-    db.select({
-      studentId: payment_cheques.studentId,
-      status: payment_cheques.status,
-      total: sql<number>`SUM(${payment_cheques.amount})`,
-    }).from(payment_cheques)
-      .where(and(inArray(payment_cheques.studentId, ids), tc.chequeTermCond))
-      .groupBy(payment_cheques.studentId, payment_cheques.status),
-
-    db.select({
-      studentId: student_loans.studentId,
-      status: student_loans.status,
-      total: sql<number>`SUM(${student_loans.amount})`,
-    }).from(student_loans)
-      .where(and(inArray(student_loans.studentId, ids), tc.loanTermCond))
-      .groupBy(student_loans.studentId, student_loans.status),
   ]);
 
-  const NO_TERM = 0;
   const termChargesByStudent = new Map<number, TermCharge[]>();
-  const paymentsByStudent = new Map<number, number>();
-  const ledgerCreditsByStudent = new Map<number, number>();
   for (const r of ledgerAgg) {
     const type = String(r.transactionType).toUpperCase();
-    const amount = toNum(r.total);
-    if (DEBT_SET.has(type)) {
-      const arr = termChargesByStudent.get(r.studentId) || [];
-      arr.push({ termId: r.termId ?? NO_TERM, charges: amount });
-      termChargesByStudent.set(r.studentId, arr);
-    } else if (type === 'PAYMENT' || type === 'POS_PAYMENT') {
-      paymentsByStudent.set(r.studentId, (paymentsByStudent.get(r.studentId) || 0) + amount);
-    } else if (CREDIT_SET.has(type)) {
-      ledgerCreditsByStudent.set(r.studentId, (ledgerCreditsByStudent.get(r.studentId) || 0) + amount);
-    }
+    if (!DEBT_LEDGER_TYPES.includes(type as (typeof DEBT_LEDGER_TYPES)[number])) continue;
+    const arr = termChargesByStudent.get(r.studentId) || [];
+    arr.push({ termId: r.termId ?? 0, charges: toNum(r.total) });
+    termChargesByStudent.set(r.studentId, arr);
   }
-
   const discountsByStudent = new Map<number, typeof discountRows>();
   for (const d of discountRows) {
     const arr = discountsByStudent.get(d.studentId) || [];
     arr.push(d);
     discountsByStudent.set(d.studentId, arr);
   }
-
   const sponsorsByStudent = new Map<number, typeof sponsorRows>();
   for (const sp of sponsorRows) {
     const arr = sponsorsByStudent.get(sp.studentId) || [];
@@ -251,102 +471,223 @@ async function computeFinance(
     sponsorsByStudent.set(sp.studentId, arr);
   }
 
-  const chequesByStudent = new Map<number, { cleared: number; pending: number }>();
-  for (const c of chequeAgg) {
-    const slot = chequesByStudent.get(c.studentId) || { cleared: 0, pending: 0 };
-    const amount = toNum(c.total);
-    const status = String(c.status).toUpperCase();
-    if (status === 'CLEARED') slot.cleared += amount;
-    else if (status === 'PENDING') slot.pending += amount;
-    chequesByStudent.set(c.studentId, slot);
-  }
-
-  const loansByStudent = new Map<number, number>();
-  for (const l of loanAgg) {
-    const status = String(l.status).toUpperCase();
-    if (status !== 'ACTIVE' && status !== 'SETTLED') continue;
-    loansByStudent.set(l.studentId, (loansByStudent.get(l.studentId) || 0) + toNum(l.total));
-  }
-
-  const list = base.map((r) => {
+  for (const [studentId, termCharges] of termChargesByStudent) {
     const adjustments = computeTermAdjustments({
-      termCharges: termChargesByStudent.get(r.studentId) || [],
-      discounts: discountsByStudent.get(r.studentId) || [],
-      sponsorships: sponsorsByStudent.get(r.studentId) || [],
+      termCharges,
+      discounts: discountsByStudent.get(studentId) || [],
+      sponsorships: sponsorsByStudent.get(studentId) || [],
     });
+    const discountAdj = adjustments.reduce((a, t) => a + t.discounts, 0);
+    const sponsorAdj = adjustments.reduce((a, t) => a + t.sponsorships, 0);
+    if (discountAdj || sponsorAdj) out.set(studentId, { discountAdj, sponsorAdj });
+  }
+  return out;
+}
 
-    const charges = adjustments.reduce((a, t) => a + t.charges, 0);
-    const discounts = adjustments.reduce((a, t) => a + t.discounts, 0) + (ledgerCreditsByStudent.get(r.studentId) || 0);
-    const sponsorships = adjustments.reduce((a, t) => a + t.sponsorships, 0);
-    const payments = paymentsByStudent.get(r.studentId) || 0;
-    const cheques = chequesByStudent.get(r.studentId) || { cleared: 0, pending: 0 };
-    const loans = loansByStudent.get(r.studentId) || 0;
+/** جزئیاتِ نمایشیِ صفحه (نام، رشته، مقطع، کد) — فقط برای ردیف‌های همان صفحه. */
+async function fetchStudentDetails(ids: number[]): Promise<Map<number, {
+  userId: number; studentCode: string | null; firstName: string | null; lastName: string | null;
+  nationalCode: string | null; majorTitle: string | null; degreeTitle: string | null;
+  entryYear: number | null; status: string | null;
+}>> {
+  const map = new Map<number, Awaited<ReturnType<typeof fetchStudentDetails>> extends Map<number, infer V> ? V : never>();
+  if (!ids.length) return map;
+  const rows = await db
+    .select({
+      studentId: students.id,
+      userId: students.userId,
+      studentCode: students.studentCode,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      nationalCode: users.nationalCode,
+      majorTitle: majors.name,
+      degreeTitle: degree_level_configs.title,
+      entryYear: students.entryYear,
+      status: students.status,
+    })
+    .from(students)
+    .innerJoin(users, eq(users.id, students.userId))
+    .leftJoin(majors, eq(majors.id, students.majorId))
+    .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
+    .where(inArray(students.id, ids));
+  for (const r of rows) map.set(r.studentId, r);
+  return map;
+}
 
+export interface FinanceWorklistResult {
+  rows: FinanceStudentRow[];
+  summary: FinanceSummary;
+  /** تعدادِ کلِ جمعیتِ فیلتر‌شده (بدون فیلترِ بدهکاران). */
+  total: number;
+  /** تعدادِ بدهکاران در جمعیتِ فیلتر‌شده. */
+  debtorTotal: number;
+  /** آیا فیلترِ «فقط بدهکاران» روشن است. */
+  onlyDebtors: boolean;
+}
+
+/**
+ * موتورِ یکپارچهٔ کارتابل: هم ردیف‌های صفحه و هم خلاصهٔ KPI از *یک* محاسبه.
+ * (پیش‌تر این دو جدا بودند و گاهی با هم نمی‌خواندند.)
+ */
+export async function getFinanceWorklist(
+  filters: FinanceListFilters = {},
+  universityId?: number,
+  opts: { limit?: number; offset?: number } = {},
+): Promise<FinanceWorklistResult> {
+  const eff = universityId ?? filters.universityId;
+  if (eff === 0) {
+    return { rows: [], summary: { ...ZERO_SUMMARY }, total: 0, debtorTotal: 0, onlyDebtors: !!filters.onlyDebtors };
+  }
+  const limit = Math.min(Math.max(opts.limit ?? filters.limit ?? 50, 1), 2000);
+  const offset = Math.max(opts.offset ?? filters.offset ?? 0, 0);
+  const onlyDebtors = !!filters.onlyDebtors;
+  const tc = termConds(filters.termId);
+
+  // رشتهٔ انتخابی به همهٔ رکورد‌های هم‌نام باز می‌شود.
+  const majorIds = filters.majorIds?.length ? filters.majorIds : await expandMajorIds(filters.majorId, eff ?? null);
+  const effectiveFilters: FinanceListFilters = { ...filters, majorIds: majorIds ?? undefined };
+
+  const core = await fetchBalances(effectiveFilters, universityId, tc, { onlyDebtors, limit, offset });
+
+  // صیقلِ تخفیف/بنیاد — فقط وقتی واقعاً ردیفی در دامنه هست.
+  const adjustments = await refineWithAdjustments(effectiveFilters, universityId, tc);
+  const applyAdj = (r: RawBalance) => {
+    const adj = adjustments.get(r.sid);
+    if (!adj) return r;
     return {
-      studentId: r.studentId,
-      userId: r.userId,
-      studentCode: r.studentCode,
-      firstName: r.firstName,
-      lastName: r.lastName,
-      nationalCode: r.nationalCode,
-      majorTitle: r.majorTitle,
-      degreeTitle: r.degreeTitle,
-      entryYear: r.entryYear,
-      status: r.status,
-      charges,
-      discounts,
-      sponsorships,
-      payments,
-      chequesCleared: cheques.cleared,
-      loans,
-      balance: charges - discounts - sponsorships - payments - loans,
-      pendingCheques: cheques.pending,
+      ...r,
+      credits: r.credits + adj.discountAdj,
+      balance: r.balance - adj.discountAdj - adj.sponsorAdj,
+    };
+  };
+
+  let rows: RawBalance[] = core.rows.map(applyAdj);
+  let sums = { ...core.sums };
+  let total = core.total;
+  let debtorTotal = core.debtorTotal;
+  if (adjustments.size) {
+    /**
+     * صیقلِ دقیق روی *کل* جمعیت (نه فقط صفحهٔ جاری): جمع‌های KPI باید با
+     * مانده‌های نمایش‌داده‌شده بخوانند.
+     */
+    const affectedIds = [...adjustments.keys()];
+    const affectedBal = await fetchBalances(
+      { ...effectiveFilters, studentIds: affectedIds, onlyDebtors: false },
+      universityId, tc, { onlyDebtors: false, limit: null, offset: 0 },
+    );
+    const affMap = new Map(affectedBal.rows.map((r) => [r.sid, r]));
+    const dropped: RawBalance[] = [];
+    for (const [sid, adj] of adjustments) {
+      const base = affMap.get(sid);
+      if (!base) continue;
+      const adjCredits = base.credits + adj.discountAdj;
+      const adjBalance = base.balance - adj.discountAdj - adj.sponsorAdj;
+      // در حالتِ «فقط بدهکاران»، مجموعه = {ماندهٔ پایه > 0}؛ پس اثرِ صیقل
+      // فقط برای کسانی اعمال می‌شود که در همان مجموعه‌اند.
+      const inSet = !onlyDebtors || base.balance > 0;
+      if (inSet) {
+        sums.credits += adj.discountAdj;
+        sums.balance -= adj.discountAdj + adj.sponsorAdj;
+      }
+      if (onlyDebtors && base.balance > 0 && adjBalance <= 0) {
+        dropped.push({ ...base, credits: adjCredits, balance: adjBalance });
+      }
+    }
+    if (dropped.length) {
+      total = Math.max(0, total - dropped.length);
+      debtorTotal = Math.max(0, debtorTotal - dropped.length);
+      for (const d of dropped) {
+        sums.charges -= d.charges;
+        sums.credits -= d.credits;
+        sums.pays -= d.pays;
+        sums.chequesCleared -= d.cheque_cleared;
+        sums.pendingCheques -= d.cheque_pending;
+        sums.loans -= d.loans;
+        sums.balance -= d.balance;
+      }
+    }
+    // مرتب‌سازیِ دوبارهٔ صفحه پس از صیقل (ماندهٔ نهایی)
+    rows.sort((a, b) => b.balance - a.balance || String(a.code ?? '').localeCompare(String(b.code ?? '')));
+  }
+
+  const details = await fetchStudentDetails(rows.map((r) => r.sid));
+  const out: FinanceStudentRow[] = rows.map((r) => {
+    const d = details.get(r.sid);
+    return {
+      studentId: r.sid,
+      userId: d?.userId ?? 0,
+      studentCode: d?.studentCode ?? r.code,
+      firstName: d?.firstName ?? null,
+      lastName: d?.lastName ?? null,
+      nationalCode: d?.nationalCode ?? null,
+      majorTitle: d?.majorTitle ?? null,
+      degreeTitle: d?.degreeTitle ?? null,
+      entryYear: d?.entryYear ?? null,
+      status: d?.status ?? null,
+      charges: r.charges,
+      discounts: r.credits,
+      sponsorships: 0,
+      payments: r.pays,
+      chequesCleared: r.cheque_cleared,
+      loans: r.loans,
+      balance: r.balance,
+      pendingCheques: r.cheque_pending,
     };
   });
 
-  if (isRows) {
-    list.sort((a, b) => b.balance - a.balance || String(a.studentCode).localeCompare(String(b.studentCode)));
-    const rows = filters.onlyDebtors ? list.filter((r) => r.balance > 0) : list;
-    return rows as FinanceStudentRow[];
-  }
+  const summary: FinanceSummary = {
+    charges: sums.charges,
+    discounts: sums.credits,
+    sponsorships: 0,
+    payments: sums.pays,
+    chequesCleared: sums.chequesCleared,
+    loans: sums.loans,
+    balance: sums.balance,
+    pendingCheques: sums.pendingCheques,
+    debtorCount: debtorTotal,
+    studentCount: onlyDebtors ? debtorTotal : total,
+  };
 
-  // mode='totals' → فقط جمع کل (نه مرتب‌سازی/فیلتر صفحه)
-  const sum = list.reduce((acc, s) => ({
-    charges: acc.charges + s.charges,
-    discounts: acc.discounts + s.discounts,
-    sponsorships: acc.sponsorships + s.sponsorships,
-    payments: acc.payments + s.payments,
-    chequesCleared: acc.chequesCleared + s.chequesCleared,
-    loans: acc.loans + s.loans,
-    balance: acc.balance + s.balance,
-    pendingCheques: acc.pendingCheques + s.pendingCheques,
-    debtorCount: acc.debtorCount + (s.balance > 0 ? 1 : 0),
-    studentCount: acc.studentCount + 1,
-  }), { ...ZERO_SUMMARY });
-  return sum as FinanceSummary;
+  return { rows: out, summary, total: onlyDebtors ? debtorTotal : total, debtorTotal, onlyDebtors };
 }
 
-/** لیست صفحه‌بندی‌شده برای جدول کارتابل (۱۰۰ ردیف/صفحه). */
+/** لیست صفحه‌بندی‌شده برای جدول کارتابل. */
 export async function listFinanceStudents(
   filters: FinanceListFilters = {}, universityId?: number
 ): Promise<FinanceStudentRow[]> {
-  return (await computeFinance(filters, universityId, 'rows')) as FinanceStudentRow[];
+  const res = await getFinanceWorklist(filters, universityId, {
+    limit: filters.limit ?? 50,
+    offset: filters.offset ?? 0,
+  });
+  return res.rows;
 }
 
 /** خلاصهٔ اعداد کارتابل روی کل دانشجویانِ فیلتر‌شده (نوار KPI). */
+const SUMMARY_TTL_MS = 60_000;
+const summaryCache = new Map<string, { at: number; value: FinanceSummary }>();
 export async function summarizeFinanceStudents(
   filters: FinanceListFilters = {}, universityId?: number
 ): Promise<FinanceSummary> {
-  return (await computeFinance(filters, universityId, 'totals')) as FinanceSummary;
+  const key = JSON.stringify({ filters, universityId: universityId ?? null });
+  const hit = summaryCache.get(key);
+  if (hit && Date.now() - hit.at < SUMMARY_TTL_MS) return hit.value;
+  const res = await getFinanceWorklist({ ...filters, onlyDebtors: false }, universityId, { limit: 1, offset: 0 });
+  const value = res.summary;
+  if (summaryCache.size >= 50) {
+    const oldest = summaryCache.keys().next().value;
+    if (oldest !== undefined) summaryCache.delete(oldest);
+  }
+  summaryCache.set(key, { at: Date.now(), value });
+  return value;
 }
 
 /** تعداد کل دانشجویانِ مطابق فیلتر — برای نوار صفحه‌بندی. */
 export async function countFinanceStudents(
   filters: FinanceListFilters = {}, universityId?: number
 ): Promise<number> {
-  const where = buildWhere(filters, universityId);
   const eff = universityId ?? filters.universityId;
   if (eff === 0) return 0;
+  const where = buildWhere(filters, universityId);
   const hasSearch = !!(filters.search && filters.search.trim());
   let baseQuery: any = db
     .select({ c: sql<number>`count(*)::bigint` })
@@ -358,19 +699,38 @@ export async function countFinanceStudents(
   return Number(row?.c ?? 0);
 }
 
-/** گزینه‌های فیلتر کارتابل — رشته، مقطع و ورودی‌های موجود در دیتابیس */
+/**
+ * گزینه‌های فیلتر کارتابل — رشته، مقطع و ورودی‌های موجود در دیتابیس.
+ * رشته‌ها به دانشگاهِ جاری محدود و رکورد‌های تکراریِ هم‌نام ادغام می‌شوند.
+ */
 export async function listFinanceFilterOptions({ universityId }: { universityId?: number } = {}): Promise<{
-  majors: { id: number; title: string }[];
+  majors: MajorOption[];
   degrees: { id: number; title: string }[];
   entryYears: number[];
 }> {
+  const scoped = universityId && universityId > 0;
   const [majorRows, degreeRows, yearRows] = await Promise.all([
-    db.select({ id: majors.id, title: majors.name }).from(majors).orderBy(asc(majors.name)),
+    db
+      .select({
+        id: majors.id,
+        name: majors.name,
+        degreeLevelId: majors.degreeLevelId,
+        degreeTitle: degree_level_configs.title,
+        cnt: sql<number>`(
+          select count(*)::int from students s
+          where s."majorId" = ${majors.id}
+            ${scoped ? sql`and s."universityId" = ${universityId}` : sql``}
+        )`,
+      })
+      .from(majors)
+      .leftJoin(degree_level_configs, eq(degree_level_configs.id, majors.degreeLevelId))
+      .where(scoped ? eq(majors.universityId, universityId!) : undefined)
+      .orderBy(asc(majors.name)),
     db.select({ id: degree_level_configs.id, title: degree_level_configs.title })
       .from(degree_level_configs).orderBy(asc(degree_level_configs.title)),
     db.selectDistinct({ entryYear: students.entryYear }).from(students)
-      // 🔒 دانشگاهِ ۰/نامشخص ⇒ هیچ ورودی‌ای (پیش‌تر شرط حذف می‌شد ⇒ ورودی‌های همهٔ دانشگاه‌ها)
-      .where(universityId && universityId > 0 ? eq(students.universityId, universityId) : sql`1 = 0`),
+      // 🔒 دانشگاهِ ۰/نامشخص ⇒ هیچ ورودی‌ای
+      .where(scoped ? eq(students.universityId, universityId!) : sql`1 = 0`),
   ]);
 
   const entryYears = yearRows
@@ -378,9 +738,22 @@ export async function listFinanceFilterOptions({ universityId }: { universityId?
     .filter((y): y is number => y !== null && y !== undefined)
     .sort((a, b) => b - a);
 
+  // فقط رشته‌هایی که در این دانشگاه دانشجو دارند — بقیه انتخاب‌پذیر نیستند.
+  const grouped = groupMajorRows(
+    majorRows
+      .filter((m) => m.cnt > 0)
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        degreeLevelId: m.degreeLevelId,
+        degreeTitle: m.degreeTitle,
+        cnt: Number(m.cnt ?? 0),
+      })),
+  );
+
   return {
-    majors: majorRows.map((r) => ({ id: r.id, title: r.title })),
-    degrees: degreeRows.map((r) => ({ id: r.id, title: r.title })),
+    majors: grouped,
+    degrees: degreeRows.map((d) => ({ id: d.id, title: d.title })),
     entryYears,
   };
 }

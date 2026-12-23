@@ -10,28 +10,36 @@ import {
   classrooms,
   course_offerings,
   courses,
-  curriculum_courses,
-  curriculum_versions,
   degree_level_configs,
+  enroll_bypass_requests,
   enrollments,
   majors,
   notifications,
   process_definitions,
   process_steps,
   schedules,
+  staff,
   student_requests,
   students,
+  users,
 } from '@/db/schema';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { assertServerActionOrigin } from '@/lib/security';
 import { offeringVisible } from '@/lib/offering-targeting';
+import { resolveStudentCurriculumScope, scopeOfferingsByCurriculum } from '@/lib/enroll-curriculum-scope';
+import { getBool } from '@/lib/settings';
 import { enqueueSubmit, ensureWorker, rateLimitSubmit, redisAvailable } from '@/lib/waitingRoom';
 import { processQueuedSubmit, type SubmitResult } from '@/lib/enroll-engine';
 import { buildPrereqContext, evaluateLogicTree } from '@/lib/enroll-engine';
 import { evaluateStudentRegulationStatus } from '@/lib/regulations-engine';
-import { resolveApplicableCurriculum, type ResolvableVersion } from '@/lib/curriculum-resolution';
 import { listTermsForUniversity, termOrdinalForEntry } from '@/lib/term-scope';
 import { createBypassRequest, cancelBypassRequest } from '@/lib/bypass-requests';
+import { loadHigherTermState, checkHigherTermOffering, loadSchedulesForOfferings } from '@/lib/higher-term';
+import { assertEnrollmentWrite } from '@/lib/enrollment-window';
+import { assertWindowOpen } from '@/lib/term-windows';
+import { assertFinancialClearance } from '@/lib/enrollment-financial-gate';
+import { appendAudit } from '@/lib/audit';
+import { toShamsi } from '@/lib/shamsi';
 
 /**
  * زمینهٔ انتخاب واحد.
@@ -44,7 +52,7 @@ import { createBypassRequest, cancelBypassRequest } from '@/lib/bypass-requests'
 async function ctx() {
   const user = await requireRole(['STUDENT']);
   const me = await getStudentByUser(user.id);
-  if (!me) throw new Error('پروندهٔ دانشجویی یافت نشد');
+  if (!me) throw new Error('پروندهٔ دانشجویی شما پیدا نشد. لطفاً دوباره وارد شوید یا با آموزش تماس بگیرید.');
   const myUni = me.universityId ?? null;
   // بدون دانشگاه = نامشخص؛ deny (fail-closed) — نه «همهٔ دانشگاه‌ها»
   const uniCond = myUni == null ? sql`1 = 0` : eq(academic_terms.universityId, myUni);
@@ -63,6 +71,8 @@ async function offeringInMyScope(meUni: number | null, termId: number, offeringI
     targetMajorId: course_offerings.targetMajorId,
     entryYearStart: course_offerings.entryYearStart,
     entryYearEnd: course_offerings.entryYearEnd,
+    entryTermStart: course_offerings.entryTermStart,
+    entryTermEnd: course_offerings.entryTermEnd,
   }).from(course_offerings).where(and(
     eq(course_offerings.id, offeringId),
     eq(course_offerings.termId, termId),
@@ -76,11 +86,180 @@ function timeOverlap(s1: string, e1: string, s2: string, e2: string) {
   return s1.slice(0, 5) < e2.slice(0, 5) && s2.slice(0, 5) < e1.slice(0, 5);
 }
 
-export async function addToCartAction(offeringId: number) {
+// ────────────────────────────────────────────────────────────────────────────
+// عکس فوری سبد — پاسخ عملیات‌های سبد
+//
+// چرا: پیش از این هر «افزودن/حذف از سبد» با `router.refresh()` کل صفحهٔ انتخاب
+// واحد را از نو می‌ساخت (ده‌ها رفت‌وبرگشت سریالی دیتابیس و صدها کیلوبایت
+// payload RSC) فقط برای تغییر یک ردیف سبد. اکنون همان اکشن، سبدِ تازه را
+// می‌خواند و به کلاینت برمی‌گرداند؛ کلاینت فقط همین قطعهٔ کوچک را جایگزین
+// می‌کند. هیچ قاعدهٔ کسب‌وکاری اینجا تکرار یا تغییر نکرده است: سقف واحد از
+// همان موتور آیین‌نامه، و تداخل‌ها در کلاینت از روی همین ردیف‌ها محاسبه می‌شوند
+// (منطق موجود `cartConflicts` در EnrollClient بدون تغییر بازاستفاده می‌شود).
+// ────────────────────────────────────────────────────────────────────────────
+
+const CART_DAY_NAMES = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
+
+export type CartScheduleRow = {
+  dayOfWeek: number;
+  dayName: string;
+  startTime: string;
+  endTime: string;
+  room?: string;
+};
+
+export type CartExamRow = {
+  examDate: string;
+  startTime: string;
+  endTime: string;
+};
+
+/** یک ردیف سبد با همان شکلی که کارت سبد در کلاینت می‌خواند. */
+export type CartRow = {
+  /** = offeringId (کلید یکتای ردیف سبد) */
+  id: number;
+  courseId: number;
+  code: string;
+  title: string;
+  units: number;
+  group: number;
+  professor: string;
+  classSchedules: CartScheduleRow[];
+  examSchedule: CartExamRow | null;
+};
+
+export type CartSnapshot = {
+  cart: CartRow[];
+  totalUnits: number;
+  effectiveMaxUnits: number;
+};
+
+/**
+ * پاسخ مشترک عملیات‌های سبد: در موفقیت، سبدِ تازه؛ در خطا فقط پیام.
+ * فیلد‌های `{ ok, error }` قبلی حفظ شده‌اند تا فراخوانی‌های موجود کامپایل شوند.
+ */
+export type CartActionResult = ({ ok: true } & CartSnapshot) | { ok: false; error: string };
+
+/** سقف واحد مؤثر — همان موتور آیین‌نامه؛ در صورت خطا، پیش‌فرضِ هم‌خوان با کلاینت. */
+async function effectiveMaxUnitsOf(studentId: number, termId: number | null, isSummer: boolean): Promise<number> {
+  try {
+    const reg = await evaluateStudentRegulationStatus(studentId, termId);
+    const cap = Number(reg?.effectiveMaxUnits);
+    if (Number.isFinite(cap) && cap > 0) return cap;
+  } catch {
+    /* موتور آیین‌نامه در دسترس نبود → سقف پیش‌فرض */
+  }
+  return isSummer ? 6 : 20;
+}
+
+/** خواندن سبدِ فعلی دانشجو از دیتابیس به شکل آمادهٔ نمایش در کلاینت. */
+async function loadCartSnapshot(
+  studentId: number,
+  termId: number | null,
+  isSummer: boolean,
+): Promise<CartSnapshot> {
+  const [cartRows, cap] = await Promise.all([
+    db
+      .select({ offeringId: cart_items.offeringId })
+      .from(cart_items)
+      .where(eq(cart_items.studentId, studentId))
+      .orderBy(cart_items.createdAt),
+    effectiveMaxUnitsOf(studentId, termId, isSummer),
+  ]);
+
+  const ids = cartRows.map(r => r.offeringId);
+  if (ids.length === 0) return { cart: [], totalUnits: 0, effectiveMaxUnits: cap };
+
+  const [offeringRows, schedRows] = await Promise.all([
+    db
+      .select({
+        id: course_offerings.id,
+        courseId: course_offerings.courseId,
+        group: course_offerings.groupNumber,
+        code: courses.code,
+        title: courses.title,
+        units: courses.units,
+        professorFirstName: users.firstName,
+        professorLastName: users.lastName,
+      })
+      .from(course_offerings)
+      .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .leftJoin(staff, eq(staff.id, course_offerings.professorId))
+      .leftJoin(users, eq(users.id, staff.userId))
+      .where(inArray(course_offerings.id, ids)),
+    db
+      .select({
+        offeringId: schedules.offeringId,
+        scheduleType: schedules.scheduleType,
+        dayOfWeek: schedules.dayOfWeek,
+        examDate: schedules.examDate,
+        startTime: schedules.startTime,
+        endTime: schedules.endTime,
+        roomName: classrooms.name,
+      })
+      .from(schedules)
+      .leftJoin(classrooms, eq(classrooms.id, schedules.roomId))
+      .where(inArray(schedules.offeringId, ids)),
+  ]);
+
+  const schedMap = new Map<
+    number,
+    { classes: CartScheduleRow[]; exam?: CartExamRow }
+  >();
+  for (const s of schedRows) {
+    if (!schedMap.has(s.offeringId)) schedMap.set(s.offeringId, { classes: [] });
+    const entry = schedMap.get(s.offeringId)!;
+    if (s.scheduleType === 'CLASS' && s.dayOfWeek != null) {
+      entry.classes.push({
+        dayOfWeek: s.dayOfWeek,
+        dayName: CART_DAY_NAMES[s.dayOfWeek] || `روز ${s.dayOfWeek}`,
+        startTime: String(s.startTime).slice(0, 5),
+        endTime: String(s.endTime).slice(0, 5),
+        room: s.roomName || undefined,
+      });
+    } else if (s.scheduleType === 'EXAM' && s.examDate) {
+      entry.exam = {
+        examDate: toShamsi(String(s.examDate)),
+        startTime: String(s.startTime).slice(0, 5),
+        endTime: String(s.endTime).slice(0, 5),
+      };
+    }
+  }
+
+  const offMap = new Map(offeringRows.map(o => [o.id, o]));
+  const cart: CartRow[] = [];
+  for (const row of cartRows) {
+    const o = offMap.get(row.offeringId);
+    if (!o) continue;
+    const s = schedMap.get(o.id);
+    cart.push({
+      id: o.id,
+      courseId: o.courseId,
+      code: o.code,
+      title: o.title,
+      units: Number(o.units),
+      group: o.group,
+      professor: `${o.professorFirstName || ''} ${o.professorLastName || ''}`.trim() || 'نامشخص',
+      classSchedules: s?.classes ?? [],
+      examSchedule: s?.exam ?? null,
+    });
+  }
+
+  const totalUnits = cart.reduce((sum, c) => sum + c.units, 0);
+  return { cart, totalUnits, effectiveMaxUnits: cap };
+}
+
+export async function addToCartAction(offeringId: number): Promise<CartActionResult> {
   const og = await assertServerActionOrigin();
   if (!og.ok) return { ok: false, error: og.error };
   const { user, me, term, myUni } = await ctx();
   if (!term) return { ok: false, error: 'ترم جاری فعال نیست' };
+
+  // ⏳ گیت سروری پنجرهٔ انتخاب واحد — UI تنها مرجع نیست
+  const gate = await assertEnrollmentWrite(term.id, 'ADD');
+  if (!gate.ok) return { ok: false, error: gate.error };
+  const tw = await assertWindowOpen({ universityId: myUni, termId: term.id, kind: 'ENROLL', audience: 'STUDENT' });
+  if (!tw.ok) return { ok: false, error: tw.error };
 
   // 🔒 ارائه باید متعلق به دانشگاه و ترمِ خودِ دانشجو باشد
   const targetOff = await offeringInMyScope(myUni, term.id, offeringId);
@@ -88,10 +267,48 @@ export async function addToCartAction(offeringId: number) {
 
   // 🎯 هدف‌گیری (G1): ارائهٔ اختصاصیِ مقطع/رشته/ورودیِ دیگر قابل انتخاب نیست
   if (!offeringVisible(
-    { targetDegreeLevelId: targetOff.targetDegreeLevelId, targetMajorId: targetOff.targetMajorId, entryYearStart: targetOff.entryYearStart, entryYearEnd: targetOff.entryYearEnd },
-    { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear },
+    { targetDegreeLevelId: targetOff.targetDegreeLevelId, targetMajorId: targetOff.targetMajorId, entryYearStart: targetOff.entryYearStart, entryYearEnd: targetOff.entryYearEnd, entryTermStart: targetOff.entryTermStart, entryTermEnd: targetOff.entryTermEnd },
+    { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear, entryTerm: me.entryTerm },
   )) {
     return { ok: false, error: 'این ارائه به مقطع/رشته/سال ورودی شما اختصاص ندارد.' };
+  }
+
+  // 🗺️ قرارداد چارت: خارج از چارت بلوکه می‌شود (حتی در حالت COURSE_LIST).
+  const requireChart = await getBool('ENROLL_REQUIRE_CURRICULUM_CHART').catch(() => true);
+  const curriculumScope = await resolveStudentCurriculumScope(me.id);
+  if (requireChart || curriculumScope.resolved) {
+    const uniTerms = await listTermsForUniversity(myUni).catch(() => [] as any[]);
+    const studentTermOrdinal = termOrdinalForEntry({
+      entryYear: me.entryYear, entryTerm: me.entryTerm, targetTermCode: term.termCode ?? null, terms: uniTerms as any,
+    });
+    const prevEnr = await db.select({
+      courseId: course_offerings.courseId, grade: enrollments.gradeValue, status: enrollments.status,
+      gradingType: courses.gradingType, affectsGpa: courses.affectsGpa, minPassedMark: courses.minPassedMark,
+    }).from(enrollments)
+      .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
+      .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .where(eq(enrollments.studentId, me.id));
+    const passed = new Set<number>(); const inProgress = new Set<number>(); const failed = new Set<number>();
+    for (const r of prevEnr) {
+      const isDesc = r.gradingType === 'DESCRIPTIVE' || r.affectsGpa === 0;
+      const minMark = Number(r.minPassedMark ?? 10);
+      const grade = r.grade != null ? Number(r.grade) : null;
+      const isPassed = r.status === 'EQUIV_PASSED' || (grade != null && (isDesc ? grade !== 0 : grade >= minMark));
+      if (isPassed) { passed.add(r.courseId); continue; }
+      if (r.status === 'DROPPED') continue;
+      if (grade == null && ['REGISTERED', 'FINALIZED', 'WAITLISTED', 'PENDING_COUNCIL'].includes(r.status)) { inProgress.add(r.courseId); continue; }
+      failed.add(r.courseId);
+    }
+    const retakeCourseIds = new Set<number>([...failed].filter(c => !passed.has(c) && !inProgress.has(c)));
+    const scoped = scopeOfferingsByCurriculum([{ courseId: targetOff.courseId }], curriculumScope, studentTermOrdinal, retakeCourseIds, requireChart);
+    if (scoped.length === 0) {
+      return {
+        ok: false,
+        error: curriculumScope.resolved
+          ? 'این درس در قرارداد/چارت تحصیلی مجاز شما نیست (خارج از چارت یا ترم غیرمجاز).'
+          : 'برای شما چارت تحصیلی مصوب قابل اعمالی پیدا نشد؛ انتخاب واحد نیازمند تعیین چارت است.',
+      };
+    }
   }
 
   {
@@ -113,35 +330,36 @@ export async function addToCartAction(offeringId: number) {
   await db.transaction(tx =>
     tx
       .insert(cart_items)
-      .values({ studentId: me.id, offeringId, createdAt: new Date() })
+      .values({ studentId: me.id, offeringId, createdAt: new Date(), universityId: me.universityId })
       .onConflictDoUpdate({
         target: [cart_items.studentId, cart_items.offeringId],
         set: { createdAt: new Date() },
       })
   );
 
-  return { ok: true };
+  // سبدِ تازه (بدون refresh کل صفحه) — جایگزینی گروه هم همان‌جا اعمال شده است
+  return { ok: true, ...(await loadCartSnapshot(me.id, term.id, term.isSummer === 1)) };
 }
 
-export async function removeFromCartAction(offeringId: number) {
+export async function removeFromCartAction(offeringId: number): Promise<CartActionResult> {
   const og = await assertServerActionOrigin();
   if (!og.ok) return { ok: false, error: og.error };
-  const { user, me } = await ctx();
+  const { me, term } = await ctx();
   await db.transaction(tx =>
     tx.delete(cart_items).where(and(eq(cart_items.studentId, me.id), eq(cart_items.offeringId, offeringId)))
   );
-  return { ok: true };
+  return { ok: true, ...(await loadCartSnapshot(me.id, term?.id ?? null, term?.isSummer === 1)) };
 }
 
 /** خالی کردن کامل سبد انتخاب واحد (حذف همه) */
-export async function clearCartAction() {
+export async function clearCartAction(): Promise<CartActionResult> {
   const og = await assertServerActionOrigin();
   if (!og.ok) return { ok: false, error: og.error };
-  const { user, me } = await ctx();
+  const { me, term } = await ctx();
   await db.transaction(tx =>
     tx.delete(cart_items).where(eq(cart_items.studentId, me.id))
   );
-  return { ok: true };
+  return { ok: true, ...(await loadCartSnapshot(me.id, term?.id ?? null, term?.isSummer === 1)) };
 }
 
 /** چیدمان هوشمند و خودکار دروس ترم بر اساس چارت، ظرفیت و کنترل عدم تداخل زمانی و امتحانی */
@@ -158,7 +376,11 @@ export async function autoFillCartFromChartAction(): Promise<{
   if (!term) return { ok: false, count: 0, units: 0, message: 'ترم جاری فعال نیست.' };
   if (myUni == null) return { ok: false, count: 0, units: 0, message: 'دانشگاه شما مشخص نیست.' };
 
-  // ── سقف واحد از موتور آیین‌نامه (شامل ممتازی و واحدهای جبرانی) ──
+  // ⏳ گیت سروری پنجرهٔ انتخاب واحد — چیدمان خودکار هم نوشتن در سبد است
+  const gate = await assertEnrollmentWrite(term.id, 'ADD');
+  if (!gate.ok) return { ok: false, count: 0, units: 0, message: gate.error };
+
+  // ── سقف واحد از موتور آیین‌نامه (شامل ممتازی و واحد‌های جبرانی) ──
   // پیش از این عدد ۲۰ سخت‌کد بود؛ دانشجوی ارشد/ممتاز/جبرانی چیدمان نادرست می‌گرفت.
   let maxUnitsLimit = 20;
   let minAllowedUnits = 0;
@@ -170,7 +392,7 @@ export async function autoFillCartFromChartAction(): Promise<{
     /* موتور آیین‌نامه در دسترس نبود → سقف پیش‌فرض */
   }
 
-  // ── وضعیت پیش‌نیاز و دروس پاس‌شده ──
+  // ── وضعیت پیش‌نیاز و دروس پاس‌شده (با احتساب کدهای هم‌ارز) ──
   const prereqCtx = await buildPrereqContext(me.id);
   const passesPrereqs = (courseId: number): boolean => {
     const rule = prereqCtx.ruleByCourse.get(courseId);
@@ -178,88 +400,87 @@ export async function autoFillCartFromChartAction(): Promise<{
     return evaluateLogicTree(rule, prereqCtx.passed, prereqCtx).ok;
   };
 
-  // ── دروس ثبت‌شدهٔ همین ترم (نباید دوباره پیشنهاد شوند) ──
-  const registeredRows = await db
-    .select({ courseId: course_offerings.courseId })
+  // ── همهٔ سوابق تحصیلی: پاس‌شده / در حال گذران / مردود (برای تکرار) ──
+  const allEnr = await db
+    .select({
+      courseId: course_offerings.courseId,
+      code: courses.code,
+      units: courses.units,
+      grade: enrollments.gradeValue,
+      status: enrollments.status,
+      gradingType: courses.gradingType,
+      affectsGpa: courses.affectsGpa,
+      minPassedMark: courses.minPassedMark,
+      offeringId: enrollments.offeringId,
+      termId: course_offerings.termId,
+    })
     .from(enrollments)
     .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
-    .where(and(
-      eq(enrollments.studentId, me.id),
-      eq(course_offerings.termId, term.id),
-      inArray(enrollments.status, ['REGISTERED', 'PENDING_COUNCIL']),
-    ));
-  const registeredCourseIds = new Set(registeredRows.map(r => r.courseId));
+    .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+    .where(eq(enrollments.studentId, me.id));
 
-  // ── چارت سرفصل: دروس ترم جاری و ترم‌های قبل ──
-  // قاعده: دروس ترم‌های قبل که پاس نشده‌اند (افتاده/اخذنشده) همچنان قابل انتخاب‌اند؛
-  // درسی که پیش‌نیازش پاس نشده پیشنهاد نمی‌شود (مسیر آن درخواست بایپس است).
-  let chartResolved = false;
-  let chartPicks: { courseId: number; code: string; recommendedSemester: number | null }[] | null = null;
-  try {
-    const versionRows = me.majorId
-      ? await db
-          .select({
-            id: curriculum_versions.id,
-            majorId: curriculum_versions.majorId,
-            degreeLevelId: curriculum_versions.degreeLevelId,
-            trackId: curriculum_versions.trackId,
-            versionCode: curriculum_versions.versionCode,
-            status: curriculum_versions.status,
-            entryYearFrom: curriculum_versions.entryYearFrom,
-            entryYearTo: curriculum_versions.entryYearTo,
-          })
-          .from(curriculum_versions)
-          .where(
-            me.universityId
-              ? and(eq(curriculum_versions.majorId, me.majorId), eq(curriculum_versions.universityId, me.universityId))
-              : eq(curriculum_versions.majorId, me.majorId)
-          )
-      : [];
-    const resolution = me.majorId
-      ? resolveApplicableCurriculum(versionRows as ResolvableVersion[], {
-          majorId: me.majorId,
-          degreeLevelId: me.degreeLevelId,
-          trackId: null,
-          entryYear: me.entryYear,
-          entryTerm: me.entryTerm,
-        })
-      : null;
-    const version = resolution?.version ?? null;
-    if (version) {
-      chartResolved = true;
-      const chartRows = await db
-        .select({
-          courseId: curriculum_courses.courseId,
-          recommendedSemester: curriculum_courses.recommendedSemester,
-          code: courses.code,
-        })
-        .from(curriculum_courses)
-        .innerJoin(courses, eq(courses.id, curriculum_courses.courseId))
-        .where(eq(curriculum_courses.curriculumVersionId, version.id));
-      const ordinalTerms = await listTermsForUniversity(me.universityId, { limit: null }).catch(() => []);
-      const currentTermOrdinal = term
-        ? termOrdinalForEntry({
-            entryYear: me.entryYear,
-            entryTerm: me.entryTerm,
-            terms: ordinalTerms,
-            targetTermCode: term.termCode,
-          })
-        : null;
-      const targetSem = currentTermOrdinal ?? null;
-      chartPicks = chartRows.filter(r => {
-        if (registeredCourseIds.has(r.courseId)) return false;      // قبلاً همین ترم ثبت شده
-        if (r.code && prereqCtx.passed.has(r.code)) return false;   // قبلاً پاس شده
-        // فقط ترم جاری و ترم‌های قبل؛ درس ترم‌های بعد پیشنهاد نمی‌شود
-        if (targetSem != null && r.recommendedSemester != null && r.recommendedSemester > targetSem) return false;
-        return true;
-      });
+  const passedCourseIdsAll = new Set<number>();
+  const inProgressCourseIds = new Set<number>();
+  const failedCourseIds = new Set<number>();
+  for (const r of allEnr) {
+    const isDesc = r.gradingType === 'DESCRIPTIVE' || r.affectsGpa === 0;
+    const minMark = Number(r.minPassedMark ?? 10);
+    const grade = r.grade != null ? Number(r.grade) : null;
+    const isPassed = r.status === 'EQUIV_PASSED' || (grade != null && (isDesc ? grade !== 0 : grade >= minMark));
+    if (isPassed) { passedCourseIdsAll.add(r.courseId); continue; }
+    if (r.status === 'DROPPED') continue;
+    if (grade == null && ['REGISTERED', 'FINALIZED', 'WAITLISTED', 'PENDING_COUNCIL'].includes(r.status)) {
+      inProgressCourseIds.add(r.courseId);
+      continue;
     }
-  } catch {
-    // در صورت خطا، بدون فیلتر چارت ادامه می‌دهیم (رفتار پیشین)
-    chartResolved = false;
+    failedCourseIds.add(r.courseId);
   }
+  const retakeCourseIds = new Set<number>(
+    [...failedCourseIds].filter(c => !passedCourseIdsAll.has(c) && !inProgressCourseIds.has(c)),
+  );
 
-  // ۱. پاکسازی سبد قبلی جهت چیدمان تازه و بدون تداخل
+  // ── دروس ثبت‌شدهٔ همین ترم و درخواست‌های باز (نباید دوباره پیشنهاد شوند و در سقف/تداخل حساب می‌شوند) ──
+  const registeredRows = allEnr.filter(
+    r => r.termId === term.id && ['REGISTERED', 'PENDING_COUNCIL', 'FINALIZED', 'WAITLISTED'].includes(r.status),
+  );
+  const registeredCourseIds = new Set(registeredRows.map(r => r.courseId));
+  const openReqRows = await db
+    .select({
+      offeringId: enroll_bypass_requests.offeringId,
+      courseId: course_offerings.courseId,
+      units: courses.units,
+    })
+    .from(enroll_bypass_requests)
+    .innerJoin(course_offerings, eq(course_offerings.id, enroll_bypass_requests.offeringId))
+    .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+    .where(and(
+      eq(enroll_bypass_requests.studentId, me.id),
+      eq(enroll_bypass_requests.termId, term.id),
+      inArray(enroll_bypass_requests.status, ['PENDING_MANAGER', 'ESCALATED_EXPERT']),
+    ));
+  const openReqCourseIds = new Set(openReqRows.map(r => r.courseId));
+  const baseUnits =
+    registeredRows.reduce((sum, r) => sum + Number(r.units || 0), 0) +
+    openReqRows.reduce((sum, r) => sum + Number(r.units || 0), 0);
+  const baseOfferingIds = [
+    ...new Set([...registeredRows.map(r => r.offeringId), ...openReqRows.map(r => r.offeringId)]),
+  ];
+
+  // ── قرارداد چارت: دقیقاً همان کاتالوگِ دانشجو (ترم جاری + ترم‌های پایین‌تر + تکرار + تخصیص مدیر گروه) ──
+  const curriculumScope = await resolveStudentCurriculumScope(me.id);
+  const requireChart = await getBool('ENROLL_REQUIRE_CURRICULUM_CHART').catch(() => true);
+  const ordinalTerms = await listTermsForUniversity(me.universityId, { limit: null }).catch(() => []);
+  const currentTermOrdinal = term
+    ? termOrdinalForEntry({
+        entryYear: me.entryYear,
+        entryTerm: me.entryTerm,
+        terms: ordinalTerms,
+        targetTermCode: term.termCode,
+      })
+    : null;
+  const chartResolved = curriculumScope.resolved;
+
+  // ۱. پاک‌سازی سبد قبلی جهت چیدمان تازه و بدون تداخل
   await db.transaction(tx =>
     tx.delete(cart_items).where(eq(cart_items.studentId, me.id))
   );
@@ -290,7 +511,7 @@ export async function autoFillCartFromChartAction(): Promise<{
 
   // 🎯 هدف‌گیری (G1): چیدمان خودکار هم فقط از ارائه‌های قابل‌دیدنِ این دانشجو
   //    (مقطع/رشته/بازهٔ ورودی) انتخاب می‌کند.
-  const studentScope = { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear };
+  const studentScope = { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear, entryTerm: me.entryTerm };
   const visibleOfferings = offerings.filter(o => offeringVisible(o, studentScope));
 
   // ۳. دریافت زمان‌بندی کلاس‌ها و امتحانات ارائه‌ها
@@ -313,30 +534,63 @@ export async function autoFillCartFromChartAction(): Promise<{
     }
   }
 
-  // ۴. دسته‌بندی ارائه‌ها بر اساس درس + ترتیب بر اساس ترم چارت (ترم‌های قبل اول)
-  const allowedByChart = chartPicks ? new Set(chartPicks.map(p => p.courseId)) : null;
-  const semOfCourse = new Map<number, number | null>(
-    (chartPicks ?? []).map(p => [p.courseId, p.recommendedSemester])
+  const schedsConflict = (aId: number, bId: number): boolean => {
+    const a = schedMap.get(aId);
+    const b = schedMap.get(bId);
+    if (!a || !b) return false;
+    for (const c1 of a.classes) {
+      for (const c2 of b.classes) {
+        if (c1.dayOfWeek === c2.dayOfWeek && timeOverlap(c1.startTime, c1.endTime, c2.startTime, c2.endTime)) return true;
+      }
+    }
+    if (a.exam && b.exam && a.exam.examDate === b.exam.examDate) {
+      if (timeOverlap(a.exam.startTime, a.exam.endTime, b.exam.startTime, b.exam.endTime)) return true;
+    }
+    return false;
+  };
+
+  // ۴. دسته‌بندی ارائه‌ها: فقط دروس باقی‌مانده (تیک‌نخورده/پاس‌نشده) و مناسب ترم ورودی دانشجو
+  const scopedOfferings = scopeOfferingsByCurriculum(
+    visibleOfferings,
+    curriculumScope,
+    currentTermOrdinal,
+    retakeCourseIds,
+    requireChart,
   );
 
-  const byCourse = new Map<number, typeof offerings>();
-  for (const off of visibleOfferings) {
-    // اگر چارت حل شده باشد، فقط دروس واجد شرایط همان چارت پیشنهاد می‌شوند
-    if (allowedByChart && !allowedByChart.has(off.courseId)) continue;
-    if (!passesPrereqs(off.courseId)) continue;
-    if (registeredCourseIds.has(off.courseId)) continue;
+  const byCourse = new Map<number, typeof scopedOfferings>();
+  const prereqFailedCourseIds = new Set<number>();
+  let skippedPrereq = 0;
+  for (const off of scopedOfferings) {
+    if (registeredCourseIds.has(off.courseId)) continue;      // قبلاً همین ترم ثبت شده
+    if (openReqCourseIds.has(off.courseId)) continue;         // درخواست باز برای همین درس دارد
+    if (passedCourseIdsAll.has(off.courseId) || prereqCtx.passed.has(off.code)) continue; // قبلاً پاس شده (با هم‌ارز)
+    // در حالت ترم‌بندی‌شده فقط دروسِ دارای ترم پیشنهادی (متناسب با ترم ورودی) خودکار چیده می‌شوند؛
+    // دروس «بدون ترم» بیرون از چارت ترم‌بندی‌شده‌اند و دستی قابل انتخاب‌اند.
+    if (curriculumScope.resolved && curriculumScope.planningMode === 'TERM_MAPPED') {
+      if (curriculumScope.recommendedByCourse.get(off.courseId) == null) continue;
+    }
     if (me.degreeLevelId === 1 && (off.code.startsWith('21') || off.title.includes('پایان‌نامه'))) continue;
     if (off.title.includes('معرفی به استاد') || off.title.includes('مطالعه فردی')) continue;
-
+    if (!passesPrereqs(off.courseId)) {
+      if (!prereqFailedCourseIds.has(off.courseId)) { prereqFailedCourseIds.add(off.courseId); skippedPrereq++; }
+      continue;
+    }
     if (!byCourse.has(off.courseId)) byCourse.set(off.courseId, []);
     byCourse.get(off.courseId)!.push(off);
   }
 
-  // ۵. الگوریتم انتخاب بهینه گروه‌ها بدون تداخل و با اولویت ظرفیت خالی
-  const chosenOfferings: typeof offerings = [];
-  let totalUnits = 0;
+  // ۵. الگوریتم انتخاب بهینه گروه‌ها: بدون تداخل کلاسی/امتحانی (با ثبت‌شده‌ها و سبد تازه)، دارای ظرفیت، اولویت شماره گروه کمتر
+  const chosenOfferings: typeof scopedOfferings = [];
+  let totalUnits = baseUnits;
   let conflictsAvoidedCount = 0;
+  let skippedConflict = 0;
+  let skippedCapacity = 0;
 
+  const semOfCourse = new Map<number, number | null>();
+  if (curriculumScope.resolved) {
+    for (const [cid, rec] of curriculumScope.recommendedByCourse.entries()) semOfCourse.set(cid, rec);
+  }
   const orderedCourses = [...byCourse.entries()].sort((a, b) => {
     const sa = semOfCourse.get(a[0]) ?? 99;
     const sb = semOfCourse.get(b[0]) ?? 99;
@@ -348,65 +602,32 @@ export async function autoFillCartFromChartAction(): Promise<{
     const courseUnits = Number(groups[0].units || 0);
     if (totalUnits + courseUnits > maxUnitsLimit) continue;
 
-    // رتبه‌بندی گروه‌ها بر اساس:
-    // ۱) عدم تداخل کلاسی و امتحانی با دروس انتخاب‌شده تاکنون
-    // ۲) داشتن ظرفیت خالی (enrolled < capacity)
-    // ۳) شماره گروه کمتر
-    let bestGroup: typeof groups[0] | null = null;
-    let bestScore = -9999;
-
-    for (const grp of groups) {
-      const s = schedMap.get(grp.id);
-      const hasCap = grp.enrolledCount < grp.capacity;
-      let hasClassConflict = false;
-      let hasExamConflict = false;
-
-      // بررسی تداخل با دروس از قبل انتخاب‌شده
+    // گروه‌های بدون تداخل با دروس ثبت‌شده/درخواست‌های باز و دروسِ چیده‌شده تا این لحظه
+    const conflictFree = groups.filter(grp => {
+      for (const otherId of baseOfferingIds) {
+        if (otherId !== grp.id && schedsConflict(grp.id, otherId)) return false;
+      }
       for (const chosen of chosenOfferings) {
-        const chSched = schedMap.get(chosen.id);
-        if (!chSched || !s) continue;
-
-        // بررسی تداخل کلاسی
-        for (const c1 of s.classes) {
-          for (const c2 of chSched.classes) {
-            if (c1.dayOfWeek === c2.dayOfWeek && timeOverlap(c1.startTime, c1.endTime, c2.startTime, c2.endTime)) {
-              hasClassConflict = true;
-            }
-          }
-        }
-
-        // بررسی تداخل امتحانی
-        if (s.exam && chSched.exam && s.exam.examDate === chSched.exam.examDate) {
-          if (timeOverlap(s.exam.startTime, s.exam.endTime, chSched.exam.startTime, chSched.exam.endTime)) {
-            hasExamConflict = true;
-          }
-        }
+        if (chosen.id !== grp.id && schedsConflict(grp.id, chosen.id)) return false;
       }
-
-      let score = 0;
-      if (hasCap) score += 100;
-      if (!hasClassConflict) score += 500;
-      else score -= 500;
-      if (!hasExamConflict) score += 500;
-      else score -= 500;
-
-      // ترجیح گروه ۱ اگر شرایط یکسان باشد
-      score -= grp.groupNumber * 2;
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestGroup = grp;
-        if ((hasClassConflict || hasExamConflict) && groups.length > 1) {
-          conflictsAvoidedCount++;
-        }
-      }
+      return true;
+    });
+    if (conflictFree.length === 0) {
+      skippedConflict++;
+      continue;
     }
+    if (conflictFree.length < groups.length) conflictsAvoidedCount++;
 
-    // اگر گروه بدون تداخل یافت شد، اضافه می‌شود
-    if (bestGroup && bestScore > 0) {
-      chosenOfferings.push(bestGroup);
-      totalUnits += courseUnits;
+    // اولویت: گروه دارای ظرفیت خالی، سپس شماره گروه کمتر
+    const withCapacity = conflictFree.filter(g => Number(g.enrolledCount) < Number(g.capacity));
+    if (withCapacity.length === 0) {
+      skippedCapacity++;
+      continue;
     }
+    withCapacity.sort((a, b) => Number(a.groupNumber) - Number(b.groupNumber));
+    const bestGroup = withCapacity[0];
+    chosenOfferings.push(bestGroup);
+    totalUnits += courseUnits;
   }
 
   // ۶. ذخیره در سبد دانشجو
@@ -415,13 +636,22 @@ export async function autoFillCartFromChartAction(): Promise<{
     await db.transaction(tx =>
       tx
         .insert(cart_items)
-        .values({ studentId: me.id, offeringId: off.id, createdAt: now })
+        .values({ studentId: me.id, offeringId: off.id, createdAt: now, universityId: me.universityId })
         .onConflictDoNothing()
     );
   }
 
   // پیام شفاف: چه چیزی چیده شد و چرا ممکن است کمتر از سقف باشد
-  const capNote = `سقف مجاز شما ${maxUnitsLimit} واحد است`;
+  const baseNote = baseUnits > 0
+    ? ` (${baseUnits} واحد از دروس ثبت‌شده/درخواست‌های باز شما نیز در سقف حساب شده است)`
+    : '';
+  const capNote = `سقف مجاز شما ${maxUnitsLimit} واحد است${baseNote}`;
+  const skipParts = [
+    skippedConflict > 0 ? `${skippedConflict} درس به دلیل تداخل کلاسی/امتحانی` : '',
+    skippedCapacity > 0 ? `${skippedCapacity} درس به دلیل تکمیل ظرفیت همهٔ گروه‌ها` : '',
+    skippedPrereq > 0 ? `${skippedPrereq} درس به دلیل تکمیل‌نشدن پیش‌نیاز` : '',
+  ].filter(Boolean);
+  const skipNote = skipParts.length ? ` چیده نشد: ${skipParts.join('، ')}.` : '';
   if (chosenOfferings.length === 0) {
     return {
       ok: true,
@@ -429,19 +659,20 @@ export async function autoFillCartFromChartAction(): Promise<{
       units: 0,
       conflictsResolved: 0,
       message: chartResolved
-        ? `درسی برای چیدمان خودکار پیدا نشد. ${capNote}. ممکن است دروس واجد شرایط قبلاً گذرانده شده یا پیش‌نیازشان کامل نشده باشد؛ برای اخذ بدون رعایت پیش‌نیاز از «درخواست بایپس» استفاده کنید.`
-        : `درسی برای چیدمان خودکار پیدا نشد. ${capNote}.`,
+        ? `درسی برای چیدمان خودکار پیدا نشد. ${capNote}.${skipNote} ممکن است دروس واجد شرایط قبلاً گذرانده شده باشند یا همهٔ دروس ترم در سبد/ثبت‌نام شما باشند؛ برای اخذ بدون رعایت پیش‌نیاز از «درخواست بایپس» استفاده کنید.`
+        : `درسی برای چیدمان خودکار پیدا نشد. ${capNote}.${skipNote}`,
     };
   }
   const minNote = minAllowedUnits > 0
     ? ` حداقل واحد این ترم ${minAllowedUnits} واحد است.`
     : '';
+  const addedUnits = totalUnits - baseUnits;
   return {
     ok: true,
     count: chosenOfferings.length,
-    units: totalUnits,
+    units: addedUnits,
     conflictsResolved: conflictsAvoidedCount,
-    message: `چیدمان هوشمند انجام شد: ${chosenOfferings.length} درس (${totalUnits} واحد) با بررسی ظرفیت، پیش‌نیاز، تداخل کلاسی و امتحانی در سبد شما چیده شد. ${capNote}.${minNote}`,
+    message: `چیدمان هوشمند انجام شد: ${chosenOfferings.length} درس (${addedUnits} واحد) از دروس باقی‌ماندهٔ چارتِ مناسب ترم شما، با بررسی ظرفیت، پیش‌نیاز، تداخل کلاسی و امتحانی در سبد شما چیده شد. ${capNote}.${skipNote}${minNote}`,
   };
 }
 
@@ -461,7 +692,11 @@ export async function submitCartAction(acceptSameDayRisk = false): Promise<{
 }> {
   const og = await assertServerActionOrigin();
   if (!og.ok) return { queued: false, ticketId: '', position: 0, error: og.error };
-  const { user, me } = await ctx();
+  const { user, me, term } = await ctx();
+
+  // ⏳ گیت سروری پنجرهٔ انتخاب واحد — پیش از ورود به صف (کارگر صف هم مستقل بررسی می‌کند)
+  const gate = await assertEnrollmentWrite(term?.id, 'ADD');
+  if (!gate.ok) return { queued: false, ticketId: '', position: 0, error: gate.error };
 
   // سپر نرخ (§۲۰۷۷): بیش از ۵ درخواست ثبت در ثانیه → رد سریع
   if (!(await rateLimitSubmit(user.id))) {
@@ -543,24 +778,49 @@ export async function referCouncilAction(offeringId: number, reason?: string): P
   if (!og.ok) return { ok: false, error: og.error };
   const { user, me, term, myUni } = await ctx();
   if (!term) return { ok: false, error: 'ترم جاری یافت نشد.' };
+  // ⏳ گیت سروری پنجرهٔ انتخاب واحد — ارجاع به کمیسیون هم ثبت‌نام می‌سازد
+  const gate = await assertEnrollmentWrite(term.id, 'ADD');
+  if (!gate.ok) return { ok: false, error: gate.error };
   // 🔒 فقط ارائهٔ همین دانشگاه و همین ترم — وگرنه درخواست معرفی به کمیته
   //    برای درسی از دانشگاه/نیمسال دیگر ثبت می‌شد.
   const target = await offeringInMyScope(myUni, term.id, offeringId);
   if (!target) return { ok: false, error: 'این ارائه برای دانشگاه/نیمسال شما در دسترس نیست' };
   const [o] = await db
-    .select({ title: courses.title })
+    .select({ title: courses.title, capacity: course_offerings.capacity, enrolledCount: course_offerings.enrolledCount })
     .from(course_offerings)
     .innerJoin(courses, eq(courses.id, course_offerings.courseId))
     .where(eq(course_offerings.id, target.id));
 
-  // ثبت PENDING_COUNCIL + پروندهٔ گردش کار
-  const [ins] = await db.transaction(tx =>
-    tx
+  // 🚫 گیت مالی — ارجاع به شورا مسیرِ استثنای آموزشی است؛ بدهی با شورا بخشیده نمی‌شود
+  const fin = await assertFinancialClearance(me.id, term.id, myUni);
+  if (!fin.ok) return { ok: false, error: fin.error };
+
+  // 🚫 فقط دانشجوی ACTIVE
+  if (me.status !== 'ACTIVE') {
+    return { ok: false, error: 'وضعیت پروندهٔ دانشجویی شما فعال نیست؛ معرفی به شورا امکان‌پذیر نیست.' };
+  }
+
+  // 🚫 ظرفیت — تأییدِ شورا ثبت را قطعی می‌کند، پس همین حالا باید صندلیِ خالی باشد
+  if (o?.capacity != null && o.capacity > 0 && o.enrolledCount != null && o.enrolledCount >= o.capacity) {
+    return { ok: false, error: 'ظرفیت این کلاس تکمیل است؛ معرفی به شورا امکان‌پذیر نیست.' };
+  }
+
+  // ثبت PENDING_COUNCIL + پروندهٔ گردش کار + audit (در یک تراکنش READ COMMITTED)
+  const [ins] = await db.transaction(async tx => {
+    const [row] = await tx
       .insert(enrollments)
       .values({ studentId: me.id, offeringId, status: 'PENDING_COUNCIL' })
       .onConflictDoUpdate({ target: [enrollments.studentId, enrollments.offeringId], set: { status: 'PENDING_COUNCIL' } })
-      .returning({ id: enrollments.id })
-  );
+      .returning({ id: enrollments.id });
+    await appendAudit(tx, {
+      actorUserId: user.id,
+      action: 'council_referral',
+      entityType: 'enrollments',
+      entityId: row?.id ?? null,
+      details: JSON.stringify({ offeringId, kind: 'ADD', termId: term.id }),
+    });
+    return [row];
+  });
 
   const [proc] = await db.select().from(process_definitions).where(eq(process_definitions.code, 'PREREQ_WAIVER')).limit(1);
   if (proc) {
@@ -612,14 +872,52 @@ export async function requestBypassAction(
   if (!term) return { ok: false, error: 'ترم جاری یافت نشد.' };
   if (kind !== 'PREREQ' && kind !== 'EXAM_CONFLICT') return { ok: false, error: 'نوع درخواست نامعتبر است.' };
 
+  // ⏳ گیت پنجرهٔ انتخاب واحد — این مسیر پیش‌تر assertEnrollmentWrite را صدا
+  // نمی‌زد؛ با پنجرهٔ بسته هم درخواست می‌ساخت و یک صندلی رزرو می‌کرد
+  // (bypass پنجرهٔ زمانی + مصرف ظرفیت). اکنون همان گیت مسیر ثبت نهایی اعمال می‌شود.
+  const bypassWinGate = await assertEnrollmentWrite(term.id, 'ADD');
+  if (!bypassWinGate.ok) return { ok: false, error: bypassWinGate.error };
+
   const target = await offeringInMyScope(myUni, term.id, offeringId);
   if (!target) return { ok: false, error: 'این ارائه برای دانشگاه/نیمسال شما در دسترس نیست' };
 
   if (!offeringVisible(
-    { targetDegreeLevelId: target.targetDegreeLevelId, targetMajorId: target.targetMajorId, entryYearStart: target.entryYearStart, entryYearEnd: target.entryYearEnd },
-    { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear },
+    { targetDegreeLevelId: target.targetDegreeLevelId, targetMajorId: target.targetMajorId, entryYearStart: target.entryYearStart, entryYearEnd: target.entryYearEnd, entryTermStart: target.entryTermStart, entryTermEnd: target.entryTermEnd },
+    { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear, entryTerm: me.entryTerm },
   )) {
     return { ok: false, error: 'این ارائه به مقطع/رشته/سال ورودی شما اختصاص ندارد.' };
+  }
+
+  const requireChart = await getBool('ENROLL_REQUIRE_CURRICULUM_CHART').catch(() => true);
+  const curriculumScope = await resolveStudentCurriculumScope(me.id);
+  if (requireChart || curriculumScope.resolved) {
+    const uniTerms = await listTermsForUniversity(myUni).catch(() => [] as any[]);
+    const studentTermOrdinal = termOrdinalForEntry({
+      entryYear: me.entryYear, entryTerm: me.entryTerm, targetTermCode: term.termCode ?? null, terms: uniTerms as any,
+    });
+    const prevEnr = await db.select({
+      courseId: course_offerings.courseId, grade: enrollments.gradeValue, status: enrollments.status,
+      gradingType: courses.gradingType, affectsGpa: courses.affectsGpa, minPassedMark: courses.minPassedMark,
+    }).from(enrollments)
+      .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
+      .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .where(eq(enrollments.studentId, me.id));
+    const passed = new Set<number>(); const inProgress = new Set<number>(); const failed = new Set<number>();
+    for (const r of prevEnr) {
+      const isDesc = r.gradingType === 'DESCRIPTIVE' || r.affectsGpa === 0;
+      const minMark = Number(r.minPassedMark ?? 10);
+      const grade = r.grade != null ? Number(r.grade) : null;
+      const isPassed = r.status === 'EQUIV_PASSED' || (grade != null && (isDesc ? grade !== 0 : grade >= minMark));
+      if (isPassed) { passed.add(r.courseId); continue; }
+      if (r.status === 'DROPPED') continue;
+      if (grade == null && ['REGISTERED', 'FINALIZED', 'WAITLISTED', 'PENDING_COUNCIL'].includes(r.status)) { inProgress.add(r.courseId); continue; }
+      failed.add(r.courseId);
+    }
+    const retakeCourseIds = new Set<number>([...failed].filter(c => !passed.has(c) && !inProgress.has(c)));
+    const scoped = scopeOfferingsByCurriculum([{ courseId: target.courseId }], curriculumScope, studentTermOrdinal, retakeCourseIds, requireChart);
+    if (scoped.length === 0) {
+      return { ok: false, error: curriculumScope.resolved ? 'این درس در قرارداد/چارت تحصیلی مجاز شما نیست.' : 'برای شما چارت تحصیلی مصوب قابل اعمالی پیدا نشد.' };
+    }
   }
 
   // ✅ برای پیش‌نیاز: درخواست فقط وقتی معنا دارد که واقعاً پیش‌نیاز پاس نشده باشد
@@ -665,6 +963,67 @@ export async function requestBypassAction(
   }
 
   const res = await createBypassRequest({ studentId: me.id, offeringId, kind });
+  if (!res.ok) return { ok: false, error: res.error };
+  return { ok: true };
+}
+
+/** درخواست خودکار اخذ درس از ترم بالاتر — با بررسی کامل شرایط و قواعد انتخاب واحد */
+export async function requestHigherTermAction(offeringId: number): Promise<{ ok: boolean; error?: string }> {
+  const og = await assertServerActionOrigin();
+  if (!og.ok) return { ok: false, error: og.error };
+  const { me, term, myUni } = await ctx();
+  if (!term) return { ok: false, error: 'ترم جاری یافت نشد.' };
+
+  const gate = await assertEnrollmentWrite(term.id, 'ADD');
+  if (!gate.ok) return { ok: false, error: gate.error };
+
+  if (me.status !== 'ACTIVE') {
+    return { ok: false, error: 'وضعیت پروندهٔ دانشجویی شما فعال نیست؛ امکان درخواست اخذ از ترم بالاتر وجود ندارد.' };
+  }
+
+  const target = await offeringInMyScope(myUni, term.id, offeringId);
+  if (!target) return { ok: false, error: 'این ارائه برای دانشگاه/نیمسال شما در دسترس نیست' };
+  if (!offeringVisible(
+    { targetDegreeLevelId: target.targetDegreeLevelId, targetMajorId: target.targetMajorId, entryYearStart: target.entryYearStart, entryYearEnd: target.entryYearEnd, entryTermStart: target.entryTermStart, entryTermEnd: target.entryTermEnd },
+    { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear, entryTerm: me.entryTerm },
+  )) {
+    return { ok: false, error: 'این ارائه به مقطع/رشته/سال ورودی شما اختصاص ندارد.' };
+  }
+
+  const [offRow] = await db
+    .select({
+      id: course_offerings.id,
+      courseId: course_offerings.courseId,
+      code: courses.code,
+      title: courses.title,
+      units: courses.units,
+      capacity: course_offerings.capacity,
+      enrolled: course_offerings.enrolledCount,
+    })
+    .from(course_offerings)
+    .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+    .where(eq(course_offerings.id, offeringId))
+    .limit(1);
+  if (!offRow) return { ok: false, error: 'درس ارائه‌شده یافت نشد.' };
+
+  const state = await loadHigherTermState(me.id, term.id);
+  const schedMap = await loadSchedulesForOfferings([offeringId]);
+  const check = checkHigherTermOffering(
+    state,
+    {
+      id: offRow.id,
+      courseId: offRow.courseId,
+      code: offRow.code,
+      title: offRow.title,
+      units: Number(offRow.units || 0),
+      capacity: Number(offRow.capacity || 0),
+      enrolled: Number(offRow.enrolled || 0),
+    },
+    schedMap.get(offeringId),
+  );
+  if (!check.ok) return { ok: false, error: check.reasons.join(' ') };
+
+  const res = await createBypassRequest({ studentId: me.id, offeringId, kind: 'HIGHER_TERM' });
   if (!res.ok) return { ok: false, error: res.error };
   return { ok: true };
 }

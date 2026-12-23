@@ -10,6 +10,7 @@ import {
   submitTitleAndSupervisorAction,
   thesisProgressAction,
 } from './actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Progress = Extract<Awaited<ReturnType<typeof thesisProgressAction>>, { ok: true }>['progress'];
 type Log = {
@@ -25,7 +26,7 @@ type StaffOption = { id: number; name: string; rank: string };
 const faNum = (v: number | string | null | undefined) =>
   v === null || v === undefined || v === '' ? '—' : String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const faDate = (v: Date | string | null | undefined) =>
-  !v ? '—' : new Date(v).toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
+  !v ? '—' : formatJalaliDateTime(v);
 
 const PROPOSAL_FA: Record<string, string> = {
   NOT_STARTED: 'شروع نشده',
@@ -76,6 +77,16 @@ function phaseOf(p: Progress): Phase {
   return 'DONE';
 }
 
+type SupervisionRequestInfo = { id: number; status: string; supervisorStaffId: number; supervisorName: string | null } | null;
+
+const REQ_STATUS_FA: Record<string, string> = {
+  SUBMITTED: 'در انتظار پاسخ استاد',
+  SUPERVISOR_APPROVED: 'تأیید استاد — در انتظار نهایی‌سازی کارشناس',
+  CONFIRMED: 'قطعی‌شده',
+  SUPERVISOR_REJECTED: 'ردشده توسط استاد',
+  CANCELLED: 'لغوشده',
+};
+
 export default function ThesisProposalClient({
   student,
   userId,
@@ -83,6 +94,8 @@ export default function ThesisProposalClient({
   progress: initial,
   logs,
   staffList,
+  requestFlowEnabled = false,
+  supervisionRequest = null,
 }: {
   student: { name: string; studentCode: string };
   userId: number;
@@ -90,12 +103,14 @@ export default function ThesisProposalClient({
   progress: Progress;
   logs: Log[];
   staffList: StaffOption[];
+  requestFlowEnabled?: boolean;
+  supervisionRequest?: SupervisionRequestInfo;
 }) {
   const [p, setP] = useState<Progress>(initial);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [pending, start] = useTransition();
 
-  const [supervisorId, setSupervisorId] = useState('');
+  const [supervisorId, setSupervisorId] = useState(supervisionRequest?.status === 'CONFIRMED' ? String(supervisionRequest.supervisorStaffId) : '');
   const [advisorId, setAdvisorId] = useState('');
   const [titleFa, setTitleFa] = useState('');
   const [titleEn, setTitleEn] = useState('');
@@ -118,8 +133,11 @@ export default function ThesisProposalClient({
   });
 
   const saveTitle = () => start(async () => {
+    const effectiveSupervisorId = requestFlowEnabled && supervisionRequest?.status === 'CONFIRMED'
+      ? supervisionRequest.supervisorStaffId
+      : Number(supervisorId);
     const r = await submitTitleAndSupervisorAction({
-      supervisorId: Number(supervisorId),
+      supervisorId: effectiveSupervisorId,
       advisorId: advisorId ? Number(advisorId) : null,
       titleFa, titleEn, keywords, abstract,
     });
@@ -143,7 +161,7 @@ export default function ThesisProposalClient({
     fd.append('categoryId', String(cat.categoryId));
     const resp = await fetch('/api/admin/archive/upload', { method: 'POST', body: fd });
     const j = (await resp.json()) as { ok?: boolean; docId?: number; error?: string };
-    if (!j.ok || !j.docId) return { error: j.error || 'بارگذاری فایل ناموفق بود.' };
+    if (!j.ok || !j.docId) return { error: (j.error || 'بارگذاری فایل ناموفق بود.') + ((j as any).nextStep ? ` ${(j as any).nextStep}` : ' لطفاً دوباره تلاش کنید.') };
     return { docId: j.docId };
   };
 
@@ -185,7 +203,7 @@ export default function ThesisProposalClient({
       kind: r.passed ? 'ok' : 'err',
       text: r.passed
         ? `استعلام نهایی ایرانداک قبول شد (${faNum(r.similarity)}٪).`
-        : `درصد همانندجویی (${faNum(r.similarity)}٪) بیش از سقف مجاز است.`,
+        : (r.reason || 'استعلام نهایی نتیجهٔ قطعی نداد؛ برای بررسی دستی با کارشناس آموزش تماس بگیرید.'),
     });
   });
 
@@ -213,43 +231,86 @@ export default function ThesisProposalClient({
 
       {msg && (
         <div className={`card p-3 text-xs font-bold ${msg.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-          {msg.text} <button className="float-left text-slate-400" onClick={() => setMsg(null)}>✕</button>
+          {msg.text} <button className="float-left text-slate-400" aria-label="بستن پیام" onClick={() => setMsg(null)}>✕</button>
         </div>
       )}
 
       {phase === 'TITLE' && (
         <section className="card p-4 border-2 border-emerald-300 bg-emerald-50/60 space-y-3">
           <h2 className="text-sm font-black text-emerald-900">فاز ۱ — ثبت استاد راهنما و عنوان اولیه</h2>
-          <p className="text-xs text-emerald-900 leading-6">
-            پس از ثبت عنوان، سامانه پیشینهٔ همانندجویی آن را در ایرانداک استعلام می‌گیرد. اگر عنوان قبلاً استفاده شده باشد،
-            رد می‌شود و می‌توانید عنوان اصلاح‌شده را دوباره ثبت کنید.
-          </p>
-          {p.proposalStatus === 'PRIOR_REJECTED' && (
-            <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-              ⛔ پیشینهٔ عنوان قبلی رد شد (همانندجویی {faNum(p.irandocPriorSimilarity)}٪). عنوان دیگری ثبت کنید.
+          {requestFlowEnabled ? (
+            <div className="space-y-3">
+              <p className="text-xs text-emerald-900 leading-6">
+                در حالت جدید، ابتدا باید از بخش «انتخاب استاد راهنما» درخواست خود را ثبت و تأیید نهایی بگیرید؛ سپس عنوان پایان‌نامه را اینجا ثبت کنید.
+              </p>
+              {supervisionRequest ? (
+                <div className={`rounded-xl border p-3 text-xs ${supervisionRequest.status === 'CONFIRMED' ? 'bg-emerald-100 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+                  <div className="font-bold">وضعیت درخواست راهنمایی: {REQ_STATUS_FA[supervisionRequest.status] ?? supervisionRequest.status}</div>
+                  <div className="mt-1">استاد راهنما: <b>{supervisionRequest.supervisorName ?? '—'}</b></div>
+                  {supervisionRequest.status !== 'CONFIRMED' && (
+                    <div className="mt-2">
+                      <a href="/student/thesis-supervisor" className="inline-block px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">پیگیری درخواست استاد راهنما</a>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <div className="font-bold">هنوز درخواست تأییدشدهٔ استاد راهنما ندارید.</div>
+                  <p className="mt-1 leading-6">ابتدا از صفحهٔ انتخاب استاد راهنما، استاد و (اختیاری) حوزهٔ پژوهشی را انتخاب و درخواست ثبت کنید.</p>
+                  <a href="/student/thesis-supervisor" className="inline-block mt-2 px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-bold">رفتن به انتخاب استاد راهنما</a>
+                </div>
+              )}
             </div>
+          ) : (
+            <>
+              <p className="text-xs text-emerald-900 leading-6">
+                پس از ثبت عنوان، سامانه پیشینهٔ همانندجویی آن را در ایرانداک استعلام می‌گیرد. اگر عنوان قبلاً استفاده شده باشد،
+                رد می‌شود و می‌توانید عنوان اصلاح‌شده را دوباره ثبت کنید.
+              </p>
+              {p.proposalStatus === 'PRIOR_REJECTED' && (
+                <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                  
+                  <span aria-hidden="true">⛔</span> پیشینهٔ عنوان قبلی رد شد (همانندجویی {faNum(p.irandocPriorSimilarity)}٪). عنوان دیگری ثبت کنید.
+                </div>
+              )}
+              <div className="grid sm:grid-cols-2 gap-2">
+                <Select label="استاد راهنما" value={supervisorId} onChange={setSupervisorId}
+                  options={staffList} empty="استاد راهنما را انتخاب کنید" />
+                <Select label="استاد مشاور (اختیاری)" value={advisorId} onChange={setAdvisorId}
+                  options={staffList} empty="بدون مشاور" />
+              </div>
+            </>
           )}
-          <div className="grid sm:grid-cols-2 gap-2">
-            <Select label="استاد راهنما" value={supervisorId} onChange={setSupervisorId}
-              options={staffList} empty="استاد راهنما را انتخاب کنید" />
-            <Select label="استاد مشاور (اختیاری)" value={advisorId} onChange={setAdvisorId}
-              options={staffList} empty="بدون مشاور" />
-          </div>
-          <Input label="عنوان فارسی پایان‌نامه" value={titleFa} onChange={setTitleFa}
-            placeholder="مثال: طراحی و پیاده‌سازی سامانهٔ هشدار زودهنگام…" />
-          <Input label="عنوان انگلیسی (اختیاری)" value={titleEn} onChange={setTitleEn} dir="ltr"
-            placeholder="Thesis title in English" />
-          <Input label="کلیدواژه‌ها (اختیاری)" value={keywords} onChange={setKeywords}
-            placeholder="کلیدواژه اول، کلیدواژه دوم" />
-          <label className="block">
-            <span className="text-2xs font-bold text-slate-700">چکیده (اختیاری)</span>
-            <textarea value={abstract} onChange={e => setAbstract(e.target.value)} rows={3}
-              className="mt-1 w-full rounded-xl border border-emerald-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-          </label>
-          <button onClick={saveTitle} disabled={pending}
-            className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-black disabled:opacity-50">
-            ثبت عنوان و استاد راهنما
-          </button>
+          {(!requestFlowEnabled || supervisionRequest?.status === 'CONFIRMED') && (
+            <>
+              {requestFlowEnabled && supervisionRequest?.status === 'CONFIRMED' && (
+                <div className="text-xs text-slate-700 bg-white border border-emerald-200 rounded-xl p-3">
+                  <b>استاد راهنمای تأییدشده:</b> {supervisionRequest.supervisorName ?? '—'}
+                </div>
+              )}
+              {requestFlowEnabled && p.proposalStatus === 'PRIOR_REJECTED' && (
+                <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                  
+                  <span aria-hidden="true">⛔</span> پیشینهٔ عنوان قبلی رد شد (همانندجویی {faNum(p.irandocPriorSimilarity)}٪). عنوان دیگری ثبت کنید.
+                </div>
+              )}
+              <Input label="عنوان فارسی پایان‌نامه" value={titleFa} onChange={setTitleFa}
+                placeholder="مثال: طراحی و پیاده‌سازی سامانهٔ هشدار زودهنگام…" />
+              <Input label="عنوان انگلیسی (اختیاری)" value={titleEn} onChange={setTitleEn} dir="ltr"
+                placeholder="Thesis title in English" />
+              <Input label="کلیدواژه‌ها (اختیاری)" value={keywords} onChange={setKeywords}
+                placeholder="کلیدواژه اول، کلیدواژه دوم" />
+              <label className="block">
+                <span className="text-2xs font-bold text-slate-700">چکیده (اختیاری)</span>
+                <textarea value={abstract} onChange={e => setAbstract(e.target.value)} rows={3}
+                  className="mt-1 w-full rounded-xl border border-emerald-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </label>
+              <button onClick={saveTitle} disabled={pending}
+                className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-black disabled:opacity-50">
+                ثبت عنوان و استاد راهنما
+              </button>
+            </>
+          )}
         </section>
       )}
 
@@ -261,7 +322,8 @@ export default function ThesisProposalClient({
           </p>
           {p.proposalStatus === 'SIMILARITY_HIGH' && (
             <div className="text-xs font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
-              ⚠️ همانندجویی نسخهٔ قبلی {faNum(p.proposalSimilarity)}٪ و بالاتر از سقف مجاز بود؛ نسخهٔ اصلاح‌شده را بارگذاری کنید.
+              
+              <span aria-hidden="true">⚠️</span> همانندجویی نسخهٔ قبلی {faNum(p.proposalSimilarity)}٪ و بالاتر از سقف مجاز بود؛ نسخهٔ اصلاح‌شده را بارگذاری کنید.
             </div>
           )}
           {p.titleFa && (
@@ -271,7 +333,7 @@ export default function ThesisProposalClient({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={proposalRef} type="file" accept="application/pdf" className="text-2xs" />
+            <input ref={proposalRef} type="file" accept="application/pdf" aria-label="فایل پروپوزال (PDF)" className="text-2xs" />
             <button onClick={sendProposal} disabled={pending}
               className="px-3 py-2 rounded-lg bg-sky-800 text-white text-xs font-black disabled:opacity-50">بارگذاری و ارسال پروپوزال</button>
           </div>
@@ -291,7 +353,8 @@ export default function ThesisProposalClient({
           </div>
           {p.proposalStatus === 'REJECTED' && (
             <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-              ⛔ پروپوزال شما توسط کارشناس آموزش رد شد. برای اصلح و ارسال مجدد به کارشناس فارغ‌التحصیلی رشتهٔ خود مراجعه کنید.
+              
+              <span aria-hidden="true">⛔</span> پروپوزال شما توسط کارشناس آموزش رد شد. برای اصلح و ارسال مجدد به کارشناس فارغ‌التحصیلی رشتهٔ خود مراجعه کنید.
             </div>
           )}
         </section>
@@ -306,7 +369,8 @@ export default function ThesisProposalClient({
           </p>
           {p.defenseRequestStatus === 'SUPERVISOR_REJECTED' && (
             <div className="text-xs font-black text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-              ⛔ استاد راهنما درخواست دفاع را نپذیرفت؛ پس از اصلاح، می‌توانید دوباره ثبت کنید.
+              
+              <span aria-hidden="true">⛔</span> استاد راهنما درخواست دفاع را نپذیرفت؛ پس از اصلاح، می‌توانید دوباره ثبت کنید.
             </div>
           )}
           <button onClick={askDefense} disabled={pending}
@@ -337,7 +401,7 @@ export default function ThesisProposalClient({
             نسخهٔ نهایی و مصوب هیأت داوران را بارگذاری کنید (PDF، حداکثر ۱۰ مگابایت).
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={finalRef} type="file" accept="application/pdf" className="text-2xs" />
+            <input ref={finalRef} type="file" accept="application/pdf" aria-label="فایل پایان‌نامهٔ نهایی (PDF)" className="text-2xs" />
             <button onClick={sendFinalThesis} disabled={pending}
               className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-black disabled:opacity-50">بارگذاری پایان‌نامهٔ نهایی</button>
           </div>
@@ -362,7 +426,7 @@ export default function ThesisProposalClient({
 
       {phase === 'DONE' && (
         <section className="card p-4 border-2 border-emerald-300 bg-emerald-50/60 space-y-2">
-          <h2 className="text-sm font-black text-emerald-900">پایان‌نامهٔ نهایی تحویل و تأیید شد ✅</h2>
+          <h2 className="text-sm font-black text-emerald-900">پایان‌نامهٔ نهایی تحویل و تأیید شد <span aria-hidden="true">✅</span></h2>
           <p className="text-xs text-emerald-900 leading-6">
             استعلام نهایی ایرانداک با درصد همانندجویی {faNum(p.finalIrandocSimilarity)}٪ قبول شده و پروندهٔ شما به مرحلهٔ صدور مدرک ارجاع گرفت.
           </p>

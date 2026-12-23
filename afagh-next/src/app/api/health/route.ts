@@ -81,7 +81,7 @@ async function checkMinio(): Promise<Check> {
   const bucket = String(process.env.S3_BUCKET || '').trim();
   if (!endpoint && !bucket) return 'skipped';
   try {
-    // import پویا تا نبودِ/نامعتبر بودن کلیدهای S3 در production، خودِ این route را
+    // import پویا تا نبودِ/نامعتبر بودن کلید‌های S3 در production، خودِ این route را
     // از کار نیندازد (objectStore هنگام import در production ممکن است throw کند).
     const { S3, ARCHIVE_BUCKET } = await import('@/lib/objectStore');
     const exists = await withTimeout(S3.bucketExists(ARCHIVE_BUCKET));

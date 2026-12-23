@@ -14,5 +14,5 @@ export {
   saveLoanProductAction, deleteLoanProductAction,
 } from './loans';
 export {
-  recordLedgerAction, chargeByFormulaAction, saveFormulaAction, deleteFormulaAction,
+  recordLedgerAction, recordReversalAction, chargeByFormulaAction, saveFormulaAction, deleteFormulaAction,
 } from './ledger';

@@ -5,9 +5,30 @@ import { sql } from 'drizzle-orm';
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { CREDIT_LEDGER_TYPES, DEBT_LEDGER_TYPES } from '@/lib/ledger-balance';
+import { parseTermSelection } from '@/lib/term-selection';
 import { calculateOfficialGpaBreakdown } from '@/lib/regulations-engine';
-import { formatReportCell } from '@/lib/report-format';
+import { appendAudit } from '@/lib/audit';
 import { getReportPrintBrand } from '@/lib/report-print-brand';
+import {
+  DEFAULT_EXPORT_SIGNERS,
+  REPORT_EXPORT_ACTION,
+  REPORT_EXPORT_FORMATS,
+  REPORT_EXPORT_VERSION,
+  buildReportCsv,
+  buildReportExportAuditDetails,
+  buildReportExportMeta,
+  buildReportPrintHtml,
+  buildSpreadsheetXml,
+  csvCellValue,
+  exportFormatMimeType,
+  isReportExportFormat,
+  safeExportFilename,
+  selectReportColumns,
+  type ReportExportFormat,
+  type ReportExportMeta,
+} from '@/lib/report-export-core';
+import { clearReportFilterCache, readFilterCache, writeFilterCache } from './filter-cache';
+import { applyExtraLabels, appendExtraGroupBy, appendExtraSelect, extraColumnDefs, extraGroupList, extraSelectList, orgJoins, resolveExtraColumns } from './report-extra-sql';
 import {
   NUM,
   PER,
@@ -30,6 +51,8 @@ import { run as runEduRoster } from './r-edu-roster';
 import { run as runEduSchedule } from './r-edu-schedule';
 import { run as runExam } from './r-exam';
 import { run as runFinance } from './r-finance';
+import { run as runFinanceStatements } from './r-finance-statements';
+import { run as runGl } from './r-gl';
 import { run as runStaff } from './r-staff';
 import { run as runProfClass } from './r-prof-class';
 import { run as runStatusOps } from './r-status-ops';
@@ -60,13 +83,63 @@ const FINANCE_KINDS = new Set([
   'term-financial',
   'tuition-overview',
   'tuition-faculty-detail',
+  'semester-detail',
+  'semester-major-detail',
   'faculty-financial',
+  'semester-financial',
   'major-financial',
+  // صورت‌های مالی کلان (r-finance-statements) — بدون این‌ها کارشناس مالی
+  // این ۱۷ گزارش را در فهرست نمی‌دید و اجرای آن‌ها «دسترسی داده نشده» می‌داد.
+  'sales-report',
+  'income-statement',
+  'costing-report',
+  'budget-variance',
+  'balance-sheet',
+  'cash-flow',
+  'contractor-report',
+  'contractor-settlement',
+  'insurance-report',
+  'legal-report',
+  'vat-report',
+  'general-ledger',
+  'daily-journal',
+  'inventory-report',
+  'company-expenses',
+  'allocation-report',
+  'revenue-hierarchy',
+  // دفتر کلِ دوطرفه (r-gl) — تراز آزمایشی، ترازنامه و صورت سود و زیان
+  'gl-trial-balance',
+  'gl-balance-sheet',
+  'gl-income-statement',
 ]);
+
+/**
+ * kindهای دفتر کلِ جدید (r-gl).
+ *
+ * چرا جدا؟ فهرستِ کانونیِ `ALL_REPORT_KINDS` در `report-helpers.ts` هنوز این سه
+ * را ندارد و `page.tsx` فقط همان فهرست را به `allowedReportKinds` می‌دهد؛
+ * بدونِ این اتحاد، کارشناس مالی کارت‌ها را نمی‌دید. گیتِ واقعی همچنان
+ * `assertReportPermission` است (مرکزشان «مالی» است).
+ */
+const GL_KINDS = ['gl-trial-balance', 'gl-balance-sheet', 'gl-income-statement'] as const;
 
 /** نگاشت kind → مرکز: فقط «مالی» جدا می‌شود؛ مابقی آموزشی‌اند */
 function reportCenter(kind: string): 'finance' | 'edu' {
   return FINANCE_KINDS.has(kind) ? 'finance' : 'edu';
+}
+
+/**
+ * کش کوتاه‌مدتِ گزینه‌های فیلتر (ترم/مقطع/دانشکده/گروه/رشته/ورودی/برند).
+ * این داده به کاربر وابسته نیست و فقط به دانشگاه فعال + فرم امضا؛ کلید هم
+ * همان دو مقدار است. ۸ کوئری سریالی در هر بازدید صفحهٔ گزارش‌ها حذف می‌شود.
+ *
+ * ⚠ خودِ کش در `filter-cache.ts` است: این ماژول `'use server'` است و
+ * نمی‌تواند تابعِ همگام export کند («Server Actions must be async functions»).
+ */
+/** نسخهٔ قابل فراخوانی از کلاینت — حتماً قبل از پاک کردن کَش، نقش را چک میکند. */
+export async function invalidateReportFilterCache(): Promise<void> {
+  await requireRole(ROLES);
+  clearReportFilterCache();
 }
 
 export async function getFilterOptions({ universityId, signerForm = 'edu-report' }: { universityId?: number; signerForm?: string } = {}): Promise<FilterOptions> {
@@ -75,6 +148,9 @@ export async function getFilterOptions({ universityId, signerForm = 'edu-report'
   // استفاده می‌شود، نه «همهٔ دانشگاه‌ها». پیش‌تر شرط کاملاً حذف می‌شد و فهرست
   // ترم/دانشکده/گروه/رشته/ورودیِ همهٔ دانشگاه‌ها لو می‌رفت (fail-open).
   const uid = isRealUniversityId(universityId) ? universityId : -1;
+  const cacheKey = `${uid}|${signerForm}`;
+  const cached = readFilterCache(cacheKey);
+  if (cached) return cached;
   const terms = await db.execute<{ code: string; title: string | null }>(
     uid
       ? sql`SELECT DISTINCT "termCode" AS code, MAX(title) AS title FROM academic_terms WHERE "universityId" = ${uid} GROUP BY "termCode" ORDER BY "termCode" DESC`
@@ -101,10 +177,10 @@ export async function getFilterOptions({ universityId, signerForm = 'edu-report'
   const years = await db.execute<{ y: number }>(
     sql`SELECT DISTINCT "entryYear" AS y FROM students ${uid ? sql`WHERE "universityId" = ${uid}` : sql``} ORDER BY 1 DESC`,
   );
-  // ── هویت بصری سند چاپی (همان منبع واحدِ گزارشساز/گزارشهای ذخیرهشده) ──
+  // ── هویت بصری سند چاپی (همان منبع واحدِ گزارشساز/گزارش‌های ذخیرهشده) ──
   const brand = await getReportPrintBrand(signerForm, uid > 0 ? uid : undefined);
 
-  return {
+  const result: FilterOptions = {
     terms: terms.rows,
     degrees: degrees.rows,
     faculties: faculties.rows,
@@ -119,6 +195,8 @@ export async function getFilterOptions({ universityId, signerForm = 'edu-report'
     universityLogoUrl: brand.universityLogoUrl,
     signers: brand.signers,
   };
+  writeFilterCache(cacheKey, result);
+  return result;
 }
 
 export async function assertReportPermission(kind: string): Promise<void> {
@@ -142,32 +220,40 @@ export async function allowedReportKinds(kinds: string[]): Promise<string[] | nu
   const perms = await getUserPermissions(user.id);
   const hasEdu = perms.has('reports:edu');
   const hasFinance = perms.has('reports:finance');
-  return kinds.filter(k =>
+  // کارت‌های دفتر کل هم در فهرستِ مجاز می‌آیند (توضیح در GL_KINDS).
+  const all = [...new Set([...kinds, ...GL_KINDS])];
+  return all.filter(k =>
     perms.has(`reports:${k}`) ||
     (reportCenter(k) === 'finance' ? hasFinance : hasEdu),
   );
 }
 
-/** فهرست ترمهای فیلتر «چند ترم» (ویرگول/فاصله جداکننده؛ تکرارها حذف شوند). */
+/** فهرست ترم‌های فیلتر «چند ترم» (ویرگول/فاصله جداکننده؛ تکرار‌ها حذف شوند). */
 function parseTermList(f: ReportFilters): string[] {
   const raw = typeof f.terms === 'string' ? f.terms : '';
-  return Array.from(new Set(raw.split(/[,،\s]+/).map(s => s.trim()).filter(Boolean)));
+  // همان تجزیه‌گرِ کلاینت: بازه («14031-14035») و ارقام فارسی هم پذیرفته می‌شود
+  return parseTermSelection(raw).codes;
 }
 
-/** سقف ردیفهای گردآوریشده برای هر ترم، تا اجرای چندترمهای بیتوقف نشود. */
+/** سقف ردیف‌های گردآوریشده برای هر ترم، تا اجرای چندترمهای بیتوقف نشود. */
 const MULTI_TERM_CAP = 3000;
 
 /**
- * نقطهٔ ورود گزارشها.
+ * نقطهٔ ورود گزارش‌ها.
  *
- * حالت عادی (یک ترم / همهٔ ترمها با `term=''`) دقیقاً همان مسیر قدیمی است.
- * حالت «چند ترم» گزارش را برای تکتک ترمها اجرا میکند، ستون «ترم» به
- * نتیجه اضافه میکند و ردیفها را یکی کرده، دوباره صفحهبندی مینماید.
- * مزیت: هیچیک از ~۴۰ محل SQLـای `f.term` در ماژولهای r-*.ts نیاز به
+ * حالت عادی (یک ترم / همهٔ ترم‌ها با `term=''`) دقیقاً همان مسیر قدیمی است.
+ * حالت «چند ترم» گزارش را برای تکتک ترم‌ها اجرا میکند، ستون «ترم» به
+ * نتیجه اضافه میکند و ردیف‌ها را یکی کرده، دوباره صفحهبندی مینماید.
+ * مزیت: هیچیک از ~۴۰ محل SQLـای `f.term` در ماژول‌های r-*.ts نیاز به
  * تغییر ندارند (هر اجرا همچنان یک `term` تکی میگیرد).
  */
 export async function runReport(kind: string, f: ReportFilters): Promise<ReportResult> {
   const terms = parseTermList(f);
+  // ترازنامه «تا تاریخ» است، نه دورهبه دوره؛ با چند ترم، جدیدترین ترم مبنای
+  // as-of میشود (کد‌ها صعودیاند) و ردیف‌های چند تراکنش با هم ادغام نمیشوند.
+  if (kind === 'gl-balance-sheet' && terms.length > 1) {
+    return executeReport(kind, { ...f, terms: undefined, term: terms[terms.length - 1] });
+  }
   if (terms.length > 1) return runReportMultiTerm(kind, f, terms);
   return executeReport(kind, f);
 }
@@ -186,9 +272,15 @@ async function runReportMultiTerm(
       summary: 'دانشگاه فعال شما مشخص نیست؛ اجرای گزارش ممکن نیست.',
     };
   }
+  // همان اندازهٔ صفحهٔ درخواستی (پیش‌فرض ۵۰؛ مسیر چاپ تا ۱۰۰۰) تا شمارهٔ
+  // صفحه‌ها و برشِ ادغام با `per` هماهنگ بمانند.
+  const per = Math.min(Math.max(1, Number(f.pageSize) || PER), 1000);
   const base: ReportFilters = { ...f, universityId: uni.id, terms: undefined };
   const merged: Record<string, unknown>[] = [];
   let columns: ReportColumn[] = [];
+  /** ترم‌هایی که سقفِ ۳۰۰۰ ردیف روی آن‌ها خورده — باید در سند اعلام شود. */
+  const cappedTerms: string[] = [];
+  let expectedTotal = 0;
   for (const t of terms) {
     const first = await executeReport(kind, { ...base, term: t, page: 1 });
     if (!columns.length && first.columns.length) {
@@ -201,19 +293,29 @@ async function runReportMultiTerm(
       const r = await executeReport(kind, { ...base, term: t, page: p });
       rows.push(...r.rows);
     }
+    // جمعِ واقعیِ هر ترم از خودِ گزارش می‌آید، نه از طولِ بریده‌شده
+    expectedTotal += Number(first.total) || rows.length;
+    if (rows.length < (Number(first.total) || rows.length)) cappedTerms.push(t);
     for (const row of rows) merged.push({ ...row, __term: t });
   }
   const total = merged.length;
-  const totalPages = Math.max(1, Math.ceil(total / PER));
+  const totalPages = Math.max(1, Math.ceil(total / per));
   const page = Math.min(Math.max(1, Number(f.page) || 1), totalPages);
+  const capNote = cappedTerms.length
+    ? ` — ⚠ ناقص: سقف ${MULTI_TERM_CAP.toLocaleString('fa-IR')} ردیف در ترم ${cappedTerms.join('، ')}`
+    : '';
   return {
     columns: columns.length ? columns : [{ key: '__term', title: 'ترم' }],
-    rows: merged.slice((page - 1) * PER, page * PER),
+    rows: merged.slice((page - 1) * per, page * per),
     total,
+    // 🔒 totalِ «قابل‌انتظار» تا مسیر چاپ/CSV بفهمد ردیف جا افتاده است.
+    //    اگر سقف خورده باشد، total بزرگ‌تر از rowsِ ادغام‌شده گزارش می‌شود.
+    expectedTotal: Math.max(expectedTotal, total),
+    truncated: cappedTerms.length > 0,
     page,
-    per: PER,
+    per,
     totalPages,
-    summary: `${terms.length.toLocaleString('fa-IR')} ترم (${terms.join('، ')}) — ${total.toLocaleString('fa-IR')} ردیف`,
+    summary: `${terms.length.toLocaleString('fa-IR')} ترم (${terms.join('، ')}) — ${total.toLocaleString('fa-IR')} ردیف${capNote}`,
   };
 }
 
@@ -224,7 +326,7 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
   const uni = await getCurrentUniversity().catch(() => null);
   // 🔒 fail-closed واقعی: بدون دانشگاهِ معتبر هیچ گزارشی اجرا نمی‌شود.
   //    پیش‌تر مقدار جانشین ۱- بود و چون truthy است، شرط‌های درون گزارش‌ها
-  //    «= -1 OR universityId IS NULL» می‌ساختند ⇒ رکوردهای بدون دانشگاه
+  //    «= -1 OR universityId IS NULL» می‌ساختند ⇒ رکورد‌های بدون دانشگاه
   //    (به‌جای «هیچ») برمی‌گشتند.
   if (!isRealUniversityId(uni?.id)) {
     return {
@@ -241,24 +343,35 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
     case 'active-term': {
       const effectiveTerm = term || (await db.execute<{ code: string }>(sql`SELECT "termCode" AS code FROM academic_terms ORDER BY "termCode" DESC LIMIT 1`)).rows[0]?.code || '';
       const conds = [sql`t."termCode" = ${effectiveTerm}`, ...studentWhere(f)];
-      const from = sql`FROM enrollments e JOIN course_offerings o ON o.id = e."offeringId" JOIN academic_terms t ON t.id = o."termId" JOIN students s ON s.id = e."studentId" JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"`;
-      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, m.name AS major, d.title AS degree, COUNT(e.id)::int AS units, ROUND(AVG(CASE WHEN e."gradeStatus" = 'FINALIZED' AND ${NUM} THEN e."gradeValue"::numeric END), 2) AS avg`;
+      const from = sql`FROM enrollments e JOIN course_offerings o ON o.id = e."offeringId" JOIN academic_terms t ON t.id = o."termId" JOIN students s ON s.id = e."studentId" JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId" LEFT JOIN faculties fc ON fc.id = m."facultyId" LEFT JOIN departments dp ON dp.id = m."departmentId"`;
+      /**
+       * ستون‌های اختیاری — از پنل «ستون‌ها» با `f.extraCols` می‌آیند تا هم
+       * گزارشِ خلاصه (بدون مشخصات شخصی) و هم گزارشِ کامل از همین یک گزارش
+       * ساخته شود. تعریف/اعتبارسنجی در `report-extra-sql.ts` انجام می‌شود.
+       */
+      const baseColumns: ReportColumn[] = [
+        { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
+        { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
+        { key: 'units', title: 'تعداد درس' }, { key: 'avg', title: 'میانگین' },
+      ];
+      const extras = resolveExtraColumns('active-term', f.extraCols, baseColumns);
+      const baseCols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, m.name AS major, d.title AS degree, COUNT(e.id)::int AS units, ROUND(AVG(CASE WHEN e."gradeStatus" = 'FINALIZED' AND ${NUM} THEN e."gradeValue"::numeric END), 2) AS avg`;
+      const cols = extras.length ? sql`${baseCols}, ${extraSelectList(extras)}` : baseCols;
+      /* هر ستونِ انتخابی باید در GROUP BY هم باشد، چون این گزارش COUNT/AVG دارد */
+      const baseGroup = sql`s."studentCode", u."firstName", u."lastName", m.name, d.title`;
+      const groupBy = extras.length ? sql`${baseGroup}, ${extraGroupList(extras)}` : baseGroup;
       const r = await paged(
-        [
-          { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
-          { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
-          { key: 'units', title: 'تعداد درس' }, { key: 'avg', title: 'میانگین' },
-        ],
-        from, conds, cols, sql`ORDER BY code`, f,
-        sql`s."studentCode", u."firstName", u."lastName", m.name, d.title`,
+        [...baseColumns, ...extras.map(e => ({ key: e.key, title: e.title, format: e.format }))],
+        from, conds, cols, sql`ORDER BY code`, f, groupBy,
       );
+      if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
       r.summary = `${r.total.toLocaleString('fa-IR')} دانشجو در ترم ${effectiveTerm}`;
       return r;
     }
 
     // ── خلاصه وضعیت تحصیلی ──
     case 'status-summary': {
-      // 🔒 همهٔ فیلترهای دانشجویی (مقطع/دانشکده/گروه/رشته/ورودی/نیمسال ورود/جنسیت/سهمیه/کدملی)
+      // 🔒 همهٔ فیلتر‌های دانشجویی (مقطع/دانشکده/گروه/رشته/ورودی/نیمسال ورود/جنسیت/سهمیه/کدملی)
       const where = joinAnd(studentWhere(f));
       const data = await db.execute<Record<string, unknown>>(sql`
         SELECT s.status AS st, d.title AS degree, COUNT(*)::int AS n
@@ -562,33 +675,40 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
       const studentConds = sql.join(studentWhere(f), sql` AND `);
       const debtIn = sql`sl."transactionType" IN (${sql.join(DEBT_LEDGER_TYPES.map(t => sql`${t}`), sql`, `)})`;
       const creditIn = sql`sl."transactionType" IN (${sql.join(CREDIT_LEDGER_TYPES.map(t => sql`${t}`), sql`, `)})`;
-      const data = await db.execute<Record<string, unknown>>(sql`
-        SELECT s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
+      /** ستون‌های پایه + «ستون‌های بیشتر» (مشخصات هویتی/تحصیلی/سازمانی) */
+      const baseColumns: ReportColumn[] = [
+        { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
+        { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
+        { key: 'debt', title: 'بدهی (ریال)' }, { key: 'credit', title: 'اعتبار (ریال)' },
+        { key: 'balance', title: 'مانده (ریال)' }, { key: 'txCount', title: 'تراکنش' },
+      ];
+      const extras = resolveExtraColumns('tuition', f.extraCols, baseColumns);
+      const baseSelect = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
           m.name AS major, d.title AS degree,
           COALESCE(SUM(CASE WHEN ${debtIn} THEN sl.amount ELSE 0 END), 0)::int AS debt,
           COALESCE(SUM(CASE WHEN ${creditIn} THEN sl.amount ELSE 0 END), 0)::int AS credit,
           (COALESCE(SUM(CASE WHEN ${debtIn} THEN sl.amount ELSE 0 END), 0)
             - COALESCE(SUM(CASE WHEN ${creditIn} THEN sl.amount ELSE 0 END), 0))::int AS balance,
-          COUNT(sl.id)::int AS txCount
+          COUNT(sl.id)::int AS txCount`;
+      const groupBy = appendExtraGroupBy(sql`s."studentCode", u."firstName", u."lastName", m.name, d.title`, extras);
+      const data = await db.execute<Record<string, unknown>>(sql`
+        SELECT ${appendExtraSelect(baseSelect, extras)}
         FROM students s JOIN users u ON u.id = s."userId"
           LEFT JOIN majors m ON m.id = s."majorId"
           LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+          ${orgJoins(extras)}
           LEFT JOIN student_ledger sl ON sl."studentId" = s.id
           LEFT JOIN academic_terms t ON t.id = sl."termId"
         WHERE s.status = 'ACTIVE' AND ${studentConds} ${termCond}
-        GROUP BY s."studentCode", u."firstName", u."lastName", m.name, d.title
+        GROUP BY ${groupBy}
         ORDER BY balance DESC`);
       const total = data.rows.length;
       const totalDebt = data.rows.reduce((a, x) => a + Number(x.debt), 0);
       const totalCredit = data.rows.reduce((a, x) => a + Number(x.credit), 0);
       return {
-        columns: [
-          { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
-          { key: 'major', title: 'رشته' }, { key: 'degree', title: 'مقطع' },
-          { key: 'debt', title: 'بدهی (ریال)' }, { key: 'credit', title: 'اعتبار (ریال)' },
-          { key: 'balance', title: 'مانده (ریال)' }, { key: 'txCount', title: 'تراکنش' },
-        ],
-        rows: data.rows, total, page: 1, per: total || 1, totalPages: 1,
+        columns: [...baseColumns, ...extraColumnDefs(extras)],
+        rows: extras.length ? applyExtraLabels(data.rows, extras) : data.rows,
+        total, page: 1, per: total || 1, totalPages: 1,
         summary: `جمع بدهی: ${totalDebt.toLocaleString('fa-IR')} ریال — جمع اعتبار: ${totalCredit.toLocaleString('fa-IR')} ریال (بر پایهٔ واژگان کانونی دفتر کل)`,
       };
     }
@@ -682,6 +802,17 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
     }
 
     default: {
+      // ── گزارش‌های دفتر کلِ دوطرفه (r-gl) ──
+      // تراز آزمایشی و صورت سود و زیان «گردشِ یک دوره»اند و بدون نیمسال
+      // بی‌معنا می‌شوند؛ ترازنامه «تا تاریخ» است و نیمسال الزامی ندارد.
+      if (kind === 'gl-trial-balance' || kind === 'gl-income-statement') {
+        if (!term) {
+          return {
+            columns: [], rows: [], total: 0, page: 1, per: PER, totalPages: 1,
+            summary: 'برای این گزارش انتخاب نیمسال الزامی است؛ ابتدا نیمسال را انتخاب و گزارش را دوباره اجرا کنید.',
+          };
+        }
+      }
       // واگذاری به ماژول‌های خانواده‌ها (r-*.ts) — اولین پاسخی که null نیست
       const delegated =
         (await runClass(kind, f)) ??
@@ -691,6 +822,8 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
         (await runEduSchedule(kind, f)) ??
         (await runExam(kind, f)) ??
         (await runFinance(kind, f)) ??
+        (await runFinanceStatements(kind, f)) ??
+        (await runGl(kind, f)) ??
         (await runStaff(kind, f)) ??
         (await runProfClass(kind, f)) ??
         (await runStatusOps(kind, f)) ??
@@ -701,32 +834,285 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
     }
   }
   } catch (e: unknown) {
-    // لاگ تشخیصی سمت سرور — استک کامل برای ریشه‌یابی خطاهای نامرئی کلاینت
+    // لاگ تشخیصی سمت سرور — استک کامل برای ریشه‌یابی خطا‌های نامرئی کلاینت
     console.error(`[runReport:${kind}]`, e instanceof Error ? e.message : String(e));
     throw e;
   }
 }
 
-/** خروجی CSV — ورق‌زدن همه صفحات تا سقف ۵۰۰۰ ردیف */
-export async function exportReport(kind: string, f: ReportFilters): Promise<{ header: string[]; lines: string[][] }> {
-  await requireRole(ROLES);
-  await assertReportPermission(kind);
-  const uni = await getCurrentUniversity().catch(() => null);
-  // 🔒 همان گارد fail-closed مسیر جدول؛ وگرنه خروجی CSV می‌توانست دادهٔ
-  //    همهٔ دانشگاه‌ها را برگرداند (در مسیر خروجی مقدار جانشین falsy می‌شد و
-  //    شرط‌های دانشگاه کلاً حذف می‌شدند).
-  if (!isRealUniversityId(uni?.id)) return { header: [], lines: [] };
-  f = { ...f, universityId: uni.id };
-  const first = await runReport(kind, { ...f, page: 1 });
+/** سقف ردیف‌های چاپ/خروجی — بالاتر از این، سند چاپی مرورگر را قفل می‌کند. */
+const PRINT_MAX_ROWS = 10_000;
+/** اندازهٔ صفحهٔ داخلی برای «همهٔ ردیف‌ها» — کمتربودنش = رفت‌وبرگشت بیشتر. */
+const FETCH_PAGE_SIZE = 500;
+
+/**
+ * جمع‌آوری همهٔ ردیف‌های گزارش در یک مسیر مشترک (چاپ و CSV از همین می‌خورند).
+ * با `pageSize` بزرگ، برای ۵٬۰۰۰ ردیف به‌جای ۱۰۰ اجرای ۵۰ردیفی، ۱۰ اجرا لازم است.
+ */
+async function collectReportRows(kind: string, f: ReportFilters, maxRows: number) {
+  const first = await runReport(kind, { ...f, page: 1, pageSize: FETCH_PAGE_SIZE });
   const all = [...first.rows];
-  for (let p = 2; p <= first.totalPages && all.length < 5000; p++) {
-    const r = await runReport(kind, { ...f, page: p });
+  const maxPages = Math.min(first.totalPages, Math.ceil(maxRows / FETCH_PAGE_SIZE));
+  for (let p = 2; p <= maxPages && all.length < maxRows; p += 1) {
+    const r = await runReport(kind, { ...f, page: p, pageSize: FETCH_PAGE_SIZE });
+    if (!r.rows.length) break;
     all.push(...r.rows);
   }
-  // گارد تزریق فرمول سمت سرور (مصرف‌کنندهٔ دیگری لازم نیست دوباره پیاده کند)
-  const esc = (v: string) => (/^[=+\-@|\t\r]/.test(v.trimStart()) ? `'${v}` : v);
+  // 🔒 «کلِ قابل‌انتظار» = ماکسیممِ totalِ گزارش و totalِ پیش از سقفِ ماژول.
+  //    قبلاً سقفِ چنده‌ترمی total را هم بریده بود و `truncated` هرگز true نمی‌شد.
+  const expected = Math.max(Number(first.expectedTotal ?? first.total) || 0, Number(first.total) || 0);
   return {
-    header: first.columns.map(c => esc(c.title)),
-    lines: all.slice(0, 5000).map(row => first.columns.map(c => esc(formatReportCell(row[c.key], c.format)))),
+    columns: first.columns,
+    rows: all.slice(0, maxRows),
+    total: first.total,
+    expectedTotal: expected,
+    truncated: Boolean(first.truncated) || expected > Math.min(all.length, maxRows),
+    totals: first.totals,
+    summary: first.summary,
+  };
+}
+
+/**
+ * ثبت ممیزی غیرحساس برای هر خروجی/چاپ گزارش.
+ * فقط دامنهٔ دانشگاه، نوع گزارش، قالب، شمارش ردیف‌ها/ستون‌ها و نسخه ثبت می‌شود؛
+ * هیچ فیلتر یا مقدار شخصی (کد ملی، فهرست دانشجو، جست‌وجو و…) وارد ممیزی نمی‌شود.
+ * خطای ممیزی خروجی را متوقف می‌کند تا هیچ فایلی بی‌ردپا بیرون نرود.
+ */
+async function auditReportExport(params: {
+  actorUserId: number;
+  universityId: number;
+  kind: string;
+  format: ReportExportFormat;
+  rowCount: number;
+  total: number;
+  truncated: boolean;
+  columnCount: number;
+  version?: string;
+}): Promise<void> {
+  const details = buildReportExportAuditDetails({
+    universityId: params.universityId,
+    kind: params.kind,
+    format: params.format,
+    rowCount: params.rowCount,
+    total: params.total,
+    truncated: params.truncated,
+    columnCount: params.columnCount,
+    version: params.version,
+  });
+  try {
+    await db.transaction(async tx => {
+      await appendAudit(tx, {
+        actorUserId: params.actorUserId,
+        action: REPORT_EXPORT_ACTION,
+        entityType: 'report',
+        entityId: null,
+        details: JSON.stringify(details),
+      });
+    });
+  } catch (e) {
+    console.error('[report-export:audit]', e instanceof Error ? e.message : String(e));
+    throw new Error('ثبت ممیزی خروجی گزارش ناموفق بود.');
+  }
+}
+
+/**
+ * همهٔ ردیف‌های گزارش برای سند چاپی.
+ * ⚠ چرا این اکشن و نه خودِ CSV؟ خروجی CSV مقادیر **قالب‌بندی‌شده** (رشته)
+ * را برمی‌گرداند و `ReportPrint` برای مبلغ/تاریخ به مقدار خام و `format`
+ * ستون نیاز دارد؛ ضمناً CSV سقف و پیام بریدگی نداشت. اینجا ردیف خام
+ * با سقف ۱۰٬۰۰۰ و `truncated` برمی‌گردد و همان داده در کلاینت برای
+ * CSV هم قابل استفاده است.
+ */
+export async function fetchReportForPrint(kind: string, f: ReportFilters) {
+  const user = await requireRole(ROLES);
+  await assertReportPermission(kind);
+  const uni = await getCurrentUniversity().catch(() => null);
+  if (!isRealUniversityId(uni?.id)) {
+    return { columns: [], rows: [], total: 0, truncated: false, totals: undefined, summary: undefined };
+  }
+  const data = await collectReportRows(kind, { ...f, universityId: uni.id }, PRINT_MAX_ROWS);
+  await auditReportExport({
+    actorUserId: user.id,
+    universityId: uni.id,
+    kind,
+    format: 'print',
+    rowCount: data.rows.length,
+    total: data.total,
+    truncated: data.truncated,
+    columnCount: data.columns.length,
+    version: REPORT_EXPORT_VERSION,
+  });
+  return data;
+}
+
+/**
+ * ثبت ممیزی چاپِ صفحهٔ جاری (وقتی نتیجه کهنه است و واکشی کامل انجام نمی‌شود).
+ * آمار ورودی فقط برای گزارش ممیزی است و به سقف‌های مجاز محدود می‌شود؛ داده‌ای
+ * از گزارش به کلاینت یا از کلاینت به کوئری منتقل نمی‌شود.
+ */
+export async function auditReportPrintExport(
+  kind: string,
+  stats?: { rowCount?: number; total?: number; truncated?: boolean; columnCount?: number },
+): Promise<void> {
+  const user = await requireRole(ROLES);
+  await assertReportPermission(kind);
+  const uni = await getCurrentUniversity().catch(() => null);
+  if (!isRealUniversityId(uni?.id)) return;
+  const clampCount = (v: unknown, max: number): number => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.min(Math.trunc(n), max) : 0;
+  };
+  await auditReportExport({
+    actorUserId: user.id,
+    universityId: uni.id,
+    kind,
+    format: 'print',
+    rowCount: clampCount(stats?.rowCount, PRINT_MAX_ROWS),
+    total: clampCount(stats?.total, Number.MAX_SAFE_INTEGER),
+    truncated: Boolean(stats?.truncated),
+    columnCount: clampCount(stats?.columnCount, 500),
+    version: REPORT_EXPORT_VERSION,
+  });
+}
+
+export type ReportExportOptions = {
+  format?: ReportExportFormat;
+  columns?: string[];
+  title?: string;
+  includeSignatures?: boolean;
+  version?: string;
+};
+
+export type ReportExportResult = {
+  /** سازگاری عقب‌رو: عنوان/سلول‌های بدون نقل‌قول (متن‌ها گارد فرمول دارند) */
+  header: string[];
+  lines: string[][];
+  total: number;
+  truncated: boolean;
+  format: ReportExportFormat;
+  /** محتوای آمادهٔ فایل/نمای چاپی (CSV با BOM، صفحه‌گستردهٔ XML یا HTML) */
+  content: string;
+  filename: string;
+  mimeType: string;
+  meta: ReportExportMeta;
+};
+
+/**
+ * خروجی چندقالبی گزارش — از همان مسیر «همهٔ ردیف‌ها» (سقف ۱۰٬۰۰۰) استفاده
+ * می‌کند و برای CSV، صفحه‌گستردهٔ XLS و نمای چاپی HTML خروجی می‌سازد.
+ */
+export async function exportReport(
+  kind: string,
+  f: ReportFilters,
+  options: ReportExportOptions = {},
+): Promise<ReportExportResult> {
+  const user = await requireRole(ROLES);
+  await assertReportPermission(kind);
+  const formatRaw = options.format ?? 'csv';
+  if (!isReportExportFormat(formatRaw)) throw new Error('فرمت خروجی نامعتبر است');
+  if (!(REPORT_EXPORT_FORMATS as readonly string[]).includes(formatRaw)) throw new Error('فرمت خروجی نامعتبر است');
+  const format: ReportExportFormat = formatRaw;
+  const uni = await getCurrentUniversity().catch(() => null);
+  // 🔒 همان گارد fail-closed مسیر جدول؛ وگرنه خروجی می‌توانست دادهٔ
+  //    همهٔ دانشگاه‌ها را برگرداند (در مسیر خروجی مقدار جانشین falsy می‌شد و
+  //    شرط‌های دانشگاه کلاً حذف می‌شدند).
+  if (!isRealUniversityId(uni?.id)) {
+    const generatedAt = new Date();
+    const meta = buildReportExportMeta({
+      title: options.title ?? kind,
+      kind,
+      version: options.version ?? REPORT_EXPORT_VERSION,
+      generatedAt,
+      rowCount: 0,
+      total: 0,
+      truncated: false,
+      signers: [],
+    });
+    return {
+      header: [],
+      lines: [],
+      total: 0,
+      truncated: false,
+      format,
+      content: '',
+      filename: safeExportFilename(`report-${kind}`, format, generatedAt),
+      mimeType: exportFormatMimeType(format),
+      meta,
+    };
+  }
+
+  const data = await collectReportRows(kind, { ...f, universityId: uni.id }, PRINT_MAX_ROWS);
+  const allColumns = data.columns;
+  const requestedColumns = Array.isArray(options.columns)
+    ? options.columns.map(k => String(k))
+    : undefined;
+  const columns = selectReportColumns(allColumns, requestedColumns);
+  // 🔒 اگر کاربر ستون‌هایی فرستاده ولی هیچ‌کدام معتبر نبود، هرگز به «همهٔ
+  //    ستون‌ها» برنگرد (ممکن است شامل ستون‌های حساسِ پنهان‌شده باشد).
+  if (requestedColumns && requestedColumns.length > 0 && columns.length === 0 && allColumns.length > 0) {
+    throw new Error('ستون انتخاب‌شده برای خروجی معتبر نیست.');
+  }
+
+  const brand = await getReportPrintBrand(
+    reportCenter(kind) === 'finance' ? 'finance-report' : 'edu-report',
+    uni.id,
+  ).catch(() => ({ universityTitle: 'سامانه جامع آفاق', universityLogoUrl: '', signers: [] as string[] }));
+  const signers =
+    options.includeSignatures === false
+      ? []
+      : brand.signers.length
+        ? brand.signers
+        : [...DEFAULT_EXPORT_SIGNERS];
+
+  const generatedAt = new Date();
+  const meta = buildReportExportMeta({
+    title: options.title?.trim() || `گزارش ${kind}`,
+    kind,
+    version: options.version || REPORT_EXPORT_VERSION,
+    generatedAt,
+    universityTitle: brand.universityTitle,
+    rowCount: data.rows.length,
+    total: data.total,
+    truncated: data.truncated,
+    signers,
+  });
+
+  let content: string;
+  if (format === 'csv') {
+    content = buildReportCsv(columns, data.rows);
+  } else if (format === 'xls') {
+    content = buildSpreadsheetXml({ columns, rows: data.rows, meta, totals: data.totals });
+  } else {
+    content = buildReportPrintHtml({
+      columns,
+      rows: data.rows,
+      meta,
+      totals: data.totals,
+      summary: data.summary,
+    });
+  }
+
+  await auditReportExport({
+    actorUserId: user.id,
+    universityId: uni.id,
+    kind,
+    format,
+    rowCount: data.rows.length,
+    total: data.total,
+    truncated: data.truncated,
+    columnCount: columns.length,
+    version: meta.version,
+  });
+
+  return {
+    header: columns.map(c => csvCellValue(c.title)),
+    lines: data.rows.map(row => columns.map(c => csvCellValue(row[c.key], c.format))),
+    total: data.total,
+    truncated: data.truncated,
+    format,
+    content,
+    filename: safeExportFilename(`report-${kind}`, format, generatedAt),
+    mimeType: exportFormatMimeType(format),
+    meta,
   };
 }

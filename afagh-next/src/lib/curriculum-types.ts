@@ -14,7 +14,7 @@ export const CURRICULUM_STATUSES = ['DRAFT', 'REVIEW', 'APPROVED', 'PUBLISHED', 
 export type CurriculumVersionStatus = (typeof CURRICULUM_STATUSES)[number];
 
 /**
- * ماشین حالت — تنها گذارهای مجاز (بخش ۵.۶ سند طراحی)
+ * ماشین حالت — تنها گذار‌های مجاز (بخش ۵.۶ سند طراحی)
  *
  *   DRAFT ──submit──▶ REVIEW ──approve──▶ APPROVED ──publish──▶ PUBLISHED ──archive──▶ ARCHIVED
  *     ▲                 │
@@ -35,6 +35,17 @@ export const CURRICULUM_TRANSITIONS: Record<CurriculumVersionStatus, readonly Cu
 /** فقط در DRAFT ویرایش مجاز است (بخش ۵.۶ — قاعدهٔ ۱) */
 export const EDITABLE_STATUSES: readonly CurriculumVersionStatus[] = ['DRAFT'];
 
+/**
+ * وضعیت‌هایی که «حذف کامل» در آن‌ها مجاز است — یعنی هر چیزی که **هنوز منتشر
+ * نشده**: پیش‌نویس، در بازبینی، و تأییدشده.
+ *
+ * چرا APPROVED هم هست: تأییدشده یعنی «شورا قبول کرد» ولی هنوز برای دانشجو
+ * جاری نشده؛ حذفش سابقهٔ تحصیلی کسی را خراب نمی‌کند. در مقابل PUBLISHED
+ * (در حال اجرا برای دانشجو) و ARCHIVED (سابقهٔ تاریخی) هرگز حذف نمی‌شوند —
+ * برای آن‌ها مسیر درست «بایگانی» است.
+ */
+export const DELETABLE_STATUSES: readonly CurriculumVersionStatus[] = ['DRAFT', 'REVIEW', 'APPROVED'];
+
 export function canTransitionStatus(from: CurriculumVersionStatus, to: CurriculumVersionStatus): boolean {
   return CURRICULUM_TRANSITIONS[from]?.includes(to) ?? false;
 }
@@ -44,7 +55,7 @@ export function assertTransition(from: CurriculumVersionStatus, to: CurriculumVe
   if (!canTransitionStatus(from, to)) {
     throw new Error(
       `گذار غیرمجاز برنامهٔ درسی: «${action}» از وضعیت ${from} به ${to} ممکن نیست. ` +
-        `گذارهای مجاز: ${CURRICULUM_TRANSITIONS[from].join('، ') || '—'}`
+        `گذار‌های مجاز: ${CURRICULUM_TRANSITIONS[from].join('، ') || '—'}`
     );
   }
 }
@@ -54,7 +65,12 @@ export function canEditStatus(status: CurriculumVersionStatus): boolean {
   return EDITABLE_STATUSES.includes(status);
 }
 
-/** مقصدهای ممکن یک وضعیت (برای رندر UI دکمه‌ها و Audit) */
+/** آیا این نسخه قابل حذف است؟ (هر چیزی که منتشر/بایگانی نشده) */
+export function canDeleteStatus(status: CurriculumVersionStatus): boolean {
+  return DELETABLE_STATUSES.includes(status);
+}
+
+/** مقصد‌های ممکن یک وضعیت (برای رندر UI دکمه‌ها و Audit) */
 export function transitionTargets(status: CurriculumVersionStatus): readonly CurriculumVersionStatus[] {
   return CURRICULUM_TRANSITIONS[status] ?? [];
 }
@@ -111,7 +127,7 @@ export interface LogicNode {
 
 /**
  * نرمال‌سازی و اعتبارسنجی ساختار درخت — هر رکورد legacy یا ورودی UI
- * باید از این گذر کند تا Validator و موتورها روی ساختار تضمین‌شده کار کنند.
+ * باید از این گذر کند تا Validator و موتور‌ها روی ساختار تضمین‌شده کار کنند.
  * خطا = throw (fail-fast؛ هرگز ساکت به «گذرنده» تبدیل نمی‌شود).
  */
 export function normalizeLogicNode(raw: unknown): LogicNode {
@@ -145,7 +161,7 @@ export function normalizeLogicNode(raw: unknown): LogicNode {
 }
 
 /**
- * همهٔ کدهای درسیِ برگِ درخت (پیمایش عمق‌نخست، شامل زیردرخت‌ها).
+ * همهٔ کد‌های درسیِ برگِ درخت (پیمایش عمق‌نخست، شامل زیردرخت‌ها).
  * برای «کدام درس‌ها در قاعده ارجاع شده‌اند؟» استفاده می‌شود.
  */
 export function collectCourseCodes(node: LogicNode | null | undefined, out: string[] = []): string[] {
@@ -222,7 +238,7 @@ export function describeLogicNode(
 
 // ─────────────────────────────── چرخهٔ تأیید (Audit) ───────────────────────────────
 
-/** انواع رویدادهای append-only در curriculum_approvals */
+/** انواع رویداد‌های append-only در curriculum_approvals */
 export const CURRICULUM_APPROVAL_TYPES = [
   'DRAFT_SUBMIT',      // DRAFT → REVIEW
   'HEAD_APPROVE',      // تایید مدیر گروه  REVIEW → APPROVED
@@ -308,6 +324,16 @@ export interface CurriculumVersion {
   entryYearFrom: number;
   entryYearTo: number | null;        // NULL = به بعد
   entryTermId: number | null;        // نیمسال ورودی مربوطه (NULL = همه نیمسال‌ها)
+  /**
+   * نوع کاتالوگ — «عادی» یا «جبرانی» (ستون curriculum_versions.catalogKind).
+   * undefined/NULL معادل NORMAL است؛ نسخه‌های پیش از مهاجرت ۰۱۳۷ همه عادی‌اند.
+   * مدل کامل در src/lib/compensatory-catalog.ts.
+   */
+  catalogKind?: 'NORMAL' | 'COMPENSATORY';
+  /** TERM_MAPPED | COURSE_LIST — پیش‌فرض TERM_MAPPED */
+  planningMode?: 'TERM_MAPPED' | 'COURSE_LIST';
+  /** ارجاع نسخهٔ عادی به نسخهٔ جبرانیِ متناظر (NULL = ندارد) */
+  compensatoryVersionId?: number | null;
   effectiveFrom: string | null;      // تاریخ مصوبه (شمسی varchar)
   effectiveTo: string | null;
   totalRequiredUnits: number;        // سقف واحد لازم برای فارغ‌التحصیلی

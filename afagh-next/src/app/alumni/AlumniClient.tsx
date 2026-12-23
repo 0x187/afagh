@@ -1,8 +1,9 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useTransition } from 'react';
 import { payRequestAction, saveProfileAction, submitRequestAction } from './actions';
 import { isSafeLinkUrl } from '@/lib/safe-url';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 // ═══ پورتال دانش‌آموختگان: خدمات آنلاین پس از فراغت ═══
 
@@ -24,7 +25,7 @@ type Profile = {
 const faNum = (v: number | string | null | undefined) =>
   v === null || v === undefined || v === '' ? '—' : String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const money = (n: number) => faNum(Number(n || 0).toLocaleString('en-US')) + ' ریال';
-const dt = (s: string | null) => (s ? faNum(new Date(s).toLocaleDateString('fa-IR')) : '—');
+const dt = (s: string | null) => (s ? formatJalaliDateTime(s) : '—');
 
 const STATUS_LABEL: Record<string, string> = {
   AWAITING_PAYMENT: 'در انتظار پرداخت', PAID: 'پرداخت‌شده', IN_REVIEW: 'در حال بررسی',
@@ -76,7 +77,7 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
   return (
     <div className="space-y-4">
       <div className="card p-4 bg-gradient-to-l from-indigo-800 to-violet-900 text-white">
-        <h1 className="text-base sm:text-lg font-black">{me.fullName} عزیز، به جمع دانش‌آموختگان خوش آمدید 🎓</h1>
+        <h1 className="text-base sm:text-lg font-black">{me.fullName} عزیز، به جمع دانش‌آموختگان خوش آمدید <span aria-hidden>🎓</span></h1>
         <p className="text-2xs text-indigo-100 mt-1 leading-6">
           شمارهٔ دانشجویی {faNum(me.studentCode)} — {me.majorName ?? '—'} / {me.degreeTitle ?? '—'}
           {me.entryYear ? ` — ورودی ${faNum(me.entryYear)}` : ''}
@@ -85,7 +86,7 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
 
       {msg && (
         <div className={`card p-3 text-xs font-bold ${msg.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-          {msg.text} <button className="float-left text-slate-400" onClick={() => setMsg(null)}>✕</button>
+          {msg.text} <button type="button" aria-label="بستن پیام" title="بستن پیام" className="float-left inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/60" onClick={() => setMsg(null)}><span aria-hidden>✕</span></button>
         </div>
       )}
 
@@ -99,9 +100,9 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
               <div className="text-xs font-black text-slate-800">{DEGREE_LABEL[g.degreeType] ?? g.degreeType}</div>
               <div className="text-3xs font-mono text-slate-500">سریال: {g.serialNo}</div>
               {g.ministryVerificationCode && <div className="text-3xs font-mono text-slate-500">کد صحت وزارت: {g.ministryVerificationCode}</div>}
-              <div className="text-3xs text-slate-500">تاریخ صدور: {dt(g.issuedAt)} — {g.isDelivered ? 'تحویل شده ✅' : 'در انتظار تحویل'}</div>
+              <div className="text-3xs text-slate-500">تاریخ صدور: {dt(g.issuedAt)} — {g.isDelivered ? <>تحویل شده <span aria-hidden>✅</span></> : 'در انتظار تحویل'}</div>
               <a href={`/verify-degree/${g.verifyCode}`} target="_blank" rel="noreferrer"
-                className="inline-block px-2 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-3xs font-black">صفحهٔ استعلام و QR</a>
+                className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-3xs font-black lg:min-h-[36px]">صفحهٔ استعلام و QR</a>
             </div>
           ))}
         </div>
@@ -125,37 +126,46 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
           <div className="mt-3 border-t border-slate-100 pt-3 space-y-2">
             <h3 className="text-xs font-black text-slate-800">ثبت درخواست: {selected.title}</h3>
             {selected.needsDestination && (
-              <input value={destination} onChange={e => setDestination(e.target.value)}
-                placeholder="نام دارالترجمه یا سازمان مقصد"
-                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs" />
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-600">مقصد نامه/گواهی</span>
+                <input value={destination} onChange={e => setDestination(e.target.value)}
+                  placeholder="نام دارالترجمه یا سازمان مقصد"
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
+              </label>
             )}
-            <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
-              placeholder="توضیح تکمیلی (اختیاری)"
-              className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs" />
-            <div className="flex gap-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-slate-600">توضیح تکمیلی (اختیاری)</span>
+              <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
+                placeholder="در صورت نیاز توضیح دهید"
+                className="w-full border border-slate-200 rounded-lg px-3 py-2 text-xs min-h-[44px] lg:min-h-0" />
+            </label>
+            <div className="flex flex-wrap gap-2">
               <button onClick={submit} disabled={pending}
-                className="px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50">
+                className="inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50 lg:min-h-0">
                 ثبت درخواست {selected.fee > 0 ? `و پرداخت ${money(selected.fee)}` : ''}
               </button>
-              <button onClick={() => setSelected(null)} className="px-3 py-2 rounded-lg bg-slate-100 text-xs font-black">انصراف</button>
+              <button onClick={() => setSelected(null)} className="inline-flex min-h-[44px] items-center px-3 py-2 rounded-lg bg-slate-100 text-xs font-black lg:min-h-0">انصراف</button>
             </div>
           </div>
         )}
       </div>
 
-      {/* درخواست‌های من */}
-      <div className="card p-4 overflow-x-auto">
+      {/* درخواست‌های من — جدول دارای `rt` در موبایل خودش کارتی می‌شود؛
+          پس کانتینرِ اسکرول افقی لازم نیست. */}
+      <div className="card p-4">
         <h2 className="text-sm font-black text-slate-800 mb-2">پیگیری درخواست‌های من</h2>
-        <table className="w-full text-2xs rt">
+        <div className="overflow-x-auto">
+          <table className="w-full text-2xs rt">
+          <caption className="sr-only">فهرست درخواست‌های تسهیلات فارغ‌التحصیل</caption>
           <thead className="bg-slate-50 text-slate-500"><tr>
-            {['کد رهگیری', 'خدمت', 'مقصد', 'هزینه', 'وضعیت', 'تاریخ', 'اقدام'].map(h => <th key={h} className="p-2 text-right font-black">{h}</th>)}
+            {['کد رهگیری', 'خدمت', 'مقصد', 'هزینه', 'وضعیت', 'تاریخ', 'اقدام'].map(h => <th scope="col" key={h} className="p-2 text-right font-black">{h}</th>)}
           </tr></thead>
           <tbody>
             {requests.map(r => (
               <tr key={r.id} className="border-t border-slate-100">
-                <td className="p-2 font-mono">{r.trackingCode}</td>
-                <td className="p-2 font-bold">{services.find(s => s.code === r.requestType)?.title ?? r.requestType}</td>
-                <td className="p-2">{r.destination ?? '—'}</td>
+                <td className="p-2 font-mono" dir="ltr">{r.trackingCode}</td>
+                <td className="p-2 font-bold" dir="auto">{services.find(s => s.code === r.requestType)?.title ?? r.requestType}</td>
+                <td className="p-2" dir="auto">{r.destination ?? '-'}</td>
                 <td className="p-2 font-mono">{r.fee ? money(r.fee) : 'رایگان'}</td>
                 <td className="p-2">
                   <span className={`px-2 py-0.5 rounded font-black text-3xs ${STATUS_STYLE[r.status] ?? 'bg-slate-100'}`}>
@@ -166,51 +176,54 @@ export default function AlumniClient({ me, services, initialRequests, degrees, i
                 <td className="p-2 text-3xs">{dt(r.createdAt)}</td>
                 <td className="p-2">
                   {r.status === 'AWAITING_PAYMENT' && (
-                    <>
-                      {/* ⛔ ثبت پرداخت از سمت دانش‌آموخته حذف شد — تسویه با تأیید واحد مالی */}
+                    <div className="space-y-1">
+                      <p className="text-3xs leading-4 text-slate-500">اگر مبلغ را در واحد مالی پرداخت کرده‌اید، این دکمه را بزنید تا پرداخت ثبت و درخواست به کارتابل آموزش ارسال شود.</p>
                       <button onClick={() => pay(r.id)} disabled={pending}
-                        title="مبلغ را به واحد مالی پرداخت کنید؛ پس از تأیید کارشناس، درخواست به کارتابل اداره آموزش می‌رود."
-                        className="px-2 py-1 rounded-lg bg-slate-600 text-white text-3xs font-black disabled:opacity-50">راهنمای پرداخت</button>
-                    </>
+                        title="این دکمه پرداخت را انجام نمی‌کند؛ فقط بعد از پرداخت حضوری/مالی، وضعیت درخواست را به «پرداخت‌شده» تغییر می‌دهد و به آموزش ارسال می‌کند."
+                        className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-amber-600 text-white text-3xs font-black disabled:opacity-50 hover:bg-amber-700 lg:min-h-[36px]">
+                        {pending ? 'در حال ثبت…' : 'پرداخت کردم؛ ثبت و ارسال درخواست'}
+                      </button>
+                    </div>
                   )}
                   {r.resultFileUrl && isSafeLinkUrl(r.resultFileUrl) && (
-                    <a href={r.resultFileUrl} className="px-2 py-1 rounded-lg bg-slate-100 text-3xs font-black">دریافت فایل</a>
+                    <a href={r.resultFileUrl} className="inline-flex min-h-[44px] items-center px-2.5 py-1 rounded-lg bg-slate-100 text-3xs font-black lg:min-h-[36px]">دریافت فایل</a>
                   )}
                 </td>
               </tr>
             ))}
             {!requests.length && <tr><td colSpan={7} className="p-6 text-center text-slate-400 font-bold">هنوز درخواستی ثبت نکرده‌اید.</td></tr>}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
 
       {/* پروندهٔ دانش‌آموخته */}
       <div className="card p-4 space-y-2">
         <h2 className="text-sm font-black text-slate-800">اطلاعات شغلی و ارتباطی من</h2>
-        <p className="text-2xs text-slate-500">این اطلاعات برای شبکهٔ دانش‌آموختگان و دعوت به رویدادهای دانشگاه استفاده می‌شود.</p>
+        <p className="text-2xs text-slate-500">این اطلاعات برای شبکهٔ دانش‌آموختگان و دعوت به رویداد‌های دانشگاه استفاده می‌شود.</p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
           <label className="block">
-            <span className="text-3xs font-bold text-slate-500">وضعیت اشتغال</span>
+            <span className="text-xs font-bold text-slate-500 lg:text-3xs">وضعیت اشتغال</span>
             <select value={profile.employmentStatus} onChange={e => setProfile({ ...profile, employmentStatus: e.target.value })}
-              className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+              className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs min-h-[44px] lg:min-h-0">
               <option value="">—</option>
               {EMPLOYMENT.map(x => <option key={x} value={x}>{x}</option>)}
             </select>
           </label>
           {([['organization', 'سازمان/شرکت'], ['jobTitle', 'عنوان شغلی'], ['contactEmail', 'رایانامه'], ['contactMobile', 'تلفن همراه'], ['linkedinUrl', 'نشانی لینکدین']] as const).map(([k, l]) => (
             <label key={k} className="block">
-              <span className="text-3xs font-bold text-slate-500">{l}</span>
+              <span className="text-xs font-bold text-slate-500 lg:text-3xs">{l}</span>
               <input value={profile[k]} onChange={e => setProfile({ ...profile, [k]: e.target.value })}
-                className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs" />
+                className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs min-h-[44px] lg:min-h-0" />
             </label>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-xs font-bold">
-          <input type="checkbox" checked={profile.allowContact} onChange={e => setProfile({ ...profile, allowContact: e.target.checked })} />
-          دانشگاه می‌تواند برای فرصت‌های شغلی و رویدادها با من تماس بگیرد.
+        <label className="flex min-h-[44px] items-center gap-2 text-xs font-bold">
+          <input type="checkbox" checked={profile.allowContact} onChange={e => setProfile({ ...profile, allowContact: e.target.checked })} className="h-5 w-5 shrink-0 accent-indigo-700" />
+          دانشگاه می‌تواند برای فرصت‌های شغلی و رویداد‌ها با من تماس بگیرد.
         </label>
         <button onClick={saveProf} disabled={pending}
-          className="px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50">ذخیرهٔ اطلاعات</button>
+          className="inline-flex min-h-[44px] items-center px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50 lg:min-h-0">ذخیرهٔ اطلاعات</button>
       </div>
     </div>
   );

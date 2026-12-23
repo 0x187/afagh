@@ -4,38 +4,36 @@ import { getFilterOptions, allowedReportKinds } from '@/app/admin/reports/action
 import { ALL_REPORT_KINDS } from '@/app/admin/reports/report-helpers';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import ReportsClient from '@/app/admin/reports/ReportsClient';
+import Icon from '@/components/ui/Icon';
 
 export const dynamic = 'force-dynamic';
 
-/** کاشی‌های دسترسی سریع به میزهای تخصصی مالی — جدا از گزارش‌های اجرایی */
-const DOCKS: { href: string; icon: string; title: string; desc: string; tone: string }[] = [
-  // ── ۵ گزارش پرداختی/مالی هم‌ریخت با اسناد رسمی (سما) ──
-  { href: '/admin/finance/reports?kind=total-payments', icon: '📊', title: 'کل پرداختی دانشجویان', desc: 'مانده حساب + جمع پرداختی هر دانشجو', tone: 'from-emerald-500/15 to-emerald-50/60 border-emerald-300 hover:border-emerald-500' },
-  { href: '/admin/finance/reports?kind=student-payments', icon: '🧾', title: 'پرداختی دانشجویان (تفصیلی)', desc: 'هر فیش: تاریخ، فیش، حساب، پیگیری', tone: 'from-sky-500/15 to-sky-50/60 border-sky-300 hover:border-sky-500' },
-  { href: '/admin/finance/reports?kind=term-payments', icon: '💳', title: 'مبلغ پرداختی نیمسال', desc: 'واحد، پرداختی، شهریه، تخفیف، مانده', tone: 'from-violet-500/15 to-violet-50/60 border-violet-300 hover:border-violet-500' },
-  { href: '/admin/finance/reports?kind=accounting-voucher', icon: '📑', title: 'سند حسابداری', desc: 'دفتر روزنامه: بدهکار / بستانکار', tone: 'from-amber-500/15 to-amber-50/60 border-amber-300 hover:border-amber-500' },
-  { href: '/admin/finance/reports?kind=term-financial', icon: '📈', title: 'گزارش مالی نیمسال', desc: 'تجمیعی ترم × دانشجو', tone: 'from-teal-500/15 to-teal-50/60 border-teal-300 hover:border-teal-500' },
-  // ── گزارش‌های مدیریتی تجمیعی شهریه ──
-  { href: '/admin/finance/reports?kind=tuition-overview', icon: '🧮', title: 'مدیریت کلان شهریه', desc: 'هر دانشجو: ثابت/متغیر/تخفیف/مانده', tone: 'from-emerald-500/15 to-emerald-50/60 border-emerald-300 hover:border-emerald-500' },
-  { href: '/admin/finance/reports?kind=tuition-faculty-detail', icon: '🏛️', title: 'تفصیلی مالی (دانشکده × مقطع)', desc: 'تجمیع دانشکده و مقطع', tone: 'from-sky-500/15 to-sky-50/60 border-sky-300 hover:border-sky-500' },
-  { href: '/admin/finance/reports?kind=faculty-financial', icon: '🏢', title: 'مالی دانشکده‌ها', desc: 'دانشکده × ترم × ورودی + تعداد دانشجو', tone: 'from-violet-500/15 to-violet-50/60 border-violet-300 hover:border-violet-500' },
-  { href: '/admin/finance/reports?kind=major-financial', icon: '📚', title: 'مالی مقطع × رشته', desc: 'تفکیک مقطع، دانشکده، رشته و ورودی', tone: 'from-amber-500/15 to-amber-50/60 border-amber-300 hover:border-amber-500' },
-  { href: '/admin/finance/reports/student-statement', icon: '📄', title: 'صورت‌حساب / کارنامهٔ مالی', desc: 'سند رسمی ترم‌به‌ترم + چاپ PDF', tone: 'from-rose-500/15 to-rose-50/60 border-rose-300 hover:border-rose-500' },
-  { href: '/admin/finance', icon: '🗂️', title: 'کارتابل مالی', desc: 'ماندهٔ همهٔ دانشجویان + فیلتر', tone: 'from-indigo-500/15 to-indigo-50/60 border-indigo-300 hover:border-indigo-500' },
-  { href: '/admin/tuition', icon: '🧮', title: 'موتور شهریه', desc: 'تعرفه، ضریب و محاسبهٔ شهریه', tone: 'from-slate-500/15 to-slate-50/60 border-slate-300 hover:border-slate-500' },
-  { href: '/admin/finance/rules', icon: '⚙️', title: 'قواعد مالی', desc: 'انواع تخفیف، بنیادها و فرمول‌ها', tone: 'from-slate-500/15 to-slate-50/60 border-slate-300 hover:border-slate-500' },
-  { href: '/admin/finance/student-formula', icon: '🎯', title: 'فرمول ویژهٔ دانشجو', desc: 'استثناهای شهریهٔ دانشجویی', tone: 'from-amber-500/15 to-amber-50/60 border-amber-300 hover:border-amber-500' },
-  { href: '/admin/finance/welfare', icon: '🤝', title: 'صندوق رفاه', desc: 'وام‌ها و پوشش‌های رفاهی', tone: 'from-sky-500/15 to-sky-50/60 border-sky-300 hover:border-sky-500' },
-  { href: '/admin/finance/pos', icon: '🏧', title: 'ترمینال‌های POS', desc: 'دستگاه‌ها و تراکنش‌ها', tone: 'from-teal-500/15 to-teal-50/60 border-teal-300 hover:border-teal-500' },
-  { href: '/admin/student-finance', icon: '💳', title: 'امور مالی دانشجویان', desc: 'ثبت پرداخت، چک و تخفیف', tone: 'from-rose-500/15 to-rose-50/60 border-rose-300 hover:border-rose-500' },
+const TOOLS = [
+  { href: '/admin/finance/base-data', title: 'دادهٔ پایهٔ مالی' },
+  { href: '/admin/tuition', title: 'موتور شهریه' },
+  { href: '/admin/finance/rules', title: 'قواعد مالی' },
+  { href: '/admin/finance/reconciliation', title: 'مغایرت حساب' },
+  { href: '/admin/finance/student-formula', title: 'فرمول ویژهٔ دانشجو' },
+  { href: '/admin/finance/welfare', title: 'صندوق رفاه' },
+  { href: '/admin/finance/pos', title: 'ترمینال‌های POS' },
+  { href: '/admin/student-finance', title: 'امور مالی دانشجویان' },
+  { href: '/admin/finance/reports/ops-health', title: 'سلامت مالی و موارد مشکوک' },
+] as const;
+
+const DOCKS = [
+  { href: '/admin/reports/semester-major-detail?scope=finance&auto=1', title: 'گزارش مالی دانشکده و رشته', desc: 'تجمیع به تفکیک رشته و نیمسال ورود', icon: '📊' },
+  { href: '/admin/finance/reports/faculty-financial', title: 'گزارش مالی دانشکده‌ها', desc: 'تجمیع به تفکیک دانشکده و ترم ورود', icon: '🏛️' },
+  { href: '/admin/reports/semester-detail?scope=finance&auto=1', title: 'گزارش تفصیلی دانشجویان نیمسال', desc: 'ریز مالی هر دانشجو در نیمسال', icon: '📋' },
+  { href: '/admin/finance/reports/semester-financial', title: 'گزارش مالی نیمسال', desc: 'تجمیع به تفکیک نیمسال ورود', icon: '🗓️' },
 ];
 
 export default async function AdminFinanceReportsPage(props: {
-  searchParams: Promise<{ kind?: string; term?: string }>;
+  searchParams: Promise<{ kind?: string; term?: string; auto?: string }>;
 }) {
   await requireRole(['ADMIN', 'FINANCE_EXPERT', 'FINANCE', 'CASHIER']);
   const sp = await props.searchParams;
   const initialKind = sp?.kind && ALL_REPORT_KINDS.includes(sp.kind) ? sp.kind : undefined;
+  const initialAuto = sp?.auto === '1';
 
   const currentUniversity = await getCurrentUniversity();
   const currentUniversityId = currentUniversity?.id ?? null;
@@ -44,58 +42,80 @@ export default async function AdminFinanceReportsPage(props: {
   const allowed = await allowedReportKinds(ALL_REPORT_KINDS);
 
   return (
-    <div className="space-y-4" dir="rtl">
-      {/* ── سربرگ premium ── */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-5 text-white shadow-lg">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black sm:text-xl">💰 مرکز گزارش‌های مالی (سما)</h1>
-            <p className="mt-1 text-xs text-emerald-50/90">
-              شهریه، تعرفه، صورت‌حساب، کارتابل مالی، حق‌التدریس و BI مالی — همه صفحه‌بندی‌شده با خروجی Excel
-            </p>
-            {currentUniversity && (
-              <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
-                🏛️ {currentUniversity.title}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link prefetch={false} href="/admin/finance" className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20">
-              🗂️ کارتابل مالی
-            </Link>
-            <Link prefetch={false} href="/admin/finance/reports/student-statement" className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20">
-              📄 کارنامهٔ مالی دانشجو
-            </Link>
-          </div>
+    <div className="space-y-5" dir="rtl">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-700">
+        <div>
+          <p className="text-xs font-bold tracking-wide text-slate-500 dark:text-slate-400">مالی</p>
+          <h1 className="mt-1 text-xl font-black text-slate-900 dark:text-slate-100">مرکز گزارش‌های مالی</h1>
+          {currentUniversity && (
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{currentUniversity.title}</p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link prefetch={false} href="/admin/finance" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+            کارتابل مالی
+          </Link>
+          <Link prefetch={false} href="/admin/finance/reports/student-statement" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+            کارنامهٔ مالی دانشجو
+          </Link>
         </div>
       </div>
 
-      {/* ── کاشی‌های دسترسی سریع به میزهای تخصصی ── */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {DOCKS.map((d) => (
-          <Link prefetch={false}
-            key={d.href}
-            href={d.href}
-            className={`group rounded-xl border bg-gradient-to-b p-3 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${d.tone}`}
-          >
-            <div className="flex items-center gap-2">
-              <span className="text-xl">{d.icon}</span>
-              <span className="text-[12px] font-black text-slate-800 group-hover:text-slate-950">{d.title}</span>
-            </div>
-            <p className="mt-1 text-3xs leading-4 text-slate-500">{d.desc}</p>
-          </Link>
-        ))}
-      </div>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-black text-slate-900 dark:text-slate-100">گزارش‌های حسابرسی</h2>
+          <span className="text-xs text-slate-500 dark:text-slate-400">۴ گزارش اصلی</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {DOCKS.map((r) => (
+            <Link
+              prefetch={false}
+              key={r.href}
+              href={r.href}
+              className="group relative flex flex-col justify-between gap-2 overflow-hidden rounded-xl border border-slate-200/80 bg-white p-3 text-start shadow-sm transition-all hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500/60"
+            >
+              <span aria-hidden className="pointer-events-none absolute inset-y-0 start-0 w-1 bg-emerald-500 opacity-0 transition-opacity group-hover:opacity-100" />
+              <span className="flex items-start gap-2">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-emerald-500/0 text-emerald-700 ring-1 ring-inset ring-emerald-500/20 shadow-[inset_0_1px_0_rgba(255,255,255,.6)] dark:text-emerald-300">
+                  <Icon emoji={r.icon} className="h-5 w-5" />
+                </span>
+                <span className="line-clamp-2 min-w-0 text-[13px] font-extrabold leading-snug text-slate-800 dark:text-slate-100">{r.title}</span>
+              </span>
+              {/* توضیح در hover از طریق title */}
+            </Link>
+          ))}
+        </div>
+      </section>
 
-      {/* ── گزارش‌های اجرایی ── */}
-      <ReportsClient
-        opts={opts}
-        initialUniversityId={currentUniversityId ?? 0}
-        allowedKinds={allowed}
-        scope="finance"
-        initialKind={initialKind}
-        initialTerm={sp?.term}
-      />
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <h2 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">ابزار‌ها</h2>
+        <div className="flex flex-wrap gap-2">
+          {TOOLS.map((t) => (
+            <Link
+              prefetch={false}
+              key={t.href}
+              href={t.href}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              {t.title}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <h2 className="mb-3 text-sm font-black text-slate-900 dark:text-slate-100">همهٔ گزارش‌ها</h2>
+        <ReportsClient
+          opts={opts}
+          initialUniversityId={currentUniversityId ?? 0}
+          allowedKinds={allowed}
+          scope="finance"
+          initialKind={initialKind}
+          initialAuto={initialAuto}
+          initialTerm={sp?.term}
+          singleReport={!!initialKind}
+        />
+      </section>
     </div>
   );
 }

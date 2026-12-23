@@ -2,7 +2,7 @@ import type { ReportFilters, ReportResult } from './report-helpers';
 import { paged, studentWhere, joinAnd } from './report-helpers';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { escapeLikeChars } from '@/lib/persian-search';
+import { escapeLikeChars, fullNameCond } from '@/lib/persian-search';
 import { requireRole } from '@/lib/auth';
 
 export const CARDS = [
@@ -155,7 +155,7 @@ export async function run(kind: string, f: F): Promise<ReportResult | null> {
       // 🔒 فرار wildcard ورودی کاربر (با ESCAPE '\')
       const examQ = f.q ? `%${escapeLikeChars(String(f.q))}%` : null;
       const qCond = examQ
-        ? sql`(st."staffCode" ILIKE ${examQ} ESCAPE '\\' OR pu."firstName" ILIKE ${examQ} ESCAPE '\\' OR pu."lastName" ILIKE ${examQ} ESCAPE '\\')`
+        ? sql`(st."staffCode" ILIKE ${examQ} ESCAPE '\\' OR ${fullNameCond(sql`pu."firstName"`, sql`pu."lastName"`, String(f.q)) ?? sql`1 = 0`})`
         : sql`1=1`;
       const from = sql`FROM offering_professors op
         JOIN course_offerings o ON o.id = op."offeringId"
@@ -183,7 +183,7 @@ export async function run(kind: string, f: F): Promise<ReportResult | null> {
       return r;
     }
 
-    // ── ۵. زمان‌بندی ثبت نمرات: مهلت هر ارائه + روزهای مانده + وضعیت ──
+    // ── ۵. زمان‌بندی ثبت نمرات: مهلت هر ارائه + روز‌های مانده + وضعیت ──
     // مهلت = customGradeDeadline ارائه وگرنه gradeEntryDeadline ترم.
     case 'grade-deadline': {
       const dl = sql`COALESCE(o."customGradeDeadline", t."gradeEntryDeadline")`;

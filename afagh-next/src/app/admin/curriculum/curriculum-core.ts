@@ -1,6 +1,6 @@
 // ════════════════════════════════════════════════════════════════════════
 //  هستهٔ خالص ماژول برنامهٔ درسی — بدون React، بدون DB، بدون DOM.
-//  ثابت‌های نمایشی + قاعدهٔ درختی + چارت ترمی + فیلترها.
+//  ثابت‌های نمایشی + قاعدهٔ درختی + چارت ترمی + فیلتر‌ها.
 //  همه قابل Unit Test → tests/curriculum-core.test.ts
 // ════════════════════════════════════════════════════════════════════════
 import { compareCourseCode, type LogicNode } from '@/lib/curriculum-types';
@@ -36,7 +36,7 @@ export const EXTRA_ROLE_LABELS: Record<string, string> = {};
 /** همهٔ انواعِ قابل انتخاب در ویرایشگر سهم واحد (ترتیب نمایش) */
 export const ROLE_TARGET_KEYS: string[] = [...Object.keys(ROLE_LABELS), ...Object.keys(EXTRA_ROLE_LABELS)];
 
-/** برچسب فارسی هر نوع — شامل انواع خارج از enum (جبرانی) و کلیدهای ناشناخته */
+/** برچسب فارسی هر نوع — شامل انواع خارج از enum (جبرانی) و کلید‌های ناشناخته */
 export function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? EXTRA_ROLE_LABELS[role] ?? role;
 }
@@ -123,14 +123,14 @@ export interface DepWarning {
   courseId: number;
   code: string;
   type: 'PREREQ' | 'COREQ';
-  /** کدهای ارجاع‌شده‌ای که اصلاً در دروس نسخه نیستند و هم‌ارزی هم برایشان پیدا نشد */
+  /** کد‌های ارجاع‌شده‌ای که اصلاً در دروس نسخه نیستند و هم‌ارزی هم برایشان پیدا نشد */
   missing: string[];
-  /** کدهای ارجاع‌شده‌ای که در نسخه‌اند ولی recommendedSemester ندارند (در استخر بی‌ترم) */
+  /** کد‌های ارجاع‌شده‌ای که در نسخه‌اند ولی recommendedSemester ندارند (در استخر بی‌ترم) */
   unassigned: string[];
   /** نقض ترتیب: پیش‌نیاز در ترم دیرتر/هم‌ترم، یا هم‌نیاز در ترمِ زودتر از درس وابسته */
   badOrder: string[];
   /**
-   * کدهایی که خودشان در نسخه نیستند ولی **درس هم‌ارزشان** در نسخه هست.
+   * کد‌هایی که خودشان در نسخه نیستند ولی **درس هم‌ارزشان** در نسخه هست.
    * مثال واقعی: هم‌نیاز «54118» در چارت نیست، ولی درس «X» با آن هم‌ارز است.
    */
   viaEquivalent: { code: string; equivalent: string }[];
@@ -193,9 +193,9 @@ export function dependencyWarnings(
     };
 
     /**
-     * ارزیابی شرط با احترام به عملگرها.
+     * ارزیابی شرط با احترام به عملگر‌ها.
      * برای OR کافی است **یکی** برقرار باشد؛ پس تا وقتی یک شرط برقرار است،
-     * بقیه حتی ارزیابی/گزارش نمی‌شوند (خطای پیشین: همهٔ کدها AND فرض می‌شدند).
+     * بقیه حتی ارزیابی/گزارش نمی‌شوند (خطای پیشین: همهٔ کد‌ها AND فرض می‌شدند).
      */
     const evalCond = (cond: { course?: string; operator?: 'AND' | 'OR'; conditions?: unknown[] }): { ok: boolean; issues: Issues } => {
       if (cond.operator) {
@@ -268,7 +268,7 @@ export function dependencyWarnings(
   return out;
 }
 
-/** نگاشت courseId → هشدارها (برای دسترسی O(1) در کارتِ هر درس) */
+/** نگاشت courseId → هشدار‌ها (برای دسترسی O(1) در کارتِ هر درس) */
 export function dependencyWarningsMap(
   courses: CourseRow[] | null | undefined,
   rules: RuleRow[] | null | undefined,
@@ -311,7 +311,7 @@ export function dependencyWarningText(w: DepWarning): string {
   }
   if (w.viaEquivalent.length) {
     parts.push(
-      `این کدها در نسخه نیستند ولی درس هم‌ارزشان در چارت هست: ${w.viaEquivalent.map(v => `${v.code} ← ${labelOf(w, v.equivalent)}`).join('، ')} — ترتیب ترمی همان درس هم‌ارز را رعایت کنید یا کد قاعده را به کد هم‌ارز تغییر دهید.`,
+      `این کد‌ها در نسخه نیستند ولی درس هم‌ارزشان در چارت هست: ${w.viaEquivalent.map(v => `${v.code} ← ${labelOf(w, v.equivalent)}`).join('، ')} — ترتیب ترمی همان درس هم‌ارز را رعایت کنید یا کد قاعده را به کد هم‌ارز تغییر دهید.`,
     );
   }
   if (w.missing.length) {
@@ -375,7 +375,7 @@ export function resolveTab(raw: string | null | undefined): CurriculumTab {
 // ─────────────────────────── درخت قاعدهٔ درس ───────────────────────────
 // (این چهار تابع فقط روی LogicNode کار می‌کنند: هیچ DB و React ندارند.)
 
-/** ساخت درخت AND/OR از کدهای درس — لیست خالی یعنی «بدون قاعده» (null) */
+/** ساخت درخت AND/OR از کد‌های درس — لیست خالی یعنی «بدون قاعده» (null) */
 export function buildRuleTree(
   codes: string[],
   op: 'AND' | 'OR',
@@ -438,12 +438,22 @@ export function semesterUnitTotal(list: CourseRow[] | null | undefined): number 
   return (list ?? []).reduce((s, c) => s + Number(c.units || 0), 0);
 }
 
+/**
+ * جمع واحد «چارت واقعی»: فقط دروسی که ترم‌بندی شده‌اند (recommendedSemester != null).
+ * دروس «بدون ترم» در چارت دانشجو و در محاسبهٔ مجموع واحدهای چارت شمرده نمی‌شوند.
+ */
+export function plannedChartUnits(courses: CourseRow[] | null | undefined): number {
+  return (courses ?? [])
+    .filter(c => c.recommendedSemester != null)
+    .reduce((s, c) => s + Number(c.units || 0), 0);
+}
+
 /** ترم‌های خارج از چارت که در داده هست (مثلاً نسخهٔ کاردانی با درس در ترم ۵..۸) گم نمی‌شوند */
 export function overflowSemesters(usedTerms: Iterable<number>, planTerms: number[]): number[] {
   return [...usedTerms].filter(t => t !== SUMMER_SEMESTER && !planTerms.includes(t)).sort((a, b) => a - b);
 }
 
-/** ستون‌های شبکهٔ ترم: چارت + سرریزها + تابستان */
+/** ستون‌های شبکهٔ ترم: چارت + سرریز‌ها + تابستان */
 export function termGrid(planTerms: number[], usedTerms: Iterable<number>): number[] {
   return [...planTerms, ...overflowSemesters(usedTerms, planTerms), SUMMER_SEMESTER];
 }

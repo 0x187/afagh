@@ -36,10 +36,10 @@ type Ctx = { params: Promise<{ resource: string }> };
  * احراز هویت: فقط هدر `Authorization: Bearer <token>` یا `x-lms-token`.
  * پارامتر `?token=` حذف شده است تا توکن در URL و access log ثبت نشود.
  *
- * مجموعهٔ پیش‌فرض فیلدهای `users` (کمینه، بدون دادهٔ تماس):
+ * مجموعهٔ پیش‌فرض فیلد‌های `users` (کمینه، بدون دادهٔ تماس):
  *   username, firstname, lastname, role, active, universityCode,
  *   major + entryYear (دانشجو)، department (استاد)
- * فیلدهای حساس فقط با درخواست صریح:
+ * فیلد‌های حساس فقط با درخواست صریح:
  *   ?withNationalCode=1 → idnumber (کد ملی)
  *   ?withEmail=1        → email
  *   ?withPhone=1        → phone (همراه؛ نام قدیمی withMobile=1 هم پذیرفته می‌شود)
@@ -190,7 +190,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       : [];
     const termIds = terms.map(t => t.id);
 
-    // فیلدهای حساس پیش‌فرض خاموش‌اند (هم‌راستا با withNationalCode).
+    // فیلد‌های حساس پیش‌فرض خاموش‌اند (هم‌راستا با withNationalCode).
     const withNationalCode = url.searchParams.get('withNationalCode') === '1';
     const withEmail = url.searchParams.get('withEmail') === '1';
     const withPhone = url.searchParams.get('withPhone') === '1' || url.searchParams.get('withMobile') === '1';

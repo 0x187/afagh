@@ -10,7 +10,7 @@ export interface MajorItem {
   name: string;
   degreeLevelId: number | null;
   degreeTitle: string | null;
-  /** کد مقطع + تعداد ترم چارت + تکمیلی‌بودن — از degree_level_configs (قابل ویرایش در مرکز کدها) */
+  /** کد مقطع + تعداد ترم چارت + تکمیلی‌بودن — از degree_level_configs (قابل ویرایش در مرکز کد‌ها) */
   degreeCode?: string | null;
   degreeTermCount?: number | null;
   degreeIsGraduate?: number | null;
@@ -29,6 +29,7 @@ export interface VersionRow {
   versionCode: string;
   title: string;
   status: string;
+  planningMode: 'TERM_MAPPED' | 'COURSE_LIST';
   entryYearFrom: number;
   entryYearTo: number | null;
   totalRequiredUnits: string;
@@ -59,7 +60,7 @@ export interface CourseRow {
   failGradeStatusCode: string | null;
   /** نوع درس در بانک («تخصصی»، «عمومی»، …) — گزینه‌های «سهم واحد» از همین می‌آید */
   courseType?: string | null;
-  /** کدهای دروس هم‌ارز (کاما) — برای تشخیص «پیش‌نیاز از طریق هم‌ارزی» */
+  /** کد‌های دروس هم‌ارز (کاما) — برای تشخیص «پیش‌نیاز از طریق هم‌ارزی» */
   equivalentCourseCodes?: string | null;
   /** تعداد واحد گذراندهٔ لازم (جدول دروس قدیم) — null = بدون شرط */
   prereqMinUnits?: number | null;

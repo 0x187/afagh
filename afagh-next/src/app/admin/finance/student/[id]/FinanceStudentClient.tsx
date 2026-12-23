@@ -8,6 +8,7 @@ import {
   setChequeStatusAction, setDiscountStatusAction, setLoanStatusAction,
   setSponsorshipStatusAction,
 } from '../../actions';
+import { toJalaliDisplay } from '@/lib/shamsi';
 
 type DiscountType = {
   id: number; title: string; kind: string;
@@ -104,7 +105,7 @@ export default function FinanceStudentClient(props: {
 
   const tabs = [
     { id: 'discount', label: '🎖️ تخفیف شهریه' },
-    { id: 'sponsor', label: '🏛️ پوشش بنیادها' },
+    { id: 'sponsor', label: '🏛️ پوشش بنیاد‌ها' },
     { id: 'cheque', label: '🧾 چک‌ها' },
     { id: 'loan', label: '💰 وام' },
     { id: 'ledger', label: '🧮 فرمول و پرداخت' },
@@ -137,7 +138,8 @@ export default function FinanceStudentClient(props: {
         <div className="space-y-4">
           {props.discountTypes.length === 0 ? (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              هنوز هیچ نوع تخفیفی تعریف نشده است. ابتدا از «⚙️ انواع تخفیف، بنیادها و فرمول‌ها» نوع تخفیف بسازید
+              
+              هنوز هیچ نوع تخفیفی تعریف نشده است. ابتدا از «<span aria-hidden="true">⚙️</span> انواع تخفیف، بنیاد‌ها و فرمول‌ها» نوع تخفیف بسازید
               (مثلاً رتبهٔ برتر، قهرمان ورزشی، فعال فرهنگی).
             </p>
           ) : (
@@ -200,10 +202,11 @@ export default function FinanceStudentClient(props: {
           {props.discounts.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">تخفیف‌های دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
-                    <th className="p-2">نوع</th><th className="p-2">ترم</th><th className="p-2">مقدار</th>
-                    <th className="p-2">وضعیت</th><th className="p-2">دلیل</th><th className="p-2">عملیات</th>
+                    <th scope="col" className="p-2">نوع</th><th scope="col" className="p-2">ترم</th><th scope="col" className="p-2">مقدار</th>
+                    <th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">دلیل</th><th scope="col" className="p-2">عملیات</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -243,12 +246,13 @@ export default function FinanceStudentClient(props: {
         </div>
       )}
 
-      {/* ═══ بنیادها ═══ */}
+      {/* ═══ بنیاد‌ها ═══ */}
       {tab === 'sponsor' && (
         <div className="space-y-4">
           {props.sponsors.length === 0 ? (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              هنوز هیچ بنیادی تعریف نشده است. ابتدا از «⚙️ انواع تخفیف، بنیادها و فرمول‌ها» بنیاد بسازید
+              
+              هنوز هیچ بنیادی تعریف نشده است. ابتدا از «<span aria-hidden="true">⚙️</span> انواع تخفیف، بنیاد‌ها و فرمول‌ها» بنیاد بسازید
               (مثلاً کمیتهٔ امداد، بنیاد شهید).
             </p>
           ) : (
@@ -312,10 +316,11 @@ export default function FinanceStudentClient(props: {
           {props.sponsorships.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">پوشش‌های بنیاد دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
-                    <th className="p-2">بنیاد</th><th className="p-2">ترم</th><th className="p-2">پوشش</th>
-                    <th className="p-2">شمارهٔ نامه</th><th className="p-2">وضعیت</th><th className="p-2">عملیات</th>
+                    <th scope="col" className="p-2">بنیاد</th><th scope="col" className="p-2">ترم</th><th scope="col" className="p-2">پوشش</th>
+                    <th scope="col" className="p-2">شمارهٔ نامه</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">عملیات</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -401,10 +406,11 @@ export default function FinanceStudentClient(props: {
           {props.cheques.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">چک‌های دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
-                    <th className="p-2">شماره</th><th className="p-2">بانک</th><th className="p-2">مبلغ</th>
-                    <th className="p-2">سررسید</th><th className="p-2">وضعیت</th><th className="p-2">عملیات</th>
+                    <th scope="col" className="p-2">شماره</th><th scope="col" className="p-2">بانک</th><th scope="col" className="p-2">مبلغ</th>
+                    <th scope="col" className="p-2">سررسید</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">عملیات</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -413,7 +419,8 @@ export default function FinanceStudentClient(props: {
                       <td className="p-2 text-slate-800">{c.chequeNo || '—'}</td>
                       <td className="p-2 text-slate-600">{c.bankName || '—'}</td>
                       <td className="p-2">{fa(c.amount)}</td>
-                      <td className="p-2">{c.dueDate || '—'}</td>
+                      {/* dueDate میلادی ISO می‌آید (`2027-01-18`) — نمایش همیشه شمسی */}
+                      <td className="p-2">{toJalaliDisplay(c.dueDate)}</td>
                       <td className="p-2">
                         <span className={`rounded px-1.5 py-0.5 text-3xs ${
                           c.status === 'CLEARED' ? 'bg-emerald-50 text-emerald-700' :
@@ -493,7 +500,8 @@ export default function FinanceStudentClient(props: {
             )}
             {props.loanProducts.length === 0 && (
               <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-2xs text-amber-800">
-                هنوز نوع وامی در کاتالوگ تعریف نشده. از «⚙️ تعاریف موتور مالی ← وام‌ها» نوع وام بسازید.
+                
+                هنوز نوع وامی در کاتالوگ تعریف نشده. از «<span aria-hidden="true">⚙️</span> تعاریف موتور مالی ← وام‌ها» نوع وام بسازید.
               </p>
             )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -529,10 +537,11 @@ export default function FinanceStudentClient(props: {
           {props.loans.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-xs rt rt--scroll">
+                <caption className="sr-only">وام‌های دانشجو</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
-                    <th className="p-2">نوع وام</th><th className="p-2">پرداخت‌کننده</th><th className="p-2">کد</th><th className="p-2">مبلغ</th>
-                    <th className="p-2">اقساط</th><th className="p-2">وضعیت</th><th className="p-2">عملیات</th>
+                    <th scope="col" className="p-2">نوع وام</th><th scope="col" className="p-2">پرداخت‌کننده</th><th scope="col" className="p-2">کد</th><th scope="col" className="p-2">مبلغ</th>
+                    <th scope="col" className="p-2">اقساط</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">عملیات</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -581,7 +590,8 @@ export default function FinanceStudentClient(props: {
                 شهریهٔ ترم جاری با ضریب افزایشی و مبالغ موضوعی
                 {props.enhancedTuition.overrideId !== null && (
                   <span className="mr-2 rounded-full bg-violet-100 px-2 py-0.5 text-3xs text-violet-800">
-                    🎯 فرمول ویژه{props.enhancedTuition.overrideReason ? ` — ${props.enhancedTuition.overrideReason}` : ''}
+                    
+                    <span aria-hidden="true">🎯</span> فرمول ویژه{props.enhancedTuition.overrideReason ? ` — ${props.enhancedTuition.overrideReason}` : ''}
                   </span>
                 )}
               </h4>
@@ -619,7 +629,8 @@ export default function FinanceStudentClient(props: {
             <h4 className="mb-2 text-xs font-bold text-slate-800">فرمول تخصیص منطبق</h4>
             {!props.formula || !props.formula.formulaTitle ? (
               <p className="text-xs text-amber-700">
-                هیچ فرمول تخصیصی با مقطع/رشته/ورودی این دانشجو نمی‌خواند. از «⚙️ انواع تخفیف، بنیادها و فرمول‌ها» فرمول بسازید.
+                
+                هیچ فرمول تخصیصی با مقطع/رشته/ورودی این دانشجو نمی‌خواند. از «<span aria-hidden="true">⚙️</span> انواع تخفیف، بنیاد‌ها و فرمول‌ها» فرمول بسازید.
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">

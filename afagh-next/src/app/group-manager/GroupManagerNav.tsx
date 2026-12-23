@@ -1,17 +1,27 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import PanelSwitcher from '@/components/PanelSwitcher';
+import { availablePanels } from '@/lib/panel-links';
+import type { SiblingAccount } from '@/lib/account-switch';
+import type { HeadedDept } from '@/lib/group-manager';
+import MobilePortalNav from '@/components/portal/MobilePortalNav';
+import DeptSwitcher from './DeptSwitcher';
 
 /**
- * ناوبریِ کارتابل مدیر گروه — نسخهٔ قرصی (pill) با حالتِ فعالِ واقعی.
+ * ناوبریِ موبایلِ کارتابل مدیر گروه — دکمهٔ شناورِ «منو» بالا-راست + شیتِ
+ * پایین + نوارِ پایینِ چهارتب (الگوی یکسانِ کارتابل استاد؛ پوستهٔ مشترک
+ * در `MobilePortalNav` است).
  *
- * چرا کلاینت شد: پیش‌تر لینک‌ها در `layout.tsx` (سرور) رندر می‌شدند و هیچ‌کدام
- * نمی‌دانستند کدام صفحه باز است؛ نتیجه اینکه در همهٔ زیرصفحه‌ها همهٔ لینک‌ها
- * یک‌شکل بودند و کاربر جای خودش را گم می‌کرد. `usePathname` این را حل می‌کند.
+ * پیش‌تر این مؤلفه یک نوارِ قرصیِ چندردیفه زیرِ سربرگ بود: روی موبایل
+ * ارتفاعِ سربرگِ چسبان را چند برابر می‌کرد و هیچ‌کدام از ابزارهای هدر
+ * (کارتابل‌ها/تم/خروج) جای مشخصی نداشتند. حالا سربرگِ موبایل فقط هویت
+ * است؛ سوییچرِ کارتابل و سوییچرِ گروهِ فعال داخلِ شیت‌اند و راهنما
+ * تهِ شیت می‌آید. در دسکتاپ (`lg+`) همان ابزارها در سربرگ و سایدبارِ
+ * مشترک (`PortalNav` با `GM_GROUPS`) سر جای خود می‌مانند.
  *
- * در موبایل نوار به‌صورت افقی اسکرول می‌شود (بدون شکستنِ خط) تا ارتفاعِ سربرگ
- * سه‌ردیفه نشود؛ اسکرول‌بار هم پنهان است تا ظاهر تمیز بماند.
+ * فهرستِ مقاصد همان ۹ مقصدِ پیشین است (تخت، بدون گروه‌بندی)؛ تب‌های
+ * نوارِ پایین چهار مقصدِ پرتکرارند (دروسِ گروه که صفحهٔ نخست هم به
+ * همان‌جا هدایت می‌شود، ارائه‌ها، برنامه‌ریزی و کلاس‌ها).
  */
 
 const ITEMS = [
@@ -26,38 +36,62 @@ const ITEMS = [
   { href: '/group-manager/compensatory', label: 'دانشجویان جبرانی', icon: '🧾' },
 ];
 
-export default function GroupManagerNav() {
-  const pathname = usePathname();
+const BOTTOM_TABS: { href: string; label: string }[] = [
+  { href: '/group-manager/courses', label: 'دروس' },
+  { href: '/group-manager/offerings', label: 'ارائه‌ها' },
+  { href: '/group-manager/scheduling', label: 'برنامه‌ریزی' },
+  { href: '/group-manager/classrooms', label: 'کلاس‌ها' },
+];
+
+export default function GroupManagerNav({
+  roles,
+  permissionCount = 0,
+  siblings = [],
+  groupTitle,
+  depts = [],
+  activeDeptId = 0,
+}: {
+  roles: string[];
+  permissionCount?: number;
+  groupTitle?: string;
+  siblings?: SiblingAccount[];
+  depts?: HeadedDept[];
+  activeDeptId?: number;
+}) {
+  /* سوییچرِ کارتابل فقط وقتی چیزی برای جابه‌جایی هست رندر می‌شود —
+     وگرنه نوارِ ابزارِ تیرهٔ شیت خالی می‌ماند (همان شرطِ خودِ
+     `PanelSwitcher`: بقیهٔ کارتابل‌ها + حساب‌های هم‌کدملی). */
+  const hasPanels =
+    availablePanels(roles, permissionCount).filter(l => l.key !== 'group-manager').length + siblings.length > 0;
+  const hasDepts = depts.length > 1;
+  const mobileTools = (hasPanels || hasDepts) ? (
+    <>
+      {hasPanels && (
+        <PanelSwitcher
+          roles={roles}
+          current="group-manager"
+          permissionCount={permissionCount}
+          siblings={siblings}
+          groupTitle={groupTitle}
+        />
+      )}
+      {hasDepts && (
+        <div className="min-w-0 basis-full">
+          <DeptSwitcher depts={depts} activeId={activeDeptId} variant="sheet" />
+        </div>
+      )}
+    </>
+  ) : undefined;
 
   return (
-    <nav
-      aria-label="ناوبری کارتابل مدیر گروه"
-      className="mx-auto max-w-7xl px-2 pb-2.5 sm:px-4"
-    >
-      <ul
-        className="flex items-center gap-1 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-        style={{ WebkitOverflowScrolling: 'touch' }}
-      >
-        {ITEMS.map(it => {
-          const active = it.exact ? pathname === it.href : pathname.startsWith(it.href);
-          return (
-            <li key={it.href} className="shrink-0">
-              <Link prefetch={false}
-                href={it.href}
-                aria-current={active ? 'page' : undefined}
-                className={`flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-bold transition-colors ${
-                  active
-                    ? 'bg-white text-teal-900 shadow-sm'
-                    : 'text-teal-100/85 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <span aria-hidden className="text-[13px] leading-none">{it.icon}</span>
-                <span>{it.label}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <MobilePortalNav
+      surface="group-manager"
+      items={ITEMS}
+      bottomTabs={BOTTOM_TABS}
+      mobileTools={mobileTools}
+      help={{ href: '/help/group-manager', label: 'راهنمای مدیر گروه' }}
+      title="منوی مدیر گروه"
+      triggerAriaLabel="باز کردن منوی مدیر گروه"
+    />
   );
 }

@@ -23,20 +23,25 @@ export default function VerifyDegreeIndexPage() {
         </div>
 
         <form action="/verify-degree/search" method="GET" className="space-y-3">
-          <input
-            type="text"
-            name="code"
-            placeholder="کد استعلام روی مدرک"
-            aria-label="کد استعلام مدرک"
-            className="w-full border border-slate-300 rounded-2xl p-3 text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            dir="ltr"
-            required
-          />
+          <label className="block text-right">
+            <span className="mb-1 block text-2xs font-bold text-slate-600">کد استعلام مدرک</span>
+            <input
+              type="text"
+              name="code"
+              placeholder="کد درج‌شده روی مدرک"
+              className="w-full min-h-[44px] border border-slate-300 rounded-2xl p-3 text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 lg:min-h-0"
+              dir="ltr"
+              autoComplete="off"
+              spellCheck={false}
+              required
+            />
+          </label>
           <button
             type="submit"
-            className="w-full py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-md transition"
+            className="w-full min-h-[44px] py-3 rounded-2xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow-md transition lg:min-h-0"
           >
-            🎓 استعلام دانشنامه / گواهینامهٔ موقت
+            
+            <span aria-hidden="true">🎓</span> استعلام دانشنامه / گواهینامهٔ موقت
           </button>
         </form>
 
@@ -46,9 +51,9 @@ export default function VerifyDegreeIndexPage() {
             نتیجهٔ استعلام مستقیماً از پایگاه دادهٔ رسمی دانشگاه خوانده می‌شود.
           </p>
           <div className="flex flex-wrap gap-2 justify-center pt-1">
-            <Link prefetch={false} href="/verify" className="text-indigo-600 hover:underline">استعلام سایر مدارک</Link>
+            <Link prefetch={false} href="/verify" className="inline-flex min-h-[44px] items-center px-2 text-indigo-600 hover:underline lg:min-h-0">استعلام سایر مدارک</Link>
             <span className="text-slate-300">·</span>
-            <Link prefetch={false} href="/verify-certificate" className="text-indigo-600 hover:underline">گواهینامهٔ دورهٔ آزاد</Link>
+            <Link prefetch={false} href="/verify-certificate" className="inline-flex min-h-[44px] items-center px-2 text-indigo-600 hover:underline lg:min-h-0">گواهینامهٔ دورهٔ آزاد</Link>
           </div>
         </div>
       </div>

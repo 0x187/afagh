@@ -26,6 +26,17 @@ interface Props {
 
 const faNum = (n: any) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
 
+/** نمایش خوانای ساعت اعشاری؛ مثلاً ۵.۲۵ → «۵ ساعت و ۱۵ دقیقه» */
+const hoursFa = (hours: number) => {
+  const totalMinutes = Math.round(Number(hours) * 60);
+  if (!Number.isFinite(totalMinutes) || totalMinutes < 0) return '—';
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return m > 0 ? `${faNum(h)} ساعت و ${faNum(m)} دقیقه` : `${faNum(h)} ساعت`;
+};
+
+const hasPartialHour = (hours: number) => Math.round(Number(hours) * 60) % 60 !== 0;
+
 export default function ProfessorContractClient({ demo = false, initialContract, universityTitle, universityLogoUrl }: Props) {
   const [contract, setContract] = useState<ContractDetails>(initialContract);
   const [showSignModal, setShowSignModal] = useState<boolean>(false);
@@ -51,7 +62,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
     try {
       const res = await requestContractOtpAction();
       if (!res.ok) {
-        showToast(res.error || 'دریافت کد تأیید ناموفق بود.', true);
+        showToast(((res.error || 'دریافت کد تأیید ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), true);
         setShowSignModal(false);
         return;
       }
@@ -74,7 +85,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
     try {
       const res = await signContractAction(otpCode.trim());
       if (!res.ok) {
-        notify(res.error || 'امضا ناموفق بود.', 'error');
+        notify(((res.error || 'امضا ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
         return;
       }
       if (res.contract) {
@@ -84,7 +95,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
         showToast('✅ قرارداد تدریس شما با موفقیت امضای دیجیتال گردید و نسخهٔ الکترونیک در دبیرخانه ثبت شد.');
       }
     } catch {
-      notify('خطا در ارتباط با سرور.', 'error');
+      notify('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'error');
     } finally {
       setSigning(false);
     }
@@ -94,6 +105,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
     window.print();
   };
 
+  const totalWeeklyHours = Math.round(contract.lines.reduce((s, c) => s + c.weeklyHours, 0) * 100) / 100;
+
   return (
     <div className="space-y-5" dir="rtl">
       
@@ -101,10 +114,10 @@ export default function ProfessorContractClient({ demo = false, initialContract,
       {toastMessage && (
         <div className="p-4 bg-emerald-900 print:hidden text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn">
           <div className="flex items-center gap-2">
-            <span>✅</span>
+            <span><span aria-hidden="true">✅</span></span>
             <span>{toastMessage}</span>
           </div>
-          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs">✕</button>
+          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs" aria-label="بستن"><span aria-hidden="true">✕</span></button>
         </div>
       )}
 
@@ -112,7 +125,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs print:hidden">
         <div>
           <h1 className="font-extrabold text-slate-900 text-lg sm:text-xl">
-            📑 فرم و متن رسمی قرارداد تدریس حق‌التدریس دانشگاه
+            
+            <span aria-hidden="true">📑</span> فرم و متن رسمی قرارداد تدریس حق‌التدریس دانشگاه
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             {contract.termTitle} · شماره قرارداد: {faNum(contract.contractNo)}
@@ -124,7 +138,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
             onClick={handlePrint}
             className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition flex items-center gap-1.5"
           >
-            <span>🖨️ چاپ قرارداد</span>
+            <span><span aria-hidden="true">🖨️</span> چاپ قرارداد</span>
           </button>
 
           {contract.signatureStatus === 'PENDING' ? (
@@ -132,7 +146,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
               onClick={openSignModal}
               className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-extrabold text-xs shadow-md transition flex items-center gap-1.5"
             >
-              <span>✍️ امضای الکترونیکی قرارداد</span>
+              <span><span aria-hidden="true">✍️</span> امضای الکترونیکی قرارداد</span>
             </button>
           ) : (
             <span className="px-3 py-2 rounded-xl bg-emerald-100 text-emerald-900 font-extrabold text-xs flex items-center gap-1.5 border border-emerald-300">
@@ -165,7 +179,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
               <img src={universityLogoUrl} alt="" width={48} height={48} className="mx-auto mb-1 h-12 w-12 object-contain" />
             ) : (
               <div className="w-12 h-12 bg-slate-900 text-white rounded-2xl flex items-center justify-center text-xl font-bold mx-auto mb-1">
-                🏛️
+                
+                <span aria-hidden="true">🏛️</span>
               </div>
             )}
             <h2 className="font-extrabold text-base sm:text-lg">جمهوری اسلامی ایران</h2>
@@ -212,7 +227,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
             <div className="space-y-1">
               <span className="font-extrabold text-indigo-950 block">طرف دوم (مدرس / عضو هیئت علمی):</span>
               <p className="text-slate-700">
-                جناب آقای/سرکار خانم <b>{contract.professorName}</b>، کد ملی: <span className="font-mono">{faNum(contract.nationalCode)}</span>، کد پرسنلی: <span className="font-mono">{faNum(contract.staffCode)}</span>، مرتبه علمی: <b>{contract.academicRank}</b>، آخرین مدرک: <b>{contract.degree}</b>، شماره حساب بانکی: <span className="font-mono text-2xs">{faNum(contract.bankAccountNo || '—')}</span>.
+                جناب آقای/سرکار خانم <b>{contract.professorName}</b>، کد ملی: <span className="font-mono">{faNum(contract.nationalCode)}</span>، کد پرسنلی: <span className="font-mono">{faNum(contract.staffCode)}</span>، مرتبه علمی: <b>{contract.academicRank || '—'}</b>، پایه: <b>{faNum(contract.academicBase || '—')}</b>، آخرین مدرک: <b>{contract.degree || '—'}</b>، شماره حساب بانکی: <span className="font-mono text-2xs">{faNum(contract.bankAccountNo || '—')}</span>.
               </p>
             </div>
           </div>
@@ -230,16 +245,35 @@ export default function ProfessorContractClient({ demo = false, initialContract,
 
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-xs rt">
+              <caption className="sr-only">جدول سرفصل‌های قرارداد</caption>
               <thead>
                 <tr className="bg-slate-900 text-white text-center">
-                  <th className="p-2.5 border border-slate-800 w-12">ردیف</th>
-                  <th className="p-2.5 border border-slate-800">کد درس</th>
-                  <th className="p-2.5 border border-slate-800">عنوان درس مصوب</th>
-                  <th className="p-2.5 border border-slate-800">گروه</th>
-                  <th className="p-2.5 border border-slate-800">واحد تئوری</th>
-                  <th className="p-2.5 border border-slate-800">واحد عملی</th>
-                  <th className="p-2.5 border border-slate-800">ساعت هفتگی</th>
-                  <th className="p-2.5 border border-slate-800">کل ساعات ترم</th>
+                  <th scope="col" className="p-2.5 border border-slate-800 w-12">ردیف</th>
+                  <th scope="col" className="p-2.5 border border-slate-800">کد درس</th>
+                  <th scope="col" className="p-2.5 border border-slate-800">عنوان درس مصوب</th>
+                  <th scope="col" className="p-2.5 border border-slate-800">گروه</th>
+                  <th scope="col" className="p-2.5 border border-slate-800">واحد تئوری</th>
+                  <th scope="col" className="p-2.5 border border-slate-800">واحد عملی</th>
+                  <th
+                    scope="col"
+                    className="p-2.5 border border-slate-800 cursor-help"
+                    title="مجموع زمان جلسات کلاسی همین درس در برنامهٔ هفتگی؛ اگر «دقیقهٔ هر واحد» در تنظیمات قرارداد تعریف شده باشد، واحد درس × دقیقه ÷ ۶۰."
+                  >
+                    <span className="inline-flex items-center justify-center gap-1">
+                      ساعت هفتگی
+                      <span aria-hidden="true" className="text-3xs opacity-80">ⓘ</span>
+                    </span>
+                  </th>
+                  <th
+                    scope="col"
+                    className="p-2.5 border border-slate-800 cursor-help"
+                    title="ساعت هفتگی × ۱۶ هفتهٔ آموزشی نیمسال"
+                  >
+                    <span className="inline-flex items-center justify-center gap-1">
+                      کل ساعات ترم
+                      <span aria-hidden="true" className="text-3xs opacity-80">ⓘ</span>
+                    </span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -251,8 +285,18 @@ export default function ProfessorContractClient({ demo = false, initialContract,
                     <td className="p-2 border border-slate-200 text-center font-bold">گروه {faNum(c.groupNumber)}</td>
                     <td className="p-2 border border-slate-200 text-center font-bold">{faNum(c.theoryUnits)}</td>
                     <td className="p-2 border border-slate-200 text-center font-bold">{faNum(c.practicalUnits)}</td>
-                    <td className="p-2 border border-slate-200 text-center font-bold text-indigo-900">{faNum(c.weeklyHours)} ساعت</td>
-                    <td className="p-2 border border-slate-200 text-center font-extrabold text-slate-900">{faNum(c.termTotalHours)} ساعت</td>
+                    <td className="p-2 border border-slate-200 text-center font-bold text-indigo-900">
+                      <span>{faNum(c.weeklyHours)} ساعت</span>
+                      {hasPartialHour(c.weeklyHours) && (
+                        <span className="block text-3xs font-bold text-slate-500">{hoursFa(c.weeklyHours)}</span>
+                      )}
+                    </td>
+                    <td className="p-2 border border-slate-200 text-center font-extrabold text-slate-900">
+                      <span>{faNum(c.termTotalHours)} ساعت</span>
+                      {hasPartialHour(c.termTotalHours) && (
+                        <span className="block text-3xs font-bold text-slate-500">{hoursFa(c.termTotalHours)}</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 <tr className="bg-slate-100 font-extrabold">
@@ -260,15 +304,27 @@ export default function ProfessorContractClient({ demo = false, initialContract,
                     مجموع کل ساعات تدریس موظف در طول نیمسال:
                   </td>
                   <td className="p-2.5 border border-slate-200 text-center text-indigo-900">
-                    {faNum(contract.lines.reduce((s, c) => s + c.weeklyHours, 0))} ساعت
+                    <span>{faNum(totalWeeklyHours)} ساعت</span>
+                    {hasPartialHour(totalWeeklyHours) && (
+                      <span className="block text-3xs font-bold text-slate-500">{hoursFa(totalWeeklyHours)}</span>
+                    )}
                   </td>
                   <td className="p-2.5 border border-slate-200 text-center text-slate-900">
-                    {faNum(contract.totalTermHours)} ساعت
+                    <span>{faNum(contract.totalTermHours)} ساعت</span>
+                    {hasPartialHour(contract.totalTermHours) && (
+                      <span className="block text-3xs font-bold text-slate-500">{hoursFa(contract.totalTermHours)}</span>
+                    )}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
+
+          <p className="text-3xs leading-5 text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <b className="text-slate-800">نحوهٔ محاسبهٔ ساعت:</b> «ساعت هفتگی» مجموع زمان جلسات کلاسی همین درس در برنامهٔ هفتگی است؛
+            مثلاً ۵.۲۵ ساعت یعنی ۵ ساعت و ۱۵ دقیقه. اگر در تنظیمات سامانه «دقیقهٔ هر واحد درس» تعریف شده باشد، ساعت هفتگی از
+            فرمول «واحد درس × دقیقهٔ هر واحد ÷ ۶۰» به‌دست می‌آید. «کل ساعات ترم» = ساعت هفتگی × ۱۶ هفتهٔ آموزشی.
+          </p>
         </div>
 
         {/* Clause 2: Financial Terms & Calculations */}
@@ -301,7 +357,7 @@ export default function ProfessorContractClient({ demo = false, initialContract,
             <b>شیوه پرداخت:</b>{' '}
             {demo
               ? DEMO_CONTRACT_PAYMENT_NOTE
-              : '۵۰٪ از مبلغ قرارداد پس از برگزاری موفق امتحانات میان‌ترم و ثبت حضور و غیاب منظم به عنوان پیش‌پرداخت، و ۵۰٪ باقیمانده پس از تحویل نهایی نمرات در سامانه یکپارچه و پاسخ‌دهی به کلیه اعتراضات دانشجویان تسویه خواهد شد.'}
+              : '۵۰٪ از مبلغ قرارداد پس از برگزاری موفق امتحانات میان‌ترم و ثبت حضور و غیاب منظم به‌عنوان پیش‌پرداخت، و ۵۰٪ باقیمانده پس از تحویل نهایی نمرات در سامانه یکپارچه و پاسخ‌دهی به کلیه اعتراضات دانشجویان تسویه خواهد شد.'}
           </p>
         </div>
 
@@ -320,12 +376,13 @@ export default function ProfessorContractClient({ demo = false, initialContract,
         </div>
 
         {/* Signatures Box */}
-        <div className="pt-6 border-t-2 border-slate-900 grid grid-cols-2 gap-6 text-center text-xs">
+        <div className="pt-6 border-t-2 border-slate-900 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 text-center text-xs">
           <div className="space-y-8 p-4 bg-slate-50 rounded-2xl border border-slate-200">
             <p className="font-extrabold text-slate-900">طرف اول: معاونت آموزشی و ریاست دانشکده</p>
             <div className="h-16 flex items-center justify-center">
               <div className="px-4 py-2 border-2 border-dashed border-indigo-500 rounded-xl text-indigo-900 font-extrabold text-2xs bg-indigo-50/50">
-                🏛️ مهر و امضای دیجیتال دانشگاه
+                
+                <span aria-hidden="true">🏛️</span> مهر و امضای دیجیتال دانشگاه
                 <div className="text-[9px] font-mono text-slate-500">
                   {demo ? DEMO_CONTRACT_UNIVERSITY_SEAL_CODE : 'در انتظار تأیید اداره آموزش'}
                 </div>
@@ -347,7 +404,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
                   onClick={openSignModal}
                   className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow transition print:hidden"
                 >
-                  ✍️ جهت امضای دیجیتال کلیک کنید
+                  
+                  <span aria-hidden="true">✍️</span> جهت امضای دیجیتال کلیک کنید
                 </button>
               )}
             </div>
@@ -361,7 +419,8 @@ export default function ProfessorContractClient({ demo = false, initialContract,
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
           <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4 animate-scaleUp text-slate-900">
             <div className="w-12 h-12 bg-indigo-100 text-indigo-800 rounded-2xl flex items-center justify-center text-2xl mx-auto">
-              ✍️
+              
+              <span aria-hidden="true">✍️</span>
             </div>
             <div className="text-center space-y-1">
               <h3 className="font-extrabold text-base text-slate-900">

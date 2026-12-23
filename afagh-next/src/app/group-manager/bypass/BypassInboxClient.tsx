@@ -9,15 +9,14 @@ import {
   type BypassRequestRow,
 } from '@/lib/bypass-labels';
 import { faNum } from '@/lib/report-format';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type ManualReason = 'LOW_GPA_PREV_TERM' | 'GROUP_COUNCIL_DISAGREE' | 'UNRESOLVABLE_EXAM_CONFLICT' | 'OTHER';
 const MANUAL_REASONS: ManualReason[] = ['LOW_GPA_PREV_TERM', 'GROUP_COUNCIL_DISAGREE', 'UNRESOLVABLE_EXAM_CONFLICT', 'OTHER'];
 
+/** ثبت/مهلت (timestamp) → تاریخ‌وساعت شمسی به وقت تهران؛ نامعتبر ⇒ «—» */
 function faDateTime(v: string | Date | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
+  return v ? formatJalaliDateTime(v) : '—';
 }
 
 export default function BypassInboxClient({ rows }: { rows: BypassRequestRow[] }) {
@@ -41,7 +40,7 @@ export default function BypassInboxClient({ rows }: { rows: BypassRequestRow[] }
       const res = await fn();
       setBusyId(null);
       if (!res.ok) {
-        setError(res.error || 'عملیات ناموفق بود.');
+        setError(((res.error || 'عملیات ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')));
         return;
       }
       after?.();
@@ -134,7 +133,7 @@ export default function BypassInboxClient({ rows }: { rows: BypassRequestRow[] }
                 onClick={() => run(r.id, () => approveBypassAction(r.id))}
                 className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
               >
-                {busyId === r.id ? 'در حال ثبت…' : '✅ تأیید و ثبت درس'}
+                {busyId === r.id ? 'در حال ثبت…' : <><span aria-hidden="true">{"✅"}</span>{" تأیید و ثبت درس"}</>}
               </button>
               <button
                 type="button"
@@ -142,7 +141,8 @@ export default function BypassInboxClient({ rows }: { rows: BypassRequestRow[] }
                 onClick={() => { setRejecting(r.id); setReasonCode('LOW_GPA_PREV_TERM'); setReasonText(''); }}
                 className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 disabled:opacity-50"
               >
-                ❌ رد درخواست
+                
+                <span aria-hidden="true">❌</span> رد درخواست
               </button>
             </div>
           )}

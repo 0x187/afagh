@@ -1,4 +1,4 @@
-// ═══ قواعد مشترک «زمان‌بندی و مرزهای ارائه» ═══
+// ═══ قواعد مشترک «زمان‌بندی و مرز‌های ارائه» ═══
 // این توابع مرجع یگانهٔ (single source of truth) گاردهای ارائه هستند تا
 // پنل مدیر گروه، ادیتور ادمین و هارنس تست همه یک منطق بسازند:
 //   - اعتبارسنجی پنجرهٔ زمانی (پایان > شروع)
@@ -35,6 +35,34 @@ export function validateScheduleWindow(start: string, end: string): string | nul
 export function validateEntryYearRange(ys: number | null, ye: number | null): string | null {
   if (ys != null && ye != null && ys > ye)
     return 'بازهٔ سال ورودی نامعتبر است: سال شروع (' + ys + ') بعد از سال پایان (' + ye + ') است — چنین ارائه‌ای برای هیچ دانشجویی نامرئی می‌شود.';
+  return null;
+}
+
+/**
+ * اعتبارسنجیِ بازهٔ «نیمسال ورود» (سال + نیمسال).
+ *
+ * نیمسال فقط ۱ (مهر)، ۲ (بهمن) یا ۳ (تابستان) است. اگر سالِ شروع و پایان یکی
+ * باشند، نیمسالِ شروع نباید بعد از نیمسالِ پایان باشد؛ وگرنه ارائه برای هیچ
+ * دانشجویی دیده نمی‌شود — همان خطای پیکربندیِ بازهٔ وارونه، این بار در ابعاد نیمسال.
+ */
+export function validateEntrySemesterRange(
+  ys: number | null,
+  termStart: number | null,
+  ye: number | null,
+  termEnd: number | null,
+): string | null {
+  const yearErr = validateEntryYearRange(ys, ye);
+  if (yearErr) return yearErr;
+  for (const t of [termStart, termEnd]) {
+    if (t != null && (t < 1 || t > 3))
+      return 'نیمسال ورودی باید یکی از ۱ (مهر)، ۲ (بهمن) یا ۳ (تابستان) باشد.';
+  }
+  if (ys != null && ye != null && ys === ye) {
+    const a = termStart ?? 1;
+    const b = termEnd ?? 3;
+    if (a > b)
+      return 'بازهٔ نیمسال ورودی نامعتبر است: نیمسال شروع بعد از نیمسال پایان در همان سال است — ارائه برای هیچ دانشجویی دیده نمی‌شود.';
+  }
   return null;
 }
 

@@ -28,7 +28,7 @@ export interface OfferingEditRow {
    * خالی نباشد، UI نباید بگوید «تخصیص ندادی».
    */
   roomExpertUserIds: number[];
-  classRows: { id: number; day: number | null; start: string | null; end: string | null; roomId: number | null }[];
+  classRows: { id: number; day: number | null; start: string | null; end: string | null; roomId: number | null; weekPattern: string | null }[];
   exam: { id: number | null; date: string | null; start: string | null; end: string | null } | null;
 }
 
@@ -59,7 +59,7 @@ export async function listOfferingsForEditor(termId: number): Promise<OfferingEd
     ? await db.select({
         id: schedules.id, offeringId: schedules.offeringId, scheduleType: schedules.scheduleType,
         dayOfWeek: schedules.dayOfWeek, startTime: schedules.startTime, endTime: schedules.endTime,
-        examDate: schedules.examDate, roomId: schedules.roomId,
+        examDate: schedules.examDate, roomId: schedules.roomId, weekPattern: schedules.weekPattern,
       }).from(schedules).where(inArray(schedules.offeringId, offIds))
     : [];
   const profIds = [...new Set(offs.map(o => o.professorId).filter((n): n is number => typeof n === 'number'))];
@@ -109,7 +109,7 @@ export async function listOfferingsForEditor(termId: number): Promise<OfferingEd
     const rows = schedRows.filter(s => s.offeringId === o.offeringId);
     const classRows = rows.filter(r => r.scheduleType === 'CLASS').map(r => ({
       id: r.id, day: r.dayOfWeek, start: r.startTime ? String(r.startTime).slice(0, 5) : null,
-      end: r.endTime ? String(r.endTime).slice(0, 5) : null, roomId: r.roomId,
+      end: r.endTime ? String(r.endTime).slice(0, 5) : null, roomId: r.roomId, weekPattern: (r as any).weekPattern ?? 'EVERY',
     }));
     const ex = rows.find(r => r.scheduleType === 'EXAM');
     const expertIds = expertsByOff.get(o.offeringId) ?? (o.eduExpertUserId ? [o.eduExpertUserId] : []);
@@ -145,7 +145,7 @@ export async function getRoomsForEditor(): Promise<{ id: number; name: string }[
 export interface OfferingEditInput {
   offeringId: number;
   capacity: number;
-  classRows: { id: number; day: number; start: string; end: string; roomId: number | null }[];
+  classRows: { id: number; day: number; start: string; end: string; roomId: number | null; weekPattern?: string | null }[];
   exam?: { id?: number | null; date: string; start: string; end: string } | null;
   overrideReason?: string;
 }
@@ -234,6 +234,7 @@ export async function saveOfferingEditorAction(input: OfferingEditInput): Promis
     for (const c of input.classRows || []) {
       await tx.update(schedules).set({
         dayOfWeek: c.day, startTime: c.start || '00:00', endTime: c.end || '00:00', roomId: c.roomId ?? null,
+        weekPattern: (c.weekPattern === 'ODD' || c.weekPattern === 'EVEN') ? c.weekPattern : 'EVERY',
       }).where(and(eq(schedules.id, c.id), eq(schedules.offeringId, input.offeringId)));
     }
     // امتحان: به‌روزرسانی ردیف موجود یا درج یک EXAM اگر نبود

@@ -44,13 +44,13 @@ export type RequestFormValue = string | number | boolean | null | { key: string;
 const MAX_FORM_KEYS = 50;
 const MAX_FORM_STRING = 2000;
 
-/** اعتبارسنجی داده‌های فرم درخواست دانشجو؛ کلیدهای ضمیمه باید در پوشهٔ همان دانشجو باشند */
+/** اعتبارسنجی داده‌های فرم درخواست دانشجو؛ کلید‌های ضمیمه باید در پوشهٔ همان دانشجو باشند */
 export function sanitizeRequestFormData(input: unknown, studentId: number):
   { ok: true; data: Record<string, RequestFormValue> } | { ok: false; error: string } {
   const bad = { ok: false as const, error: 'داده‌های فرم نامعتبر است.' };
   if (!input || typeof input !== 'object' || Array.isArray(input)) return bad;
   const entries = Object.entries(input);
-  if (entries.length > MAX_FORM_KEYS) return { ok: false, error: 'تعداد فیلدهای فرم بیش از حد مجاز است.' };
+  if (entries.length > MAX_FORM_KEYS) return { ok: false, error: 'تعداد فیلد‌های فرم بیش از حد مجاز است.' };
   const prefix = `requests/${studentId}/`;
   const isOwnKey = (k: unknown) => typeof k === 'string' && k.startsWith(prefix) && !k.includes('..');
   const data: Record<string, RequestFormValue> = {};

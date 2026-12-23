@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope } from '@/lib/term-scope';
 import { isDemoStudentUser } from '@/lib/demo-accounts';
@@ -42,6 +43,14 @@ export default async function StudentVirtualClassesPage() {
             دانشجو: {user.name}
             {me ? <> · شماره دانشجویی: <span dir="ltr">{me.studentCode || '—'}</span></> : ' · پروندهٔ دانشجویی یافت نشد'}
           </p>
+          <Link
+            href="/student/virtual-classes/recordings"
+            prefetch={false}
+            className="inline-block mt-2 px-3 py-1.5 rounded-lg bg-emerald-800 text-white font-bold text-2xs"
+          >
+            
+            <span aria-hidden="true">🎬</span> آرشیو ضبط‌های کلاس‌های من
+          </Link>
         </div>
         {/* کارت «وضعیت پیکربندی LMS/BBB» حذف شد — پیکربندی سرور کار مدیر
             است و دانشجو نه آن را تغییر می‌دهد و نه باید پیش از دیدن کلاس‌ها

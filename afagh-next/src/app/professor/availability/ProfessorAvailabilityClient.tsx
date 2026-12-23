@@ -4,8 +4,10 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { loadAvailabilityAction, saveAvailabilityAction, type AvailabilityCell } from './actions';
 import { DEMO_AVAILABILITY_SUMMARY } from '@/lib/demo-professor-data';
-import { buildTimeSlots, DEFAULT_SLOT_CONFIG, type TimeSlot } from '@/lib/time-slots';
+import { buildTimeSlots, DEFAULT_SLOT_CONFIG, parseTimeToMinutes, type TimeSlot } from '@/lib/time-slots';
 import { useToast } from '@/components/ui/Toast';
+import { isEvenWeekday, isOddWeekday } from '@/lib/availability-presets';
+import { contractTypeLabel } from '@/lib/professor-labels';
 
 export type SlotStatus = 'PREF' | 'AVAIL' | 'UNAVAIL';
 
@@ -38,14 +40,13 @@ const DAY_NAMES = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه'
 /** فقط برای زمانی که تنظیمات دانشگاه در دسترس نیست — همان الگوی پیش‌فرض سامانه */
 const FALLBACK_SLOTS: TimeSlot[] = buildTimeSlots(DEFAULT_SLOT_CONFIG);
 
-export default function ProfessorAvailabilityClient({ demo = false, professor, terms, initialTermId, timeSlots }: Props) {
+export default function ProfessorAvailabilityClient({ demo = false, professor, terms, initialTermId, timeSlots, openTermNote }: Props & { openTermNote?: string | null }) {
   /* پیام‌ها از توستِ سراسری (نه alert بومی) تا صفحهٔ ماتریس قفل نشود. */
   const toast = useToast();
   // زنگ‌ها از تنظیمات دانشگاه می‌آیند (۲ ساعته/۱٫۵ ساعته، ۰۷:۰۰ تا ۲۰:۰۰ و …)
   const slots: TimeSlot[] = timeSlots && timeSlots.length > 0 ? timeSlots : FALLBACK_SLOTS;
   const teachingSlots = slots.filter(s => !s.isBreak);
   const slotIds = teachingSlots.map(s => s.id);
-  const morningCut = Math.ceil(teachingSlots.length / 2);
   const slotById = new Map(slots.map(s => [s.id, s]));
 
   const [selectedTermId, setSelectedTermId] = useState<number>(
@@ -54,6 +55,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
   const [notes, setNotes] = useState<string>('');
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [prefillNote, setPrefillNote] = useState<string | null>(null);
   const [loadingAvail, setLoadingAvail] = useState<boolean>(true);
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -86,6 +88,9 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         setAvailability(grid);
         setNotes(res.notes ?? '');
         setIsSubmitted(true);
+        setPrefillNote(res.prefilled
+          ? `✅ ماتریس بر اساس برنامهٔ مصوب شما پیش‌پُر شد (${res.scheduledBlocks ?? 0} بازهٔ کلاس) — میتوانید تغییر دهید و ذخیره کنید.`
+          : null);
       }
     }).finally(() => { if (!cancelled) setLoadingAvail(false); });
     return () => { cancelled = true; };
@@ -109,15 +114,22 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
     const updated: { [d: number]: { [s: number]: SlotStatus } } = {};
     for (let d = 0; d < 7; d++) {
       updated[d] = {};
-      teachingSlots.forEach((slot, idx) => {
+      teachingSlots.forEach((slot) => {
         const s = slot.id;
         if (preset === 'ALL_PREF') updated[d][s] = 'PREF';
         else if (preset === 'CLEAR') updated[d][s] = 'UNAVAIL';
-        // «صبح» = نیمهٔ اول زنگ‌های روز، «بعدازظهر» = نیمهٔ دوم (مستقل از تعداد زنگ‌ها)
-        else if (preset === 'MORNING_ONLY') updated[d][s] = idx < morningCut ? 'PREF' : 'UNAVAIL';
-        else if (preset === 'AFTERNOON_ONLY') updated[d][s] = idx >= morningCut ? 'PREF' : 'UNAVAIL';
-        else if (preset === 'EVEN_DAYS') updated[d][s] = (d % 2 === 0) ? 'PREF' : 'UNAVAIL';
-        else if (preset === 'ODD_DAYS') updated[d][s] = (d % 2 === 1) ? 'PREF' : 'UNAVAIL';
+        /* «صبح/بعدازظهر» از روی ساعتِ شروعِ زنگ تشخیص داده میشود (درخواست ۱۴۰۵/۰۸/۲۸):
+           شروعِ پیشازظهر = صبح؛ شروع از ۱۲:۰۰ و بعد = بعدازظهر. تقسیمِ ایندکسیِ
+           قبلی («نیمهٔ اول زنگها») غلط بود — زنگِ ۱۳:۰۰ در ماتریسِ زنگِ کم،
+           «صبح» حساب میشد. */
+        else if (preset === 'MORNING_ONLY' || preset === 'AFTERNOON_ONLY') {
+          const startMin = parseTimeToMinutes(slot.startTime) ?? 0;
+          const isMorning = startMin < 12 * 60; // ۱۲:۰۰ خودش بعدازظهر حساب میشود
+          const want = preset === 'MORNING_ONLY' ? isMorning : !isMorning;
+          updated[d][s] = want ? 'PREF' : 'UNAVAIL';
+        }
+        else if (preset === 'EVEN_DAYS') updated[d][s] = isEvenWeekday(d) ? 'PREF' : 'UNAVAIL';
+        else if (preset === 'ODD_DAYS') updated[d][s] = isOddWeekday(d) ? 'PREF' : 'UNAVAIL';
       });
     }
     setAvailability(updated);
@@ -142,7 +154,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
     try {
       const res = await saveAvailabilityAction(selectedTermId, cells, notes);
       if (!res.ok) {
-        toast(res.error || 'خطا در ذخیرهٔ ماتریس.', 'error');
+        toast(((res.error || 'خطا در ذخیرهٔ ماتریس.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 'error');
         return;
       }
       setIsSubmitted(true);
@@ -150,7 +162,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
       setToastMessage('✅ ماتریس ساعات حضور شما در پایگاه داده ثبت شد و مبنای زمان‌بندی گروه است.');
       setTimeout(() => setToastMessage(null), 6000);
     } catch {
-      toast('خطا در ارتباط با سرور.', 'error');
+      toast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'error');
     } finally {
       setSaving(false);
     }
@@ -162,7 +174,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
     return (
       <div className="space-y-5" dir="rtl">
         <div className="card p-10 text-center space-y-2">
-          <div className="text-4xl">🗓️</div>
+          <div className="text-4xl"><span aria-hidden="true">🗓️</span></div>
           <h2 className="text-lg font-bold">هنوز داده‌ای ثبت نشده است</h2>
           <p className="text-sm text-gray-500 leading-7">
             برای دانشگاه شما هیچ نیمسالی تعریف نشده است. پس از ثبت نیمسال‌ها توسط اداره آموزش،
@@ -180,15 +192,17 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
       {toastMessage && (
         <div className="p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn">
           <div className="flex items-center gap-3">
-            <span className="text-xl">✅</span>
+            <span className="text-xl"><span aria-hidden="true">✅</span></span>
             <span>{toastMessage}</span>
           </div>
-          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs">✕</button>
+          <button onClick={() => setToastMessage(null)} className="text-white/60 hover:text-white text-xs" aria-label="بستن"><span aria-hidden="true">✕</span></button>
         </div>
       )}
 
-      {/* اطلاع‌رسانی صادقانه (بدون ادعای نهایی‌سازی ساختگی) */}
-      <div className="p-4 bg-gradient-to-r from-sky-900 via-indigo-900 to-blue-900 text-white rounded-2xl shadow-lg border border-sky-600/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      {/* اطلاع‌رسانی صادقانه (بدون ادعای نهایی‌سازی ساختگی)
+          بازخورد موبایل: در موبایل توضیحات مقدماتی لازم نیست — از `sm` به بالا
+          نمایش داده می‌شود؛ راهنمای رنگ‌ها داخل خودِ کارت ماتریس هست. */}
+      <div className="hidden sm:flex p-4 bg-gradient-to-r from-sky-900 via-indigo-900 to-blue-900 text-white rounded-2xl shadow-lg border border-sky-600/60 flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 font-extrabold text-2xs">
@@ -207,35 +221,33 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
           href="/professor/schedule"
           className="px-4 py-2 rounded-xl bg-white text-indigo-950 font-extrabold text-xs shadow hover:bg-sky-50 transition shrink-0 flex items-center gap-1.5"
         >
-          <span>🗓️ برنامه هفتگی تدریس</span>
+          <span><span aria-hidden="true">🗓️</span> برنامه هفتگی تدریس</span>
           <span>←</span>
         </Link>
       </div>
 
-      {/* Header Profile Card */}
-      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
+      {/* Header Profile Card — در موبایل فشرده: زیرنویس توضیحی و برچسب‌های
+          اضافی پنهان‌اند تا فقط عنوان + نیمسال + نام و سقف بماند. */}
+      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-indigo-700/50 space-y-3 sm:space-y-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
-                کارتابل اعضای هیئت علمی و اساتید
-              </span>
-              <span className="text-xs text-indigo-200">فرم اعلام آمادگی تدریس</span>
-            </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              🗓️ فرم اعلام ساعات حضور، اولویت‌ها و زمان‌بندی تدریس
+            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight">
+              
+              <span aria-hidden="true">🗓️</span> فرم اعلام ساعات حضور و اولویت‌های تدریس
             </h1>
+            <p className="hidden sm:block mt-1 text-xs text-indigo-200">ساعات حضور خود را برای نیمسال انتخاب‌شده ثبت کنید تا در برنامه‌ریزی دروس لحاظ شود.</p>
           </div>
 
           <div className="flex items-center gap-2">
             <Link prefetch={false} href="/professor/schedule" className="px-3.5 py-2 rounded-xl bg-indigo-700/80 hover:bg-indigo-600 text-white font-bold text-xs border border-indigo-500/50 transition">
-              🗓️ برنامه هفتگی من
+              
+              <span aria-hidden="true">🗓️</span> برنامه هفتگی من
             </Link>
           </div>
         </div>
 
-        {/* Selected Term & Profile Summary */}
-        <div className="bg-white/10 backdrop-blur-md p-3.5 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        {/* Selected Term & Profile Summary — در موبایل یک‌ستونه و فشرده */}
+        <div className="bg-white/10 backdrop-blur-md p-3 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 text-2xs sm:text-xs">
           <div>
             <label className="text-indigo-200 font-bold block mb-1">نیمسال تحصیلی مقصد:</label>
             <select
@@ -254,11 +266,11 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             <div className="font-extrabold text-white">
               {professor.name}
               {professor.academicRank || professor.contractType || professor.departmentName
-                ? ` (${[professor.academicRank, professor.contractType].filter(Boolean).join(' — ')})`
+                ? ` (${[professor.academicRank, professor.contractType ? contractTypeLabel(professor.contractType) : ''].filter(Boolean).join(' — ')})`
                 : ''}
             </div>
             {professor.departmentName && (
-              <div className="text-2xs text-indigo-200 mt-0.5">گروه آموزشی: {professor.departmentName}</div>
+              <div className="hidden sm:block text-2xs text-indigo-200 mt-0.5">گروه آموزشی: {professor.departmentName}</div>
             )}
           </div>
 
@@ -273,38 +285,49 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         </div>
       </div>
 
-      {/* Interactive Availability Matrix */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
-          <div>
-            <h3 className="font-extrabold text-slate-900 text-base">
-              ماتریس اعلام ساعات حضور هفتگی برای {currentTerm?.title}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              روی هر خانه کلیک کنید تا وضعیت آن بین <b>🟩 اولویت اصلی (سبز)</b>، <b>🟨 در صورت نیاز (زرد)</b> و <b>🟥 عدم امکان حضور (قرمز)</b> تغییر کند.
-            </p>
-          </div>
-
-          {/* Presets */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button onClick={() => applyPreset('ALL_PREF')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-bold text-2xs hover:bg-emerald-200 transition">🟢 حضور کامل</button>
-            <button onClick={() => applyPreset('MORNING_ONLY')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-2xs hover:bg-amber-200 transition">☀️ فقط صبح‌ها</button>
-            <button onClick={() => applyPreset('AFTERNOON_ONLY')} className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 font-bold text-2xs hover:bg-blue-200 transition">🌆 فقط بعدازظهرها</button>
-            <button onClick={() => applyPreset('EVEN_DAYS')} className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 font-bold text-2xs hover:bg-purple-200 transition">📅 روزهای زوج</button>
-            <button onClick={() => applyPreset('CLEAR')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 font-bold text-2xs hover:bg-rose-200 transition">🔴 مسدودسازی</button>
-          </div>
+      {/* Interactive Availability Matrix — بازطراحی موبایل:
+          کارت باریک‌تر، عنوان و راهنمای کوتاه‌تر، جدول با حداقل عرضِ کمتر و
+          خانه‌های فشرده (بدون زیرمتن) تا اسکرول افقی کوتاه‌تر و خوانا باشد. */}
+      <div className="bg-white rounded-2xl p-3.5 sm:p-5 shadow-sm border border-slate-200 space-y-3 sm:space-y-4">
+        {/* اطلاعیه‌ها بالای دکمه‌ها — دکمه‌های preset همه در یک ردیف (درخواست ۱۴۰۵/۰۸/۲۸) */}
+        {openTermNote && (
+          <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-2xs font-bold text-sky-900 print:hidden">{openTermNote}</div>
+        )}
+        {prefillNote && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-2xs font-bold text-emerald-900 print:hidden">{prefillNote}</div>
+        )}
+        <div className="pb-2 sm:pb-3 border-b border-slate-200">
+          <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
+            ماتریس اعلام ساعات حضور هفتگی برای {currentTerm?.title}
+          </h3>
+          <p className="text-2xs sm:text-xs text-slate-500 mt-0.5">
+            روی هر خانه کلیک کنید تا وضعیت آن بین <b><span aria-hidden="true">🟩</span> اولویت اصلی (سبز)</b>، <b><span aria-hidden="true">🟨</span> در صورت نیاز (زرد)</b> و <b><span aria-hidden="true">🟥</span> عدم امکان حضور (قرمز)</b> تغییر کند.
+          </p>
         </div>
 
-        {/* Matrix Grid */}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs rt">
+        {/* Presets — یک ردیفِ ثابت؛ در نمایشگرِ باریک اسکرول افقی */}
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto">
+            <button onClick={() => applyPreset('ALL_PREF')} className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 font-bold text-2xs hover:bg-emerald-200 transition whitespace-nowrap"><span aria-hidden="true">🟢</span> حضور کامل</button>
+            <button onClick={() => applyPreset('MORNING_ONLY')} className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-2xs hover:bg-amber-200 transition whitespace-nowrap"><span aria-hidden="true">☀️</span> فقط صبح‌ها</button>
+            <button onClick={() => applyPreset('AFTERNOON_ONLY')} className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 font-bold text-2xs hover:bg-blue-200 transition whitespace-nowrap"><span aria-hidden="true">🌆</span> فقط بعدازظهر‌ها</button>
+            <button onClick={() => applyPreset('EVEN_DAYS')} className="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 font-bold text-2xs hover:bg-purple-200 transition whitespace-nowrap"><span aria-hidden="true">📅</span> روز‌های زوج</button>
+            <button onClick={() => applyPreset('ODD_DAYS')} className="px-2.5 py-1 rounded-lg bg-violet-100 text-violet-900 font-bold text-2xs hover:bg-violet-200 transition whitespace-nowrap"><span aria-hidden="true">🗓️</span> روز‌های فرد</button>
+            <button onClick={() => applyPreset('CLEAR')} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 font-bold text-2xs hover:bg-rose-200 transition whitespace-nowrap"><span aria-hidden="true">🔴</span> مسدودسازی</button>
+        </div>
+
+        {/* Matrix Grid — در موبایل عرض کمتر + خانه‌های فشرده */}
+        <div className="overflow-x-auto rt-wrap -mx-1 px-1">
+          <table className="w-full border-collapse text-xs rt rt--scroll min-w-[520px] sm:min-w-[760px]">
+              <caption className="sr-only">جدول ساعات حضور استاد</caption>
             <thead>
               <tr className="bg-slate-900 text-white text-center">
-                <th className="p-3 border border-slate-800 w-28 font-extrabold">روز هفته</th>
+                <th scope="col" className="p-2 sm:p-3 border border-slate-800 w-16 sm:w-28 font-extrabold text-2xs sm:text-xs">روز هفته</th>
                 {slots.map(slot => (
-                  <th key={slot.id} className="p-3 border border-slate-800 font-extrabold">
+                  <th scope="col" key={slot.id} className="p-1.5 sm:p-3 border border-slate-800 font-extrabold text-2xs sm:text-xs">
+                    {/* فقط یک بار ساعت نمایش داده می‌شود: خودِ `slot.label`
+                        («۱۱:۲۰ الی ۱۲:۵۰») کافی است؛ خط دوم تکراری بود و
+                        accessible name دوبارهٔ ساعت می‌ساخت. */}
                     <div>{slot.label}</div>
-                    <div className="text-3xs text-slate-300 font-normal mt-0.5">{slot.startTime} الی {slot.endTime}</div>
                   </th>
                 ))}
               </tr>
@@ -312,13 +335,13 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             <tbody>
               {DAY_NAMES.map((dayName, dayIdx) => (
                 <tr key={dayIdx} className={dayIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                  <td className="p-3 border border-slate-200 font-extrabold text-center bg-slate-100 text-slate-900">
+                  <td className="p-2 sm:p-3 border border-slate-200 font-extrabold text-center bg-slate-100 text-slate-900 text-2xs sm:text-xs">
                     {dayName}
                   </td>
                   {slots.map(slot => {
                     if (slot.isBreak) {
                       return (
-                        <td key={slot.id} className="p-2 border border-slate-200 bg-slate-100 text-slate-400 text-center font-bold text-3xs">
+                        <td key={slot.id} className="p-1.5 sm:p-2 border border-slate-200 bg-slate-100 text-slate-400 text-center font-bold text-3xs">
                           نماز و استراحت
                         </td>
                       );
@@ -330,17 +353,17 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
                       <td
                         key={slot.id}
                         onClick={() => toggleSlot(dayIdx, slot.id)}
-                        className="p-2 border border-slate-200 cursor-pointer select-none transition hover:opacity-90"
+                        className="p-1 sm:p-2 border border-slate-200 cursor-pointer select-none transition hover:opacity-90"
                       >
-                        <div className={`p-3 rounded-xl text-center font-extrabold text-xs transition border flex flex-col items-center justify-center gap-0.5 shadow-xs ${
+                        <div className={`p-1.5 sm:p-3 rounded-xl text-center font-extrabold text-2xs sm:text-xs leading-tight transition border flex flex-col items-center justify-center gap-0.5 shadow-xs ${
                           status === 'PREF'
                             ? 'bg-emerald-600 text-white border-emerald-700 shadow-emerald-200'
                             : status === 'AVAIL'
                             ? 'bg-amber-100 text-amber-900 border-amber-300'
                             : 'bg-rose-100 text-rose-900 border-rose-300'
                         }`}>
-                          <span>{status === 'PREF' ? '🟩 اولویت اصلی' : status === 'AVAIL' ? '🟨 در صورت لزوم' : '🟥 عدم حضور'}</span>
-                          <span className="text-[9px] opacity-80">
+                          <span>{status === 'PREF' ? <><span aria-hidden="true">{"🟩"}</span>{" اولویت اصلی"}</> : status === 'AVAIL' ? <><span aria-hidden="true">{"🟨"}</span>{" در صورت لزوم"}</> : <><span aria-hidden="true">{"🟥"}</span>{" عدم حضور"}</>}</span>
+                          <span className="hidden sm:block text-[9px] opacity-80">
                             {status === 'PREF' ? 'اولویت تدریس' : status === 'AVAIL' ? 'ساعت آزاد' : 'خارج از دانشگاه'}
                           </span>
                         </div>
@@ -362,15 +385,15 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             value={notes}
             onChange={e => setNotes(e.target.value)}
             rows={2}
-            placeholder="مثال: روزهای سه‌شنبه به علت طرح پژوهشی خارج از دانشگاه هستم؛ کلاس‌های عملی بعدازظهر باشند..."
+            placeholder="مثال: روز‌های سه‌شنبه به علت طرح پژوهشی خارج از دانشگاه هستم؛ کلاس‌های عملی بعدازظهر باشند..."
             className="w-full border border-slate-300 rounded-xl p-3 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500"
           />
         </div>
 
-        {/* Submit Bar */}
-        <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+        {/* Submit Bar — در موبایل راهنما بالا (شکسته) و دکمه تمام‌عرض */}
+        <div className="pt-3 border-t border-slate-200 flex flex-col items-stretch sm:items-center justify-between gap-3">
           {loadingAvail && <span className="text-2xs text-slate-400 font-bold">در حال بارگذاری ماتریس از سرور…</span>}
-          <div className="flex items-center gap-3 text-xs text-slate-600 font-bold">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs sm:text-xs text-slate-600 font-bold">
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-emerald-600"></span> اولویت اصلی</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-200 border border-amber-400"></span> قابل حضور</span>
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-200 border border-rose-400"></span> عدم امکان حضور</span>
@@ -379,9 +402,9 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
           <button
             onClick={handleSubmit}
             disabled={saving || loadingAvail || !selectedTermId}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 hover:to-emerald-900 text-white font-extrabold text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-50"
+            className="w-full sm:w-auto justify-center px-6 py-3 sm:py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 hover:to-emerald-900 text-white font-extrabold text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-50"
           >
-            <span>{saving ? 'در حال ذخیره…' : '🚀 ثبت ماتریس ساعات حضور (پایگاه داده)'}</span>
+            <span>{saving ? 'در حال ذخیره…' : <><span aria-hidden="true">{"🚀"}</span>{" ثبت ماتریس ساعات حضور (پایگاه داده)"}</>}</span>
           </button>
         </div>
       </div>

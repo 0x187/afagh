@@ -17,7 +17,7 @@ const FALLBACK_UNI: ShowcaseUniversity = { id: 0, code: 'AFAGH', title: 'دان�
 
 /**
  * ویترین عمومی صفحه ورود (بدون نیاز به نشست):
- * دانشگاه منتخب + اطلاعیه‌ها و اسلایدهای فعال (سراسری + همان دانشگاه).
+ * دانشگاه منتخب + اطلاعیه‌ها و اسلاید‌های فعال (سراسری + همان دانشگاه).
  * اگر جدول‌ها هنوز میگریت نشده باشند، خالیِ امن برمی‌گرداند تا /login نخوابد.
  */
 export async function getLoginShowcase(universityCode?: string | null): Promise<LoginShowcase> {

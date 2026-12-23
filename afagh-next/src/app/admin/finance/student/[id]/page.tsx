@@ -1,10 +1,11 @@
 ﻿import Link from 'next/link';
+import { toJalaliDisplay } from '@/lib/shamsi';
+import ExportWordButton from '@/components/ExportWordButton';
 import { notFound } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
 import { getStudentFinance, computeFormulaTuition } from '@/lib/finance-engine';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { buildTranscriptCourses } from '@/lib/transcript-courses';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import FinancialTranscript from '@/components/FinancialTranscript';
 import FinancialTranscriptFlat from '@/components/FinancialTranscriptFlat';
@@ -28,15 +29,18 @@ const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
 /** تاریخ شمسی خوانا؛ تهی → خط تیره */
 function jdate(d: string | Date | null | undefined): string {
-  if (!d) return '—';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+  // گارد شمسی: برچسب ذخیرهشده («1405-10-22») را سالِ میلادی تفسیر نکن.
+  return toJalaliDisplay(d);
 }
 
 export default async function StudentFinancePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ format?: string }> }) {
-  await requireRole(FINANCE);
+  const me = await requireRole(FINANCE);
+  // صادرکنندهٔ کارنامهٔ مالی: نام کاربر جاری + نخستین نقش اداری (الگوی کارنامهٔ تحصیلی)
+  const roleLabels = (await import('@/lib/panel-links')).ROLE_LABELS;
+  const issuerRole = me.roles
+    .filter(r => r !== 'STUDENT')
+    .map(r => roleLabels[r] ?? r)
+    .find(Boolean) ?? 'کارتابل سامانه';
 
   const { id } = await params;
   const studentId = Number(id);
@@ -110,6 +114,11 @@ const fin = await getStudentFinance(studentId, {
     courses: courseMap[t.termId]?.lines ?? [],
     coursesBasis: courseMap[t.termId]?.basis,
     tariffGroupCode: courseMap[t.termId]?.tariffGroupCode ?? null,
+    // چهار کد سربرگ ترم کارنامهٔ نوع الف (همگی از دیتابیس، هیچ عددی سختکد نشده)
+    variablePriceCode: courseMap[t.termId]?.variablePriceCode ?? null,
+    fixedPriceCode: courseMap[t.termId]?.fixedPriceCode ?? null,
+    initialFixedPriceCode: courseMap[t.termId]?.initialFixedPriceCode ?? null,
+    initialVariablePriceCode: courseMap[t.termId]?.initialVariablePriceCode ?? null,
   }));
 
   // نوع الف = کارتی · نوع ب = تخت — هر دو دقیقاً یک قرارداد پراپ دارند
@@ -117,22 +126,16 @@ const fin = await getStudentFinance(studentId, {
 
   return (
     <div className="space-y-4" dir="rtl">
-      {/* ── سربرگ premium (بدون دکمه‌های عملیاتی؛ آنها زیر سربرگ با استایل خودشان) ── */}
+      {/* ── سربرگ premium (بدون دکمه‌های عملیاتی؛ آن‌ها زیر سربرگ با استایل خودشان) ── */}
       <div className="print:hidden">
         <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-lg font-black sm:text-xl">📄 کارنامهٔ مالی دانشجو</h1>
+              <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📄</span> کارنامهٔ مالی دانشجو</h1>
               <p className="mt-1 text-xs text-emerald-50/90">
                 {student.fullName} — {student.studentCode || 'بدون شمارهٔ دانشجویی'}
               </p>
             </div>
-            <Link prefetch={false}
-              href="/admin/finance"
-              className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
-            >
-              ↩️ بازگشت به کارتابل
-            </Link>
           </div>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -157,8 +160,13 @@ const fin = await getStudentFinance(studentId, {
           <span className={`rounded-lg border px-2.5 py-1.5 text-2xs font-bold ${approval ? 'border-emerald-400/50 bg-emerald-400/20 text-emerald-100' : 'border-amber-400/50 bg-amber-400/20 text-amber-100'}`}>
             {approval
               ? `✅ تأییدشده برای چاپ معتبر${approval.trackingCode ? ` — ${approval.trackingCode}` : ''}`
-              : '⏳ بدون تأیید کارشناس مالی (QR برای دانشجو غیرفعال)'}
+              : <><span aria-hidden="true">{"⏳"}</span>{" بدون تأیید کارشناس مالی (QR برای دانشجو غیرفعال)"}</>}
           </span>
+          <ExportWordButton
+            targetSelector=".print-area"
+            fileName={`کارنامه-مالی-${student.studentCode ?? studentId}`}
+            label="📄 Word"
+          />
         </div>
       </div>
 
@@ -172,7 +180,9 @@ const fin = await getStudentFinance(studentId, {
           logoUrl={logoUrl}
           issuedAt={jdate(new Date())}
           viewerRole="FINANCE"
-          verifyBlock={financeVerify ? <FinanceVerifyBlock url={financeVerify.url} qr={financeVerify.qr} expiresAt={financeVerify.expiresAt} /> : undefined}
+          issuerName={me.name}
+          issuerRole={issuerRole}
+          verifyBlock={financeVerify ? <FinanceVerifyBlock url={financeVerify.url} qr={financeVerify.qr} expiresAt={financeVerify.expiresAt} code={financeVerify.code} /> : undefined}
           cheques={fin.cheques.map((c) => ({
             id: c.id, chequeNo: c.chequeNo, bankName: c.bankName,
             amount: Number(c.amount), dueDate: c.dueDate, status: c.status,
@@ -188,7 +198,8 @@ const fin = await getStudentFinance(studentId, {
                   شهریهٔ ترم جاری با ضریب افزایشی
                   {enhancedTuition.overrideId !== null && (
                     <span className="mr-2 rounded-full bg-violet-100 px-2 py-0.5 text-3xs text-violet-800">
-                      🎯 فرمول ویژه
+                      
+                      <span aria-hidden="true">🎯</span> فرمول ویژه
                     </span>
                   )}
                 </h4>

@@ -18,7 +18,7 @@ export type SavedReportRow = {
   config: SavedReportConfig;
 };
 
-/** گزینه‌های پویای فیلترها */
+/** گزینه‌های پویای فیلتر‌ها */
 export type CatalogOptions = {
   terms: { value: string; label: string }[];
   financialTerms: { value: string; label: string }[];

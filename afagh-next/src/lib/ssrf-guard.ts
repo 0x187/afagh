@@ -2,7 +2,7 @@
  * گارد SSRF برای نشانی‌های بیرونی (تنظیمات مدیر + اتصال ثمین + وب‌هوک گردش کار).
  * - فقط https (بدون userinfo)
  * - allow-list میزبان به‌ازای هر یکپارچه‌سازی (اختیاری)
- * - بررسی DNS: همهٔ رکوردهای A/AAAA باید عمومی باشند (نه خصوصی/لوپ‌بک/لینک‌لوکال)
+ * - بررسی DNS: همهٔ رکورد‌های A/AAAA باید عمومی باشند (نه خصوصی/لوپ‌بک/لینک‌لوکال)
  * - نشانی‌های IPv4 جاسازی‌شده در IPv6 (::ffff:127.0.0.1) و NAT64 (64:ff9b::/96)
  *   پیش از بررسی رنج، به IPv4 باز می‌شوند تا دور زدن ممکن نباشد.
  * - ریدایرکت دستی: هر مقصد پیش از دنبال‌کردن دوباره اعتبارسنجی می‌شود
@@ -47,7 +47,7 @@ const PRESET_HOSTS: Record<string, string[]> = {
   PAY_CALLBACK_URL: [],
 };
 
-/** کلیدهای صرفاً لینکی (سرور به آن‌ها fetch نمی‌زند) — بررسی DNS لازم ندارند. */
+/** کلید‌های صرفاً لینکی (سرور به آن‌ها fetch نمی‌زند) — بررسی DNS لازم ندارند. */
 export const LINK_ONLY_KEYS = new Set(['PUBLIC_BASE_URL', 'PAY_CALLBACK_URL', 'SAJJAD_PORTAL_URL']);
 
 export function isPrivateIPv4(ip: string): boolean {
@@ -161,7 +161,7 @@ export interface AssertSafeUrlOptions {
   settingKey?: string;
   /** میزبان‌های مجاز صریح — اگر خالی باشد فقط DNS/سینتکس بررسی می‌شود */
   allowedHosts?: readonly string[];
-  /** بررسی DNS انجام شود؟ (برای کلیدهای لینکی false) */
+  /** بررسی DNS انجام شود؟ (برای کلید‌های لینکی false) */
   dnsCheck?: boolean;
 }
 

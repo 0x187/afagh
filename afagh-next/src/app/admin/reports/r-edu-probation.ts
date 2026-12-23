@@ -23,7 +23,7 @@ const PROB = sql`(COALESCE(sts."isProbation", 0) = 1 OR COALESCE(sts."calculated
  *
  * 🔒 چرا از JSON خام نمی‌خوانیم؟ چون آیین‌نامه‌های ۱۳۹۱/۱۳۹۳/۱۴۰۲ یک متن‌اند و
  * تفاوت مقطعی در `levels` است: گروه **SHORT** (کاردانی پیوسته/ناپیوسته و
- * کارشناسی ناپیوسته — کدهای سما ۱/۵/۹/۱۰ و سید AD) سقف مشروطی **۲** دارد و
+ * کارشناسی ناپیوسته — کد‌های سما ۱/۵/۹/۱۰ و سید AD) سقف مشروطی **۲** دارد و
  * گروه LONG (پیوسته) **۳**؛ همچنین کف واحد ۱۴ برای آن گروه.
  */
 type LevelCaps = {
@@ -125,7 +125,7 @@ async function probationChains(f: ReportFilters): Promise<ReportResult> {
 }
 
 // سقف/کف واحد از **آیین‌نامهٔ همان مقطع** خوانده می‌شود (regular/probation/summer)
-// و تنها اخذهای جاری (REGISTERED/PENDING_COUNCIL) شمرده می‌شوند — هم‌راستا با
+// و تنها اخذ‌های جاری (REGISTERED/PENDING_COUNCIL) شمرده می‌شوند — هم‌راستا با
 // موتور انتخاب واحد. پیش‌تر کف ثابت ۱۲ و سقف COALESCE(...,20) بود ⇒ سقف ۱۴ مشروط
 // و کف ۱۴ ارشد هرگز اعمال نمی‌شد.
 async function unitCapViolations(f: ReportFilters): Promise<ReportResult> {
@@ -146,7 +146,7 @@ async function unitCapViolations(f: ReportFilters): Promise<ReportResult> {
 
   const from = sql`FROM enrollments e JOIN course_offerings o ON o.id = e."offeringId" JOIN courses c ON c.id = o."courseId" JOIN academic_terms t ON t.id = o."termId" JOIN students s ON s.id = e."studentId" JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"`;
   const conds = [
-    // فقط اخذهای جاری — حذف‌شده/لیست انتظار/معادل‌شده در سقف واحد اثر ندارند
+    // فقط اخذ‌های جاری — حذف‌شده/لیست انتظار/معادل‌شده در سقف واحد اثر ندارند
     sql`e.status IN ('REGISTERED', 'PENDING_COUNCIL')`,
     ...(f.term ? [sql`t."termCode" = ${f.term}`] : []),
     ...studentWhere(f),
@@ -162,7 +162,7 @@ async function unitCapViolations(f: ReportFilters): Promise<ReportResult> {
     sql`s."studentCode", u."firstName", u."lastName", t."termCode", m.name, s.id, s."regulationId", t."isSummer", t."termCode"`,
     sql`${unitsSum} > ${effMax} OR ${unitsSum} < ${effMin}`,
   );
-  r.summary = `${r.total.toLocaleString('fa-IR')} مورد تخطی سقف/کف واحد (سقف و کف از آیین‌نامهٔ مقطع؛ فقط اخذهای جاری)`;
+  r.summary = `${r.total.toLocaleString('fa-IR')} مورد تخطی سقف/کف واحد (سقف و کف از آیین‌نامهٔ مقطع؛ فقط اخذ‌های جاری)`;
   return r;
 }
 

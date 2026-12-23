@@ -21,7 +21,7 @@ import { getLockState, invalidateTimeControlCache } from '@/lib/finance-time-con
 
 export const dynamic = 'force-dynamic';
 
-// کلیدهای مجوز — همان FINANCE صفحات و مسیرهای مالی موجود
+// کلید‌های مجوز — همان FINANCE صفحات و مسیر‌های مالی موجود
 const FINANCE = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE'];
 
 const log = createLogger({ mod: 'finance.time-control' });
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   }
   const parsed = periodSchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: 'پارامترهای نامعتبر (نام دوره، تاریخ شروع و پایان الزامی است)' }, { status: 400 });
+    return NextResponse.json({ error: 'پارامتر‌های نامعتبر (نام دوره، تاریخ شروع و پایان الزامی است)' }, { status: 400 });
   }
   const { id, periodName, isLocked } = parsed.data;
 

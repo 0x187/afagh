@@ -22,7 +22,7 @@ export default function UniversitySwitcher({
         const v = e.target.value;
         if (v && v !== currentCode) router.push(`/login?u=${v}`);
       }}
-      className="cursor-pointer rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-[12px] font-bold text-emerald-50 backdrop-blur hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-emerald-300/60"
+      className="cursor-pointer rounded-xl border border-slate-300 bg-white/80 px-3 py-1.5 text-[12px] font-bold text-slate-700 backdrop-blur hover:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 dark:border-white/25 dark:bg-white/10 dark:text-emerald-50 dark:hover:bg-white/20 dark:focus:ring-emerald-300/60"
     >
       {universities.map(u => (
         <option key={u.code} value={u.code} className="text-slate-900">

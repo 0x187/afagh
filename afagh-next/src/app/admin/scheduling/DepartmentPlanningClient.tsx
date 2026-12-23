@@ -4,10 +4,10 @@
  * کارتابل یکپارچهٔ برنامه‌ریزی درسی و چیدمان متمرکز مدیر گروه — نقطهٔ ورود.
  *
  * ساختار پس از جراحی این دور (فایل قبلی ۲۳۵۸ خط بود):
- *   types.ts              قرارداد داده (بدون React)
- *   planning-core.ts      منطق خالص: نگاشت‌ها، بار واحد، فیلترها، KPI — قابل Unit Test
- *   PlanningProvider.tsx  تنها جای وضعیت: ۴۰ useState + Server Actionها + مشتقات
- *   components/*          ۷ تب + بنر/نوار تب/توست/مودال — هر فایل فقط رندر خودش
+ * types.ts قرارداد داده (بدون React)
+ * planning-core.ts منطق خالص: نگاشت‌ها، بار واحد، فیلتر‌ها، KPI — قابل Unit Test
+ * PlanningProvider.tsx تنها جای وضعیت: ۴۰ useState + Server Actionها + مشتقات
+ * components/* ۷ تب + بنر/نوار تب/توست/مودال — هر فایل فقط رندر خودش
  *
  * چرا Context و نه props؟ state بین تب‌ها مشترک است (تغییر نیمسال روی همه تب‌ها
  * اثر می‌گذارد، «برنامه ⬅️» از تب ۲ تب ۵ را هدف می‌گیرد و…). تب‌ها state خودی ندارند،
@@ -26,11 +26,11 @@ import { PlanningProvider, type PlanningScope } from './PlanningProvider';
 import PlanningShell from './components/PlanningShell';
 
 export default function DepartmentPlanningClient({
-  initial, tab, timeSlots, scope = 'admin',
+ initial, tab, timeSlots, scope = 'admin',
 }: { initial: SchedulingWorkspace; tab?: string | null; timeSlots?: TimeSlot[]; scope?: PlanningScope }) {
-  return (
-    <PlanningProvider initial={initial} tab={tab} timeSlots={timeSlots} scope={scope}>
-      <PlanningShell />
-    </PlanningProvider>
-  );
+ return (
+ <PlanningProvider initial={initial} tab={tab} timeSlots={timeSlots} scope={scope}>
+ <PlanningShell />
+ </PlanningProvider>
+ );
 }

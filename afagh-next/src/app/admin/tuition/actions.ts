@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { academic_terms, term_financial_rules, tuition_rules } from '@/db/schema';
+import { academic_terms, majors, term_financial_rules, tuition_rules } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { assertServerActionOrigin } from '@/lib/security';
 import { getCurrentUniversity } from '@/lib/university-scope';
@@ -15,6 +15,7 @@ const FINANCE = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE'];
 export type FeeRuleInput = {
   id?: number;
   degreeLevelId?: number | null;
+  majorId?: number | null;
   termType?: string | null;
   offeringType?: string | null;
   fixedTuition: number;
@@ -39,14 +40,35 @@ export async function saveFeeRuleAction(input: FeeRuleInput): Promise<{ ok: bool
   if (!og.ok) return { ok: false, error: og.error };
   await requireRole(FINANCE);
 
+  const uni = await getCurrentUniversity().catch(() => null);
+  if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
+
   const fixedTuition = numOr(input.fixedTuition);
   const perUnitTuition = numOr(input.perUnitTuition);
   if (fixedTuition === 0 && perUnitTuition === 0) {
     return { ok: false, error: 'دست‌کم یکی از مقادیر «شهریهٔ ثابت» یا «شهریهٔ هر واحد» باید بزرگ‌تر از صفر باشد.' };
   }
 
+  const requestedDegreeLevelId = input.degreeLevelId ? Number(input.degreeLevelId) : null;
+  const majorId = input.majorId ? Number(input.majorId) : null;
+  let degreeLevelId = requestedDegreeLevelId;
+  if (majorId) {
+    const [major] = await db.select({ id: majors.id, degreeLevelId: majors.degreeLevelId }).from(majors)
+      .where(and(
+        eq(majors.id, majorId),
+        or(eq(majors.universityId, uni.id), isNull(majors.universityId)),
+      )).limit(1);
+    if (!major) return { ok: false, error: 'رشتهٔ انتخاب‌شده در این دانشگاه تعریف نشده است.' };
+    if (requestedDegreeLevelId && major.degreeLevelId !== requestedDegreeLevelId) {
+      return { ok: false, error: 'رشتهٔ انتخاب‌شده با مقطع انتخابی هم‌خوانی ندارد.' };
+    }
+    // مقطعِ رشته منبع معتبر است؛ حتی اگر کلاینت آن را خالی فرستاده باشد.
+    degreeLevelId = major.degreeLevelId;
+  }
+
   const row = {
-    degreeLevelId: input.degreeLevelId ? Number(input.degreeLevelId) : null,
+    degreeLevelId,
+    majorId,
     termType: clean(input.termType),
     offeringType: clean(input.offeringType),
     // در جدول یکپارچه، «شهریهٔ هر واحد» در هر سه سطل (نظری/عملی/عمومی) یکسان می‌نشیند
@@ -61,12 +83,10 @@ export async function saveFeeRuleAction(input: FeeRuleInput): Promise<{ ok: bool
   };
 
   if (input.id) {
-    const uni = await getCurrentUniversity().catch(() => null);
-    if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
-    const [row] = await db.select({ universityId: tuition_rules.universityId })
+    const [existing] = await db.select({ universityId: tuition_rules.universityId })
       .from(tuition_rules).where(eq(tuition_rules.id, Number(input.id))).limit(1);
-    if (!row) return { ok: false, error: 'قاعده یافت نشد.' };
-    if (row.universityId !== null && row.universityId !== uni.id) {
+    if (!existing) return { ok: false, error: 'قاعده یافت نشد.' };
+    if (existing.universityId !== null && existing.universityId !== uni.id) {
       return { ok: false, error: 'قاعده متعلق به دانشگاه دیگری است.' };
     }
     await db.update(tuition_rules).set(row).where(and(
@@ -74,8 +94,6 @@ export async function saveFeeRuleAction(input: FeeRuleInput): Promise<{ ok: bool
       or(eq(tuition_rules.universityId, uni.id), isNull(tuition_rules.universityId)),
     ));
   } else {
-    const uni = await getCurrentUniversity().catch(() => null);
-    if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
     await db.insert(tuition_rules).values({ ...row, universityId: uni.id });
   }
 
@@ -176,6 +194,7 @@ export async function importLegacyFeeRulesAction(): Promise<{
             ? isNull(tuition_rules.degreeLevelId)
             : eq(tuition_rules.degreeLevelId, d.degreeLevelId),
           eq(tuition_rules.termType, d.termType),
+          isNull(tuition_rules.majorId),
           isNull(tuition_rules.offeringType),
           d.effectiveFromYear == null
             ? isNull(tuition_rules.entryYearFrom)

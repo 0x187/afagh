@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const log = createLogger({ mod: 'cron.scheduled-warnings' });
 const ACTION = 'CRON_SCHED_WARNINGS';
 
-// ارسال هشدارهای زمان‌بندی‌شدهٔ دانشجو در موعد مقرر — روی همهٔ کانال‌های
+// ارسال هشدار‌های زمان‌بندی‌شدهٔ دانشجو در موعد مقرر — روی همهٔ کانال‌های
 // فعال (داخل‌پورتال، پیامک، تلگرام/بله/ایتا/سروش/ای‌گپ).
 // فراخوانی فقط ماشین‌به‌ماشین: هدر x-cron-secret برابر SCHED_WARN_CRON_SECRET.
 // GET فقط وضعیت است (بدون اثر جانبی)؛ اجرای واقعی فقط با POST.
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, durationMs, ...result });
   } catch (e) {
     log.error('cron_sched_warnings_failed', { error: (e as Error)?.message });
-    return NextResponse.json({ ok: false, error: 'ارسال هشدارهای زمان‌بندی‌شده ناموفق بود؛ دوباره تلاش کنید.' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: 'ارسال هشدار‌های زمان‌بندی‌شده ناموفق بود؛ دوباره تلاش کنید.' }, { status: 500 });
   }
 }
 
@@ -79,6 +79,6 @@ export async function GET(req: NextRequest) {
     ok: true,
     dryRun: true,
     status: 'آماده',
-    hint: 'اجرای واقعی ارسال هشدارها فقط با POST انجام می‌شود.',
+    hint: 'اجرای واقعی ارسال هشدار‌ها فقط با POST انجام می‌شود.',
   });
 }

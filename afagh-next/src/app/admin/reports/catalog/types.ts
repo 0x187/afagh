@@ -12,13 +12,13 @@
  *   ۲) اگر کاتالوگ داده بود، هر کسی که به جدول دسترسی داشت می‌توانست
  *      عبارت دلخواه تزریق کند. کاتالوگِ کدی یعنی «سطح حمله صفر».
  *
- *  مقدارِ فیلترها تنها چیزی است که کاربر تعیین می‌کند و همیشه به‌صورت
+ *  مقدارِ فیلتر‌ها تنها چیزی است که کاربر تعیین می‌کند و همیشه به‌صورت
  *  bind parameter به موتور اجرا می‌رود (src/app/admin/reports/saved/engine.ts).
  */
 
 export type ReportFieldType = 'text' | 'number' | 'money' | 'date' | 'datetime' | 'bool';
 
-/** عملگرهای مجاز فیلتر — فهرست بسته است تا موتور اجرا بتواند روی آن‌ها تکیه کند */
+/** عملگر‌های مجاز فیلتر — فهرست بسته است تا موتور اجرا بتواند روی آن‌ها تکیه کند */
 export type FilterOp =
   | 'eq' | 'ne'
   | 'gt' | 'gte' | 'lt' | 'lte'
@@ -44,7 +44,7 @@ export interface ReportSource {
   universityColumn: string;
   /**
    * اگر true باشد، اسکوپ دانشگاه به‌صورت «همین دانشگاه یا NULL» اعمال می‌شود
-   * (برای جدول‌هایی که ستون دانشگاهشان nullable است و رکوردهای قدیمی
+   * (برای جدول‌هایی که ستون دانشگاهشان nullable است و رکورد‌های قدیمی
    * دانشگاه ندارند) — دقیقاً همان الگوی report-helpers.ts.
    */
   universityNullable?: boolean;
@@ -52,7 +52,7 @@ export interface ReportSource {
   where?: string;
   fields: ReportField[];
   /**
-   * کلیدهای گروه‌بندیِ طبیعیِ منبع — وقتی کاربر یک ستون تجمیعی انتخاب می‌کند،
+   * کلید‌های گروه‌بندیِ طبیعیِ منبع — وقتی کاربر یک ستون تجمیعی انتخاب می‌کند،
    * این‌ها خودکار به GROUP BY اضافه می‌شوند تا هر گروه یک ردیف بدهد.
    */
   groupKeys?: string[];
@@ -78,10 +78,10 @@ export interface ReportField {
   agg?: AggKind[];
   type?: ReportFieldType;
   /** قالب نمایش (تاریخ شمسی / مبلغ / عدد) — در report-format تفسیر می‌شود */
-  format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER';
+  format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER' | 'YEAR';
   /** قابل فیلتر بودن */
   filterable?: boolean;
-  /** عملگرهای مجاز برای این فیلد (پیش‌فرض: بر اساس type) */
+  /** عملگر‌های مجاز برای این فیلد (پیش‌فرض: بر اساس type) */
   ops?: FilterOp[];
   /** قابل گروه‌بندی بودن */
   groupable?: boolean;
@@ -89,7 +89,7 @@ export interface ReportField {
   options?: { value: string; label: string }[];
   /** گزینه‌های پویا — در صفحهٔ گزارش‌ساز از سرور پر می‌شود */
   ref?: OptionRef;
-  /** راهنمای کوتاه زیر عنوان در پالت فیلدها */
+  /** راهنمای کوتاه زیر عنوان در پالت فیلد‌ها */
   hint?: string;
 }
 
@@ -106,10 +106,10 @@ export type OptionRef =
 /** پیکربندیِ ذخیره‌شدهٔ یک گزارش */
 export interface SavedReportConfig {
   /** ستون‌های انتخاب‌شده به‌همراه عنوان/قالبِ اختیاری */
-  columns: { field: string; alias?: string; format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER'; agg?: AggKind }[];
+  columns: { field: string; alias?: string; format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER' | 'YEAR'; agg?: AggKind }[];
   /** شرط‌ها */
   filters: { field: string; op: FilterOp; value?: string | string[] }[];
-  /** کلیدِ فیلدهایی که کاربر خواسته گروه‌بندی کند */
+  /** کلیدِ فیلد‌هایی که کاربر خواسته گروه‌بندی کند */
   groupBy?: string[];
   /** ترتیب نتیجه */
   orderBy?: { field: string; dir: 'asc' | 'desc' }[];
@@ -131,7 +131,7 @@ export type SourceMeta = {
     key: string;
     title: string;
     type?: ReportFieldType;
-    format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER';
+    format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER' | 'YEAR';
     filterable?: boolean;
     ops?: FilterOp[];
     groupable?: boolean;

@@ -5,8 +5,8 @@ import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 
 /**
- * «ترم جاری» برای فیلدهای select با optionsEndpoint.
- * خروجی هم {value,label} می‌دهد (قرارداد رندرر فرم پویا) و هم فیلدهای خام.
+ * «ترم جاری» برای فیلد‌های select با optionsEndpoint.
+ * خروجی هم {value,label} می‌دهد (قرارداد رندرر فرم پویا) و هم فیلد‌های خام.
  */
 export async function GET() {
   await requireRole(['STUDENT', 'ADMIN', 'EDU_EXPERT']);

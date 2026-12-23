@@ -11,12 +11,12 @@ import { iterate, tableFromRaw, type Table } from './tabular';
 
 // ═══ ناحیهٔ موقت (Staging) ═══
 // هر فایل آپلودشده یک «دسته» است و همهٔ سطرهایش پیش از هر پردازشی خام (JSONB)
-// ذخیره می‌شوند. سود عملی: اگر نگاشت کدها بعداً کامل شد، بدون آپلود دوبارهٔ فایل
-// فقط سطرهای خطادار دوباره پردازش می‌شوند؛ و برای واگرد، سند دائمی داریم.
+// ذخیره می‌شوند. سود عملی: اگر نگاشت کد‌ها بعداً کامل شد، بدون آپلود دوبارهٔ فایل
+// فقط سطر‌های خطادار دوباره پردازش می‌شوند؛ و برای واگرد، سند دائمی داریم.
 
 const log = createLogger({ mod: 'migration.batch' });
 
-/** درج تکه‌ای: با فایل‌های ده‌هزار سطری، یک INSERT غول‌پیکر حافظه و پارامترها را می‌ترکاند */
+/** درج تکه‌ای: با فایل‌های ده‌هزار سطری، یک INSERT غول‌پیکر حافظه و پارامتر‌ها را می‌ترکاند */
 const CHUNK = 500;
 
 export type BatchKind = 'codes' | 'tuition-formula' | 'legacy-financial' | 'grades';
@@ -34,7 +34,7 @@ export async function createBatch(input: {
   return b.id;
 }
 
-/** ذخیرهٔ سطرهای خام (تکه‌تکه) */
+/** ذخیرهٔ سطر‌های خام (تکه‌تکه) */
 export async function storeRows(batchId: number, table: Table): Promise<number> {
   const rows = rawRows(table);
   for (let i = 0; i < rows.length; i += CHUNK) {
@@ -47,7 +47,7 @@ export async function storeRows(batchId: number, table: Table): Promise<number> 
   return rows.length;
 }
 
-/** نتیجهٔ پردازش را روی سطرها و خود دسته می‌نشانیم */
+/** نتیجهٔ پردازش را روی سطر‌ها و خود دسته می‌نشانیم */
 export async function finalizeBatch(
   batchId: number, report: ImportReport,
   opts: { lineMap?: Map<number, number> } = {},
@@ -120,7 +120,7 @@ export async function listBatches(sourceCode: string, limit = 50): Promise<Batch
   }));
 }
 
-/** سطرهای یک دسته (پیش‌فرض: فقط خطادارها، برای نمایش به کاربر) */
+/** سطر‌های یک دسته (پیش‌فرض: فقط خطادار‌ها، برای نمایش به کاربر) */
 export async function batchRows(batchId: number, status = 'ERROR', limit = 200) {
   const conds = [eq(legacy_import_rows.batchId, batchId)];
   if (status !== 'ALL') conds.push(eq(legacy_import_rows.validationStatus, status));
@@ -146,7 +146,7 @@ export function importerFor(kind: string) {
 }
 
 /**
- * پردازش دوبارهٔ سطرهای خطادار یک دسته — بدون نیاز به آپلود مجدد فایل.
+ * پردازش دوبارهٔ سطر‌های خطادار یک دسته — بدون نیاز به آپلود مجدد فایل.
  * سناریوی واقعی: اول ۳۰۰ سطر به‌خاطر «ترم تطبیق‌نخورده» رد می‌شوند، کاربر
  * نگاشت را کامل می‌کند و اینجا فقط همان ۳۰۰ سطر دوباره اجرا می‌شوند.
  */

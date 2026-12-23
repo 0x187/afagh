@@ -35,7 +35,7 @@ import {
 } from './gpa-aggregation';
 
 /**
- * ابزارهای عددی و انباشتگرِ معدل از ماژول خالصِ `gpa-aggregation` می‌آیند تا هر
+ * ابزار‌های عددی و انباشتگرِ معدل از ماژول خالصِ `gpa-aggregation` می‌آیند تا هر
  * دو موتور (آیین‌نامه و فارغ‌التحصیلی) و تست واحد، یک پیاده‌سازی داشته باشند.
  * اینجا باز-export می‌شوند تا قراردادِ قدیمیِ `from '@/lib/regulations-engine'`
  * سالم بماند.
@@ -56,7 +56,7 @@ export const EQUIV_SEMESTER_UNITS = 20;
 
 /**
  * بازیابی یا ایجاد پیش‌فرض آیین‌نامه برای یک دانشجو یا مقطع.
- * نرمال‌سازی سید/رکوردهای قدیمی با کلیدهای تخت فاز صفر به اسکیمای تودرتو
+ * نرمال‌سازی سید/رکورد‌های قدیمی با کلید‌های تخت فاز صفر به اسکیمای تودرتو
  * (seed اولیه failed_course_gpa_policy و probation_gpa_threshold را در ریشه می‌نوشت؛
  * بدون این نگاشت، رکورد نامعتبر دانسته شده و پیش‌فرض هاردکد برمی‌گشت).
  */
@@ -98,7 +98,7 @@ export function normalizeLegacyRegulationConfig(parsed: unknown): Record<string,
 }
 
 /**
- * نقطهٔ واحد حل سیاستهای انطباق. اگر جدول اورراید/مهاجرت هنوز وجود نداشته
+ * نقطهٔ واحد حل سیاست‌های انطباق. اگر جدول اورراید/مهاجرت هنوز وجود نداشته
  * باشد null برمیگرداند و موتور دقیقاً همان رفتار قبلی را ادامه میدهد (fail-safe).
  */
 async function complianceFor(studentId: number): Promise<ComplianceValues | null> {
@@ -164,7 +164,7 @@ export interface StudentAcademicSummary {
   isProbatedLastTerm: boolean;
   totalProbations: number;
   completedSemesters: number;
-  /** مجموع واحدهای قبول‌شدهٔ معادل‌سازی (EQUIV_PASSED/TRANSFER) */
+  /** مجموع واحد‌های قبول‌شدهٔ معادل‌سازی (EQUIV_PASSED/TRANSFER) */
   equivalenceUnits: number;
   /** تعداد ترم کسرشده از سنوات به ازای هر EQUIV_TERM_UNITS واحد معادل‌سازی */
   equivalenceSemesters: number;
@@ -177,9 +177,9 @@ export interface StudentAcademicSummary {
   isHonors: boolean;
   /** منبع تشخیص ممتازی: AUTO (معدل) یا OVERRIDE (دستی) */
   honorsSource: 'AUTO' | 'OVERRIDE';
-  /** واحدهای جبرانیِ ثبت‌شده برای دانشجو (به سقف واحد اضافه می‌شود) */
+  /** واحد‌های جبرانیِ ثبت‌شده برای دانشجو (به سقف واحد اضافه می‌شود) */
   compensatoryUnits: number;
-  /** سقف واحد پایهٔ آیین‌نامه، پیش از افزودن واحدهای جبرانی */
+  /** سقف واحد پایهٔ آیین‌نامه، پیش از افزودن واحد‌های جبرانی */
   baseMaxUnits: number;
   rulesConfig: RegulationConfig;
 }
@@ -244,7 +244,7 @@ export async function evaluateStudentRegulationStatus(
       .where(eq(enrollments.studentId, studentId)),
   ]);
 
-  // محاسبه کل واحدهای لازم از نسخهٔ حل‌شده (یا مقدار پیش‌فرض مقطع)
+  // محاسبه کل واحد‌های لازم از نسخهٔ حل‌شده (یا مقدار پیش‌فرض مقطع)
   let totalRequiredUnits = deg?.code?.includes('MASTER') || deg?.title?.includes('ارشد') ? 32 : 140;
   if (resolved.version?.totalRequiredUnits) {
     totalRequiredUnits = Number(resolved.version.totalRequiredUnits);
@@ -253,7 +253,7 @@ export async function evaluateStudentRegulationStatus(
   const passingGrade = config.grading_and_gpa.default_passing_grade || (deg ? Number(deg.defaultPassingGrade) : 10);
   const probationGpaThreshold = config.probation_and_tenure.probation_gpa_threshold || (deg ? Number(deg.conditionalGpaThreshold) : 12);
 
-  // تجمیع نمرات و واحدها (با حساب صحیح و ردکردن نمرات خالی/نامعتبر)
+  // تجمیع نمرات و واحد‌ها (با حساب صحیح و ردکردن نمرات خالی/نامعتبر)
   let passedUnits = 0;
   let equivalenceUnits = 0;
   const termMap = new Map<number, GpaAccumulator>();
@@ -280,7 +280,7 @@ export async function evaluateStudentRegulationStatus(
      * نوبت‌های معادل‌سازی (وضعیت EQUIV_PASSED یا گروه درسی TRANSFER):
      *  - در معدل کل (calculateOfficialGPA) مؤثرند و آنجا حساب می‌شوند؛
      *  - ولی در معدل هر ترم و مشروطیت منظور نمی‌شوند (معادل‌سازی «بدون مشروطیت» است)؛
-     *  - واحدهای قبولی‌شان برای کسر سنوات شمارش می‌شود (هر EQUIV_TERM_UNITS واحد = یک ترم).
+     *  - واحد‌های قبولی‌شان برای کسر سنوات شمارش می‌شود (هر EQUIV_TERM_UNITS واحد = یک ترم).
      */
     const isEquivalence = e.status === 'EQUIV_PASSED' || e.offeringType === 'TRANSFER';
     if (isEquivalence && isPassed) {
@@ -337,7 +337,7 @@ export async function evaluateStudentRegulationStatus(
   const honorsSource: 'AUTO' | 'OVERRIDE' = stu.honorsOverride == null ? 'AUTO' : 'OVERRIDE';
   const isHonors = stu.honorsOverride == null ? isHonorsAuto : stu.honorsOverride === 1;
 
-  // واحدهای جبرانی: از سقف پایهٔ آیین‌نامه جدا نگه داشته می‌شود تا در UI قابل نمایش باشد
+  // واحد‌های جبرانی: از سقف پایهٔ آیین‌نامه جدا نگه داشته می‌شود تا در UI قابل نمایش باشد
   const compensatoryUnits = Math.max(0, Number(stu.compensatoryUnits ?? 0));
 
   // محاسبه سقف واحد مجاز (Effective Max Units)
@@ -375,7 +375,7 @@ export async function evaluateStudentRegulationStatus(
   // ترم آخر: کف واحد اعمال نمی‌شود (مثلاً ۸ واحد باقی‌مانده همان‌طور اخذ می‌شود)
   if (isGraduating) minAllowedUnits = 0;
 
-  // دروس جبرانی: سقف همان ترم به اندازهٔ واحدهای جبرانی بالا می‌رود
+  // دروس جبرانی: سقف همان ترم به اندازهٔ واحد‌های جبرانی بالا می‌رود
   // (ترم تابستان مستثنی است؛ دروس جبرانی فقط در ترم ۱ و حداکثر ۲ ارائه می‌شوند)
   const baseMaxUnits = effectiveMaxUnits;
   if (!isSummer && compensatoryUnits > 0) effectiveMaxUnits += compensatoryUnits;
@@ -781,7 +781,7 @@ export async function calculateOfficialGpaUpToTerm(
   const code = String(upToTermCode ?? '').trim();
   const from = String(fromTermCode ?? '').trim();
   const all = await loadGpaRowsWithFallback(studentId);
-  // کدهای نیمسال در این سامانه با طول ثابت‌اند (مثل 14031) پس مقایسهٔ رشته‌ای
+  // کد‌های نیمسال در این سامانه با طول ثابت‌اند (مثل 14031) پس مقایسهٔ رشته‌ای
   // با مقایسهٔ زمانی یکسان است. `from` اختیاری است (بازهٔ ترم در فرم گزارش).
   const rows = all.filter(r => {
     const tc = String(r.termCode ?? '').trim();
@@ -808,7 +808,7 @@ export type OfficialGpaTermRow = {
   termTitle: string;
   /** معدل همان نیمسال (null = نمرهٔ واحدی برای معدل نداشته) */
   gpa: number | null;
-  /** واحدهای محاسبه‌شده در معدلِ همان نیمسال */
+  /** واحد‌های محاسبه‌شده در معدلِ همان نیمسال */
   units: number;
   passedUnits: number;
   /** مشروط: معدل ترم زیر مرزِ آیین‌نامه (پیش‌فرض ۱۲ لیسانس / ۱۴ ارشد) */

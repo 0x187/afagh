@@ -7,6 +7,7 @@ import { generateOfferingSessionsAction, saveSessionAttendanceAction, scheduleMa
 import { mergeRefreshedOfferings } from '@/lib/professor-attendance-display';
 import AttendanceMatrixSheet from './AttendanceMatrixSheet';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
+import MobileCardList from '@/components/MobileCardList';
 import {
   DEMO_ATTENDANCE_DEFAULT_OFFERING_ID,
   DEMO_ATTENDANCE_DEFAULT_ROOM_ID,
@@ -19,11 +20,14 @@ import {
   demoMakeupSessionNo,
 } from '@/lib/demo-professor-data';
 import { notify } from '@/lib/ui-feedback';
+import { verificationMethodLabel } from '@/lib/professor-labels';
 
 export interface StudentInfo {
   id: number;
   studentCode: string;
   fullName: string;
+  /** نام خانوادگی — کلید مرتب‌سازی «نام خانوادگی»؛ نبودش از واژهٔ دوم fullName گرفته می‌شود */
+  lastName?: string;
 }
 
 export interface StudentSessionAttendance {
@@ -102,6 +106,28 @@ interface Props {
 
 const faNum = (n: any) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
 
+/**
+ * کلیدِ مقایسه/مرتب‌سازیِ تاریخ شمسی: ارقام فارسی/عربی → لاتین، جداکننده
+ * (`-`/`.`) → `/` و صفرزنی ماه/روز — خروجی همیشه `'YYYY/MM/DD'`.
+ *
+ * چرا لازم است (سه باگ قبلی):
+ *  ① سرور تاریخها را با `faDigits` میفرستاد و `Number('۱۴۰۵')` برابر `NaN`
+ *     بود ⇒ مرتب‌سازیِ ترتیب روزها بی‌اثر میشد؛
+ *  ② مقایسهٔ خامِ ورودی کاربر با `todayJalali` وقتی ارقام فارسی بود نتیجهٔ
+ *     غلط میداد (ثبت جلسهٔ جبرانی در گذشته ممکن بود)؛
+ *  ③ جداکنندهٔ `-` نرمال نمیشد و رکورد با `eq(sessionDate,'YYYY/MM/DD')`
+ *     در `room-session-lookup`/`attendance-control`/`moodle-bbb` پیدا نمیشد.
+ */
+export function jalaliKey(d: string | null | undefined): string {
+  const s = String(d ?? '')
+    .replace(/[۰-۹]/g, ch => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)))
+    .replace(/[٠-٩]/g, ch => String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch)))
+    .trim();
+  const p = s.split(/[/\-.]/);
+  if (p.length !== 3 || p.some(x => !/^\d{1,4}$/.test(x))) return s;
+  return `${p[0].padStart(4, '0')}/${p[1].padStart(2, '0')}/${p[2].padStart(2, '0')}`;
+}
+
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'LATE';
 export type RosterStatusFilter = 'ALL' | AttendanceStatus | 'UNMARKED';
 export type RosterSortKey = 'ROW' | 'NAME' | 'CODE' | 'STATUS';
@@ -169,7 +195,17 @@ export function sortRoster(
   };
   return [...students].sort((a, b) => {
     let c = 0;
-    if (sortKey === 'NAME') c = normalizeRosterText(a.fullName).localeCompare(normalizeRosterText(b.fullName), 'fa');
+    if (sortKey === 'NAME') {
+      // مرتب‌سازی بر اساس نام خانوادگی؛ در تساوی، نام کامل ملاک است
+      const lastNameOf = (s: StudentInfo) => {
+        const explicit = s.lastName?.trim();
+        if (explicit) return normalizeRosterText(explicit);
+        const tail = s.fullName.trim().replace(/^\S+\s*/, '');
+        return tail ? normalizeRosterText(tail) : normalizeRosterText(s.fullName);
+      };
+      c = lastNameOf(a).localeCompare(lastNameOf(b), 'fa')
+        || normalizeRosterText(a.fullName).localeCompare(normalizeRosterText(b.fullName), 'fa');
+    }
     else if (sortKey === 'CODE') c = normalizeRosterText(a.studentCode).localeCompare(normalizeRosterText(b.studentCode), 'fa', { numeric: true });
     else if (sortKey === 'STATUS') c = ranked(a.id) - ranked(b.id);
     else c = (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0);
@@ -222,21 +258,68 @@ export default function ProfessorAttendanceClient({
     || (demo ? DEMO_ATTENDANCE_PROFESSOR_FALLBACK_NAME : 'استاد محترم');
 
   const [offerings, setOfferings] = useState<AttendanceCourseOffering[]>(initialOfferings);
-  const [selectedOfferingId, setSelectedOfferingId] = useState<number>(
-    defaultOfferingId && initialOfferings.some(o => o.id === defaultOfferingId)
-      ? defaultOfferingId
-      : demo
-        ? initialOfferings[0]?.id || DEMO_ATTENDANCE_DEFAULT_OFFERING_ID
-        : initialOfferings[0]?.id ?? 0
-  );
+  const pickDefaultAttendance = () => {
+    const normFa = (d: string) => jalaliKey(d);
+    if (demo) {
+      return {
+        offeringId: initialOfferings[0]?.id || DEMO_ATTENDANCE_DEFAULT_OFFERING_ID,
+        sessionNo: DEMO_ATTENDANCE_DEFAULT_SESSION_NO,
+      };
+    }
+    if (defaultOfferingId && initialOfferings.some(o => o.id === defaultOfferingId)) {
+      const sessions = initialOfferings.find(o => o.id === defaultOfferingId)?.sessions ?? [];
+      const today = normFa(todayJalali || '');
+      if (today && sessions.length) {
+        const upcoming = sessions.find(s => normFa(s.sessionDate) && normFa(s.sessionDate) >= today);
+        if (upcoming) return { offeringId: defaultOfferingId, sessionNo: upcoming.sessionNo };
+        const past = [...sessions].reverse().find(s => normFa(s.sessionDate) && normFa(s.sessionDate) <= today);
+        if (past) return { offeringId: defaultOfferingId, sessionNo: past.sessionNo };
+      }
+      return { offeringId: defaultOfferingId, sessionNo: sessions[0]?.sessionNo ?? 0 };
+    }
 
-  const [selectedSessionNo, setSelectedSessionNo] = useState<number>(
-    demo
-      ? DEMO_ATTENDANCE_DEFAULT_SESSION_NO
-      : initialOfferings.find(o => o.id === (defaultOfferingId ?? initialOfferings[0]?.id))?.sessions[0]?.sessionNo
-        ?? initialOfferings[0]?.sessions[0]?.sessionNo
-        ?? 0
-  );
+    const today = normFa(todayJalali || '');
+    const now = new Date();
+    const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    if (today) {
+      let bestToday: { offeringId: number; sessionNo: number; start: string } | null = null;
+      let bestUpcoming: { offeringId: number; sessionNo: number; date: string; start: string } | null = null;
+      let bestPast: { offeringId: number; sessionNo: number; date: string; start: string } | null = null;
+
+      for (const o of initialOfferings) {
+        for (const s of o.sessions ?? []) {
+          const sessionDate = normFa(s.sessionDate);
+          if (!sessionDate) continue;
+          const start = (s.startTime || '00:00').slice(0, 5);
+          if (sessionDate === today) {
+            const cand = { offeringId: o.id, sessionNo: s.sessionNo, start };
+            // ترجیح: جلسه جاری/بعدی امروز، سپس آخرین جلسه گذشته امروز
+            if (!bestToday) bestToday = cand;
+            else if (bestToday.start < nowHHMM && start >= nowHHMM) bestToday = cand;
+            else if (bestToday.start >= nowHHMM && start >= nowHHMM && start < bestToday.start) bestToday = cand;
+            else if (bestToday.start < nowHHMM && start < nowHHMM && start > bestToday.start) bestToday = cand;
+          } else if (sessionDate > today) {
+            const cand = { offeringId: o.id, sessionNo: s.sessionNo, date: sessionDate, start };
+            if (!bestUpcoming || cand.date < bestUpcoming.date || (cand.date === bestUpcoming.date && cand.start < bestUpcoming.start)) bestUpcoming = cand;
+          } else {
+            const cand = { offeringId: o.id, sessionNo: s.sessionNo, date: sessionDate, start };
+            if (!bestPast || cand.date > bestPast.date || (cand.date === bestPast.date && cand.start > bestPast.start)) bestPast = cand;
+          }
+        }
+      }
+      if (bestToday) return { offeringId: bestToday.offeringId, sessionNo: bestToday.sessionNo };
+      if (bestUpcoming) return { offeringId: bestUpcoming.offeringId, sessionNo: bestUpcoming.sessionNo };
+      if (bestPast) return { offeringId: bestPast.offeringId, sessionNo: bestPast.sessionNo };
+    }
+
+    const first = initialOfferings[0];
+    return { offeringId: first?.id ?? 0, sessionNo: first?.sessions?.[0]?.sessionNo ?? 0 };
+  };
+
+  const defaultAttendance = pickDefaultAttendance();
+  const [selectedOfferingId, setSelectedOfferingId] = useState<number>(defaultAttendance.offeringId);
+  const [selectedSessionNo, setSelectedSessionNo] = useState<number>(defaultAttendance.sessionNo);
   // ── نمای «همهٔ جلسات»: یک فهرست تخت از جلساتِ همهٔ درس‌ها، با کلیک وارد جلسه می‌شود ──
   const [viewMode, setViewMode] = useState<'course' | 'all'>('course');
 
@@ -255,8 +338,9 @@ export default function ProfessorAttendanceClient({
         });
       }
     }
-    // مرتب‌سازی عددی بر اساس YYYY/MM/DD شمسی
-    const num = (d: string) => { const p = d.split('/').map(Number); return (p[0] ?? 0) * 10000 + (p[1] ?? 0) * 100 + (p[2] ?? 0); };
+    // مرتب‌سازی عددی بر اساس YYYY/MM/DD شمسی — با jalaliKey تا ارقام فارسی
+    // و جداکنندهٔ `-` هم مرتب‌سازی را خراب نکند (قبلاً Number('۱۴۰۵')=NaN بود).
+    const num = (d: string) => { const p = jalaliKey(d).split('/').map(Number); return (p[0] ?? 0) * 10000 + (p[1] ?? 0) * 100 + (p[2] ?? 0); };
     items.sort((a, b) => num(a.sessionDate) - num(b.sessionDate) || a.offeringId - b.offeringId || a.sessionNo - b.sessionNo);
     return items;
   }, [offerings]);
@@ -269,6 +353,16 @@ export default function ProfessorAttendanceClient({
   };
 
   const allSessionsCount = allSessionsFlat.length;
+  /* گروه‌های درسِ نمای «همهٔ جلسات» (پایین صفحه) — مرتب‌شده بر اساس نام درس
+     (درخواست کاربر: همان مرتب‌سازی «نام» که روی فهرست دانشجویان اعمال شد
+     باید این‌جا هم دیده شود). پیش‌تر ترتیب، ترتیب طبیعی کوئری دیتابیس بود
+     (`course_offerings` بدون `order by`) پس درس‌ها به ترتیب id می‌آمدند. */
+  const allSessionCourses = useMemo(
+    () => offerings
+      .filter(o => o.sessions.some(s => s.sessionDate))
+      .sort((a, b) => normalizeRosterText(a.title).localeCompare(normalizeRosterText(b.title), 'fa')),
+    [offerings],
+  );
   // ── آکاردئون «همهٔ جلسات»: باز/بسته بودن هر درس (پیش‌فرض: همه باز) ──
   const [openCourses, setOpenCourses] = useState<Set<number>>(
     () => new Set(offerings.map(o => o.id)),
@@ -285,7 +379,10 @@ export default function ProfessorAttendanceClient({
   const [toastKind, setToastKind] = useState<'success' | 'error'>('success');
   const [rosterQuery, setRosterQuery] = useState('');
   const [rosterStatusFilter, setRosterStatusFilter] = useState<RosterStatusFilter>('ALL');
-  const [rosterSortKey, setRosterSortKey] = useState<RosterSortKey>('ROW');
+  /* پیش‌فرض: نام خانوادگی (درخواست کاربر) — همین یک وضعیت روی هر دو نمایش
+     اثر می‌گذارد: فهرست کارتی موبایل و جدول دسکتاپ هر دو از `visibleStudents`
+     رندر می‌شوند (خطوط map در هر دو لیست). */
+  const [rosterSortKey, setRosterSortKey] = useState<RosterSortKey>('NAME');
   const [rosterSortDir, setRosterSortDir] = useState<RosterSortDir>('ASC');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (text: string, ms = 5000, kind: 'success' | 'error' = 'success') => {
@@ -376,7 +473,7 @@ export default function ProfessorAttendanceClient({
     try {
       const res = await generateOfferingSessionsAction(currentOffering.id);
       if (!res.ok) {
-        setGenerateResult(sanitizeGenerateError(res.error));
+        setGenerateResult(sanitizeGenerateError(res.error) + ((res as any).nextStep ? ' — ' + (res as any).nextStep : ''));
         setGenerateConflicts((res.conflicts ?? []).map(c => ({ message: c.message })));
         return;
       }
@@ -547,7 +644,7 @@ export default function ProfessorAttendanceClient({
     else if (status === 'ABSENT') showToast('وضعیت دانشجویان بازنشانی گردید.', 4000);
     else {
       const label = status === 'LATE' ? 'دارای تأخیر' : 'موجه';
-      showToast(`وضعیت همهٔ ${faNum(count)} دانشجو «${label}» ثبت شد؛ در صورت نیاز سطرها را جداگانه اصلاح کنید.`, 4000);
+      showToast(`وضعیت همهٔ ${faNum(count)} دانشجو «${label}» ثبت شد؛ در صورت نیاز سطر‌ها را جداگانه اصلاح کنید.`, 4000);
     }
   };
 
@@ -569,7 +666,7 @@ export default function ProfessorAttendanceClient({
       }));
       const res = await saveSessionAttendanceAction(currentSession.id, entries);
       if (!res.ok) {
-        showToast(res.error || 'خطا در ذخیرهٔ حضور و غیاب.', 0, 'error');
+        showToast(((res.error || 'خطا در ذخیرهٔ حضور و غیاب.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 0, 'error');
         return;
       }
       setOfferings(prev =>
@@ -586,7 +683,7 @@ export default function ProfessorAttendanceClient({
       );
       showToast(`حضور و غیاب جلسه ${sessionNoLabel} (مورخ ${sessionDateLabel}) در پایگاه داده ثبت شد (${faNum(res.savedCount ?? entries.length)} ردیف).`, 6000);
     } catch {
-      showToast('خطا در ارتباط با سرور.', 0, 'error');
+      showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 0, 'error');
     } finally {
       setSavingSession(false);
     }
@@ -602,8 +699,10 @@ export default function ProfessorAttendanceClient({
       notify('سرفصل جلسهٔ جبرانی را وارد کنید.', 'error');
       return;
     }
-    if (makeupForm.sessionDate < todayJalali) {
-      notify(`خطا: تاریخ جلسه جبرانی نمی‌تواند قبل از تاریخ جاری سامانه (${todayJalali}) باشد.`, 'error');
+    // مقایسه با کلید نرمال — ورودی کاربر ممکن است ارقام فارسی یا `-` باشد؛
+    // مقایسهٔ خام قبلی اجازهٔ ثبت جلسهٔ جبرانی در گذشته را میداد.
+    if (jalaliKey(makeupForm.sessionDate) < jalaliKey(todayJalali)) {
+      notify(`خطا: تاریخ جلسه جبرانی نمی‌تواند قبل از تاریخ جاری سامانه (${faNum(todayJalali)}) باشد.`, 'error');
       return;
     }
 
@@ -685,7 +784,10 @@ export default function ProfessorAttendanceClient({
       const res = await scheduleMakeupSessionAction({
         offeringId: selectedOfferingId,
         replacedSessionId: replacedSession?.id,
-        sessionDate: toAscii(makeupForm.sessionDate),
+        // jalaliKey: هم ارقام فارسی و هم جداکننده (`-`) را نرمال میکند —
+        // قبلاً فقط ارقام تبدیل میشد و رکورد با `eq(sessionDate, 'YYYY/MM/DD')`
+        // در room-session-lookup/attendance-control/moodle-bbb پیدا نمیشد.
+        sessionDate: jalaliKey(makeupForm.sessionDate),
         startTime,
         endTime,
         roomName: isDirect ? roomName : '',
@@ -694,7 +796,7 @@ export default function ProfessorAttendanceClient({
         absenceReason: makeupForm.reason,
       });
       if (!res.ok) {
-        showToast(res.error || 'ثبت جلسهٔ جبرانی ناموفق بود.', 0, 'error');
+        showToast(((res.error || 'ثبت جلسهٔ جبرانی ناموفق بود.') + ((res as any).nextStep ? ' — ' + (res as any).nextStep : '')), 0, 'error');
         return;
       }
       setMakeupHistory(prev => [{ ...record, id: res.sessionId ?? record.id }, ...prev]);
@@ -705,7 +807,7 @@ export default function ProfessorAttendanceClient({
         showToast(`📩 درخواست جلسه جبرانی ثبت شد و در انتظار تأیید/تخصیص کلاس توسط ادارهٔ آموزش است.`, 8000);
       }
     } catch {
-      showToast('خطا در ارتباط با سرور.', 0, 'error');
+      showToast('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 0, 'error');
     } finally {
       setSavingMakeup(false);
     }
@@ -725,7 +827,7 @@ export default function ProfessorAttendanceClient({
           </div>
         )}
         <div className="card p-8 text-center space-y-3">
-          <div className="text-4xl">📋</div>
+          <div className="text-4xl"><span aria-hidden="true">📋</span></div>
           <h2 className="text-lg font-bold">درسی برای حضوروغیاب یافت نشد</h2>
           {offerings.length === 0 ? (
             <p className="text-sm text-gray-400 leading-7">
@@ -816,30 +918,160 @@ export default function ProfessorAttendanceClient({
   const excusedCount = students.filter(s => currentSession.studentStatuses[s.id]?.status === 'EXCUSED').length;
   const attendanceRate = recordedCount > 0 ? Math.round((presentCount / recordedCount) * 100) : null;
 
+  // ── قطعه‌های مشترک بین نمای موبایل و دسکتاپ (تا دو نسخهٔ مخفی/نمایان
+  //    از یک منطق و یک state استفاده کنند و کد تکرار نشود) ──
+  const pickerControls = (
+    <>
+      <div>
+        <label className="text-indigo-200 font-bold block mb-1">۱. انتخاب کلاس و درس:</label>
+        <select
+          value={selectedOfferingId}
+          onChange={e => {
+            const newOffId = Number(e.target.value);
+            setSelectedOfferingId(newOffId);
+            const firstSess = offerings.find(o => o.id === newOffId)?.sessions[0]?.sessionNo ?? 0;
+            setSelectedSessionNo(firstSess);
+          }}
+          className="w-full min-h-[44px] bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold"
+        >
+          {offerings.map(o => (
+            <option key={o.id} value={o.id}>
+              {o.title} (گروه {faNum(o.groupNumber)} — کد {o.code})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="text-indigo-200 font-bold block mb-1">
+          ۲. انتخاب جلسه آموزشی ({faNum(currentOffering.sessions.length)} جلسه ثبت‌شده):
+        </label>
+        <select
+          value={selectedSessionNo}
+          onChange={e => setSelectedSessionNo(Number(e.target.value))}
+          className="w-full min-h-[44px] bg-slate-900/90 text-white border-2 border-amber-400 rounded-lg px-3 py-2 font-extrabold"
+        >
+          {currentOffering.sessions.map(sess => (
+            <option key={sess.sessionNo} value={sess.sessionNo}>
+              {sess.isMakeUp ? `🔷 جلسه جبرانی (جبران جلسه ${faNum(sess.replacedSessionNo)})` : `جلسه شماره ${faNum(sess.sessionNo)}`} — تاریخ {sess.sessionDate} {sess.isHeld ? '✓ برگزار شده' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="text-indigo-200 font-bold block mb-1">۳. تاریخ برگزاری این جلسه:</label>
+        <input
+          type="text"
+          value={currentSession.sessionDate}
+          onChange={e => handleUpdateDate(e.target.value)}
+          className="w-full min-h-[44px] bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold font-mono"
+        />
+      </div>
+    </>
+  );
+
+  const heroToolButtons = (
+    <>
+      <button
+        onClick={() => setShowMakeupModal(true)}
+        className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow transition inline-flex items-center gap-1.5"
+      >
+        <span><span aria-hidden="true">➕</span> ایجاد جلسه جدید جبرانی</span>
+      </button>
+      <Link prefetch={false}
+        href="/professor/schedule"
+        className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
+      >
+        
+        <span aria-hidden="true">🗓️</span> برنامه هفتگی
+      </Link>
+      <PrintTranscriptButton
+        orientation="landscape"
+        label="چاپ برگهٔ حضور کل جلسات"
+        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition print:hidden"
+      />
+    </>
+  );
+
+  const rosterFilterControls = (
+    <>
+      <input
+        type="text"
+        value={rosterQuery}
+        onChange={e => setRosterQuery(e.target.value)}
+        placeholder="جست‌وجوی نام یا شماره دانشجویی…"
+        className="flex-1 min-w-0 md:min-w-[200px] min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500"
+      />
+      <select
+        value={rosterStatusFilter}
+        onChange={e => setRosterStatusFilter(e.target.value as RosterStatusFilter)}
+        className="min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+      >
+        <option value="ALL">همه وضعیت‌ها</option>
+        <option value="PRESENT">حاضر</option>
+        <option value="ABSENT">غایب</option>
+        <option value="LATE">تأخیر</option>
+        <option value="EXCUSED">موجه</option>
+        <option value="UNMARKED">ثبت‌نشده</option>
+      </select>
+      <select
+        value={rosterSortKey}
+        onChange={e => setRosterSortKey(e.target.value as RosterSortKey)}
+        className="min-h-[44px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
+      >
+        <option value="ROW">مرتب‌سازی: ردیف</option>
+        <option value="NAME">مرتب‌سازی: نام خانوادگی</option>
+        <option value="CODE">مرتب‌سازی: شماره دانشجویی</option>
+        <option value="STATUS">مرتب‌سازی: وضعیت</option>
+      </select>
+      <button
+        type="button"
+        onClick={() => setRosterSortDir(d => (d === 'ASC' ? 'DESC' : 'ASC'))}
+        title={rosterSortDir === 'ASC' ? 'صعودی — برای نزولی کلیک کنید' : 'نزولی — برای صعودی کلیک کنید'}
+        className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold transition"
+      >
+        {rosterSortDir === 'ASC' ? '▲ صعودی' : '▼ نزولی'}
+      </button>
+      {rosterFilterActive && (
+        <button
+          type="button"
+          onClick={() => { setRosterQuery(''); setRosterStatusFilter('ALL'); }}
+          className="min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+        >
+          پاک‌کردن فیلتر ({faNum(visibleStudents.length)} از {faNum(totalStudents)})
+        </button>
+      )}
+    </>
+  );
+
   return (
-    <div className="space-y-5" dir="rtl">
+    <div className="flex flex-col gap-4 md:block md:space-y-5" dir="rtl">
       
-      {/* ── نوار حالت نمایش: «جلسات یک درس» / «همهٔ جلسات» ── */}
-      <div className="print:hidden flex flex-wrap items-center gap-2">
+      {/* ── نوار حالت نمایش: «جلسات یک درس» / «همهٔ جلسات» — فقط دسکتاپ؛
+          در موبایل نما همیشه «جلسات این درس» است و دکمه‌ها فضای صفحه را نمی‌گیرند. ── */}
+      <div className="print:hidden hidden md:flex flex-wrap items-center gap-2">
         <button
           onClick={() => setViewMode('course')}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black transition ${
             viewMode === 'course' && allSessionsFlat.length > 0
               ? 'bg-indigo-700 text-white shadow'
               : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50'
           }`}
         >
-          🗂️ جلسات این درس
+          
+          <span aria-hidden="true">🗂️</span> جلسات این درس
         </button>
         <button
           onClick={() => setViewMode('all')}
-          className={`px-4 py-2 rounded-xl text-xs font-black transition ${
+          className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black transition ${
             viewMode === 'all'
               ? 'bg-indigo-700 text-white shadow'
               : 'bg-white text-slate-600 border border-slate-300 hover:bg-slate-50'
           }`}
         >
-          📅 همهٔ جلسات {allSessionsFlat.length > 0 && `(${faNum(allSessionsFlat.length)})`}
+          
+          <span aria-hidden="true">📅</span> همهٔ جلسات {allSessionsFlat.length > 0 && `(${faNum(allSessionsFlat.length)})`}
         </button>
         {viewMode === 'all' && allSessionsFlat.length === 0 && (
           <span className="text-xs text-slate-500 font-bold">هنوز جلسه‌ای تولید نشده است.</span>
@@ -848,14 +1080,13 @@ export default function ProfessorAttendanceClient({
 
       {/* ── نمای «همهٔ جلسات»: به تفکیک هر درس (گروه‌بندی شده) ── */}
       {viewMode === 'all' && allSessionsFlat.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="hidden md:block rounded-2xl border border-slate-200 bg-white overflow-hidden">
           <div className="p-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900">📅 همهٔ جلسات کلاس‌های شما — به تفکیک درس</h3>
+            <h3 className="text-sm font-black text-slate-900"><span aria-hidden="true">📅</span> همهٔ جلسات کلاس‌های شما — به تفکیک درس</h3>
             <span className="text-2xs text-slate-500 font-bold">برای ورود به هر جلسه، روی ردیف کلیک کنید</span>
           </div>
-          <div className="max-h-[30rem] overflow-y-auto divide-y divide-slate-200">
-            {offerings
-              .filter(o => o.sessions.some(s => s.sessionDate))
+          <div className="divide-y divide-slate-200">
+            {allSessionCourses
               .map(o => {
                 const rows = allSessionsFlat.filter(r => r.offeringId === o.id);
                 if (!rows.length) return null;
@@ -871,7 +1102,8 @@ export default function ProfessorAttendanceClient({
                           title={`این کلاس از ${faNum(o.memberCount ?? 2)} عرضه تشکیل شده؛ ثبت حضور روی همهٔ آن‌ها اعمال می‌شود.`}
                           className="text-3xs rounded-full px-2 py-0.5 font-black bg-violet-100 text-violet-800 border border-violet-200"
                         >
-                          🔗 {faNum(o.memberCount ?? 2)} عرضه
+                          
+                          <span aria-hidden="true">🔗</span> {faNum(o.memberCount ?? 2)} عرضه
                         </span>
                       ) : null}
                       <span className="text-3xs font-mono text-slate-500">({o.code})</span>
@@ -883,16 +1115,17 @@ export default function ProfessorAttendanceClient({
                       <span className="mr-auto text-slate-500 font-black text-xs">{openCourses.has(o.id) ? '▾ بستن' : '▴ باز'}</span>
                     </button>
                     {openCourses.has(o.id) && (
-                    <div className="overflow-x-auto">
+                    <div>
                       <table className="w-full text-xs rt">
+              <caption className="sr-only">جدول حضور و غیاب</caption>
                         <thead className="bg-white text-slate-500">
                           <tr>
-                            <th className="p-1.5 text-right font-black w-24">تاریخ</th>
-                            <th className="p-1.5 text-center font-black w-14">جلسه</th>
-                            <th className="p-1.5 text-center font-black">ساعت</th>
-                            <th className="p-1.5 text-right font-black">سالن</th>
-                            <th className="p-1.5 text-center font-black w-20">وضعیت</th>
-                            <th className="p-1.5 text-center font-black w-16">ورود</th>
+                            <th scope="col" className="p-1.5 text-right font-black w-24">تاریخ</th>
+                            <th scope="col" className="p-1.5 text-center font-black w-14">جلسه</th>
+                            <th scope="col" className="p-1.5 text-center font-black">ساعت</th>
+                            <th scope="col" className="p-1.5 text-right font-black">سالن</th>
+                            <th scope="col" className="p-1.5 text-center font-black w-20">وضعیت</th>
+                            <th scope="col" className="p-1.5 text-center font-black w-16">ورود</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -903,7 +1136,7 @@ export default function ProfessorAttendanceClient({
                               className={`cursor-pointer border-t border-slate-100 hover:bg-indigo-50 transition ${r.isMakeUp ? 'bg-amber-50/60' : ''}`}
                             >
                               <td className="p-1.5 font-bold whitespace-nowrap text-indigo-900" dir="ltr">{faNum(r.sessionDate)}</td>
-                              <td className="p-1.5 text-center font-black">{faNum(r.sessionNo)}{r.isMakeUp ? ' 🔷' : ''}</td>
+                              <td className="p-1.5 text-center font-black">{faNum(r.sessionNo)}{r.isMakeUp ? <>{" "}<span aria-hidden="true">{"🔷"}</span></> : ''}</td>
                               <td className="p-1.5 text-center whitespace-nowrap" dir="ltr">{faNum(r.startTime)}–{faNum(r.endTime)}</td>
                               <td className="p-1.5 text-slate-600">{r.roomName || '—'}</td>
                               <td className="p-1.5 text-center">
@@ -928,115 +1161,143 @@ export default function ProfessorAttendanceClient({
           </div>
         </div>
       )}
+      {/* نمای موبایل «همهٔ جلسات» — همان گروه‌بندی و باز/بستهٔ دسکتاپ؛
+          جدولِ بالا در موبایل پنهان است و این کارت‌ها جانشین لمسی آن‌اند (P0-4). */}
+      {viewMode === 'all' && allSessionsFlat.length > 0 && (
+        <div className="space-y-3 md:hidden">
+          {allSessionCourses
+            .map(o => {
+              const rows = allSessionsFlat.filter(r => r.offeringId === o.id);
+              if (!rows.length) return null;
+              const open = openCourses.has(o.id);
+              return (
+                <section key={o.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => toggleCourse(o.id)}
+                    aria-expanded={open}
+                    className="flex min-h-[44px] w-full flex-wrap items-center gap-2 bg-indigo-50 px-3 py-2.5 text-right"
+                  >
+                    <span className="text-sm font-black text-slate-900">{o.title}</span>
+                    {o.merged ? (
+                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-black text-violet-800">
+                        <span aria-hidden="true">🔗</span> {faNum(o.memberCount ?? 2)} عرضه
+                      </span>
+                    ) : null}
+                    <span className="font-mono text-xs text-slate-500" dir="ltr">({o.code})</span>
+                    <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs font-black text-slate-600">گروه {faNum(o.groupNumber)}</span>
+                    <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-xs font-black text-indigo-700">{faNum(rows.length)} جلسه</span>
+                    <span className="mr-auto text-xs font-black text-slate-500">{open ? 'بستن' : 'باز کردن'}</span>
+                  </button>
+                  {open && (
+                    <div className="divide-y divide-slate-100">
+                      {rows.map(r => (
+                        <button
+                          key={`${r.offeringId}-${r.sessionNo}-${r.sessionDate}`}
+                          type="button"
+                          onClick={() => openAllSession(r.offeringId, r.sessionNo)}
+                          className="flex min-h-[44px] w-full flex-wrap items-center gap-2 px-3 py-2.5 text-right"
+                        >
+                          <span className="text-sm font-black text-indigo-900" dir="ltr">{faNum(r.sessionDate)}</span>
+                          <span className="text-sm font-bold text-slate-700">جلسه {faNum(r.sessionNo)}</span>
+                          <span className="text-xs text-slate-500" dir="ltr">{faNum(r.startTime)}–{faNum(r.endTime)}</span>
+                          <span className="text-xs text-slate-500">{r.roomName || '—'}</span>
+                          {r.isMakeUp ? (
+                            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-black text-amber-900">جبرانی</span>
+                          ) : r.isHeld ? (
+                            <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-xs font-black text-emerald-900">برگزار شده</span>
+                          ) : null}
+                          <span className="mr-auto text-xs font-black text-indigo-700">ورود ←</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+        </div>
+      )}
       {/* Toast */}
       {toastMessage && (
-        <div role="status" className={toastKind === 'error'
+        <div role="status" className={`order-1 ${toastKind === 'error'
           ? 'p-4 bg-rose-900 text-rose-100 rounded-2xl shadow-xl border border-rose-700 font-bold text-sm flex items-center justify-between animate-fadeIn'
-          : 'p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn'}>
+          : 'p-4 bg-emerald-900 text-emerald-100 rounded-2xl shadow-xl border border-emerald-700 font-bold text-sm flex items-center justify-between animate-fadeIn'}`}>
           <div className="flex items-center gap-2">
-            <span>{toastKind === 'error' ? '⛔' : '✅'}</span>
+            <span>{toastKind === 'error' ? <><span aria-hidden="true">{"⛔"}</span></> : <><span aria-hidden="true">{"✅"}</span></>}</span>
             <span>{toastMessage}</span>
           </div>
           <button onClick={() => { if (toastTimer.current) { clearTimeout(toastTimer.current); toastTimer.current = null; } setToastMessage(null); }} className="text-white/60 hover:text-white text-xs shrink-0">✕ بستن</button>
         </div>
       )}
 
-      {/* Header Bar */}
-      <div className="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
-                سامانه هوشمند حضور و غیاب و اثر انگشت
-              </span>
-              <span className="text-xs text-indigo-200">
-                  {termTitle || 'نیمسال تعیین نشده'} · استاد: {profDisplayName}
+      {/* Header Bar — در موبایل فقط انتخابگر فشردهٔ بازشونده و ابزارهای جمع‌شده؛
+          تا لیست دانشجویان بلافاصله بعد از آن دیده شود (بدون اسکرول طولانی). */}
+      <div className="order-2 bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-3 md:p-5 shadow-lg border border-indigo-700/50 space-y-2 md:space-y-4">
+        <h1 className="sr-only md:hidden"><span aria-hidden="true">📋</span> ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی</h1>
+
+        {/* موبایل: انتخاب کلاس/جلسه/تاریخ — جمع‌شده با خلاصهٔ انتخاب فعلی */}
+        <details className="md:hidden group">
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs">
+            <span className="min-w-0 truncate font-bold">
+              
+              <span aria-hidden="true">📚</span> {currentOffering.title} · جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}
+            </span>
+            <span className="shrink-0 rounded-lg bg-indigo-700 px-2 py-1 text-2xs font-black">تغییر ▾</span>
+          </summary>
+          <div className="mt-2 bg-white/10 p-3 rounded-xl border border-white/15 grid grid-cols-1 gap-2 text-xs">
+            {pickerControls}
+          </div>
+        </details>
+
+        {/* موبایل: ابزارهای ثانویه (جلسه جبرانی، برنامه هفتگی، چاپ) — جمع‌شده */}
+        <details className="md:hidden group">
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs font-bold">
+            <span><span aria-hidden="true">🧰</span> ابزارها: جلسه جبرانی، برنامه هفتگی، چاپ</span>
+            <span className="shrink-0 text-2xs text-indigo-200">باز کردن ▾</span>
+          </summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {heroToolButtons}
+          </div>
+        </details>
+
+        {/* دسکتاپ: سربرگ کامل + انتخابگر باز (بدون تغییر) */}
+        <div className="hidden md:block space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
+                  سامانه هوشمند حضور و غیاب و اثر انگشت
                 </span>
+                <span className="text-xs text-indigo-200">
+                    {termTitle || 'نیمسال تعیین نشده'} · استاد: {profDisplayName}
+                </span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                
+                <span aria-hidden="true">📋</span> ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
+              </h1>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              📋 ثبت حضور و غیاب کلاسی و مدیریت جلسات جبرانی
-            </h1>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {heroToolButtons}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowMakeupModal(true)}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow transition flex items-center gap-1.5"
-            >
-              <span>➕ ایجاد جلسه جدید جبرانی</span>
-            </button>
-            <Link prefetch={false}
-              href="/professor/schedule"
-              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
-            >
-              🗓️ برنامه هفتگی
-            </Link>
-            <PrintTranscriptButton
-              orientation="landscape"
-              label="چاپ برگهٔ حضور کل جلسات"
-              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition print:hidden"
-            />
-          </div>
-        </div>
-
-        {/* Controls: Select Course, Select Session & Auto-Loaded Date */}
-        <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div>
-            <label className="text-indigo-200 font-bold block mb-1">۱. انتخاب کلاس و درس:</label>
-            <select
-              value={selectedOfferingId}
-              onChange={e => {
-                const newOffId = Number(e.target.value);
-                setSelectedOfferingId(newOffId);
-                const firstSess = offerings.find(o => o.id === newOffId)?.sessions[0]?.sessionNo ?? 0;
-                setSelectedSessionNo(firstSess);
-              }}
-              className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold"
-            >
-              {offerings.map(o => (
-                <option key={o.id} value={o.id}>
-                  {o.title} (گروه {faNum(o.groupNumber)} — کد {o.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-indigo-200 font-bold block mb-1">
-              ۲. انتخاب جلسه آموزشی ({faNum(currentOffering.sessions.length)} جلسه ثبت‌شده):
-            </label>
-            <select
-              value={selectedSessionNo}
-              onChange={e => setSelectedSessionNo(Number(e.target.value))}
-              className="w-full bg-slate-900/90 text-white border-2 border-amber-400 rounded-lg px-3 py-2 font-extrabold"
-            >
-              {currentOffering.sessions.map(sess => (
-                <option key={sess.sessionNo} value={sess.sessionNo}>
-                  {sess.isMakeUp ? `🔷 جلسه جبرانی (جبران جلسه ${faNum(sess.replacedSessionNo)})` : `جلسه شماره ${faNum(sess.sessionNo)}`} — تاریخ {sess.sessionDate} {sess.isHeld ? '✓ برگزار شده' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-indigo-200 font-bold block mb-1">۳. تاریخ برگزاری این جلسه:</label>
-            <input
-              type="text"
-              value={currentSession.sessionDate}
-              onChange={e => handleUpdateDate(e.target.value)}
-              className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-2 font-bold font-mono"
-            />
+          {/* Controls: Select Course, Select Session & Auto-Loaded Date */}
+          <div className="bg-white/10 backdrop-blur-md p-4 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            {pickerControls}
           </div>
         </div>
       </div>
 
       {/* Professor Attendance Verification Banner (Fingerprint, Chain Matching & Status) */}
-      <div className="space-y-3">
+      <div className="order-4 space-y-3">
         {/* Biometric & Chain Matching Information Card */}
         <div className="p-3.5 bg-slate-900 text-white rounded-2xl border border-indigo-500/40 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-indigo-700/80 border border-indigo-400/40 flex items-center justify-center text-lg shrink-0">
-              🧬
+              
+              <span aria-hidden="true">🧬</span>
             </div>
             <div className="space-y-0.5">
               {demo ? (
@@ -1063,7 +1324,7 @@ export default function ProfessorAttendanceClient({
                   </div>
                   <p className="text-indigo-200 text-2xs leading-4">
                     {currentSession.professorCheck
-                      ? `روش تأیید: ${currentSession.professorCheck.verificationMethod} · زمان ثبت: ${
+                      ? `روش تأیید: ${verificationMethodLabel(currentSession.professorCheck.verificationMethod)} · زمان ثبت: ${
                           currentSession.professorCheck.recordedAt ?? 'ثبت نشده'
                         }`
                       : 'برای این جلسه رکورد تأیید حضور استاد در پایگاه داده ثبت نشده است. پس از ثبت برگهٔ حضور، اطلاعات اینجا از سامانه نمایش داده می‌شود.'}
@@ -1081,8 +1342,8 @@ export default function ProfessorAttendanceClient({
             </div>
           ) : currentSession.professorCheck?.ipAddress ? (
             <div className="flex items-center gap-2 shrink-0">
-              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-300 font-mono text-2xs border border-white/10" dir="ltr">
-                IP: {currentSession.professorCheck.ipAddress}
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-300 font-mono text-2xs border border-white/10">
+                نشانی شبکه (IP): <span dir="ltr">{currentSession.professorCheck.ipAddress}</span>
               </span>
             </div>
           ) : null}
@@ -1109,10 +1370,10 @@ export default function ProfessorAttendanceClient({
                   ? 'bg-purple-700 text-white'
                   : 'bg-slate-300 text-slate-800'
               }`}>
-                {currentSession.professorStatus === 'VERIFIED_PRESENT' && '🟢 حضور استاد تایید شده'}
-                {currentSession.professorStatus === 'ABSENT' && '🔴 غیبت استاد در جلسه'}
-                {currentSession.professorStatus === 'APPROVED_MAKEUP' && '🔷 جلسه جبرانی مصوب'}
-                {currentSession.professorStatus === 'UPCOMING' && '⏳ در انتظار تشکیل'}
+                {currentSession.professorStatus === 'VERIFIED_PRESENT' && <><span aria-hidden="true">{"🟢"}</span>{" حضور استاد تایید شده"}</>}
+                {currentSession.professorStatus === 'ABSENT' && <><span aria-hidden="true">{"🔴"}</span>{" غیبت استاد در جلسه"}</>}
+                {currentSession.professorStatus === 'APPROVED_MAKEUP' && <><span aria-hidden="true">{"🔷"}</span>{" جلسه جبرانی مصوب"}</>}
+                {currentSession.professorStatus === 'UPCOMING' && <><span aria-hidden="true">{"⏳"}</span>{" در انتظار تشکیل"}</>}
               </span>
               <span className="text-xs font-bold text-slate-600">
                 {currentSession.verificationDetail}
@@ -1121,7 +1382,8 @@ export default function ProfessorAttendanceClient({
 
             {currentSession.professorStatus === 'ABSENT' && (
               <p className="text-xs text-rose-800 font-extrabold leading-5">
-                ⚠️ اخطار آموزش: عدم حضور استاد در این جلسه از روی عدم ثبت اثر انگشت در گیت ورود تایید شده است. طبق ماده ۱۰ آیین‌نامه، ملزم به تعریف و برگزاری جلسه جبرانی می‌باشید.
+                
+                <span aria-hidden="true">⚠️</span> اخطار آموزش: عدم حضور استاد در این جلسه از روی عدم ثبت اثر انگشت در گیت ورود تایید شده است. طبق ماده ۱۰ آیین‌نامه، ملزم به تعریف و برگزاری جلسه جبرانی می‌باشید.
               </p>
             )}
 
@@ -1142,24 +1404,27 @@ export default function ProfessorAttendanceClient({
               }}
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow transition shrink-0 flex items-center gap-1.5"
             >
-              <span>➕ ثبت جلسه جبرانی برای این غیبت</span>
+              <span><span aria-hidden="true">➕</span> ثبت جلسه جبرانی برای این غیبت</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Session Details & Topic Card */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+      <div className="order-5 bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
           <div className="flex items-center gap-3">
             <span className="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-950 font-extrabold text-xs">
-              🏛️ {currentSession.roomName}
+              
+              <span aria-hidden="true">🏛️</span> {currentSession.roomName}
             </span>
             <span className="text-xs text-slate-600 font-bold">
-              ⏰ ساعت {currentSession.startTime} الی {currentSession.endTime}
+              
+              <span aria-hidden="true">⏰</span> ساعت {currentSession.startTime} الی {currentSession.endTime}
             </span>
             <span className="text-xs text-slate-600 font-bold">
-              📚 {faNum(currentOffering.units)} واحد
+              
+              <span aria-hidden="true">📚</span> {faNum(currentOffering.units)} واحد
             </span>
           </div>
 
@@ -1169,7 +1434,7 @@ export default function ProfessorAttendanceClient({
               onClick={() => markAll('PRESENT')}
               className="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs transition flex items-center gap-1"
             >
-              <span>🟢 حضور همه در جلسه {faNum(currentSession.sessionNo)}</span>
+              <span><span aria-hidden="true">🟢</span> حضور همه در جلسه {faNum(currentSession.sessionNo)}</span>
             </button>
             <button
               onClick={() => markAll('ABSENT')}
@@ -1195,10 +1460,11 @@ export default function ProfessorAttendanceClient({
       </div>
 
       {/* Real-time Session Statistics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="order-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-extrabold text-lg">
-            👥
+            
+            <span aria-hidden="true">👥</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">کل دانشجویان کلاس</div>
@@ -1230,7 +1496,8 @@ export default function ProfessorAttendanceClient({
 
         <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold text-lg">
-            ⏳
+            
+            <span aria-hidden="true">⏳</span>
           </div>
           <div>
             <div className="text-xs text-slate-500 font-bold">غیبت‌های موجه</div>
@@ -1239,14 +1506,16 @@ export default function ProfessorAttendanceClient({
         </div>
       </div>
 
-      {/* Student Attendance Roster for Selected Session */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+      {/* Student Attendance Roster for Selected Session — در موبایل بلافاصله
+          بعد از انتخابگر می‌آید (order-3) تا اسمها بدون اسکرول طولانی دیده شوند. */}
+      <div className="order-3 bg-white rounded-2xl p-3.5 md:p-5 shadow-sm border border-slate-200 space-y-3 md:space-y-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2 md:pb-3 border-b border-slate-200">
           <div>
-            <h3 className="font-extrabold text-slate-900 text-base">
-              لیست دانشجویان و وضعیت حضور در جلسه شماره {faNum(currentSession.sessionNo)} (مورخ {currentSession.sessionDate})
+            <h3 className="font-extrabold text-slate-900 text-sm md:text-base">
+              <span className="md:hidden">دانشجویان جلسه {faNum(currentSession.sessionNo)} · {currentSession.sessionDate}</span>
+              <span className="hidden md:inline">لیست دانشجویان و وضعیت حضور در جلسه شماره {faNum(currentSession.sessionNo)} (مورخ {currentSession.sessionDate})</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="hidden md:block text-xs text-slate-500 mt-0.5">
               با تغییر جلسه در بالای صفحه، اطلاعات و وضعیت‌های همان جلسه نمایش داده می‌شود.
               {!demo && recordedCount < totalStudents
                 ? ` تا این لحظه برای ${faNum(recordedCount)} نفر از ${faNum(totalStudents)} دانشجو وضعیتی ثبت نشده است.`
@@ -1257,70 +1526,89 @@ export default function ProfessorAttendanceClient({
           <button
             onClick={handleSaveSession}
             disabled={savingSession}
-            className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:from-slate-400 disabled:to-slate-500 disabled:cursor-wait text-white font-extrabold text-xs shadow transition flex items-center gap-1.5"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 disabled:from-slate-400 disabled:to-slate-500 disabled:cursor-wait text-white font-extrabold text-xs shadow transition inline-flex items-center justify-center gap-1.5"
           >
-            <span>{savingSession ? '⏳ در حال ذخیره…' : `💾 ثبت و تایید نهایی جلسه ${faNum(currentSession.sessionNo)}`}</span>
+            <span>{savingSession ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ذخیره…"}</> : `💾 ثبت و تایید نهایی جلسه ${faNum(currentSession.sessionNo)}`}</span>
           </button>
         </div>
 
-        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3">
-          <input
-            type="text"
-            value={rosterQuery}
-            onChange={e => setRosterQuery(e.target.value)}
-            placeholder="جست‌وجوی نام یا شماره دانشجویی…"
-            className="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500"
-          />
-          <select
-            value={rosterStatusFilter}
-            onChange={e => setRosterStatusFilter(e.target.value as RosterStatusFilter)}
-            className="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
-          >
-            <option value="ALL">همه وضعیت‌ها</option>
-            <option value="PRESENT">حاضر</option>
-            <option value="ABSENT">غایب</option>
-            <option value="LATE">تأخیر</option>
-            <option value="EXCUSED">موجه</option>
-            <option value="UNMARKED">ثبت‌نشده</option>
-          </select>
-          <select
-            value={rosterSortKey}
-            onChange={e => setRosterSortKey(e.target.value as RosterSortKey)}
-            className="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900"
-          >
-            <option value="ROW">مرتب‌سازی: ردیف</option>
-            <option value="NAME">مرتب‌سازی: نام</option>
-            <option value="CODE">مرتب‌سازی: شماره دانشجویی</option>
-            <option value="STATUS">مرتب‌سازی: وضعیت</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => setRosterSortDir(d => (d === 'ASC' ? 'DESC' : 'ASC'))}
-            title={rosterSortDir === 'ASC' ? 'صعودی — برای نزولی کلیک کنید' : 'نزولی — برای صعودی کلیک کنید'}
-            className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-bold transition"
-          >
-            {rosterSortDir === 'ASC' ? '▲ صعودی' : '▼ نزولی'}
-          </button>
-          {rosterFilterActive && (
-            <button
-              type="button"
-              onClick={() => { setRosterQuery(''); setRosterStatusFilter('ALL'); }}
-              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
-            >
-              پاک‌کردن فیلتر ({faNum(visibleStudents.length)} از {faNum(totalStudents)})
-            </button>
+        {/* فیلترها در موبایل پیش‌فرض جمع‌اند تا لیست اسمها بالا بیاید */}
+        <details className="md:hidden rounded-2xl border border-slate-200 bg-slate-50">
+          <summary className="flex min-h-[44px] cursor-pointer list-none [&::-webkit-details-marker]:hidden items-center justify-between gap-2 px-3 text-xs font-bold text-slate-700">
+            <span><span aria-hidden="true">🔍</span> جست‌وجو، فیلتر و مرتب‌سازی</span>
+            <span className="shrink-0 text-2xs text-slate-500">باز کردن ▾</span>
+          </summary>
+          <div className="p-2 pt-0 flex flex-col gap-2">
+            {rosterFilterControls}
+          </div>
+        </details>
+        <div className="hidden md:flex md:flex-row items-stretch md:items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-3">
+          {rosterFilterControls}
+        </div>
+
+        {/* ابزار ثبت گروهی و فهرست کارتی در موبایل — جدول پهن فقط در دسکتاپ
+            و چاپ دیده می‌شود (`mc-desktop`) تا در موبایل اسکرول افقی نباشد. */}
+        <div className="grid grid-cols-2 gap-2 min-[769px]:!hidden" role="group" aria-label="ثبت گروهی وضعیت جلسه">
+          <button type="button" onClick={() => markAll('PRESENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-emerald-600 px-2 text-sm font-bold text-white transition hover:bg-emerald-500">همه حاضر</button>
+          <button type="button" onClick={() => markAll('ABSENT')} className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-xl bg-rose-600 px-2 text-sm font-bold text-white transition hover:bg-rose-500">همه غایب</button>
+        </div>
+        {/* فهرست کارتی موبایل: فقط زیر ۷۶۹px دیده می‌شود + ثبت گروهی حاضر/غایب */}
+        <div className="min-[769px]:!hidden rounded-2xl border border-slate-200 bg-white overflow-hidden" dir="rtl">
+          {visibleStudents.length === 0 ? (
+            <div className="p-6 text-center text-sm text-slate-500">دانشجویی با این جست‌وجو/فیلتر یافت نشد.</div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {visibleStudents.map(st => {
+                const recorded = currentSession.studentStatuses[st.id];
+                const sessionAtt = recorded || { status: 'PRESENT' as const };
+                const isAbsent = sessionAtt.status === 'ABSENT';
+                const priorAbsents = studentPriorAbsentsMap[st.id] || 0;
+                const totalAbsentsWithCurrent = priorAbsents + (recorded?.status === 'ABSENT' ? 1 : 0);
+                const rowNo = (rosterBaseOrder.get(st.id) ?? 0) + 1;
+                return (
+                  <li key={st.id} className="flex items-center gap-2 px-3 py-2">
+                    <span className="w-6 shrink-0 text-center text-xs font-bold text-slate-400">{faNum(rowNo)}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-slate-900">{st.fullName}</p>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs text-slate-500" dir="ltr">{faNum(st.studentCode)}</span>
+                        {totalAbsentsWithCurrent >= 3 && (
+                          <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-3xs font-bold text-rose-800" title="تعداد جلسات غیبت">
+                            {faNum(totalAbsentsWithCurrent)} غیبت
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={isAbsent}
+                      aria-label={(isAbsent ? 'ثبت حاضر برای ' : 'ثبت غایب برای ') + st.fullName}
+                      onClick={() => setStudentStatus(st.id, isAbsent ? 'PRESENT' : 'ABSENT')}
+                      className={`inline-flex min-h-[44px] w-[84px] shrink-0 items-center justify-center rounded-xl px-2 text-sm font-black transition ${
+                        isAbsent
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-300'
+                      }`}
+                    >
+                      {isAbsent ? 'حاضر' : 'غایب'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs rt">
+        <div className="mc-desktop rt-wrap">
+          <table className="w-full border-collapse text-xs rt rt--scroll min-w-[980px]">
+            <caption className="sr-only">دانشجویان جلسه و وضعیت حضور</caption>
             <thead>
               <tr className="bg-slate-900 text-white text-center">
-                <th className="p-3 border border-slate-800 w-12 font-extrabold">ردیف</th>
-                <th className="p-3 border border-slate-800 font-extrabold">شماره دانشجویی</th>
-                <th className="p-3 border border-slate-800 font-extrabold">نام و نام خانوادگی دانشجو</th>
-                <th className="p-3 border border-slate-800 font-extrabold">جمع غیبت در سایر جلسات</th>
-                <th className="p-3 border border-slate-800 font-extrabold min-w-[280px]">
+                <th scope="col" className="p-3 border border-slate-800 w-12 font-extrabold">ردیف</th>
+                <th scope="col" className="p-3 border border-slate-800 font-extrabold min-w-[10rem] whitespace-nowrap">شماره دانشجویی</th>
+                <th scope="col" className="sticky z-20 p-3 border border-slate-800 font-extrabold min-w-[14rem] whitespace-nowrap" style={{ insetInlineStart: 0 }}>نام و نام خانوادگی دانشجو</th>
+                <th scope="col" className="p-3 border border-slate-800 font-extrabold">جمع غیبت در سایر جلسات</th>
+                <th scope="col" className="p-3 border border-slate-800 font-extrabold min-w-[280px]">
                   <div className="flex flex-col items-center gap-1.5">
                     <span>وضعیت حضور در این جلسه</span>
                     <span className="flex items-center justify-center gap-1">
@@ -1331,7 +1619,7 @@ export default function ProfessorAttendanceClient({
                     </span>
                   </div>
                 </th>
-                <th className="p-3 border border-slate-800 font-extrabold">توضیح کلاسی</th>
+                <th scope="col" className="p-3 border border-slate-800 font-extrabold">توضیح کلاسی</th>
               </tr>
             </thead>
             <tbody>
@@ -1344,19 +1632,20 @@ export default function ProfessorAttendanceClient({
                 const is3AbsencesWarning = totalAbsentsWithCurrent >= 3;
 
                 return (
-                  <tr key={st.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                  <tr key={st.id} className={`group transition-colors ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-indigo-50/50`}>
                     <td className="p-3 border border-slate-200 text-center font-bold text-slate-500">
                       {faNum(idx + 1)}
                     </td>
-                    <td className="p-3 border border-slate-200 font-mono text-center font-bold text-indigo-950">
+                    <td className="p-3 border border-slate-200 font-mono text-center font-bold text-indigo-950 whitespace-nowrap" dir="ltr">
                       {faNum(st.studentCode)}
                     </td>
-                    <td className="p-3 border border-slate-200 font-extrabold text-slate-900">
+                    <td className={`sticky z-[1] p-3 border border-slate-200 font-extrabold text-slate-900 whitespace-nowrap min-w-[14rem] ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} group-hover:bg-indigo-50`} style={{ insetInlineStart: 0 }}>
                       <div className="flex items-center justify-between gap-2">
-                        <span>{st.fullName}</span>
+                        <span className="whitespace-nowrap">{st.fullName}</span>
                         {is3AbsencesWarning && (
                           <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-3xs border border-rose-300">
-                            ⚠️ ماده ۳/۱۶ (غیبت: {faNum(totalAbsentsWithCurrent)})
+                            
+                            <span aria-hidden="true">⚠️</span> ماده ۳/۱۶ (غیبت: {faNum(totalAbsentsWithCurrent)})
                           </span>
                         )}
                       </div>
@@ -1377,7 +1666,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🟢 حاضر
+                          
+                          <span aria-hidden="true">🟢</span> حاضر
                         </button>
                         <button
                           type="button"
@@ -1388,7 +1678,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🔴 غایب
+                          
+                          <span aria-hidden="true">🔴</span> غایب
                         </button>
                         <button
                           type="button"
@@ -1399,7 +1690,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🟡 موجه
+                          
+                          <span aria-hidden="true">🟡</span> موجه
                         </button>
                         <button
                           type="button"
@@ -1410,7 +1702,8 @@ export default function ProfessorAttendanceClient({
                               : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                           }`}
                         >
-                          🔵 تاخیر
+                          
+                          <span aria-hidden="true">🔵</span> تاخیر
                         </button>
 
                         {recorded?.status === 'LATE' && (
@@ -1453,11 +1746,12 @@ export default function ProfessorAttendanceClient({
       </div>
 
       {/* Make-up Sessions Status Tracker for Professor */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+      <div className="order-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
           <div>
             <h3 className="font-extrabold text-slate-900 text-base">
-              📑 وضعیت و تاریخچه جلسات جبرانی ثبت‌شده
+              
+              <span aria-hidden="true">📑</span> وضعیت و تاریخچه جلسات جبرانی ثبت‌شده
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               جلساتی که مستقیماً در کلاس خالی ثبت شده یا جهت تعیین سالن ویژه به آموزش ارجاع داده شده‌اند.
@@ -1493,7 +1787,8 @@ export default function ProfessorAttendanceClient({
                       </span>
                     ) : (
                       <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 font-black text-xs border border-amber-300 animate-pulse">
-                        ⏳ در انتظار تخصیص کلاس توسط آموزش
+                        
+                        <span aria-hidden="true">⏳</span> در انتظار تخصیص کلاس توسط آموزش
                       </span>
                     )}
                   </div>
@@ -1506,7 +1801,7 @@ export default function ProfessorAttendanceClient({
                   </div>
                   <div>
                     <span className="text-slate-500 block">محل تشکیل:</span>
-                    <span className="font-extrabold text-indigo-950">🏛️ {req.roomName}</span>
+                    <span className="font-extrabold text-indigo-950"><span aria-hidden="true">🏛️</span> {req.roomName}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 block">سرفصل تدریس:</span>
@@ -1522,12 +1817,13 @@ export default function ProfessorAttendanceClient({
       {/* MODAL: Professor Creates Make-up Session & Selects Free Classrooms Directly */}
       {showMakeupModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-slate-200 space-y-4 animate-scaleUp text-slate-900">
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 space-y-4 animate-scaleUp text-slate-900">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200">
               <h3 className="font-extrabold text-base text-slate-900">
-                ➕ ایجاد و تخصیص کلاس جلسه جبرانی
+                
+                <span aria-hidden="true">➕</span> ایجاد و تخصیص کلاس جلسه جبرانی
               </h3>
-              <button onClick={() => setShowMakeupModal(false)} className="text-slate-400 hover:text-slate-700">✕</button>
+              <button onClick={() => setShowMakeupModal(false)} className="text-slate-400 hover:text-slate-700" aria-label="بستن"><span aria-hidden="true">✕</span></button>
             </div>
 
             <p className="text-xs text-slate-600 leading-5">
@@ -1581,7 +1877,8 @@ export default function ProfessorAttendanceClient({
               {/* Free Classrooms Selector */}
               <div>
                 <label className="font-extrabold text-slate-900 block mb-1">
-                  🏛️ انتخاب کلاس (لیست واقعی کلاس‌های دانشگاه — هماهنگی نهایی با آموزش):
+                  
+                  <span aria-hidden="true">🏛️</span> انتخاب کلاس (لیست واقعی کلاس‌های دانشگاه — هماهنگی نهایی با آموزش):
                 </label>
                 <select
                   value={selectedRoomOptionId}
@@ -1628,7 +1925,7 @@ export default function ProfessorAttendanceClient({
                 onClick={handleCreateMakeupSession}
                 className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 text-white font-extrabold text-xs transition shadow-md"
               >
-                {selectedRoomOptionId !== 0 ? '✓ ثبت و تخصیص مستقیم کلاس جبرانی' : '🚀 ارسال به آموزش جهت تخصیص سالن'}
+                {selectedRoomOptionId !== 0 ? '✓ ثبت و تخصیص مستقیم کلاس جبرانی' : <><span aria-hidden="true">{"🚀"}</span>{" ارسال به آموزش جهت تخصیص سالن"}</>}
               </button>
               <button
                 onClick={() => setShowMakeupModal(false)}
@@ -1642,10 +1939,11 @@ export default function ProfessorAttendanceClient({
       )}
 
       {/* ── برگهٔ چاپی: کل جلسات درس در یک برگهٔ افقی (ماتریس دانشجو × جلسه) ── */}
-      <div className="space-y-2">
+      <div className="order-8 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <h3 className="text-sm font-black text-slate-900">
-            🖨️ برگهٔ حضور کل جلسات — همهٔ جلسات در یک برگه (افقی)
+            
+            <span aria-hidden="true">🖨️</span> برگهٔ حضور کل جلسات — همهٔ جلسات در یک برگه (افقی)
           </h3>
           <PrintTranscriptButton orientation="landscape" label="چاپ / ذخیره PDF" />
         </div>

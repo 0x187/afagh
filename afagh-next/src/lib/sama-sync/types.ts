@@ -49,7 +49,7 @@ export interface SamaSnapshot {
   termCode: string;
   enrollments: SamaEnrollRow[];
   students: SamaStudentRow[];
-  /** هشدارهای پارس (ردیف معیوب، ستون غایب، …) — به گزارش می‌رود */
+  /** هشدار‌های پارس (ردیف معیوب، ستون غایب، …) — به گزارش می‌رود */
   warnings: string[];
 }
 
@@ -74,7 +74,7 @@ export interface AfaghEnrollRow {
   gradeValue: string | null;
 }
 
-/** دانشجوی آفاق (فقط کلیدهای تطبیق). */
+/** دانشجوی آفاق (فقط کلید‌های تطبیق). */
 export interface AfaghStudentRow {
   id: number;
   studentCode: string;

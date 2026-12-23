@@ -217,7 +217,7 @@ export interface SlotScore {
 
 /**
  * امتیاز هر (تاریخ، شیفت) — قوانین طلایی سند:
- *   ارشدها/شاغل‌ها → شیفت عصر (ذخیرهٔ انرژی صبح برای کار)
+ *   ارشد‌ها/شاغل‌ها → شیفت عصر (ذخیرهٔ انرژی صبح برای کار)
  *   ظرفیت ناکافی → از پیشنهادها حذف (نه امتیاز منفی ساده)
  */
 export function scoreExamSlot(px: SlotScoreInput): SlotScore {
@@ -257,7 +257,7 @@ export interface SeatPlan {
 }
 
 /**
- * تخصیص قطعی (deterministic) صندلی: دانشجوها بر اساس studentId مرتب،
+ * تخصیص قطعی (deterministic) صندلی: دانشجو‌ها بر اساس studentId مرتب،
  * سالن‌ها از بزرگ‌ترین ظرفیت، شمارهٔ صندلی متوالی، بلوک هر ۳۰ صندلی.
  */
 export function planSeatAllocation(entries: SeatAllocEntry[], halls: SeatHall[]): SeatPlan[] {

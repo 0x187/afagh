@@ -319,7 +319,7 @@ export async function cloneTemplate(
 /**
  * ساخت قالب از روی یک فایل بارگذاری‌شده.
  * عنوان و طول هر ستون از خود فایل گرفته می‌شود؛ فیلد مقصد خالی می‌ماند تا
- * مدیر آن را در صفحهٔ «تطبیق فیلدها» تعیین کند.
+ * مدیر آن را در صفحهٔ «تطبیق فیلد‌ها» تعیین کند.
  */
 export async function buildTemplateFromParse(
   parsed: SanjeshParseResult,
@@ -346,7 +346,7 @@ export async function buildTemplateFromParse(
     decodeTables: {},
     createdByUserId: meta.createdByUserId ?? null,
     universityId: meta.universityId ?? null,
-    notes: 'ساخته‌شده به‌طور خودکار از روی فایل بارگذاری‌شده — فیلدهای مقصد نیاز به تعیین دارند.',
+    notes: 'ساخته‌شده به‌طور خودکار از روی فایل بارگذاری‌شده — فیلد‌های مقصد نیاز به تعیین دارند.',
   });
 }
 

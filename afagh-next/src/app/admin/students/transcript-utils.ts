@@ -70,13 +70,19 @@ export function regThresholds(cfg: RegulationConfig | null | undefined): RegThre
 }
 
 /** درس‌هایی که دست‌کم یک بار با حد نصاب لازم قبول شده‌اند (برای سیاست حذف مردودی از معدل کل) */
+function rowPassMark(r: Pick<TranscriptRow, 'courseMinMark'>, fallback: number): number {
+  const m = r.courseMinMark != null ? Number(r.courseMinMark) : NaN;
+  return Number.isFinite(m) && m >= 0 && m <= 20 ? m : fallback;
+}
+
 export function passedCourseSet(rows: TranscriptRow[], minGrade: number): Set<string> {
   const set = new Set<string>();
   for (const r of rows) {
     const g = numOrNull(r.gradeValue);
+    const bar = rowPassMark(r, minGrade);
     if (r.gradeStatus === 'EXEMPT' || r.gradeStatus === 'PASSED_NO_GRADE') set.add(r.courseCode);
     else if (isPassedStatusCode(r.gradeStatusCode)) set.add(r.courseCode);
-    else if (g !== null && g >= minGrade && r.gradeStatus === 'FINALIZED') set.add(r.courseCode);
+    else if (g !== null && g >= bar && r.gradeStatus === 'FINALIZED') set.add(r.courseCode);
   }
   return set;
 }
@@ -97,19 +103,21 @@ export function summarizeTerm(rows: TranscriptRow[], pass = 10): { taken: number
 
     if (r.gradeStatus === 'PENDING') continue;
 
-    // دروس حذف‌شده (پزشکی و ...) در جدول ترم نمایش داده می‌شوند ولی در واحدهای ترم/مردودی/معدل احتساب نمی‌شوند؛
-    // به‌جز وضع ۷ (حذف شورا) و ۶ (حذف اضطراری) که باید در «اخذشده» بیایند.
-    // واحد حذف‌شده‌ها جداگانه جمع می‌شود تا در سطر «حذف» سما چاپ شود.
-    if (dropped && !takenOnly) { dropUnits += u; continue; }
+    // دروس حذف‌شده در جدول ترم نمایش داده می‌شوند؛ واحدشان همیشه در سطر
+    // «حذف» سما جمع می‌شود (کد‌های ۶، ۷، ۸، ۹ و …). بعضی از این کد‌ها
+    // (۶/۷/۵) در «اخذشده» هم می‌آیند، بقیه فقط در «حذف».
+    if (dropped) dropUnits += u;
+    if (dropped && !takenOnly) continue;
 
     taken += u;
     // اخذشده‌ی خالص: نه گذرانده، نه مردودی، نه معدل (نمرهٔ آن در هیچ معدلی اثر ندارد)
     if (takenOnly) continue;
 
+    const bar = rowPassMark(r, pass);
     const isPassed = r.gradeStatus === 'EXEMPT' ||
                      r.gradeStatus === 'PASSED_NO_GRADE' ||
                      isPassedStatusCode(code) ||
-                     (g !== null && g >= pass);
+                     (g !== null && g >= bar);
 
     if (isPassed) {
       passed += u;
@@ -149,12 +157,13 @@ export function summarizeTotal(rows: TranscriptRow[], th: RegThresholds): { wsum
     const u = numOrNull(r.units) ?? 0;
     const g = numOrNull(r.gradeValue);
     if (g === null || r.gradeStatus !== 'FINALIZED') continue;
-    // کدهای سمای بدون احتساب در معدل کل یا حذف‌شده کنار گذاشته می‌شوند
+    // کد‌های سمای بدون احتساب در معدل کل یا حذف‌شده کنار گذاشته می‌شوند
     if (isNonGpaRow(r) || isDroppedStatusCode(r.gradeStatusCode)) continue;
     // dedupeRepeatedCourses: اگر این تلاش بهترین نمرهٔ همین درس نیست، از معدل کل کنار گذاشته می‌شود
     if (bestRow && bestRow.get(r.courseCode) !== r) continue;
     // EXCLUDE_IF_PASSED: مردودی درسی که بعداً قبول شده از معدل کل حذف می‌شود
-    if (passedSet && g < th.pass && passedSet.has(r.courseCode)) continue;
+    const bar = rowPassMark(r, th.pass);
+    if (passedSet && g < bar && passedSet.has(r.courseCode)) continue;
     wsum += g * u;
     wunits += u;
   }
@@ -176,15 +185,42 @@ export function groupTranscript(rows: TranscriptRow[], cfg?: RegulationConfig | 
       // حذف در حذف و اضافه (کد ۱-) در کارنامه رسمی نمایش داده نمی‌شود (در سوابق نمرات هست)
       const visibleRows = rs.filter(r => (r.gradeStatusCode?.trim() ?? '') !== '-1');
       if (visibleRows.length === 0) return [];
+
+      /**
+       * حذفِ ردیف‌های تکراریِ همان درس در همان نیمسال.
+       *
+       * چرا: اگر دانشجو یک درس را روی دو «ارائه» ثبت کرده باشد (مثلاً یک رکوردِ
+       * مهاجرت‌شده + یک ثبتِ تازه)، کارنامه همان درس را دو بار چاپ می‌کرد —
+       * یکی با نمره و یکی بدونِ نمره با وضعِ «نهایی». ردیفِ برتر نگه داشته
+       * می‌شود: اولویت با نمرهٔ عددی، بعد FINALIZED، بعد داشتنِ کدِ وضع.
+       */
+      const bestOf = new Map<string, TranscriptRow>();
+      const scoreOf = (r: TranscriptRow): number =>
+        (numOrNull(r.gradeValue) !== null ? 4 : 0) +
+        (r.gradeStatus === 'FINALIZED' ? 2 : 0) +
+        ((r.gradeStatusCode || '').trim() ? 1 : 0);
+      for (const r of visibleRows) {
+        const key = String(r.courseCode || '').trim();
+        if (!key) continue;
+        const cur = bestOf.get(key);
+        if (!cur || scoreOf(r) > scoreOf(cur)) bestOf.set(key, r);
+      }
+      const deduped = visibleRows.filter((r) => {
+        const key = String(r.courseCode || '').trim();
+        if (!key) return true;
+        return bestOf.get(key) === r;
+      });
+
       // اعمال حذف مردودی از نیمسال (فقط EXCLUDE_IF_PASSED_1391)
-      // کدهای منجمد (۵/۶/۷/۲۲) آیین‌نامه رویشان اثر ندارد: نه تغییر، نه برچسب
-      let effectiveRows = visibleRows;
+      // کد‌های منجمد (۵/۶/۷/۲۲) آیین‌نامه رویشان اثر ندارد: نه تغییر، نه برچسب
+      let effectiveRows = deduped;
       if (th.exclFromTerm && passedSet) {
-        effectiveRows = rs.map(r => {
+        effectiveRows = deduped.map(r => {
           const code = (r.gradeStatusCode || '').trim();
           if (code && REGULATION_FROZEN_CODES.has(code)) return r;
           const g = numOrNull(r.gradeValue);
-          if (g !== null && g < th.pass && passedSet.has(r.courseCode) && r.gradeStatus === 'FINALIZED') {
+          const bar = rowPassMark(r, th.pass);
+          if (g !== null && g < bar && passedSet.has(r.courseCode) && r.gradeStatus === 'FINALIZED') {
             return { ...r, _excludedByRegulation: th.regulationLabel || 'آیین‌نامه ۱۳۹۱' };
           }
           return r;
@@ -206,9 +242,9 @@ export function groupTranscript(rows: TranscriptRow[], cfg?: RegulationConfig | 
         rows: effectiveRows,
         taken: s.taken, passed: s.passed, failed: s.failed, points: s.wsum,
         gpa,
-        /** واحدهای موثر در معدل نیمسال (مخرج معدل) — سطر «موثر» سما */
+        /** واحد‌های موثر در معدل نیمسال (مخرج معدل) — سطر «موثر» سما */
         effectiveUnits: s.wunits,
-        /** واحدهای حذف‌شدهٔ احتساب‌نشده در اخذشده — سطر «حذف» سما */
+        /** واحد‌های حذف‌شدهٔ احتساب‌نشده در اخذشده — سطر «حذف» سما */
         droppedUnits: s.dropped,
         cumTaken: 0, cumPassed: 0, cumFailed: 0, cumPoints: 0, cumGpa: null, cumEffectiveUnits: 0,
       }];
@@ -223,7 +259,8 @@ export function groupTranscript(rows: TranscriptRow[], cfg?: RegulationConfig | 
       const g = numOrNull(r.gradeValue);
       if (g === null || r.gradeStatus !== 'FINALIZED') continue;
       if (isNonGpaRow(r) || isDroppedStatusCode(r.gradeStatusCode)) continue;
-      if (passedSet && g < th.pass && passedSet.has(r.courseCode)) continue;
+        const bar = rowPassMark(r, th.pass);
+      if (passedSet && g < bar && passedSet.has(r.courseCode)) continue;
       cw += g * u; cwu += u;
     }
     t.cumTaken = ct; t.cumPassed = cp; t.cumFailed = cf;
@@ -235,7 +272,15 @@ export function groupTranscript(rows: TranscriptRow[], cfg?: RegulationConfig | 
 }
 
 export const faNum = (n: number | null | undefined, digits = 2): string =>
-  n == null ? '—' : n.toLocaleString('fa-IR', { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  n == null
+    ? '—'
+    // digits=0 یعنی «بدون اعشار» — ولی جداکنندهٔ هزارگان هم باید خاموش شود،
+    // وگرنه سال ۱۳۹۴ به «۱٬۳۹۴» تبدیل می‌شود (باگ گزارش‌شده).
+    : n.toLocaleString('fa-IR', {
+        maximumFractionDigits: digits,
+        minimumFractionDigits: 0,
+        useGrouping: digits !== 0,
+      });
 
 /** ارقام لاتین → فارسی (برای سال/کد ترم؛ بدون جداکنندهٔ هزارگان) */
 export const faDigits = (v: string | number): string =>
@@ -251,7 +296,7 @@ export const faStr = (v: string | null | undefined, digits = 2): string => {
 
 /**
  * عنوان نمایشی نیمسال برای سربرگ کارنامهٔ سما («نیمسال اول ۱۴۰۳-۱۴۰۴»).
- * اگر عنوان واقعی از فایل آمده همان می‌ماند؛ فقط کدهای خامی مثل «ترم 14002»
+ * اگر عنوان واقعی از فایل آمده همان می‌ماند؛ فقط کد‌های خامی مثل «ترم 14002»
  * یا «14002» (سال ۴رقمی/۳رقمی + شمارهٔ نیمسال) به فارسی ساخته می‌شوند.
  */
 export function termDisplayTitle(termCode: string, termTitle: string | null): string {

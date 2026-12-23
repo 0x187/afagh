@@ -5,6 +5,18 @@
 // ═══════════════════════════════════════════════════════════════════════
 import type { TranscriptRow } from './actions';
 
+/**
+ * شمارهٔ دانشجویی قبلیِ همان شخص: رکورد‌های دیگر جدول `students` با همان
+ * `userId` (مثلاً انتقالی/تغییر رشته). سمت سرور در page.tsx محاسبه می‌شود؛
+ * نیازی به ستون یا مایگریشن جدید نیست.
+ */
+export type PreviousStudentCode = {
+  code: string;
+  major: string;
+  entryYear: number;
+  status: string;
+};
+
 export type StudentItem = {
   id: number;
   studentCode: string;
@@ -14,7 +26,12 @@ export type StudentItem = {
   mobile: string;
   entryYear: number;
   entryTerm: number;
+  /** تاریخ ورود — ارقام همین ستون در DB «شمسی» است (YYYY-MM-DD) */
   entryDate?: string | null;
+  /** نام استاد راهنمای پایاننامه (از thesis_progress، یک کوئری مجموعهای در page.tsx) */
+  supervisorName?: string | null;
+  /** شماره‌های دانشجویی قبلی همین شخص (رکورد‌های دیگر با همان userId) */
+  previousCodes?: PreviousStudentCode[];
   status: string;
   samaStatusCode?: string | null;
   quotaType: string;
@@ -24,6 +41,7 @@ export type StudentItem = {
   facultyName?: string;
   degreeLevel: string;
   degreeLevelId: number;
+  majorId?: number | null;
   degreeCode: string;
   regulationTitle: string;
   fatherName?: string;
@@ -121,8 +139,10 @@ export type StaffItem = {
   staffType: string;
   role: string;
   departmentName?: string;
+  departmentId?: number | null;
   departmentCode?: string | null;
   facultyName?: string;
+  facultyId?: number | null;
   facultyCode?: string | null;
   fieldOfStudy?: string | null;
   fieldMain?: string | null;
@@ -157,9 +177,9 @@ export type TermGroup = {
   failed: number;
   points: number;
   gpa: number | null;
-  /** واحدهای موثر در معدل نیمسال (مخرج معدل) — سطر «موثر» سما */
+  /** واحد‌های موثر در معدل نیمسال (مخرج معدل) — سطر «موثر» سما */
   effectiveUnits: number;
-  /** واحدهای حذف‌شدهٔ احتساب‌نشده در اخذشده — سطر «حذف» سما */
+  /** واحد‌های حذف‌شدهٔ احتساب‌نشده در اخذشده — سطر «حذف» سما */
   droppedUnits: number;
   /** جمع تجمیعی تا پایان این نیمسال (سطر «کل» سما) */
   cumTaken: number;
@@ -167,7 +187,7 @@ export type TermGroup = {
   cumFailed: number;
   cumPoints: number;
   cumGpa: number | null;
-  /** واحدهای موثر تجمیعی در معدل کل (مخرج معدل کل با سیاست آیین‌نامه) — سطر «موثر» سما */
+  /** واحد‌های موثر تجمیعی در معدل کل (مخرج معدل کل با سیاست آیین‌نامه) — سطر «موثر» سما */
   cumEffectiveUnits: number;
 };
 
@@ -200,10 +220,16 @@ export type TranscriptPrintOptions = {
   showLogo: boolean;          // آرم دانشگاه
   showAcceptance: boolean;    // نحوه ورود
   showStudyMode: boolean;     // شیوه آموزشی
+  showAllQuotas?: boolean;    // همهٔ انواع سهمیه (سهمیه قبولی و نهایی)
+  unverified?: boolean;       // «غیرقابل استناد»: واترمارک روی سند + حذف QR
   thesisQualitative: boolean; // نمرهٔ پایان‌نامه/رساله به‌صورت کیفی
+  layout?: '3col' | '2col';
+  /** نام صادرکننده: چاپ/صدور برای ثبت در بازبینی اصالت */
+  printBw?: boolean; // تعداد ستون نیمسالها (پیش‌فرض ۳)
 };
 
 export const DEFAULT_PRINT_OPTIONS: TranscriptPrintOptions = {
+  layout: '3col',
   showLegend: true,
   showBreakdown: true,
   showRank: false,
@@ -212,7 +238,10 @@ export const DEFAULT_PRINT_OPTIONS: TranscriptPrintOptions = {
   showLogo: true,
   showAcceptance: true,
   showStudyMode: true,
+  showAllQuotas: true,
+  unverified: false,
   thesisQualitative: false,
+  printBw: false,
 };
 
 /** دانشگاه مبدا دانشجو برای درج در کارنامه */

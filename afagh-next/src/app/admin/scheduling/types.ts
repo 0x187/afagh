@@ -61,6 +61,8 @@ export interface ProfessorOption {
   staffCode: string;
   academicRank: string;
   contractType: 'تمام‌وقت' | 'نیمه‌وقت' | 'مدعو';
+  /** طريقهٔ همکاری واقعی استاد (cooperationType/employmentType دیتابیس) — وزن «پیشنهاد استاد» */
+  employmentType: string | null;
   /** گروه آموزشی استاد — کشویی هر درس فقط استادان همین گروه را نشان می‌دهد */
   departmentId: number | null;
   departmentName: string;
@@ -197,17 +199,22 @@ export interface AutoScheduleScenario {
   offerings: DepartmentOffering[];
 }
 export interface SchedulingWorkspace {
-  /** true = فقط اسکلتِ سبک (ترم/رشته/فاز/تقویم)؛ لیستهای سنگین را کلاینت
+  /** true = فقط اسکلتِ سبک (ترم/رشته/فاز/تقویم)؛ لیست‌های سنگین را کلاینت
    *  بعد از اولین paint با getSchedulingWorkspaceAction واکشی میکند */
   partial?: boolean;
+  /** نقش‌های نشستِ فعلی — گیتِ مدل «فشرده» (DEP_HEAD/ADMIN) در کلاینت */
+  roles?: string[];
   terms: { id: number; code: string; title: string; isCurrent: boolean }[];
   selectedTermId: number | null;
-  programs: { id: number; code: string; title: string; facultyName: string; degreeLevel: string; facultyId: number | null }[];
+  programs: { id: number; code: string; title: string; facultyName: string; groupName?: string; degreeLevel: string; facultyId: number | null }[];
   cohorts: { majorId: number | null; entryYear: number; entryTerm: number; expectedStudents: number }[];
   classrooms: { id: number; name: string; buildingName: string; capacity: number; roomType: string; isActive: number | null; facultyId: number | null; facultyName: string | null; facultyStudents: number }[];
   allocatedRoomIds: number[];
   roomGrants: { id: number; classroomId: number; shift: string; ownerDepartmentId: number; status: string }[];
-  professors: { id: number; name: string; staffCode: string | null; academicRank: string | null; departmentId: number | null; departmentName: string | null }[];
+  professors: { id: number; name: string; staffCode: string | null; academicRank: string | null; departmentId: number | null; departmentName: string | null; employmentType: string | null }[];
+  /** دادهٔ «پیشنهاد استاد» (گام ۱) — history: کلید `${courseId}:${profId}` = تعداد ارائه‌های ترم‌های دیگر؛
+   *  evalScores: staffId = آخرین نمرهٔ ارزشیابی. نسخهٔ سبک (partial) خالی می‌آید. */
+  suggestions: { history: Record<string, number>; evalScores: Record<number, number> };
   demands: {
     offeringId: number; courseId: number; courseDeptId: number | null;
     code: string; title: string; units: string; courseType: string;
@@ -255,7 +262,7 @@ export interface SchedulingWorkspace {
 /** تب‌های اصلی کارتابل (کلید رندر در Shell) */
 export type PlanningTab =
   | 'PROGRAM_SCOPE'
-  | 'CURRICULUM_ASSIGN' | 'PROF_QUOTAS' | 'DEPT_ROOMS' | 'SCENARIOS'
+  | 'CURRICULUM_ASSIGN' | 'TERM_PLAN' | 'PROF_QUOTAS' | 'DEPT_ROOMS' | 'SCENARIOS'
   | 'PROFESSOR_SCHEDULE' | 'APPROVED' | 'TERM_CALENDAR';
 
 /** فیلتر نمای هفته — «کلیه» حالت نمایشی است، نه نوع تکرار */

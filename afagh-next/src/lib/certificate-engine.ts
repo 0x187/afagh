@@ -55,7 +55,7 @@ export async function buildCertificateHtml(data: CertificateData): Promise<strin
   const verifyUrl = `${await getPublicBaseUrl()}/verify-certificate/${encodeURIComponent(data.certCode)}`;
   const qrSvg = await generateSvgQrCode(verifyUrl);
   const hash = generateCertificateVerificationHash(data);
-  // 🔒 فرار HTML همهٔ فیلدهای درون‌یابی‌شده (نام فراگیر/دوره/مدرس از ورودی ادمین می‌آید)
+  // 🔒 فرار HTML همهٔ فیلد‌های درون‌یابی‌شده (نام فراگیر/دوره/مدرس از ورودی ادمین می‌آید)
   const esc = (s: unknown) =>
     String(s ?? '')
       .replace(/&/g, '&amp;')

@@ -3,9 +3,16 @@ import { paged, studentWhere } from './report-helpers';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { CREDIT_LEDGER_TYPES, DEBT_LEDGER_TYPES } from '@/lib/ledger-balance';
-import { escapeLikeChars } from '@/lib/persian-search';
+import { escapeLikeChars, fullNameCond } from '@/lib/persian-search';
 import { requireRole } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+
+/**
+ * شرطِ «نام + نام خانوادگی» استاد — «علی رضایی» یک‌جا، «رضایی علی» برعکس،
+ * و پسوندِ فامیل، همه با نرمال‌سازی فارسی. (u = users)
+ */
+const staffNameCond = (q: unknown) =>
+  fullNameCond(sql`u."firstName"`, sql`u."lastName"`, String(q ?? '')) ?? sql`1 = 0`;
 
 const READ_ROLES = ['ADMIN', 'EDU_EXPERT'] as never[];
 const ADMIN_ROLES = ['ADMIN'] as never[];
@@ -43,21 +50,36 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
       pushUni(conds, 'st', f);
       if (f.departmentId) conds.push(sql`st."departmentId" = ${f.departmentId}`);
       if (f.facultyId) conds.push(sql`st."facultyId" = ${f.facultyId}`);
+      /* وضعیت استاد — پیش‌فرض «فقط فعال».
+         چرا: جدول staff برای آفاق ۱٬۳۹۹ رکورد دارد ولی تنها ۴۴۶ تای آن‌ها
+         فعال‌اند (isActive=1)؛ بدون این شرط «اساتید» سه برابر واقعیت شمرده
+         می‌شد. غیرفعال‌ها از فیلتر «وضعیت استاد» در UI قابل فراخوانی‌اند. */
+      const staffStatus = String(f.staffStatus ?? 'ACTIVE').toUpperCase();
+      if (staffStatus !== 'ALL') {
+        conds.push(staffStatus === 'INACTIVE'
+          ? sql`COALESCE(st."isActive", 1) = 0`
+          : sql`COALESCE(st."isActive", 1) = 1`);
+      }
       if (f.q) {
         // 🔒 فرار wildcard ورودی کاربر (با ESCAPE '\')
         const like = `%${escapeLikeChars(String(f.q))}%`;
-        conds.push(sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR u."firstName" ILIKE ${like} ESCAPE '\\' OR u."lastName" ILIKE ${like} ESCAPE '\\')`);
+        conds.push(sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR ${staffNameCond(f.q)})`);
       }
-      const cols = sql`st."staffCode" AS code, u."firstName" || ' ' || u."lastName" AS name, st."academicRank" AS rank, dep.name AS department, st."staffType" AS type, ${offCount}`;
+      const cols = sql`st."staffCode" AS code, u."firstName" || ' ' || u."lastName" AS name, st."academicRank" AS rank, dep.name AS department, st."staffType" AS type,
+        CASE WHEN COALESCE(st."isActive", 1) = 1 THEN 'فعال' ELSE 'غیرفعال' END AS active,
+        ${offCount}`;
       const r = await paged(
         [
           { key: 'code', title: 'کد استاد' }, { key: 'name', title: 'نام' },
           { key: 'rank', title: 'مرتبه' }, { key: 'department', title: 'گروه' },
-          { key: 'type', title: 'نوع همکاری' }, { key: 'offerings', title: 'تعداد ارائه' },
+          { key: 'type', title: 'نوع همکاری' }, { key: 'active', title: 'وضعیت' },
+          { key: 'offerings', title: 'تعداد ارائه' },
         ],
         from, conds, cols, sql`ORDER BY code`, f,
       );
-      r.summary = `${r.total.toLocaleString('fa-IR')} استاد${term ? ` — ${r.total.toLocaleString('fa-IR')} ارائه در ترم ${term}` : ''}`;
+      const statusFa = staffStatus === 'INACTIVE' ? 'استاد غیرفعال'
+        : staffStatus === 'ALL' ? 'استاد (فعال و غیرفعال)' : 'استاد فعال';
+      r.summary = `${r.total.toLocaleString('fa-IR')} ${statusFa}${term ? ` — ترم ${term}` : ''}`;
       return r;
     }
 
@@ -70,7 +92,7 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
       if (f.departmentId) conds.push(sql`c."departmentId" = ${f.departmentId}`);
       if (f.q) {
         const like = `%${escapeLikeChars(String(f.q))}%`;
-        conds.push(sql`(c.code ILIKE ${like} ESCAPE '\\' OR c.title ILIKE ${like} ESCAPE '\\' OR st."staffCode" ILIKE ${like} ESCAPE '\\' OR u."firstName" ILIKE ${like} ESCAPE '\\' OR u."lastName" ILIKE ${like} ESCAPE '\\')`);
+        conds.push(sql`(c.code ILIKE ${like} ESCAPE '\\' OR c.title ILIKE ${like} ESCAPE '\\' OR st."staffCode" ILIKE ${like} ESCAPE '\\' OR ${staffNameCond(f.q)})`);
       }
       const cols = sql`st."staffCode" AS staff_code, u."firstName" || ' ' || u."lastName" AS staff_name, c.code AS course_code, c.title AS course_title, o."groupNumber" AS grp, o.capacity AS capacity, o."enrolledCount" AS enrolled, t."termCode" AS term`;
       const r = await paged(
@@ -94,7 +116,7 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
       if (term) conds.push(sql`t."termCode" = ${term}`);
       if (f.q) {
         const like = `%${escapeLikeChars(String(f.q))}%`;
-        conds.push(sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR u."firstName" ILIKE ${like} ESCAPE '\\' OR u."lastName" ILIKE ${like} ESCAPE '\\' OR c.title ILIKE ${like} ESCAPE '\\')`);
+        conds.push(sql`(st."staffCode" ILIKE ${like} ESCAPE '\\' OR ${staffNameCond(f.q)} OR c.title ILIKE ${like} ESCAPE '\\')`);
       }
       const cols = sql`st."staffCode" AS code, u."firstName" || ' ' || u."lastName" AS professor, s."dayOfWeek" AS day, s."startTime" AS start, s."endTime" AS finish, c.title AS course, r.name AS room`;
       const r = await paged(
@@ -140,7 +162,7 @@ export async function run(kind: string, f: ReportFilters): Promise<ReportResult 
       if (professorCode) conds.push(sql`st."staffCode" = ${professorCode}`);
       if (f.q) {
         const like = `%${escapeLikeChars(String(f.q))}%`;
-        conds.push(sql`(c.code ILIKE ${like} ESCAPE '\\' OR c.title ILIKE ${like} ESCAPE '\\' OR st."staffCode" ILIKE ${like} ESCAPE '\\' OR u."lastName" ILIKE ${like} ESCAPE '\\' OR s."studentCode" ILIKE ${like} ESCAPE '\\')`);
+        conds.push(sql`(c.code ILIKE ${like} ESCAPE '\\' OR c.title ILIKE ${like} ESCAPE '\\' OR st."staffCode" ILIKE ${like} ESCAPE '\\' OR ${fullNameCond(sql`u."firstName"`, sql`u."lastName"`, String(f.q)) ?? sql`1 = 0`} OR s."studentCode" ILIKE ${like} ESCAPE '\\')`);
       }
       const financeCol = showFinance
         ? sql`, CASE WHEN COALESCE((SELECT SUM(CASE WHEN ${debtIn} THEN sl.amount ELSE 0 END) - SUM(CASE WHEN ${creditIn} THEN sl.amount ELSE 0 END) FROM student_ledger sl WHERE sl."studentId" = s.id), 0) > 0 THEN 'بدهکار' ELSE 'تسویه' END AS finance`

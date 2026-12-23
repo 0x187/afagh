@@ -43,7 +43,7 @@ export default function ThemeToggle() {
       aria-label={dark ? 'حالت روز' : 'حالت شب'}
       aria-pressed={dark}
       title={dark ? 'حالت روز' : 'حالت شب'}
-      className="h-9 w-9 shrink-0 grid place-items-center rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+      className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 grid place-items-center rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
     >
       <span aria-hidden className={mounted ? 'contents' : 'invisible'}>
         {dark ? (

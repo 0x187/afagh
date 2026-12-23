@@ -205,7 +205,7 @@ export async function auditGroups(sourceCode: string) {
   }));
 }
 
-/** حذف سندهای واگردشدهٔ قدیمی (نگه‌داری فضای دیتابیس) */
+/** حذف سند‌های واگردشدهٔ قدیمی (نگه‌داری فضای دیتابیس) */
 export async function purgeRevertedAudit(sourceCode: string) {
   const ids = await db.select({ id: migration_audit_entries.id }).from(migration_audit_entries)
     .where(and(eq(migration_audit_entries.sourceCode, sourceCode), sql`"revertedAt" is not null`));

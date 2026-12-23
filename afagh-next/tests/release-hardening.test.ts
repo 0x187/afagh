@@ -11,7 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { assertProdSecrets, checkDbSecret } from '../src/lib/secret-guard';
 import { checkSecret } from '../scripts/lib/secret-policy.mjs';
 import os from 'node:os';
@@ -310,6 +310,29 @@ t('hardening پیش از اعمال رمز روی نقش، سیاست را می�
   assert.ok(at > 0, 'بررسی سیاست رمز در hardening نیست');
   assert.ok(h.indexOf('process.exit(1)', at) < h.indexOf('client.query(sql'), 'رمز پیش از بررسی اعمال می‌شود');
   assert.match(read(path.join(NEXT, 'src/db/pg-hardening.sql')), /__AFAGH_APP_PASSWORD__/);
+});
+
+t('هر کلیدی که کد با getSetting/getNumber/getBool می‌خواند در registry تنظیمات ثبت شده است', () => {
+  // ریشهٔ خرابی واقعی (فاز ۵): مسیر cron پاک‌سازی وب‌کم `EXAM_WEBCAM_CRON_SECRET`
+  // را می‌خواند ولی کلید در SETTING_DEFS نبود؛ `getSetting` پرتاب می‌کرد و
+  // endpoint بی‌صدا ۵۰۰ می‌داد. scheduler آن را retryable می‌دید و هر بازه
+  // دوباره می‌کوبید، بدون این‌که کسی بفهمد چرا تصاویر پاک نمی‌شوند.
+  const src = path.join(NEXT, 'src');
+  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) return walk(p);
+    return /\.tsx?$/.test(e.name) ? [p] : [];
+  });
+  const registry = read(path.join(src, 'lib/settings.ts'));
+  const defined = new Set([...registry.matchAll(/key:\s*'([A-Z0-9_]+)'/g)].map((m) => m[1]));
+  const used = /\b(?:getSetting|getNumber|getBool)\(\s*'([A-Z0-9_]+)'/g;
+  const missing: string[] = [];
+  for (const file of walk(src)) {
+    for (const m of read(file).matchAll(used)) {
+      if (!defined.has(m[1])) missing.push(`${m[1]} (${path.relative(NEXT, file)})`);
+    }
+  }
+  assert.deepEqual(missing, [], 'کلید تنظیم ثبت‌نشده: ' + missing.join(', '));
 });
 
 rmSync(TMP, { recursive: true, force: true });

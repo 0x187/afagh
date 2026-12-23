@@ -988,6 +988,363 @@
       "when": 1795700000000,
       "tag": "0135_compliance_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1795800000000,
+      "tag": "0136_tuition_price_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0137_compensatory_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0138_finance_base_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796100000000,
+      "tag": "0139_widen_ledger_txn_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796200000000,
+      "tag": "0140_cart_items_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0141_thesis_curriculum_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0142_gl_accounting",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796500000000,
+      "tag": "0143_grade_components",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796600000000,
+      "tag": "0144_enrollment_payment_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796700000000,
+      "tag": "0145_offering_entry_term",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796800000000,
+      "tag": "0146_curriculum_planning_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796900000000,
+      "tag": "0147_schedule_week_pattern",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1797000000000,
+      "tag": "0148_thesis_supervision_quotas",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0149_tuition_rule_term_range",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1797200000000,
+      "tag": "0150_course_modes",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1797300000000,
+      "tag": "0151_doc_template_defs",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0152_course_modes_sama_titles",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1797500000000,
+      "tag": "0153_tuition_rules_degree_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0154_teaching_term_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0155_professor_term_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1797710000000,
+      "tag": "0157_thesis_request_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1797710000001,
+      "tag": "0158_academic_term_midterm_deadlines",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1797710000002,
+      "tag": "0159_payroll_rules_degree_level",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1797900000000,
+      "tag": "0160_online_exam_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0161_online_exam_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798100000000,
+      "tag": "0162_online_exam_grading",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0163_online_exam_proctoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0164_online_exam_review_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0165_online_exam_offerings",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0166_session_remember_device",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0167_document_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0168_review_window_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1798720000000,
+      "tag": "0169_request_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1798760000000,
+      "tag": "0170_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1798800000000,
+      "tag": "0171_message_center",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1798820000000,
+      "tag": "0172_applicant_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1798840000000,
+      "tag": "0173_applicant_phase2",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1798880000000,
+      "tag": "0174_request_major_assignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1798920000000,
+      "tag": "0137_ledger_bates_breakdown",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1798960000000,
+      "tag": "0156_defense_gate_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1799000000000,
+      "tag": "0175_current_term_null_university_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1799100000000,
+      "tag": "0176_public_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1799200000000,
+      "tag": "0177_evaluation_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1799300000000,
+      "tag": "0178_org_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1799400000000,
+      "tag": "0179_term_windows",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1799500000000,
+      "tag": "0180_supervisor_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1799600000000,
+      "tag": "0181_welfare_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1799700000000,
+      "tag": "0182_role_validity",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1799800000000,
+      "tag": "0183_drop_duplicate_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1799900000000,
+      "tag": "0184_user_notification_prefs",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1800000000000,
+      "tag": "0185_sessions_created_at",
+      "breakpoints": true
     }
   ]
 }

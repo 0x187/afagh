@@ -4,7 +4,7 @@
  * یافته‌های اسکیما (src/db/schema.ts):
  * - زمان هفتگی کلاس در course_offerings نیست؛ در جدول schedules است
  *   (scheduleType='CLASS'، dayOfWeek، startTime/endTime از نوع time).
- *   class_sessions فقط رخدادهای تاریخ‌دار (sessionDate) همان برنامه است.
+ *   class_sessions فقط رخداد‌های تاریخ‌دار (sessionDate) همان برنامه است.
  * - امتحان هر ارائه درس هم در schedules است (scheduleType='EXAM' با examDate)؛
  *   exam_sessions لایهٔ سالن/صندلی (seat_allocations) است نه برنامهٔ هر درس.
  * - پیش‌نیاز/هم‌نیاز در course_rules (ruleType ‏PREREQ/COREQ‏، logicTree از نوع
@@ -14,8 +14,9 @@
  * - جدول اختصاصی ثبت تغییرات انتخاب واحد وجود ندارد (فقط grade_change_log
  *   برای نمره و audit_logs عمومی)؛ گزارش انتخاب واحد فقط شمارشی است.
  */
-import type { ReportFilters, ReportResult } from './report-helpers';
+import type { ReportColumn, ReportFilters, ReportResult } from './report-helpers';
 import { joinAnd, paged, studentWhere } from './report-helpers';
+import { applyExtraLabels, appendExtraSelect, extraColumnDefs, orgJoins, resolveExtraColumns } from './report-extra-sql';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { requireRole } from '@/lib/auth';
@@ -205,7 +206,7 @@ async function prereqViolations(f: ExtFilters): Promise<ReportResult> {
   }
   if (!ruleByCourse.size) return empty(columns, `قاعدهٔ پیش‌نیاز/هم‌نیاز قابل ارزیابی یافت نشد${badRules ? ` (${badRules} قاعدهٔ خراب نادیده گرفته شد)` : ''}`);
 
-  // اخذهای ترم هدف فقط برای دروسی که قاعده دارند
+  // اخذ‌های ترم هدف فقط برای دروسی که قاعده دارند
   const codes = [...ruleByCourse.keys()];
   const target = await db.execute<Record<string, unknown>>(sql`
     SELECT e."studentId" AS sid, s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
@@ -279,25 +280,29 @@ async function prereqViolations(f: ExtFilters): Promise<ReportResult> {
   rows.sort((a, b) => String(a.code).localeCompare(String(b.code), 'fa') || String(a.course).localeCompare(String(b.course), 'fa'));
 
   const page = Math.max(1, f.page || 1);
-  const totalPages = Math.max(1, Math.ceil(rows.length / PER));
+  // 🔒 سقف صفحه از درخواست (چاپ/CSV pageSize=500 می‌فرستد)
+  const per = Math.min(Math.max(1, Number(f.pageSize) || PER), 1000);
+  const totalPages = Math.max(1, Math.ceil(rows.length / per));
   const safe = Math.min(page, totalPages);
   const note = badRules ? ` — ${badRules} قاعدهٔ خراب نادیده گرفته شد` : '';
   return {
-    columns, rows: rows.slice((safe - 1) * PER, safe * PER),
-    total: rows.length, page: safe, per: PER, totalPages,
+    columns, rows: rows.slice((safe - 1) * per, safe * per),
+    total: rows.length, page: safe, per, totalPages,
     summary: `${rows.length.toLocaleString('fa-IR')} مورد عدم رعایت پیش‌نیاز/هم‌نیاز در ترم ${term} (مبنای قبولی: نمرهٔ نهایی ۱۰ به بالا در ترم‌های قبل طبق sortOrder؛ هم‌نیاز با اخذ هم‌زمان هم پوشش داده می‌شود)${note}`,
   };
 }
 
-/** ۴) وضعیت درس و نمره: فهرست اخذها با فیلتر ترم + تطبیق دقیق وضعیت نمره و کد سما */
+/** ۴) وضعیت درس و نمره: فهرست اخذ‌ها با فیلتر ترم + تطبیق دقیق وضعیت نمره و کد سما */
 async function gradeStatusList(f: ExtFilters): Promise<ReportResult> {
   const term = await effectiveTerm(f);
-  const columns = [
+  const baseColumns: ReportColumn[] = [
     { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
     { key: 'course', title: 'درس' }, { key: 'term', title: 'ترم' },
     { key: 'gradeValue', title: 'نمره' }, { key: 'gradeStatus', title: 'وضعیت نمره' },
     { key: 'samaCode', title: 'کد سما' },
   ];
+  const extras = resolveExtraColumns('course-grade-status', f.extraCols, baseColumns);
+  const columns = [...baseColumns, ...extraColumnDefs(extras)];
   if (!term) return empty(columns, 'ترمی یافت نشد');
   const gs = typeof f.gradeStatus === 'string' && f.gradeStatus ? f.gradeStatus : '';
   const sc = typeof f.samaCode === 'string' && f.samaCode ? f.samaCode : '';
@@ -308,6 +313,8 @@ async function gradeStatusList(f: ExtFilters): Promise<ReportResult> {
     JOIN students s ON s.id = e."studentId"
     JOIN users u ON u.id = s."userId"
     LEFT JOIN majors m ON m.id = s."majorId"
+    LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+    ${orgJoins(extras)}
     JOIN courses c ON c.id = o."courseId"`;
   const conds = [
     sql`t."termCode" = ${term}`,
@@ -315,15 +322,16 @@ async function gradeStatusList(f: ExtFilters): Promise<ReportResult> {
     ...(sc ? [sql`e."samaGradeStatusCode" = ${sc}`] : []),
     ...studentWhere(f),
   ];
-  const select = sql`
+  const select = appendExtraSelect(sql`
     s."studentCode" AS code,
     u."firstName" || ' ' || u."lastName" AS name,
     (c.code || ' — ' || c.title) AS course,
     t."termCode" AS term,
     e."gradeValue" AS "gradeValue",
     e."gradeStatus" AS "gradeStatus",
-    e."samaGradeStatusCode" AS "samaCode"`;
+    e."samaGradeStatusCode" AS "samaCode"`, extras);
   const r = await paged(columns, from, conds, select, sql`ORDER BY code, course`, f);
+  if (extras.length) r.rows = applyExtraLabels(r.rows, extras);
   const extra = `${gs ? ` — وضعیت: ${gs}` : ''}${sc ? ` — کد سما: ${sc}` : ''}`;
   r.summary = `${r.total.toLocaleString('fa-IR')} رکورد درس و نمره در ترم ${term}${extra}`;
   return r;

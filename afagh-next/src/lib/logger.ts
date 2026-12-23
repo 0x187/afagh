@@ -28,12 +28,12 @@ const prettyMode = () => {
   return process.env.NODE_ENV !== 'production';
 };
 
-/** کلیدهایی که هرگز نباید در لاگ ظاهر شوند (رمز، توکن، کوکی، کلید API، کد ملی، موبایل، شناسهٔ چت، OTP) */
+/** کلید‌هایی که هرگز نباید در لاگ ظاهر شوند (رمز، توکن، کوکی، کلید API، کد ملی، موبایل، شناسهٔ چت، OTP) */
 const SECRET_KEY = /(password|passwd|pass|secret|token|apikey|api_key|authorization|cookie|salt|sharedsecret|privatekey|connectionstring|databaseurl|nationalcode|national_code|nationalid|national_id|mobile|phone|chatid|chat_id|\botp\b|otphash|otpcode|otpused|verifycode|verify_code|serialno|serial_no|studentcode|student_code|clientsecretenc|passwordenc|tokenenc|securetoken|secure_token|pickuptoken|pickup_token|authcredentials|cardpan|card_pan|bankrefid|bank_ref_id|payeremail|payer_email|\bemail\b)/i;
 const MASK = '[REDACTED]';
 
-// ── الگوهای از پیش کامپایل‌شده برای پاک‌سازی متن ──
-// چرا همهٔ اعداد را ماسک نمی‌کنیم: شناسه‌ها (id)، پورت‌ها، کدهای خطا و
+// ── الگو‌های از پیش کامپایل‌شده برای پاک‌سازی متن ──
+// چرا همهٔ اعداد را ماسک نمی‌کنیم: شناسه‌ها (id)، پورت‌ها، کد‌های خطا و
 // timestampهای ۱۰ رقمی برای عیب‌یابی حیاتی‌اند و ماسک‌کردن سراسری آن‌ها
 // لاگ را بی‌فایده می‌کند. پس «مبلغ» فقط وقتی ماسک می‌شود که به یک کلید مالی
 // شناخته‌شده چسبیده باشد؛ در عوض کد ملی/موبایل/ایمیل الگوی مشخص دارند.
@@ -53,10 +53,10 @@ const NATIONAL_CODE_BARE_RE = new RegExp(
   'gi',
 );
 
-/** کلیدهای مالی شناخته‌شده؛ مبلغ فقط در کنار همین کلیدها ماسک می‌شود */
+/** کلید‌های مالی شناخته‌شده؛ مبلغ فقط در کنار همین کلید‌ها ماسک می‌شود */
 const AMOUNT_KEY = String.raw`(?:amounts?|balances?|fees?|prices?|tuition|paid|payments?|remaining|debits?|credits?|subtotals?|totals?|installments?|discounts?|refunds?|sum|مبالغ|مبلغ|مانده|بدهی|بستانکار|بدهکار|شهریه|پرداخت|واریز|تخفیف|بازگشت|اقساط|قسط|جمع)`;
 const AMOUNT_KV_RE = new RegExp(
-  // حداقل ۴ رقم تا کدهای وضعیت/پورت (مثل 404) با «مبلغ» اشتباه نشوند؛
+  // حداقل ۴ رقم تا کد‌های وضعیت/پورت (مثل 404) با «مبلغ» اشتباه نشوند؛
   // فاصله فقط space/tab است تا مقدار از خط عبور نکند و خطوط لاگ به‌هم نچسبند.
   String.raw`((?<![A-Za-z])${AMOUNT_KEY}[ \t]*["']?[ \t]*(?:[:=][ \t]*["']?|[ \t]+))([-+]?[\d\u06F0-\u06F9][\d\u06F0-\u06F9,٬. ]{3,})`,
   'gi',
@@ -110,8 +110,8 @@ export type LogFields = Record<string, unknown>;
 
 // ═══ قلاب هشدار خطا (Error Alert Hook) ═══
 // اگر ENV «LOG_ALERT_WEBHOOK» تنظیم باشد، هر error() یک POST آتش-و-فراموش
-// (fire-and-forget) به آن می‌فرستد تا خطاها بی‌سروصدا در لاگ نمانند.
-// قراردادهای سخت (بازبینی مهندسی):
+// (fire-and-forget) به آن می‌فرستد تا خطا‌ها بی‌سروصدا در لاگ نمانند.
+// قرارداد‌های سخت (بازبینی مهندسی):
 //   • هرگز throw نمی‌کند و هرگز درخواست را بلاک نمی‌کند (await نمی‌شود).
 //   • بدنه فقط از دادهٔ پاک‌شدهٔ maskString/maskSecrets ساخته می‌شود؛ هیچ سکرت/PII
 //     خامی خارج نمی‌شود و URL وب‌هوک هرگز داخل payload/لاگ نمی‌آید.
@@ -152,7 +152,7 @@ const sendAlert = (time: string, msg: string, fields: LogFields): void => {
 
 const write = (level: LogLevel, base: LogFields, msg: string, fields?: LogFields) => {
   if (LEVELS[level] < LEVELS[envLevel()]) return;
-  // پیام و فیلدها هر دو پیش از هر مصرفی (کنسول و وب‌هوک هشدار) پاک‌سازی می‌شوند؛
+  // پیام و فیلد‌ها هر دو پیش از هر مصرفی (کنسول و وب‌هوک هشدار) پاک‌سازی می‌شوند؛
   // بعضی فراخوان‌ها پیام خام خطا را به‌جای فیلد می‌فرستند.
   const safeMsg = maskString(msg);
   const extra = maskSecrets({ ...base, ...(fields || {}) }) as LogFields;

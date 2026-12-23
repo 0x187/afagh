@@ -1,5 +1,5 @@
 // ══════════════════════════════════════════════════════════════════════
-//  کمیته انضباطی — قراردادهای مشترک ماژول (.types / نگاشت رنگ‌ها / کمک‌ها)
+//  کمیته انضباطی — قرارداد‌های مشترک ماژول (.types / نگاشت رنگ‌ها / کمک‌ها)
 //
 //  وضعیت‌ها و تصمیم‌ها عیناً از سیستم قدیم (سما) آمده‌اند و به‌صورت
 //  متن فارسی در DB ذخیره می‌شوند (مثل statusTitle در student_term_states).
@@ -101,7 +101,7 @@ export type DisciplineStudentHit = {
   entryYear: number | null;
 };
 
-/** پارامترهای فیلتر فهرست پرونده‌ها (همان‌هایی که GET می‌پذیرد) */
+/** پارامتر‌های فیلتر فهرست پرونده‌ها (همان‌هایی که GET می‌پذیرد) */
 export type DisciplineFilters = {
   status?: string;
   studentId?: number;
@@ -113,7 +113,7 @@ export type DisciplineFilters = {
 
 export const DISCIPLINE_PAGE_SIZE = 50;
 
-/** رشتهٔ فیلترها → query string برای fetch کلاینت */
+/** رشتهٔ فیلتر‌ها → query string برای fetch کلاینت */
 export function disciplineQuery(f: DisciplineFilters): string {
   const p = new URLSearchParams();
   if (f.status) p.set('status', f.status);

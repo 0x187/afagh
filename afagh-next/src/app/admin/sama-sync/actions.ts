@@ -116,7 +116,7 @@ export interface SyncRunRow {
   details: Record<string, unknown> | null;
 }
 
-/** آخرین اجراهای همگام‌سازی از زنجیرهٔ حسابرسی. */
+/** آخرین اجرا‌های همگام‌سازی از زنجیرهٔ حسابرسی. */
 export async function listSyncRuns(limit = 10): Promise<SyncRunRow[]> {
   await requireRole(['ADMIN']);
   const r = await db.execute<{ id: number; createdAt: string; details: string | null; actor: string | null }>(sql`

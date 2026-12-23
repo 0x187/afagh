@@ -6,7 +6,7 @@
  *
  *   ① صدور حضور و غیاب      → issueExamAttendance      (از صندلی‌های تخصیصی)
  *   ② بررسی مراقب           → proctorClockIn / proctorVerifyAttendance
- *   ③ امضای صورتجلسهٔ سالن   → signHallMinutes          (هش زنجیره‌ای)
+ *   ③ امضای صورت‌جلسهٔ سالن   → signHallMinutes          (هش زنجیره‌ای)
  *   ④ تحویل به مخزن         → vaultReceiveHall / finalizeVaultHandover
  *   ⑤ تحویل به استاد        → deliverToInstructor       (توکن برداشت + مهلت)
  *   ⑥ ثبت نمرات             → submitExamGrades          (بارم‌بندی + قفل)
@@ -308,12 +308,12 @@ export async function proctorVerifyAttendance(
   });
 }
 
-// ─────────────────────────── مرحلهٔ ۳: امضای صورتجلسهٔ سالن ───────────────────────────
+// ─────────────────────────── مرحلهٔ ۳: امضای صورت‌جلسهٔ سالن ───────────────────────────
 
 /**
- * صورتجلسهٔ سالن: جمع حضور/غیاب + هش زنجیره‌ای روی همهٔ ردیف‌های حضور و غیاب
+ * صورت‌جلسهٔ سالن: جمع حضور/غیاب + هش زنجیره‌ای روی همهٔ ردیف‌های حضور و غیاب
  * سالن (summaryHash) + امضای نهایی. فقط مراقبِ تخصیص‌یافتهٔ همان سالن امضا
- * می‌کند؛ بدون امضای این صورتجلسه، مخزن تحویل نمی‌گیرد. upsert زیر قفل
+ * می‌کند؛ بدون امضای این صورت‌جلسه، مخزن تحویل نمی‌گیرد. upsert زیر قفل
  * توافقی است تا دو امضای همزمان ردیف تکراری نسازند.
  */
 export async function signHallMinutes(
@@ -325,7 +325,7 @@ export async function signHallMinutes(
   const [hall] = await db.select().from(exam_halls).where(eq(exam_halls.id, hallId)).limit(1);
   if (!hall) throw new Error('سالن یافت نشد.');
   assertSameTenant('سالن امتحان', expectedUni, hall.universityId);
-  // فقط مراقبِ تخصیص‌یافته به همین سالن می‌تواند صورتجلسه را امضا کند
+  // فقط مراقبِ تخصیص‌یافته به همین سالن می‌تواند صورت‌جلسه را امضا کند
   const [sup] = await db
     .select({ id: invigilators.id, universityId: invigilators.universityId })
     .from(invigilators)
@@ -414,10 +414,10 @@ export async function signHallMinutes(
 // ─────────────────────────── مرحلهٔ ۴: تحویل به مخزن ───────────────────────────
 
 /**
- * تحویل برگه‌های یک سالن به مخزن: فقط پس از امضای صورتجلسه (گلوگاه سخت‌گیرانه).
+ * تحویل برگه‌های یک سالن به مخزن: فقط پس از امضای صورت‌جلسه (گلوگاه سخت‌گیرانه).
  * شمارش برگه = دانشجویان حاضر; به تفکیک هر درس، شمارش تجمیعیِ course_exam_sessions
  * به‌روز می‌شود (receivedHallsCount++ و totalDeliveredSheets += برگه‌های این سالن).
- * **exactly-once:** ردیف صورتجلسه با FOR UPDATE قفل می‌شود و اگر
+ * **exactly-once:** ردیف صورت‌جلسه با FOR UPDATE قفل می‌شود و اگر
  * vaultReceivedAt پر باشد یعنی این سالن قبلاً تحویل شده — هیچ شمارشگری دوباره
  * زیاد نمی‌شود (دو درخواست هم‌زمان نمی‌توانند double-count کنند).
  */
@@ -440,9 +440,9 @@ export async function vaultReceiveHall(
     .where(and(eq(exam_minutes.sessionId, sessionId), eq(exam_minutes.hallId, hallId)))
     .limit(1);
   if (!minutes?.isSignedAndFinalized) {
-    throw new Error(`گلوگاه مخزن: صورتجلسهٔ سالن ${hallId} هنوز امضا نشده است.`);
+    throw new Error(`گلوگاه مخزن: صورت‌جلسهٔ سالن ${hallId} هنوز امضا نشده است.`);
   }
-  assertSameTenant('صورتجلسهٔ سالن', expectedUni, minutes.universityId);
+  assertSameTenant('صورت‌جلسهٔ سالن', expectedUni, minutes.universityId);
 
   const perCourse = await db.execute(sql`
     select co."id" as offeringId,
@@ -463,7 +463,7 @@ export async function vaultReceiveHall(
       .where(and(eq(exam_minutes.sessionId, sessionId), eq(exam_minutes.hallId, hallId)))
       .limit(1)
       .for('update');
-    if (!m) throw new Error(`گلوگاه مخزن: صورتجلسهٔ سالن ${hallId} یافت نشد.`);
+    if (!m) throw new Error(`گلوگاه مخزن: صورت‌جلسهٔ سالن ${hallId} یافت نشد.`);
     if (m.vaultReceivedAt) {
       // قبلاً تحویل شده — idempotent: هیچ شمارشی دوباره اضافه نمی‌شود
       return { ok: true, alreadyReceived: true, hallId, sheetsByCourse: [] };
@@ -708,7 +708,7 @@ export async function verifyInstructorPickupToken(token: string): Promise<boolea
   const raw = String(token ?? '').trim();
   if (!raw) return false;
   const digest = sha256hex(raw);
-  // نامزدها: ردیف‌های هش‌شده با این هش + ردیف‌های legacy که خودِ توکن خام در ستون است.
+  // نامزد‌ها: ردیف‌های هش‌شده با این هش + ردیف‌های legacy که خودِ توکن خام در ستون است.
   const rows = await db
     .select({ stored: instructor_deliveries.pickupToken })
     .from(instructor_deliveries)

@@ -56,7 +56,7 @@ export interface EduExpertAssignInit {
   departments: { id: number; name: string; facultyName: string | null; headName: string | null }[];
   /** اتاق‌های دارای سانس در این ترم — سطحِ اصلیِ تخصیص */
   rooms: ClassroomAssignRow[];
-  /** استثناهای سطحِ درس — همان جدولِ قبلی، حالا تبِ دوم */
+  /** استثنا‌های سطحِ درس — همان جدولِ قبلی، حالا تبِ دوم */
   rows: EduExpertAssignRow[];
 }
 

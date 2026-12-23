@@ -64,7 +64,7 @@ export function toMarkdown(plan: SyncPlan, meta: { generatedAt?: Date; source?: 
   lines.push('');
 
   if (plan.warnings.length) {
-    lines.push('## هشدارهای پارس');
+    lines.push('## هشدار‌های پارس');
     lines.push('');
     for (const w of plan.warnings) lines.push(`- ${w}`);
     lines.push('');

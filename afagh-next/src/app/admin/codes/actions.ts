@@ -6,17 +6,18 @@ import { db } from '@/db';
 import { academic_terms, courses, degree_level_configs, departments, exam_calendar_configs, faculties, majors, universities } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { normJalali } from '@/lib/exam-scheduler';
-import { getCurrentUniversity } from '@/lib/university-scope';
+import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
+import { appendAudit } from '@/lib/audit';
 import { faIncludes, normalizeFa } from '@/lib/persian-search';
 import { CODE_TABLES, type CodeRow, type CodeStat, type CodeTable, type FormOptions } from './tables';
 
 /**
- * مرکز کدها — یک جای واحد برای تعریف و بازبینی «کد» همهٔ جدول‌های مرجع.
+ * مرکز کد‌ها — یک جای واحد برای تعریف و بازبینی «کد» همهٔ جدول‌های مرجع.
  *
  * چرا لازم است: کد سند اصالت است (کد رشته می‌گوید کدام رشته، کدام مقطع، کدام
- * گروه و کدام دانشکده). تا امروز کدها پراکنده بودند: کد دانشکده هیچ رابطی
+ * گروه و کدام دانشکده). تا امروز کد‌ها پراکنده بودند: کد دانشکده هیچ رابطی
  * نداشت، کد گروه فقط از فایل انتقال پر می‌شد و هیچ‌کجا نمی‌شد دید کدام
- * رکوردها بی‌کد یا دارای کد تکراری‌اند.
+ * رکورد‌ها بی‌کد یا دارای کد تکراری‌اند.
  */
 
 /**
@@ -55,7 +56,7 @@ export async function listCodes(table: CodeTable, q = ''): Promise<CodeRow[]> {
   await requireRole(['ADMIN', 'VICE_EDU', 'EDU_EXPERT']);
   const t = normalizeFa(q).slice(0, 60);
   // دانشگاه فعال از سوییچ سربرگ — همهٔ جدول‌های مرجع (جز مقطع که سراسری است)
-  // فقط رکوردهای همین دانشگاه را نشان می‌دهند تا سوییچ واقعاً کار کند.
+  // فقط رکورد‌های همین دانشگاه را نشان می‌دهند تا سوییچ واقعاً کار کند.
   const activeUniId = (await getCurrentUniversity())?.id ?? null;
   let raw: RawRow[] = [];
 
@@ -194,7 +195,7 @@ export async function listCodes(table: CodeTable, q = ''): Promise<CodeRow[]> {
   return rows.filter(r => faIncludes(r.title, t) || (r.code ?? '').includes(t) || faIncludes(r.context, t));
 }
 
-/** خلاصهٔ سلامت کدها برای همهٔ جدول‌ها — کارت‌های بالای صفحه */
+/** خلاصهٔ سلامت کد‌ها برای همهٔ جدول‌ها — کارت‌های بالای صفحه */
 export async function codeStats(): Promise<CodeStat[]> {
   await requireRole(['ADMIN', 'VICE_EDU', 'EDU_EXPERT']);
   const out: CodeStat[] = [];
@@ -237,7 +238,7 @@ export async function setCodeAction(fd: FormData): Promise<{ ok: boolean; error?
     return { ok: false, error: 'رکورد یافت نشد یا متعلق به دانشگاه دیگری است.' };
   }
 
-  // کدهای ملی/وزارتی (ثمین) — فقط وقتی فرم همین فیلدها را فرستاده باشد تغییر می‌کنند؛
+  // کد‌های ملی/وزارتی (ثمین) — فقط وقتی فرم همین فیلد‌ها را فرستاده باشد تغییر می‌کنند؛
   // فرم‌های قدیمی‌تر (ذخیرهٔ کد از ردیف جدول) اصلاً نمی‌فرستند و ستون‌ها دست‌نخورده می‌مانند.
   const extra: { standardCode?: string | null; ministryCode?: string | null } = {};
   if (fd.has('standardCode')) extra.standardCode = latinDigits(str(fd, 'standardCode')) || null;
@@ -281,7 +282,7 @@ export async function setCodeAction(fd: FormData): Promise<{ ok: boolean; error?
     if (c) return c;
     await db.update(courses).set({ code, ...extra }).where(eq(courses.id, id));
   } else if (table === 'term') {
-    // کد ترم از این صفحه ویرایش‌پذیر نیست — فقط کدهای ثمینی قابل ثبت‌اند
+    // کد ترم از این صفحه ویرایش‌پذیر نیست — فقط کد‌های ثمینی قابل ثبت‌اند
     if (!Object.keys(extra).length) return { ok: false, error: 'کد این جدول از این صفحه قابل ویرایش نیست.' };
     await db.update(academic_terms).set({ ...extra }).where(eq(academic_terms.id, id));
   } else {
@@ -293,7 +294,7 @@ export async function setCodeAction(fd: FormData): Promise<{ ok: boolean; error?
   return { ok: true };
 }
 
-/** شمار رکوردهای بی‌کد در هر جدول — برای هشدار پیش از انتقال داده */
+/** شمار رکورد‌های بی‌کد در هر جدول — برای هشدار پیش از انتقال داده */
 export async function missingCodeSummary(): Promise<{ table: string; missing: number }[]> {
   // گارد صریح: حتی با صدا کردن codeStatsِ گارددار، خودِ اکشن هم باید گارد داشته باشد
   // (ممیزی استاتیک CI اکشن‌های 'use server' را تک‌تک می‌سنجد؛ لایهٔ دوم دفاع).
@@ -314,7 +315,7 @@ export async function exportCodesCsv(table: CodeTable): Promise<string> {
     esc(r.standardCode ?? ''), esc(r.ministryCode ?? '')].join(',')).join('\n');
 }
 
-/** شمار کل رکوردهای هر جدول بدون بارگذاری کامل — برای صفحه‌های بزرگ مثل دروس */
+/** شمار کل رکورد‌های هر جدول بدون بارگذاری کامل — برای صفحه‌های بزرگ مثل دروس */
 export async function countRows(table: CodeTable): Promise<number> {
   await requireRole(['ADMIN', 'VICE_EDU', 'EDU_EXPERT']);
   const map = { faculty: faculties, department: departments, major: majors, degree: degree_level_configs, course: courses, term: academic_terms } as const;
@@ -517,7 +518,7 @@ export async function createCodeRowAction(fd: FormData): Promise<{ ok: boolean; 
   }
 }
 
-/** سطرهای قابل ویرایش با فرم عمومی (گروه آموزشی، رشته، درس، دانشکده) */
+/** سطر‌های قابل ویرایش با فرم عمومی (گروه آموزشی، رشته، درس، دانشکده) */
 export type EditableCodeRow = Record<string, string> | null;
 
 /** خواندن یک سطر برای فرم ویرایش عمومی */
@@ -560,8 +561,8 @@ export async function getCodeRowAction(table: CodeTable, id: number): Promise<Ed
 }
 
 /**
- * ویرایش عمومی سطرهای کد (گروه/رشته/درس/دانشکده).
- * فقط فیلدهای همین فرم نوشته می‌شوند و هر نوشتن به دانشگاهِ جاری محدود است.
+ * ویرایش عمومی سطر‌های کد (گروه/رشته/درس/دانشکده).
+ * فقط فیلد‌های همین فرم نوشته می‌شوند و هر نوشتن به دانشگاهِ جاری محدود است.
  */
 export async function updateCodeRowAction(fd: FormData): Promise<{ ok: boolean; error?: string }> {
   await requireRole(['ADMIN', 'VICE_EDU']);
@@ -654,7 +655,7 @@ export type DegreeDetail = {
   maxUnitsPerTerm: number | null; termCount: number | null; isGraduate: number | null;
 } | null;
 
-/** خواندن یک مقطع برای فرم ویرایش — همان فیلدهای فرم ساخت */
+/** خواندن یک مقطع برای فرم ویرایش — همان فیلد‌های فرم ساخت */
 export async function getDegreeRowAction(id: number): Promise<DegreeDetail> {
   await requireRole(['ADMIN', 'VICE_EDU', 'EDU_EXPERT']);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -674,7 +675,7 @@ export async function getDegreeRowAction(id: number): Promise<DegreeDetail> {
   return rest;
 }
 
-/** ویرایش مقطع — همهٔ فیلدهای فرم ساخت؛ کد با همان قاعدهٔ یکتاییِ ویرایش کد */
+/** ویرایش مقطع — همهٔ فیلد‌های فرم ساخت؛ کد با همان قاعدهٔ یکتاییِ ویرایش کد */
 export async function updateDegreeRowAction(fd: FormData): Promise<{ ok: boolean; error?: string }> {
   await requireRole(['ADMIN', 'VICE_EDU']);
   const id = Number(fd.get('id') || 0);
@@ -756,6 +757,8 @@ export async function getTermRowAction(id: number): Promise<Record<string, strin
     addDropStartDate: dtRead(academic_terms.addDropStartDate),
     addDropEndDate: dtRead(academic_terms.addDropEndDate),
     gradeEntryDeadline: dtRead(academic_terms.gradeEntryDeadline),
+    midtermGradeEntryStart: dtRead(academic_terms.midtermGradeEntryStart),
+    midtermGradeEntryDeadline: dtRead(academic_terms.midtermGradeEntryDeadline),
     appealWindowDays: academic_terms.appealWindowDays,
     professorAppealSlaDays: academic_terms.professorAppealSlaDays,
     isCurrent: academic_terms.isCurrent,
@@ -782,6 +785,8 @@ export async function getTermRowAction(id: number): Promise<Record<string, strin
     addDropStartDate: r.addDropStartDate ?? '',
     addDropEndDate: r.addDropEndDate ?? '',
     gradeEntryDeadline: r.gradeEntryDeadline ?? '',
+    midtermGradeEntryStart: r.midtermGradeEntryStart ?? '',
+    midtermGradeEntryDeadline: r.midtermGradeEntryDeadline ?? '',
     appealWindowDays: r.appealWindowDays != null ? String(r.appealWindowDays) : '3',
     professorAppealSlaDays: r.professorAppealSlaDays != null ? String(r.professorAppealSlaDays) : '5',
     isCurrent: r.isCurrent === 1 ? '1' : '0',
@@ -796,13 +801,33 @@ const dtWrite = (v: string | null): SQL | null =>
   v == null ? null : sql`${v}::timestamp`;
 
 export async function updateTermRowAction(fd: FormData): Promise<{ ok: boolean; error?: string }> {
-  const actor = await requireRole(['ADMIN', 'VICE_EDU', 'EDU_EXPERT']);
+  // F-05: ویرایش ترم فقط برای ADMIN/VICE_EDU — کارشناس آموزشی حق تغییر
+  // پنجرهٔ انتخاب واحد (دستگاهی سراسری و اثرگذار بر همهٔ مستأجر‌ها) را ندارد.
+  const actor = await requireRole(['ADMIN', 'VICE_EDU']);
   const id = Number(fd.get('id') || 0);
   if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: 'رکورد نامعتبر است.' };
   const [term] = await db.select({
     id: academic_terms.id, universityId: academic_terms.universityId,
+    isCurrent: academic_terms.isCurrent,
+    isEnrollmentOpen: academic_terms.isEnrollmentOpen,
+    enrollmentStartDate: academic_terms.enrollmentStartDate,
+    enrollmentEndDate: academic_terms.enrollmentEndDate,
+    addDropStartDate: academic_terms.addDropStartDate,
+    addDropEndDate: academic_terms.addDropEndDate,
   }).from(academic_terms).where(eq(academic_terms.id, id)).limit(1);
   if (!term) return { ok: false, error: 'ترم یافت نشد.' };
+
+  // F-05: اتصال به دانشگاه — ترم فقط در محدودهٔ دانشگاهِ فعال ویرایش می‌شود.
+  // شناسهٔ ۰ (deny) یا نامشخص فقط برای ADMIN پلتفرمی راه دارد؛ بقیه fail-closed.
+  const activeUni = await getCurrentUniversity();
+  const activeUniId = activeUni?.id;
+  if (isRealUniversityId(activeUniId)) {
+    if (term.universityId !== null && term.universityId !== activeUniId) {
+      return { ok: false, error: 'ترم متعلق به دانشگاه دیگری است.' };
+    }
+  } else if (!actor.roles.includes('ADMIN')) {
+    return { ok: false, error: 'ترم متعلق به دانشگاه دیگری است.' };
+  }
 
   const title = str(fd, 'title');
   if (!title) return { ok: false, error: 'عنوان ترم را وارد کنید.' };
@@ -817,7 +842,7 @@ export async function updateTermRowAction(fd: FormData): Promise<{ ok: boolean; 
 
   // زمان‌بندی‌های datetime-local: خالی = null
   const DT_FIELDS = ['startDate', 'endDate', 'enrollmentStartDate', 'enrollmentEndDate',
-    'addDropStartDate', 'addDropEndDate', 'gradeEntryDeadline'] as const;
+    'addDropStartDate', 'addDropEndDate', 'gradeEntryDeadline', 'midtermGradeEntryStart', 'midtermGradeEntryDeadline'] as const;
   const vals: Record<string, string | null> = {};
   for (const f of DT_FIELDS) {
     const v = str(fd, f);
@@ -865,64 +890,99 @@ export async function updateTermRowAction(fd: FormData): Promise<{ ok: boolean; 
     zoning = { a, b };
   }
 
-  await db.update(academic_terms).set({
-    title, termType,
-    standardCode: optCode(fd, 'standardCode'),
-    ministryCode: optCode(fd, 'ministryCode'),
-    academicYear: year ?? null,
-    startDate: dtWrite(vals.startDate),
-    endDate: dtWrite(vals.endDate),
-    enrollmentStartDate: dtWrite(vals.enrollmentStartDate),
-    enrollmentEndDate: dtWrite(vals.enrollmentEndDate),
-    addDropStartDate: dtWrite(vals.addDropStartDate),
-    addDropEndDate: dtWrite(vals.addDropEndDate),
-    gradeEntryDeadline: dtWrite(vals.gradeEntryDeadline),
-    appealWindowDays: appeal,
-    professorAppealSlaDays: sla,
-    isCurrent: isCur,
+  // F-05: پیش/پسِ فیلد‌های گیت‌کنندهٔ پنجره — برای ردیف ممیز
+  const iso = (v: unknown): string | null =>
+    v instanceof Date ? v.toISOString() : ((v as string | null) ?? null);
+  const before = {
+    isEnrollmentOpen: term.isEnrollmentOpen,
+    isCurrent: term.isCurrent,
+    enrollmentStartDate: iso(term.enrollmentStartDate),
+    enrollmentEndDate: iso(term.enrollmentEndDate),
+    addDropStartDate: iso(term.addDropStartDate),
+    addDropEndDate: iso(term.addDropEndDate),
+  };
+  const after = {
     isEnrollmentOpen: isEnr,
-  }).where(eq(academic_terms.id, id));
+    isCurrent: isCur,
+    enrollmentStartDate: vals.enrollmentStartDate,
+    enrollmentEndDate: vals.enrollmentEndDate,
+    addDropStartDate: vals.addDropStartDate,
+    addDropEndDate: vals.addDropEndDate,
+  };
 
-  // «ترم جاری» و «باز بودن انتخاب واحد» در هر دانشگاه فقط یکی است — بقیه خاموش می‌شوند
-  const uniScope = term.universityId != null
-    ? eq(academic_terms.universityId, term.universityId)
-    : isNull(academic_terms.universityId);
-  if (isCur) {
-    await db.update(academic_terms).set({ isCurrent: 0 })
-      .where(and(eq(academic_terms.isCurrent, 1), uniScope, ne(academic_terms.id, id)));
-  }
-  if (isEnr) {
-    await db.update(academic_terms).set({ isEnrollmentOpen: 0 })
-      .where(and(eq(academic_terms.isEnrollmentOpen, 1), uniScope, ne(academic_terms.id, id)));
-  }
+  // F-05: همهٔ نوشتن‌های ترم در یک تراکنش — ردیف ممیز همان‌جا نوشته می‌شود
+  // تا خرابیِ ممیز، خود تغییر را هم برگرداند (READ COMMITTED).
+  await db.transaction(async (tx) => {
+    await tx.update(academic_terms).set({
+      title, termType,
+      standardCode: optCode(fd, 'standardCode'),
+      ministryCode: optCode(fd, 'ministryCode'),
+      academicYear: year ?? null,
+      startDate: dtWrite(vals.startDate),
+      endDate: dtWrite(vals.endDate),
+      enrollmentStartDate: dtWrite(vals.enrollmentStartDate),
+      enrollmentEndDate: dtWrite(vals.enrollmentEndDate),
+      addDropStartDate: dtWrite(vals.addDropStartDate),
+      addDropEndDate: dtWrite(vals.addDropEndDate),
+      gradeEntryDeadline: dtWrite(vals.gradeEntryDeadline),
+      midtermGradeEntryStart: dtWrite(vals.midtermGradeEntryStart),
+      midtermGradeEntryDeadline: dtWrite(vals.midtermGradeEntryDeadline),
+      appealWindowDays: appeal,
+      professorAppealSlaDays: sla,
+      isCurrent: isCur,
+      isEnrollmentOpen: isEnr,
+    }).where(eq(academic_terms.id, id));
 
-  // پنجرهٔ امتحانات: upsert در exam_calendar_configs — بازه‌های عمومی/تخصصی
-  // قبلی داخل بازهٔ جدید clamp می‌شوند (تغییر جزئیات در ماژول امتحانات).
-  if (zoning) {
-    const [z] = await db.select().from(exam_calendar_configs)
-      .where(eq(exam_calendar_configs.termId, id)).limit(1);
-    const clamp = (v: string | null | undefined): string => {
-      if (!v) return zoning!.a;
-      return v < zoning!.a ? zoning!.a : v > zoning!.b ? zoning!.b : v;
-    };
-    if (z) {
-      await db.update(exam_calendar_configs).set({
-        globalStart: zoning.a, globalEnd: zoning.b,
-        generalStart: clamp(z.generalStart), generalEnd: clamp(z.generalEnd),
-        specializedStart: clamp(z.specializedStart), specializedEnd: clamp(z.specializedEnd),
-        updatedByUserId: actor.id, updatedAt: new Date(),
-      }).where(eq(exam_calendar_configs.id, z.id));
-    } else {
-      await db.insert(exam_calendar_configs).values({
-        termId: id,
-        globalStart: zoning.a, globalEnd: zoning.b,
-        generalStart: zoning.a, generalEnd: zoning.b,
-        specializedStart: zoning.a, specializedEnd: zoning.b,
-        universityId: term.universityId,
-        updatedByUserId: actor.id,
-      });
+    // «ترم جاری» و «باز بودن انتخاب واحد» در هر دانشگاه فقط یکی است — بقیه خاموش می‌شوند
+    const uniScope = term.universityId != null
+      ? eq(academic_terms.universityId, term.universityId)
+      : isNull(academic_terms.universityId);
+    if (isCur) {
+      await tx.update(academic_terms).set({ isCurrent: 0 })
+        .where(and(eq(academic_terms.isCurrent, 1), uniScope, ne(academic_terms.id, id)));
     }
-  }
+    if (isEnr) {
+      await tx.update(academic_terms).set({ isEnrollmentOpen: 0 })
+        .where(and(eq(academic_terms.isEnrollmentOpen, 1), uniScope, ne(academic_terms.id, id)));
+    }
+
+    // پنجرهٔ امتحانات: upsert در exam_calendar_configs — بازه‌های عمومی/تخصصی
+    // قبلی داخل بازهٔ جدید clamp می‌شوند (تغییر جزئیات در ماژول امتحانات).
+    if (zoning) {
+      const [z] = await tx.select().from(exam_calendar_configs)
+        .where(eq(exam_calendar_configs.termId, id)).limit(1);
+      const clamp = (v: string | null | undefined): string => {
+        if (!v) return zoning!.a;
+        return v < zoning!.a ? zoning!.a : v > zoning!.b ? zoning!.b : v;
+      };
+      if (z) {
+        await tx.update(exam_calendar_configs).set({
+          globalStart: zoning.a, globalEnd: zoning.b,
+          generalStart: clamp(z.generalStart), generalEnd: clamp(z.generalEnd),
+          specializedStart: clamp(z.specializedStart), specializedEnd: clamp(z.specializedEnd),
+          updatedByUserId: actor.id, updatedAt: new Date(),
+        }).where(eq(exam_calendar_configs.id, z.id));
+      } else {
+        await tx.insert(exam_calendar_configs).values({
+          termId: id,
+          globalStart: zoning.a, globalEnd: zoning.b,
+          generalStart: zoning.a, generalEnd: zoning.b,
+          specializedStart: zoning.a, specializedEnd: zoning.b,
+          universityId: term.universityId,
+          updatedByUserId: actor.id,
+        });
+      }
+    }
+
+    // F-05: ممیزِ هر تغییر پنجرهٔ ترم — هر فراخوانی یک ردیف
+    await appendAudit(tx, {
+      actorUserId: actor.id,
+      action: 'term_window_update',
+      entityType: 'academic_terms',
+      entityId: id,
+      details: JSON.stringify({ before, after }),
+    });
+  });
 
   revalidatePath('/admin/codes');
   revalidatePath('/admin/exams');

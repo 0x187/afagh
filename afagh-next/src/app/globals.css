@@ -99,6 +99,25 @@ body { @apply bg-slate-100 text-slate-800 font-sans; }
   --b-100: #f1f5f9; --b-200: #e2e8f0; --b-300: #cbd5e1; --b-400: #94a3b8;
   --header-bg: #0f172a;       /* slate-900 */
   --header-text: #ffffff;
+  /* ── توکن ارتفاع سربرگ چسبان (منبع واحد، نقشهٔ دسکتاپ P1-1) ──
+     پیش‌تر عدد جادویی `6.5rem` در سایدبارها (`AdminNav`/`PortalNav`)، نوار
+     فیلتر گزارش‌ها، `StickyIdentityHeader` و `scroll-mt` بدنهٔ پرتال‌ها
+     تکرار شده بود و با بلندتر شدن سربرگ، عناصر چسبان زیر آن می‌رفتند
+     (ریسک SC 2.4.11). حالا همه از این متغیر می‌خوانند؛ اگر ارتفاع سربرگ
+     عوض شود فقط همین‌جا تغییر می‌کند (و پرتال می‌تواند روی ریشه‌اش
+     بازنویسی کند). مقدار دقیقاً همان ۶٫۵rem پیشین است ⇒ بدون تغییر ظاهری.
+     `lg` در پنل مدیریت تک‌سطری است و هدر کوتاه‌تر است (۴٫۲۵rem — همان
+     مقداری که `StickyIdentityHeader` پیش‌تر هاردکد داشت). */
+  --app-header-h: 6.5rem;
+  --app-header-h-lg: 4.25rem;
+  /* ── توکن عرض پوستهٔ پرتال (نقشهٔ دسکتاپ P0-1) ──
+     پیش‌ازاین هر پرتال سقف عرض خودش را داشت و سربرگ با بدنه هم‌لبه نبود
+     (استاد: سربرگ ۱۱۵۲px در برابر بدنهٔ ۱۶۰۰px؛ دانشجو/مدیرگروه: ۱۲۸۰ در
+     برابر ۱۶۰۰؛ مدیریت: ۱۶۰۰ در برابر ۲۱۰۰) و میان پرتال‌ها پرش تراکم
+     دیده می‌شد. حالا سربرگ و بدنهٔ هر پرتال از همین یک متغیر می‌خوانند
+     (لبهٔ مشترک)؛ پیش‌فرض ۱۶۰۰px است و مدیریت (جدول‌های ستادی پهن)
+     روی ریشه‌اش ۲۱۰۰px بازنویسی می‌کند. */
+  --portal-shell-max: 1600px;
   --accent-bg: #eff6ff;       /* blue-50 */
   --accent-border: #bfdbfe;   /* blue-200 */
   --accent-text: #1e40af;     /* blue-800 */
@@ -150,6 +169,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
 .border-slate-400 { border-color: var(--b-400) !important; }
 .border-slate-500 { border-color: var(--b-400) !important; }
 .border-slate-800 { border-color: #475569 !important; }
+/* ورودی/انتخابِ غیرفعال: تیلویند پس‌زمینهٔ روشنِ slate-100 می‌دهد که در
+   دارک‌مود با متنِ روشن ناخوانا می‌شود (مثل سازندهٔ آزمونِ منتشرشده). */
+.dark .disabled\:bg-slate-100:disabled { background-color: #334155 !important; color: var(--t-700); }
+.dark .disabled\:bg-slate-50:disabled { background-color: #1e293b !important; color: var(--t-600); }
+.dark .disabled\:bg-slate-200:disabled { background-color: #475569 !important; }
 /* متن‌های رنگی تیره ⇒ در دارک‌مود روشن‌تر */
 .dark .text-emerald-700, .dark .text-emerald-800 { color: #6ee7b7 !important; }
 .dark .text-emerald-600 { color: #34d399 !important; }
@@ -458,7 +482,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
    گارد: tests/input-width-precedence.test.ts
    ───────────────────────────────────────────────────────────── */
 @layer components {
-  .input { @apply w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/35; }
+  .input { @apply w-full rounded-xl border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 dark:placeholder:text-slate-400; }
   /* نشانگرِ فوکوسِ عمومی (:focus-visible در بالای فایل) روی .input دوتایی
      نشود؛ همین‌جا و **داخل** لایه، تا هیچ `.input`ای بیرون از
      `@layer components` تعریف نشود (گارد: tests/input-width-precedence.test.ts). */
@@ -475,9 +499,68 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
-  border-radius: 6px;
+  /* `border-radius: 6px` شکلِ خودِ عنصر را عوض می‌کرد: دکمهٔ pill یا کارتِ
+     گرد هنگام فوکوس گوشه‌های تیز/متفاوت می‌گرفت. با inherit، حلقه شکلِ
+     عنصر را می‌پوشاند و هیچ رندر مجددی لازم نیست. */
+  border-radius: inherit;
 }
 /* حلقهٔ فوکوسِ .input عمداً داخل @layer components تعریف شد (بالاتر). */
+
+/* ── کف تایپوگرافی دسکتاپ (نقشهٔ دسکتاپ P1-2) ──
+   پله‌های `text-2xs` (۱۲px) و `text-3xs` (۱۱px) عادتِ موبایل‌اند؛ در
+   دسکتاپ جا هست و کنترل‌های ستادی (برچسب/دکمهٔ فیلتر گزارش‌ها و…)
+   نباید با ریزنویسی پیش‌فرض بیایند. پس فقط روی صفحه (`screen`) و فقط
+   در `lg+` (≥۱۰۲۴px) و فقط داخل پوستهٔ پرتال‌ها (`.app-page`) این دو
+   پله یک پله بالا می‌آیند: 2xs⇒۱۳px و 3xs⇒۱۲px. موبایل و چاپ
+   دست‌نخورده‌اند؛ سرستون‌های کمکیِ جدول‌ها با 3xs در دسکتاپ حداکثر
+   ۱۲px می‌شوند (همان سقفِ مجازِ معیار پذیرش). */
+@media screen and (min-width: 1024px) {
+  .app-page .text-2xs { font-size: 0.8125rem; }
+  .app-page .text-3xs { font-size: 0.75rem; }
+}
+
+/* ── سرستون چسبانِ دسکتاپ — لایهٔ جدول (نقشهٔ دسکتاپ P0-2) ──
+   قرارداد: روی `<table>` کلاس `dt-head` بگذارید و پس‌زمینهٔ سرستون را روی
+   `<tr>` بدهید (مثل `bg-slate-100`)؛ سلول‌ها همان پس‌زمینه را به ارث
+   می‌برند و هنگام اسکرولِ صفحه/ظرف روی ردیف‌ها می‌مانند. فقط `screen`
+   و عرض ≥۷۶۹px: در موبایل جدول‌های `rt` کارت می‌شوند و در چاپ سرستون
+   نباید چسبان باشد. مرتب‌سازی با `aria-sort` در `DataTable` است.
+   آفست از `--app-header-h` خوانده می‌شود (همان توکن سایدبار/نوار فیلتر)،
+   نه `top: 0` — سربرگ پرتال‌ها `sticky top-0 z-40` است و با `top: 0` سرستون
+   با `z-30` دقیقاً زیر سربرگ پنهان می‌شد (ریسک SC 2.4.11؛ نقشهٔ دسکتاپ P0-1). */
+@media screen and (min-width: 769px) {
+  .dt-head thead th {
+    position: sticky;
+    top: var(--app-header-h);
+    z-index: 30;
+    background-color: inherit;
+    box-shadow: inset 0 -2px 0 var(--b-300, #cbd5e1);
+  }
+}
+
+/* ── تراکم جدول (فشرده/راحت) — فقط صفحه و فقط عرض ≥۷۶۹px ──
+   دکمهٔ `DensityToggle` ویژگی `data-table-density="compact"` را روی <html>
+   می‌گذارد یا برمی‌دارد. فقط روی نمایشگر اعمال می‌شود تا: (۱) کارت‌های
+   ریسپانسیوِ موبایل (`table.rt` در عرض کمتر) با پدینگ پایه بمانند و
+   (۲) چاپ دست‌نخورده بماند. این CSS بدون لایه و بعد از `@tailwind utilities`
+   است و انتخابگرش (`html[...] body table td`) از یوتیلیتی‌های پدینگِ
+   تک‌کلاسی (`p-2` و…) ویژه‌تر است، پس بدون `!important` برنده می‌شود؛
+   `transition: none` هم جلوی انیمیشنِ کش‌آمدنِ ردیف هنگام جابه‌جایی را
+   می‌گیرد تا ارتفاعِ تازه یک‌جا بنشیند. */
+@media screen and (min-width: 769px) {
+  html[data-table-density="compact"] body table th,
+  html[data-table-density="compact"] body table td {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    transition: none;
+  }
+}
+
+/* P2-2 دسکتاپ: تراز یکسان ارقام در جدول‌ها (tabular numerals) */
+table th,
+table td {
+  font-variant-numeric: tabular-nums;
+}
 
 .skip-link {
   position: absolute;
@@ -615,6 +698,23 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   .transcript-print-area .tr-term-table tr { page-break-inside: avoid; break-inside: avoid; }
   .transcript-print-area .tr-course-title { overflow-wrap: break-word; word-break: break-word; }
   .transcript-print-area .tr-term-footer { font-size: 8pt; }
+  /* ── فوتر نیمسال: برچسب «نیمسال» به‌صورت hanging بیرونِ بلوک متن می‌زند و
+     سطرِ آمار همیشه یک‌خطی می‌ماند (قبلاً دو سطر می‌شد و ستون را می‌شکست) ── */
+  .transcript-print-area .tr-term-sum {
+    display: flex; align-items: baseline; column-gap: 3pt;
+    white-space: nowrap; font-size: 7.5pt; line-height: 1.7;
+  }
+  .transcript-print-area .tr-term-sum > .tr-hang-label {
+    flex: 0 0 auto; margin-inline-start: -6pt; font-weight: 800;
+  }
+  /* ── دکمه‌های ویرایشِ درون کارنامه در چاپ باید متن‌شان چاپ شود، نه حذف:
+     قاعدهٔ سراسری «button { display:none }» در چاپ، عنوان نیمسال و وضعیت را
+     (که دکمه‌اند) کامل حذف می‌کرد و کارنامه بدون عنوان نیمسال چاپ می‌شد ── */
+  .transcript-print-area button {
+    display: inline !important;
+    font: inherit; color: inherit; background: none; border: 0;
+    padding: 0; margin: 0; text-decoration: none; cursor: auto;
+  }
   .transcript-print-area .tr-breakdown { break-inside: avoid; page-break-inside: avoid; }
   /* ── چاپ عمودی: همان ۳ ستونه ولی فشرده‌تر تا در عرض بگنجد ── */
   body.printing-portrait .transcript-print-area .tr-root { font-size: 8pt; }
@@ -623,8 +723,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   body.printing-portrait .transcript-print-area .tr-term-table th,
   body.printing-portrait .transcript-print-area .tr-term-table td { padding: 1pt 1.5pt !important; }
   body.printing-portrait .transcript-print-area .tr-term-footer { font-size: 7pt; }
+  body.printing-portrait .transcript-print-area .tr-term-sum { font-size: 7pt; }
   /* کارنامهٔ مالی در کاغذ عمودی: بعد از افزودن «واحد نظری/عملی» و کد نوع درس،
-     جدول ۸ستونه در دو کارتِ ~96mm جا نمیشود؛ یک کارتِ تمامعرض (~194mm) چاپ میشود. */
+     جدول ۱۱ستونۀ ریز دروس در دو کارتِ ~96mm جا نمیشود؛ یک کارتِ تمامعرض (~194mm) چاپ میشود. */
   @media print and (orientation: portrait) {
     .transcript-print-area .tr-fin-row { grid-template-columns: minmax(0, 1fr) !important; }
   }
@@ -674,17 +775,40 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   .tr-fin-root .tr-fin-totals h3 { font-size: 8pt !important; padding: 0.5mm 2mm !important; }
   .tr-fin-root .tr-breakdown > h3 { font-size: 8pt !important; padding: 0.5mm 2mm !important; }
 
+  /* ── بلوک امضا/مهر (tfoot) — فشرده‌سازیِ چاپی ──
+     ⚠ اندازه‌گیریِ چاپِ واقعی: صفحهٔ اول با ~۹۱mm فضای باقی‌مانده تمام می‌شد
+     در حالی که کارتِ ترمِ بعدی ~۹۶mm بود (کمبودِ ۵mm) — یعنی یک کارتِ کامل
+     بی‌دلیل به صفحهٔ بعد می‌رفت. تنها مصرف‌کنندهٔ آن ۲۲mm، همین بلوکِ امضاست
+     که در هر صفحه تکرار و ارتفاعش رزرو می‌شود. با ~۱۵mm: صفحهٔ اول دو کارت
+     می‌گیرد و سه بلوکِ تکراری هم کوتاه‌تر می‌شوند. */
+  .tr-fin-root tfoot .tr-signatures > div {
+    padding: 0.8mm 1.4mm 0.6mm !important;
+    font-size: 6.2pt !important;
+  }
+  .tr-fin-root tfoot .tr-signatures p {
+    margin-bottom: 5mm !important;
+    font-size: 6.4pt !important;
+    line-height: 1.1 !important;
+  }
+  .tr-fin-root tfoot .tr-signatures .border-t { padding-top: 0.4mm !important; font-size: 5.8pt !important; }
+
   /* گرید ترمها در چاپ **تکستونه (یک کارت تمامعرض)**:
-     جدول دروس اکنون ۸ ستون دارد (ردیف/کد/نام/نظری/عملی/نمره/نوع مالی/مبلغ)
-     و سربرگ ترم چهار قلم (نام/وضع/مبنا/کد گروه) دارد؛ دو کارتِ ~96mm خوانا نیست.
+     جدول دروس اکنون ۱۱ ستون دارد (کد/نام/نظری/عملی/نوع آموزشی/نوع انتخاب/نمره/وضع/نوع انتخاب شهریه/نوع مالی/شهریه)
+     و سربرگ ترم شش قلم (نیمسال/وضع/کد ثابت/اولیه/کد متغیر/اولیه) دارد؛ دو کارتِ ~96mm خوانا نیست.
      ردیف بیرونی و خودِ گرید در چاپ آزاد میشکنند تا کارتهای پشتسرهم
      بین صفحهها تقسیم شوند، ولی هر کارت (term-block) avoid میماند. */
   .tr-fin-root .tr-fin-row { grid-template-columns: minmax(0, 1fr) !important; gap: 1.2mm !important; break-inside: auto !important; page-break-inside: auto !important; }
-  .tr-fin-root .term-block { break-inside: avoid !important; page-break-inside: avoid !important; }
+  /* کارتِ ترم در چاپ آزاد می‌شکند: با avoid، کارتِ بلند که در باقی‌ماندهٔ صفحه
+     جا نمی‌شد کلِ پایینِ صفحه را خالی می‌گذاشت (شکایت کاربر: «زیرش خالیه»).
+     ردیف‌های داخلی (دروس/خلاصه/سربرگ) خودشان avoid دارند، پس هیچ ردیفی
+     نصف نمی‌شود. */
+  .tr-fin-root .term-block { break-inside: auto !important; page-break-inside: auto !important; }
+  /* سربرگ کارت از بدنه‌اش جدا نشود (یتیم‌ماندنِ عنوان در انتهای صفحه) */
+  .tr-fin-root .term-block > div:first-child { break-after: avoid !important; page-break-after: avoid !important; }
   /* عنوان «ریز ترم‌به‌ترم» از کارت اولش جدا نشود */
   .tr-fin-root .tr-courses-title { break-after: avoid !important; page-break-after: avoid !important; }
   .tr-fin-root .term-block { border-width: 0.6pt !important; border-radius: 1.2mm !important; }
-  /* سربرگ کارت ترم: فشرده ولی خوانا (چهار قلم باید در یک ردیف چاپ شود) */
+  /* سربرگ کارت ترم: فشرده ولی خوانا (شش قلم باید در یک ردیف چاپ شود) */
   .tr-fin-root .term-block > div:first-child { padding: 0.5mm 1mm !important; }
   .tr-fin-root .term-block h4 { font-size: 7.2pt !important; line-height: 1.25 !important; white-space: normal !important; }
 
@@ -696,13 +820,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   /* خلاصهٔ ترم (پایین کارت): سه قلم در هر سطر، هر قلم برچسب+مبلغ در یک سلول
      تا هیچ عددی بریده نشود (overflow/ellipsis عمداً حذف شد). */
   .tr-fin-root .tr-fin-sum { font-size: 5.8pt !important; line-height: 1.15 !important; }
-  .tr-fin-root .tr-fin-sum td { padding: 0.18mm 0.8mm !important; }
+  .tr-fin-root .tr-fin-sum td { padding: 0.45mm 0.9mm !important; }
+  .tr-fin-root .tr-fin-sum th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .tr-fin-root .tr-fin-sum td > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1mm; }
   .tr-fin-root .tr-fin-sum td > div > span:last-child { white-space: nowrap; flex: 0 0 auto; }
 
   /* بلوک رسمیت (QR استعلام برخط) — باید در چاپ دیده و اسکن شود؛ اندازه متعادل */
   .tr-fin-root .tr-fin-verify { margin-top: 1mm; }
   .tr-fin-root .tr-fin-verify .fin-verify-qr { width: 24mm !important; height: 24mm !important; }
+  /* QR استعلام — کفِ اندازهٔ چاپی. با کوچک‌تر از این، اسکنر گوشی در چاپ
+     نمی‌خواند (باگ گزارش‌شده). کلاس روی هر دو بلوک (کارنامهٔ مالی/آموزشی) هست. */
+  .qr-verify-svg { width: 32mm !important; height: 32mm !important; break-inside: avoid !important; page-break-inside: avoid !important; }
   .tr-fin-root .tr-fin-verify p { font-size: 6.5pt !important; line-height: 1.4 !important; }
 
   /* ریز شهریهٔ متغیر دروس */
@@ -972,6 +1100,57 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
 
 /* ── چاپ کارنامه: گرید ۳ستونهٔ هم‌ارتفاع (پانوشت نیمسال‌های یک ردیف هم‌تراز) ── */
 .transcript-print-area .tr-root { font-family: 'Vazirmatn', Tahoma, 'Segoe UI', Arial, sans-serif; }
+/* ── واترمارک «غیرقابل استناد» (کارنامهٔ ادمین و کارتابل دانشجو) ──
+   ریشهٔ سند position:relative می‌گیرد و لایهٔ واترمارک مطلق روی کل سند
+   می‌نشیند؛ رنگ کم‌رنگ با print-color-adjust تقریباً همیشه چاپ می‌شود.
+   نکته: overflow روی ریشه الزامی است تا transform:scale واترمارک باعث
+   ایجاد فضای خالی/صفحهٔ اضافی در چاپ نشود. */
+.tr-unverified-root { position: relative; overflow: hidden; }
+.tr-watermark {
+  position: absolute; inset: -15%; z-index: 5; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-around;
+  gap: 18mm;
+  pointer-events: none; user-select: none;
+  transform: rotate(-24deg);
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.tr-watermark > span {
+  display: block; white-space: nowrap;
+  font-size: 38pt; font-weight: 900; line-height: 1.6;
+  letter-spacing: 2px; color: rgba(190, 18, 60, 0.14);
+  border: 3px solid rgba(190, 18, 60, 0.12); border-radius: 10px;
+  padding: 2px 18px;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+@media print {
+  .tr-unverified-root { overflow: hidden !important; }
+  .tr-watermark { display: flex !important; overflow: hidden !important; }
+  .transcript-print-area .tr-unverified-band {
+    print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important;
+  }
+}
+/* چاپ سیاه‌وسفید (گزینهٔ امن): همهٔ عناصر مشکی می‌شوند؛ QR و ایموجی دست نمی‌خورند */
+@media print {
+  body.printing-bw .transcript-print-area,
+  body.printing-bw .transcript-print-area * {
+    color: #000 !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    -webkit-print-color-adjust: economy !important;
+    print-color-adjust: economy !important;
+  }
+  /* QR و تصاویر در حالت سیاه‌وسفید فیلتر نمی‌گیرند */
+  body.printing-bw .transcript-print-area img,
+  body.printing-bw .transcript-print-area svg,
+  body.printing-bw .transcript-print-area svg * {
+    filter: none !important;
+    color: initial !important;
+  }
+  body.printing-bw .transcript-print-area .tr-unverified-band {
+    background: #f5f5f5 !important;
+    color: #000 !important;
+  }
+}
 .transcript-print-area .term-grid { width: 100%; }
 .transcript-print-area .tr-term-row {
   display: grid;
@@ -1031,7 +1210,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   ۱) در iOS Safari فوکوس روی ورودی با فونت کمتر از ۱۶px صفحه را زوم می‌کند؛
      روی موبایل اندازهٔ ورودی‌ها را به ۱۶px می‌بریم (چیدمان دست‌نخورده می‌ماند).
   ۲) جلوگیری از بزرگ‌نمایی خودکار متن هنگام چرخش دستگاه در iOS. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   input:not([type='checkbox']):not([type='radio']):not([type='submit']):not([type='button']),
   select,
   textarea {
@@ -1191,6 +1370,14 @@ html {
   --ui-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.05);
   --ui-shadow-2: 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 26px -14px rgba(16, 24, 40, 0.18);
   --ui-shadow-3: 0 2px 6px rgba(16, 24, 40, 0.07), 0 22px 50px -22px rgba(16, 24, 40, 0.30);
+  /* ── مقیاسِ ارتفاعِ مشترک با تیلویند (`shadow-e1`…`shadow-e3`) ──
+     همان مقادیرِ tailwind.config.ts، به‌صورت متغیر تا کلاس‌های `.ui-*`
+     بدون تکرارِ رشتهٔ بلندِ سایه از آن‌ها استفاده کنند. */
+  --e1: inset 0 1px 0 0 rgb(255 255 255 / .85), 0 1px 2px 0 rgb(15 23 42 / .05), 0 4px 8px -4px rgb(15 23 42 / .06), 0 12px 24px -16px rgb(15 23 42 / .16);
+  --e2: 0 2px 4px -1px rgb(15 23 42 / .06), 0 10px 20px -8px rgb(15 23 42 / .12), 0 24px 40px -24px rgb(15 23 42 / .22);
+  --e3: 0 4px 8px -2px rgb(15 23 42 / .08), 0 16px 32px -12px rgb(15 23 42 / .16), 0 48px 72px -32px rgb(15 23 42 / .28);
+  --pressed: inset 0 2px 4px 0 rgb(15 23 42 / .12), inset 0 1px 0 0 rgb(15 23 42 / .06);
+  --key: inset 0 1px 0 0 rgb(255 255 255 / .18), 0 1px 0 0 rgb(15 23 42 / .10), 0 2px 4px -1px rgb(15 23 42 / .18);
   /* درخششِ پس‌زمینهٔ صفحه (یک لکهٔ نرم در گوشهٔ بالا) */
   --ui-glow: radial-gradient(1100px 380px at 92% -8%, rgba(99, 102, 241, 0.10), transparent 62%),
              radial-gradient(800px 320px at 4% 0%, rgba(14, 165, 233, 0.07), transparent 60%);
@@ -1215,6 +1402,12 @@ html {
   --ui-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.50);
   --ui-shadow-2: 0 1px 2px rgba(0, 0, 0, 0.50), 0 12px 30px -16px rgba(0, 0, 0, 0.75);
   --ui-shadow-3: 0 2px 6px rgba(0, 0, 0, 0.55), 0 26px 60px -26px rgba(0, 0, 0, 0.85);
+  /* در تیره، خطِ نوریِ inset ضعیف‌تر است و سایه‌ها سیاه‌اند نه آبی‌خاکستری. */
+  --e1: inset 0 1px 0 0 rgb(255 255 255 / .06), 0 1px 2px 0 rgb(0 0 0 / .40), 0 4px 8px -4px rgb(0 0 0 / .40), 0 12px 24px -16px rgb(0 0 0 / .55);
+  --e2: inset 0 1px 0 0 rgb(255 255 255 / .06), 0 2px 4px -1px rgb(0 0 0 / .40), 0 10px 20px -8px rgb(0 0 0 / .50), 0 24px 40px -24px rgb(0 0 0 / .65);
+  --e3: inset 0 1px 0 0 rgb(255 255 255 / .06), 0 4px 8px -2px rgb(0 0 0 / .45), 0 16px 32px -12px rgb(0 0 0 / .55), 0 48px 72px -32px rgb(0 0 0 / .75);
+  --pressed: inset 0 2px 4px 0 rgb(0 0 0 / .45), inset 0 1px 0 0 rgb(255 255 255 / .04);
+  --key: inset 0 1px 0 0 rgb(255 255 255 / .12), 0 1px 0 0 rgb(0 0 0 / .30), 0 2px 4px -1px rgb(0 0 0 / .40);
   --ui-glow: radial-gradient(1100px 380px at 92% -8%, rgba(99, 102, 241, 0.16), transparent 62%),
              radial-gradient(800px 320px at 4% 0%, rgba(14, 165, 233, 0.09), transparent 60%);
 }
@@ -1387,7 +1580,7 @@ html {
 
   /* ── ۹) موبایل: اندازهٔ لمس و فاصله‌ها ──────────────────────────────────
      هدفِ لمس حداقل ۴۰px برای اکشن‌های اصلیِ نوارها و آیکون‌ها. */
-  @media (max-width: 767px) {
+  @media screen and (max-width: 767px) {
     .ui-btn { height: 2.25rem; }
     .ui-btn-sm { height: 2rem; }
     .ui-section-head { gap: 0.5rem; }
@@ -1625,6 +1818,17 @@ html {
   overflow-wrap: anywhere;
 }
 #report-print-root table.rp-table td.rp-longnum { word-break: break-all; }
+/* ردیفِ جمع (tfoot) — مثل فرمهای رسمی، پررنگ و فقط در برگهٔ آخر */
+#report-print-root table.rp-table td.rp-total {
+  font-weight: 800 !important;
+  background: #f4f4f4 !important;
+  border-top: 0.8pt solid #222222 !important;
+}
+/* ستونِ دوخطیِ فرمهای رسمی (fqSumTa و…) — دو عدد در یک سلول، خط به خط */
+#report-print-root table.rp-table td.rp-pair { white-space: normal; }
+#report-print-root table.rp-table th.rp-pair-head { white-space: pre-line; }
+/* ردیفِ «بند دانشکده» / «جمع رشته» */
+#report-print-root table.rp-table td.rp-band { font-weight: 800; background: #ececec; }
 
 /* ── خلاصهٔ گزارش (فقط برگهٔ آخر) ── */
 #report-print-root .rp-summary {
@@ -1652,6 +1856,23 @@ html {
   justify-content: space-between;
   gap: 1mm;
 }
+/* واترمارک نسخه/عنوان/تاریخ — داخل سربرگ تا در هر برگهٔ صفحه‌بندی تکرار شود */
+#report-print-root .rp-watermark {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 92%;
+  transform: translate(-50%, -50%) rotate(-30deg);
+  text-align: center;
+  font-size: 28pt;
+  font-weight: 800;
+  color: rgba(0, 0, 0, 0.075);
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+#report-print-root .rp-head-repeat .rp-watermark { font-size: 20pt; }
 #report-print-root .rp-page-signs { display: flex; justify-content: space-between; gap: 4mm; }
 #report-print-root .rp-sign {
   flex: 1 1 0;
@@ -1695,3 +1916,359 @@ html {
   #report-print-root .report-print-template { display: block !important; }
   #report-print-root .rp-probe { display: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   پایهٔ عمق + حرکت — فقط CSS، بدون وابستگی به JSX
+   ═══════════════════════════════════════════════════════════════════════════
+   هدف: از حالتِ «تخت» بیرون آمدن، بدونِ هزینهٔ رندر. بودجهٔ سخت‌گیرانه:
+
+   • فقط `transform` و `box-shadow` (و رنگ‌ها) متحرک می‌شوند. هندسه
+     (width/height/top/left) هرگز — چون layout/paint اجباری می‌کند.
+   • `will-change` عمداً نیست: لایهٔ GPU دائمی برای صدها کارت، حافظهٔ
+     گرافیکی را می‌بلعد و روی لپ‌تاپ‌های اداری کندتر است.
+   • بدون `backdrop-filter`/`filter: blur` (پرهزینه‌ترین‌ها روی اسکرول).
+   • همه چیز داخل `@media screen` است تا چاپ دست‌نخورده بماند؛ هیچ
+     `max-width` بی‌`screen` هم اضافه نمی‌شود (گاردِ تست).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@layer utilities {
+  @media screen {
+    /* گذارِ استانداردِ سطح: ۱۴۰ms، منحنیِ «سریع شروع، نرم پایان». */
+    .ui-t {
+      transition-property: transform, box-shadow, background-color, border-color;
+      transition-duration: 140ms;
+      transition-timing-function: cubic-bezier(.16, 1, .3, 1);
+    }
+
+    /* بلندشدنِ ۲px فقط با ماوسِ واقعی؛ در لمس هیچ حرکتِ شبح‌واری نمی‌ماند. */
+    .ui-lift {
+      transition-property: transform, box-shadow;
+      transition-duration: 140ms;
+      transition-timing-function: cubic-bezier(.16, 1, .3, 1);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .ui-lift:hover { transform: translate3d(0, -2px, 0); }
+    }
+    .ui-lift:active { transform: translateY(1px); }
+
+    /* بازخوردِ فشار: ۱px پایین + سایهٔ فرورفته (بدون تغییرِ هندسه). */
+    .ui-press { transition: box-shadow 90ms cubic-bezier(.16, 1, .3, 1), transform 90ms cubic-bezier(.16, 1, .3, 1); }
+    .ui-press:active { transform: translateY(1px); box-shadow: var(--e1); }
+
+    /* ورودِ آرام برای دیالوگ/کارتِ تازه‌رسیده.
+       عمداً از همان `@keyframes ui-enter` موجود (بالاتر در همین فایل) استفاده
+       می‌شود؛ تعریفِ دوبارهٔ آن، ورودِ `animate-in` (۴۸ مورد) را بی‌صدا
+       ساده می‌کرد و scale/جهتِ آن‌ها را از بین می‌برد. مقادیرِ زیر همان
+       «از پایین ۴px، شفاف → کامل» را با متغیرهای آن کی‌فریم می‌سازند. */
+    .ui-enter {
+      --enter-opacity: 0;
+      --enter-y: 4px;
+      animation: ui-enter 140ms cubic-bezier(.16, 1, .3, 1) both;
+    }
+
+    /* پنلِ پایه: سطحِ سفید/تیره + مرزِ مویی + e1. جانشینِ امنِ کارت‌های
+       دست‌ساز در صفحاتِ تازه. */
+    .ui-panel {
+      background: var(--ui-card);
+      border: 1px solid var(--ui-stroke);
+      border-radius: 1rem;
+      box-shadow: var(--e1);
+    }
+  }
+}
+
+/* احترام به «کاهش حرکت»: انیمیشن و گذار کامل خاموش، بدونِ حذفِ محتوا. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-enter, .ui-t, .ui-lift, .ui-press { animation: none !important; transition: none !important; }
+  .ui-lift:hover, .ui-lift:active, .ui-press:active { transform: none !important; }
+}
+
+/* نوار چیپ‌های سربرگ دانشجو: در موبایل فقط افقی می‌شود و نوار اسکرول دیده نمی‌شود
+   تا هدر یک‌ردیفه بماند و ردیف دوم/سرریز صفحه نسازد. */
+.header-chips-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.header-chips-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* چاپ: عمق و حرکت معنا ندارد؛ فقط کاغذِ تخت و جوهرِ کمتر. */
+@media print {
+  .card, .ui-card, .ui-t, .ui-lift, .ui-press, .ui-enter {
+    box-shadow: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   تأییدیهٔ انتخاب واحد — چاپ تک‌صفحه‌ای A4
+   مشکلات قبلی: جدول با min-width از عرض کاغذ بیرون می‌زد و در RTL سمت
+   چپ بریده می‌شد؛ QR در PDF به تصویر کم‌کیفیت تبدیل می‌شد؛ و بلوک امضا
+   به صفحهٔ دوم می‌رفت. اینجا همهٔ اجزا فشرده و جدول به عرض کاغذ قفل
+   می‌شود تا کل سند در یک صفحه بماند.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* صفحهٔ اختصاصی همین برگه: حاشیهٔ کمتر از A4 سراسری تا فوتر در صفحهٔ اول جا شود */
+@page enroll-confirm {
+  size: A4 portrait;
+  margin: 7mm 8mm;
+}
+
+@media print {
+  /* قالب صفحه: پد/فاصلهٔ والدها صفر شود تا برگه از بالا/پایین جا شود */
+  body:has(.enroll-confirm-sheet) .app-page { min-height: 0 !important; }
+  body:has(.enroll-confirm-sheet) .app-page > div:has(> main) {
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    max-width: none !important;
+  }
+  body:has(.enroll-confirm-sheet) main {
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  body:has(.enroll-confirm-sheet) main > .space-y-3 { margin: 0 !important; }
+
+  .enroll-confirm-sheet {
+    page: enroll-confirm;
+    padding: 4mm !important;
+    border-width: 1.2pt !important;
+    border-radius: 0 !important;
+    font-size: 8pt !important;
+    line-height: 1.35 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  /* حذف اسکرول/حاشیهٔ منفی که در RTL سمت چپ را می‌برید */
+  .enroll-confirm-sheet .enroll-confirm-scroll {
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .enroll-confirm-sheet table {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+    font-size: 7pt !important;
+    line-height: 1.3 !important;
+  }
+  .enroll-confirm-sheet th,
+  .enroll-confirm-sheet td {
+    padding: 0.7mm 1mm !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  .enroll-confirm-sheet thead th { font-size: 6.8pt !important; }
+  /* QR: ۲۰mm از PNG ۶۰۰px — تیز و اسکن‌شدنی */
+  .enroll-confirm-sheet .enroll-confirm-qr {
+    width: 20mm !important;
+    height: 20mm !important;
+    image-rendering: -webkit-optimize-contrast;
+  }
+  /* سربرگ */
+  .enroll-confirm-sheet > div:first-child { padding-bottom: 1.5mm !important; }
+  .enroll-confirm-sheet > div:first-child img,
+  .enroll-confirm-sheet > div:first-child .rounded-full {
+    width: 12mm !important;
+    height: 12mm !important;
+  }
+  .enroll-confirm-sheet > div:first-child h1 { font-size: 12pt !important; line-height: 1.3 !important; }
+  .enroll-confirm-sheet > div:first-child p { font-size: 6.5pt !important; }
+  .enroll-confirm-sheet > div:first-child .mt-2 { margin-top: 1mm !important; }
+  /* شبکهٔ مشخصات و جمع‌بندی */
+  .enroll-confirm-sheet .grid { gap: 1mm !important; }
+  .enroll-confirm-sheet .grid > div { padding: 0.8mm 1.2mm !important; }
+  .enroll-confirm-sheet .grid .text-\[12px\] { font-size: 7.5pt !important; }
+  .enroll-confirm-sheet .grid .text-sm { font-size: 8.5pt !important; }
+  /* فاصله‌های عمودی */
+  .enroll-confirm-sheet .mt-3 { margin-top: 1.5mm !important; }
+  .enroll-confirm-sheet .py-3 { padding-top: 1.5mm !important; padding-bottom: 1.5mm !important; }
+  .enroll-confirm-sheet .pt-3 { padding-top: 1.5mm !important; }
+  .enroll-confirm-sheet .h-10 { height: 5mm !important; }
+  /* بلوک QR/امضا */
+  .enroll-confirm-sheet > div:last-child { font-size: 6.5pt !important; line-height: 1.3 !important; }
+}
+
+
+/* ─────────────────────────────────────────────────────────────
+   پس‌زمینهٔ متحرک صفحهٔ ورود (login) — وابسته به تم:
+   • روشن (پیش‌فرض): زمینهٔ روشنِ نعنایی/آبی با هاله‌های ملایم و کاشی‌کاری سبزِ تیره
+   • تیره (.dark): زمینهٔ عمیق زمردی با هاله‌های نئونی و کاشی‌کاری روشن
+   اجزا: هالهٔ چرخان (aurora) + سه گوی شناور + کاشی‌کاری ستارهٔ هشت‌پر +
+   پرتو نور + وینیت. فقط transform/opacity انیمیت می‌شود (GPU-friendly)
+   و با prefers-reduced-motion خاموش است.
+   ───────────────────────────────────────────────────────────── */
+.login-bg {
+  --lb-aurora-op: 0.55;
+  --lb-orb-a: #6ee7b7; --lb-orb-b: #5eead4; --lb-orb-c: #93c5fd;
+  --lb-orb-a-op: 0.55; --lb-orb-b-op: 0.45; --lb-orb-c-op: 0.4;
+  --lb-sheen: rgba(255, 255, 255, 0.7);
+  --lb-vignette: rgba(13, 78, 70, 0.16);
+  --lb-pattern-op: 0.07;
+  background:
+    radial-gradient(1100px 760px at 88% 8%, #d9f5ee 0%, transparent 62%),
+    radial-gradient(900px 700px at 6% 94%, #dcebff 0%, transparent 60%),
+    linear-gradient(155deg, #f5fcfa 0%, #e9f6f3 48%, #eef4fb 100%);
+}
+.dark .login-bg {
+  --lb-aurora-op: 0.5;
+  --lb-orb-a: #34d399; --lb-orb-b: #2dd4bf; --lb-orb-c: #60a5fa;
+  --lb-orb-a-op: 0.45; --lb-orb-b-op: 0.38; --lb-orb-c-op: 0.26;
+  --lb-sheen: rgba(255, 255, 255, 0.055);
+  --lb-vignette: rgba(2, 10, 16, 0.55);
+  --lb-pattern-op: 0.085;
+  background:
+    radial-gradient(1100px 760px at 88% 8%, #0c3f3c 0%, transparent 62%),
+    radial-gradient(900px 700px at 6% 94%, #0a2c44 0%, transparent 60%),
+    linear-gradient(155deg, #03121a 0%, #06212b 48%, #03101a 100%);
+}
+.login-aurora {
+  position: absolute;
+  inset: -35%;
+  background: conic-gradient(from 0deg at 50% 50%,
+    rgba(16, 185, 129, 0.24),
+    rgba(20, 184, 166, 0.05),
+    rgba(56, 189, 248, 0.18),
+    rgba(99, 102, 241, 0.12),
+    rgba(16, 185, 129, 0.24));
+  filter: blur(90px) saturate(120%);
+  opacity: var(--lb-aurora-op);
+  transform-origin: 50% 50%;
+  animation: login-aurora-spin 52s linear infinite;
+  will-change: transform;
+}
+.login-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+  will-change: transform;
+}
+.login-orb-a {
+  width: 440px; height: 440px; right: -110px; top: -130px;
+  background: radial-gradient(circle at 35% 35%, var(--lb-orb-a) 0%, transparent 66%);
+  opacity: var(--lb-orb-a-op);
+  animation: login-drift-a 24s ease-in-out infinite alternate;
+}
+.login-orb-b {
+  width: 540px; height: 540px; left: -160px; bottom: -190px;
+  background: radial-gradient(circle at 60% 40%, var(--lb-orb-b) 0%, transparent 66%);
+  opacity: var(--lb-orb-b-op);
+  animation: login-drift-b 30s ease-in-out infinite alternate;
+}
+.login-orb-c {
+  width: 380px; height: 380px; left: 36%; top: 40%;
+  background: radial-gradient(circle at 50% 50%, var(--lb-orb-c) 0%, transparent 66%);
+  opacity: var(--lb-orb-c-op);
+  animation: login-drift-c 36s ease-in-out infinite alternate;
+}
+.login-pattern {
+  position: absolute;
+  inset: -96px;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20viewBox='0%200%2096%2096'%3E%3Cg%20fill='none'%20stroke='%230f766e'%20stroke-width='1.2'%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'/%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'%20transform='rotate%2845%2048%2048%29'/%3E%3Ccircle%20cx='48'%20cy='48'%20r='4'/%3E%3Cpath%20d='M0%200l10%2010M96%200l-10%2010M0%2096l10-10M96%2096l-10-10'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+  opacity: var(--lb-pattern-op);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 25%, transparent 80%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 25%, transparent 80%);
+  animation: login-pattern-pan 80s linear infinite;
+  will-change: background-position;
+}
+.dark .login-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='96'%20height='96'%20viewBox='0%200%2096%2096'%3E%3Cg%20fill='none'%20stroke='%23dff7ee'%20stroke-width='1.2'%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'/%3E%3Crect%20x='24'%20y='24'%20width='48'%20height='48'%20transform='rotate%2845%2048%2048%29'/%3E%3Ccircle%20cx='48'%20cy='48'%20r='4'/%3E%3Cpath%20d='M0%200l10%2010M96%200l-10%2010M0%2096l10-10M96%2096l-10-10'/%3E%3C/g%3E%3C/svg%3E");
+}
+.login-sheen {
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(112deg,
+    transparent 40%,
+    var(--lb-sheen) 50%,
+    transparent 60%);
+  animation: login-sheen-sweep 16s ease-in-out infinite;
+  will-change: transform;
+}
+.login-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 42%, var(--lb-vignette) 100%);
+}
+@keyframes login-aurora-spin {
+  from { transform: rotate(0deg) scale(1.02); }
+  to   { transform: rotate(360deg) scale(1.02); }
+}
+@keyframes login-drift-a {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-70px, 80px, 0) scale(1.14); }
+  100% { transform: translate3d(50px, -40px, 0) scale(0.95); }
+}
+@keyframes login-drift-b {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(90px, -70px, 0) scale(1.1); }
+  100% { transform: translate3d(-40px, 50px, 0) scale(0.94); }
+}
+@keyframes login-drift-c {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-80px, -60px, 0) scale(1.18); }
+  100% { transform: translate3d(60px, 70px, 0) scale(0.92); }
+}
+@keyframes login-pattern-pan {
+  from { background-position: 0 0; }
+  to   { background-position: 384px 384px; }
+}
+@keyframes login-sheen-sweep {
+  0%   { transform: translate3d(-60%, 0, 0); }
+  55%, 100% { transform: translate3d(60%, 0, 0); }
+}
+@media screen and (max-width: 640px) {
+  .login-orb-a { width: 300px; height: 300px; right: -90px; top: -90px; }
+  .login-orb-b { width: 360px; height: 360px; left: -120px; bottom: -130px; }
+  .login-orb-c { display: none; }
+  .login-pattern { opacity: calc(var(--lb-pattern-op) * 0.85); }
+}
+
+/* --------------------------------------------------------------------------
+   Desktop UX audit (appended) — focus ring, dark-mode gaps.
+   Scoped/safe: no existing rules removed.
+   (دو قاعدهٔ الحاقیِ پیشین حذف شدند: کف تایپوگرافی با `!important` — نقشهٔ
+    دسکتاپ P0-4، قاعدهٔ مرجع همان بلوک `.app-page` در خط ۵۱۷ است — و قاعدهٔ
+    مردهٔ `data-density` — P0-2.)
+   -------------------------------------------------------------------------- */
+
+/* B) Focus ring contrast (P2-3): consistent :focus-visible outline.
+   Low specificity via :where() so Tailwind ring/outline utilities win.
+   Colors chosen for >=3:1 contrast on light (#fff) and dark (#0f172a) surfaces. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+.dark :where(a, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible {
+  outline-color: #93c5fd;
+}
+
+/* C) Dark mode small gaps (P1-3): only clearly missing / low-contrast cases.
+   text-slate-400 maps to #64748b in dark (low on #1e293b); lift slightly. */
+.dark .text-slate-400 { color: #8b9eb5 !important; }
+/* placeholders: ensure readable on dark inputs/areas */
+.dark input::placeholder, .dark textarea::placeholder { color: #94a3b8; opacity: 1; }
+/* divide utilities (border-color on children) not covered by .border-* rules */
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .divide-slate-300 > :not([hidden]) ~ :not([hidden]) { border-color: #475569 !important; }
+/* common missing bg-white opacity variants */
+.dark .bg-white\/95 { background-color: #1e293b !important; }
+.dark .bg-white\/40 { background-color: rgba(30, 41, 59, 0.4) !important; }
+.dark .bg-white\/30 { background-color: rgba(30, 41, 59, 0.3) !important; }
+.dark .bg-white\/20 { background-color: rgba(30, 41, 59, 0.2) !important; }
+/* slate-50/100 with opacity used in some panels */
+.dark .bg-slate-50\/80 { background-color: #1e293b !important; }
+.dark .bg-slate-200\/50 { background-color: rgba(51, 65, 85, 0.5) !important; }
+/* ring color on dark for common slate rings */
+.dark .ring-slate-200 { --tw-ring-color: #475569 !important; }
+.dark .ring-slate-300 { --tw-ring-color: #64748b !important; }
+
+/* D) قاعدهٔ مردهٔ `data-density` حذف شد (نقشهٔ دسکتاپ P0-2): تنها سازوکار
+      تراکم، `data-table-density` و قاعدهٔ بالا (۵۴۶-۵۵۳) است؛ نسخهٔ محلیِ
+      DensityToggle با کلید/ویژگی متفاوت حذف و همه به نسخهٔ مشترک وصل شدند. */

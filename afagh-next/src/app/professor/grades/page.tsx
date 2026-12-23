@@ -1,7 +1,8 @@
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
-import { academic_terms, course_offerings, courses, grade_unfinalize_requests, universities } from '@/db/schema';
+import { academic_terms, course_offerings, courses, enrollments, grade_unfinalize_requests, universities } from '@/db/schema';
 import { getSetting } from '@/lib/settings';
+import { formatJalaliDateTime } from '@/lib/calendar';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import {
   coTaughtPartners,
@@ -13,7 +14,7 @@ import {
   professorScheduleRows,
   universityTitle,
 } from '@/lib/professor-data';
-import { professorTermFilter } from '@/lib/professor-term-filter';
+import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/professor-term-filter';
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import {
   DEMO_CERTIFICATE_UNIVERSITY_TITLE,
@@ -23,7 +24,6 @@ import {
 } from '@/lib/demo-professor-data';
 import { DEFAULT_RUBRIC } from './grades-core';
 import ProfessorGradesClient, { type GradingCourseOffering } from './ProfessorGradesClient';
-import ProfessorTermFilterBanner from '../term-filter-banner';
 import type { GradeAppealItem, StudentGradeItem } from './types';
 
 export const dynamic = 'force-dynamic';
@@ -43,10 +43,14 @@ const APPEAL_STATUS_MAP: Record<string, GradeAppealItem['status']> = {
 };
 
 function faDateTime(d: Date | string | null | undefined): string {
-  if (!d) return '';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('fa-IR');
+  return d ? formatJalaliDateTime(d) : '';
+}
+
+/** اجزای نمره: numeric درایور به‌صورت رشته می‌آید؛ خالی/نامعتبر ⇒ undefined */
+function componentScore(v: string | null): number | undefined {
+  if (v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export default async function ProfessorGradesPage({
@@ -75,7 +79,16 @@ export default async function ProfessorGradesPage({
     const demoName = user.name || DEMO_PROFESSOR_FALLBACK_NAME;
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} demo />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+            {demoProfessorTermFilterNotice(selectedTerm.title)}
+          </p>
+        </div>
+      )}
         <ProfessorGradesClient
           professor={{
             id: me.id,
@@ -135,6 +148,44 @@ export default async function ProfessorGradesPage({
     list.push(e);
     enrollByOffering.set(e.offeringId, list);
   }
+
+  // ── اجزای نمره (مهاجرت ۰۱۴۳): فقط خواندن و انتقال به کلاینت ──
+  // هیچ محاسبه‌ای این‌جا انجام نمی‌شود؛ نمرهٔ نهایی همچنان gradeValue است.
+  const componentsByEnrollment = new Map<number, {
+    midtermScore?: number;
+    finalExamScore?: number;
+    homeworkScore?: number;
+    participationScore?: number;
+    theoryProfScore?: number;
+    labProfScore?: number;
+    practicalScore?: number;
+  }>();
+  if (offeringIds.length > 0) {
+    const componentRows = await db
+      .select({
+        id: enrollments.id,
+        midtermScore: enrollments.midtermScore,
+        finalExamScore: enrollments.finalExamScore,
+        homeworkScore: enrollments.homeworkScore,
+        participationScore: enrollments.participationScore,
+        theoryProfScore: enrollments.theoryProfScore,
+        labProfScore: enrollments.labProfScore,
+        practicalScore: enrollments.practicalScore,
+      })
+      .from(enrollments)
+      .where(inArray(enrollments.offeringId, offeringIds));
+    for (const c of componentRows) {
+      componentsByEnrollment.set(c.id, {
+        midtermScore: componentScore(c.midtermScore),
+        finalExamScore: componentScore(c.finalExamScore),
+        homeworkScore: componentScore(c.homeworkScore),
+        participationScore: componentScore(c.participationScore),
+        theoryProfScore: componentScore(c.theoryProfScore),
+        labProfScore: componentScore(c.labProfScore),
+        practicalScore: componentScore(c.practicalScore),
+      });
+    }
+  }
   const appealsByEnrollment = new Map<number, typeof appealRows>();
   for (const a of appealRows) {
     const list = appealsByEnrollment.get(a.enrollmentId) ?? [];
@@ -160,7 +211,7 @@ export default async function ProfessorGradesPage({
       .where(inArray(course_offerings.id, offeringIds));
     for (const m of metaRows) {
       const dl = m.customGradeDeadline ?? m.termDeadline ?? null;
-      deadlineByOffering.set(m.id, dl ? new Date(dl).toLocaleString('fa-IR') : null);
+      deadlineByOffering.set(m.id, dl ? formatJalaliDateTime(dl) : null);
       thesisByOffering.set(m.id, (m.isThesis ?? 0) === 1);
     }
     const reqRows = await db
@@ -202,6 +253,8 @@ export default async function ProfessorGradesPage({
         calculatedFinalScore: hasGrade ? raw : undefined,
         status: GRADE_STATUS_MAP[e.gradeStatus] ?? 'DRAFT',
         enrollmentOfferingId: e.offeringId,
+        // هفت جزء نمره — فقط انتقال داده، بدون محاسبه
+        ...(componentsByEnrollment.get(e.enrollmentId) ?? {}),
       };
     });
 
@@ -290,7 +343,13 @@ export default async function ProfessorGradesPage({
 
   return (
     <div className="space-y-3">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
       <ProfessorGradesClient
         professor={professorData}
         termTitle={termTitle}

@@ -10,7 +10,7 @@ import { appendAudit } from '@/lib/audit';
 import { FINANCE, clean, money, num, revalidateStudent, requireStudentUni, assertRowUni, uniScopeOf, currentUni } from './shared';
 
 // ══════════════════════════════════════════════════════════════════════
-//  پوشش بنیادها
+//  پوشش بنیاد‌ها
 // ══════════════════════════════════════════════════════════════════════
 
 export async function addSponsorshipAction(input: {

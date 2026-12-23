@@ -6,12 +6,12 @@
  *   rawLine   → خط اصلی فایل، بیت‌به‌بیت
  *   dataJson  → { fields: {targetField}, columns: {"1": …}, meta }
  *
- * چون `columns` همهٔ ستون‌های خام را نگه می‌دارد، تغییر «تطبیق فیلدها» پس از
- * بارگذاری **نیازی به خواندن دوبارهٔ فایل ندارد** — با `remapFileRows` فیلدها
+ * چون `columns` همهٔ ستون‌های خام را نگه می‌دارد، تغییر «تطبیق فیلد‌ها» پس از
+ * بارگذاری **نیازی به خواندن دوبارهٔ فایل ندارد** — با `remapFileRows` فیلد‌ها
  * از همان ستون‌های ذخیره‌شده بازسازی می‌شوند.
  */
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { db } from '@/db';
 import {
@@ -76,7 +76,7 @@ async function sha256Hex(buf: Uint8Array): Promise<string> {
 }
 
 /**
- * بارگذاری یک فایل سنجش: پارس → ثبت فایل → ثبت تطبیق فیلدها → ثبت همهٔ ردیف‌ها.
+ * بارگذاری یک فایل سنجش: پارس → ثبت فایل → ثبت تطبیق فیلد‌ها → ثبت همهٔ ردیف‌ها.
  * همهٔ مراحل در یک تراکنش تا فایل نیمه‌کاره نماند.
  */
 export async function ingestSanjeshFile(input: IngestInput): Promise<IngestResult> {
@@ -112,7 +112,7 @@ export async function ingestSanjeshFile(input: IngestInput): Promise<IngestResul
 
     if (picked) {
       template = picked;
-      // پارس دوباره با قالب تشخیص‌داده‌شده تا فیلدها نگاشت شوند
+      // پارس دوباره با قالب تشخیص‌داده‌شده تا فیلد‌ها نگاشت شوند
       const re = parseSanjeshFile(input.buffer, picked, parseOpts);
       Object.assign(parsed, re);
       if (!exact) {
@@ -132,6 +132,19 @@ export async function ingestSanjeshFile(input: IngestInput): Promise<IngestResul
   const rows = input.limit && input.limit > 0 ? parsed.rows.slice(0, input.limit) : parsed.rows;
   const fileHash = await sha256Hex(input.buffer);
   const templateId = template ? await templateIdOf(template.key) : null;
+
+  // تشخیص بارگذاری تکراری همان فایل (قبل از هر نوشتن)
+  const uniCond = input.universityId == null
+    ? isNull(sanjesh_files.universityId)
+    : eq(sanjesh_files.universityId, input.universityId);
+  const [dup] = await db
+    .select({ id: sanjesh_files.id })
+    .from(sanjesh_files)
+    .where(and(eq(sanjesh_files.fileHash, fileHash), uniCond))
+    .limit(1);
+  if (dup) {
+    throw new Error(`این فایل قبلاً بارگذاری شده است (شناسهٔ ${dup.id}). برای بارگذاری مجدد، ابتدا همان فایل را حذف یا فایل جدید بسازید.`);
+  }
 
   // ── ۳. ثبت در دیتابیس ──
   return db.transaction(async (tx) => {
@@ -161,7 +174,7 @@ export async function ingestSanjeshFile(input: IngestInput): Promise<IngestResul
     const fileId = file.id;
     const uniId = input.universityId ?? null;
 
-    // ── ۴. تطبیق فیلدها (یک ردیف برای هر ستون فایل) ──
+    // ── ۴. تطبیق فیلد‌ها (یک ردیف برای هر ستون فایل) ──
     const fieldRows = [];
     for (let c = 1; c <= parsed.colCount; c++) {
       const def = template?.columns.find((x) => x.colIndex === c);
@@ -269,7 +282,7 @@ export async function updateFieldMapping(
 
 /**
  * بازسازی `dataJson.fields` از روی `dataJson.columns` برای همهٔ ردیف‌های فایل.
- * این تابع قلب «تطبیق فیلدها» است: بدون خواندن دوبارهٔ فایل، نگاشت عوض می‌شود.
+ * این تابع قلب «تطبیق فیلد‌ها» است: بدون خواندن دوبارهٔ فایل، نگاشت عوض می‌شود.
  *
  * چون `columns` همهٔ ستون‌های خام را دارد، نگاشت جدید فقط یک `jsonb_object_agg`
  * روی خودِ جدول است — نه خواندن فایل و نه درج مجدد.
@@ -289,6 +302,25 @@ export async function remapFileRows(fileId: number): Promise<{ updatedRows: numb
      WHERE r."fileId" = ${fileId}
   `);
   const updatedRows = Number((result as unknown as { rowCount?: number }).rowCount ?? 0);
+  // ستون‌های هویتیِ ردیف از نگاشت تازه بازسازی می‌شوند؛ وگرنه اصلاح «تطبیق فیلد‌ها»
+  // هیچ اثری روی کد ملی/نام و وضعیت تطبیق ندارد و ردیف‌ها برای همیشه INVALID می‌مانند.
+  await db.execute(sql`
+    UPDATE "sanjesh_file_rows" r
+       SET "nationalCode" = CASE WHEN m."targetField" = 'nationalCode'
+             THEN NULLIF(btrim(r."dataJson"->'columns'->>(m."colIndex"::text)), '') ELSE r."nationalCode" END,
+           "fullName" = CASE WHEN m."targetField" = 'fullName'
+             THEN NULLIF(btrim(r."dataJson"->'columns'->>(m."colIndex"::text)), '') ELSE r."fullName" END
+      FROM "sanjesh_file_fields" m
+     WHERE r."fileId" = ${fileId} AND m."fileId" = ${fileId}
+       AND m."targetField" IN ('nationalCode','fullName')
+  `);
+  await db.execute(sql`
+    UPDATE "sanjesh_file_rows"
+       SET "nationalCodeValid" = ("nationalCode" ~ '^[0-9]{10}$'),
+           "matchStatus" = CASE WHEN "matchStatus" = 'INVALID' THEN 'PENDING' ELSE "matchStatus" END,
+           "studentId" = CASE WHEN "matchStatus" = 'INVALID' THEN NULL ELSE "studentId" END
+     WHERE "fileId" = ${fileId}
+  `);
   return { updatedRows };
 }
 
@@ -317,14 +349,15 @@ export async function matchFileRows(fileId: number): Promise<{
   // دامنهٔ دانشگاه الزامی است: بدون آن، دانشجوی همان کد ملی در دانشگاه دیگر
   // به این ردیف وصل می‌شد.
   const uniFilter = file.universityId
-    ? sql` AND s."universityId" = ${file.universityId}`
+    ? sql` AND (s."universityId" = ${file.universityId} OR s."universityId" IS NULL)`
     : sql``;
 
+  // تطبیق روی users.nationalCode است، نه persons (که در runtime ساخته نمی‌شود).
   const found = await db.execute(sql`
-    SELECT p."canonicalNationalCode" AS nc, s."id" AS sid
-      FROM "persons" p
-      JOIN "students" s ON s."personId" = p."id"
-     WHERE p."canonicalNationalCode" IN (${sql.join(codes.map((c) => sql`${c}`), sql`, `)})
+    SELECT u."nationalCode" AS nc, s."id" AS sid
+      FROM "users" u
+      JOIN "students" s ON s."userId" = u."id"
+     WHERE u."nationalCode" IN (${sql.join(codes.map((c) => sql`${c}`), sql`, `)})
        ${uniFilter}
   `);
 
@@ -375,7 +408,7 @@ export async function matchFileRows(fileId: number): Promise<{
  */
 export async function stageMatchedRows(fileId: number): Promise<{ staged: number; skipped: number }> {
   const [file] = await db
-    .select({ universityId: sanjesh_files.universityId, examKind: sanjesh_files.examKind })
+    .select({ universityId: sanjesh_files.universityId, examKind: sanjesh_files.examKind, examYear: sanjesh_files.examYear, degreeLevelId: sanjesh_files.degreeLevelId })
     .from(sanjesh_files)
     .where(eq(sanjesh_files.id, fileId))
     .limit(1);
@@ -409,7 +442,7 @@ export async function stageMatchedRows(fileId: number): Promise<{ staged: number
   // قاعدهٔ نگاشت اصلاح شود، یک بار دیگر زدن دکمه همان ردیف‌ها را تازه می‌کند
   // و ردیف تکراری نمی‌سازد. ردیف‌های «ثبت قطعی شده» دست نمی‌خورند.
   const existing = await db
-    .select({ id: admissions_staging.id, rowNo: admissions_staging.rowNo, status: admissions_staging.status })
+    .select({ id: admissions_staging.id, rowNo: admissions_staging.rowNo, status: admissions_staging.status, studentId: admissions_staging.studentId })
     .from(admissions_staging)
     .where(eq(admissions_staging.fileId, fileId));
   const stagedByRowNo = new Map(existing.map((e) => [e.rowNo ?? -1, e]));
@@ -418,7 +451,7 @@ export async function stageMatchedRows(fileId: number): Promise<{ staged: number
   let updated = 0;
   for (const r of rows) {
     const prev = stagedByRowNo.get(r.rowNo);
-    if (prev?.status === 'IMPORTED') continue;
+    if (prev && ['IMPORTED', 'NUMBER_ASSIGNED', 'REJECTED'].includes(String(prev.status ?? ''))) continue;
     const data = r.dataJson as { fields?: Record<string, string> } | null;
     const f = data?.fields ?? {};
     // کد «رشته محل قبولی» معتبرترین کلید است؛ در کاردانی ستون «کد رشتهٔ
@@ -450,8 +483,11 @@ export async function stageMatchedRows(fileId: number): Promise<{ staged: number
       profileJson: JSON.stringify({ fields: f, columns: (r.dataJson as { columns?: unknown })?.columns ?? {} }),
       fullName: r.fullName,
       mobile: f.mobile ?? null,
-      studentId: r.studentId,
+      studentId: prev?.studentId ?? r.studentId,
       mappedMajorId,
+      // سال ورود/مقطع از خود فایل می‌آید، نه پیش‌فرض ۱۴۰۵ در موتور پذیرش
+      entryYear: file.examYear ?? null,
+      degreeLevelId: file.degreeLevelId ?? null,
       status: mappedMajorId ? 'RESOLVED' : 'PENDING_MAPPING',
       fileId,
       rowNo: r.rowNo,

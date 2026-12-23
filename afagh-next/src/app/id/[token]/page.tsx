@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { verifyStudentCard } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
+import { toJalaliDisplay } from '@/lib/shamsi';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,9 +11,9 @@ const faNum = (n: unknown) =>
   n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
 const jalali = (iso: string | null) => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('fa-IR');
+  // گارد شمسی: `expiresAt` میلادی ISO می‌آید؛ `new Date(...).toLocaleDateString`
+  // بدون timeZone به منطقهٔ سرور/مرورگر وابسته بود.
+  return toJalaliDisplay(iso);
 };
 
 /**
@@ -45,7 +47,8 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
               </p>
             </div>
             <div className="rounded-2xl border border-rose-800 bg-rose-950/40 p-3 text-xs font-bold text-rose-200">
-              ⛔ ورود به محوطهٔ دانشگاه و اماکن آموزشی مجاز نیست.
+              
+              <span aria-hidden="true">⛔</span> ورود به محوطهٔ دانشگاه و اماکن آموزشی مجاز نیست.
             </div>
           </div>
           <div className="pt-4 text-center">
@@ -66,7 +69,7 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-4 font-sans text-slate-100" dir="rtl">
-      <div className="mb-6 text-center">
+      <div className="sticky top-0 z-40 mb-6 w-full border-b border-slate-800 bg-slate-950 py-3 text-center print:hidden">
         {brand.logoUrl ? (
           <img src={brand.logoUrl} alt="ارم دانشگاه" className="mx-auto mb-2 h-14 w-14 rounded-2xl bg-white/95 object-contain p-1 shadow-lg" />
         ) : (
@@ -80,7 +83,7 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
         <div className={`overflow-hidden rounded-3xl border-2 bg-slate-900 shadow-2xl ${tone}`}>
           {/* بنر وضعیت */}
           <div className={`flex items-center justify-center gap-2 p-4 text-center text-sm font-black text-white ${res.allowed ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-            <span className="text-xl">{res.allowed ? '✓' : '⛔'}</span>
+            <span className="text-xl">{res.allowed ? '✓' : <><span aria-hidden="true">{"⛔"}</span></>}</span>
             <span>{res.reason}</span>
           </div>
 
@@ -91,8 +94,8 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
                   <img src={photo} alt="عکس دانشجو" className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full flex-col items-center justify-center text-indigo-300">
-                    <span className="text-4xl">👨‍🎓</span>
-                    <span className="mt-1 text-[9px] font-bold text-slate-400">بدون عکس</span>
+                    <span className="text-4xl" aria-hidden>👨‍🎓</span>
+                    <span className="mt-1 text-xs font-bold text-slate-400">بدون عکس</span>
                   </div>
                 )}
               </div>
@@ -139,12 +142,13 @@ export default async function StudentCardGatePage({ params }: { params: Promise<
 
             {!res.allowed && (
               <div className="rounded-2xl border border-rose-700/80 bg-rose-950/70 p-3 text-xs font-bold leading-5 text-rose-200">
-                ⚠️ <b>علت ممانعت سیستمی:</b> {res.reason}
+                
+                <span aria-hidden="true">⚠️</span> <b>علت ممانعت سیستمی:</b> {res.reason}
               </div>
             )}
 
             <div className="pt-1 text-center font-mono text-3xs text-slate-500">
-              استعلام زنده از پایگاه دادهٔ مرکزی · {new Date(res.checkedAt).toLocaleString('fa-IR')}
+              استعلام زنده از پایگاه دادهٔ مرکزی · {formatJalaliDateTime(res.checkedAt)}
             </div>
           </div>
         </div>

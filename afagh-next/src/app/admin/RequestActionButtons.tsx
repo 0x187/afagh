@@ -3,6 +3,8 @@
 import { useTransition } from 'react';
 import { approveRequestAction, rejectRequestAction } from './actions';
 
+const TERMINAL = new Set(['APPROVED', 'REJECTED', 'CANCELLED']);
+
 export default function RequestActionButtons({ requestId, status }: { requestId: number; status: string }) {
   const [isPending, startTransition] = useTransition();
 
@@ -12,6 +14,10 @@ export default function RequestActionButtons({ requestId, status }: { requestId:
   if (status === 'REJECTED') {
     return <span className="text-xs font-semibold text-red-700">ردشده ✗</span>;
   }
+  if (status === 'CANCELLED') {
+    return <span className="text-xs font-semibold text-slate-500">لغوشده</span>;
+  }
+  if (TERMINAL.has(status)) return null;
 
   return (
     <div className="flex items-center gap-1.5 justify-end">

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════════════
 //  آفاق ERP — ماژول «شورای آموزشی» (Academic Council)
 //
-//  انواع/قراردادهای مشترک بین سرور (API و صفحهٔ سروری) و کلاینت.
+//  انواع/قرارداد‌های مشترک بین سرور (API و صفحهٔ سروری) و کلاینت.
 //  بدون هیچ وابستگی به server-only تا در کامپوننت‌های 'use client' هم
 //  قابل استفاده باشد (برچسب‌های رنگی وضعیت‌ها همین‌جا تعریف می‌شوند).
 //
@@ -104,7 +104,7 @@ export function joinLines(lines: readonly string[]): string {
   return lines.map(s => s.trim()).filter(Boolean).join('\n');
 }
 
-/** متن رشته‌ای پارامترهای کوئری — خالی/نامعتبر ⇒ undefined (یعنی بدون فیلتر). */
+/** متن رشته‌ای پارامتر‌های کوئری — خالی/نامعتبر ⇒ undefined (یعنی بدون فیلتر). */
 export function strParam(sp: URLSearchParams, key: string): string | undefined {
   const v = sp.get(key)?.trim();
   return v ? v : undefined;
@@ -126,7 +126,7 @@ export function dateParam(sp: URLSearchParams, key: string): Date | undefined {
   return isNaN(d.getTime()) ? undefined : d;
 }
 
-/** عضویت امن در لیست مقدارهای مجاز (برای اعتبارسنجی سمت سرور). */
+/** عضویت امن در لیست مقدار‌های مجاز (برای اعتبارسنجی سمت سرور). */
 export function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
   return typeof value === 'string' && (allowed as readonly string[]).includes(value);
 }

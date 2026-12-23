@@ -1,0 +1,282 @@
+/**
+ * تستِ جریان «کارتابل اعتراض/بازبینی نمره» — بدون DB
+ * اجرا: npx tsx tests/grade-objection-flow.test.ts
+ *
+ * چه چیزی را قفل می‌کند:
+ *   ۱) اعتبارسنجی ورودی‌ها (دلیل اعتراض، پاسخ استاد، یادداشت تصمیم، نمره).
+ *   ۲) قواعد مجوزدهی و دامنهٔ دانشگاهی (استاد صاحب اعتراض، مدیرگروه/ادمین،
+ *      مصحح دوم تخصیص‌یافته، اختلاف دانشگاه).
+ *   ۳) پایش وضعیت برای دانشجو (باز/بسته، برچسب وضعیت، مالکیت پرونده).
+ *   ۴) audit بدون PII: allowlist دقیق کلیدها و حذف نام/کد/متن‌ها.
+ *   ۵) اتصال سورس به audit و نمایش دلیل/نتیجه در پنل دانشجو.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  CLOSED_REVIEW_STATUSES,
+  OBJECTION_AUDIT_ACTIONS,
+  OPEN_REVIEW_STATUSES,
+  REVIEW_STATUS_LABELS_FA,
+  buildGradeObjectionAuditDetails,
+  buildObjectionAuditDetails,
+  canAnswerObjectionRule,
+  canManageReviewRule,
+  canStudentViewRequest,
+  canSubmitRegradeRule,
+  hasPrivilegedObjectionRole,
+  isOpenReviewStatus,
+  isUniversityCompatible,
+  reviewStatusLabel,
+  validateDecisionNote,
+  validateNewObjectionGrade,
+  validateObjectionReason,
+  validateProfessorReply,
+  validateProposedGrade,
+} from '../src/lib/grade-objection-core';
+
+let n = 0;
+const eq = (name: string, actual: unknown, expected: unknown) => {
+  assert.deepEqual(actual, expected, name);
+  n++;
+  console.log(`ok ${n} - ${name}`);
+};
+const ok = (name: string, cond: boolean) => {
+  assert.equal(cond, true, name);
+  n++;
+  console.log(`ok ${n} - ${name}`);
+};
+
+const root = join(import.meta.dirname, '..');
+const read = (p: string) => readFileSync(join(root, p), 'utf8');
+
+/* ─────────────────────────── ۱) اعتبارسنجی ─────────────────────────── */
+
+eq('دلیل اعتراض کوتاه رد می‌شود', validateObjectionReason('کوتاه').ok, false);
+eq('دلیل اعتراض خالی رد می‌شود', validateObjectionReason('   ').ok, false);
+eq('دلیل اعتراض معتبر trim می‌شود',
+  validateObjectionReason('  نمرهٔ سؤال ۳ اشتباه تصحیح شده است  '),
+  { ok: true, value: 'نمرهٔ سؤال ۳ اشتباه تصحیح شده است' });
+eq('دلیل بیش از ۴۰۰۰ نویسه رد می‌شود', validateObjectionReason('ا'.repeat(4001)).ok, false);
+
+eq('پاسخ استاد کوتاه رد می‌شود', validateProfessorReply('باشه').ok, false);
+eq('پاسخ استاد معتبر پذیرفته می‌شود',
+  validateProfessorReply('  بازبینی شد و نمره اصلاح شد  '),
+  { ok: true, value: 'بازبینی شد و نمره اصلاح شد' });
+eq('پاسخ استاد بیش از ۴۰۰۰ نویسه رد می‌شود', validateProfessorReply('ب'.repeat(4001)).ok, false);
+
+eq('یادداشت تصمیم کوتاه رد می‌شود', validateDecisionNote('  ', 'دلیل رد').ok, false);
+const shortNote = validateDecisionNote('a', 'دلیل رد');
+ok('پیام خطای یادداشت، برچسب را دارد', !shortNote.ok && shortNote.error.includes('دلیل رد'));
+eq('یادداشت تصمیم معتبر trim می‌شود',
+  validateDecisionNote('  مدرک کافی نیست  ', 'دلیل رد'),
+  { ok: true, value: 'مدرک کافی نیست' });
+
+eq('نمرهٔ پیشنهادی منفی رد می‌شود', validateProposedGrade(-1, 20).ok, false);
+eq('نمرهٔ پیشنهادی بالای سقف رد می‌شود', validateProposedGrade(20.5, 20).ok, false);
+eq('نمرهٔ پیشنهادی NaN رد می‌شود', validateProposedGrade(Number.NaN, 20).ok, false);
+eq('نمرهٔ پیشنهادی معتبر پذیرفته می‌شود', validateProposedGrade(18.25, 20), { ok: true, value: 18.25 });
+eq('سقف نامعتبر رد می‌شود', validateProposedGrade(5, 0).ok, false);
+
+eq('نمرهٔ جدید خالی رد می‌شود', validateNewObjectionGrade(null).ok, false);
+eq('نمرهٔ جدید بالای ۲۰ رد می‌شود', validateNewObjectionGrade(21).ok, false);
+eq('نمرهٔ جدید دو رقم اعشار می‌شود', validateNewObjectionGrade('18.256'), { ok: true, value: '18.26' });
+
+/* ─────────────────────────── ۲) مجوزدهی/دامنه ─────────────────────────── */
+
+ok('نقش‌های ممتاز شناسایی می‌شوند', hasPrivilegedObjectionRole(['PROFESSOR', 'ADMIN']));
+eq('نقش غیرممتاز رد می‌شود', hasPrivilegedObjectionRole(['PROFESSOR', 'STUDENT']), false);
+eq('نقش خالی رد می‌شود', hasPrivilegedObjectionRole(null), false);
+
+eq('دانشگاه یکسان سازگار است', isUniversityCompatible(1, 1), true);
+eq('دانشگاه متفاوت ناسازگار است', isUniversityCompatible(1, 2), false);
+eq('حساب بدون دانشگاه محدود نمی‌شود (actor null)', isUniversityCompatible(null, 2), true);
+eq('رکورد قدیمی بدون دانشگاه محدود نمی‌شود (request null)', isUniversityCompatible(1, null), true);
+eq('هر دو null سازگار است', isUniversityCompatible(undefined, undefined), true);
+
+// پاسخ به اعتراض: فقط استادِ صاحب همان OBJECTION و در وضعیت PENDING
+eq('استاد درست می‌تواند پاسخ دهد',
+  canAnswerObjectionRule({ kind: 'OBJECTION', status: 'OBJECTION_PENDING', professorStaffId: 10, actorStaffId: 10 }),
+  { ok: true });
+eq('استاد دیگر نمی‌تواند پاسخ دهد',
+  canAnswerObjectionRule({ kind: 'OBJECTION', status: 'OBJECTION_PENDING', professorStaffId: 10, actorStaffId: 11 }).ok,
+  false);
+eq('پاسخ دوم به اعتراض پاسخ‌داده‌شده رد می‌شود',
+  canAnswerObjectionRule({ kind: 'OBJECTION', status: 'OBJECTION_ANSWERED', professorStaffId: 10, actorStaffId: 10 }).ok,
+  false);
+eq('پاسخ به REVIEW از مسیر اعتراض رد می‌شود',
+  canAnswerObjectionRule({ kind: 'REVIEW', status: 'OBJECTION_PENDING', professorStaffId: 10, actorStaffId: 10 }).ok,
+  false);
+eq('کاربر بدون پروندهٔ استاد رد می‌شود',
+  canAnswerObjectionRule({ kind: 'OBJECTION', status: 'OBJECTION_PENDING', professorStaffId: 10, actorStaffId: null }).ok,
+  false);
+
+// مدیریت بازبینی: مدیرگروهِ همان پرونده یا نقش ممتاز همان دانشگاه
+eq('مدیرگروه صاحب پرونده می‌تواند تخصیص دهد',
+  canManageReviewRule({
+    status: 'PENDING_HEAD', headStaffId: 20, actorStaffId: 20, privileged: false,
+    actorUniversityId: 1, requestUniversityId: 1, allowedStatuses: ['PENDING_HEAD'],
+  }),
+  { ok: true });
+eq('استاد غیرمدیرگروه نمی‌تواند تخصیص دهد',
+  canManageReviewRule({
+    status: 'PENDING_HEAD', headStaffId: 20, actorStaffId: 21, privileged: false,
+    actorUniversityId: 1, requestUniversityId: 1, allowedStatuses: ['PENDING_HEAD'],
+  }).code,
+  'FORBIDDEN');
+eq('مدیرگروه دانشگاه دیگر رد می‌شود (UNIVERSITY)',
+  canManageReviewRule({
+    status: 'PENDING_HEAD', headStaffId: 20, actorStaffId: 20, privileged: false,
+    actorUniversityId: 2, requestUniversityId: 1, allowedStatuses: ['PENDING_HEAD'],
+  }).code,
+  'UNIVERSITY');
+eq('ادمین دانشگاه دیگر هم رد می‌شود (UNIVERSITY)',
+  canManageReviewRule({
+    status: 'PENDING_HEAD', headStaffId: null, actorStaffId: null, privileged: true,
+    actorUniversityId: 2, requestUniversityId: 1,
+  }).code,
+  'UNIVERSITY');
+eq('ادمین همان دانشگاه در وضعیت نامناسب رد می‌شود (STATUS)',
+  canManageReviewRule({
+    status: 'RESOLVED', headStaffId: null, actorStaffId: null, privileged: true,
+    actorUniversityId: 1, requestUniversityId: 1, allowedStatuses: ['PENDING_HEAD', 'ASSIGNED'],
+  }).code,
+  'STATUS');
+eq('ادمین بدون دانشگاه (پلتفرمی) مجاز است',
+  canManageReviewRule({
+    status: 'ASSIGNED', headStaffId: null, actorStaffId: null, privileged: true,
+    actorUniversityId: null, requestUniversityId: 1, allowedStatuses: ['PENDING_HEAD', 'ASSIGNED'],
+  }),
+  { ok: true });
+
+// مصحح دوم
+eq('مصحح دوم تخصیص‌یافته در وضعیت ASSIGNED می‌تواند پیشنهاد دهد',
+  canSubmitRegradeRule({ status: 'ASSIGNED', assignedStaffId: 30, actorStaffId: 30 }),
+  { ok: true });
+eq('استاد دیگر نمی‌تواند پیشنهاد دهد',
+  canSubmitRegradeRule({ status: 'ASSIGNED', assignedStaffId: 30, actorStaffId: 31 }).ok,
+  false);
+eq('پیشنهاد پس از خروج از ASSIGNED رد می‌شود',
+  canSubmitRegradeRule({ status: 'COUNCIL', assignedStaffId: 30, actorStaffId: 30 }).ok,
+  false);
+
+/* ─────────────────────────── ۳) پایش وضعیت دانشجو ─────────────────────────── */
+
+ok('وضعیت‌های باز درست تشخیص داده می‌شوند',
+  OPEN_REVIEW_STATUSES.every(s => isOpenReviewStatus(s)) && !isOpenReviewStatus(null));
+ok('وضعیت‌های بسته باز محسوب نمی‌شوند',
+  CLOSED_REVIEW_STATUSES.every(s => !isOpenReviewStatus(s)));
+for (const status of [...OPEN_REVIEW_STATUSES, ...CLOSED_REVIEW_STATUSES]) {
+  ok(`برچسب فارسی برای ${status}`, typeof REVIEW_STATUS_LABELS_FA[status] === 'string');
+  eq(`reviewStatusLabel(${status})`, reviewStatusLabel(status), REVIEW_STATUS_LABELS_FA[status]);
+}
+eq('برچسب خالی → خط تیره', reviewStatusLabel(null), '—');
+eq('برچسب ناشناخته → خود وضعیت', reviewStatusLabel('UNKNOWN'), 'UNKNOWN');
+eq('دانشجو فقط پروندهٔ خودش را می‌بیند', canStudentViewRequest(5, 5), true);
+eq('دانشجو پروندهٔ دیگری را نمی‌بیند', canStudentViewRequest(5, 6), false);
+eq('بدون پروندهٔ دانشجو دسترسی نیست', canStudentViewRequest(5, null), false);
+
+/* ─────────────────────────── ۴) audit بدون PII ─────────────────────────── */
+
+const PII = {
+  studentName: 'سارا محمدی',
+  studentCode: '4021251015',
+  reasonText: 'متن محرمانهٔ اعتراض',
+  professorReply: 'متن محرمانهٔ پاسخ استاد',
+  councilNote: 'یادداشت محرمانهٔ شورا',
+  regradeNote: 'یادداشت محرمانهٔ مصحح',
+  note: 'یادداشت آزاد',
+  reply: 'پاسخ آزاد',
+  email: 'student@example.com',
+  phone: '09121234567',
+};
+
+const detailsRaw = buildObjectionAuditDetails({
+  requestId: 77,
+  universityId: 3,
+  kind: 'REVIEW',
+  source: 'ONLINE',
+  status: 'RESOLVED',
+  previousStatus: 'COUNCIL',
+  oldTotal: '14.5',
+  proposedTotal: 17,
+  decision: 'APPLY_CHANGE',
+  graderPayHours: '2.5',
+  gradeChanged: true,
+  hasReply: false,
+  ...PII,
+});
+const details = JSON.parse(detailsRaw) as Record<string, unknown>;
+eq('کلیدهای audit فقط از allowlist هستند',
+  Object.keys(details).sort(),
+  ['decision', 'gradeChanged', 'graderPayHours', 'hasReply', 'kind', 'oldTotal',
+    'previousStatus', 'proposedTotal', 'requestId', 'source', 'status', 'universityId']);
+for (const [key, value] of Object.entries(PII)) {
+  ok(`فیلد ${key} در audit نیست`, !(key in details) && !detailsRaw.includes(value));
+}
+eq('مقادیر مجاز audit درست حفظ می‌شوند',
+  { requestId: details.requestId, oldTotal: details.oldTotal, proposedTotal: details.proposedTotal, graderPayHours: details.graderPayHours },
+  { requestId: 77, oldTotal: 14.5, proposedTotal: 17, graderPayHours: 2.5 });
+
+const legacyRaw = buildGradeObjectionAuditDetails({
+  objectionId: 9,
+  universityId: 2,
+  status: 'ACCEPTED',
+  previousStatus: 'PENDING',
+  decision: 'ACCEPTED',
+  gradeChanged: true,
+  oldGrade: '12',
+  newGrade: '15.5',
+  ...PII,
+});
+const legacy = JSON.parse(legacyRaw) as Record<string, unknown>;
+eq('audit مسیر قدیمی هم PII ندارد',
+  [legacy.requestId, legacy.kind, legacy.source, legacy.status, legacy.previousStatus, legacy.oldTotal, legacy.proposedTotal, legacy.gradeChanged],
+  [9, 'OBJECTION', 'LEGACY', 'ACCEPTED', 'PENDING', 12, 15.5, true]);
+for (const [key, value] of Object.entries(PII)) {
+  ok(`فیلد ${key} در audit قدیمی نیست`, !(key in legacy) && !legacyRaw.includes(value));
+}
+
+eq('نام اکشن‌های audit یکتا هستند',
+  new Set(Object.values(OBJECTION_AUDIT_ACTIONS)).size,
+  Object.values(OBJECTION_AUDIT_ACTIONS).length);
+
+/* ─────────────────────────── ۵) اتصال سورس ─────────────────────────── */
+
+const reviewLib = read('src/lib/online-exam-review.ts');
+for (const action of ['CREATE', 'ANSWER', 'ASSIGN_GRADER', 'REJECT', 'REGRADE', 'COUNCIL_DECISION'] as const) {
+  ok(`سورس کارتابل audit اکشن ${OBJECTION_AUDIT_ACTIONS[action]} را می‌نویسد`,
+    reviewLib.includes(`OBJECTION_AUDIT_ACTIONS.${action}`));
+}
+ok('audit پاسخ/تصمیم‌ها داخل تراکنش نوشته می‌شود',
+  reviewLib.includes('writeAuditEntry(tx,') && reviewLib.includes('db.transaction'));
+ok('صف کارتابل با دانشگاه فیلتر می‌شود',
+  reviewLib.includes('uniFilter') && reviewLib.includes('r."universityId" is null or r."universityId" = ${uni}'));
+ok('فهرست اساتید قابل تخصیص با دانشگاه فیلتر می‌شود',
+  reviewLib.includes('listProfessorsForAssignment(universityId?: number | null)'));
+
+const legacyLib = read('src/app/admin/grade-objections/page.tsx');
+ok('مسیر قدیمی audit تصمیم (پذیرش/رد) را ثبت می‌کند',
+  legacyLib.includes('OBJECTION_AUDIT_ACTIONS.LEGACY_DECIDE') && legacyLib.includes('writeAuditEntry(tx,'));
+const legacySubmit = read('src/app/student/requests/actions.ts');
+ok('مسیر قدیمی audit ثبت اعتراض را نیز دارد',
+  legacySubmit.includes('OBJECTION_AUDIT_ACTIONS.CREATE') && legacySubmit.includes('writeAuditEntry(tx,'));
+
+const profActions = read('src/app/professor/grades/actions.ts');
+ok('پاسخ استاد به اعتراض (grade_appeals) audit دارد و داخل تراکنش است',
+  profActions.includes('OBJECTION_AUDIT_ACTIONS.PROFESSOR_APPEAL_RESOLVE') && profActions.includes('writeAuditEntry(tx,'));
+
+const panel = read('src/app/student/transcript/GradeObjectionPanel.tsx');
+ok('پنل دانشجو دلیل رد و نتیجهٔ بازبینی را نشان می‌دهد',
+  panel.includes('دلیل رد:') && panel.includes('نتیجهٔ بازبینی مصحح دوم:') && panel.includes('regradeNote'));
+const transcript = read('src/app/student/transcript/TranscriptView.tsx');
+ok('کوئری کارنامه regradeNote را می‌خواند', transcript.includes('regradeNote: online_exam_review_requests.regradeNote'));
+const examsClient = read('src/app/student/online-exams/StudentExamsClient.tsx');
+ok('پس از بسته‌شدن اعتراض، دکمهٔ ثبت مجدد همان مسیر نمایش داده نمی‌شود',
+  examsClient.includes('canSubmitNew') && examsClient.includes('reviewStatusLabel')
+  && examsClient.includes('canReviewAfterObjection'));
+const engine = read('src/lib/online-exam-attempt-engine.ts');
+ok('کوئری آزمون نوع آخرین درخواست را هم برمی‌گرداند',
+  engine.includes('as "appeal_kind"') && engine.includes('appealKind:'));
+
+console.log(`\n${n} assertions passed ✓`);

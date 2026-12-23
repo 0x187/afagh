@@ -30,11 +30,11 @@ export const calculationRuleBaseSchema = z.object({
 /** اعتبارسنجی متقابل + صحت عبارت ریاضی (روی همان شکل پایه). */
 export const calculationRuleSchema = calculationRuleBaseSchema.superRefine((v, ctx) => {
   if (v.minStudents != null && v.maxStudents != null && v.minStudents > v.maxStudents) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['maxStudents'], message: 'حداکثر تعداد دانشجو باید ≥ حداقل باشد.' });
+    ctx.addIssue({ code: 'custom', path: ['maxStudents'], message: 'حداکثر تعداد دانشجو باید ≥ حداقل باشد.' });
   }
   if (v.expression) {
     const bad = validateFormula(v.expression);
-    if (bad) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['expression'], message: bad });
+    if (bad) ctx.addIssue({ code: 'custom', path: ['expression'], message: bad });
   }
 });
 

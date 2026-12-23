@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  آداپتورهای سروریِ «سیاستهای انطباق» — نقطهٔ تماس موتورهای قدیمی با لایهٔ
+//  آداپتور‌های سروریِ «سیاست‌های انطباق» — نقطهٔ تماس موتور‌های قدیمی با لایهٔ
 //  جدید. هر آداپتور:
-//    • مقادیر حلشده (پیشفرض قانونی / اورراید مدیر) را میگیرد،
+//    • مقادیر حلشده (پیش‌فرض قانونی / اورراید مدیر) را میگیرد،
 //    • قاعدهٔ خالص مربوطه را صدا میزند،
 //    • و در صورت خطا/نبود جدول، بیدرنگ به رفتار قبلی سقوط میکند (fail-safe)
 //      تا استقرار روی محیط نیمههمگام هیچ مسیری را نشکند.
@@ -34,6 +34,7 @@ import {
   type EquivalencyVerdict,
 } from './compliance-equivalency';
 import { toJalaliFromDate } from './calendar';
+import { normalizeExamDate } from './shamsi';
 
 /** تاریخ امروز شمسی «YYYY/MM/DD» — تزریقپذیر نیست، ولی قاعدۀ خالص تستپذیر است. */
 export function todayJalaliString(): string {
@@ -41,12 +42,12 @@ export function todayJalaliString(): string {
   return `${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}`;
 }
 
-/** سیاستهای سراسری/دانشگاهی بدون بافت دانشجو (برای قواعد غیرشخصی مثل غیبت). */
+/** سیاست‌های سراسری/دانشگاهی بدون بافت دانشجو (برای قواعد غیرشخصی مثل غیبت). */
 export async function globalCompliance(universityId?: number | null): Promise<ComplianceValues> {
   try {
     return await getComplianceValues(await makeContext({ universityId }));
   } catch {
-    // اگر حتی لایهٔ سیاستها در دسترس نبود، پیشفرضهای قانونی خالص کافیاند
+    // اگر حتی لایهٔ سیاست‌ها در دسترس نبود، پیش‌فرض‌های قانونی خالص کافیاند
     return legalDefaults({ family: 'REG_1402', level: 'LONG', entryYear: 1405, universityId });
   }
 }
@@ -216,7 +217,10 @@ export async function graduationDateFor(
       defenseDate: defense_sessions.defenseDate,
       scheduledAt: defense_sessions.scheduledAt,
     }).from(defense_sessions).where(eq(defense_sessions.studentId, studentId)).limit(1);
-    const auto = row?.defenseDate ?? (row?.scheduledAt ? String(row.scheduledAt).slice(0, 10) : null);
+    // هر دو منبع باید برچسب **شمسی** بدهند: `defenseDate` ممکن است در دادههای
+    // قدیمی میلادی باشد (normalizeExamDate هر دو قالب را میفهمد) و `scheduledAt`
+    // یک timestamp میلادی است که تا پیش از این با slice(0,10) خام نشان داده میشد.
+    const auto = normalizeExamDate(row?.defenseDate ?? row?.scheduledAt);
     return graduationDateOf(v, auto, manualDate);
   } catch {
     return manualDate;
@@ -236,12 +240,12 @@ export async function effectiveEquivLimits(studentId: number): Promise<{ minGrad
   }
 }
 
-/** حداقل نمرهٔ معادلسازی بدون بافت دانشجو (برای فرمها و اکشنهای گردشکار). */
+/** حداقل نمرهٔ معادلسازی بدون بافت دانشجو (برای فرم‌ها و اکشن‌های گردشکار). */
 export async function effectiveEquivMinGrade(studentId?: number | null): Promise<number> {
   return (await effectiveEquivLimits(studentId ?? 0)).minGrade;
 }
 
-/** دروازهٔ کامل مادهٔ ۱۲ اصلاحی؛ فیلدهای پروندهای بهصورت خودکار تزریق میشوند. */
+/** دروازهٔ کامل مادهٔ ۱۲ اصلاحی؛ فیلد‌های پروندهای بهصورت خودکار تزریق میشوند. */
 export async function equivalencyGate(
   studentId: number,
   input: Partial<EquivalencyCheckInput> & Pick<EquivalencyCheckInput, 'requestedUnits' | 'totalProgramUnits' | 'alreadyEquivalencedUnits'>,

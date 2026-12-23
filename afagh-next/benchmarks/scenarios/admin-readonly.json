@@ -1,0 +1,25 @@
+{
+  "name": "admin-readonly",
+  "requiresAuth": true,
+  "description": "مسیرهای پرمصرف مدیریت با کوکی نشست (نیازمند LOAD_COOKIE از diag-session.mjs)",
+  "steps": [
+    {
+      "name": "admin-home",
+      "method": "GET",
+      "path": "/admin",
+      "expect": [200, 302, 307, 308]
+    },
+    {
+      "name": "admin-finance",
+      "method": "GET",
+      "path": "/admin/finance",
+      "expect": [200, 302, 307, 308]
+    },
+    {
+      "name": "admin-finance-reports",
+      "method": "GET",
+      "path": "/admin/finance/reports",
+      "expect": [200, 302, 307, 308]
+    }
+  ]
+}

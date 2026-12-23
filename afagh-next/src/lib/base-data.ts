@@ -21,7 +21,7 @@ import {
   roles,
 } from '@/db/schema';
 
-/** نقش‌های سیستم — همان نقش‌هایی که auth.ts / داشبوردها استفاده می‌کنند */
+/** نقش‌های سیستم — همان نقش‌هایی که auth.ts / داشبورد‌ها استفاده می‌کنند */
 const BASE_ROLES = [
   { code: 'STUDENT', title: 'دانشجو' },
   { code: 'PROFESSOR', title: 'استاد' },

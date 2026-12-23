@@ -16,7 +16,7 @@ import { createLogger } from '@/lib/logger';
 //     صدا می‌زد (که خودش به ازای هر دوره یک کوئری داشت) و یک کوئری هم برای
 //     شمارش پاسخ‌دهنده‌ها می‌زد؛ `facilitiesReport` هم همین کار را برای هر
 //     کلاس تکرار می‌کرد. حالا نمرهٔ وزنیِ «همهٔ اساتید × همهٔ دوره‌ها» با یک
-//     CTE و GROUP BY گرفته می‌شود و شاخص‌های «همهٔ کلاس‌ها × همهٔ محورها» با
+//     CTE و GROUP BY گرفته می‌شود و شاخص‌های «همهٔ کلاس‌ها × همهٔ محور‌ها» با
 //     یک GROUP BY دیگر. تعداد کوئری‌ها ثابت است و با تعداد استاد/کلاس رشد
 //     نمی‌کند.
 //
@@ -188,7 +188,7 @@ type StaffPeriodScore = { staffId: number; periodId: number; periodTitle: string
  * نمرهٔ وزنی ارزشیابی همهٔ اساتید در همهٔ دوره‌ها — یک کوئری.
  * این همان چیزی است که جای حلقهٔ «به ازای هر استاد → به ازای هر دوره» نشسته.
  */
-async function allStaffPeriodScores(): Promise<StaffPeriodScore[]> {
+export async function allStaffPeriodScores(): Promise<StaffPeriodScore[]> {
   const res = await db.execute(sql`
     with ${OWNERSHIP_CTE},
     resp as (
@@ -198,6 +198,7 @@ async function allStaffPeriodScores(): Promise<StaffPeriodScore[]> {
         join ownership ow on ow.offering_id = r."offeringId"
         join question_options qo on qo.id = r."selectedOptionId"
        where r."selectedOptionId" is not null
+         and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
        group by r."periodId", ow.staff_id, r."questionId"
     )
     select resp.staff_id as "staffId", resp.period_id as "periodId",
@@ -227,6 +228,7 @@ async function respondentsByStaff(periodId: number, termId: number) {
       join evaluation_forms f on f.id = q."formId"
      where r."periodId" = ${periodId} and o."termId" = ${termId}
        and f."targetType" = 'PROFESSOR' and q."questionType" = 'SINGLE_CHOICE'
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
      group by ow.staff_id
   `);
   const map = new Map<number, number>();
@@ -363,7 +365,7 @@ export async function facilitiesReport(opts: { force?: boolean } = {}): Promise<
     activePeriod(term.id),
   ]);
 
-  // شاخص‌های همهٔ کلاس‌ها در همهٔ محورها — یک GROUP BY (جای حلقه روی کلاس‌ها)
+  // شاخص‌های همهٔ کلاس‌ها در همهٔ محور‌ها — یک GROUP BY (جای حلقه روی کلاس‌ها)
   const axesRes = await db.execute(sql`
     with room_offering as (
       select distinct sc."roomId" as room_id, sc."offeringId" as offering_id
@@ -385,6 +387,7 @@ export async function facilitiesReport(opts: { force?: boolean } = {}): Promise<
        and (${period ? sql`r."periodId" = ${period.id}` : sql`true`})
        and q."axisLabel" is not null
        and r."selectedOptionId" is not null
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
      group by cr.id, cr.name, cr."buildingName", cr."roomType", q."axisLabel"
   `);
 
@@ -453,7 +456,7 @@ async function stopwordsList(): Promise<string[]> {
 
 // نکته: قالب sql درایزر، آرایهٔ JS را به چند placeholder جدا باز می‌کند
 // (یعنی `(\u00241,\u00242,\u00243)::text[]` = خطای «cannot cast type record to text[]»).
-// پس فهرست واژه‌های توقف به‌صورت یک رشتهٔ واحد با جداکنندهٔ U+0001 به عنوان
+// پس فهرست واژه‌های توقف به‌صورت یک رشتهٔ واحد با جداکنندهٔ U+0001 به‌عنوان
 // پارامتر بایند شده فرستاده می‌شود و داخل SQL با string_to_array باز می‌شود:
 // هم یک پارامتر است (بدون تزریق) و هم نوعش text[] می‌شود.
 
@@ -491,6 +494,7 @@ export async function wordCloud(staffId: number, opts: { force?: boolean } = {})
          and f."targetType" = 'PROFESSOR'
          and q."questionType" = 'TEXT'
          and coalesce(r."textAnswer", '') <> ''
+         and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
     ),
     tokens as (
       select response_id,
@@ -519,6 +523,7 @@ export async function wordCloud(staffId: number, opts: { force?: boolean } = {})
       join evaluation_forms f on f.id = q."formId"
      where ow.staff_id = ${staffId} and f."targetType" = 'PROFESSOR'
        and q."questionType" = 'TEXT' and coalesce(r."textAnswer", '') <> ''
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
   `);
   const comments = Number((((cntRes.rows ?? []) as { n: number | string }[])[0]?.n) ?? 0);
 
@@ -562,7 +567,7 @@ export async function professorPanel(staffId: number): Promise<ProfessorPanel> {
   ]);
   const respondents = period ? await respondentsByStaff(period.id, term.id) : new Map<number, number>();
 
-  // محورهای رادار: میانگین وزنی «من» و «گروه آموزشی» در یک کوئری GROUP BY
+  // محور‌های رادار: میانگین وزنی «من» و «گروه آموزشی» در یک کوئری GROUP BY
   const axesRes = await db.execute(sql`
     with ${OWNERSHIP_CTE}
     select q."axisLabel" as label,
@@ -579,6 +584,7 @@ export async function professorPanel(staffId: number): Promise<ProfessorPanel> {
        and (${period ? sql`r."periodId" = ${period.id}` : sql`true`})
        and f."targetType" = 'PROFESSOR'
        and q."questionType" = 'SINGLE_CHOICE'
+       and (r."source" is null or r."source" in ('STUDENT','VICE_EDU','DEP_HEAD'))
        and q."axisLabel" is not null
        and r."selectedOptionId" is not null
      group by q."axisLabel"

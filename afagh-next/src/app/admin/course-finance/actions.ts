@@ -44,7 +44,7 @@ export async function setCourseMaliTypeAction(
   if (maliType != null && String(maliType) !== '') {
     const n = Number(maliType);
     if (!Number.isInteger(n) || n < 0 || n > 99) return { ok: false, error: 'نوع درس مالی نامعتبر است.' };
-    // فقط کدهای شناخته‌شدهٔ سما پذیرفته می‌شوند تا تایپویی در تعرفه گم نشود
+    // فقط کد‌های شناخته‌شدهٔ سما پذیرفته می‌شوند تا تایپویی در تعرفه گم نشود
     if (!(n in MALI_TYPE_LABELS) && n !== 0) {
       return { ok: false, error: `نوع ${n} در فهرست انواع درس مالی سما نیست.` };
     }

@@ -2,6 +2,7 @@
 
 import { and, eq, inArray } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { actionFail } from '@/lib/error-engine';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import {
   courses,
@@ -10,6 +11,8 @@ import {
   enrollments,
   grade_objections,
   process_definitions,
+  process_steps,
+  request_step_logs,
   student_requests,
 } from '@/db/schema';
 import { db } from '@/db';
@@ -19,12 +22,20 @@ import {
   submitStudentRequest,
 } from '@/lib/workflow-engine';
 import { isGraduateDegreeLevel, isThesisProcess } from '@/lib/request-visibility';
-import { issueTranscriptToken } from '@/lib/verification';
+import { issueTranscriptToken, issuerUserIdOfRequest } from '@/lib/verification';
 import { qrSvg } from '@/lib/qr';
 import { getPublicBaseUrl, getSetting } from '@/lib/settings';
 import { objectionDeadlineFor } from '@/lib/compliance-integrations';
 import { archiveKey, putArchiveObject } from '@/lib/objectStore';
 import { checkUpload, MAX_UPLOAD_BYTES, sanitizeRequestFormData } from '@/lib/safe-input';
+import { buildDocVars } from '@/lib/doc-template-server';
+import { renderDocTemplate } from '@/lib/doc-template';
+import { getCurrentUniversity } from '@/lib/university-scope';
+import { writeAuditEntry } from '@/lib/audit-writer';
+import {
+  OBJECTION_AUDIT_ACTIONS,
+  buildGradeObjectionAuditDetails,
+} from '@/lib/grade-objection-core';
 
 /** آپلود پیوست درخواست (مثل کارنامه ممهور) در Object Storage — فقط متادیتا در فرم ذخیره می‌شود */
 export async function uploadRequestAttachmentAction(formData: FormData): Promise<{
@@ -47,7 +58,7 @@ export async function uploadRequestAttachmentAction(formData: FormData): Promise
   try {
     await putArchiveObject(key, buf, check.mime);
   } catch (e: any) {
-    return { ok: false, error: 'خطا در ذخیرهٔ پیوست (Object Storage در دسترس نیست): ' + (e?.message || '') };
+    return actionFail(e, { message: 'آپلود پیوست انجام نشد. لطفاً دوباره تلاش کنید و از حجم و قالب فایل مطمئن شوید.' });
   }
   return { ok: true, attachment: { key, name: file.name, size: file.size, mimeType: check.mime } };
 }
@@ -105,7 +116,88 @@ export async function submitStudentRequestAction(processCode: string, formData: 
     revalidatePath('/admin/workflows');
     return { ok: true, trackingCode: created.trackingCode, status: created.status };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت درخواست.' };
+    return actionFail(err, { message: 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.' });
+  }
+}
+
+/**
+ * لغو درخواست توسط خودِ دانشجو — فقط تا پیش از مختومه.
+ *
+ * قرارداد: دانشجو می‌تواند پروندهٔ در جریان (`SUBMITTED`/`IN_REVIEW`/`RETURNED`)
+ * را لغو کند؛ پس از تأیید/رد/لغو/انقضا پرونده مختومه است و دست‌نخورده می‌ماند.
+ * مالکیت با `studentId` قفل می‌شود (فراخوانی مستقیم اکشن روی درخواست دیگری
+ * بی‌اثر است) و لغو در تایم‌لاین با اقدام `CANCEL` و در audit با
+ * `STUDENT_REQUEST_CANCELLED` ثبت می‌شود.
+ */
+export async function cancelStudentRequestAction(requestId: number): Promise<{ ok: boolean; error?: string }> {
+  const user = await requireRole(['STUDENT']);
+  const me = await getStudentByUser(user.id);
+  if (!me) return { ok: false, error: 'پرونده دانشجویی یافت نشد.' };
+
+  const OPEN_STATUSES = ['SUBMITTED', 'IN_REVIEW', 'RETURNED'];
+  try {
+    const [req] = await db
+      .select({
+        id: student_requests.id,
+        status: student_requests.status,
+        processId: student_requests.processId,
+        currentStepId: student_requests.currentStepId,
+        trackingCode: student_requests.trackingCode,
+      })
+      .from(student_requests)
+      .where(and(eq(student_requests.id, requestId), eq(student_requests.studentId, me.id)))
+      .limit(1);
+    if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
+    if (!OPEN_STATUSES.includes(req.status)) {
+      return { ok: false, error: 'این درخواست مختومه است و دیگر قابل لغو نیست.' };
+    }
+
+    const now = new Date();
+    // `stepId` در لاگ مراحل NOT NULL است؛ بدون مرحلهٔ جاری، اولین مرحلهٔ فرآیند ملاک می‌شود.
+    const fallbackStep = req.currentStepId
+      ? null
+      : await db
+        .select({ id: process_steps.id })
+        .from(process_steps)
+        .where(eq(process_steps.processId, req.processId))
+        .orderBy(process_steps.stepOrder)
+        .limit(1)
+        .then((rows) => rows[0]?.id ?? null);
+    const stepId = req.currentStepId ?? fallbackStep;
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(student_requests)
+        .set({ status: 'CANCELLED', updatedAt: now })
+        .where(and(eq(student_requests.id, req.id), eq(student_requests.studentId, me.id)));
+
+      if (stepId) {
+        await tx.insert(request_step_logs).values({
+          requestId: req.id,
+          stepId,
+          assignedAt: now,
+          completedAt: now,
+          actorRole: 'STUDENT',
+          action: 'CANCEL',
+          note: 'درخواست توسط دانشجو لغو شد.',
+        });
+      }
+
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: 'STUDENT_REQUEST_CANCELLED',
+        entityType: 'student_request',
+        entityId: req.id,
+        details: JSON.stringify({ trackingCode: req.trackingCode, from: req.status, to: 'CANCELLED' }),
+      });
+    });
+
+    revalidatePath('/student/requests');
+    revalidatePath('/admin/workflows');
+    revalidatePath('/track-request');
+    return { ok: true };
+  } catch (err: any) {
+    return actionFail(err, { message: 'لغو درخواست انجام نشد. لطفاً دوباره تلاش کنید.' });
   }
 }
 
@@ -128,7 +220,7 @@ export async function submitSatisfactionRatingAction(requestId: number, score: n
     revalidatePath('/admin/workflows');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت امتیاز نظرسنجی.' };
+    return actionFail(err, { message: 'خطا در ثبت امتیاز نظرسنجی.' });
   }
 }
 
@@ -179,16 +271,66 @@ export async function issueApprovedTranscriptTokenAction(requestId: number): Pro
     } catch { /* نادیده گرفته شود */ }
 
     const publicBaseUrl = await getPublicBaseUrl();
+    const issuedBy = await issuerUserIdOfRequest(req.id);
     const issued = await issueTranscriptToken(user.id, {
       id: recordId,
       code: me.studentCode,
       universityId: me.universityId,
-    });
+    }, { issuedByUserId: issuedBy });
     const url = `${publicBaseUrl}/verify-transcript/${encodeURIComponent(issued.token)}`;
     const qr = await qrSvg(url, { errorCorrectionLevel: 'Q', size: 160, margin: 4 });
     return { ok: true, url, qr, expiresAt: issued.expiresAt };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در صدور رمز تایید.' };
+    return actionFail(err, { message: 'صدور رمز تأیید انجام نشد. لطفاً دوباره تلاش کنید.' });
+  }
+}
+
+export async function issueEnrollmentCertificateQrAction(requestId: number): Promise<{
+  ok: boolean;
+  error?: string;
+  url?: string;
+  qr?: string;
+  code?: string;
+}> {
+  const user = await requireRole(['STUDENT']);
+  const me = await getStudentByUser(user.id);
+  if (!me) return { ok: false, error: 'پروندهٔ دانشجویی یافت نشد.' };
+
+  try {
+    const [req] = await db
+      .select({
+        id: student_requests.id,
+        studentId: student_requests.studentId,
+        status: student_requests.status,
+        processId: student_requests.processId,
+        trackingCode: student_requests.trackingCode,
+        formData: student_requests.formData,
+      })
+      .from(student_requests)
+      .where(eq(student_requests.id, requestId))
+      .limit(1);
+    if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
+    if (req.studentId !== me.id) return { ok: false, error: 'این درخواست متعلق به شما نیست.' };
+    if (req.status !== 'APPROVED') return { ok: false, error: 'درخواست هنوز تأیید نهایی نشده است.' };
+
+    const [proc] = await db
+      .select({ code: process_definitions.code })
+      .from(process_definitions)
+      .where(eq(process_definitions.id, req.processId))
+      .limit(1);
+    if (proc?.code !== 'ENROLLMENT_CERT') return { ok: false, error: 'این درخواست گواهی اشتغال به تحصیل نیست.' };
+
+    let formData: Record<string, any> = {};
+    try { formData = JSON.parse(req.formData || '{}'); } catch { /* ignore */ }
+    const code = String(formData.certificateNumber || req.trackingCode || '').trim();
+    if (!code) return { ok: false, error: 'شماره گواهی یافت نشد.' };
+
+    const publicBaseUrl = await getPublicBaseUrl();
+    const url = `${publicBaseUrl}/verify-certificate/${encodeURIComponent(code)}`;
+    const qr = await qrSvg(url, { errorCorrectionLevel: 'Q', size: 160, margin: 4 });
+    return { ok: true, url, qr, code };
+  } catch (err: any) {
+    return actionFail(err, { message: 'خطا در صدور QR گواهی.' });
   }
 }
 
@@ -196,6 +338,78 @@ export async function issueApprovedTranscriptTokenAction(requestId: number): Pro
  * ثبت اعتراض به نمرهٔ یک درسِ قطعی — فقط در بازهٔ زمانی اعتراض
  * (تنظیم GRADE_OBJECTION_DEADLINE) و فقط برای ثبت‌نامِ متعلق به همین دانشجو.
  */
+/**
+ * رندر گواهی اشتغال به تحصیل از **قالب تعریف‌شدهٔ** «تعاریف اسناد» (منبع واحد).
+ *
+ * چرا: پیش‌تر پیش‌نمایش گواهی در کارتابل دانشجو متن ثابتِ هاردکد داشت و
+ * قالب‌هایی که مدیر در /admin/documents/templates تعریف می‌کرد فقط در
+ * /admin/documents/print استفاده می‌شدند. حالا اگر قالب HTML وجود داشته
+ * باشد، همان قالب با همان داده‌ها رندر می‌شود؛ اگر نباشد، کلاینت به
+ * نمای پیش‌فرض قبلی برمی‌گردد (fallback). قالب ورد هم از مسیر دانلود Word
+ * همان صفحه تعاریف استفاده می‌کند، پس اینجا فقط HTML رندر می‌شود.
+ */
+export async function renderRequestDocAction(requestId: number): Promise<{
+  ok: boolean;
+  error?: string;
+  kind?: 'HTML' | 'DOCX' | 'FALLBACK';
+  html?: string;
+}> {
+  const user = await requireRole(['STUDENT']);
+  const me = await getStudentByUser(user.id);
+  if (!me) return { ok: false, error: 'پروندهٔ دانشجویی یافت نشد.' };
+
+  try {
+    const [req] = await db
+      .select({
+        id: student_requests.id,
+        studentId: student_requests.studentId,
+        status: student_requests.status,
+        processId: student_requests.processId,
+        formData: student_requests.formData,
+        trackingCode: student_requests.trackingCode,
+      })
+      .from(student_requests)
+      .where(eq(student_requests.id, requestId))
+      .limit(1);
+    if (!req) return { ok: false, error: 'درخواست یافت نشد.' };
+    if (req.studentId !== me.id) return { ok: false, error: 'این درخواست متعلق به شما نیست.' };
+    if (req.status !== 'APPROVED') return { ok: false, error: 'درخواست هنوز تأیید نهایی نشده است.' };
+
+    const [proc] = await db
+      .select({ code: process_definitions.code })
+      .from(process_definitions)
+      .where(eq(process_definitions.id, req.processId))
+      .limit(1);
+    if (proc?.code !== 'ENROLLMENT_CERT') return { ok: false, error: 'این درخواست گواهی اشتغال به تحصیل نیست.' };
+
+    let formData: Record<string, any> = {};
+    try { formData = JSON.parse(req.formData || '{}'); } catch { /* ignore */ }
+
+    const uni = await getCurrentUniversity().catch(() => null);
+    const built = await buildDocVars({
+      kind: 'ENROLLMENT_CERT',
+      universityId: uni?.id ?? null,
+      studentId: me.id,
+      certificateNumber: String(formData.certificateNumber || req.trackingCode || ''),
+    });
+
+    // قالب ورد: پیش‌نمایش HTML معنا ندارد؛ کلاینت به نمای پیش‌فرض برمی‌گردد
+    if ((built.def.kind || '').toUpperCase() !== 'HTML') {
+      return { ok: true, kind: 'DOCX' };
+    }
+
+    const html = renderDocTemplate(built.def.template, {
+      ...built.vars,
+      recipientOrg: String(formData.recipientOrg ?? ''),
+      qr: built.qrSvg,
+    });
+
+    if (!html?.trim()) return { ok: true, kind: 'FALLBACK' };
+    return { ok: true, kind: 'HTML', html };
+  } catch (err: any) {
+    return actionFail(err, { message: 'خطا در رندر گواهی.' });
+  }
+}
 export async function submitGradeObjectionAction(
   enrollmentId: number,
   requestText: string,
@@ -208,7 +422,7 @@ export async function submitGradeObjectionAction(
   if (text.length < 5) return { ok: false, error: 'متن اعتراض بسیار کوتاه است.' };
 
   try {
-    // مادهٔ ۸: مهلت = تاریخ اعلام نمرهٔ نهایی + ۱۰/۲۰ روز (پیشفرض قانونی،
+    // مادهٔ ۸: مهلت = تاریخ اعلام نمرهٔ نهایی + ۱۰/۲۰ روز (پیش‌فرض قانونی،
     // بر حسب مقطع). مهلت صریح مدیر در لایهٔ سیاست بر آن مقدم است.
     const [brief] = await db
       .select({ offeringId: enrollments.offeringId })
@@ -263,21 +477,39 @@ export async function submitGradeObjectionAction(
       ? await db.select({ code: courses.code, title: courses.title }).from(courses).where(eq(courses.id, off.courseId)).limit(1)
       : [null];
 
-    await db.insert(grade_objections).values({
-      studentId: me.id,
-      enrollmentId,
-      termId: off?.termId ?? null,
-      courseCode: c?.code ?? null,
-      courseTitle: c?.title ?? null,
-      gradeAtObjection: enr.grade != null ? String(enr.grade) : null,
-      requestText: text,
-      status: 'PENDING',
-      universityId: me.universityId,
+    await db.transaction(async (tx) => {
+      const [row] = await tx.insert(grade_objections).values({
+        studentId: me.id,
+        enrollmentId,
+        termId: off?.termId ?? null,
+        courseCode: c?.code ?? null,
+        courseTitle: c?.title ?? null,
+        gradeAtObjection: enr.grade != null ? String(enr.grade) : null,
+        requestText: text,
+        status: 'PENDING',
+        universityId: me.universityId,
+      }).returning({ id: grade_objections.id });
+
+      await writeAuditEntry(tx, {
+        actorUserId: user.id,
+        action: OBJECTION_AUDIT_ACTIONS.CREATE,
+        entityType: 'grade_objection',
+        entityId: row.id,
+        details: buildGradeObjectionAuditDetails({
+          objectionId: row.id,
+          universityId: me.universityId,
+          status: 'PENDING',
+          decision: 'SUBMIT',
+          gradeChanged: false,
+          oldGrade: enr.grade,
+          newGrade: enr.grade,
+        }),
+      });
     });
 
     revalidatePath('/student/transcript');
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: err?.message || 'خطا در ثبت اعتراض.' };
+    return actionFail(err, { message: 'خطا در ثبت اعتراض.' });
   }
 }

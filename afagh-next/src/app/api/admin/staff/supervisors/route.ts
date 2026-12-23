@@ -5,13 +5,13 @@ import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 
 /**
- * فهرست «استادان راهنما» برای فیلدهای select با optionsEndpoint
+ * فهرست «استادان راهنما» برای فیلد‌های select با optionsEndpoint
  * (مهاجرت 0039: supervisorId / advisorId).
  *
  * قبلاً هر کارمند فعال برمی‌گشت؛ حالا فقط استادان. «استاد بودن» در این پایگاه
  * یک ستون واحد ندارد و سه نشانه دارد که با OR با هم سنجیده می‌شوند:
  *   ۱) مرتبهٔ علمی ثبت‌شده (مربی/استادیار/دانشیار/استاد تمام) ⇒ هیئت علمی
- *   ۲) staffType با یکی از مقدارهای شناخته‌شده (دیتابیس مخلوط فارسی/انگلیسی است:
+ *   ۲) staffType با یکی از مقدار‌های شناخته‌شده (دیتابیس مخلوط فارسی/انگلیسی است:
  *      «هیئت علمی» در src/lib/auth.ts و 'PROFESSOR' در src/lib/migration/engine.ts)
  *   ۳) داشتن نقش PROFESSOR در user_roles/roles
  */

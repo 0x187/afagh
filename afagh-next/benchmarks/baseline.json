@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "meta": {
+    "schemaVersion": 2,
+    "capturedAt": "2026-11-26T13:27:59.577+03:30",
+    "git": {
+      "sha": null,
+      "shortSha": null,
+      "branch": "FINAL",
+      "dirty": null
+    },
+    "host": {
+      "hostname": "dev-host",
+      "platform": "win32",
+      "arch": "x64",
+      "cpuModel": null,
+      "cpuCount": null,
+      "totalMemMB": null
+    },
+    "runtime": {
+      "node": "v22.22.2",
+      "v8": null
+    },
+    "db": null,
+    "dataset": null,
+    "note": "baseline اولیه (۳ ردیف میکرو) روی ماشین توسعه گرفته شد و در آن زمان متادیتای کامل محیط ثبت نشده بود. بنابراین db و dataset خالی اند و بررسی سازگاری محیط برای این baseline انجام نمی شود؛ حالت پیش فرض warn-only است. برای baseline قابل اعتماد در CI از npm run bench:baseline روی ماشین هدف استفاده کنید."
+  },
+  "rows": [
+    {
+      "label": "payroll 1500",
+      "p50": 32.09569999999985,
+      "p95": 32.934600000000046,
+      "p99": 33.64760000000001,
+      "mean": 32.06468666666661,
+      "sd": 0.6831518298113899,
+      "cv": 0.018292469084631387,
+      "rawCv": 0.0213054266493604,
+      "reliable": true,
+      "rawReliable": true,
+      "retry": 1,
+      "capturedAt": "2026-11-26T13:27:59.577+03:30",
+      "nodeVersion": "v22.22.2",
+      "host": "dev-host",
+      "note": "مقایسه dev و runner تقریبی است؛ baseline فقط signal است و حالت warn-only پیش فرض است؛ CV کیفیت اندازه گیری است، رگرسیون با mean/p50 سنجیده می شود.",
+      "samples": 3,
+      "aggregation": "median of 3 runs"
+    },
+    {
+      "label": "slot score ×10k",
+      "p50": 3.9918999999990774,
+      "p95": 4.521899999999732,
+      "p99": 4.947099999999409,
+      "mean": 4.085733333333459,
+      "sd": 0.24189749230119825,
+      "cv": 0.031086354868328593,
+      "rawCv": 0.059205403917988814,
+      "reliable": true,
+      "rawReliable": true,
+      "retry": 1,
+      "capturedAt": "2026-11-26T13:27:59.577+03:30",
+      "nodeVersion": "v22.22.2",
+      "host": "dev-host",
+      "note": "مقایسه dev و runner تقریبی است؛ baseline فقط signal است و حالت warn-only پیش فرض است؛ CV کیفیت اندازه گیری است، رگرسیون با mean/p50 سنجیده می شود.",
+      "samples": 3,
+      "aggregation": "median of 3 runs"
+    },
+    {
+      "label": "validate 1000",
+      "p50": 1.694499999999607,
+      "p95": 1.893899999999121,
+      "p99": 1.9505000000008295,
+      "mean": 1.7199500000000019,
+      "sd": 0.07176262762823747,
+      "cv": 0.006795322599087525,
+      "rawCv": 0.04162348115716101,
+      "reliable": true,
+      "rawReliable": true,
+      "retry": 1,
+      "capturedAt": "2026-11-26T13:27:59.577+03:30",
+      "nodeVersion": "v22.22.2",
+      "host": "dev-host",
+      "note": "مقایسه dev و runner تقریبی است؛ baseline فقط signal است و حالت warn-only پیش فرض است؛ CV کیفیت اندازه گیری است، رگرسیون با mean/p50 سنجیده می شود.",
+      "samples": 3,
+      "aggregation": "median of 3 runs"
+    }
+  ]
+}

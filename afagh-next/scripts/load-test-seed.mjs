@@ -21,6 +21,41 @@ import pg from 'pg';
 const URL = process.env.DATABASE_URL;
 if (!URL) { console.error('❌ DATABASE_URL الزامی است.'); process.exit(2); }
 
+// ── محافظ سخت: جلوگیری از دستکاری تصادفی «isCurrent» ترمها در production ──
+// این اسکریپت ترم LOAD-1405 را جاری میکند و تمام ترمهای دیگر را isCurrent=0 مینویسد.
+// بدون مجوز صریح فقط روی دیتابیس جدای bench (یا LOCAL) اجرا میشود.
+{
+  const guard = new pg.Client({ connectionString: URL });
+  let db = null;
+  let addr = null;
+  let denied = false;
+  try {
+    await guard.connect();
+    const row = (await guard.query('SELECT current_database() AS db, inet_server_addr()::text AS addr')).rows[0];
+    if (!row) {
+      console.error('❌ محافظ نتوانست هویت دیتابیس را شناسایی کند (کوئری بدون نتیجه) — اجرا متوقف میشود.');
+      denied = true;
+    } else {
+      db = row.db;
+      addr = row.addr;
+    }
+  } catch (e) {
+    console.error('❌ نتوانستیم دیتابیس را برای بررسی محافظ شناسایی کنیم:', String(e));
+    denied = true;
+  } finally {
+    await guard.end().catch(() => {});
+  }
+  // هماهنگ با assert-bench-db.mjs: نام دیتابیس production یا آدرس سرور production.
+  if (!denied) denied = (db === 'afagh_db' || addr === '100.70.187.120') && process.env.ALLOW_PROD_BENCH !== '1';
+  if (denied) {
+    console.error('⛔ شناسایی دیتابیس production — اجرای seed bench ممنوع است.');
+    console.error(`   current_database=${db} · server_addr=${addr}`);
+    console.error('   این اسکریپت نشان isCurrent ترمها را تغییر میدهد.');
+    console.error('   از دیتابیس جداگانهٔ afagh_bench استفاده کنید یا ALLOW_PROD_BENCH=1 تنظیم نمایید.');
+    process.exit(2);
+  }
+}
+
 const STAFF = 1500;
 const STUDENTS = 3000;
 const COURSES = 300;
@@ -73,6 +108,15 @@ const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
 const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
 const pad = (n, w) => String(n).padStart(w, '0');
 
+// اسکیمای چنددانشگاهی: کلیدهای یکتا از (code) به (universityId, code) تغییر کرده‌اند.
+// بدون این مقدار، ON CONFLICT هدف معتبری ندارد و seed با 42P10 می‌شکند.
+const [uniRow] = (await c.query(`SELECT id FROM universities WHERE code='AFAGH'`)).rows;
+const uniId = uniRow?.id ?? (await c.query(`SELECT id FROM universities ORDER BY id LIMIT 1`)).rows[0]?.id;
+if (!uniId) {
+  console.error('❌ هیچ دانشگاهی در دیتابیس نیست — اول scripts/seed-base.mjs را اجرا کنید.');
+  process.exit(2);
+}
+
 // ── ۱) نقش‌ها ──
 const roleIds = {};
 for (const code of ['STUDENT', 'PROFESSOR']) {
@@ -81,8 +125,8 @@ for (const code of ['STUDENT', 'PROFESSOR']) {
 }
 
 // ── ۲) ترم لوادتست ──
-await c.query(`INSERT INTO academic_terms ("termCode",title,"termType","isCurrent") VALUES ('LOAD-1405','نیمسال تست بار ۱۴۰۵','NORMAL',0)
-  ON CONFLICT ("termCode") DO UPDATE SET "isCurrent"=0`);
+await c.query(`INSERT INTO academic_terms ("universityId","termCode",title,"termType","isCurrent") VALUES ($1,'LOAD-1405','نیمسال تست بار ۱۴۰۵','NORMAL',0)
+  ON CONFLICT ("universityId","termCode") DO UPDATE SET "isCurrent"=0`, [uniId]);
 const termId = (await c.query(`SELECT id FROM academic_terms WHERE "termCode"='LOAD-1405'`)).rows[0].id;
 // ترم دموی قبلی را از «جاری» خارج کن تا موتور روی ترم لوادتست متمرکز شود
 await c.query(`UPDATE academic_terms SET "isCurrent"=0 WHERE id<>$1`, [termId]);
@@ -100,10 +144,10 @@ for (const v of rateVals)
 
 await c.query(`INSERT INTO teaching_coefficients ("ruleName",multiplier) VALUES ('ضریب درس عملی',1.20),('ضریب مقطع ارشد',1.00),('ضریب کلاس جمعی (>۴۰ نفر)',1.15) ON CONFLICT DO NOTHING`);
 
-await c.query(`INSERT INTO payroll_calculation_rules ("offeringType","professorRole","multiplierUnit","multiplierPerStudent","flatFee",title,"isActive") VALUES
-  ('NORMAL','MAIN_LECTURER',1.00,NULL,NULL,'درس نظری (فرمول استاندارد واحد)',1),
-  ('PRACTICAL','MAIN_LECTURER',1.20,NULL,NULL,'درس عملی/آزمایشگاهی',1),
-  ('THESIS','SUPERVISOR',NULL,NULL,5000000,'راهنمایی پایان‌نامه (مبلغ ثابت)',1)
+// اسکیمای فعلی قاعدهٔ حقوق، مبتنی بر expression است (multiplierUnit/flatFee حذف شده‌اند).
+await c.query(`INSERT INTO payroll_calculation_rules ("offeringType","professorRole","classMode",expression,title,"isActive") VALUES
+  ('NORMAL','MAIN_LECTURER','ANY','RT*UN','درس نظری (فرمول استاندارد واحد)',1),
+  ('PRACTICAL','MAIN_LECTURER','ANY','RT*UN','درس عملی/آزمایشگاهی',1)
   ON CONFLICT DO NOTHING`);
 console.log('⚙️  پیکربندی نرخ/ضریب/قواعد');
 
@@ -111,9 +155,9 @@ console.log('⚙️  پیکربندی نرخ/ضریب/قواعد');
 const courseIds = [];
 for (let i = 0; i < COURSES; i++) {
   const code = 'LO-' + pad(1001 + i, 4);
-  const r = await c.query(`INSERT INTO courses (code,title,units,"courseType","gradingType") VALUES ($1,$2,$3,$4,'NUMERIC')
-    ON CONFLICT (code) DO UPDATE SET title=EXCLUDED.title RETURNING id`,
-    [code, `درس آزمایشی ${i + 1}`, (i % 5 === 0 ? 2 : 3), i % 4 === 0 ? 'عملی' : 'نظری']);
+  const r = await c.query(`INSERT INTO courses ("universityId",code,title,units,"courseType","gradingType") VALUES ($1,$2,$3,$4,$5,'NUMERIC')
+    ON CONFLICT ("universityId",code) DO UPDATE SET title=EXCLUDED.title RETURNING id`,
+    [uniId, code, `درس آزمایشی ${i + 1}`, (i % 5 === 0 ? 2 : 3), i % 4 === 0 ? 'عملی' : 'نظری']);
   courseIds.push(r.rows[0].id);
 }
 console.log('📚 دروس:', COURSES);
@@ -155,22 +199,31 @@ const staffIds = [];
 for (let i = 0; i < STAFF; i++) {
   const rank = RANKS[i % 4];
   const degree = DEGREES[i % 2];
-  const r = await c.query(`INSERT INTO staff ("userId","staffCode","staffType","academicRank",degree,"isActive") VALUES ($1,$2,$3,$4,$5,1)
-    ON CONFLICT ("staffCode") DO NOTHING RETURNING id`,
-    [userIds.staff[i], 'F-LO' + pad(i + 1, 4), (rank === 'دانشیار' || rank === 'استاد تمام') ? 'هیئت علمی' : 'مدعو', rank, degree]);
-  staffIds.push(r.rows[0]?.id ?? (await c.query(`SELECT id FROM staff WHERE "staffCode"=$1`, ['F-LO' + pad(i + 1, 4)])).rows[0].id);
+  const r = await c.query(`INSERT INTO staff ("universityId","userId","staffCode","staffType","academicRank",degree,"isActive") VALUES ($1,$2,$3,$4,$5,$6,1)
+    ON CONFLICT ("universityId","staffCode") DO NOTHING RETURNING id`,
+    [uniId, userIds.staff[i], 'F-LO' + pad(i + 1, 4), (rank === 'دانشیار' || rank === 'استاد تمام') ? 'هیئت علمی' : 'مدعو', rank, degree]);
+  staffIds.push(r.rows[0]?.id ?? (await c.query(`SELECT id FROM staff WHERE "universityId"=$1 AND "staffCode"=$2`, [uniId, 'F-LO' + pad(i + 1, 4)])).rows[0].id);
 }
 console.log('🎓 استادان:', staffIds.length);
 
 // ── ۷) دانشجویان ──
 const [deg] = (await c.query(`SELECT id FROM degree_level_configs LIMIT 1`)).rows;
-const [reg] = (await c.query(`SELECT id FROM educational_regulations LIMIT 1`)).rows;
+let [reg] = (await c.query(`SELECT id FROM educational_regulations LIMIT 1`)).rows;
+// seed-base عمداً آییننامه نمیسازد (فقط اسناد ETL معتبراند). دیتابیس bench خالی
+// است، پس یک آییننامهٔ حداقلی مخصوص لوادتست میسازیم تا FK دانشجو شکسته نشود.
+if (!reg) {
+  const [created] = (await c.query(
+    `INSERT INTO educational_regulations (title,"degreeLevelId","effectiveFromYear","rulesConfig","universityId")
+     VALUES ('آییننامهٔ لوادتست',$1,1390,'{}',$2) RETURNING id`,
+    [deg.id, uniId])).rows;
+  reg = created;
+}
 const studentIds = [];
 for (let i = 0; i < STUDENTS; i++) {
-  const r = await c.query(`INSERT INTO students ("userId","studentCode","degreeLevelId","regulationId","entryYear","status") VALUES ($1,$2,$3,$4,1403,'ACTIVE')
-    ON CONFLICT ("studentCode") DO NOTHING RETURNING id`,
-    [userIds.students[i], 'LO' + pad(i + 1, 8), deg.id, reg.id]);
-  studentIds.push(r.rows[0]?.id ?? (await c.query(`SELECT id FROM students WHERE "studentCode"=$1`, ['LO' + pad(i + 1, 8)])).rows[0].id);
+  const r = await c.query(`INSERT INTO students ("universityId","userId","studentCode","degreeLevelId","regulationId","entryYear",status) VALUES ($1,$2,$3,$4,$5,1403,'ACTIVE')
+    ON CONFLICT ("universityId","studentCode") DO NOTHING RETURNING id`,
+    [uniId, userIds.students[i], 'LO' + pad(i + 1, 8), deg.id, reg.id]);
+  studentIds.push(r.rows[0]?.id ?? (await c.query(`SELECT id FROM students WHERE "universityId"=$1 AND "studentCode"=$2`, [uniId, 'LO' + pad(i + 1, 8)])).rows[0].id);
 }
 console.log('🧑‍🎓 دانشجویان:', studentIds.length);
 
@@ -179,9 +232,12 @@ const offeringIds = [];
 const offeringProfessor = []; // [offeringId, professorId]
 for (let i = 0; i < OFFERINGS; i++) {
   const prof = staffIds[i % STAFF]; // توزیع چرخشی: هر استاد ≈ ۲ کلاس
+  // قید یکتای (termId, courseId, groupNumber): با groupNumber ثابت، بعد از ۳۰۰ ردیف تکرار می‌شد.
+  const courseIdx = i % COURSES;
+  const groupNo = Math.floor(i / COURSES) + 1;
   const r = await c.query(`INSERT INTO course_offerings ("termId","courseId","professorId","groupNumber",capacity,"enrolledCount","offeringType","isActive")
-    VALUES ($1,$2,$3,1,40,0,$4,1) RETURNING id`,
-    [termId, courseIds[(i * 7) % COURSES], prof, i % 4 === 1 ? 'PRACTICAL' : 'NORMAL']);
+    VALUES ($1,$2,$3,$4,40,0,$5,1) RETURNING id`,
+    [termId, courseIds[courseIdx], prof, groupNo, i % 4 === 1 ? 'PRACTICAL' : 'NORMAL']);
   offeringIds.push(r.rows[0].id);
   offeringProfessor.push([r.rows[0].id, prof]);
 }
@@ -189,8 +245,9 @@ for (let i = 0; i < OFFERINGS; i++) {
 for (let i = 0; i < 300; i++) {
   const main = staffIds[(i * 13) % STAFF];
   const co = staffIds[(i * 13 + 7) % STAFF];
+  // گروه ۹۹ تا با گروه‌های ۱..۱۱ کلاس اصلی تصادم نکند.
   const r = await c.query(`INSERT INTO course_offerings ("termId","courseId","professorId","groupNumber",capacity,"enrolledCount","offeringType","isActive")
-    VALUES ($1,$2,$3,2,40,0,'NORMAL',1) RETURNING id`,
+    VALUES ($1,$2,$3,99,40,0,'NORMAL',1) RETURNING id`,
     [termId, courseIds[(i * 11 + 5) % COURSES], main]);
   const oid = r.rows[0].id;
   offeringIds.push(oid);

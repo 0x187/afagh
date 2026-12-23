@@ -175,7 +175,7 @@ export async function runSchedulingHealthCheck(termId: number): Promise<HealthRe
     report.lines.push(`⚠️ ${report.examConflicts.soft.length} امتحان در همان روز (تداخل نرم — برای دانشجویان مشترک خسته‌کننده است).`);
   }
 
-  // ── ۷) پراکندگی روزهای استاد (ساعت خالی بین کلاس‌ها) ──
+  // ── ۷) پراکندگی روز‌های استاد (ساعت خالی بین کلاس‌ها) ──
   const profBlocks = new Map<string, { professorId: number; dayOfWeek: number; blocks: { start: number; end: number }[] }>();
   for (const r of rows) {
     if (r.professorId == null || r.dayOfWeek == null) continue;

@@ -2,6 +2,7 @@ import { verifyEnrollConfirm } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
 import PrintButton from './PrintButton';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,9 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-4 font-sans text-slate-100" dir="rtl">
+      <header className="sticky top-0 z-40 mb-4 w-full border-b border-slate-800 bg-slate-950 py-3 print:hidden">
+        <p className="text-sm font-black text-white">تأییدیهٔ انتخاب واحد دانشگاه آفاق</p>
+      </header>
       <div className="w-full max-w-2xl space-y-5 rounded-3xl border border-emerald-900/60 bg-slate-900 p-6 shadow-2xl">
         {/* سربرگ */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -88,8 +92,8 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
               <img src={photo} alt="عکس دانشجو" className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center text-slate-500">
-                <span className="text-2xl">👤</span>
-                <span className="mt-1 text-[9px] font-bold">بدون عکس</span>
+                <span className="text-2xl" aria-hidden>👤</span>
+                <span className="mt-1 text-xs font-bold">بدون عکس</span>
               </div>
             )}
           </div>
@@ -121,18 +125,21 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
 
         {/* فهرست دروس */}
         <div className="space-y-2 text-xs">
-          <h2 className="font-bold text-slate-300">📋 دروس ثبت‌شده در {res.termTitle}:</h2>
+          <h2 className="font-bold text-slate-300"><span aria-hidden="true">📋</span> دروس ثبت‌شده در {res.termTitle}:</h2>
           <div className="overflow-x-auto rounded-2xl border border-slate-800">
             <table className="w-full text-right rt">
+              <caption className="sr-only">فهرست دروس ثبت‌نام‌شده</caption>
               <thead className="bg-slate-950 text-slate-400">
                 <tr>
-                  <th className="p-2">ردیف</th>
-                  <th className="p-2">درس</th>
-                  <th className="p-2">کد</th>
-                  <th className="p-2 text-center">واحد</th>
-                  <th className="p-2 text-center">گروه</th>
-                  <th className="p-2">استاد</th>
-                  <th className="p-2">وضعیت</th>
+                  <th scope="col" className="p-2">ردیف</th>
+                  <th scope="col" className="p-2">درس</th>
+                  <th scope="col" className="p-2">کد</th>
+                  <th scope="col" className="p-2 text-center">واحد</th>
+                  <th scope="col" className="p-2 text-center">گروه</th>
+                  <th scope="col" className="p-2">تاریخ امتحان</th>
+                  <th scope="col" className="p-2">ساعت امتحان</th>
+                  <th scope="col" className="p-2">استاد</th>
+                  <th scope="col" className="p-2">وضعیت</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
@@ -143,6 +150,8 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
                     <td className="p-2 font-mono text-slate-300" dir="ltr">{c.courseCode}</td>
                     <td className="p-2 text-center">{faNum(c.units)}</td>
                     <td className="p-2 text-center">{faNum(c.groupNumber)}</td>
+                    <td className="p-2 font-mono text-slate-300" dir="ltr">{faNum(c.examDate ?? '—')}</td>
+                    <td className="p-2 font-mono text-slate-300" dir="ltr">{faNum(c.examTime ?? '—')}</td>
                     <td className="p-2 text-slate-300">{c.professorName ?? '—'}</td>
                     <td className="p-2 text-emerald-300">{ENROLL_STATUS_FA[c.status] ?? c.status}</td>
                   </tr>
@@ -152,8 +161,27 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
           </div>
         </div>
 
+        <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-3">
+            <p className="text-3xs font-bold text-slate-400">واحد‌های این ترم</p>
+            <p className="mt-1 text-base font-black text-white">{faNum(res.totalUnits)}</p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950 px-3 py-3">
+            <p className="text-3xs font-bold text-slate-400">تعداد درس</p>
+            <p className="mt-1 text-base font-black text-white">{faNum(res.courses.length)}</p>
+          </div>
+          <div className="rounded-xl border border-emerald-900/60 bg-slate-950 px-3 py-3">
+            <p className="text-3xs font-bold text-emerald-300">کل واحد گذرانده</p>
+            <p className="mt-1 text-base font-black text-emerald-200">{faNum(res.passedUnits)}</p>
+          </div>
+          <div className="rounded-xl border border-sky-900/60 bg-slate-950 px-3 py-3">
+            <p className="text-3xs font-bold text-sky-300">معدل کل</p>
+            <p className="mt-1 text-base font-black text-sky-200">{res.gpa === null ? '—' : faNum(res.gpa.toFixed(2))}</p>
+          </div>
+        </div>
+
         <div className="text-center font-mono text-3xs text-slate-500">
-          استعلام زنده در {new Date(res.checkedAt).toLocaleString('fa-IR')}
+          استعلام زنده در {formatJalaliDateTime(res.checkedAt)}
         </div>
 
         <PrintButton />

@@ -1,15 +1,25 @@
 import { desc, eq } from 'drizzle-orm';
+import { unstable_cache } from 'next/cache';
 import { db } from '@/db';
 import { short_term_courses } from '@/db/schema';
 import OpenCoursesClient, { type PublicShortCourse } from './OpenCoursesClient';
 
+// صفحه dynamic میماند تا بیلد نیازی به دیتابیس نداشتهباشد (revalidate=60
+// قبلاً باعث prerender هنگام build و ECONNREFUSED شد). فقط خودِ کوئری ۶۰ ثانیه
+// با unstable_cache کش میشود؛ کاتالوگ عمومی است و هیچ کلید tenant لازم ندارد.
 export const dynamic = 'force-dynamic';
+
+const loadOpenCourses = unstable_cache(
+  async () => db.select().from(short_term_courses)
+    .where(eq(short_term_courses.status, 'OPEN'))
+    .orderBy(desc(short_term_courses.createdAt)),
+  ['open-courses-catalog-v1'],
+  { revalidate: 60, tags: ['open-courses'] },
+);
 
 /** کاتالوگ زندهٔ دوره‌های آزاد — فقط از پایگاه داده (بدون هیچ دادهٔ ثابت) */
 export default async function OpenCoursesPage() {
-  const rows = await db.select().from(short_term_courses)
-    .where(eq(short_term_courses.status, 'OPEN'))
-    .orderBy(desc(short_term_courses.createdAt));
+  const rows = await loadOpenCourses();
 
   const initialCourses: PublicShortCourse[] = rows.map(c => ({
     id: c.id,

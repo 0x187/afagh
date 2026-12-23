@@ -30,6 +30,17 @@ type LedgerWrite = {
   actorUserId?: number | null;
   auditAction: string;
   auditDetails: Record<string, unknown>;
+  // ── مستندسازت فیش بانکی (میز کار مالی) — همه اختیاری ──
+  depositType?: string | null;
+  depositDate?: Date | null;
+  receiptNo?: string | null;
+  voucherNo?: string | null;
+  payerName?: string | null;
+  payerNationalCode?: string | null;
+  bankName?: string | null;
+  branchName?: string | null;
+  accountNo?: string | null;
+  cardNo?: string | null;
 };
 
 /** نوشتن یک ردیف دفتر مالی + ردیف حسابرسی، روی اتصال داده‌شده (تراکنش بیرونی یا داخلی) */
@@ -43,6 +54,16 @@ async function writeLedgerRow(tx: LedgerTx, w: LedgerWrite): Promise<number> {
     amount: w.amount,
     description: w.description,
     referenceId: w.referenceId ?? null,
+    depositType: w.depositType ?? null,
+    depositDate: w.depositDate ?? null,
+    receiptNo: w.receiptNo ?? null,
+    voucherNo: w.voucherNo ?? null,
+    payerName: w.payerName ?? null,
+    payerNationalCode: w.payerNationalCode ?? null,
+    bankName: w.bankName ?? null,
+    branchName: w.branchName ?? null,
+    accountNo: w.accountNo ?? null,
+    cardNo: w.cardNo ?? null,
   }).returning({ id: student_ledger.id });
   await appendAudit(tx, {
     actorUserId: w.actorUserId ?? null,
@@ -66,6 +87,23 @@ export async function recordLedgerAction(input: {
   description: string;
   financialTermId?: number | null;
   referenceId?: number;
+  // ── مستندسازت فیش بانکی (میز کار مالی) — همه اختیاری، مثل سیستم قدیمی ──
+  deposit?: {
+    /** نوع واریز: CASH / BANK / ONLINE / POS / CHEQUE / LOAN */
+    type?: string;
+    /** تاریخ واریز واقعی (ISO یا yyyy-mm-dd) */
+    date?: string;
+    /** شماره فیش */
+    receiptNo?: string;
+    /** شماره سند */
+    voucherNo?: string;
+    payerName?: string;
+    payerNationalCode?: string;
+    bankName?: string;
+    branchName?: string;
+    accountNo?: string;
+    cardNo?: string;
+  };
   // 🔒 پارامتر isReversal حذف شد (حفرهٔ mutation مالی): کلاینت هیچ راهی برای
   // ثبت مستقیم مبلغ منفی ندارد. برگشتی فقط از recordReversalAction با
   // originalLedgerId اجباری + قفل سطری + سقف مانده + تفکیک تأییدکننده.
@@ -86,6 +124,21 @@ export async function recordLedgerAction(input: {
 
   const user = await getSessionUser();
   const description = clean(input.description) || (input.transactionType === 'PAYMENT' ? 'پرداخت شهریه' : 'شارژ شهریه');
+  // فیلد‌های فیش — فقط مقادیر واقعی تمیزشده ذخیره می‌شوند
+  const dep = input.deposit ?? {};
+  const depDate = clean(dep.date) ? new Date(String(dep.date)) : null;
+  const depositFields = {
+    depositType: clean(dep.type),
+    depositDate: depDate && !Number.isNaN(depDate.getTime()) ? depDate : null,
+    receiptNo: clean(dep.receiptNo),
+    voucherNo: clean(dep.voucherNo),
+    payerName: clean(dep.payerName),
+    payerNationalCode: clean(dep.payerNationalCode),
+    bankName: clean(dep.bankName),
+    branchName: clean(dep.branchName),
+    accountNo: clean(dep.accountNo),
+    cardNo: clean(dep.cardNo),
+  };
   const run = async (tx: LedgerTx) => {
     const ledgerId = await writeLedgerRow(tx, {
       universityId: su.uniId,
@@ -98,7 +151,8 @@ export async function recordLedgerAction(input: {
       referenceId: input.referenceId ?? null,
       actorUserId: user?.id ?? null,
       auditAction: `FINANCE_LEDGER_${input.transactionType}`,
-      auditDetails: { studentId: input.studentId, amount, termId: input.termId, referenceId: input.referenceId ?? null, actorRoles: user?.roles ?? [] },
+      auditDetails: { studentId: input.studentId, amount, termId: input.termId, referenceId: input.referenceId ?? null, actorRoles: user?.roles ?? [], deposit: depositFields },
+      ...depositFields,
     });
     return { ok: true, ledgerId };
   };
@@ -238,6 +292,13 @@ export async function chargeByFormulaAction(input: {
   const su = await requireStudentUni(input.studentId);
   if (!su.ok) return { ok: false, error: su.error };
 
+  // 🎓 گیت شمول شهریه (ماتریس ۱): کد دورهٔ معاف شارژ فرمولی نمیگیرد
+  const { tuitionAppliesForStudent } = await import('@/lib/course-modes');
+  const ap = await tuitionAppliesForStudent(input.studentId, su.uniId);
+  if (!ap.applies) {
+    return { ok: false, error: `کد دوره «${ap.modeCode ?? '—'}» معاف از سیستم شهریه است؛ شارژ فرمولی انجام نشد.` };
+  }
+
   const calc = await computeFormulaTuition(input.studentId, input.termId);
   if (!calc.formula) return { ok: false, error: 'هیچ فرمول تخصیصی با مقطع/رشته/ورودی این دانشجو نمی‌خواند' };
   const formula = calc.formula; // برای انتقال غیر-null به بسته‌های (closure) تراکنش
@@ -280,6 +341,9 @@ export async function saveFormulaAction(input: {
   majorId: number | null;
   entryYearFrom: number | null;
   entryYearTo: number | null;
+  /** بازهٔ اعتبار نیمسال (کد نیمسال مثل ۱۴۰۵۱) — تهی = همهٔ نیمسال‌ها */
+  termFrom?: string | null;
+  termTo?: string | null;
   fixedAmount: number;
   perUnitTheory: number;
   perUnitPractical: number;
@@ -302,6 +366,19 @@ export async function saveFormulaAction(input: {
     return { ok: false, error: 'آغاز بازهٔ ورودی نمی‌تواند پس از پایان آن باشد' };
   }
 
+  // بازهٔ نیمسال: کد نیمسال عددی (۱۴۰۵۱) — از ≤ تا
+  const termFrom = clean(input.termFrom);
+  const termTo = clean(input.termTo);
+  if (termFrom !== null && !/^\d{4,6}$/.test(termFrom)) {
+    return { ok: false, error: '«نیمسال از» باید کد نیمسال عددی باشد (مثل ۱۴۰۵۱)' };
+  }
+  if (termTo !== null && !/^\d{4,6}$/.test(termTo)) {
+    return { ok: false, error: '«نیمسال تا» باید کد نیمسال عددی باشد (مثل ۱۴۰۵۱)' };
+  }
+  if (termFrom !== null && termTo !== null && Number(termFrom) > Number(termTo)) {
+    return { ok: false, error: '«نیمسال از» نمی‌تواند پس از «نیمسال تا» باشد' };
+  }
+
   let fixedAmount: string, perUnitTheory: string, perUnitPractical: string, perUnitGeneral: string;
   try {
     fixedAmount = money(input.fixedAmount);
@@ -319,6 +396,8 @@ export async function saveFormulaAction(input: {
     majorId: intOrNull(input.majorId),
     entryYearFrom: from,
     entryYearTo: to,
+    termFrom,
+    termTo,
     fixedAmount,
     perUnitTheory,
     perUnitPractical,

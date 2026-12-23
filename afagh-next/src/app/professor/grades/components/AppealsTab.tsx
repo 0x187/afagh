@@ -3,8 +3,8 @@
 /**
  * AppealsTab — کارتابل رسیدگی به اعتراضات دانشجویان
  *
- * وضعیت مودال و فیلدهای ویرایش اعتراض به‌صورت کاملاً ایزوله در همین کامپوننت
- * نگه‌داری می‌شود (توسعهٔ تیمی بدون درگیری با کدهای RosterTab)؛ تصمیم نهایی با
+ * وضعیت مودال و فیلد‌های ویرایش اعتراض به‌صورت کاملاً ایزوله در همین کامپوننت
+ * نگه‌داری می‌شود (توسعهٔ تیمی بدون درگیری با کد‌های RosterTab)؛ تصمیم نهایی با
  * RESOLVE_APPEAL در gradesReducer ثبت و در دیتابیس توسط resolveAppealAction
  * (Server Action در actions.ts) همگام می‌شود.
  */
@@ -14,6 +14,7 @@ import { faNum } from '../types';
 import type { GradesDispatch } from '../gradesReducer';
 import { flashToast } from '../gradesReducer';
 import { resolveAppealAction, ResolveAppealPayload } from '../actions';
+import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
 
 interface AppealsTabProps {
   offering: GradingCourseOffering;
@@ -24,6 +25,10 @@ interface AppealsTabProps {
 export default function AppealsTab({ offering, dispatch, onOpenAppeal }: AppealsTabProps) {
   const [modal, setModal] = useState<{ appeal: GradeAppealItem; reply: string; breakdown: Record<string, number> } | null>(null);
   const [appealState, appealAction, isResolving] = useActionState(resolveAppealAction, { ok: true });
+  const [view, setView] = useState<RequestListView>('active');
+  const activeAppeals = offering.appeals.filter((a) => a.status === 'OPEN');
+  const archivedAppeals = offering.appeals.filter((a) => a.status !== 'OPEN');
+  const visibleAppeals = view === 'active' ? activeAppeals : archivedAppeals;
 
   const liveCalculated = (() => {
     if (!modal) return 0;
@@ -56,6 +61,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
 
   const decide = (decision: 'ACCEPTED' | 'REJECTED') => {
     if (!modal) return;
+    if (modal.reply.trim().length < 5) return;
     dispatch({
       type: 'RESOLVE_APPEAL',
       payload: {
@@ -96,12 +102,25 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
 
       {offering.appeals.length === 0 ? (
         <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-300">
-          <div className="text-4xl mb-2">✅</div>
+          <div className="text-4xl mb-2"><span aria-hidden="true">✅</span></div>
           <p className="font-black text-slate-700 text-sm">اعتراضی برای این درس ثبت نشده است.</p>
         </div>
       ) : (
         <div className="space-y-3">
-          {offering.appeals.map(appeal => (
+          <RequestArchiveTabs
+            view={view}
+            activeCount={activeAppeals.length}
+            archivedCount={archivedAppeals.length}
+            onChange={setView}
+            activeLabel="در انتظار رسیدگی"
+            archivedLabel="رسیدگی‌شده"
+          />
+          {visibleAppeals.length === 0 && (
+            <div className="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-xs font-bold text-slate-500">
+              {view === 'active' ? 'اعتراض در انتظاری وجود ندارد.' : 'اعتراض رسیدگی‌شده‌ای وجود ندارد.'}
+            </div>
+          )}
+          {visibleAppeals.map(appeal => (
             <div key={appeal.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -126,7 +145,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
               </div>
 
               <p className="leading-6 text-xs text-slate-700 bg-white border border-slate-200 rounded-xl p-3">
-                <span className="font-black text-slate-900">📩 متن اعتراض: </span>
+                <span className="font-black text-slate-900"><span aria-hidden="true">📩</span> متن اعتراض: </span>
                 {appeal.studentMessage}
               </p>
 
@@ -148,7 +167,8 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
                     onClick={() => openModal(appeal)}
                     className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs transition"
                   >
-                    ✍️ رسیدگی و بازبینی نمره
+                    
+                    <span aria-hidden="true">✍️</span> رسیدگی و بازبینی نمره
                   </button>
                   <button
                     onClick={() => onOpenAppeal(appeal)}
@@ -255,7 +275,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
             </div>
 
             <label className="text-2xs font-black text-slate-600 block">
-              پاسخ استاد (متن پیام برای دانشجو)
+              پاسخ استاد (متن پیام برای دانشجو — الزامی، حداقل ۵ نویسه)
               <textarea
                 rows={3}
                 value={modal.reply}
@@ -264,18 +284,21 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
                 className="mt-1 w-full border-2 border-slate-200 rounded-xl p-3 text-xs font-bold focus:ring-2 focus:ring-indigo-500"
               />
             </label>
+            {modal.reply.trim().length < 5 && (
+              <p className="text-2xs font-bold text-amber-700">برای ثبت تصمیم، پاسخ/دلیل استاد الزامی است (حداقل ۵ نویسه).</p>
+            )}
 
             <div className="flex gap-2">
               <button
                 onClick={() => decide('ACCEPTED')}
-                disabled={isResolving}
+                disabled={isResolving || modal.reply.trim().length < 5}
                 className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-sm transition"
               >
                 ✓ پذیرش و ثبت نمرهٔ جدید
               </button>
               <button
                 onClick={() => decide('REJECTED')}
-                disabled={isResolving}
+                disabled={isResolving || modal.reply.trim().length < 5}
                 className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-black text-sm transition"
               >
                 ✕ رد اعتراض
@@ -283,7 +306,7 @@ export default function AppealsTab({ offering, dispatch, onOpenAppeal }: Appeals
             </div>
 
             {appealState?.error && (
-              <p className="text-2xs font-bold text-rose-600">⚠ {appealState.error}</p>
+              <p className="text-2xs font-bold text-rose-600"><span aria-hidden="true">⚠</span> {appealState.error}</p>
             )}
           </div>
         </div>

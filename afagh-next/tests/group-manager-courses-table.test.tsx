@@ -80,10 +80,11 @@ const namedFields = rowBlock.match(/<(input|select)\b[^>]*name="[^"]+"[^>]*>/g) 
 const bound = namedFields.filter((tag) => tag.includes('form={formId}'));
 // دو فیلدِ hidden id داخل خودِ <form> هستند و نیازی به form= ندارند.
 const hiddenIds = namedFields.filter((tag) => tag.includes('type="hidden"') && tag.includes('name="id"'));
+const deleteViaConfirm = rowBlock.includes('deleteCourseAction') && rowBlock.includes('ConfirmSubmit') && /fields=\{\{[\s\S]*?\bid\b/.test(rowBlock);
 ok(namedFields.length >= 8, `فیلدهای نام‌دار ردیف شناسایی شدند (${namedFields.length})`);
 ok(bound.length === namedFields.length - hiddenIds.length,
   `همهٔ فیلدهای بیرونِ فرم با form={formId} وصل‌اند (${bound.length}/${namedFields.length - hiddenIds.length})`);
-ok(hiddenIds.length === 2, `دو فیلد id پنهان (ذخیره و حذف) وجود دارد (${hiddenIds.length})`);
+ok(hiddenIds.length === 2 || (hiddenIds.length === 1 && deleteViaConfirm), `دو فیلد id پنهان (ذخیره و حذف) وجود دارد (${hiddenIds.length})`);
 
 // نام فیلدها باید با updateCourseAction بخوانند
 for (const name of ['code', 'title', 'theo', 'prac', 'type', 'grading', 'gpa', 'id']) {

@@ -1,19 +1,19 @@
 // ════════════════════════════════════════════════════════════════════════════
-//  هستهٔ خالص «سیاستهای انطباق آییننامه» (Compliance Policy Core)
+//  هستهٔ خالص «سیاست‌های انطباق آیین‌نامه» (Compliance Policy Core)
 //
-//  هدف: رفتارِ صحیحِ قانونی **پیشفرض** باشد، ولی هر جای آن **قابل تغییر** هم
+//  هدف: رفتارِ صحیحِ قانونی **پیش‌فرض** باشد، ولی هر جای آن **قابل تغییر** هم
 //  باشد — بدون اینکه پیکربندیِ قدیمی/ناقصِ دیتابیس بیسروصدا قانون را نقض کند.
 //
 //  ترتیب اولویت (از بالا به پایین):
-//      ۱) اورراید صریحِ مدیر (همراه با دلیل، دامنهدار: دانشگاه/مقطع/آییننامه/ورودی)
-//      ۲) rulesConfig.compliance  ← پیکربندی آییننامه از پنل «آییننامهها»
+//      ۱) اورراید صریحِ مدیر (همراه با دلیل، دامنهدار: دانشگاه/مقطع/آیین‌نامه/ورودی)
+//      ۲) rulesConfig.compliance  ← پیکربندی آیین‌نامه از پنل «آیین‌نامهها»
 //      ۳) تنظیمات سراسری قدیمی (system_settings) ← سازگاری با قبل
-//      ۴) پیشفرضهای قانونی (این فایل، بر اساس مادهٔ آییننامه + مقطع + سال ورود)
+//      ۴) پیش‌فرض‌های قانونی (این فایل، بر اساس مادهٔ آیین‌نامه + مقطع + سال ورود)
 //
-//  نکتهٔ «هوشمندانه»: کلیدهای BINDING (احکام لازمالاجرا مثل دادنامهٔ دیوان)
+//  نکتهٔ «هوشمندانه»: کلید‌های BINDING (احکام لازمالاجرا مثل دادنامهٔ دیوان)
 //  اجازه نمیدهند یک مقدارِ کهنهٔ دیتابیس قانون را دور بزند؛ در عوض اورراید
-//  صریحِ مدیر *همچنان* میتواند آنها را تغییر دهد، ولی منبع و تعارض ثبت میشود
-//  تا در پنل مدیر دیده شود. یعنی «پیشفرض قانونی + قابلیت تغییر آگاهانه».
+//  صریحِ مدیر *همچنان* میتواند آن‌ها را تغییر دهد، ولی منبع و تعارض ثبت میشود
+//  تا در پنل مدیر دیده شود. یعنی «پیش‌فرض قانونی + قابلیت تغییر آگاهانه».
 //
 //  این ماژول عمداً هیچ وابستهای به DB/React/Next ندارد تا هم در سرور، هم در
 //  کلاینت و هم در تست واحد یکسان اجرا شود.
@@ -34,7 +34,7 @@ export const FAILED_COURSE_POLICIES: readonly FailedCoursePolicy[] = [
 export const FAILED_COURSE_POLICY_LABELS: Record<FailedCoursePolicy, string> = {
   EXCLUDE_ALWAYS: 'عدم احتساب نمرات مردودی در معدل کل (دادنامهٔ دیوان عدالت اداری)',
   EXCLUDE_IF_PASSED: 'حذف مردودی فقط پس از قبولی مجدد (رویهٔ قدیمی)',
-  EXCLUDE_IF_PASSED_1391: 'تبصرهٔ آییننامهٔ ۱۳۹۱ (قبولی مجدد با حد نصاب)',
+  EXCLUDE_IF_PASSED_1391: 'تبصرهٔ آیین‌نامهٔ ۱۳۹۱ (قبولی مجدد با حد نصاب)',
   KEEP_ALWAYS: 'ابقای نمرهٔ مردودی در معدل کل (پیش از ۱۳۹۱)',
 };
 
@@ -102,7 +102,7 @@ export interface PolicyDef {
   options?: readonly string[];
   min?: number;
   max?: number;
-  /** فقط برای این خانوادهٔ آییننامه «قانون لازمالاجرا» محسوب میشود */
+  /** فقط برای این خانوادهٔ آیین‌نامه «قانون لازمالاجرا» محسوب میشود */
   bindingFamilies?: readonly RegulationFamily[];
 }
 
@@ -114,66 +114,66 @@ export const COMPLIANCE_GROUPS = [
   'گام ۵ · معادلسازی (مادهٔ ۱۲)',
 ] as const;
 
-/** کاتالوگ سیاستها — هم اعتبارسنجی، هم رابط مدیر، هم مستند قانونی از اینجاست. */
+/** کاتالوگ سیاست‌ها — هم اعتبارسنجی، هم رابط مدیر، هم مستند قانونی از اینجاست. */
 export const POLICY_DEFS: readonly PolicyDef[] = [
   // ── گام ۱ ──
-  { key: 'failed_course_gpa_policy', label: 'سیاست نمرهٔ مردودی در معدل کل', group: COMPLIANCE_GROUPS[0], kind: 'enum', guard: (family, ctx) => (family === 'REG_1402' || (ctx?.entryYear ?? 0) >= 1402 ? 'BINDING' : 'CONFIGURABLE'), options: FAILED_COURSE_POLICIES, reference: 'مادهٔ ۱۱ + بخشنامهٔ ۲/۲۱/۲۸۳۴۲۸ (۱۴۰۳/۱۰/۱۶) و دادنامهٔ ۲۱۵۶۰۳۱ هیئت عمومی دیوان عدالت اداری', help: 'نمرهٔ مردودی در ریزنمرات و میانگین نیمسال میماند، ولی در معدل کل هیچ اثری ندارد. برای ورودیهای قدیمی (مادهٔ ۵۳) سیاست آییننامهٔ خودشان حفظ میشود.' },
+  { key: 'failed_course_gpa_policy', label: 'سیاست نمرهٔ مردودی در معدل کل', group: COMPLIANCE_GROUPS[0], kind: 'enum', guard: (family, ctx) => (family === 'REG_1402' || (ctx?.entryYear ?? 0) >= 1402 ? 'BINDING' : 'CONFIGURABLE'), options: FAILED_COURSE_POLICIES, reference: 'مادهٔ ۱۱ + بخشنامهٔ ۲/۲۱/۲۸۳۴۲۸ (۱۴۰۳/۱۰/۱۶) و دادنامهٔ ۲۱۵۶۰۳۱ هیئت عمومی دیوان عدالت اداری', help: 'نمرهٔ مردودی در ریزنمرات و میانگین نیمسال میماند، ولی در معدل کل هیچ اثری ندارد. برای ورودی‌های قدیمی (مادهٔ ۵۳) سیاست آیین‌نامهٔ خودشان حفظ میشود.' },
   { key: 'grad_min_gpa', label: 'حداقل معدل کل برای فراغت', group: COMPLIANCE_GROUPS[0], kind: 'number', guard: 'BINDING', min: 0, max: 20, reference: 'مواد ۲۴ (۱۲)، ۳۷ (۱۴) و ۴۹ (۱۶)', help: 'کاردانی/کارشناسی ۱۲ · کارشناسی ارشد ۱۴ · دکتری تخصصی ۱۶. جایگزین تنظیم سراسری GRAD_MIN_GPA.' },
-  { key: 'max_total_probations', label: 'سقف مشروطی متناوب', group: COMPLIANCE_GROUPS[0], kind: 'number', guard: 'BINDING', min: 1, max: 12, reference: 'مادهٔ ۱۶ (۲ برای کاردانی/ناپیوسته، ۳ برای کارشناسی پیوسته)', help: 'پیشفرض کد قبلاً ۴ بود؛ اکنون بر اساس گروه مقطع ۲ یا ۳ است.' },
-  { key: 'regulation_resolution', label: 'روش تعیین آییننامه در پذیرش', group: COMPLIANCE_GROUPS[0], kind: 'enum', guard: 'BINDING', options: ['SMART', 'FIRST_ROW'], reference: 'مادهٔ ۵۳', help: 'SMART = سال ورود + مقطع + دانشگاه + بازهٔ اثر. FIRST_ROW = رفتار قدیمی (اولین ردیف جدول)، فقط برای عیبیابی.' },
+  { key: 'max_total_probations', label: 'سقف مشروطی متناوب', group: COMPLIANCE_GROUPS[0], kind: 'number', guard: 'BINDING', min: 1, max: 12, reference: 'مادهٔ ۱۶ (۲ برای کاردانی/ناپیوسته، ۳ برای کارشناسی پیوسته)', help: 'پیش‌فرض کد قبلاً ۴ بود؛ اکنون بر اساس گروه مقطع ۲ یا ۳ است.' },
+  { key: 'regulation_resolution', label: 'روش تعیین آیین‌نامه در پذیرش', group: COMPLIANCE_GROUPS[0], kind: 'enum', guard: 'BINDING', options: ['SMART', 'FIRST_ROW'], reference: 'مادهٔ ۵۳', help: 'SMART = سال ورود + مقطع + دانشگاه + بازهٔ اثر. FIRST_ROW = رفتار قدیمی (اولین ردیف جدول)، فقط برای عیبیابی.' },
   { key: 'probation_gpa_threshold', label: 'مرز معدل مشروطی', group: COMPLIANCE_GROUPS[0], kind: 'number', guard: 'CONFIGURABLE', min: 0, max: 20, reference: 'مواد ۱۵، ۳۱، ۴۳', help: '۱۲ برای کاردانی/کارشناسی · ۱۴ ارشد · ۱۶ دکتری.' },
-  { key: 'default_passing_grade', label: 'کف نمرهٔ قبولی درس', group: COMPLIANCE_GROUPS[0], kind: 'number', guard: 'CONFIGURABLE', min: 0, max: 20, reference: 'مواد ۱۰، ۲۹، ۴۰', help: '۱۰ / ۱۲ / ۱۴ بر حسب مقطع؛ مبنای پیشنیازها و تجمیع معدل.' },
+  { key: 'default_passing_grade', label: 'کف نمرهٔ قبولی درس', group: COMPLIANCE_GROUPS[0], kind: 'number', guard: 'CONFIGURABLE', min: 0, max: 20, reference: 'مواد ۱۰، ۲۹، ۴۰', help: '۱۰ / ۱۲ / ۱۴ بر حسب مقطع؛ مبنای پیش‌نیاز‌ها و تجمیع معدل.' },
   // ── گام ۲ ──
-  { key: 'seed_1402_graduate_regulations', label: 'ایجاد خودکار ردیفهای ۱۴۰۲ ارشد/دکتری', group: COMPLIANCE_GROUPS[1], kind: 'boolean', guard: 'CONFIGURABLE', reference: 'مادهٔ ۵۳', help: 'اگر ردیف ۱۴۰۲ مقطعی وجود نداشته باشد، موتور از پریست قانونی استفاده میکند؛ با این گزینه ردیفها هم در دیتابیس ساخته میشوند.' },
-  { key: 'single_source_passing_grade', label: 'یک منبع حقیقت برای کف قبولی', group: COMPLIANCE_GROUPS[1], kind: 'boolean', guard: 'CONFIGURABLE', reference: 'P1-۱ ممیزی', help: 'روشن = پیشنیازها کف قبولی را از سیاست انطباق میگیرند نه degree_level_configs.' },
+  { key: 'seed_1402_graduate_regulations', label: 'ایجاد خودکار ردیف‌های ۱۴۰۲ ارشد/دکتری', group: COMPLIANCE_GROUPS[1], kind: 'boolean', guard: 'CONFIGURABLE', reference: 'مادهٔ ۵۳', help: 'اگر ردیف ۱۴۰۲ مقطعی وجود نداشته باشد، موتور از پریست قانونی استفاده میکند؛ با این گزینه ردیف‌ها هم در دیتابیس ساخته میشوند.' },
+  { key: 'single_source_passing_grade', label: 'یک منبع حقیقت برای کف قبولی', group: COMPLIANCE_GROUPS[1], kind: 'boolean', guard: 'CONFIGURABLE', reference: 'P1-۱ ممیزی', help: 'روشن = پیش‌نیاز‌ها کف قبولی را از سیاست انطباق میگیرند نه degree_level_configs.' },
   // ── گام ۳ ──
-  { key: 'count_summer_in_tenure', label: 'شمردن نیمسال تابستان در سنوات', group: COMPLIANCE_GROUPS[2], kind: 'boolean', guard: 'BINDING', reference: 'تبصرهٔ ۵ مادهٔ ۱۷', help: 'پیشفرض خاموش: بازهٔ تابستان نیمسال محسوب نمیشود و سقف سنوات را جابهجا نمیکند.' },
+  { key: 'count_summer_in_tenure', label: 'شمردن نیمسال تابستان در سنوات', group: COMPLIANCE_GROUPS[2], kind: 'boolean', guard: 'BINDING', reference: 'تبصرهٔ ۵ مادهٔ ۱۷', help: 'پیش‌فرض خاموش: بازهٔ تابستان نیمسال محسوب نمیشود و سقف سنوات را جابهجا نمیکند.' },
   { key: 'absence_ratio_numerator', label: 'صورت کسر غیبت مجاز', group: COMPLIANCE_GROUPS[2], kind: 'number', guard: 'CONFIGURABLE', min: 0, max: 100, reference: 'مادهٔ ۷ (بند ۳/۱۶)', help: 'تعداد جلسات غیبتی که از آن پس نمره صفر میشود.' },
-  { key: 'absence_ratio_denominator', label: 'مخرج کسر غیبت مجاز', group: COMPLIANCE_GROUPS[2], kind: 'number', guard: 'CONFIGURABLE', min: 1, max: 200, reference: 'مادهٔ ۷ (بند ۳/۱۶)', help: 'مبنای ۱۶ جلسه؛ قابل تغییر برای دورههای فشرده.' },
+  { key: 'absence_ratio_denominator', label: 'مخرج کسر غیبت مجاز', group: COMPLIANCE_GROUPS[2], kind: 'number', guard: 'CONFIGURABLE', min: 1, max: 200, reference: 'مادهٔ ۷ (بند ۳/۱۶)', help: 'مبنای ۱۶ جلسه؛ قابل تغییر برای دوره‌های فشرده.' },
   { key: 'absence_auto_zero', label: 'اعمال خودکار نمرهٔ صفر هنگام تجاوز از حد غیبت', group: COMPLIANCE_GROUPS[2], kind: 'boolean', guard: 'CONFIGURABLE', reference: 'مادهٔ ۷', help: 'هشدار ظاهری بهتنهایی کافی نیست؛ ثبت حضور، نمرهٔ نهایی درس را صفر میکند.' },
-  { key: 'absence_excused_policy', label: 'رفتار غیبت موجه', group: COMPLIANCE_GROUPS[2], kind: 'enum', guard: 'CONFIGURABLE', options: ['DROP_FROM_TERM', 'NO_EFFECT'], reference: 'مادهٔ ۷ تبصره', help: 'DROP_FROM_TERM = درس از مجموع واحدهای نیمسال حذف میشود.' },
+  { key: 'absence_excused_policy', label: 'رفتار غیبت موجه', group: COMPLIANCE_GROUPS[2], kind: 'enum', guard: 'CONFIGURABLE', options: ['DROP_FROM_TERM', 'NO_EFFECT'], reference: 'مادهٔ ۷ تبصره', help: 'DROP_FROM_TERM = درس از مجموع واحد‌های نیمسال حذف میشود.' },
   { key: 'grade_objection_window_days', label: 'مهلت اعتراض به نمره (روز)', group: COMPLIANCE_GROUPS[2], kind: 'number', guard: 'BINDING', min: 1, max: 90, reference: 'مادهٔ ۸', help: '۱۰ روز کاردانی/کارشناسی · ۲۰ روز ارشد/دکتری، از تاریخ اعلام نمرهٔ نهایی.' },
   { key: 'grade_objection_explicit_deadline', label: 'مهلت صریح سراسری (YYYY-MM-DD)', group: COMPLIANCE_GROUPS[2], kind: 'text', guard: 'CONFIGURABLE', reference: 'مادهٔ ۸', help: 'سازگاری با تنظیم قدیمی GRADE_OBJECTION_DEADLINE؛ اگر پر باشد بر پنجرهٔ مقطعی مقدم است. خالی = محاسبهٔ خودکار.' },
   // ── گام ۴ ──
   { key: 'comprehensive_exam_required', label: 'الزام ارزیابی جامع دکتری', group: COMPLIANCE_GROUPS[3], kind: 'boolean', guard: 'BINDING', reference: 'مادهٔ ۴۱', help: 'روشن = دروازهٔ فراغت دکتری بدون ارزیابی جامع عبور نمیکند.' },
-  { key: 'comprehensive_exam_min_gpa', label: 'معدل کل لازم برای ورود به جامع', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'BINDING', min: 0, max: 20, reference: 'مادهٔ ۴۱', help: 'پیشفرض ۱۶.' },
-  { key: 'comprehensive_exam_pass_grade', label: 'نمرهٔ قبولی ارزیابی جامع', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'BINDING', min: 0, max: 20, reference: 'مادهٔ ۴۱', help: 'پیشفرض ۱۶.' },
-  { key: 'comprehensive_exam_max_attempts', label: 'حداکثر دفعات شرکت در جامع', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'BINDING', min: 1, max: 10, reference: 'مادهٔ ۴۱ (فقط یک بار تجدید)', help: 'پیشفرض ۲ (یک بار اصلی + یک تجدید).' },
+  { key: 'comprehensive_exam_min_gpa', label: 'معدل کل لازم برای ورود به جامع', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'BINDING', min: 0, max: 20, reference: 'مادهٔ ۴۱', help: 'پیش‌فرض ۱۶.' },
+  { key: 'comprehensive_exam_pass_grade', label: 'نمرهٔ قبولی ارزیابی جامع', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'BINDING', min: 0, max: 20, reference: 'مادهٔ ۴۱', help: 'پیش‌فرض ۱۶.' },
+  { key: 'comprehensive_exam_max_attempts', label: 'حداکثر دفعات شرکت در جامع', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'BINDING', min: 1, max: 10, reference: 'مادهٔ ۴۱ (فقط یک بار تجدید)', help: 'پیش‌فرض ۲ (یک بار اصلی + یک تجدید).' },
   { key: 'comprehensive_exam_language_required', label: 'احراز بسندگی زبان پیش از جامع', group: COMPLIANCE_GROUPS[3], kind: 'boolean', guard: 'CONFIGURABLE', reference: 'مادهٔ ۴۱', help: 'در صورت نبود سند زبان، مجوز شرکت صادر نمیشود.' },
-  { key: 'comprehensive_exam_alternatives', label: 'جایگزینهای مادهٔ ۴۴', group: COMPLIANCE_GROUPS[3], kind: 'list', guard: 'CONFIGURABLE', reference: 'مادهٔ ۴۴', help: 'فهرست کدهای جایگزین (مثلاً GPA_18، ARTICLE_ISI، PATENT) که با تأیید دانشگاه جای تجدید جامع را میگیرند. با ویرگول جدا کنید.' },
-  { key: 'thesis_grade_mode', label: 'مقیاس نمرهٔ پایاننامه/رساله', group: COMPLIANCE_GROUPS[3], kind: 'enum', guard: 'BINDING', options: ['QUALITATIVE', 'NUMERIC'], reference: 'مواد ۳۶ و ۴۸', help: 'پیشفرض کیفی و خارج از معدل؛ مطابق آییننامه.' },
+  { key: 'comprehensive_exam_alternatives', label: 'جایگزین‌های مادهٔ ۴۴', group: COMPLIANCE_GROUPS[3], kind: 'list', guard: 'CONFIGURABLE', reference: 'مادهٔ ۴۴', help: 'فهرست کد‌های جایگزین (مثلاً GPA_18، ARTICLE_ISI، PATENT) که با تأیید دانشگاه جای تجدید جامع را میگیرند. با ویرگول جدا کنید.' },
+  { key: 'thesis_grade_mode', label: 'مقیاس نمرهٔ پایاننامه/رساله', group: COMPLIANCE_GROUPS[3], kind: 'enum', guard: 'BINDING', options: ['QUALITATIVE', 'NUMERIC'], reference: 'مواد ۳۶ و ۴۸', help: 'پیش‌فرض کیفی و خارج از معدل؛ مطابق آیین‌نامه.' },
   { key: 'thesis_qualitative_labels', label: 'درجات کیفی پایاننامه/رساله', group: COMPLIANCE_GROUPS[3], kind: 'list', guard: 'CONFIGURABLE', reference: 'مواد ۳۶ و ۴۸', help: 'با ویرگول جدا کنید؛ ترتیب از بالاترین درجه به مردود.' },
-  { key: 'proposal_deadline_semester', label: 'آخرین نیمسال تصویب پیشنهاده', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'CONFIGURABLE', min: 1, max: 20, reference: 'مواد ۳۳ و ۴۵', help: 'شمارهٔ نیمسال تحصیلی؛ پیشفرض ۲ (ارشد) / ۴ (دکتری).' },
+  { key: 'proposal_deadline_semester', label: 'آخرین نیمسال تصویب پیشنهاده', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'CONFIGURABLE', min: 1, max: 20, reference: 'مواد ۳۳ و ۴۵', help: 'شمارهٔ نیمسال تحصیلی؛ پیش‌فرض ۲ (ارشد) / ۴ (دکتری).' },
   { key: 'supervisor_deadline_semester', label: 'آخرین نیمسال معرفی استاد راهنما', group: COMPLIANCE_GROUPS[3], kind: 'number', guard: 'CONFIGURABLE', min: 1, max: 20, reference: 'مواد ۳۲ و ۴۵', help: 'شمارهٔ نیمسال تحصیلی.' },
   { key: 'graduation_date_source', label: 'مبنای تاریخ دانشآموختگی', group: COMPLIANCE_GROUPS[3], kind: 'enum', guard: 'BINDING', options: ['DEFENSE_DATE', 'MANUAL'], reference: 'مواد ۳۸ و ۵۰', help: 'DEFENSE_DATE = تاریخ دفاع، تاریخ دانشآموختگی است.' },
   // ── گام ۵ ──
   { key: 'equiv_min_grade', label: 'حداقل نمرهٔ قابل معادلسازی', group: COMPLIANCE_GROUPS[4], kind: 'number', guard: 'BINDING', min: 0, max: 20, reference: 'مادهٔ ۱۲ (الف) — ۱۲ / ۱۴ / ۱۶', help: 'کاردانی و کارشناسی ۱۲ · ارشد ۱۴ · دکتری تخصصی ۱۶.' },
-  { key: 'equiv_term_units', label: 'واحدهای هر نیمسال معادلسازی', group: COMPLIANCE_GROUPS[4], kind: 'number', guard: 'BINDING', min: 1, max: 60, reference: 'مادهٔ ۱۲ (هر ۲۰ واحد / ارشد ۱۳ واحد)', help: 'هر ۲۰ واحد (ارشد ۱۳) یک نیمسال معادلسازی و یک ترم کسر از سنوات.' },
+  { key: 'equiv_term_units', label: 'واحد‌های هر نیمسال معادلسازی', group: COMPLIANCE_GROUPS[4], kind: 'number', guard: 'BINDING', min: 1, max: 60, reference: 'مادهٔ ۱۲ (هر ۲۰ واحد / ارشد ۱۳ واحد)', help: 'هر ۲۰ واحد (ارشد ۱۳) یک نیمسال معادلسازی و یک ترم کسر از سنوات.' },
   { key: 'equiv_max_years', label: 'حداکثر فاصلهٔ زمانی مجاز (سال)', group: COMPLIANCE_GROUPS[4], kind: 'number', guard: 'BINDING', min: 0, max: 40, reference: 'مادهٔ ۱۲ (الف) اصلاحی — ۵ سال', help: 'قابل اعمال فقط وقتی مبدأ ثبت شده باشد.' },
   { key: 'equiv_clock_anchor', label: 'مبدأ محاسبهٔ پنج سال', group: COMPLIANCE_GROUPS[4], kind: 'enum', guard: 'BINDING', options: ['EXIT_DATE', 'COURSE_PASS_DATE'], reference: 'اصلاحیهٔ ۲/۱۵۵۶۵۵ (۱۴۰۲/۰۶/۲۷)', help: 'EXIT_DATE = «از زمان انصراف یا اخراج دانشجو در دورهٔ قبلی» (قانون جاری).' },
-  { key: 'equiv_notification_date', label: 'تاریخ ابلاغ اصلاحیه (مرز گذار)', group: COMPLIANCE_GROUPS[4], kind: 'text', guard: 'BINDING', reference: 'ابلاغیهٔ ۲/۱۵۵۶۵۵ — ۱۴۰۲/۰۶/۲۷', help: 'برای ورودیهای ۱۴۰۳-۱۴۰۲ و ۱۴۰۴-۱۴۰۳ فقط دروس گذراندهنشده تا این تاریخ مشمول قاعدهٔ گذاراند.' },
-  { key: 'equiv_transition_entry_years', label: 'سالهای ورود مشمول قاعدهٔ گذار', group: COMPLIANCE_GROUPS[4], kind: 'list', guard: 'BINDING', reference: 'اصلاحیهٔ مادهٔ ۱۲، بند ۲', help: 'پیشفرض ۱۴۰۲ و ۱۴۰۳ (یعنی ورودیهای ۱۴۰۳-۱۴۰۲ و ۱۴۰۴-۱۴۰۳). با ویرگول جدا کنید.' },
+  { key: 'equiv_notification_date', label: 'تاریخ ابلاغ اصلاحیه (مرز گذار)', group: COMPLIANCE_GROUPS[4], kind: 'text', guard: 'BINDING', reference: 'ابلاغیهٔ ۲/۱۵۵۶۵۵ — ۱۴۰۲/۰۶/۲۷', help: 'برای ورودی‌های ۱۴۰۳-۱۴۰۲ و ۱۴۰۴-۱۴۰۳ فقط دروس گذراندهنشده تا این تاریخ مشمول قاعدهٔ گذاراند.' },
+  { key: 'equiv_transition_entry_years', label: 'سال‌های ورود مشمول قاعدهٔ گذار', group: COMPLIANCE_GROUPS[4], kind: 'list', guard: 'BINDING', reference: 'اصلاحیهٔ مادهٔ ۱۲، بند ۲', help: 'پیش‌فرض ۱۴۰۲ و ۱۴۰۳ (یعنی ورودی‌های ۱۴۰۳-۱۴۰۲ و ۱۴۰۴-۱۴۰۳). با ویرگول جدا کنید.' },
   { key: 'equiv_cap_percent', label: 'سقف معادلسازی برای انصرافی/اخراجی (درصد)', group: COMPLIANCE_GROUPS[4], kind: 'number', guard: 'BINDING', min: 0, max: 100, reference: 'مادهٔ ۱۲ بند ۴ — ۵۰٪', help: 'فقط برای WITHDRAWN / EXPELLED؛ تغییر رشته و انتقالی بدون سقفاند.' },
-  { key: 'equiv_cap_statuses', label: 'وضعیتهای مشمول سقف ۵۰٪', group: COMPLIANCE_GROUPS[4], kind: 'list', guard: 'BINDING', reference: 'مادهٔ ۱۲ بند ۴', help: 'پیشفرض WITHDRAWN,EXPELLED.' },
+  { key: 'equiv_cap_statuses', label: 'وضعیت‌های مشمول سقف ۵۰٪', group: COMPLIANCE_GROUPS[4], kind: 'list', guard: 'BINDING', reference: 'مادهٔ ۱۲ بند ۴', help: 'پیش‌فرض WITHDRAWN,EXPELLED.' },
   { key: 'equiv_allow_over_max_years_if_curriculum_unchanged', label: 'استثنای بیش از ۵ سال با عدم تغییر برنامهٔ درسی', group: COMPLIANCE_GROUPS[4], kind: 'boolean', guard: 'BINDING', reference: 'تبصرهٔ الحاقی اصلاحیهٔ مادهٔ ۱۲', help: 'به شرط تأیید دانشگاه مقصد و ثبت نسخهٔ چارت بدون تغییر.' },
   { key: 'equiv_require_destination_confirmation', label: 'الزام تأیید دانشگاه مقصد (عدم تغییر محتوا)', group: COMPLIANCE_GROUPS[4], kind: 'boolean', guard: 'CONFIGURABLE', reference: 'تبصرهٔ الحاقی اصلاحیهٔ مادهٔ ۱۲', help: 'فیلد ساختاریافتهای روی پروندهٔ دانشجو ثبت میشود.' },
   { key: 'equiv_quality_coefficient_required', label: 'اعمال ضریب کیفیت دانشگاه/رشته (ج)', group: COMPLIANCE_GROUPS[4], kind: 'boolean', guard: 'BINDING', reference: 'مادهٔ ۱۲ (ج)', help: 'ضریب کیفیت بهعنوان دادهٔ ساختاریافته بررسی میشود.' },
-  { key: 'equiv_official_degree_exclusion', label: 'منع معادلسازی از دورهٔ منتهی به مدرک رسمی (ب)', group: COMPLIANCE_GROUPS[4], kind: 'boolean', guard: 'BINDING', reference: 'مادهٔ ۱۲ (ب)', help: 'دروسی که پیشتر مدرک رسمی با آنها صادر شده قابل معادلسازی مجدد نیستند.' },
-  { key: 'equiv_form_templates', label: 'قالبهای فرمهای آموزشی', group: COMPLIANCE_GROUPS[4], kind: 'map', guard: 'CONFIGURABLE', reference: 'مواد ۲۰، ۲۱، ۲۲ و فرمهای اداری', help: 'نگاشت کد فرم → عنوان قالب: مرخصی، انصراف، تغییر رشته/انتقال، استاد مشاور. فرمت JSON.' },
+  { key: 'equiv_official_degree_exclusion', label: 'منع معادلسازی از دورهٔ منتهی به مدرک رسمی (ب)', group: COMPLIANCE_GROUPS[4], kind: 'boolean', guard: 'BINDING', reference: 'مادهٔ ۱۲ (ب)', help: 'دروسی که پیشتر مدرک رسمی با آن‌ها صادر شده قابل معادلسازی مجدد نیستند.' },
+  { key: 'equiv_form_templates', label: 'قالب‌های فرم‌های آموزشی', group: COMPLIANCE_GROUPS[4], kind: 'map', guard: 'CONFIGURABLE', reference: 'مواد ۲۰، ۲۱، ۲۲ و فرم‌های اداری', help: 'نگاشت کد فرم → عنوان قالب: مرخصی، انصراف، تغییر رشته/انتقال، استاد مشاور. فرمت JSON.' },
 ] as const;
 
 export const POLICY_BY_KEY: Readonly<Record<ComplianceKey, PolicyDef>> =
   Object.fromEntries(POLICY_DEFS.map(d => [d.key, d])) as Readonly<Record<ComplianceKey, PolicyDef>>;
 
 // ════════════════════════════════════════════════════════════════════════════
-//  پیشفرضهای قانونی
+//  پیش‌فرض‌های قانونی
 // ════════════════════════════════════════════════════════════════════════════
 
 export interface ComplianceContext {
   family: RegulationFamily;
   level: ComplianceLevel;
   entryYear: number;
-  /** سیاست قدیمی ثبتشده در rulesConfig (فقط برای آییننامههای پیش از ۱۴۰۲) */
+  /** سیاست قدیمی ثبتشده در rulesConfig (فقط برای آیین‌نامههای پیش از ۱۴۰۲) */
   legacyFailedPolicy?: FailedCoursePolicy | null;
   universityId?: number | null;
   regulationId?: number | null;
@@ -188,14 +188,14 @@ const DEFAULT_FORM_TEMPLATES: Record<string, string> = {
   ADVISOR: 'فرم معرفی استاد مشاور',
 };
 
-/** مقادیری که قانون تعیین کرده — تابع مقطع، سال ورود و خانوادهٔ آییننامه. */
+/** مقادیری که قانون تعیین کرده — تابع مقطع، سال ورود و خانوادهٔ آیین‌نامه. */
 export function legalDefaults(ctx: ComplianceContext): ComplianceValues {
   const graduate = ctx.level === 'MS' || ctx.level === 'PHD';
   const phd = ctx.level === 'PHD';
   const short = ctx.level === 'SHORT';
   // مادهٔ ۱۱ + بخشنامهٔ ۲/۲۱/۲۸۳۴۲۸: از تاریخ تصویب، نمرات مردودی نباید در معدل کل
   // محاسبه شوند. این حکم کل «عصر آیین‌نامهٔ ۱۴۰۲» (ورودی ≥ ۱۴۰۲) را دربرمی‌گیرد،
-  // نه فقط دانشجویانی که ردیف آیین‌نامهٔ ۱۴۰۲ به آن‌ها متصل است. ورودیهای پیش از
+  // نه فقط دانشجویانی که ردیف آیین‌نامهٔ ۱۴۰۲ به آن‌ها متصل است. ورودی‌های پیش از
   // ۱۴۰۲ طبق مادهٔ ۵۳ سیاست آیین‌نامهٔ خودشان را حفظ می‌کنند.
   const is1402 = ctx.family === 'REG_1402' || ctx.entryYear >= 1402;
 
@@ -304,7 +304,7 @@ export function normalizePolicyValue(def: PolicyDef, raw: unknown): ComplianceVa
     case 'list': {
       const l = asList(raw);
       if (!l) return null;
-      // فهرست سالها فقط اعداد معتبر میپذیرد
+      // فهرست سال‌ها فقط اعداد معتبر میپذیرد
       if (def.key === 'equiv_transition_entry_years') {
         return l.map(Number).filter(n => Number.isFinite(n) && n > 1300 && n < 1500);
       }
@@ -354,9 +354,9 @@ function guardOf(def: PolicyDef, ctx: ComplianceContext): Guard {
 }
 
 /**
- * حلِ نهایی سیاستها. خالص و قطعی: همان ورودی همیشه همان خروجی میدهد.
- * وقتی هیچ اورراید/پیکربندی وجود نداشته باشد ⇒ دقیقاً پیشفرض قانونی، بدون
- * هیچ تغییر رفتاری برای آییننامههای قدیمی (مادهٔ ۵۳).
+ * حلِ نهایی سیاست‌ها. خالص و قطعی: همان ورودی همیشه همان خروجی میدهد.
+ * وقتی هیچ اورراید/پیکربندی وجود نداشته باشد ⇒ دقیقاً پیش‌فرض قانونی، بدون
+ * هیچ تغییر رفتاری برای آیین‌نامههای قدیمی (مادهٔ ۵۳).
  */
 export function resolveCompliance(ctx: ComplianceContext, layers: ComplianceLayers = {}): ResolvedCompliance {
   const legal = legalDefaults(ctx);
@@ -373,7 +373,7 @@ export function resolveCompliance(ctx: ComplianceContext, layers: ComplianceLaye
     const candidates: [ComplianceSource, unknown][] = binding
       ? [
           ['override', layers.overrides?.[key]],
-          // لایههای ۲ و ۳ عمداً بعد از قانون میآیند تا نتوانند قانون را دور بزنند
+          // لایه‌های ۲ و ۳ عمداً بعد از قانون میآیند تا نتوانند قانون را دور بزنند
           ['legal', legal[key]],
           ['regulation', layers.regulation?.[key]],
           ['setting', layers.settings?.[key]],
@@ -423,7 +423,7 @@ export function resolveCompliance(ctx: ComplianceContext, layers: ComplianceLaye
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  قواعد خالص derivation — موتورها فقط این توابع را صدا میزنند
+//  قواعد خالص derivation — موتور‌ها فقط این توابع را صدا میزنند
 // ════════════════════════════════════════════════════════════════════════════
 
 /** آیا این کلید «قانون لازمالاجرا» است؟ (برای برچسب پنل مدیر) */
@@ -458,7 +458,7 @@ export function evaluateAbsence(v: ComplianceValues, input: AbsenceInput): Absen
       zeroGrade: false,
       dropFromTerm: v.absence_excused_policy === 'DROP_FROM_TERM',
       threshold: allowed,
-      reason: 'غیبت موجه تأیید شد → درس از مجموع واحدهای نیمسال حذف میشود (مادهٔ ۷).',
+      reason: 'غیبت موجه تأیید شد → درس از مجموع واحد‌های نیمسال حذف میشود (مادهٔ ۷).',
     };
   }
   const exceeded = effective > allowed;
@@ -472,7 +472,7 @@ export function evaluateAbsence(v: ComplianceValues, input: AbsenceInput): Absen
   };
 }
 
-/** مادهٔ ۸: پنجرهٔ اعتراض = تاریخ اعلام نمره + روزهای مقطعی، مگر مهلت صریح مدیر. */
+/** مادهٔ ۸: پنجرهٔ اعتراض = تاریخ اعلام نمره + روز‌های مقطعی، مگر مهلت صریح مدیر. */
 export function gradeObjectionDeadline(v: ComplianceValues, gradeAnnouncedAt: Date | string | null): Date | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(v.grade_objection_explicit_deadline || '')) {
     const d = new Date(v.grade_objection_explicit_deadline + 'T23:59:59');
@@ -490,8 +490,8 @@ export function gradeObjectionDeadline(v: ComplianceValues, gradeAnnouncedAt: Da
 /** برچسب خوانا برای منبع یک مقدار (پنل مدیر). */
 export const SOURCE_LABELS: Record<ComplianceSource, string> = {
   override: 'اورراید مدیر',
-  regulation: 'پیکربندی آییننامه',
+  regulation: 'پیکربندی آیین‌نامه',
   setting: 'تنظیمات سراسری',
-  legal: 'پیشفرض قانونی',
-  'legal-guard': 'پیشفرض قانونی (محافظتشده)',
+  legal: 'پیش‌فرض قانونی',
+  'legal-guard': 'پیش‌فرض قانونی (محافظتشده)',
 };

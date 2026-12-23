@@ -124,7 +124,7 @@ export async function handlePairingText(
   const digest = sha256hex(param);
   const now = new Date();
   // جست‌وجوی نمایه‌شده روی ستون‌های هش (به‌جای اسکن حافظه‌ای limit(50) که
-  // کدهای معتبرِ فراتر از ۵۰ توکنِ باز را جا می‌انداخت). tokenHash ایندکس
+  // کد‌های معتبرِ فراتر از ۵۰ توکنِ باز را جا می‌انداخت). tokenHash ایندکس
   // دارد (ix_messenger_link_tokens_token)؛ codeHash ایندکس ندارد و افزودنش
   // مهاجرت DB می‌خواهد (خارج از scope این تغییر) — درستیِ تطبیق حفظ است.
   const rows = await db.select().from(messenger_link_tokens).where(and(

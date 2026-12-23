@@ -315,7 +315,7 @@ export const DEMO_ATTENDANCE_PROFESSOR_FALLBACK_NAME = DEMO_PROFESSOR_FALLBACK_N
 export const DEMO_BIOMETRIC_BANNER = {
   title: 'موتور تطبیق هوشمند تردد بیومتریک و پیوستگی کلاس‌ها:',
   statusLabel: '✓ فعال (Chain Matching)',
-  detail: 'اثر انگشت در گیت ورودی (ساعت ۰۷:۴۸) ثبت شده است. برای کلاس‌های متوالی پشت‌سرهم، سیستم به طور خودکار حضور شما را تایید کرده و نیازی به ثبت مکرر اثر انگشت نیست.',
+  detail: 'اثر انگشت در گیت ورودی (ساعت ۰۷:۴۸) ثبت شده است. برای کلاس‌های متوالی پشت‌سرهم، سیستم به‌طور خودکار حضور شما را تایید کرده و نیازی به ثبت مکرر اثر انگشت نیست.',
   ipLabel: 'IP: 192.168.10.45 (شبکه داخلی دانشگاه)',
   payrollNote: 'در فیش حقوقی لحاظ شد.',
 };
@@ -424,11 +424,11 @@ export function demoAttendanceOfferings(): AttendanceCourseOffering[] {
 
   const dataSessions: DemoAttendanceSessionSeed[] = [
     { sessionNo: 1, sessionDate: '۱۴۰۵/۰۷/۱۲', startTime: '۰۸:۰۰', endTime: '۱۰:۰۰', roomName: 'کلاس ۳۰۲ (ویدیو پروژکتور)', topic: 'جلسهٔ ۱ — ساختمان داده‌ها و الگوریتم‌ها: تحلیل الگوریتم‌های بازگشتی', isHeld: true, isMakeUp: false },
-    { sessionNo: 2, sessionDate: '۱۴۰۵/۰۷/۲۶', startTime: '۰۸:۰۰', endTime: '۱۰:۰۰', roomName: 'کلاس ۳۰۲ (ویدیو پروژکتور)', topic: 'جلسهٔ ۲ — ساختمان داده‌ها و الگوریتم‌ها: ساختارهای داده‌ای پایه', isHeld: true, isMakeUp: false, overrides: { 12: { status: 'LATE', lateMinutes: 10 } } },
+    { sessionNo: 2, sessionDate: '۱۴۰۵/۰۷/۲۶', startTime: '۰۸:۰۰', endTime: '۱۰:۰۰', roomName: 'کلاس ۳۰۲ (ویدیو پروژکتور)', topic: 'جلسهٔ ۲ — ساختمان داده‌ها و الگوریتم‌ها: ساختار‌های داده‌ای پایه', isHeld: true, isMakeUp: false, overrides: { 12: { status: 'LATE', lateMinutes: 10 } } },
     { sessionNo: 3, sessionDate: '۱۴۰۵/۰۸/۰۹', startTime: '۰۸:۰۰', endTime: '۱۰:۰۰', roomName: 'کلاس ۳۰۲ (ویدیو پروژکتور)', topic: 'جلسهٔ ۳ — ساختمان داده‌ها و الگوریتم‌ها: درخت‌های AVL', isHeld: true, isMakeUp: false },
   ];
 
-  const studentInfo = DEMO_GRADE_STUDENTS.map(s => ({ id: s.studentId, studentCode: s.studentCode, fullName: s.fullName }));
+  const studentInfo = DEMO_GRADE_STUDENTS.map(s => ({ id: s.studentId, studentCode: s.studentCode, fullName: s.fullName, lastName: s.fullName.split(' ').slice(1).join(' ') }));
 
   const pick = (ids: number[]) =>
     ids.map(id => studentInfo.find(s => s.id === id)).filter((s): s is (typeof studentInfo)[number] => !!s);
@@ -549,7 +549,7 @@ export const DEMO_CONTRACT_DOCUMENT_CODE = 'AF-CON-1405';
 export const DEMO_CONTRACT_DOCUMENT_VERSION = '۲٫۱';
 export const DEMO_CONTRACT_UNIVERSITY_SEAL_CODE = 'DIGITAL-SIG-UNIV-1405';
 export const DEMO_CONTRACT_PAYMENT_NOTE =
-  '۵۰٪ از مبلغ قرارداد پس از برگزاری موفق امتحانات میان‌ترم و ثبت حضور و غیاب منظم به عنوان پیش‌پرداخت، و ۵۰٪ باقیمانده پس از تحویل نهایی نمرات در سامانه گلستان/آفاق و پاسخ‌دهی به کلیه اعتراضات دانشجویان تسویه خواهد شد.';
+  '۵۰٪ از مبلغ قرارداد پس از برگزاری موفق امتحانات میان‌ترم و ثبت حضور و غیاب منظم به‌عنوان پیش‌پرداخت، و ۵۰٪ باقیمانده پس از تحویل نهایی نمرات در سامانه گلستان/آفاق و پاسخ‌دهی به کلیه اعتراضات دانشجویان تسویه خواهد شد.';
 export const DEMO_CONTRACT_DOCUMENT_DATE = '۱۴۰۵/۰۷/۰۱';
 
 export const DEMO_CONTRACT_LINES: ContractView['lines'] = [
@@ -575,6 +575,7 @@ export function demoContractView(input: {
   nationalCode: string;
   staffCode: string;
   academicRank: string;
+  academicBase?: string;
 }): ContractView {
   return {
     contractNo: DEMO_CONTRACT_DOCUMENT_CODE,
@@ -586,6 +587,7 @@ export function demoContractView(input: {
     bankAccountNo: '010123456789',
     staffType: DEMO_CONTRACT_TYPE,
     academicRank: input.academicRank || DEMO_ACADEMIC_RANK,
+    academicBase: input.academicBase || '??',
     degree: 'دکتری مهندسی کامپیوتر',
     departmentName: DEMO_DEPARTMENT_NAME,
     cooperationType: DEMO_CONTRACT_TYPE,

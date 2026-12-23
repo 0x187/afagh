@@ -129,7 +129,7 @@ function callFn(name: string, a: number[]): number {
   }
 }
 
-/** ارزیابی امن یک عبارت ریاضی با متغیرهای داده‌شده */
+/** ارزیابی امن یک عبارت ریاضی با متغیر‌های داده‌شده */
 export function evalFormula(expression: string, ctx: Ctx): number {
   return Parser.evaluate(norm(expression), ctx);
 }
@@ -163,7 +163,7 @@ export function buildContext(f: FormulaRow, c: TuitionContext): Ctx {
   };
 }
 
-/** مبلغ شهریه طبق فرمول (عبارت متنی اولویت دارد؛ وگرنه ثابت + مجموع واحدها) */
+/** مبلغ شهریه طبق فرمول (عبارت متنی اولویت دارد؛ وگرنه ثابت + مجموع واحد‌ها) */
 export function computeTuition(f: FormulaRow, c: TuitionContext): { amount: number; detail: string } {
   const ctx = buildContext(f, c);
   if (f.expression && norm(f.expression)) {
@@ -246,7 +246,7 @@ export async function importFormulas(userId: number, sourceCode: string, tables:
     if (expression) {
       try {
         evalFormula(expression, buildContext({
-          fixedAmount: '0', perUnitTheory: '0', perUnitPractical: '0', perUnitGeneral: '0', variables: r.get(['متغیرها', 'variables']) || null,
+          fixedAmount: '0', perUnitTheory: '0', perUnitPractical: '0', perUnitGeneral: '0', variables: r.get(['متغیر‌ها', 'variables']) || null,
         } as FormulaRow, { units: 12, theoryUnits: 8, practicalUnits: 2, generalUnits: 2, entryYear: 1400, discount: 0 }));
       } catch (e) {
         rep.invalid++;
@@ -269,7 +269,7 @@ export async function importFormulas(userId: number, sourceCode: string, tables:
       perUnitPractical: String(Math.round(num(r.get(['هر واحد عملی', 'واحد عملی', 'per_unit_practical'])) ?? 0)),
       perUnitGeneral: String(Math.round(num(r.get(['هر واحد عمومی', 'واحد عمومی', 'per_unit_general'])) ?? 0)),
       expression: expression || null,
-      variables: r.get(['متغیرها', 'variables']) || null,
+      variables: r.get(['متغیر‌ها', 'variables']) || null,
       note: r.get(['یادداشت', 'توضیحات', 'note']) || null,
       createdByUserId: userId,
       isActive: 1,
@@ -446,7 +446,7 @@ export async function compareItems(runId: number, status?: string) {
 
 /**
  * اعمال فرمول‌های قدیمی روی «قواعد مالی ترم» سامانهٔ جدید.
- * ترم و مقطع از طریق جدول تطبیق کدها ترجمه می‌شوند؛ هر فرمولی که ترم/مقطعش
+ * ترم و مقطع از طریق جدول تطبیق کد‌ها ترجمه می‌شوند؛ هر فرمولی که ترم/مقطعش
  * تطبیق نخورده باشد رد می‌شود و در گزارش می‌آید (هیچ حدسی زده نمی‌شود).
  */
 export async function applyFormulasToRules(
@@ -471,14 +471,14 @@ export async function applyFormulasToRules(
     if (!f.termCode) { skipped.push({ formulaCode: f.formulaCode, reason: 'کد ترم ندارد (فرمول عمومی).' }); continue; }
     const mappedTerm = termMap.get(norm(f.termCode));
     const termId = mappedTerm?.id ?? terms.find(t => norm(t.code) === norm(f.termCode ?? ''))?.id ?? null;
-    if (!termId) { skipped.push({ formulaCode: f.formulaCode, reason: `ترم «${f.termCode}» تطبیق نخورده — در میز تطبیق کدها مشخص کنید.` }); continue; }
+    if (!termId) { skipped.push({ formulaCode: f.formulaCode, reason: `ترم «${f.termCode}» تطبیق نخورده — در میز تطبیق کد‌ها مشخص کنید.` }); continue; }
 
     if (!f.degreeCode) { skipped.push({ formulaCode: f.formulaCode, reason: 'کد مقطع ندارد؛ برای قاعدهٔ مالی ترم، مقطع لازم است.' }); continue; }
     const mappedDeg = degreeMap.get(norm(f.degreeCode));
     const degreeId = mappedDeg?.id
       ?? degrees.find(d => norm(d.code) === norm(mappedDeg?.code ?? f.degreeCode ?? ''))?.id
       ?? null;
-    if (!degreeId) { skipped.push({ formulaCode: f.formulaCode, reason: `مقطع «${f.degreeCode}» تطبیق نخورده — در میز تطبیق کدها مشخص کنید.` }); continue; }
+    if (!degreeId) { skipped.push({ formulaCode: f.formulaCode, reason: `مقطع «${f.degreeCode}» تطبیق نخورده — در میز تطبیق کد‌ها مشخص کنید.` }); continue; }
 
     const perUnit = Math.max(Number(f.perUnitTheory ?? 0), Number(f.perUnitGeneral ?? 0), Number(f.perUnitPractical ?? 0));
     const existing = await db.select({

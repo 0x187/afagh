@@ -12,6 +12,7 @@ import { clearPermissionCache } from '@/lib/permissions-enforcer';
 import { getRateLimitCount, progressiveDelay, rateLimit, releaseRateLimit } from '@/lib/rateLimit';
 import { requestClientIp } from '@/lib/request-context';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STAFF, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
+import { filterActiveRoles } from '@/lib/role-validity-core';
 import {
   degree_level_configs,
   educational_regulations,
@@ -50,7 +51,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return calc.length === known.length && timingSafeEqual(calc, known);
 }
 
-export type SessionUser = { id: number; name: string; roles: string[]; mustChangePassword: boolean; universityId: number | null };
+export type SessionUser = { id: number; name: string; roles: string[]; mustChangePassword: boolean; rememberDevice: boolean; universityId: number | null };
 
 export const SESSION_COOKIE = 'token';
 
@@ -79,7 +80,7 @@ const SESSION_MAX_AGE = SESSION_MAX_HOURS * 3600;
 /**
  * ── ویژگی‌های کوکی نشست ──────────────────────────────────────────────
  *  • httpOnly: همیشه true؛ جاوااسکریپت صفحه (و XSS) به توکن دسترسی ندارد.
- *  • path: '/'؛ نشست در همهٔ مسیرهای برنامه لازم است (کوکی باریک‌تر یعنی
+ *  • path: '/'؛ نشست در همهٔ مسیر‌های برنامه لازم است (کوکی باریک‌تر یعنی
  *    قطع شدن گاردها در بخش‌های دیگر). مسیر باریک‌تر فقط برای کوکی‌های
  *    ترجیحی/فیلتر (مثل afagh_students_nc_filter) مناسب است.
  *  • domain: عمداً ست نمی‌شود (host-only) تا کوکی به زیردامنه‌ها سرایت نکند.
@@ -112,7 +113,7 @@ const SESSION_MAX_AGE = SESSION_MAX_HOURS * 3600;
  *              AFAGH_COOKIE_SAMESITE=auto|lax|none|strict ،
  *              AFAGH_SESSION_COOKIE_PREFIX=host (اختیاری؛ پیش‌فرض خاموش)
  */
-export async function sessionCookieOptions(): Promise<{
+export async function sessionCookieOptions(maxAgeSec?: number): Promise<{
   httpOnly: true; path: string; maxAge: number; secure: boolean; sameSite: 'lax' | 'none' | 'strict';
 }> {
   const env = {
@@ -122,7 +123,9 @@ export async function sessionCookieOptions(): Promise<{
     AFAGH_COOKIE_SAMESITE: process.env.AFAGH_COOKIE_SAMESITE,
   };
   const { secure, sameSite } = sessionTransport(env);
-  return { httpOnly: true, path: '/', maxAge: SESSION_MAX_AGE, secure, sameSite };
+  // maxAgeSec فقط برای نشستِ «به‌خاطرسپرده» بزرگ‌تر می‌شود (SESSION_REMEMBER_DAYS)؛
+  // نشست عادی همان سقف مطلق ۴ ساعته را دارد.
+  return { httpOnly: true, path: '/', maxAge: maxAgeSec ?? SESSION_MAX_AGE, secure, sameSite };
 }
 
 /**
@@ -158,11 +161,11 @@ export function readSessionToken(cookieStore: CookieStore): string | undefined {
  * • نام جدید (`__Host-afagh_session`) فقط وقتی گیت روشن و انتقال Secure
  *   باشد نوشته می‌شود؛ مرورگر کوکی `__Host-` بدون Secure را رد می‌کند.
  * • نام قدیمی (`token`) همیشه نوشته می‌شود تا پروکسی لبه (`proxy.ts` که
- *   فقط `token` را می‌خواند)، مسیرهای محافظت‌شده و هر خوانندهٔ نسل قبل
+ *   فقط `token` را می‌خواند)، مسیر‌های محافظت‌شده و هر خوانندهٔ نسل قبل
  *   نشکنند. حذف این خط، گام بعدی مهاجرت است (بعد از به‌روزرسانی لبه).
  */
-async function writeSessionCookie(cookieStore: CookieStore, token: string): Promise<void> {
-  const opts = await sessionCookieOptions();
+async function writeSessionCookie(cookieStore: CookieStore, token: string, maxAgeSec?: number): Promise<void> {
+  const opts = await sessionCookieOptions(maxAgeSec);
   if (hostSessionCookieEnabled() && opts.secure) {
     // path='/' و نبودِ domain از sessionCookieOptions تأمین می‌شود — الزام __Host-
     cookieStore.set(SESSION_COOKIE_HOST, token, opts);
@@ -196,21 +199,67 @@ function clearSessionCookies(cookieStore: CookieStore): void {
  * آبجکتِ تازه می‌ساخت و کش هرگز برخورد نمی‌کرد — یعنی هیچ سودی نداشت. برای همین
  * تابعِ کش‌شده فقط یک **بولی** می‌گیرد تا کلید همیشه یکتا باشد.
  */
+/** TTL کش نشست + نگهدارندهٔ آن (فاز ۶ — بار ۲۰۰۰ نفر؛ see getSessionUserCached) */
+const SESSION_CACHE_TTL_MS = 15_000;
+const sessionLookupCache = new Map<string, { at: number; user: SessionUser }>();
+
+/**
+ * مدتِ «این دستگاه را به خاطر بسپار» (روز) — ۰ یعنی گزینه در صفحهٔ ورود نمایش
+ * داده نمی‌شود. سقف ۳۶۵ روز تا نشست عملاً ابدی نشود.
+ */
+export async function rememberDeviceDays(): Promise<number> {
+  const { getNumber } = await import('@/lib/settings');
+  const n = await getNumber('SESSION_REMEMBER_DAYS', 30).catch(() => 30);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(Math.floor(n), 365);
+}
+
+/**
+ * آیا اجبارِ تغییر رمزِ اولیه برای این نقش‌ها اعمال شود؟
+ * • کارکنان (هر ترکیبی که «فقط دانشجو» نباشد) همیشه ملزم‌اند.
+ * • برای دانشجوی محض، تنظیم STUDENT_FORCE_PASSWORD_CHANGE تصمیم می‌گیرد
+ *   (پیش‌فرض روشن = رفتار قبلی). در خطای خواندن تنظیمات، امن‌تر آن است که اجبار بماند.
+ */
+async function mustChangeEnforced(userRoles: string[]): Promise<boolean> {
+  const studentOnly = userRoles.length > 0 && userRoles.every((r) => r === 'STUDENT');
+  if (!studentOnly) return true;
+  const { getBool } = await import('@/lib/settings');
+  return getBool('STUDENT_FORCE_PASSWORD_CHANGE').catch(() => true);
+}
+
 const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): Promise<SessionUser | null> => {
   const cookieStore = await cookies();
   // DUAL-READ: نام جدید (__Host-afagh_session) در اولویت، سپس نام قدیمی token
   const token = readSessionToken(cookieStore);
   if (!token) return null;
+
+  // 🚀 کش درون-پروسه‌ای (فاز ۶ — بار ۲۰۰۰ نفر): کوئری چهارتاییِ نشست گرم‌ترین
+  //    نقطهٔ هر درخواست runtime بود (join چهارتایی + sha256 در هر heartbeat/
+  //    autosave). کش per-worker با TTL کوتاه، ~۹۹٪ ضربه‌ها را حذف میکند.
+  //    امنیت: خروج/ابطال نشست حداکثر TTL در ورکرهای دیگر با تأخیر اعمال
+  //    میشود (TTL=۱۵ ثانیه؛ مستند در runbook). ورودی نامعتبر کش نمیشود.
+  const tokenHash = sha256(token);
+  const hit = sessionLookupCache.get(tokenHash);
+  if (hit && Date.now() - hit.at < SESSION_CACHE_TTL_MS) {
+    const u = hit.user;
+    if (!allowPendingPasswordChange && u.mustChangePassword) return null;
+    return u;
+  }
+
   const rows = await db
     .select({
       id: users.id, firstName: users.firstName, lastName: users.lastName, role: roles.code,
       mustChangePassword: users.mustChangePassword, isActive: users.isActive, universityId: users.universityId,
+      rememberDevice: sessions.rememberDevice,
+      // اعتبار زمانی نقش (بخش B — ردیف ۱۳): تهی = بدون محدودیت
+      roleValidFrom: user_roles.validFrom,
+      roleValidUntil: user_roles.validUntil,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .leftJoin(user_roles, eq(user_roles.userId, users.id))
     .leftJoin(roles, eq(roles.id, user_roles.roleId))
-    .where(and(eq(sessions.token, sha256(token)), gt(sessions.expiresAt, new Date())));
+    .where(and(eq(sessions.token, tokenHash), gt(sessions.expiresAt, new Date())));
   if (!rows.length) return null;
   // ⛔ غیرفعال‌سازیِ «کامل» کاربر: نشستِ باز هم بی‌اعتبار است، نه فقط ورودِ بعدی.
   //    اینجا همهٔ کانال‌های مبتنی بر کوکی (وب، کارتابل، اکشن‌ها و APIها) قطع می‌شوند.
@@ -219,16 +268,44 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
     return null;
   }
   // 🔒 تغییر اجباری رمز: تا تغییر رمز، هیچ گارد عمومی نشست معتبر نمی‌بیند.
-  if (rows[0].mustChangePassword === 1 && !allowPendingPasswordChange) return null;
-  return {
+  //    (برای دانشجویان، مدیر می‌تواند این اجبار را از تنظیمات خاموش کند.)
+  // یک نقش ممکن است چند سطر user_roles داشته باشد — تکراری‌ها را حذف می‌کنیم
+  // تا نشان‌های نقش در هدر دو بار نمایش داده نشوند.
+  // 🔐 اعتبار زمانی نقش (بخش B — ردیف ۱۳): نقش‌های منقضی/شروع‌نشده اینجا حذف
+  //    می‌شوند و به هیچ گاردی نمی‌رسند. رفتار پیشین برای ردیف‌های بدون بازه حفظ است.
+  //    هر سطر همانا یک ردیف user_roles است (role + بازهٔ اعتبار همان سطر).
+  const activeRoles = [
+    ...new Set(
+      filterActiveRoles(
+        rows.map(r => ({ role: r.role, validFrom: r.roleValidFrom, validUntil: r.roleValidUntil })),
+        new Date(),
+      )
+        .map(r => r.role)
+        .filter(Boolean),
+    ),
+  ] as string[];
+  const mustChange = rows[0].mustChangePassword === 1
+    ? await mustChangeEnforced(activeRoles)
+    : false;
+  if (mustChange && !allowPendingPasswordChange) return null;
+  const sessionUser: SessionUser = {
     id: rows[0].id,
     name: rows[0].firstName + ' ' + rows[0].lastName,
-    // یک نقش ممکن است چند سطر user_roles داشته باشد — تکراری‌ها را حذف می‌کنیم
-    // تا نشان‌های نقش در هدر دو بار نمایش داده نشوند.
-    roles: [...new Set(rows.map(r => r.role).filter(Boolean))] as string[],
-    mustChangePassword: rows[0].mustChangePassword === 1,
+    roles: activeRoles,
+    mustChangePassword: mustChange,
+    rememberDevice: rows[0].rememberDevice === 1,
     universityId: rows[0].universityId ?? null,
   };
+  // 🚀 فقط نشستِ سالم کش میشود (isActive/mustChange از قبل فیلتر شدهاند)
+  sessionLookupCache.set(tokenHash, { at: Date.now(), user: sessionUser });
+  if (sessionLookupCache.size > 5000) {
+    // سقف حافظه: قدیمیترینها را دور بریز (بار ۲۰۰۰ نفر × چند ورکر امن است)
+    for (const k of sessionLookupCache.keys()) {
+      if (sessionLookupCache.size <= 4000) break;
+      sessionLookupCache.delete(k);
+    }
+  }
+  return sessionUser;
 });
 
 /** امضای عمومی — بدون تغییر برای ۱۱۹ نقطهٔ فراخوانیِ موجود. */
@@ -390,7 +467,7 @@ async function ensureDemoUser(nc: string) {
     }
     // 🔴 قبلاً اینجا بدون هیچ ترمیمی برمی‌گشتیم — ردیف students هرگز ساخته نمی‌شد
     if (demo.isStudent) await ensureDemoStudentRecord(u.id, nc);
-    // 🔗 فاز ۱۱: اتصال گروه در ورودهای بعدی هم idempotent اعمال می‌شود
+    // 🔗 فاز ۱۱: اتصال گروه در ورود‌های بعدی هم idempotent اعمال می‌شود
     if (demo.staffCode && demo.departmentCode) {
       const [stRow] = await db.select({ id: staff.id }).from(staff).where(eq(staff.userId, u.id)).limit(1);
       if (stRow) await linkDemoDepHead(stRow.id, demo.departmentCode);
@@ -445,7 +522,7 @@ async function ensureDemoUser(nc: string) {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const MAX_SESSIONS_PER_USER = 8;
 
-/** نگاشت فایل مبدأ: کد استاد → کد ملی (فقط سرور). معکوسش برای گسترش کاندیداهای ورود. */
+/** نگاشت فایل مبدأ: کد استاد → کد ملی (فقط سرور). معکوسش برای گسترش کاندیدا‌های ورود. */
 import { STAFF_NC_MAP } from '@/lib/staff-nc-map.generated';
 import { toEnDigits } from '@/lib/persian-search';
 const NC_TO_CODES = new Map<string, string[]>();
@@ -455,25 +532,56 @@ for (const [code, nc] of Object.entries(STAFF_NC_MAP)) {
   else NC_TO_CODES.set(nc, [code]);
 }
 
+/**
+ * کدهای پرسنلیِ متصل به یک شناسه (گسترش هم‌شخصی از روی کد ملی):
+ * شناسه کد پرسنلی باشد → همهٔ کدهای همان شخص؛ شناسه کد ملی باشد → کدهای او.
+ * کد ملیِ دانشجویان در این نگاشت نیست (درست مثل خودِ ورود با رمز).
+ */
+export function linkedStaffCodes(identifier: string): string[] {
+  const out = new Set<string>();
+  const ownNc = STAFF_NC_MAP[identifier];
+  if (ownNc) for (const c of NC_TO_CODES.get(ownNc) ?? []) out.add(c);
+  for (const c of NC_TO_CODES.get(identifier) ?? []) out.add(c);
+  return [...out];
+}
+
 export type LoginCandidate = {
   id: number; name: string; staffCodes: string[]; universityTitle: string | null; roles: string[];
 };
 
 /** صدور نشست برای کاربرِ مشخص (پس از احراز هویت) — تنها محل ساخت sessions */
-export async function issueSessionFor(userId: number): Promise<{ mustChange: boolean }> {
+export async function issueSessionFor(userId: number, opts?: { remember?: boolean }): Promise<{ mustChange: boolean }> {
   const [u] = await db.select({ mustChangePassword: users.mustChangePassword }).from(users).where(eq(users.id, userId)).limit(1);
   if (!u) throw new Error('کاربر یافت نشد.');
   const token = randomBytes(32).toString('hex');
 
-  // ── ضد تثبیت نشست (session fixation): همهٔ نشست‌های قبلی کاربر باطل می‌شود ──
-  //    تا کوکیِ مهاجم‌نشانی‌شده پس از ورود قربانی قابل سوءاستفاده نباشد.
-  await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-  await db.delete(sessions).where(eq(sessions.userId, userId));
+  // ── «این دستگاه را به خاطر بسپار» ──
+  // فقط وقتی تنظیمات اجازه بدهد (SESSION_REMEMBER_DAYS > 0) و کاربر خواسته باشد؛
+  // در غیر این صورت همان سقف مطلقِ کوتاه (۴ ساعت) اعمال می‌شود.
+  const rememberDays = opts?.remember ? await rememberDeviceDays().catch(() => 0) : 0;
+  const remember = rememberDays > 0;
+  const ttlSec = remember ? rememberDays * 86400 : SESSION_MAX_AGE;
 
-  await db.insert(sessions).values({ token: sha256(token), userId, expiresAt: new Date(Date.now() + SESSION_MAX_AGE * 1000) });
+  // ── ضد تثبیت نشست (session fixation): نشست‌های قبلی همان دستگاه باطل می‌شود ──
+  //    تا کوکیِ مهاجم‌نشانی‌شده پس از ورود قربانی قابل سوءاستفاده نباشد.
+  //    استثنا: نشستِ «به‌خاطرسپرده» (گوشی شخصی) با ورود روی دستگاه دیگر باطل نمی‌شود؛
+  //    وگرنه همان شکایتِ «هر بار باید دوباره وارد شوم» برمی‌گشت.
+  await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
+  if (remember) {
+    await db.delete(sessions).where(and(eq(sessions.userId, userId), eq(sessions.rememberDevice, 0)));
+  } else {
+    await db.delete(sessions).where(eq(sessions.userId, userId));
+  }
+
+  await db.insert(sessions).values({
+    token: sha256(token),
+    userId,
+    rememberDevice: remember ? 1 : 0,
+    expiresAt: new Date(Date.now() + ttlSec * 1000),
+  });
   const cookieStore = await cookies();
   // DUAL-WRITE: نام جدید (اگر گیت روشن و Secure) + نام قدیمی همیشه
-  await writeSessionCookie(cookieStore, token);
+  await writeSessionCookie(cookieStore, token, ttlSec);
   // 🔓 ورودِ موفق یعنی احراز هویت تازه: هر قفل بیکاریِ باقی‌مانده از نشست/دستگاه
   // قبلی باید پاک شود، وگرنه کاربر بلافاصله بعد از لاگین همان «صفحه قفل» را
   // می‌بیند و مجبور است رمز را دوباره بزند (قفل per-user بود، نه per-session).
@@ -481,11 +589,18 @@ export async function issueSessionFor(userId: number): Promise<{ mustChange: boo
   const { clearSessionLock } = await import('@/lib/session-lock');
   await clearSessionLock(userId).catch(() => {});
   // حساب تازه‌پذیرش‌شده با رمز پیش‌فرض → اجبار به تغییر رمز در اولین ورود
-  return { mustChange: u.mustChangePassword === 1 };
+  // (برای دانشجویان تابع تنظیم STUDENT_FORCE_PASSWORD_CHANGE؛ کارکنان همیشه)
+  let mustChange = false;
+  if (u.mustChangePassword === 1) {
+    const rls = await db.select({ code: roles.code }).from(user_roles)
+      .innerJoin(roles, eq(roles.id, user_roles.roleId)).where(eq(user_roles.userId, userId));
+    mustChange = await mustChangeEnforced(rls.map((r) => r.code).filter(Boolean) as string[]);
+  }
+  return { mustChange };
 }
 
 /** خلاصهٔ نمایشی حساب‌ها برای صفحهٔ «انتخاب حساب» (فقط حساب‌هایی که رمز درست بوده) */
-async function candidateSummaries(userIds: number[]): Promise<LoginCandidate[]> {
+export async function candidateSummaries(userIds: number[]): Promise<LoginCandidate[]> {
   const out: LoginCandidate[] = [];
   for (const id of userIds) {
     const [u] = await db
@@ -521,14 +636,14 @@ export class LoginRateLimitError extends Error {
 }
 
 export async function login(
-  identifier: string, password: string,
+  identifier: string, password: string, remember = false,
 ): Promise<{ ok: boolean; error?: string; mustChange?: boolean; needChoice?: boolean; token?: string; candidates?: LoginCandidate[] }> {
   // ── M-1: محدودیت تلاش ورود — دو لایه تا قفل یک حساب به حساب دیگر سرایت نکند:
   //   ۱) per-IP (۱۰۰/۱۰دقیقه؛ بالای سقف، رد سخت با LoginRateLimitError)
   //   ۲) per-account (۵/۱۰دقیقه + تأخیر تصاعدی؛ قفل همان پیام عمومی رمز نادرست را می‌دهد)
   // هر تلاش «پیش از scrypt» رزرو می‌شود (INCR) و فقط در صورت موفقیت آزاد می‌شود —
   // بدین ترتیب درخواست‌های همزمان نمی‌توانند از سقف عبور کنند.
-  // شناسه ممکن است با کیبورد فارسی تایپ شده باشد (ارقام ۰-۹)؛ همهٔ کدهای
+  // شناسه ممکن است با کیبورد فارسی تایپ شده باشد (ارقام ۰-۹)؛ همهٔ کد‌های
   // سیستمی انگلیسی‌اند پس اول نرمال می‌کنیم تا ورود اول شکست نخورد.
   const clean = toEnDigits(identifier.trim());
   // IP فقط از مسیر HMAC-احراز‌شدهٔ پروکسی خوانده می‌شود؛ هدر جعل‌پذیر هرگز.
@@ -556,7 +671,7 @@ export async function login(
   // 🔒 ورود با کدملی حذف شد (کدملی روی حساب‌های چندگانهٔ یک نفر تکراری است و
   // تعارض ورود می‌ساخت) — حتی در حالت دمو؛ حساب‌های دمو با کد پرسنلی/دانشجویی
   // وارد می‌شوند. کدپرسنلی در سطح دانشگاه یکتاست؛ یک نفر ممکن
-  // است چند حساب داشته باشد — همهٔ کاندیداها را به ترتیب id امتحان می‌کنیم.
+  // است چند حساب داشته باشد — همهٔ کاندیدا‌ها را به ترتیب id امتحان می‌کنیم.
   const cands: typeof users.$inferSelect[] = [];
   const seen = new Set<number>();
   const byStaff = await db
@@ -581,10 +696,7 @@ export async function login(
   // ── گسترش هم‌شخصی: اگر شناسه کدملی/کدپرسنلیِ یک نفرِ دوکده باشد،
   // حساب‌های linked او هم کاندیدا می‌شوند؛ ورود به هر حساب فقط با رمزِ همان حساب.
   // (مثلاً با کدملی 2754765824 و رمزِ 901101 وارد کارتابلِ 901101 می‌شوی.)
-  const linkedCodes = new Set<string>();
-  const ownNc = STAFF_NC_MAP[clean];
-  if (ownNc) for (const c of NC_TO_CODES.get(ownNc) ?? []) linkedCodes.add(c);
-  for (const c of NC_TO_CODES.get(clean) ?? []) linkedCodes.add(c);
+  const linkedCodes = new Set(linkedStaffCodes(clean));
   if (linkedCodes.size) {
     const linked = await db
       .select({ user: users })
@@ -622,7 +734,7 @@ export async function login(
   }
   await releaseReservation();
   if (matched.length === 1) {
-    const { mustChange } = await issueSessionFor(matched[0].id);
+    const { mustChange } = await issueSessionFor(matched[0].id, { remember });
     return { ok: true, mustChange };
   }
   // یک شناسه، چند حسابِ هم‌رمز → کاربر خودش انتخاب می‌کند وارد کدام کارتابل شود.
@@ -645,7 +757,7 @@ export async function login(
 
 /** انتخاب حساب پس از مرحلهٔ «چند حساب با یک شناسه» — توکن امضاشدهٔ ۵دقیقه‌ای */
 export async function chooseLoginAccount(
-  token: string, userId: number,
+  token: string, userId: number, remember = false,
 ): Promise<{ ok: boolean; error?: string; mustChange?: boolean }> {
   const rl = await rateLimit(`choose:${(await requestClientIp()) ?? UNKNOWN_CLIENT_IP}`, 10, 10 * 60);
   if (!rl.ok) {
@@ -658,7 +770,7 @@ export async function chooseLoginAccount(
   if (!allowed.includes(userId)) return { ok: false, error: 'حساب معتبر نیست.' };
   const [u] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!u || !u.isActive) return { ok: false, error: 'حساب غیرفعال است.' };
-  const { mustChange } = await issueSessionFor(userId);
+  const { mustChange } = await issueSessionFor(userId, { remember });
   return { ok: true, mustChange };
 }
 
@@ -693,7 +805,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
   return { ok: true };
 }
 
-/** ابطال همهٔ نشست‌های یک کاربر — برای رویدادهای حساس (غیرفعال‌سازی، تغییر نقش، ریست رمز توسط ادمین) */
+/** ابطال همهٔ نشست‌های یک کاربر — برای رویداد‌های حساس (غیرفعال‌سازی، تغییر نقش، ریست رمز توسط ادمین) */
 export async function invalidateUserSessions(userId: number): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
 }
@@ -741,6 +853,47 @@ export async function endCurrentSession(): Promise<void> {
   }
 }
 
+/**
+ * عمر نشستِ جاری به دقیقه — از `sessions.createdAt` (ردیف دیتابیس).
+ *
+ * چرا دیتابیس و نه Redis: کلید فعالیت (`sessseen:{userId}`) per-user است و
+ * لمسِ پس از ورود ممکن است در workerِ دیگری گم شود و مقدار کهنهٔ پیش از
+ * لاگین باقی بماند؛ layout با آن مقدارِ کهنه نشستِ تازه را منقضی می‌کرد
+ * («ورود زدم، بلافاصله بیرونم کرد»). ردیف نشست و `createdAt` آن تنها
+ * سیگنالی است که ساختِ همین نشست را بی‌ابهام ثابت می‌کند.
+ */
+export async function currentSessionAgeMinutes(): Promise<number | null> {
+  const cookieStore = await cookies();
+  const token = readSessionToken(cookieStore);
+  if (!token) return null;
+  const [row] = await db
+    .select({ createdAt: sessions.createdAt })
+    .from(sessions)
+    .where(eq(sessions.token, sha256(token)))
+    .limit(1);
+  if (!row?.createdAt) return null;
+  const ms = Date.now() - new Date(row.createdAt).getTime();
+  return Number.isFinite(ms) ? Math.max(0, ms / 60_000) : null;
+}
+
+/**
+ * ترمیم نشستِ تازه پیش از هر ارزیابی قفل — پیش از هر ارزیابی قفل صدا زده می‌شود:
+ * اگر نشست جاری تازه‌تر از سقفِ reauth (و دست‌کم سقفِ قفل بیکاری) است،
+ * یعنی همین حالا با رمز/کد تأیید وارد شده و هر مقدارِ کهنه‌ای در Redis
+ * (هم زمان فعالیت و هم پرچم صریح قفلِ نشست قبلی) «قفل/غیبت» نیست؛ کل قفل
+ * با نوشتن اجباری برداشته می‌شود (`clearSessionLock`) تا ارزیابی‌های بعدی
+ * روی مقدار درست تصمیم بگیرند. نشستِ قدیمی (غیبت واقعی) دست‌نخورده
+ * می‌ماند و مثل قبل منقضی/قفل می‌شود.
+ */
+export async function healFreshSessionActivity(userId: number, lockMin: number): Promise<void> {
+  const age = await currentSessionAgeMinutes().catch(() => null);
+  if (age == null) return;
+  const { resolveReauthMinutes, clearSessionLock } = await import('@/lib/session-lock');
+  const reauthMin = await resolveReauthMinutes(lockMin).catch(() => 0);
+  const threshold = Math.max(reauthMin, lockMin);
+  if (threshold > 0 && age < threshold) await clearSessionLock(userId).catch(() => {});
+}
+
 /** گیت نقش در layout ها — ریدایرکت به پورتال درست (سه داشبورد ایزوله — سند §۲۸۶۵) */
 export async function requireRole(allowed: string[]): Promise<SessionUser> {
   const u = await getSessionUser({ allowPendingPasswordChange: true });
@@ -758,13 +911,31 @@ export async function requireRole(allowed: string[]): Promise<SessionUser> {
  */
 export const homeFor = homeForRoute;
 
+/** 🚀 کش پروندهٔ دانشجو (فاز ۶ — بار ۲۰۰۰ نفر): گرم‌ترین مسیر runtime
+ *    (heartbeat/autosave/state) در هر درخواست این را میخواهد؛ رکورد دانشجو
+ *    در طول آزمون ثابت است. TTL=۵ دقیقه، per-worker. */
+const STUDENT_CACHE_TTL_MS = 5 * 60_000;
+type StudentRow = typeof students.$inferSelect;
+const studentByUserCache = new Map<number, { at: number; row: StudentRow }>();
+
 export async function getStudentByUser(userId: number) {
+  const hit = studentByUserCache.get(userId);
+  if (hit && Date.now() - hit.at < STUDENT_CACHE_TTL_MS) return hit.row;
   // یک کاربر می‌تواند چند پروندهٔ دانشجویی داشته باشد (مثلاً یک NO_SHOW قدیمی
   // + یک ACTIVE جدید). بدون ترتیب، limit(1) پروندهٔ اشتباه را برمی‌دارد و پنل
   // در همهٔ ترم‌ها خالی نشان می‌دهد — پس ACTIVE اول، بعد جدیدترین.
   const [s] = await db.select().from(students).where(eq(students.userId, userId))
     .orderBy(sql`CASE WHEN ${students.status} = 'ACTIVE' THEN 0 ELSE 1 END`, desc(students.id)).limit(1);
-  if (s) return s;
+  if (s) {
+    studentByUserCache.set(userId, { at: Date.now(), row: s });
+    if (studentByUserCache.size > 6000) {
+      for (const k of studentByUserCache.keys()) {
+        if (studentByUserCache.size <= 5000) break;
+        studentByUserCache.delete(k);
+      }
+    }
+    return s;
+  }
   // ── خودترمیم: اگر کاربر دمو است ولی رکورد دانشجویی ندارد (مشکل شناخته‌شدهٔ
   //    نصب تازه)، پرونده را همان لحظه می‌سازیم تا صفحه‌ها «پرونده یافت نشد» ندهند.
   try {

@@ -13,7 +13,7 @@ import { assertCsrf } from '@/lib/security';
 //  DELETE /api/admin/council/decisions?id=   → حذف مصوبه
 //
 //  جداول: council_meetings + council_decisions (schema-council.ts)
-//  قراردادها: src/lib/council.ts — نوع/وضعیت فارسی = مقدار ذخیره‌شده
+//  قرارداد‌ها: src/lib/council.ts — نوع/وضعیت فارسی = مقدار ذخیره‌شده
 // ══════════════════════════════════════════════════════════════════════
 import { NextRequest, NextResponse } from 'next/server';
 import { and, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm';

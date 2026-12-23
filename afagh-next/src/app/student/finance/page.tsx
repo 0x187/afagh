@@ -1,11 +1,11 @@
+import { toJalaliDisplay } from '@/lib/shamsi';
 import { desc, eq, and } from 'drizzle-orm';
 import { db } from '@/db';
-import { degree_level_configs, notifications, students, universities } from '@/db/schema';
+import { degree_level_configs, notifications, payment_transactions, students, universities } from '@/db/schema';
 import FinancialTranscript from '@/components/FinancialTranscript';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getStudentFinance } from '@/lib/finance-engine';
 import { getFinanceStatementApproval } from '@/lib/finance-approval';
-import FinancialTranscriptFlat from '@/components/FinancialTranscriptFlat';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { buildTranscriptCourses } from '@/lib/transcript-courses';
 import { toNum, transcriptTotals } from '@/lib/finance-rules';
@@ -14,10 +14,14 @@ import { isDemoStudentUser } from '@/lib/demo-accounts';
 import { getPublicBaseUrl, getSetting } from '@/lib/settings';
 import { issueFinanceStatementToken } from '@/lib/verification';
 import { qrSvg } from '@/lib/qr';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
+import { issueShortCode } from '@/lib/verify-short-code';
+import { faDigits } from '@/lib/calendar';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
 import { DemoFinance } from '../demo-sections';
+import PaymentPanel from './PaymentPanel';
+import PaymentHistory from './PaymentHistory';
+import { evaluateEnrollmentPaymentPolicy, resolveCurrentTermId } from '@/lib/enrollment-payment-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,22 +29,19 @@ const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
 /** تاریخ شمسی خوانا؛ تهی → خط تیره */
 function jdate(d: string | Date | null | undefined): string {
-  if (!d) return '—';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
+  // گارد شمسی: برچسب ذخیرهشده («1405-10-22») را سالِ میلادی تفسیر نکن.
+  return toJalaliDisplay(d);
 }
 
 /**
- * رویدادهای مالی که برای دانشجو نمایش داده می‌شوند.
+ * رویداد‌های مالی که برای دانشجو نمایش داده می‌شوند.
  *
  * تنها FINANCE_CHEQUE_DUE در سامانه تولید می‌شود (توسط پویش یادآوری چک).
  * اگر رویداد مالی تازه‌ای اضافه شد، باید اینجا هم ثبت شود.
  */
 const STUDENT_EVENTS = ['FINANCE_CHEQUE_DUE'];
 
-export default async function StudentFinancePage({ searchParams }: { searchParams: Promise<{ record?: string; format?: string }> }) {
+export default async function StudentFinancePage({ searchParams }: { searchParams: Promise<{ record?: string; pay?: string }> }) {
   const user = await requireRole(['STUDENT']);
   const picked = await getStudentByUser(user.id);
   if (!picked) return <p className="card p-6 text-center text-slate-500">پروندهٔ دانشجویی یافت نشد.</p>;
@@ -63,8 +64,6 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
 
   const sp = await searchParams;
   const wantedRecordId = Number(sp?.record ?? 0) || 0;
-  // قالب سند: «نوع الف» = کارتی (پیش‌فرض) · «نوع ب» = تخت و فشرده
-  const flatView = sp?.format === 'flat';
   let active = picked;
   if (wantedRecordId && wantedRecordId !== picked.id && myRecords.some(r => r.id === wantedRecordId)) {
     const [alt] = await db
@@ -109,6 +108,34 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
     ? scope.terms.find(t => t.id === scope.selectedId) ?? null
     : null;
 
+  // ── پرداخت آنلاین: وضعیت قفلِ انتخاب واحد + تراکنش‌های خودِ دانشجو ──
+  // خطا‌ها نباید کل صفحهٔ مالی را بشکنند (پرداخت قابلیتِ تازه‌ای است).
+  const paymentTermId = selectedTerm?.id ?? await resolveCurrentTermId(me.universityId).catch(() => null);
+  const paymentTermTitle = selectedTerm?.title
+    ?? scope.terms.find(t => t.id === paymentTermId)?.title
+    ?? '';
+  const [paymentState, paymentRows] = await Promise.all([
+    paymentTermId
+      ? evaluateEnrollmentPaymentPolicy({ studentId: me.id, termId: paymentTermId, universityId: me.universityId }).catch(() => null)
+      : Promise.resolve(null),
+    db
+      .select({
+        id: payment_transactions.id,
+        createdAt: payment_transactions.createdAt,
+        amount: payment_transactions.amount,
+        status: payment_transactions.status,
+        gatewayStatus: payment_transactions.gatewayStatus,
+        bankRefId: payment_transactions.bankRefId,
+        authority: payment_transactions.authority,
+        description: payment_transactions.description,
+      })
+      .from(payment_transactions)
+      .where(eq(payment_transactions.studentId, me.id))
+      .orderBy(desc(payment_transactions.id))
+      .limit(20)
+      .catch(() => []),
+  ]);
+
   const transcript = selectedTerm
     ? fin.transcript.filter(t => t.termId === selectedTerm.id)
     : fin.transcript;
@@ -127,6 +154,11 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
     courses: courseMap[t.termId]?.lines ?? [],
     coursesBasis: courseMap[t.termId]?.basis,
     tariffGroupCode: courseMap[t.termId]?.tariffGroupCode ?? null,
+    // چهار کد سربرگ ترم کارنامهٔ نوع الف (همگی از دیتابیس، هیچ عددی سختکد نشده)
+    variablePriceCode: courseMap[t.termId]?.variablePriceCode ?? null,
+    fixedPriceCode: courseMap[t.termId]?.fixedPriceCode ?? null,
+    initialFixedPriceCode: courseMap[t.termId]?.initialFixedPriceCode ?? null,
+    initialVariablePriceCode: courseMap[t.termId]?.initialVariablePriceCode ?? null,
   }));
 
   const remindDays = Math.max(0, Math.round(toNum(remindDaysRaw) || 0));
@@ -154,11 +186,13 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
   let stmtVerifyUrl: string | null = null;
   let stmtQr = '';
   let stmtExpiresAt: string | null = null;
+  let stmtCode: string | null = null;
   if (approval) {
     try {
       const issued = await issueFinanceStatementToken(user.id, { id: me.id, code: me.studentCode, universityId: me.universityId });
       stmtVerifyUrl = `${publicBaseUrl}/verify-finance/${encodeURIComponent(issued.token)}`;
       stmtExpiresAt = issued.expiresAt;
+      stmtCode = await issueShortCode(issued.token, 'FINANCE', issued.expiresAt);
       try {
         stmtQr = await qrSvg(stmtVerifyUrl, { errorCorrectionLevel: 'M' });
       } catch (err) {
@@ -188,7 +222,7 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
       amount: toNum(l.amount), installments: l.installments, status: l.status,
     })),
     verifyBlock: stmtVerifyUrl ? (
-      <FinanceVerifyBlock url={stmtVerifyUrl} qr={stmtQr} expiresAt={stmtExpiresAt} />
+      <FinanceVerifyBlock url={stmtVerifyUrl} qr={stmtQr} expiresAt={stmtExpiresAt} code={stmtCode} />
     ) : undefined,
   };
 
@@ -200,7 +234,7 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
           {myRecords.map(r => (
             <a
               key={r.id}
-              href={`/student/finance?record=${r.id}${flatView ? '&format=flat' : ''}`}
+              href={`/student/finance?record=${r.id}`}
               className={`rounded-lg border px-2.5 py-1 font-bold ${r.id === me.id
                 ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
                 : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
@@ -213,55 +247,27 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
       )}
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
-          <h1 className="font-extrabold text-slate-800 text-base sm:text-lg">💳 امور مالی من</h1>
+          <h1 className="font-extrabold text-slate-800 text-base sm:text-lg"><span aria-hidden="true">💳</span> امور مالی من</h1>
           <p className="text-xs text-slate-500 mt-1">کارنامهٔ مالی ترم‌به‌ترم، چک‌ها و وام‌ها</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* نوع سند: الف = کارتی · ب = تخت و فشرده */}
-          <div className="flex overflow-hidden rounded-lg border border-slate-300 text-xs font-bold">
-            <a
-              href={`/student/finance?${new URLSearchParams({ ...(wantedRecordId ? { record: String(wantedRecordId) } : {}) }).toString()}`}
-              className={!flatView ? 'bg-slate-800 px-3 py-1.5 text-white' : 'bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50'}
-            >
-              نوع الف
-            </a>
-            <a
-              href={`/student/finance?${new URLSearchParams({ ...(wantedRecordId ? { record: String(wantedRecordId) } : {}), format: 'flat' }).toString()}`}
-              className={flatView ? 'border-r border-slate-300 bg-slate-800 px-3 py-1.5 text-white' : 'border-r border-slate-300 bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50'}
-            >
-              نوع ب
-            </a>
-          </div>
           <PrintTranscriptButton orientation="portrait" />
         </div>
       </div>
 
-      {/* وضعیت اعتبار سند + مسیر تأیید کارشناس مالی */}
-      <div className={`print:hidden rounded-xl border p-3 text-xs ${approval ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
-        {approval ? (
-          <p className="font-bold leading-6">
-            ✅ این کارنامه <b>تأیید کارشناس امور مالی</b> را دارد و نسخهٔ دارای رمز استعلام (QR) در چاپ شما درج می‌شود.
-            {approval.trackingCode ? <span className="font-mono text-2xs"> (کد رهگیری: {approval.trackingCode})</span> : null}
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-bold leading-6">
-              ⚠️ این نسخه <b>غیرقابل استناد</b> است. برای چاپ معتبر با رمز استعلام (QR)، درخواست تأیید کارنامهٔ مالی ثبت کنید تا کارشناس امور مالی آن را تأیید کند.
-            </p>
-            <a
-              href="/student/requests?process=FINANCE_STATEMENT"
-              className="shrink-0 rounded-lg bg-amber-700 px-3 py-1.5 text-2xs font-bold text-white transition hover:bg-amber-800"
-            >
-              ثبت درخواست تأیید
-            </a>
-          </div>
-        )}
-      </div>
+      {/* ═══ پرداخت آنلاین شهریه + وضعیت قفل انتخاب واحد ═══ */}
+      <PaymentPanel
+        state={paymentState}
+        termId={paymentTermId}
+        termTitle={paymentTermTitle}
+        payResult={sp.pay}
+      />
+      <PaymentHistory rows={paymentRows} />
 
       {/* ═══ هشهاد سررسید چک — بیرون از بخش چاپی تا همیشه دیده شود ═══ */}
       {dueSoon.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 print:hidden">
-          <p className="text-sm font-bold text-amber-900">⚠️ چک در شرف سررسید</p>
+          <p className="text-sm font-bold text-amber-900"><span aria-hidden="true">⚠️</span> چک در شرف سررسید</p>
           <ul className="mt-1.5 space-y-1 text-xs text-amber-900">
             {dueSoon.map((c) => (
               <li key={c.id}>
@@ -300,13 +306,14 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
         </div>
       )}
 
-      {/* ═══ بخش چاپ‌شدنی: کارنامهٔ مالی (نوع الف یا ب) ═══ */}
-      <div className="print-area space-y-4">
-        {flatView ? (
-          <FinancialTranscriptFlat {...transcriptProps} />
-        ) : (
-          <FinancialTranscript {...transcriptProps} />
-        )}
+      <div className="card print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-slate-800">کارنامه مالی</h2>
+            <p className="mt-1 text-xs text-slate-500">مشاهده و چاپ کارنامهٔ مالی در صفحهٔ مخصوص.</p>
+          </div>
+          <a href="/student/finance/transcript" className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">مشاهدهٔ کارنامه مالی</a>
+        </div>
       </div>
     </div>
   );

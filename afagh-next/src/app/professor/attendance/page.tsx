@@ -5,12 +5,12 @@ import {
   offering_professors, professor_class_attendance, schedules, student_class_attendance, students, users,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
+import { faDigits, formatJalaliDateTime } from '@/lib/calendar';
 import { jalaliDateOf } from '@/lib/scheduling-core';
 import { formatScheduleLabel } from '@/lib/professor-attendance-display';
 import ProfessorAttendanceClient, { AttendanceCourseOffering, ClassSessionItem, MakeupSessionRecord, StudentInfo } from './ProfessorAttendanceClient';
 import { groupIntoMerged, mergedDisplayTitle, mergedGroupKey } from '@/lib/professor-data';
-import { professorTermFilter } from '@/lib/professor-term-filter';
-import ProfessorTermFilterBanner from '../term-filter-banner';
+import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/professor-term-filter';
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import {
   DEMO_ACADEMIC_RANK,
@@ -25,9 +25,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const faDigits = (s: string) => String(s);
-
-/** صفحهٔ حضور و غیاب استاد — همهٔ داده‌ها واقعی (ارائه‌ها، جلسات، دانشجویان و رکوردهای حضور) */
+/** صفحهٔ حضور و غیاب استاد — همهٔ داده‌ها واقعی (ارائه‌ها، جلسات، دانشجویان و رکورد‌های حضور) */
 export default async function ProfessorAttendancePage({ searchParams }: { searchParams: Promise<{ offeringId?: string }> }) {
   const user = await requireRole(['PROFESSOR']);
   const me = await getStaffByUser(user.id);
@@ -51,7 +49,16 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
     const demoName = user.name || DEMO_ATTENDANCE_PROFESSOR_FALLBACK_NAME;
     return (
       <div className="space-y-3">
-        <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} demo />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+            {demoProfessorTermFilterNotice(selectedTerm.title)}
+          </p>
+        </div>
+      )}
         <ProfessorAttendanceClient
           demo
           professor={{
@@ -152,7 +159,7 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
         .where(and(inArray(enrollments.offeringId, offeringIds), inArray(enrollments.status, ['REGISTERED', 'PENDING_COUNCIL'])))
     : [];
 
-  // رکوردهای حضور: جلسه → وضعیت دانشجو (از طریق enrollmentId)
+  // رکورد‌های حضور: جلسه → وضعیت دانشجو (از طریق enrollmentId)
   const attendanceRows = allSessions.length
     ? await db.select().from(student_class_attendance).where(inArray(student_class_attendance.sessionId, allSessions.map(s => s.id)))
     : [];
@@ -228,7 +235,7 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
       for (const e of enrollByOffering.get(m.offering.id) ?? []) {
         if (seenStudents.has(e.studentId)) continue;
         seenStudents.add(e.studentId);
-        studentsList.push({ id: e.studentId, studentCode: e.studentCode, fullName: `${e.firstName} ${e.lastName}`.trim() });
+        studentsList.push({ id: e.studentId, studentCode: e.studentCode, fullName: `${e.firstName} ${e.lastName}`.trim(), lastName: e.lastName });
       }
     }
 
@@ -273,7 +280,7 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
           ? {
               verificationMethod: profCheck.verificationMethod,
               ipAddress: profCheck.recordedIpAddress,
-              recordedAt: profCheck.recordedAt ? profCheck.recordedAt.toLocaleString('fa-IR') : null,
+              recordedAt: profCheck.recordedAt ? formatJalaliDateTime(profCheck.recordedAt) : null,
             }
           : null,
         studentStatuses: statuses,
@@ -337,7 +344,13 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
 
   return (
     <div className="space-y-3">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+      {selectedTerm && (
+        <div className="space-y-2 print:hidden">
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
+            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
+          </p>
+        </div>
+      )}
       <ProfessorAttendanceClient
         professor={professorData}
         termTitle={termTitle}

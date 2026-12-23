@@ -8,12 +8,14 @@ import {
   staff,
   student_requests,
   thesis_progress,
+  thesis_supervision_requests,
   users,
 } from '@/db/schema';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { auditStudent, getThesisProgress } from '@/lib/graduation-engine';
 import { maghtaGroup } from '@/lib/regulations-types';
 import { getSetting } from '@/lib/settings';
+import { THESIS_SETTING_KEYS } from '@/lib/thesis/types';
 import ThesisProposalClient from './ThesisProposalClient';
 
 export const dynamic = 'force-dynamic';
@@ -111,7 +113,7 @@ export default async function StudentThesisProposalPage() {
         {repairNeeded ? (
           <div className="card p-5 text-xs text-amber-900 bg-amber-50 border-amber-300 leading-6">
             <b className="block mb-1">هشدار: پروندهٔ فارغ‌التحصیلی شما هنوز باز نشده است</b>
-            طبق کارنامهٔ شما، واحدهای سرفصل کامل شده و پرونده باید باز باشد؛ لطفاً به
+            طبق کارنامهٔ شما، واحد‌های سرفصل کامل شده و پرونده باید باز باشد؛ لطفاً به
             کارشناس آموزشی دانشکده مراجعه کنید تا پروندهٔ فارغ‌التحصیلی و چرخهٔ
             پایان‌نامه شما فعال شود.
           </div>
@@ -134,7 +136,7 @@ export default async function StudentThesisProposalPage() {
               <p className="text-2xs text-slate-500 mt-1.5">
                 {remainingUnits > 0
                   ? `${remainingUnits} واحد تا تکمیل سرفصل باقی مانده است؛ تا آن زمان عنوان و پروپوزال ثبت نمی‌شود.`
-                  : 'واحدهای سرفصل تکمیل شده و پروندهٔ شما در صف بررسی کارشناس آموزشی است.'}
+                  : 'واحد‌های سرفصل تکمیل شده و پروندهٔ شما در صف بررسی کارشناس آموزشی است.'}
               </p>
             </div>
             <p>
@@ -178,6 +180,40 @@ export default async function StudentThesisProposalPage() {
     .orderBy(users.lastName)
     .limit(500);
 
+  const requestFlowEnabled = (await getSetting(THESIS_SETTING_KEYS.requestEnabled).catch(() => 'false')) === 'true';
+  let supervisionRequest: { id: number; status: string; supervisorStaffId: number; supervisorName: string | null } | null = null;
+  if (requestFlowEnabled) {
+    const [req] = await db
+      .select({
+        id: thesis_supervision_requests.id,
+        status: thesis_supervision_requests.status,
+        supervisorStaffId: thesis_supervision_requests.requestedSupervisorStaffId,
+        firstName: users.firstName,
+        lastName: users.lastName,
+      })
+      .from(thesis_supervision_requests)
+      .innerJoin(staff, eq(staff.id, thesis_supervision_requests.requestedSupervisorStaffId))
+      .innerJoin(users, eq(users.id, staff.userId))
+      .where(and(
+        eq(thesis_supervision_requests.studentId, me.id),
+        or(
+          eq(thesis_supervision_requests.status, 'CONFIRMED'),
+          eq(thesis_supervision_requests.status, 'SUPERVISOR_APPROVED'),
+          eq(thesis_supervision_requests.status, 'SUBMITTED'),
+        ),
+      ))
+      .orderBy(desc(thesis_supervision_requests.id))
+      .limit(1);
+    if (req) {
+      supervisionRequest = {
+        id: req.id,
+        status: req.status,
+        supervisorStaffId: req.supervisorStaffId,
+        supervisorName: `${req.firstName} ${req.lastName}`.trim() || null,
+      };
+    }
+  }
+
   return (
     <ThesisProposalClient
       student={{ name: user.name, studentCode: me.studentCode }}
@@ -197,6 +233,8 @@ export default async function StudentThesisProposalPage() {
         name: `${s.firstName} ${s.lastName}`,
         rank: s.academicRank ?? s.staffType ?? '',
       }))}
+      requestFlowEnabled={requestFlowEnabled}
+      supervisionRequest={supervisionRequest}
     />
   );
 }

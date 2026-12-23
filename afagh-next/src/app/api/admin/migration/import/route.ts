@@ -11,9 +11,9 @@ import { migration_runs } from '@/db/schema';
 export const dynamic = 'force-dynamic';
 
 /**
- * واردسازی اکسل/CSV برای ماژول‌های تخصصی: تطبیق کدها، فرمول شهریه، مالی قدیمی، نمرات.
- * جریان: فایل → ناحیهٔ موقت (سطرهای خام JSONB) → پردازش → گزارش.
- * پارامترهای اختیاری فرم:
+ * واردسازی اکسل/CSV برای ماژول‌های تخصصی: تطبیق کد‌ها، فرمول شهریه، مالی قدیمی، نمرات.
+ * جریان: فایل → ناحیهٔ موقت (سطر‌های خام JSONB) → پردازش → گزارش.
+ * پارامتر‌های اختیاری فرم:
  *   sheet      نام شیتی که کاربر در گام «بررسی ستون‌ها» انتخاب کرده
  *   columnMap  JSON نگاشت دستی ستون‌ها { کلید فیلد: شمارهٔ ستون }
  */
@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // ۱) ناحیهٔ موقت: سطرهای خام پیش از هر پردازشی ذخیره می‌شوند
+    // ۱) ناحیهٔ موقت: سطر‌های خام پیش از هر پردازشی ذخیره می‌شوند
     const batchId = await createBatch({
       sourceCode, importType: kind, fileName: file.name, sheetName: chosen.sheet,
       headers: chosen.headers, columnMap, userId: auth.user.id,
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     // ۲) پردازش
     const report = await importer(auth.user.id, sourceCode, [chosen], file.name, batchId);
 
-    // ۳) نشاندن نتیجه روی سطرها (سطرهای خطادار قابل پردازش دوباره می‌مانند)
+    // ۳) نشاندن نتیجه روی سطر‌ها (سطر‌های خطادار قابل پردازش دوباره می‌مانند)
     await finalizeBatch(batchId, report);
 
     await db.insert(migration_runs).values({

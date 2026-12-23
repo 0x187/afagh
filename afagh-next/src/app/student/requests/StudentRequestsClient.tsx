@@ -1,14 +1,25 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { FormFieldSchema } from '@/lib/workflow-engine';
 import {
+  cancelStudentRequestAction,
   issueApprovedTranscriptTokenAction,
+  issueEnrollmentCertificateQrAction,
+  renderRequestDocAction,
   submitSatisfactionRatingAction,
   submitStudentRequestAction,
   uploadRequestAttachmentAction,
 } from './actions';
 import VerifyQrBlock from '@/components/VerifyQrBlock';
+import RequestArchiveTabs, { type RequestListView } from '@/components/RequestArchiveTabs';
+import { STUDENT_REQUEST_TERMINAL_STATUSES, splitActiveArchived } from '@/lib/request-status';
+import ErrorNotice from '@/components/ui/ErrorNotice';
+import { formatJalaliDate, formatJalaliTime } from '@/lib/calendar';
+import { formDataLabel, formDataValueLabel, stepActionLabel } from '@/lib/workflow-labels';
+import { askConfirm } from '@/lib/ui-feedback';
 
 type Attachment = { key: string; name: string; size: number; mimeType: string };
 
@@ -139,20 +150,31 @@ function usesRemoteOptions(f: DynField): boolean {
 }
 
 const statusFa: Record<string, string> = {
+  DRAFT: 'پیش‌نویس',
   SUBMITTED: 'ثبت‌شده و در صف بررسی',
   IN_REVIEW: 'در دست بررسی کارشناس',
   APPROVED: 'تأیید نهایی شده ✓',
   REJECTED: 'ردشده ✗',
   RETURNED: 'نیازمند بازبینی و اصلاح',
+  READY_TO_PRINT: 'آمادهٔ چاپ',
+  CANCELLED: 'لغوشده',
+  EXPIRED: 'منقضی شده',
 };
 
 const statusBadge: Record<string, string> = {
+  DRAFT: 'bg-slate-100 text-slate-600 border-slate-300',
   SUBMITTED: 'bg-amber-100 text-amber-900 border-amber-300',
   IN_REVIEW: 'bg-sky-100 text-sky-900 border-sky-300',
   APPROVED: 'bg-emerald-100 text-emerald-900 border-emerald-300 font-bold',
   REJECTED: 'bg-red-100 text-red-800 border-red-300',
   RETURNED: 'bg-purple-100 text-purple-900 border-purple-300',
+  READY_TO_PRINT: 'bg-teal-100 text-teal-800 border-teal-300',
+  CANCELLED: 'bg-slate-100 text-slate-500 border-slate-300',
+  EXPIRED: 'bg-slate-100 text-slate-600 border-slate-300',
 };
+
+/** وضعیت‌هایی که دانشجو می‌تواند درخواستشان را لغو کند (همسان با گارد سرور) */
+const CANCELABLE_STATUSES = ['SUBMITTED', 'IN_REVIEW', 'RETURNED'];
 
 const roleFa: Record<string, string> = {
   SUPERVISOR: 'استاد راهنما',
@@ -167,6 +189,12 @@ const roleFa: Record<string, string> = {
   MULTI_CHECKPOINT: 'تسویه چندگانه',
   SYSTEM_BOT: 'سامانه خودکار آفاق',
   PROFESSOR: 'استاد درس',
+  STUDENT: 'دانشجو',
+  ADMIN: 'مدیر سامانه',
+  GROUP_MANAGER: 'مدیر گروه',
+  SYSTEM_SLA_ENGINE: 'سامانه خودکار (مهلت پاسخگویی)',
+  FINANCE: 'کارشناس امور مالی',
+  CASHIER: 'صندوق‌دار',
 };
 
 export default function StudentRequestsClient({
@@ -180,17 +208,19 @@ export default function StudentRequestsClient({
   const [activeTab, setActiveTab] = useState<'MY_REQUESTS' | 'NEW_REQUEST'>(() =>
     initialProcessCode && processes.some(p => p.code === initialProcessCode) ? 'NEW_REQUEST' : 'MY_REQUESTS',
   );
+  const [requestView, setRequestView] = useState<RequestListView>('active');
   const [selectedProcessCode, setSelectedProcessCode] = useState<string>(() =>
     initialProcessCode && processes.some(p => p.code === initialProcessCode)
       ? initialProcessCode
       : (processes[0]?.code || 'ENROLLMENT_CERT'),
   );
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const router = useRouter();
   const [formData, setFormData] = useState<Record<string, any>>({});
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<{ message: string; nextStep?: string } | null>(null);
 
   // دیالوگ مشاهده گواهی رسمی
   const [viewingCertificate, setViewingCertificate] = useState<RequestItem | null>(null);
@@ -203,9 +233,95 @@ export default function StudentRequestsClient({
   // رمز تایید (QR) کارنامهٔ معتبر — پس از تأیید درخواست
   const [validTranscriptQr, setValidTranscriptQr] = useState<{ requestId: number; url: string; qr: string; expiresAt: string | null } | null>(null);
   const [qrLoading, setQrLoading] = useState(false);
-  const [qrError, setQrError] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<{ message: string; nextStep?: string } | null>(null);
+  const [certQr, setCertQr] = useState<{ requestId: number; url: string; qr: string; code?: string } | null>(null);
+  const [certQrLoading, setCertQrLoading] = useState(false);
+  // قالب تعریف‌شدهٔ «تعاریف اسناد» — اگر قالب HTML باشد، همان رندر می‌شود
+  const [docHtml, setDocHtml] = useState<{ reqId: number; html: string } | null>(null);
+  const [docLoading, setDocLoading] = useState(false);
+
+  useEffect(() => {
+    const req = viewingCertificate;
+    if (!req || req.processCode !== 'ENROLLMENT_CERT' || req.status !== 'APPROVED') {
+      setCertQr(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setCertQrLoading(true);
+      const res = await issueEnrollmentCertificateQrAction(req.id);
+      if (cancelled) return;
+      setCertQrLoading(false);
+      if (res.ok && res.url && res.qr) {
+        setCertQr({ requestId: req.id, url: res.url, qr: res.qr, code: res.code });
+      } else {
+        setCertQr(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [viewingCertificate]);
+
+  useEffect(() => {
+    const req = viewingCertificate;
+    if (!req || req.processCode !== 'ENROLLMENT_CERT' || req.status !== 'APPROVED') {
+      setDocHtml(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setDocLoading(true);
+      try {
+        const res = await renderRequestDocAction(req.id);
+        if (cancelled) return;
+        setDocLoading(false);
+        setDocHtml(res.ok && res.kind === 'HTML' && res.html ? { reqId: req.id, html: res.html } : null);
+      } catch {
+        if (!cancelled) { setDocLoading(false); setDocHtml(null); }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [viewingCertificate]);
 
   const selectedProcess = processes.find(p => p.code === selectedProcessCode) || processes[0];
+
+  /** schema فرآیندِ یک درخواستِ ثبت‌شده — برای برچسب فارسی کلیدها و گزینه‌های فرم */
+  const schemaOf = (code: string) => processes.find(p => p.code === code)?.formSchema ?? null;
+
+  /** در حال لغو شدن (برای غیرفعال‌کردن دکمه) و خطای احتمالیِ لغو */
+  const [cancelingId, setCancelingId] = useState<number | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  /** لغو درخواست توسط خودِ دانشجو — فقط تا پیش از مختومه (گارد سمت سرور) */
+  const handleCancelRequest = async (req: RequestItem) => {
+    if (cancelingId) return;
+    const ok = await askConfirm({
+      title: 'لغو درخواست',
+      body: 'پس از لغو، پرونده دیگر در گردش بررسی نخواهد بود.',
+      confirmText: 'لغو درخواست',
+      danger: true,
+    });
+    if (!ok) return;
+    setCancelingId(req.id);
+    setCancelError(null);
+    void (async () => {
+      try {
+        const res = await cancelStudentRequestAction(req.id);
+        if (!res.ok) setCancelError(res.error || 'لغو انجام نشد.');
+      } catch {
+        setCancelError('لغو انجام نشد. لطفاً دوباره تلاش کنید.');
+      } finally {
+        setCancelingId(null);
+        router.refresh();
+      }
+    })();
+  };
+
+  /* درخواست‌های ردشده/لغوشده/منقضی از کارتابل فعال جدا می‌شوند. */
+  const { active: activeMyRequests, archived: archivedMyRequests } = useMemo(
+    () => splitActiveArchived(initialRequests, r => r.status, STUDENT_REQUEST_TERMINAL_STATUSES),
+    [initialRequests],
+  );
+  const visibleMyRequests = requestView === 'active' ? activeMyRequests : archivedMyRequests;
 
   // برای «معادل‌سازی» پیوست کارنامهٔ ممهور الزامی است حتی اگر در فرم‌اسکیما نباشد
   const effectiveSchema = useMemo<DynField[]>(() => {
@@ -317,14 +433,19 @@ export default function StudentRequestsClient({
     if (!file) return;
     setUploadingKey(fieldKey);
     setSubmitError(null);
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await uploadRequestAttachmentAction(fd);
-    setUploadingKey(null);
-    if (res.ok && res.attachment) {
-      handleInputChange(fieldKey, res.attachment);
-    } else {
-      setSubmitError(res.error || 'خطا در آپلود پیوست');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await uploadRequestAttachmentAction(fd);
+      if (res.ok && res.attachment) {
+        handleInputChange(fieldKey, res.attachment);
+      } else {
+        setSubmitError({ message: res.error || 'آپلود فایل انجام نشد.', nextStep: (res as any).nextStep || 'فایل را بررسی کنید (حجم/فرمت) و دوباره تلاش کنید.' });
+      }
+    } catch {
+      setSubmitError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره برای آپلود تلاش کنید.' });
+    } finally {
+      setUploadingKey(null);
     }
   };
 
@@ -345,39 +466,52 @@ export default function StudentRequestsClient({
 
     for (const f of effectiveSchema) {
       if (f.type === 'file' && f.required && !formData[f.key]) {
-        setSubmitError(`پیوست «${f.label}» الزامی است.`);
+        setSubmitError({ message: `فایل «${f.label}» الزامی است.`, nextStep: 'فایل خواسته‌شده را انتخاب و آپلود کنید، سپس دوباره ثبت کنید.' });
         setIsSubmitting(false);
         return;
       }
-      // فیلد پویا هنوز گزینه نگرفته ⇒ ارسال نباید رد شود (وگرنه رکورد ناقص ثبت می‌شود)
+      // فیلد پویا: گزینه هنوز لود نشده → ارسال نباید رد شود (وگرنه مقدار خالی ثبت می‌شود)
       if (f.required && usesRemoteOptions(f) && (dynOptions[f.key]?.status ?? 'loading') !== 'ready') {
-        setSubmitError(
-          `گزینه‌های فیلد «${f.label}» هنوز آماده نیست. چند لحظه صبر کنید یا دکمهٔ «تلاش دوباره» را بزنید.`,
-        );
+        setSubmitError({
+          message: `گزینه‌های فیلد «${f.label}» هنوز آماده نیست.`,
+          nextStep: 'چند لحظه صبر کنید یا دکمه «تلاش دوباره» کنار فیلد را بزنید، سپس ثبت کنید.',
+        });
         setIsSubmitting(false);
         return;
       }
     }
 
-    const res = await submitStudentRequestAction(selectedProcess.code, formData);
-    setIsSubmitting(false);
-
-    if (res.ok) {
-      setFormData({});
-      setActiveTab('MY_REQUESTS');
-      setFeedbackSuccess(`درخواست شما با کد رهگیری ${res.trackingCode} با موفقیت ثبت شد.`);
-      setTimeout(() => setFeedbackSuccess(null), 6000);
-    } else {
-      setSubmitError(res.error || 'خطا در ارسال درخواست');
+    try {
+      const res = await submitStudentRequestAction(selectedProcess.code, formData);
+      if (res.ok) {
+        setFormData({});
+        setActiveTab('MY_REQUESTS');
+        setFeedbackSuccess(`درخواست شما با کد رهگیری ${res.trackingCode} با موفقیت ثبت شد.`);
+        setTimeout(() => setFeedbackSuccess(null), 6000);
+      } else {
+        setSubmitError({ message: res.error || 'ارسال درخواست انجام نشد.', nextStep: (res as any).nextStep || 'اطلاعات فرم را بررسی کنید و دوباره تلاش کنید.' });
+      }
+    } catch {
+      setSubmitError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره برای ثبت درخواست تلاش کنید.' });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleRatingSubmit = async () => {
     if (!ratingRequestId) return;
-    await submitSatisfactionRatingAction(ratingRequestId, ratingScore, ratingFeedback);
-    setRatingRequestId(null);
-    setFeedbackSuccess('نظر و امتیاز شما با موفقیت ثبت گردید. با تشکر!');
-    setTimeout(() => setFeedbackSuccess(null), 5000);
+    try {
+      const res = await submitSatisfactionRatingAction(ratingRequestId, ratingScore, ratingFeedback);
+      if (res && (res as any).ok === false) {
+        setSubmitError({ message: (res as any).error || 'ثبت نظر انجام نشد.', nextStep: (res as any).nextStep || 'لحظاتی بعد دوباره تلاش کنید.' });
+        return;
+      }
+      setRatingRequestId(null);
+      setFeedbackSuccess('نظر و امتیاز شما با موفقیت ثبت گردید. با تشکر!');
+      setTimeout(() => setFeedbackSuccess(null), 5000);
+    } catch {
+      setSubmitError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره برای ثبت نظر تلاش کنید.' });
+    }
   };
 
   const pendingCount = initialRequests.filter(r => r.status === 'SUBMITTED' || r.status === 'IN_REVIEW').length;
@@ -394,31 +528,30 @@ export default function StudentRequestsClient({
           <h1 className="text-xl sm:text-2xl font-black mt-2">
             کارتابل جامع درخواست‌های دانشجویی
           </h1>
-          <p className="text-xs text-indigo-200 mt-1">
-            دانشجو: {student.name} · شماره پرونده: {student.studentCode} · رشته: {student.majorName} ({student.degreeTitle})
-          </p>
         </div>
 
-        <div className="flex items-center gap-2 tabstrip">
+        <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
           <button
             onClick={() => setActiveTab('MY_REQUESTS')}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow ${
               activeTab === 'MY_REQUESTS'
-                ? 'bg-white text-indigo-950 scale-105'
+                ? 'bg-white text-indigo-950 sm:scale-105'
                 : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
             }`}
           >
-            📋 پیگیری درخواست‌های من ({initialRequests.length})
+            
+            <span aria-hidden="true">📋</span> پیگیری درخواست‌های من ({initialRequests.length})
           </button>
           <button
             onClick={() => setActiveTab('NEW_REQUEST')}
-            className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs font-extrabold transition-all shadow ${
               activeTab === 'NEW_REQUEST'
-                ? 'bg-amber-400 text-slate-950 scale-105'
+                ? 'bg-amber-400 text-slate-950 sm:scale-105'
                 : 'bg-white/10 hover:bg-white/20 text-white border border-white/20'
             }`}
           >
-            ➕ ثبت درخواست جدید
+            
+            <span aria-hidden="true">➕</span> ثبت درخواست جدید
           </button>
         </div>
       </div>
@@ -426,7 +559,7 @@ export default function StudentRequestsClient({
       {feedbackSuccess && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center justify-between animate-fadeIn">
           <span>✓ {feedbackSuccess}</span>
-          <button onClick={() => setFeedbackSuccess(null)} className="text-emerald-700 font-black">✕</button>
+          <button onClick={() => setFeedbackSuccess(null)} className="text-emerald-700 font-black" aria-label="بستن پیام">✕</button>
         </div>
       )}
 
@@ -500,7 +633,7 @@ export default function StudentRequestsClient({
                     )}
                   </div>
                   <h3 className="font-extrabold text-sm text-slate-900">{proc.title}</h3>
-                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{proc.description}</p>
+                  {/* توضیح در hover از طریق title */}
                   
                   <div className="pt-1 flex items-center justify-between text-2xs text-slate-400 border-t border-slate-100">
                     <span>تعداد مراحل: {proc.steps?.length || 2} گام</span>
@@ -517,7 +650,7 @@ export default function StudentRequestsClient({
               <div className="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <span>📝 فرم ثبت: {selectedProcess.title}</span>
+                    <span><span aria-hidden="true">📝</span> فرم ثبت: {selectedProcess.title}</span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">{selectedProcess.description}</p>
                 </div>
@@ -530,12 +663,10 @@ export default function StudentRequestsClient({
               </div>
 
               {submitError && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-xs font-bold">
-                  ⚠️ {submitError}
-                </div>
+                <ErrorNotice message={submitError.message} nextStep={submitError.nextStep} />
               )}
 
-              {/* فیلدهای پویا */}
+              {/* فیلد‌های پویا */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {effectiveSchema.map((field: DynField) => {
@@ -603,7 +734,8 @@ export default function StudentRequestsClient({
                             {remoteStatus === 'error' && (
                               <div className="flex items-center justify-between gap-2">
                                 <p className="text-2xs text-red-600 font-bold">
-                                  ⚠️ دریافت فهرست گزینه‌ها از سامانه ناموفق بود.
+                                  
+                                  <span aria-hidden="true">⚠️</span> دریافت فهرست گزینه‌ها از سامانه ناموفق بود.
                                 </p>
                                 <button
                                   type="button"
@@ -657,7 +789,7 @@ export default function StudentRequestsClient({
                     disabled={isSubmitting}
                     className="px-6 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow-md transition disabled:opacity-50"
                   >
-                    {isSubmitting ? 'در حال ارسال پرونده...' : '🚀 ثبت نهایی و ورود به گردش کار'}
+                    {isSubmitting ? 'در حال ارسال پرونده...' : <><span aria-hidden="true">{"🚀"}</span>{" ثبت نهایی و ورود به گردش کار"}</>}
                   </button>
                 </div>
               </form>
@@ -671,7 +803,7 @@ export default function StudentRequestsClient({
         <div className="space-y-4">
           {initialRequests.length === 0 ? (
             <div className="card p-12 text-center text-slate-400 space-y-3">
-              <p className="text-4xl">📭</p>
+              <p className="text-4xl"><span aria-hidden="true">📭</span></p>
               <h3 className="font-bold text-slate-700 text-sm">هیچ درخواستی در کارتابل شما ثبت نشده است.</h3>
               <p className="text-xs text-slate-400">
                 جهت دریافت گواهی اشتغال به تحصیل، تطبیق واحد، دفاع پایان‌نامه و تسویه حساب بر روی دکمه ثبت درخواست جدید کلیک کنید.
@@ -680,11 +812,39 @@ export default function StudentRequestsClient({
                 onClick={() => setActiveTab('NEW_REQUEST')}
                 className="mt-2 px-4 py-2 rounded-xl bg-indigo-600 text-white font-extrabold text-xs shadow"
               >
-                ➕ ثبت اولین درخواست
+                
+                <span aria-hidden="true">➕</span> ثبت اولین درخواست
               </button>
             </div>
           ) : (
-            initialRequests.map(req => {
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <RequestArchiveTabs
+                  view={requestView}
+                  activeCount={activeMyRequests.length}
+                  archivedCount={archivedMyRequests.length}
+                  onChange={setRequestView}
+                  activeLabel="درخواست‌های فعال"
+                  archivedLabel="ردشده / لغوشده"
+                />
+                <span className="text-xs text-slate-500">
+                  {requestView === 'active'
+                    ? 'درخواست‌هایی که هنوز در جریان رسیدگی هستند.'
+                    : 'درخواست‌های ردشده، لغوشده یا منقضی — فقط برای پیگیری و سابقه.'}
+                </span>
+              </div>
+              {cancelError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+                  {cancelError}
+                </div>
+              )}
+              {visibleMyRequests.length === 0 && (
+                <div className="card p-8 text-center text-sm text-slate-500">
+                  {requestView === 'active' ? 'درخواست فعالی در کارتابل شما نیست.' : 'درخواست ردشده/لغوشده‌ای در کارتابل شما نیست.'}
+                </div>
+              )}
+              <div className="space-y-4">
+                {visibleMyRequests.map(req => {
               const isApproved = req.status === 'APPROVED';
               const hasCheckpoints = req.checkpoints && req.checkpoints.length > 0;
 
@@ -695,31 +855,58 @@ export default function StudentRequestsClient({
                 >
                   {/* ردیف بالا: عنوان و وضعیت */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-black text-slate-900">{req.processTitle}</span>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-base font-black text-slate-900">
+                          {req.processCode === 'ENROLLMENT_CERT' ? 'گواهی اشتغال به تحصیل' : req.processTitle}
+                        </span>
                         <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                           {req.category}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-400">
-                        کد رهگیری: <b className="font-mono text-slate-700" dir="ltr">{req.trackingCode}</b> · تاریخ ثبت: {req.created ? new Date(req.created).toLocaleDateString('fa-IR') : '—'}
+                      <p className="text-xs text-slate-400 break-words">
+                        کد رهگیری: <b className="font-mono text-slate-700" dir="ltr">{req.trackingCode}</b> · تاریخ ثبت: {req.created ? formatJalaliDate(req.created) : '—'}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className={`text-xs px-3 py-1 rounded-full border ${statusBadge[req.status] || 'bg-slate-100 text-slate-700'}`}>
                         {statusFa[req.status] ?? req.status}
                       </span>
 
-                      {isApproved && (
+                      {/* لغو درخواست: فقط تا پیش از مختومه (گارد نهایی سمت سرور است) */}
+                      {CANCELABLE_STATUSES.includes(req.status) && (
+                        <button
+                          onClick={() => handleCancelRequest(req)}
+                          disabled={cancelingId !== null}
+                          className="px-3 py-1 rounded-xl bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-extrabold shadow-sm flex items-center gap-1 transition disabled:opacity-50"
+                        >
+                          <span aria-hidden="true">🗑️</span>
+                          <span>{cancelingId === req.id ? 'در حال لغو...' : 'لغو درخواست'}</span>
+                        </button>
+                      )}
+
+                      {/* گواهی اشتغال به تحصیل: تنها فرایندی که پیش‌نمایش/چاپ سند رسمی دارد */}
+                      {isApproved && req.processCode === 'ENROLLMENT_CERT' && (
                         <button
                           onClick={() => setViewingCertificate(req)}
                           className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow flex items-center gap-1 transition"
                         >
-                          <span>📜</span>
+                          <span aria-hidden="true">📜</span>
                           <span>مشاهده و چاپ سند</span>
                         </button>
+                      )}
+
+                      {/* کارنامهٔ مالی تأییدشده: سند رسمیِ دارای QR در خودِ صفحهٔ مالی است */}
+                      {isApproved && req.processCode === 'FINANCE_STATEMENT' && (
+                        <Link
+                          href="/student/finance"
+                          prefetch={false}
+                          className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow flex items-center gap-1 transition"
+                        >
+                          <span aria-hidden="true">🧾</span>
+                          <span>مشاهدهٔ کارنامهٔ مالی تأییدشده</span>
+                        </Link>
                       )}
 
                       {isApproved && req.processCode === 'VALID_TRANSCRIPT' && (
@@ -727,18 +914,23 @@ export default function StudentRequestsClient({
                           onClick={async () => {
                             setQrLoading(true);
                             setQrError(null);
-                            const res = await issueApprovedTranscriptTokenAction(req.id);
-                            setQrLoading(false);
-                            if (res.ok && res.url && res.qr) {
-                              setValidTranscriptQr({ requestId: req.id, url: res.url, qr: res.qr, expiresAt: res.expiresAt ?? null });
-                            } else {
-                              setQrError(res.error || 'خطا در صدور رمز تایید.');
+                            try {
+                              const res = await issueApprovedTranscriptTokenAction(req.id);
+                              if (res.ok && res.url && res.qr) {
+                                setValidTranscriptQr({ requestId: req.id, url: res.url, qr: res.qr, expiresAt: res.expiresAt ?? null });
+                              } else {
+                                setQrError({ message: res.error || 'صدور رمز تایید انجام نشد.', nextStep: (res as any).nextStep || 'لحظاتی بعد دوباره تلاش کنید. اگر درخواست تایید نشده، وضعیت آن را بررسی کنید.' });
+                              }
+                            } catch {
+                              setQrError({ message: 'ارتباط با سرور برقرار نشد.', nextStep: 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.' });
+                            } finally {
+                              setQrLoading(false);
                             }
                           }}
                           disabled={qrLoading}
                           className="px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow flex items-center gap-1 transition disabled:opacity-50"
                         >
-                          <span>🔐</span>
+                          <span><span aria-hidden="true">🔐</span></span>
                           <span>{qrLoading ? 'در حال صدور...' : 'دریافت کارنامهٔ معتبر (QR)'}</span>
                         </button>
                       )}
@@ -748,12 +940,15 @@ export default function StudentRequestsClient({
                   {/* ردیف میانی: داده‌های فرم ارسال‌شده */}
                   {req.formData && (
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs text-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {Object.entries(req.formData).map(([k, v]) => (
-                        <div key={k} className="truncate">
-                          <span className="text-slate-400">{k}: </span>
-                          <span className="font-semibold">{String(v)}</span>
-                        </div>
-                      ))}
+                      {Object.entries(req.formData).map(([k, v]) => {
+                        const schema = schemaOf(req.processCode);
+                        return (
+                          <div key={k} className="truncate">
+                            <span className="text-slate-400">{formDataLabel(schema, k)}: </span>
+                            <span className="font-semibold">{formDataValueLabel(schema, k, v)}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -761,7 +956,7 @@ export default function StudentRequestsClient({
                   {hasCheckpoints && (
                     <div className="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200/70 space-y-2">
                       <h4 className="text-xs font-black text-indigo-950 flex items-center gap-1.5">
-                        <span>🏛️ وضعیت استعلام موازی واحدهای تسویه:</span>
+                        <span><span aria-hidden="true">🏛️</span> وضعیت استعلام موازی واحد‌های تسویه:</span>
                       </h4>
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                         {req.checkpoints?.map(cp => (
@@ -775,7 +970,7 @@ export default function StudentRequestsClient({
                           >
                             <span className="block text-2xs truncate">{cp.departmentTitle}</span>
                             <span className="text-3xs block mt-0.5">
-                              {cp.isCleared === 1 ? '✓ تسویه شد' : '⏳ در انتظار تایید'}
+                              {cp.isCleared === 1 ? '✓ تسویه شد' : <><span aria-hidden="true">{"⏳"}</span>{" در انتظار تایید"}</>}
                             </span>
                           </div>
                         ))}
@@ -793,16 +988,16 @@ export default function StudentRequestsClient({
                           className="flex items-start gap-2 p-2 rounded-xl bg-white border border-slate-200"
                         >
                           <span className="text-sm">
-                            {lg.action === 'APPROVE' ? '🟢' : lg.action === 'REJECT' ? '🔴' : lg.action === 'ESCALATE' ? '⚡' : '🔵'}
+                            {lg.action === 'APPROVE' ? <><span aria-hidden="true">{"🟢"}</span></> : lg.action === 'REJECT' ? <><span aria-hidden="true">{"🔴"}</span></> : lg.action === 'ESCALATE' ? <><span aria-hidden="true">{"⚡"}</span></> : <><span aria-hidden="true">{"🔵"}</span></>}
                           </span>
                           <div className="flex-1">
                             <div className="flex items-center justify-between">
                               <span className="font-bold text-slate-800">
-                                {roleFa[lg.actorRole || ''] || lg.actorRole || 'کارشناس'} ({lg.action || 'اقدام'})
+                                {roleFa[lg.actorRole || ''] || 'مسئول مرحله'} ({stepActionLabel(lg.action)})
                               </span>
                               <span className="text-2xs text-slate-400 font-mono">
                                 {lg.completedAt
-                                  ? new Date(lg.completedAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+                                  ? formatJalaliTime(lg.completedAt)
                                   : 'در جریان'}
                               </span>
                             </div>
@@ -817,7 +1012,7 @@ export default function StudentRequestsClient({
                   {req.processCode === 'VALID_TRANSCRIPT' && (
                     <div className="pt-2">
                       {qrError && (
-                        <p className="text-2xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2 mb-2">{qrError}</p>
+                        <ErrorNotice message={qrError.message} nextStep={qrError.nextStep} className="mb-2 p-2 text-2xs" />
                       )}
                       {validTranscriptQr?.requestId === req.id && (
                         <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3">
@@ -849,14 +1044,17 @@ export default function StudentRequestsClient({
                           }}
                           className="text-indigo-600 hover:text-indigo-800 font-bold underline text-xs"
                         >
-                          ⭐ ثبت امتیاز رضایت و نظر درباره نحوه رسیدگی
+                          
+                          <span aria-hidden="true">⭐</span> ثبت امتیاز رضایت و نظر درباره نحوه رسیدگی
                         </button>
                       )}
                     </div>
                   )}
                 </div>
               );
-            })
+                })}
+              </div>
+            </div>
           )}
         </div>
       )}
@@ -865,7 +1063,7 @@ export default function StudentRequestsClient({
       {ratingRequestId && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-200 space-y-4 animate-scaleUp">
-            <h3 className="text-base font-black text-slate-900">⭐ نظرسنجی کیفیت خدمات (CSAT)</h3>
+            <h3 className="text-base font-black text-slate-900"><span aria-hidden="true">⭐</span> نظرسنجی کیفیت خدمات (CSAT)</h3>
             <p className="text-xs text-slate-500">
               میزان رضایت خود از سرعت، دقت و شفافیت رسیدگی به این درخواست را ثبت فرمایید:
             </p>
@@ -916,13 +1114,14 @@ export default function StudentRequestsClient({
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto print:static print:block print:bg-white print:p-0 print:overflow-visible">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-3xl w-full shadow-2xl border-2 border-slate-800 space-y-6 text-slate-900 my-8 print:max-w-full print:w-full print:rounded-none print:border-0 print:p-0 print:m-0 print:shadow-none">
             <div className="flex items-center justify-between border-b pb-3 print:hidden">
-              <span className="font-black text-sm">📜 پیش‌نمایش سند رسمی الکترونیک دانشگاه آفاق</span>
+              <span className="font-black text-sm"><span aria-hidden="true">📜</span> پیش‌نمایش سند رسمی الکترونیک دانشگاه آفاق</span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => window.print()}
                   className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow"
                 >
-                  🖨️ چاپ مستقیم سند (Print)
+                  
+                  <span aria-hidden="true">🖨️</span> چاپ مستقیم سند (Print)
                 </button>
                 <button
                   onClick={() => setViewingCertificate(null)}
@@ -935,6 +1134,12 @@ export default function StudentRequestsClient({
 
             {/* بدنه رسمی گواهی */}
             <div className="print-area border-2 border-slate-800 p-6 rounded-2xl bg-white space-y-6 text-xs leading-relaxed">
+            {docLoading ? (
+              <div className="py-8 text-center text-slate-500">در حال آماده‌سازی گواهی…</div>
+            ) : docHtml && docHtml.reqId === viewingCertificate?.id ? (
+              <div dangerouslySetInnerHTML={{ __html: docHtml.html }} />
+            ) : (
+            <>
               {/* سربرگ */}
               <div className="grid grid-cols-3 items-center text-center border-b-2 border-slate-800 pb-4">
                 <div className="text-right space-y-1">
@@ -946,11 +1151,13 @@ export default function StudentRequestsClient({
                   {universityLogo ? (
                     <img src={universityLogo} alt="آرم دانشگاه" className="w-12 h-12 object-contain" />
                   ) : null}
-                  <h3 className="font-black text-sm mt-1">{viewingCertificate.processTitle}</h3>
+                  <h3 className="font-black text-sm mt-1">
+                    {viewingCertificate.processCode === 'ENROLLMENT_CERT' ? 'گواهی اشتغال به تحصیل' : viewingCertificate.processTitle}
+                  </h3>
                 </div>
                 <div className="text-left font-mono text-2xs space-y-1">
                   <p>شماره سند: <b>{viewingCertificate.certificateNumber || viewingCertificate.trackingCode}</b></p>
-                  <p>تاریخ صدور: <b>{new Date().toLocaleDateString('fa-IR')}</b></p>
+                  <p>تاریخ صدور: <b>{formatJalaliDate(new Date())}</b></p>
                   <p>اعتبار: <b>رسمی و دارای اصالت دیجیتال</b></p>
                 </div>
               </div>
@@ -971,7 +1178,7 @@ export default function StudentRequestsClient({
               </div>
 
               {/* امضا و بارکد امنیتی */}
-              <div className="grid grid-cols-2 pt-6 border-t border-slate-300 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-6 border-t border-slate-300 items-end">
                 <div className="space-y-1">
                   <p className="font-mono text-3xs text-slate-500">کد اعتبارسنجی SHA-256:</p>
                   <p className="font-mono text-3xs break-all bg-slate-100 p-1.5 rounded" dir="ltr">
@@ -982,13 +1189,28 @@ export default function StudentRequestsClient({
                   </p>
                 </div>
 
-                <div className="text-center space-y-2">
-                  <div className="inline-block p-2 border-2 border-dashed border-slate-700 rounded-xl">
-                    <p className="font-bold text-xs text-indigo-950">مهر و امضای دیجیتال</p>
-                    <p className="text-3xs text-slate-500">اداره کل امور آموزشی و تحصیلات تکمیلی</p>
-                  </div>
+                <div className="space-y-2">
+                  {certQrLoading && viewingCertificate.processCode === 'ENROLLMENT_CERT' ? (
+                    <div className="text-xs text-slate-500">در حال آماده‌سازی QR اعتبارسنجی...</div>
+                  ) : certQr?.requestId === viewingCertificate.id ? (
+                    <VerifyQrBlock
+                      title="استعلام اصالت گواهی اشتغال به تحصیل"
+                      url={certQr.url}
+                      qr={certQr.qr}
+                      shortUrl
+                      compact
+                      code={certQr.code}
+                    />
+                  ) : (
+                    <div className="inline-block p-2 border-2 border-dashed border-slate-700 rounded-xl text-center">
+                      <p className="font-bold text-xs text-indigo-950">مهر و امضای دیجیتال</p>
+                      <p className="text-3xs text-slate-500">اداره کل امور آموزشی و تحصیلات تکمیلی</p>
+                    </div>
+                  )}
                 </div>
               </div>
+            </>
+            )}
             </div>
           </div>
         </div>

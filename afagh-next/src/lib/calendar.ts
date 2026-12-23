@@ -56,7 +56,7 @@ export const MIN_JALALI_YEAR = -61;
 export const MAX_JALALI_YEAR = 3177;
 
 /**
- * پارامترهای کبیسه و مبدأ بهاری یک سال جلالی.
+ * پارامتر‌های کبیسه و مبدأ بهاری یک سال جلالی.
  * @param jy سال کامل شمسی (مثلاً ۱۴۰۵)
  */
 function jalCal(jy: number): { leap: number; gy: number; march: number } {
@@ -93,6 +93,17 @@ function jalCal(jy: number): { leap: number; gy: number; march: number } {
 }
 
 /** روز جولیان از تاریخ جلالی */
+export function isJalaliLeapYear(jy: number): boolean {
+  return jalCal(jy).leap === 0;
+}
+
+export function jalaliMonthLength(jy: number, jm: number): number {
+  if (jm >= 1 && jm <= 6) return 31;
+  if (jm >= 7 && jm <= 11) return 30;
+  if (jm === 12) return isJalaliLeapYear(jy) ? 30 : 29;
+  return 0;
+}
+
 export function j2d(jy: number, jm: number, jd: number): number {
   const r = jalCal(jy);
   return g2d(r.gy, 3, r.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1;
@@ -123,15 +134,6 @@ export function d2j(jdn: number): { jy: number; jm: number; jd: number } {
   return { jy, jm: 7 + div(k, 30), jd: mod(k, 30) + 1 };
 }
 
-export function jalaliMonthLength(jy: number, jm: number): number {
-  if (jm <= 6) return 31;
-  if (jm <= 11) return 30;
-  return jalCal(jy).leap === 0 ? 30 : 29;
-}
-
-export function isLeapJalali(jy: number): boolean {
-  return jalCal(jy).leap === 0;
-}
 
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
@@ -140,7 +142,138 @@ export function faDigits(input: string | number): string {
   return String(input).replace(/\d/g, d => FA_DIGITS[Number(d)]);
 }
 
+/**
+ * «شناسه» با ارقام فارسی و **بدون** جداکنندهٔ هزارگان.
+ * سال ورود (۱۳۹۴)، کد ترم (۱۴۰۴۱)، شمارهٔ سند/فیش/قرارداد، کد دانشجو…
+ * ⚠ برای مبلغ/تعداد از `groupThousands` استفاده کنید؛ استفادهٔ اشتباه از
+ * `toLocaleString('fa-IR')` روی شناسه، «۱۳۹۴» را به «۱٬۳۹۴» تبدیل می‌کند.
+ */
+export const faId = faDigits;
+
 /** «۱٬۲۳۴٬۵۶۷» با جداکنندهٔ هزارگان */
 export function groupThousands(n: number): string {
   return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  نمایش تاریخ/ساعت شمسی — مستقل از ICU و منطقهٔ زمانی مرورگر/سرور
+//
+//  چرا آفست ثابت؟ سرور‌های production معمولاً UTC هستند و مرورگر کاربر ممکن است
+//  هر منطقه‌ای باشد؛ اگر از getHours()/toLocaleString() استفاده شود، یک لحظهٔ
+//  واحد می‌تواند دو روز متفاوت را نشان دهد. اینجا همیشه «وقت تهران» را با
+//  آفست ثابت +۳:۳۰ و getterهای UTC محاسبه می‌کنیم.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const TEHRAN_OFFSET_MS = (3 * 60 + 30) * 60 * 1000;
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/**
+ * اگر ورودی فقط تاریخ میلادی «YYYY-MM-DD» باشد، بدون جابه‌جایی منطقهٔ زمانی.
+ *
+ * ⚠ سالِ کمتر از ۱۶۰۰ **تاریخ میلادی نیست** — برچسبِ شمسیِ ذخیرهشده در
+ * `schedules.examDate` / `students.entryDate` است. اگر اینجا میلادی فرض شود
+ * `toJalali(1405,10,22)` ≈ `1484/07/30` برمیگردد؛ یعنی سالِ اشتباه، **بدون هیچ خطا**.
+ * پس در آن حالت `null` برمیگردد تا فراخوان مسیرِ برچسبِ شمسی را برود.
+ */
+function parseDateOnly(input: string): { gy: number; gm: number; gd: number } | null {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(input.trim());
+  if (!m) return null;
+  const gy = Number(m[1]);
+  const gm = Number(m[2]);
+  const gd = Number(m[3]);
+  if (gm < 1 || gm > 12 || gd < 1 || gd > 31) return null;
+  if (gy >= 1300 && gy < 1600) return null; // برچسب شمسی، نه میلادی
+  return { gy, gm, gd };
+}
+
+/** آیا رشته یک برچسب تاریخ شمسی است؟ (۱۳۰۰–۱۵۹۹ با جداکنندهٔ `-` یا `/`) */
+function parseJalaliLabel(input: string): { jy: number; jm: number; jd: number } | null {
+  const m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(input.trim());
+  if (!m) return null;
+  const jy = Number(m[1]);
+  const jm = Number(m[2]);
+  const jd = Number(m[3]);
+  if (jy < 1300 || jy >= 1600 || jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+  return { jy, jm, jd };
+}
+
+function tehranDate(input: Date | string | number): Date | null {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getTime() + TEHRAN_OFFSET_MS);
+}
+
+export type JalaliDateFormatOptions = {
+  /** ارقام فارسی (پیش‌فرض: بله) */
+  persianDigits?: boolean;
+};
+
+export type JalaliTimeFormatOptions = JalaliDateFormatOptions & {
+  /** نمایش ثانیه (پیش‌فرض: خیر) */
+  seconds?: boolean;
+};
+
+/** «۱۴۰۵/۰۹/۱۵» — تاریخ شمسی به وقت تهران؛ رشتهٔ «YYYY-MM-DD» بدون شیفت زمانی */
+export function formatJalaliDate(
+  input: Date | string | number | null | undefined,
+  options: JalaliDateFormatOptions = {},
+): string {
+  if (input === null || input === undefined || input === '') return '—';
+  const { persianDigits = true } = options;
+
+  if (typeof input === 'string') {
+    // برچسب شمسیِ ذخیرهشده («1405-10-22» / «۱۴۰۵/۱۰/۲۲») — همان است که هست.
+    const lbl = parseJalaliLabel(input.replace(/[۰-۹]/g, d => String(FA_DIGITS.indexOf(d))));
+    if (lbl) {
+      const s = `${lbl.jy}/${pad2(lbl.jm)}/${pad2(lbl.jd)}`;
+      return persianDigits ? faDigits(s) : s;
+    }
+    const dateOnly = parseDateOnly(input);
+    if (dateOnly) {
+      const j = toJalali(dateOnly.gy, dateOnly.gm, dateOnly.gd);
+      const s = `${j.jy}/${pad2(j.jm)}/${pad2(j.jd)}`;
+      return persianDigits ? faDigits(s) : s;
+    }
+  }
+
+  const t = tehranDate(input);
+  if (!t) return '—';
+  const j = toJalali(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  const s = `${j.jy}/${pad2(j.jm)}/${pad2(j.jd)}`;
+  return persianDigits ? faDigits(s) : s;
+}
+
+/** «۱۴:۳۵» یا «۱۴:۳۵:۰۹» — ساعت به وقت تهران */
+export function formatJalaliTime(
+  input: Date | string | number | null | undefined,
+  options: JalaliTimeFormatOptions = {},
+): string {
+  if (input === null || input === undefined || input === '') return '—';
+  const { seconds = false, persianDigits = true } = options;
+  const t = tehranDate(input);
+  if (!t) return '—';
+  let s = `${pad2(t.getUTCHours())}:${pad2(t.getUTCMinutes())}`;
+  if (seconds) s += `:${pad2(t.getUTCSeconds())}`;
+  return persianDigits ? faDigits(s) : s;
+}
+
+/** «۱۴۰۵/۰۹/۱۵ - ۱۴:۳۵» — تاریخ و ساعت شمسی به وقت تهران */
+export function formatJalaliDateTime(
+  input: Date | string | number | null | undefined,
+  options: JalaliTimeFormatOptions = {},
+): string {
+  if (input === null || input === undefined || input === '') return '—';
+  // ورودی تاریخ‌تنها ساعت ندارد؛ فقط تاریخ را برگردان.
+  // (شامل برچسبِ شمسیِ ذخیرهشده هم میشود — آن رشته اصلاً ساعت ندارد و
+  //  `new Date('1405-10-22')` یعنی سالِ میلادیِ ۱۴۰۵ ⇒ ساعتِ بیمعنا.)
+  if (typeof input === 'string' && (parseDateOnly(input) || parseJalaliLabel(input))) {
+    return formatJalaliDate(input, { persianDigits: options.persianDigits });
+  }
+  const datePart = formatJalaliDate(input, { persianDigits: options.persianDigits });
+  const timePart = formatJalaliTime(input, options);
+  if (datePart === '—' || timePart === '—') return '—';
+  return `${datePart} - ${timePart}`;
 }

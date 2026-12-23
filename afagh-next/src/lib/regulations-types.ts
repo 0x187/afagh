@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════════════
-// تایپ‌ها و الگوهای پیش‌فرض آیین‌نامه‌های آموزشی (Pure Types & Presets)
+// تایپ‌ها و الگو‌های پیش‌فرض آیین‌نامه‌های آموزشی (Pure Types & Presets)
 // ════════════════════════════════════════════════════════════════════════════
 
 export interface LevelOverride {
@@ -151,7 +151,7 @@ export const DEFAULT_BACHELOR_REGULATION_1390: RegulationConfig = {
  *    پیوسته و ناپیوسته): قبولی ۱۰، مشروطی زیر ۱۲، کاردانی/ناپیوسته ۲ مشروطی
  *    و کارشناسی پیوسته ۳ نیمسال تا محرومیت، ۱۲ تا ۲۰ واحد (تابستان ۶)،
  *    معدل ۱۷+ → ۲۴ واحد، ترم آخر ۲۴ واحد، سنوات ۴/۸ (+۱/+۲ تمدید)، معدل کل ۱۲.
- *  - REG_1393: آیین‌نامه مصوب ۹۳/۷/۲۸ (کدهای سما ۹۳/۹۴/۹۱۴/۹۱۵): ۱۲ تا ۲۰ واحد،
+ *  - REG_1393: آیین‌نامه مصوب ۹۳/۷/۲۸ (کد‌های سما ۹۳/۹۴/۹۱۴/۹۱۵): ۱۲ تا ۲۰ واحد،
  *    مشروطی ۲/۳، سنوات ۴/۸ نیمسال، حذف نمره مردودی با قبولی بعدی.
  *  - REG_1391: آیین‌نامه دوره‌های کاردانی/کارشناسی (نامه ۱۳۸۷۱۵ مورخ ۹۱/۷/۲۲):
  *    حداقل ۱۴ واحد، مشروطی ۲/۳، سنوات ۵/۱۰ نیمسال، جبرانی در معدل حساب می‌شود،
@@ -169,7 +169,7 @@ export const DEFAULT_BACHELOR_REGULATION_1390: RegulationConfig = {
 export type LevelGroup = 'SHORT' | 'LONG' | 'MS' | 'PHD';
 
 export function maghtaGroup(maghtaOrCode: string | number | null | undefined): LevelGroup {
-  // پیشوند منبع را بردار: کدهای مقطع با SAMA- و HAMAVA- می‌آیند و پیش‌تر فقط
+  // پیشوند منبع را بردار: کد‌های مقطع با SAMA- و HAMAVA- می‌آیند و پیش‌تر فقط
   // SAMA- حذف می‌شد ⇒ «HAMAVA-5» (کارشناسی ناپیوسته) و «HAMAVA-1» (کاردانی)
   // به‌اشتباه گروه LONG (سقف مشروطی ۳) می‌گرفتند در حالی که سقفشان ۲ است.
   const m = String(maghtaOrCode ?? '').trim().replace(/^[A-Za-z]+-/, '').toUpperCase();
@@ -316,7 +316,7 @@ function reg1394PhdFor(): RegulationConfig {
   };
 }
 
-/** پریست قانونی آییننامهٔ ۱۴۰۲ برای کارشناسی ارشد (مادهٔ ۳۷: معدل ۱۴، کف قبولی ۱۲) */
+/** پریست قانونی آیین‌نامهٔ ۱۴۰۲ برای کارشناسی ارشد (مادهٔ ۳۷: معدل ۱۴، کف قبولی ۱۲) */
 function reg1402MasterFor(): RegulationConfig {
   return {
     ...reg1394MasterFor(),
@@ -324,12 +324,12 @@ function reg1402MasterFor(): RegulationConfig {
       failed_course_gpa_policy: 'EXCLUDE_ALWAYS',
       default_passing_grade: 12.0,
       retakeMinGrade: 12,
-      regulationLabel: 'آییننامه ۱۴۰۲ — کارشناسی ارشد',
+      regulationLabel: 'آیین‌نامه ۱۴۰۲ — کارشناسی ارشد',
     },
   };
 }
 
-/** پریست قانونی آییننامهٔ ۱۴۰۲ برای دکتری تخصصی (مادهٔ ۴۹: معدل ۱۶، کف قبولی ۱۴) */
+/** پریست قانونی آیین‌نامهٔ ۱۴۰۲ برای دکتری تخصصی (مادهٔ ۴۹: معدل ۱۶، کف قبولی ۱۴) */
 function reg1402PhdFor(): RegulationConfig {
   return {
     ...reg1394PhdFor(),
@@ -337,7 +337,7 @@ function reg1402PhdFor(): RegulationConfig {
       failed_course_gpa_policy: 'EXCLUDE_ALWAYS',
       default_passing_grade: 14.0,
       retakeMinGrade: 14,
-      regulationLabel: 'آییننامه ۱۴۰۲ — دکتری تخصصی',
+      regulationLabel: 'آیین‌نامه ۱۴۰۲ — دکتری تخصصی',
     },
   };
 }

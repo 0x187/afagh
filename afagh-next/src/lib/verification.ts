@@ -5,7 +5,7 @@ import { db } from '@/db';
 import {
   academic_terms, course_offerings, courses, degree_level_configs, exam_course_packets, exam_halls,
   exam_minutes, exam_sessions, instructor_deliveries, majors, short_term_certificates,
-  short_term_courses, short_term_learners, short_term_registrations, staff, student_cards, student_ledger, students, users,
+  short_term_courses, short_term_learners, short_term_registrations, staff, student_cards, student_ledger, students, users, request_step_logs, roles, user_roles,
 } from '@/db/schema';
 import { getNumber, getSetting } from '@/lib/settings';
 import { calculateOfficialGpaBreakdown } from '@/lib/regulations-engine';
@@ -54,7 +54,7 @@ const unb64u = (s: string) => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'
 /**
  * 🔒 استعلام‌های عمومی (توکن/QR): فیلد `nationalId` در نتایج زیر **فقط ماسک‌شده**
  * برگردانده می‌شود. کد ملی کامل هرگز روی صفحهٔ عمومی (verify-*، /id، exam-ticket)
- * نمایش داده نمی‌شود؛ مصرف‌کننده‌های داخلی باید از مسیرهای احرازشده استفاده کنند.
+ * نمایش داده نمی‌شود؛ مصرف‌کننده‌های داخلی باید از مسیر‌های احرازشده استفاده کنند.
  */
 /** کد ملی ماسک‌شده — فقط سه رقم اول و دو رقم آخر */
 export function maskNationalCode(code: string | null | undefined): string {
@@ -301,25 +301,30 @@ export type StudentCardVerification =
     };
 
 /** صدور/تمدید کارت دانشجویی — توکن تصادفی ۳۲ بایتی در student_cards */
-export async function issueStudentCard(studentId: number, opts: { validDays?: number; force?: boolean } = {}) {
+export async function issueStudentCard(
+  studentId: number,
+  opts: { validDays?: number; force?: boolean; designId?: string | null } = {},
+) {
   const validDays = opts.validDays ?? (await getNumber('STUDENT_CARD_VALID_DAYS', 365));
   const existing = await db.select().from(student_cards).where(eq(student_cards.studentId, studentId)).limit(1);
   const issuedAt = new Date();
   const expiresAt = new Date(issuedAt.getTime() + validDays * 86400000);
+  // طراحیِ انتخابی هنگام صدور؛ اگر داده نشود، طراحیِ قبلیِ همان کارت حفظ می‌شود
+  const designId = opts.designId ?? existing[0]?.designId ?? null;
   if (existing[0] && !opts.force) {
     await db.update(student_cards)
-      .set({ printStatus: 'PRINTED', issuedAt, expiresAt })
+      .set({ printStatus: 'PRINTED', issuedAt, expiresAt, designId })
       .where(eq(student_cards.id, existing[0].id));
     return { token: existing[0].secureToken, expiresAt, renewed: true };
   }
   const token = randomBytes(24).toString('hex');
   if (existing[0]) {
     await db.update(student_cards)
-      .set({ secureToken: token, printStatus: 'PRINTED', issuedAt, expiresAt })
+      .set({ secureToken: token, printStatus: 'PRINTED', issuedAt, expiresAt, designId })
       .where(eq(student_cards.id, existing[0].id));
   } else {
     await db.insert(student_cards).values({
-      studentId, secureToken: token, printStatus: 'PRINTED',
+      studentId, secureToken: token, printStatus: 'PRINTED', designId,
       rfidSerialNumber: `E280-${randomBytes(2).toString('hex').toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`,
       issuedAt, expiresAt,
     });
@@ -591,8 +596,12 @@ export type EnrollConfirmVerification =
         groupNumber: number;
         professorName: string | null;
         status: string;
+        examDate: string | null;
+        examTime: string | null;
       }[];
       totalUnits: number;
+      passedUnits: number;
+      gpa: number | null;
       checkedAt: string;
     };
 
@@ -636,7 +645,7 @@ export async function verifyEnrollConfirm(rawToken: string): Promise<EnrollConfi
   const target = await resolveTargetStudentId(sig.payload);
   if (!target) return { ok: false, reason: 'NOT_FOUND', message: 'دانشجویی با این توکن یافت نشد.' };
 
-  const [stu] = await db
+  const [stuRow] = await db
     .select({
       studentId: students.id, userId: students.userId, studentCode: students.studentCode,
       firstName: users.firstName, lastName: users.lastName, nationalCode: users.nationalCode,
@@ -647,24 +656,36 @@ export async function verifyEnrollConfirm(rawToken: string): Promise<EnrollConfi
     .leftJoin(majors, eq(majors.id, students.majorId))
     .where(eq(students.id, target.id))
     .limit(1);
-  if (!stu) return { ok: false, reason: 'NOT_FOUND', message: 'دانشجویی با این توکن یافت نشد.' };
+  if (!stuRow) return { ok: false, reason: 'NOT_FOUND', message: 'دانشجویی با این توکن یافت نشد.' };
+  let stu = stuRow;
 
   const [term] = await db.select({ id: academic_terms.id, title: academic_terms.title })
     .from(academic_terms).where(eq(academic_terms.id, sig.payload.term)).limit(1);
   if (!term) return { ok: false, reason: 'NOT_FOUND', message: 'نیمسال این تأییدیه در سامانه یافت نشد.' };
 
   // لیست زندهٔ دروس ثبت‌شدهٔ همان نیمسال (به‌جز حذف‌شده‌ها) — استعلام برخط، بدون اسنپ‌شات جدا
-  const courses = ((await db.execute(sql`
+  let courses = ((await db.execute(sql`
     select c.title as "courseTitle", c.code as "courseCode",
            coalesce(c.units, 0)::int as "units",
            o."groupNumber" as "groupNumber",
            (pu."firstName" || ' ' || pu."lastName") as "professorName",
-           en.status as "status"
+           en.status as "status",
+           ex."examDate" as "examDate",
+           case when ex."startTime" is not null and ex."startTime" <> ''
+                then ex."startTime" || case when ex."endTime" is not null and ex."endTime" <> '' then ' – ' || ex."endTime" else '' end
+                else null end as "examTime"
       from enrollments en
       join course_offerings o on o.id = en."offeringId"
       join courses c on c.id = o."courseId"
       left join staff st on st.id = o."professorId"
       left join users pu on pu.id = st."userId"
+      left join lateral (
+        select sc."examDate"::text as "examDate", sc."startTime"::text as "startTime", sc."endTime"::text as "endTime"
+          from schedules sc
+         where sc."offeringId" = o.id and sc."scheduleType" = 'EXAM' and sc."examDate" is not null
+         order by sc."examDate", sc."startTime"
+         limit 1
+      ) ex on true
      where en."studentId" = ${stu.studentId}
        and o."termId" = ${term.id}
        and en.status <> 'DROPPED'
@@ -672,11 +693,79 @@ export async function verifyEnrollConfirm(rawToken: string): Promise<EnrollConfi
   `)).rows ?? []) as unknown as {
     courseTitle: string; courseCode: string; units: number;
     groupNumber: number; professorName: string | null; status: string;
+    examDate: string | null; examTime: string | null;
   }[];
+
+  // اگر پروندهٔ توکن ثبت‌نام ندارد (مثلاً تکرار هویت سنجش NO_SHOW)،
+  // همان کد ملی در پروندهٔ فعالِ دیگری ممکن است ثبت‌نام داشته باشد.
+  // فقط وقتی دقیقاً یک کاندیدا وجود دارد سوئیچ می‌کنیم.
+  if (!courses.length) {
+    const nc = String(stu.nationalCode || '').trim();
+    if (/^\d{10}$/.test(nc) && !/^0+$/.test(nc)) {
+      const candidates = ((await db.execute(sql`
+        select en."studentId" as "studentId", count(*)::int as cnt
+          from enrollments en
+          join course_offerings o on o.id = en."offeringId"
+          join students s on s.id = en."studentId"
+          join users u on u.id = s."userId"
+         where u."nationalCode" = ${nc}
+           and o."termId" = ${term.id}
+           and en.status <> 'DROPPED'
+         group by en."studentId"
+         order by cnt desc
+         limit 2
+      `)).rows ?? []) as { studentId: number; cnt: number }[];
+      if (candidates.length === 1 && Number(candidates[0].studentId) !== stu.studentId) {
+        const [alt] = await db
+          .select({
+            studentId: students.id, userId: students.userId, studentCode: students.studentCode,
+            firstName: users.firstName, lastName: users.lastName, nationalCode: users.nationalCode,
+            majorName: majors.name, universityId: students.universityId,
+          })
+          .from(students)
+          .innerJoin(users, eq(users.id, students.userId))
+          .leftJoin(majors, eq(majors.id, students.majorId))
+          .where(eq(students.id, Number(candidates[0].studentId)))
+          .limit(1);
+        if (alt) {
+          stu = alt;
+          courses = ((await db.execute(sql`
+            select c.title as "courseTitle", c.code as "courseCode",
+                   coalesce(c.units, 0)::int as "units",
+                   o."groupNumber" as "groupNumber",
+                   (pu."firstName" || ' ' || pu."lastName") as "professorName",
+                   en.status as "status",
+                   ex."examDate" as "examDate",
+                   case when ex."startTime" is not null and ex."startTime" <> ''
+                        then ex."startTime" || case when ex."endTime" is not null and ex."endTime" <> '' then ' – ' || ex."endTime" else '' end
+                        else null end as "examTime"
+              from enrollments en
+              join course_offerings o on o.id = en."offeringId"
+              join courses c on c.id = o."courseId"
+              left join staff st on st.id = o."professorId"
+              left join users pu on pu.id = st."userId"
+              left join lateral (
+                select sc."examDate"::text as "examDate", sc."startTime"::text as "startTime", sc."endTime"::text as "endTime"
+                  from schedules sc
+                 where sc."offeringId" = o.id and sc."scheduleType" = 'EXAM' and sc."examDate" is not null
+                 order by sc."examDate", sc."startTime"
+                 limit 1
+              ) ex on true
+             where en."studentId" = ${stu.studentId}
+               and o."termId" = ${term.id}
+               and en.status <> 'DROPPED'
+             order by c.title
+          `)).rows ?? []) as typeof courses;
+        }
+      }
+    }
+  }
 
   if (!courses.length) {
     return { ok: false, reason: 'EMPTY', message: 'برای این دانشجو در این نیمسال ثبت‌نامی (به‌جز حذف‌شده) وجود ندارد.' };
   }
+
+  const gpaData = await calculateOfficialGpaBreakdown(stu.studentId).catch(() => null);
 
   return {
     ok: true,
@@ -692,6 +781,8 @@ export async function verifyEnrollConfirm(rawToken: string): Promise<EnrollConfi
     termTitle: term.title,
     courses,
     totalUnits: courses.reduce((s, c) => s + (Number(c.units) || 0), 0),
+    passedUnits: gpaData?.passedUnits ?? 0,
+    gpa: gpaData?.gpa ?? null,
     checkedAt: new Date().toISOString(),
   };
 }
@@ -840,6 +931,13 @@ export type TranscriptVerification =
       probationThreshold: number;
       /** آیا پرونده با شناسه/شمارهٔ نهفته در خود QR تطبیق داده شد؟ (نه با حدس) */
       pinned: boolean;
+      /** صادرکنندهٔ همین QR: کارشناس/مدیری که از کارتابلش صادر شده (یا خود دانشجو) */
+      issuer: {
+        name: string;
+        roleTitle: string;
+        /** true = صدور خودکار از کارتابل خود دانشجو (نه کارشناس) */
+        self: boolean;
+      } | null;
       /** روش تطبیق پرونده: شناسهٔ دقیق / شمارهٔ دانشجویی / انتخاب قطعی کاربر */
       resolvedVia: 'SID' | 'SC' | 'UID_FALLBACK';
       /** سایر مقاطع همین شخص (دانش‌آموختهٔ چندمقطعی) */
@@ -870,6 +968,8 @@ export async function issueTranscriptToken(
    * برای افراد چندمقطعی حیاتی است: بدون آن، استعلام بین پرونده‌ها حدس می‌زند.
    */
   student?: { id: number; code: string | null; universityId?: number | null } | null,
+  /** کاربری که از کارتابلش این سند صادر شده (برای درج نام صادرکننده در استعلام) */
+  opts?: { issuedByUserId?: number | null },
 ): Promise<{ token: string; expiresAt: string }> {
   // تنظیم ممکن است هنوز ثبت نشده باشد؛ نبودِ آن نباید صدور کارنامه را بشکند
   // (پیش‌تر getNumber برای تنظیم ناشناخته خطا می‌داد و بلوک QR رندر نمی‌شد).
@@ -884,17 +984,37 @@ export async function issueTranscriptToken(
     sc: String(student?.code ?? ''),
     uni: Number(student?.universityId ?? 0),
     kind: 'TRANSCRIPT',
+    iby: Number(opts?.issuedByUserId ?? 0),
   }, ttlMin * 60);
   return { token, expiresAt: new Date(Date.now() + ttlMin * 60_000).toISOString() };
 }
 
 /**
- * استعلام برخط کارنامهٔ تحصیلی — خلاصهٔ رسمی (هویت + واحدها + معدل).
+ * کاربری که درخواست را تأیید کرده (از `request_step_logs` → staff.userId).
+ * برای درج «صادرکننده» در QR کارنامهٔ معتبرِ دانشجو؛ نبودش نباید صدور را بشکند.
+ */
+export async function issuerUserIdOfRequest(requestId: number): Promise<number | null> {
+  try {
+    const [r] = await db
+      .select({ uid: staff.userId })
+      .from(request_step_logs)
+      .innerJoin(staff, eq(staff.id, request_step_logs.actorStaffId))
+      .where(and(eq(request_step_logs.requestId, requestId), eq(request_step_logs.action, 'APPROVE')))
+      .orderBy(desc(request_step_logs.completedAt))
+      .limit(1);
+    return r?.uid ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * استعلام برخط کارنامهٔ تحصیلی — خلاصهٔ رسمی (هویت + واحد‌ها + معدل).
  * ارقام زنده از موتور قوانین آموزشی (`calculateOfficialGPA`) خوانده می‌شود، پس
  * استعلام هیچ‌وقت با کارنامهٔ چاپی واگرا نمی‌شود.
  */
 export async function verifyTranscript(rawToken: string): Promise<TranscriptVerification> {
-  const sig = await verifyTokenSignature<{ uid: number; kind: string }>(rawToken);
+  const sig = await verifyTokenSignature<{ uid: number; kind: string; iby?: number }>(rawToken);
   if (!sig.ok) {
     return {
       ok: false,
@@ -981,6 +1101,32 @@ export async function verifyTranscript(rawToken: string): Promise<TranscriptVeri
     return { ok: false, reason: 'EMPTY', message: 'محاسبهٔ کارنامهٔ تحصیلی برای این دانشجو ممکن نشد.' };
   }
 
+  // صادرکنندهٔ همین QR — کارشناس/مدیری که از کارتابلش صادر شده (یا خود دانشجو).
+  // قدیمی‌ترها `iby` ندارند؛ آن حالت‌ها null می‌مانند و صفحه چیز اضافه‌ای نشان نمی‌دهد.
+  let issuer: { name: string; roleTitle: string; self: boolean } | null = null;
+  const issuerUserId = Number(sig.payload.iby ?? 0);
+  if (issuerUserId > 0) {
+    try {
+      const [iu] = await db.select({ firstName: users.firstName, lastName: users.lastName })
+        .from(users).where(eq(users.id, issuerUserId)).limit(1);
+      if (iu) {
+        let roleCode = '';
+        try {
+          const rs = await db.select({ code: roles.code })
+            .from(user_roles).innerJoin(roles, eq(roles.id, user_roles.roleId))
+            .where(eq(user_roles.userId, issuerUserId)).limit(8);
+          roleCode = rs.map(r => r.code).find(c => c !== 'STUDENT') ?? rs[0]?.code ?? '';
+        } catch { /* نقش اختیاری است */ }
+        const { ROLE_LABELS } = await import('@/lib/panel-links');
+        issuer = {
+          name: `${iu.firstName ?? ''} ${iu.lastName ?? ''}`.trim() || 'کاربر سامانه',
+          roleTitle: ROLE_LABELS[roleCode] ?? (roleCode || 'کارتابل سامانه'),
+          self: issuerUserId === stu.userId,
+        };
+      }
+    } catch { /* نبودِ صادرکننده استعلام را نمی‌شکند */ }
+  }
+
   return {
     ok: true,
     studentId: stu.studentId,
@@ -1002,6 +1148,7 @@ export async function verifyTranscript(rawToken: string): Promise<TranscriptVeri
     policy: String(gpaData.policy ?? ''),
     probationThreshold: gpaData.probationThreshold,
     pinned: target.via !== 'UID_FALLBACK',
+    issuer,
     resolvedVia: target.via,
     otherRecords,
     terms: gpaData.terms.map(t => ({
@@ -1136,7 +1283,7 @@ export async function verifyExamHandover(rawToken: string): Promise<ExamHandover
       { label: 'سالن', value: `${row.hallName ?? '—'}${row.buildingName ? ` (${row.buildingName})` : ''}` },
       { label: 'تاریخ/ساعت', value: `${row.examDate} — ${row.startTime} تا ${row.endTime}` },
       { label: 'حضور ثبت‌شده', value: `${row.present} از ${row.total}` },
-      { label: 'صورتجلسه', value: row.minutesSigned ? 'امضا شده ✓' : 'امضا نشده ✗' },
+      { label: 'صورت‌جلسه', value: row.minutesSigned ? 'امضا شده ✓' : 'امضا نشده ✗' },
       { label: 'دریافت مخزن', value: row.vaultReceived ? 'ثبت شده ✓' : 'ثبت نشده ✗' },
       { label: 'بسته‌های اوراق', value: `${row.packets} بسته (${row.delivered} تحویل‌شده)` },
     );
@@ -1146,7 +1293,7 @@ export async function verifyExamHandover(rawToken: string): Promise<ExamHandover
 }
 
 // ─────────────────── د) اصالت‌سنجی گواهینامهٔ دوره‌های آزاد ───────────────────
-/** اثر انگشت SHA-256 روی فیلدهای اساسی گواهینامه — برای کشف دستکاری */
+/** اثر انگشت SHA-256 روی فیلد‌های اساسی گواهینامه — برای کشف دستکاری */
 export function certificateFingerprint(input: {
   certificateNumber: string; learnerId: number; courseId: number; grade: string | number; totalHours: number; issueDate: string;
 }): string {

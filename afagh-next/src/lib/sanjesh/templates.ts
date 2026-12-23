@@ -196,7 +196,7 @@ export interface SanjeshTemplate {
 }
 
 /* ------------------------------------------------------------------ */
-/* دیکدهای مشترک                                                      */
+/* دیکد‌های مشترک                                                      */
 /* ------------------------------------------------------------------ */
 
 const GENDER: SanjeshDecodeEntry[] = [
@@ -221,7 +221,7 @@ const FOREIGNER: SanjeshDecodeEntry[] = [
   { value: '4', label: 'عراق' },
   { value: '5', label: 'لبنان' },
   { value: '6', label: 'هند' },
-  { value: '7', label: 'سایر کشورها' },
+  { value: '7', label: 'سایر کشور‌ها' },
 ];
 
 const DISABILITY: SanjeshDecodeEntry[] = [
@@ -309,16 +309,16 @@ const QUOTA_REG_SARASARI: SanjeshDecodeEntry[] = [
   { value: '10', label: 'همسر شهید و مفقودالاثر' },
   { value: '11', label: 'رزمنده داوطلب بسیجی' },
   { value: '12', label: 'رزمنده وزارت جهاد کشاورزی' },
-  { value: '13', label: 'رزمنده ستاد کل نیروهای مسلح' },
+  { value: '13', label: 'رزمنده ستاد کل نیرو‌های مسلح' },
   { value: '14', label: 'جانبازان کمتر از ۲۵ درصد' },
   { value: '15', label: 'فرزند جانبازان کمتر از ۲۵ درصد' },
   { value: '16', label: 'همسر جانبازان کمتر از ۲۵ درصد' },
   { value: '17', label: 'فرزند رزمنده داوطلب بسیجی' },
   { value: '18', label: 'فرزند رزمنده وزارت جهاد کشاورزی' },
-  { value: '19', label: 'فرزند رزمنده ستاد کل نیروهای مسلح' },
+  { value: '19', label: 'فرزند رزمنده ستاد کل نیرو‌های مسلح' },
   { value: '20', label: 'همسر رزمنده داوطلب بسیجی' },
   { value: '21', label: 'همسر رزمنده وزارت جهاد کشاورزی' },
-  { value: '22', label: 'همسر رزمنده ستاد کل نیروهای مسلح' },
+  { value: '22', label: 'همسر رزمنده ستاد کل نیرو‌های مسلح' },
 ];
 
 const COURSE_SARASARI: SanjeshDecodeEntry[] = [
@@ -362,16 +362,16 @@ const VETERAN_TYPE_K2K: SanjeshDecodeEntry[] = [
   { value: '10', label: 'همسر شهید و مفقودالاثر' },
   { value: '11', label: 'رزمنده متقاضی بسیجی' },
   { value: '12', label: 'رزمنده وزارت جهاد کشاورزی' },
-  { value: '13', label: 'رزمنده ستاد کل نیروهای مسلح' },
+  { value: '13', label: 'رزمنده ستاد کل نیرو‌های مسلح' },
   { value: '14', label: 'جانبازان کمتر از ۲۵ درصد' },
   { value: '15', label: 'فرزند جانبازان کمتر از ۲۵ درصد' },
   { value: '16', label: 'همسر جانبازان کمتر از ۲۵ درصد' },
   { value: '17', label: 'فرزند رزمنده متقاضی بسیجی' },
   { value: '18', label: 'فرزند رزمنده وزارت جهاد کشاورزی' },
-  { value: '19', label: 'فرزند رزمنده ستاد کل نیروهای مسلح' },
+  { value: '19', label: 'فرزند رزمنده ستاد کل نیرو‌های مسلح' },
   { value: '20', label: 'همسر رزمنده متقاضی بسیجی' },
   { value: '21', label: 'همسر رزمنده وزارت جهاد کشاورزی' },
-  { value: '22', label: 'همسر رزمنده ستاد کل نیروهای مسلح' },
+  { value: '22', label: 'همسر رزمنده ستاد کل نیرو‌های مسلح' },
 ];
 
 const DISABILITY_K2K: SanjeshDecodeEntry[] = [
@@ -873,7 +873,7 @@ export function detectTemplateFuzzy(colCount: number): { template: SanjeshTempla
 }
 
 /**
- * نگاشت مقدار خام به عنوان فارسی.
+ * نگاشت مقدار خام به‌عنوان فارسی.
  * هم کد و هم عنوان را می‌پذیرد (فایل‌های واقعی هر دو حالت را دارند:
  * کاردانی `جنس='2'` و ارشد `جنسیت='مرد'`).
  */
@@ -890,7 +890,7 @@ export function decodeSanjeshValue(
   return table.find((e) => e.value === value) ?? table.find((e) => e.label === value) ?? null;
 }
 
-/** فیلدهایی که مقدارشان در `dataJson` ذخیره می‌شود (بدون ستون‌های نادیده‌گرفته‌شده). */
+/** فیلد‌هایی که مقدارشان در `dataJson` ذخیره می‌شود (بدون ستون‌های نادیده‌گرفته‌شده). */
 export function targetFieldsOf(template: SanjeshTemplate): SanjeshTargetField[] {
   return template.columns.map((c) => c.targetField);
 }

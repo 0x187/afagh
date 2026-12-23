@@ -225,6 +225,9 @@ try {
     'sanjesh_templates','sanjesh_files','sanjesh_file_fields','sanjesh_file_rows','sanjesh_value_maps',
     'curriculum_approvals', // ۱۲ deny-all (چرخهٔ تأیید برنامهٔ درسی: دفتر ممیزیِ فقط-مالک)
     'thesis_progress','thesis_progress_reports','defense_sessions','irandoc_logs','defense_jury_pools',
+    // پایان‌نامه فاز ۰/۱ — سهمیه/درخواست/اعضا (0144): دارای studentId/staffId
+    'thesis_supervisor_quotas','thesis_supervisor_research_areas','thesis_supervision_requests',
+    'thesis_supervision_members','thesis_supervision_request_events','thesis_quota_events',
     // ── ۲۷ جدولِ بخش ⑧ pg-hardening.sql که پیش‌تر در هیچ دروازه‌ای سنجیده نمی‌شدند ──
     // مالی/هویتیِ دانشجو (studentId → دروازهٔ پوشش هم پشتیبانشان می‌کرد، ولی مستقیم نه):
     'payment_cheques','payment_transactions','pos_transactions','student_discounts','student_sponsorships',
@@ -248,12 +251,30 @@ try {
     'thesis_supervisions','teaching_decrees','offering_payroll_extras',
     'staff_activity_entries','payroll_cash_extras','exam_payments','payroll_objections',
     'teaching_role_defs',
+    // نرخ ساعتی حق‌التدریس ترم (0154) — staffId دارد ⇒ RLS اجباری (سیاست: teaching_term_rates_admin_read)
+    'teaching_term_rates',
+    // آزمون آنلاین — تلاش/پاسخ/رخداد (0161): studentId دارند ⇒ RLS اجباری
+    'online_exam_attempts','online_exam_attempt_questions','online_exam_events',
+    // آزمون آنلاین — اتصال کارنامه/انتشار نتیجه (0162): دادهٔ نمره ⇒ RLS اجباری
+    'online_exam_grade_syncs','online_exam_result_publications',
+    // آزمون آنلاین — نظارت سخت (0163): گزارش تخلف و مدرک وب‌کم ⇒ RLS اجباری
+    'online_exam_incidents','online_exam_webcam_shots',
+    // اعتراض/بازبینی نمره (0164) — studentId دارد ⇒ RLS اجباری
+    'online_exam_review_requests',
+    // درخواست مدرک از دانشجو (0167) — studentUserId دارد ⇒ RLS اجباری
+    'document_requests',
+  'review_window_grants',
+    // مشخصات ترمی استاد (0155) — staffId دارد ⇒ RLS اجباری (سیاست: professor_term_profiles_admin_read)
+    'professor_term_profiles',
     'classroom_edu_experts',
     'course_offering_edu_experts',
     // گزارش‌ساز (مهاجرت 0134) — «تعریفِ گزارش»؛ مالک/نقش/عمومی. دادهٔ دانشجویی ندارد.
     'saved_reports',
     // ارزیابی جامع دکتری (مهاجرت 0135) — studentId دارد ⇒ RLS اجباری.
     'comprehensive_exams',
+    // حسابداری دوطرفهٔ GL (مهاجرت 0142) — voucher_lines دارای studentId؛
+    // بقیه هم دادهٔ مالی محضاند. سیاستها در pg-hardening.sql (gl_*_rw).
+    'gl_accounts','gl_periods','gl_vouchers','gl_voucher_lines','gl_posting_rules',
   ];
   const checks = await client.query(
     `SELECT c.relname AS table_name, c.relrowsecurity AS rls_enabled
@@ -278,7 +299,7 @@ try {
   }
 
   console.log(`✅ RLS فعال است (${RLS_TABLES.length}/${RLS_TABLES.length} جدول — شامل deny-all) و نقش afagh_app امن است (NOSUPERUSER + NOBYPASSRLS).`);
-  console.log('✅ گرنت ستونی: نوشتن دانشجو فقط روی enrollments("status","waitlistPosition") + cart_items(INSERT/DELETE) + notifications(INSERT).');
+  console.log('✅ گرنت ستونی: نوشتن دانشجو فقط روی enrollments("status","waitlistPosition","hasAcceptedSameDayExam") + cart_items(INSERT/DELETE) + notifications(INSERT).');
 
   // ═══ اثبات پوشش کامل (بازبینی — بند ۴): هیچ جدولی که ستون هویتی/مالی دارد،
   // بدون RLS نمی‌ماند. جدول‌های مرجع/کاتالوگ (بدون دادهٔ شخصی) مجازند.
@@ -295,6 +316,8 @@ try {
                                   'actorStaffId','clearedByStaffId','chairId',
                                   -- داوران/داورخوانِ دفاع (defense_sessions) و تأییدکننده‌ها:
                                   'internalId','externalId',
+                                  -- پایان‌نامه فاز ۰/۱ (0144)
+                                  'supervisorStaffId','requestedSupervisorStaffId',
                                   -- curriculum_approvals (append-only، deny-all) و issued_degrees:
                                   'approvedByStaffId','approvedByUserId','issuedByUserId')
       )

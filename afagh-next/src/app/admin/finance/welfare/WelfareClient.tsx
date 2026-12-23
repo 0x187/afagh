@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { notify, askConfirm } from '@/lib/ui-feedback';
+import Modal from '@/components/ui/Modal';
 
 const faNum = (v: unknown) => Number(v ?? 0).toLocaleString('fa-IR');
 
@@ -121,7 +122,7 @@ export default function WelfareClient() {
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">🤝 صندوق رفاه دانشجویان</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🤝</span> صندوق رفاه دانشجویان</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               صندوق‌ها به‌عنوان مفهوم جدا + انتساب هر وام به یک صندوق (پوشش شکاف سما)
             </p>
@@ -149,7 +150,7 @@ export default function WelfareClient() {
                 : 'border-slate-200 hover:bg-slate-50'
             }`}
           >
-            <div className="font-medium text-slate-800">📥 وام‌های بدون صندوق</div>
+            <div className="font-medium text-slate-800"><span aria-hidden="true">📥</span> وام‌های بدون صندوق</div>
             <div className="text-2xs text-slate-500">انتساب‌نیافته‌ها</div>
           </button>
           {funds.map((f) => (
@@ -198,28 +199,29 @@ export default function WelfareClient() {
         <h2 className="font-bold text-slate-800 mb-2 text-sm">
           {selectedTitle} ({faNum(loanTotal)})
         </h2>
-        <table className="w-full text-xs rt">
-          <thead>
+        <table className="w-full min-w-[760px] text-xs rt">
+          <caption className="sr-only">وام‌های متقاضیان</caption>
+          <thead className="sticky top-0 z-10 bg-white">
             <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2 px-2 text-right">دانشجو</th>
-              <th className="py-2 px-2 text-right">پرداخت‌کننده</th>
-              <th className="py-2 px-2 text-right">مبلغ (ریال)</th>
-              <th className="py-2 px-2 text-right">اقساط</th>
-              <th className="py-2 px-2 text-right">وضعیت</th>
-              <th className="py-2 px-2 text-right">صندوق</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دانشجو</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">پرداخت‌کننده</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">مبلغ (ریال)</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-end">اقساط</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">وضعیت</th>
+              <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">صندوق</th>
             </tr>
           </thead>
           <tbody>
             {loans.map((l) => (
-              <tr key={l.id} className="border-b border-slate-100 hover:bg-slate-50">
+              <tr key={l.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50/70">
                 <td className="py-2 px-2">
                   <div className="font-medium text-slate-800">{l.studentName}</div>
                   <div className="text-2xs text-slate-500">{l.studentCode}</div>
                 </td>
-                <td className="py-2 px-2">{l.lender}</td>
-                <td className="py-2 px-2">{faNum(l.amount)}</td>
-                <td className="py-2 px-2">{faNum(l.installments)}</td>
-                <td className="py-2 px-2">{LOAN_STATUS[l.status] ?? l.status}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-start">{l.lender}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(l.amount)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(l.installments)}</td>
+                <td className="whitespace-nowrap py-2 px-2 text-start">{LOAN_STATUS[l.status] ?? l.status}</td>
                 <td className="py-2 px-2">
                   <select
                     value={l.welfareFundId ? String(l.welfareFundId) : ''}
@@ -341,35 +343,13 @@ function FundForm({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-xl bg-white p-4 shadow-xl" dir="rtl">
-        <h2 className="font-bold text-slate-800 mb-3">{edit ? 'ویرایش صندوق' : 'صندوق جدید'}</h2>
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="text-2xs font-medium text-slate-600">کد (انگلیسی، یکتا)</span>
-              <input value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" className={inputCls} />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-2xs font-medium text-slate-600">عنوان</span>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
-            </label>
-          </div>
-          <label className="flex flex-col gap-1">
-            <span className="text-2xs font-medium text-slate-600">توضیح</span>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={inputCls} />
-          </label>
-          <label className="flex items-center gap-2 text-xs text-slate-700">
-            <input
-              type="checkbox"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="accent-emerald-700"
-            />
-            فعال
-          </label>
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
+    <Modal
+      open
+      onClose={onClose}
+      title={edit ? 'ویرایش صندوق' : 'صندوق جدید'}
+      size="md"
+      footer={
+        <div className="ms-auto flex items-center gap-2">
           <button onClick={onClose} className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs">
             انصراف
           </button>
@@ -381,7 +361,33 @@ function FundForm({
             {saving ? 'در حال ذخیره…' : 'ذخیره'}
           </button>
         </div>
+      }
+    >
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-2xs font-medium text-slate-600">کد (انگلیسی، یکتا)</span>
+            <input value={code} onChange={(e) => setCode(e.target.value)} dir="ltr" className={inputCls} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-2xs font-medium text-slate-600">عنوان</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
+          </label>
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-2xs font-medium text-slate-600">توضیح</span>
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={inputCls} />
+        </label>
+        <label className="flex items-center gap-2 text-xs text-slate-700">
+          <input
+            type="checkbox"
+            checked={isActive}
+            onChange={(e) => setIsActive(e.target.checked)}
+            className="accent-emerald-700"
+          />
+          فعال
+        </label>
       </div>
-    </div>
+    </Modal>
   );
 }

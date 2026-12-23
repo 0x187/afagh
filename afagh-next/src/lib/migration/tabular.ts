@@ -1,5 +1,5 @@
 // ═══ لایهٔ ورودی یکپارچه: CSV و Excel با یک API مشترک ═══
-// همهٔ ماژول‌های مهاجرت (کدها، شهریه، مالی، نمرات، دانشجو/درس/ترم) از این لایه
+// همهٔ ماژول‌های مهاجرت (کد‌ها، شهریه، مالی، نمرات، دانشجو/درس/ترم) از این لایه
 // تغذیه می‌شوند تا کاربر بتواند هر کدام را با فایل «اکسل» یا «CSV» بدهد.
 import { norm, parseCsv, pickCol } from './normalize';
 import { readXlsx } from './xlsx';
@@ -98,7 +98,7 @@ export function missingHeaders(table: Table, required: { title: string; aliases:
     .map(r => r.title);
 }
 
-/** ساخت یک جدول از سطرهای خامِ ذخیره‌شده در staging (برای پردازش دوباره) */
+/** ساخت یک جدول از سطر‌های خامِ ذخیره‌شده در staging (برای پردازش دوباره) */
 export function tableFromRaw(sheet: string, headers: string[], rows: Record<string, unknown>[]): Table {
   return {
     sheet,

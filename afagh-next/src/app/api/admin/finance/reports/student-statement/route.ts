@@ -15,7 +15,7 @@ const ROLES: string[] = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE', 'CASHIER'];
 /**
  * صورت‌حساب مالی دانشجو — همهٔ اعداد از مسیر کانونی می‌آیند و هیچ
  * جمعِ دستیِ موازی اینجا نیست تا با کارنامه/کارتابل واگرا نشود:
- *   • سطرها و جمع‌ها از getStudentFinance (سازندهٔ کارنامه) — مثبت = بدهی.
+ *   • سطر‌ها و جمع‌ها از getStudentFinance (سازندهٔ کارنامه) — مثبت = بدهی.
  *   • ماندهٔ کلی از ledgerBalance روی کل دفتر (همهٔ ترم‌ها — نه فقط
  *     ردیف‌های دارای financialTermId که پیش‌تر ردیف‌های termId-محورِ
  *     موتور شهریه را گم می‌کرد).
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
 
   const termCodeById = new Map(fin.terms.map((t) => [t.id, t.termCode]));
   const termIds = fin.transcript.map((s) => s.termId);
-  // ریز شهریهٔ متغیر دروس — مسیر یکتا با نماهای دیگر (buildTranscriptCourses):
+  // ریز شهریهٔ متغیر دروس — مسیر یکتا با نما‌های دیگر (buildTranscriptCourses):
   // وزن‌ها از تعرفهٔ رسمی تفصیلی همان سال، جمع قفل‌شده به «شهریهٔ متغیر» دفتر کل.
   const courseMap = await buildTranscriptCourses(studentId, termIds);
   const rows = fin.transcript.map((s) => {
@@ -105,6 +105,11 @@ export async function GET(request: Request) {
       courses: courses?.lines ?? [],
       coursesBasis: courses?.basis ?? 'LEDGER',
       tariffGroupCode: courses?.tariffGroupCode ?? null,
+      // چهار کد سربرگ ترم کارنامهٔ نوع الف (همگی از دیتابیس)
+      variablePriceCode: courses?.variablePriceCode ?? null,
+      fixedPriceCode: courses?.fixedPriceCode ?? null,
+      initialFixedPriceCode: courses?.initialFixedPriceCode ?? null,
+      initialVariablePriceCode: courses?.initialVariablePriceCode ?? null,
     };
   });
 
@@ -112,7 +117,12 @@ export async function GET(request: Request) {
     rows,
     totals: fin.totals,
     balance,
-    student: { name: fin.student.fullName, code: fin.student.studentCode },
+    student: {
+      name: fin.student.fullName,
+      code: fin.student.studentCode,
+      majorCode: fin.student.majorCode,
+      degreeCode: fin.student.degreeCode,
+    },
   });
   } catch (e) {
     // 🔒 پیام خام به کلاینت برنمی‌گردد — فقط لاگ سرور. (ریدایرکت/404 نکست را دست نمی‌زنیم.)

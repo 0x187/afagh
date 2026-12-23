@@ -222,7 +222,7 @@ export async function examCourseProfile(offeringId: number): Promise<ExamCourseP
   };
 }
 
-/** همهٔ رزروهای امتحانی یک ترم به‌صورت { تاریخ شمسی|شیفت → تقاضا } — بدون SQL مقایسهٔ تاریخ */
+/** همهٔ رزرو‌های امتحانی یک ترم به‌صورت { تاریخ شمسی|شیفت → تقاضا } — بدون SQL مقایسهٔ تاریخ */
 async function examBookingsMap(termId: number, universityId?: number): Promise<{ totalAvailable: number; bySlot: Map<string, number> }> {
   const uni = universityId ?? await termUniversityId(termId);
   const hallWhere = uni != null ? eq(exam_halls.universityId, uni) : undefined;

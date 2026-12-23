@@ -16,7 +16,7 @@ export async function enqueueForSamin(universityId: number): Promise<{ inserted:
   const ids = studs.length ? studs.map(s => s.id) : [];
 
   // ⚡ پیش‌تر برای هر دانشجو یک SELECT «تکراری است؟» و یک INSERT جدا می‌رفت
-  // (تا ۵۰۰۰ دانشجو ⇒ تا ۱۰٬۰۰۰ رفت‌وبرگشتِ شبکه). حالا کلیدهای موجود یک‌بار
+  // (تا ۵۰۰۰ دانشجو ⇒ تا ۱۰٬۰۰۰ رفت‌وبرگشتِ شبکه). حالا کلید‌های موجود یک‌بار
   // خوانده می‌شوند و درج‌ها دسته‌ای (۵۰۰تایی) انجام می‌شود.
   const existingRows = await db
     .select({ pk: samin_staging.personPkInSource })

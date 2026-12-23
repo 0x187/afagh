@@ -32,7 +32,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  // 🔒 CSRF: همانند بقیهٔ هندلرهای تغییردهندهٔ پنل مالی
+  // 🔒 CSRF: همانند بقیهٔ هندلر‌های تغییردهندهٔ پنل مالی
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
 

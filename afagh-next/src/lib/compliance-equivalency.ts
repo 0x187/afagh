@@ -2,7 +2,7 @@
 //  گام ۵ — دروازهٔ خالص معادلسازی (مادهٔ ۱۲ + اصلاحیهٔ ۲/۱۵۵۶۵۵)
 //
 //  تمام قواعدی که در ممیزی «انجام نشده» بودند اینجا پیاده شدهاند و همه از
-//  `ComplianceValues` تغذیه میکنند ⇒ پیشفرض قانونی، ولی همگی قابل اوررایداند.
+//  `ComplianceValues` تغذیه میکنند ⇒ پیش‌فرض قانونی، ولی همگی قابل اوررایداند.
 //  خالص است (بدون DB) تا بتوان آن را در تست واحد و در هر دو مسیر (گردشکار و
 //  موتور ثبت دستهای) دقیقاً یکسان صدا زد.
 // ════════════════════════════════════════════════════════════════════════════
@@ -37,7 +37,7 @@ export interface EquivalencyCheckInput {
   entryYear: number;
   /** تاریخ امروز شمسی — تزریقپذیر برای تست */
   today?: string;
-  /** آیا درسها تا تاریخ ابلاغ اصلاحیه گذرانده شدهاند؟ (بند ۲ قاعدهٔ گذار) */
+  /** آیا درس‌ها تا تاریخ ابلاغ اصلاحیه گذرانده شدهاند؟ (بند ۲ قاعدهٔ گذار) */
   passedBeforeNotification?: boolean;
   /** نسخهٔ برنامهٔ درسی وزارت تغییر نکرده و دانشگاه مقصد تأیید کرده است */
   curriculumUnchanged?: boolean;
@@ -58,16 +58,16 @@ export interface EquivalencyVerdict {
   ok: boolean;
   reasons: string[];
   warnings: string[];
-  /** سقف مجاز واحدها (null = بدون سقف) */
+  /** سقف مجاز واحد‌ها (null = بدون سقف) */
   maxUnits: number | null;
-  /** واحدهای قابل پذیرش پس از اعمال سقف */
+  /** واحد‌های قابل پذیرش پس از اعمال سقف */
   acceptedUnits: number;
   transitionRuleApplied: boolean;
   overMaxYearsExceptionApplied: boolean;
 }
 
 /**
- * بررسی کامل یک درخواست معادلسازی. ترتیب گاردها طوری است که پیامها از
+ * بررسی کامل یک درخواست معادلسازی. ترتیب گاردها طوری است که پیام‌ها از
  * «مانع قانونی قطعی» به «هشدار دادهٔ ناقص» مرتب شوند.
  */
 export function evaluateEquivalency(
@@ -137,7 +137,7 @@ export function evaluateEquivalency(
     warnings.push('تأیید دانشگاه مقصد مبنی بر عدم تغییر محتوای برنامهٔ درسی ثبت نشده است (تبصرهٔ الحاقی).');
   }
 
-  // بند ۲ اصلاحیه: قاعدهٔ گذار برای ورودیهای ۱۴۰۳-۱۴۰۲ و ۱۴۰۴-۱۴۰۳
+  // بند ۲ اصلاحیه: قاعدهٔ گذار برای ورودی‌های ۱۴۰۳-۱۴۰۲ و ۱۴۰۴-۱۴۰۳
   const inTransition = v.equiv_transition_entry_years.map(Number).includes(Number(input.entryYear));
   if (inTransition) {
     transitionRuleApplied = true;

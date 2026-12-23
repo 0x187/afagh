@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { faId } from '@/lib/calendar';
 
 /** سطر فهرست مالی — هم‌شکل FinanceStudentRow (ساختاری؛ بدون وابستگی سرور) */
 export interface PickerStudent {
@@ -41,11 +42,13 @@ type SortKey = 'code' | 'balance' | 'name';
 export default function StudentPicker({
   students,
   universityTitle,
+  initialQuery = '',
 }: {
   students: PickerStudent[];
   universityTitle: string;
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [onlyDebtors, setOnlyDebtors] = useState(false);
   const [sort, setSort] = useState<SortKey>('code');
 
@@ -108,12 +111,13 @@ export default function StudentPicker({
       <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-5 text-white shadow-lg">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-lg font-black sm:text-xl">📄 صورت‌حساب / کارنامهٔ مالی دانشجو</h1>
+            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📄</span> صورت‌حساب / کارنامهٔ مالی دانشجو</h1>
             <p className="mt-1 text-xs text-emerald-50/90">
               دانشجو را جستجو کنید؛ سند رسمی ترم‌به‌ترم با امکان چاپ A4 باز می‌شود
             </p>
             <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
-              🏛️ {universityTitle}
+              
+              <span aria-hidden="true">🏛️</span> {universityTitle}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -121,13 +125,15 @@ export default function StudentPicker({
               href="/admin/finance/reports"
               className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
             >
-              ↩️ مرکز گزارش‌ها
+              
+              <span aria-hidden="true">↩️</span> مرکز گزارش‌ها
             </Link>
             <Link prefetch={false}
               href="/admin/finance"
               className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
             >
-              🗂️ کارتابل مالی
+              
+              <span aria-hidden="true">🗂️</span> کارتابل مالی
             </Link>
           </div>
         </div>
@@ -148,15 +154,18 @@ export default function StudentPicker({
 
       {/* ── نوار ابزار ── */}
       <div className="card flex flex-wrap items-center gap-2 p-3">
-        <div className="relative min-w-[220px] flex-1">
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="جستجو بر اساس نام، کد دانشجویی، کد ملی یا رشته…"
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-9 pl-3 text-xs text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20"
-          />
-        </div>
+        <form action="/admin/finance/reports/student-statement" method="get" className="min-w-[220px] flex-1">
+          <div className="relative">
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"><span aria-hidden="true">🔍</span></span>
+            <input
+              name="q"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="جستجو بر اساس نام، کد دانشجویی، کد ملی یا رشته…"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-9 pl-3 text-xs text-slate-800 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20"
+            />
+          </div>
+        </form>
         <button
           type="button"
           onClick={() => setOnlyDebtors((v) => !v)}
@@ -166,7 +175,8 @@ export default function StudentPicker({
               : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
           }`}
         >
-          ⚠️ فقط بدهکاران
+          
+          <span aria-hidden="true">⚠️</span> فقط بدهکاران
         </button>
         <select
           value={sort}
@@ -186,14 +196,15 @@ export default function StudentPicker({
       <div className="card overflow-hidden p-0">
         <div className="max-h-[70vh] overflow-auto">
           <table className="w-full text-right text-xs rt">
+            <caption className="sr-only">فهرست دانشجویان</caption>
             <thead className="sticky top-0 z-10">
               <tr className="border-b border-slate-200 bg-slate-50/95 text-slate-600 backdrop-blur">
-                <th className="p-2.5 font-black">دانشجو</th>
-                <th className="p-2.5 font-black">رشته / مقطع</th>
-                <th className="p-2.5 font-black">ورودی</th>
-                <th className="p-2.5 font-black">مانده کل</th>
-                <th className="p-2.5 font-black">چک در انتظار</th>
-                <th className="p-2.5 font-black print:hidden">عملیات</th>
+                <th scope="col" className="p-2.5 font-black">دانشجو</th>
+                <th scope="col" className="p-2.5 font-black">رشته / مقطع</th>
+                <th scope="col" className="p-2.5 font-black">ورودی</th>
+                <th scope="col" className="p-2.5 font-black">مانده کل</th>
+                <th scope="col" className="p-2.5 font-black">چک در انتظار</th>
+                <th scope="col" className="p-2.5 font-black print:hidden">عملیات</th>
               </tr>
             </thead>
             <tbody>
@@ -222,7 +233,7 @@ export default function StudentPicker({
                       <span className="block">{s.majorTitle ?? '—'}</span>
                       <span className="block text-3xs text-slate-400">{s.degreeTitle ?? ''}</span>
                     </td>
-                    <td className="p-2.5 text-slate-600">{s.entryYear ? fa(s.entryYear) : '—'}</td>
+                    <td className="p-2.5 text-slate-600">{s.entryYear ? faId(s.entryYear) : '—'}</td>
                     <td className="p-2.5">
                       <span
                         className={`inline-block rounded-full border px-2 py-0.5 text-2xs font-black ${
@@ -240,7 +251,8 @@ export default function StudentPicker({
                         href={`/admin/finance/reports/student-statement?studentId=${s.studentId}`}
                         className="inline-block rounded-lg bg-gradient-to-l from-emerald-600 to-teal-700 px-3 py-1.5 text-2xs font-black text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-800"
                       >
-                        📄 صورت حساب
+                        
+                        <span aria-hidden="true">📄</span> صورت حساب
                       </Link>
                     </td>
                   </tr>
@@ -249,7 +261,7 @@ export default function StudentPicker({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="p-10 text-center text-slate-400">
-                    <div className="text-3xl">🔎</div>
+                    <div className="text-3xl"><span aria-hidden="true">🔎</span></div>
                     <div className="mt-2 text-xs font-bold">دانشجویی با این جستجو یافت نشد</div>
                   </td>
                 </tr>

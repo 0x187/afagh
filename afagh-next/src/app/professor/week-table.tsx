@@ -2,6 +2,7 @@
 
 import { professorUniqueOfferings, type ProfessorScheduleRow } from '@/lib/professor-week-grid';
 import { collapseCalendarEntries, professorCalendarEntryKey } from '@/lib/professor-calendar-layout';
+import { formatJalaliDate } from '@/lib/calendar';
 import ProfessorCalendarGrid, { type ProfessorCalendarEntry } from './professor-calendar-grid';
 
 const faNum = (n: any) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
@@ -21,13 +22,13 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
   const offerings = professorUniqueOfferings(rows);
   const scheduled = rows.filter(r => r.hasSchedule);
   const unscheduled = rows.filter(r => !r.hasSchedule);
-  const printDate = new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const printDate = formatJalaliDate(new Date());
 
   if (offerings.length === 0) {
     return (
-      <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
+      <div className="hidden sm:block bg-white rounded-3xl p-5 shadow-sm border border-slate-200">
         <h2 className="font-extrabold text-slate-900 text-base">
-          جدول نیمسالی تکلیف کارتابل جاری {termTitle ? `— ${termTitle}` : ''}
+          جدول نیمسالی کارتابل جاری {termTitle ? `— ${termTitle}` : ''}
         </h2>
         <div className="mt-4 text-center p-6 bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-xs font-bold text-slate-500">
           در {scopeLabel} هیچ کلاسی برای شما تخصیص نیافته است. پس از تخصیص درس توسط مدیر گروه،
@@ -59,7 +60,7 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
   }));
 
   return (
-    <div className="print-area prof-week-print bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4">
+    <div className="print-area prof-week-print hidden sm:block bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4">
       <style>{'@media print { @page { size: A4 landscape; margin: 8mm 7mm; } }'}</style>
       <div className="prof-week-print-head hidden print:block">
         <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
@@ -75,7 +76,7 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 print:hidden">
         <div>
           <h2 className="font-extrabold text-slate-900 text-base">
-            جدول نیمسالی تکلیف کارتابل جاری {termTitle ? `— ${termTitle}` : ''}
+            جدول نیمسالی کارتابل جاری {termTitle ? `— ${termTitle}` : ''}
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             فقط کلاس‌هایی که ساعت ثبت‌شده دارند در جدول دیده می‌شوند؛ بقیه در فهرست پایین همین کارت آمده‌اند.
@@ -89,7 +90,8 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
             onClick={() => window.print()}
             className="print:hidden px-3 py-1.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow transition whitespace-nowrap"
           >
-            🖨 چاپ برنامه
+            
+            <span aria-hidden="true">🖨</span> چاپ برنامه
           </button>
         </div>
       </div>
@@ -103,24 +105,7 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
         <ProfessorCalendarGrid entries={entries} orientation="days-rows" />
       )}
 
-      {unscheduled.length > 0 && (
-        <div className="print:hidden rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
-          <h3 className="text-xs font-extrabold text-amber-900">
-            کلاس‌های بدون ساعت‌بندی ثبت‌شده ({faNum(new Set(unscheduled.map(r => r.id)).size)} کلاس)
-          </h3>
-          <p className="text-2xs text-amber-800 leading-5">
-            این کلاس‌ها در {scopeLabel} به شما تخصیص یافته‌اند ولی هنوز روز و ساعتی در جدول زمان‌بندی
-            برایشان ثبت نشده است؛ به همین دلیل در جدول بالا دیده نمی‌شوند.
-          </p>
-          <ul className="space-y-1 text-2xs font-bold text-amber-900">
-            {unscheduled.map(r => (
-              <li key={`${r.id}-${r.weekType}-${r.code}-unscheduled`}>
-                {r.code} · {r.title} · گروه {faNum(r.groupNumber)} · {faNum(r.units)} واحد · {scopeLabel}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+
     </div>
   );
 }

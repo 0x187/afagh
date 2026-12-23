@@ -9,7 +9,10 @@ import {
   curriculum_versions, users,
   thesis_progress, thesis_progress_reports, defense_jury_pools, defense_sessions, irandoc_logs, staff, classrooms,
 } from '@/db/schema';
-import { getBool, getNumber, getSetting } from '@/lib/settings';
+import { getBool, getNumber, getSetting, isThesisDegreeCode, SETTING_BY_KEY } from '@/lib/settings';
+import { examDateColumnValue } from '@/lib/shamsi';
+import { effectiveDocTemplate } from '@/lib/doc-template-server';
+import { degreeTypeToKind } from '@/lib/doc-template';
 import { ledgerBalance } from '@/lib/ledger-balance';
 import { executeIrandocCheck } from '@/lib/api-integrations';
 import { ssrfFetch } from '@/lib/ssrf-guard';
@@ -19,12 +22,14 @@ import { deliveriesForUser, notifyUserMultichannel } from '@/lib/messaging';
 import { getRegulationConfig } from '@/lib/regulations-engine';
 import { aggregateAuditTranscript } from '@/lib/gpa-aggregation';
 import { resolveStudentCurriculum, resolutionReasonMessage } from '@/lib/curriculum-apply';
+import { buildEquivalenceIndex, expandPassedCourseIds } from '@/lib/course-equivalence-map';
 import { safeRials } from '@/lib/money';
 import { appendAudit } from '@/lib/audit';
 import { getStudentCompliance } from '@/lib/compliance-policy-server';
+import { isRealUniversityId } from '@/lib/university-scope';
 import { comprehensiveExamGraduationReasons, thesisQualitativeGraduationReasons } from '@/lib/compliance-integrations';
 import {
-  loadAuditStudentRow, loadCurriculumRequirementRows, loadGradedEnrollments,
+  loadAuditStudentRow, loadCourseEquivalenceRows, loadCurriculumRequirementRows, loadGradedEnrollments,
 } from '@/lib/graduation/graduation-queries';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -45,7 +50,7 @@ import {
 const log = createLogger({ mod: 'graduation' });
 
 export const WORKFLOW_STEPS = [
-  { code: 'CATALOG_REVIEW', title: 'تطبیق سرفصل و بررسی واحدها', actor: 'سیستم' },
+  { code: 'CATALOG_REVIEW', title: 'تطبیق سرفصل و بررسی واحد‌ها', actor: 'سیستم' },
   { code: 'HEAD_APPROVAL', title: 'تأیید مدیر گروه', actor: 'مدیر گروه' },
   { code: 'IRANDOC_VERIFICATION', title: 'استعلام همانندجویی ایرانداک', actor: 'سیستم' },
   { code: 'CLEARANCE', title: 'تسویه‌حساب موازی دپارتمان‌ها', actor: 'سیستم / کارشناسان' },
@@ -94,6 +99,14 @@ export async function listDepartments(activeOnly = true) {
 
 // ───────────────────────── تطبیق سرفصل ─────────────────────────
 
+export type RoleBreakdownRow = {
+  roleType: string;
+  requiredUnits: number;
+  passedUnits: number;
+  remainingUnits: number;
+  missingCourses: number;
+};
+
 export type AuditResult = {
   studentId: number;
   studentCode: string;
@@ -104,6 +117,7 @@ export type AuditResult = {
   passedUnits: number;
   gpa: number | null;
   missing: { code: string; title: string; units: number }[];
+  roleBreakdown: RoleBreakdownRow[];
   catalogOk: boolean;
   reasons: string[];
 };
@@ -139,12 +153,29 @@ export async function auditStudent(studentId: number): Promise<AuditResult | nul
    * بدون احتساب» (۱۲، ۱۶، ۱۷، ۱۸، ۲۳، ۳۲، ۴۴، ۵۳) را نادیده می‌گرفت؛ در نتیجه
    * یک درس منتقل‌شده با کد درست، در «معدل رسمی» وارد نمی‌شد ولی اینجا وارد
    * می‌شد و می‌توانست دانشجو را از زیر آستانهٔ GRAD_MIN_GPA بیرون بیندازد.
-   * واحدهای هر ردیفِ قبولی همچنان شمرده می‌شوند (درس منتقل‌شده واحد می‌دهد).
+   * واحد‌های هر ردیفِ قبولی همچنان شمرده می‌شوند (درس منتقل‌شده واحد می‌دهد).
    */
   const core = aggregateAuditTranscript(taken, passing);
-  const passedIds = core.passedIds;
+  let passedIds = core.passedIds;
   const passedUnits = core.passedUnits;
   const gpa = core.gpa;
+
+  /**
+   * هم‌ارزی درس (ستون courses.equivalentCourseCodes — میراث «دروس هم‌ارز»):
+   * اگر چارت درس A را بخواهد و دانشجو همان درس را با کد هم‌ارز B پاس کرده
+   * باشد، A «پاس‌نشده» نیست. تا پیش از این هیچ موتور اجرایی این ستون را
+   * نمی‌خواند و ادغامِ درس‌های تکراری، سابقهٔ دانشجو را می‌شکست.
+   *
+   * ⚠ واحد‌ها عمداً گسترده نمی‌شوند: `passedUnits` همان واحد‌های ثبت‌نام‌های
+   *   واقعی است، وگرنه یک درس دو بار واحد می‌داد.
+   */
+  try {
+    const equivRows = await loadCourseEquivalenceRows(row.universityId ?? 1);
+    const index = buildEquivalenceIndex(equivRows);
+    if (index.byId.size) passedIds = expandPassedCourseIds(passedIds, index);
+  } catch {
+    // نبودِ دادهٔ هم‌ارزی نباید فارغ‌التحصیلی را بشکند — رفتار قبلی حفظ می‌شود.
+  }
 
   // ── فاز ۵: نسخهٔ مصوب از طریق Resolution (فقط PUBLISHED/ARCHIVED) ──
   // پیش از این «جدیدترین نسخهٔ دارای پنجرهٔ منطبق» بدون توجه به وضعیت انتخاب
@@ -154,12 +185,27 @@ export async function auditStudent(studentId: number): Promise<AuditResult | nul
 
   const reasons: string[] = [];
   const missing: { code: string; title: string; units: number }[] = [];
+  const roleBreakdown: RoleBreakdownRow[] = [];
   let requiredUnits = Number(syl?.totalRequiredUnits ?? 0) || 0;
 
   if (syl) {
     const req = await loadCurriculumRequirementRows(syl.id);
+    const byRole = new Map<string, { requiredUnits: number; passedUnits: number; missingCourses: number }>();
     for (const r of req) {
-      if (!passedIds.has(r.courseId)) missing.push({ code: r.code, title: r.title, units: Number(r.units ?? 0) });
+      const role = String(r.roleType || 'OTHER');
+      const u = Number(r.units ?? 0);
+      const row = byRole.get(role) ?? { requiredUnits: 0, passedUnits: 0, missingCourses: 0 };
+      row.requiredUnits += u;
+      const ok = passedIds.has(r.courseId);
+      if (ok) row.passedUnits += u;
+      else {
+        row.missingCourses += 1;
+        missing.push({ code: r.code, title: r.title, units: u });
+      }
+      byRole.set(role, row);
+    }
+    for (const [roleType, v] of byRole.entries()) {
+      roleBreakdown.push({ roleType, requiredUnits: v.requiredUnits, passedUnits: v.passedUnits, remainingUnits: Math.max(0, v.requiredUnits - v.passedUnits), missingCourses: v.missingCourses });
     }
     if (!requiredUnits) requiredUnits = req.reduce((s, r) => s + Number(r.units ?? 0), 0);
   } else {
@@ -172,7 +218,7 @@ export async function auditStudent(studentId: number): Promise<AuditResult | nul
   if (gpa == null) reasons.push('هنوز هیچ نمرهٔ عددی قطعیای ثبت نشده است.');
 
   // گام ۴: ارزیابی جامع دکتری (مادهٔ ۴۱) و نمرهٔ کیفی پایاننامه/رساله (مواد ۳۶ و ۴۸).
-  // در نبود جدول/داده، آداپتورها [] برمیگردانند تا مسدودسازی بیدلیل رخ ندهد.
+  // در نبود جدول/داده، آداپتور‌ها [] برمیگردانند تا مسدودسازی بیدلیل رخ ندهد.
   let gateReasons: string[] = [];
   try {
     gateReasons = [
@@ -192,7 +238,7 @@ export async function auditStudent(studentId: number): Promise<AuditResult | nul
   return {
     studentId, studentCode: row.studentCode, fullName: `${row.firstName} ${row.lastName}`,
     majorName: row.majorName ?? null, degreeCode: row.degreeCode ?? null,
-    requiredUnits, passedUnits, gpa, missing, catalogOk, reasons,
+    requiredUnits, passedUnits, gpa, missing, roleBreakdown, catalogOk, reasons,
   };
 }
 
@@ -208,21 +254,116 @@ async function notifyUser(userId: number, eventCode: string, text: string) {
     await notifyUserMultichannel({ userId, eventCode, text });
   } catch (e) {
     log.error('notify_failed', { eventCode, err: (e as Error).message });
-    await db.insert(notifications).values({ userId, eventCode, payload: JSON.stringify({ text }) });
+    // پیام درون‌سامانهٔ پشتیبان — خطای همین نوشتن هم نباید فرآیند را بشکند
+    try {
+      await db.insert(notifications).values({ userId, eventCode, payload: JSON.stringify({ text }) });
+    } catch (e2) {
+      log.error('notify_fallback_failed', { eventCode, err: (e2 as Error).message });
+    }
   }
 }
 
 async function notifyRole(roleCode: string | null, eventCode: string, text: string) {
   if (!roleCode) return;
-  const rows = await db.execute(sql`
-    select u.id from users u
-    join user_roles ur on ur."userId" = u.id
-    join roles r on r.id = ur."roleId"
-    where r.code = ${roleCode} and u."isActive" = 1 limit 50`);
-  for (const r of rows.rows as { id: number }[]) {
-    await notifyUser(Number(r.id), eventCode, text);
+  try {
+    const rows = await db.execute(sql`
+      select u.id from users u
+      join user_roles ur on ur."userId" = u.id
+      join roles r on r.id = ur."roleId"
+      where r.code = ${roleCode} and u."isActive" = 1 limit 50`);
+    for (const r of rows.rows as { id: number }[]) {
+      await notifyUser(Number(r.id), eventCode, text);
+    }
+  } catch (e) {
+    log.error('notify_role_failed', { roleCode, eventCode, err: (e as Error).message });
   }
 }
+
+/** اعلان به کاربرانِ چند کارمند (راهنما/داوران) — بی‌تکرار و بدون پرتاب خطا */
+async function notifyStaffIds(staffIds: (number | null | undefined)[], eventCode: string, text: string) {
+  const ids = [...new Set(staffIds.filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0))];
+  if (!ids.length) return;
+  try {
+    const rows = await db.select({ userId: staff.userId }).from(staff).where(inArray(staff.id, ids));
+    const seen = new Set<number>();
+    for (const r of rows) {
+      const uid = Number(r.userId);
+      if (!uid || seen.has(uid)) continue;
+      seen.add(uid);
+      await notifyUser(uid, eventCode, text);
+    }
+  } catch (e) {
+    log.error('notify_staff_failed', { eventCode, err: (e as Error).message });
+  }
+}
+
+/** شناسهٔ کاربری/نام دانشجو برای متن اعلان‌های پایان‌نامه */
+async function thesisParty(studentId: number) {
+  try {
+    const [row] = await db.select({
+      userId: students.userId, studentCode: students.studentCode,
+      firstName: users.firstName, lastName: users.lastName,
+    }).from(students).innerJoin(users, eq(users.id, students.userId))
+      .where(eq(students.id, studentId)).limit(1);
+    return {
+      userId: row ? Number(row.userId) : null,
+      studentCode: row?.studentCode ?? '',
+      fullName: row ? `${row.firstName} ${row.lastName}`.trim() : '',
+    };
+  } catch (e) {
+    log.error('thesis_party_lookup_failed', { studentId, err: (e as Error).message });
+    return { userId: null, studentCode: '', fullName: '' };
+  }
+}
+
+/**
+ * سقف مجاز همانندجویی از تنظیمات سامانه (`GRAD_IRANDOC_MAX_SIMILARITY`).
+ * اگر مقدار ذخیره‌شده غیرعددی باشد، پیش‌فرضِ همان کلید در `SETTING_DEFS`
+ * به کار می‌رود؛ در هیچ مقایسه‌ای عدد ۲۰ هاردکد نیست.
+ */
+async function maxSimilarityThreshold(): Promise<number> {
+  const def = Number(SETTING_BY_KEY['GRAD_IRANDOC_MAX_SIMILARITY']?.default);
+  return getNumber('GRAD_IRANDOC_MAX_SIMILARITY', Number.isFinite(def) ? def : 0);
+}
+
+/** سقف مؤثر: اگر سرویس خودش سقف اعلام کرده، همان ملاک مقایسه است */
+function effectiveSimilarityThreshold(configured: number, providerThreshold: number | null | undefined): number {
+  const p = Number(providerThreshold);
+  return Number.isFinite(p) && p > 0 ? p : configured;
+}
+
+/** ثبت لاگ استعلام ایرانداک (بدون شکستن فرآیند در صورت خطای نوشتن) */
+async function logIrandocCheck(input: {
+  thesisProgressId: number; studentId: number; checkType: 'PRIOR' | 'PROPOSAL' | 'FINAL';
+  trackingCode?: string | null; title?: string | null; similarity?: number | null;
+  decision?: string | null; raw?: unknown;
+}) {
+  try {
+    await db.insert(irandoc_logs).values({
+      thesisProgressId: input.thesisProgressId,
+      studentId: input.studentId,
+      checkType: input.checkType,
+      trackingCode: input.trackingCode ?? null,
+      title: input.title ?? null,
+      similarityPercentage: input.similarity == null ? null : String(input.similarity),
+      decision: input.decision ?? null,
+      rawResponse: (input.raw ?? null) as never,
+    });
+  } catch (e) {
+    log.error('irandoc_log_failed', { checkType: input.checkType, err: (e as Error).message });
+  }
+}
+
+/** نتیجهٔ استعلام انجام نشده — متن یکسان در همهٔ مسیر‌های پایان‌نامه */
+const IRANDOC_INCONCLUSIVE_MSG =
+  'استعلام همانندجویی انجام نشد؛ نتیجهٔ قطعی ثبت نشد و پرونده به بررسی کارشناس ارجاع شد.';
+
+/** برچسب فارسی نتیجهٔ دفاع برای متن اعلان‌ها */
+const DEFENSE_RESULT_FA: Record<'PASSED' | 'FAILED' | 'CONDITIONAL', string> = {
+  PASSED: 'قبول',
+  FAILED: 'مردود',
+  CONDITIONAL: 'قبول مشروط',
+};
 
 // ───────────────────── باز کردن خودکار پرونده ─────────────────────
 
@@ -286,8 +427,10 @@ export async function runGraduationScan(opts: { studentIds?: number[]; majorId?:
 
 /** ساخت پرونده و رفتن مستقیم به کارتابل مدیر گروه (بدون درخواست دانشجو) */
 export async function openDossier(audit: AuditResult): Promise<number> {
-  const thesisCodes = (await getSetting('GRAD_THESIS_DEGREE_CODES')).split(',').map(c => c.trim().toUpperCase()).filter(Boolean);
-  const thesisRequired = !!audit.degreeCode && thesisCodes.includes(audit.degreeCode.toUpperCase());
+  // کد‌های مقطع از تنظیمات فقط «افزودنی» هستند؛ ارشد/دکتری با کد‌های واقعی
+  // (MS/PHD) و معادل‌ها (MSC/MA/MENG) همیشه پایان‌نامه دارند.
+  const thesisCodesOverride = await getSetting('GRAD_THESIS_DEGREE_CODES').catch(() => '');
+  const thesisRequired = isThesisDegreeCode(audit.degreeCode, thesisCodesOverride);
   const [term] = await db.select({ id: academic_terms.id }).from(academic_terms).where(eq(academic_terms.isCurrent, 1)).limit(1);
 
   const [ins] = await db.insert(graduation_audits).values({
@@ -311,8 +454,8 @@ export async function openDossier(audit: AuditResult): Promise<number> {
     // پیام تبریک اتمام تحصیل + دعوت به پیگیری تسویه‌حساب (پیامک/پیام‌رسان + درون‌سامانه)
     await notifyUser(stu.userId, 'GRADUATION_STARTED', [
       `${audit.fullName} عزیز، اتمام دوره تحصیلی شما را صمیمانه تبریک می‌گوییم! 🎓`,
-      `بر اساس تکمیل واحدهای سرفصل${audit.gpa == null ? '' : ` (معدل کل ${audit.gpa})`}، پروندهٔ فارغ‌التحصیلی شما به‌صورت خودکار تشکیل شد و نیازی به ثبت درخواست ندارید.`,
-      'مرحلهٔ بعد، تأیید مدیر گروه و سپس تسویه‌حساب با واحدهای دانشگاه است؛ لطفاً وضعیت بدهی مالی، امانت کتاب و خوابگاه خود را پیگیری کنید تا فرآیند بدون وقفه پیش برود.',
+      `بر اساس تکمیل واحد‌های سرفصل${audit.gpa == null ? '' : ` (معدل کل ${audit.gpa})`}، پروندهٔ فارغ‌التحصیلی شما به‌صورت خودکار تشکیل شد و نیازی به ثبت درخواست ندارید.`,
+      'مرحلهٔ بعد، تأیید مدیر گروه و سپس تسویه‌حساب با واحد‌های دانشگاه است؛ لطفاً وضعیت بدهی مالی، امانت کتاب و خوابگاه خود را پیگیری کنید تا فرآیند بدون وقفه پیش برود.',
       'پیگیری لحظه‌ای مراحل: بخش «فارغ‌التحصیلی من» در سامانه.',
     ].join('\n'));
   }
@@ -337,7 +480,33 @@ export async function triggerGraduationCheck(studentIds: number[]): Promise<Scan
 
 // ───────────────────── مرحله: تأیید مدیر گروه ─────────────────────
 
+/**
+ * 🔒 مرز دانشگاهیِ پروندهٔ فراغت‌التحصیلی.
+ *
+ * چرا: همهٔ کنش‌های زیر با `auditId` خام کار می‌کنند و تنها گاردشان `requireRole`
+ * بود؛ کارشناسِ یک دانشگاه می‌توانست با پیمایش شناسه، پروندهٔ دانشگاه دیگر را
+ * بخواند، متوقف کند یا تأیید کند (IDOR بین‌مستأجری).
+ *
+ * برای مسیر‌های پس‌زمینه (کران/اسکن بدون کاربر) این تابع صدا زده **نمی‌شود**؛
+ * فقط نقاط ورودیِ کاربر آن را لازم دارند.
+ */
+export async function assertDossierTenant(auditId: number): Promise<void> {
+  if (!Number.isFinite(auditId) || auditId <= 0) throw new Error('شناسهٔ پرونده نامعتبر است.');
+  const { getCurrentUniversity } = await import('@/lib/university-scope');
+  const uni = await getCurrentUniversity().catch(() => null);
+  const uid = Number(uni?.id ?? 0);
+  if (!Number.isFinite(uid) || uid <= 0) throw new Error('دانشگاه فعال نامشخص است — دسترسی رد شد.');
+  const [row] = await db.select({ universityId: students.universityId })
+    .from(graduation_audits)
+    .innerJoin(students, eq(students.id, graduation_audits.studentId))
+    .where(eq(graduation_audits.id, auditId))
+    .limit(1);
+  if (!row) throw new Error('پرونده یافت نشد.');
+  if (Number(row.universityId) !== uid) throw new Error('این پرونده متعلق به دانشگاه دیگری است.');
+}
+
 export async function approveByHead(auditId: number, userId: number, note?: string) {
+  await assertDossierTenant(auditId);
   const [a] = await db.select().from(graduation_audits).where(eq(graduation_audits.id, auditId)).limit(1);
   if (!a) throw new Error('پرونده یافت نشد.');
   await db.update(graduation_audits).set({
@@ -348,6 +517,7 @@ export async function approveByHead(auditId: number, userId: number, note?: stri
 }
 
 export async function holdDossier(auditId: number, reason: string) {
+  await assertDossierTenant(auditId);
   await db.update(graduation_audits).set({ workflowStatus: 'ON_HOLD', note: reason, lastEventAt: new Date() })
     .where(eq(graduation_audits.id, auditId));
   const [a] = await db.select({ studentId: graduation_audits.studentId }).from(graduation_audits).where(eq(graduation_audits.id, auditId)).limit(1);
@@ -360,6 +530,7 @@ export async function holdDossier(auditId: number, reason: string) {
 
 /** رفع توقف: پرونده دوباره وارد چرخهٔ خودکار می‌شود */
 export async function resumeDossier(auditId: number) {
+  await assertDossierTenant(auditId);
   await db.update(graduation_audits).set({ workflowStatus: 'CATALOG_REVIEW', note: null, lastEventAt: new Date() })
     .where(eq(graduation_audits.id, auditId));
   return advanceDossier(auditId);
@@ -382,31 +553,41 @@ export async function runIrandoc(auditId: number, params?: { trackingCode?: stri
   const tracking = params?.trackingCode?.trim() || a.irandocTrackingCode || '';
   if (!tracking) throw new Error('کد رهگیری ثبت پایان‌نامه در ایرانداک وارد نشده است.');
   const title = params?.thesisTitle?.trim() || a.thesisTitle || 'پایان‌نامه';
-  const threshold = await getNumber('GRAD_IRANDOC_MAX_SIMILARITY', 20);
+  const configuredThreshold = await maxSimilarityThreshold();
 
   const r = await executeIrandocCheck({
     nationalCode: stu?.nationalCode ?? '', trackingCode: tracking,
-    thesisTitle: title, maxAllowedThreshold: threshold,
+    thesisTitle: title, maxAllowedThreshold: configuredThreshold,
   });
 
-  const passed = r.decision === 'AUTO_APPROVE';
+  // خطای سرویس/نبود کد ملی هرگز «رد» ثبت نمی‌شود؛ پرونده در انتظار بررسی کارشناس می‌ماند.
+  const inconclusive = !stu?.nationalCode
+    || r.status === 'FAILED'
+    || r.decision === 'MANUAL_REVIEW'
+    || !Number.isFinite(r.similarityPercentage);
+  const threshold = effectiveSimilarityThreshold(configuredThreshold, r.maxAllowedThreshold);
+  const passed = !inconclusive && r.decision === 'AUTO_APPROVE'
+    && Number(r.similarityPercentage) <= threshold;
+
   await db.update(graduation_audits).set({
     irandocTrackingCode: tracking, thesisTitle: title,
-    irandocSimilarityScore: String(r.similarityPercentage),
-    irandocStatus: passed ? 'PASSED' : 'REJECTED',
-    irandocCheckedAt: new Date(), lastEventAt: new Date(),
+    irandocSimilarityScore: inconclusive ? null : String(r.similarityPercentage),
+    irandocStatus: inconclusive ? 'PENDING' : passed ? 'PASSED' : 'REJECTED',
+    irandocCheckedAt: inconclusive ? null : new Date(), lastEventAt: new Date(),
   }).where(eq(graduation_audits.id, auditId));
 
   if (stu) {
     await notifyUser(stu.userId, 'GRADUATION_IRANDOC',
-      passed
-        ? `استعلام همانندجویی پایان‌نامه انجام شد: ${r.similarityPercentage}٪ (مجاز تا ${threshold}٪).`
-        : `درصد همانندجویی پایان‌نامه (${r.similarityPercentage}٪) بیش از سقف مجاز است؛ برای اصلاح با تحصیلات تکمیلی تماس بگیرید.`);
+      inconclusive
+        ? IRANDOC_INCONCLUSIVE_MSG
+        : passed
+          ? `استعلام همانندجویی پایان‌نامه انجام شد: ${r.similarityPercentage}٪ (مجاز تا ${threshold}٪).`
+          : `درصد همانندجویی پایان‌نامه (${r.similarityPercentage}٪) بیش از سقف مجاز (${threshold}٪) است؛ برای اصلاح با تحصیلات تکمیلی تماس بگیرید.`);
   }
 
-  log.info('irandoc_checked', { auditId, similarity: r.similarityPercentage, passed });
+  log.info('irandoc_checked', { auditId, similarity: r.similarityPercentage, passed, inconclusive });
   if (passed) await advanceDossier(auditId);
-  return { ok: true, passed, similarity: r.similarityPercentage, message: r.message };
+  return { ok: true, passed, inconclusive, similarity: r.similarityPercentage, message: inconclusive ? IRANDOC_INCONCLUSIVE_MSG : r.message };
 }
 
 // ───────────────── مرحله: تسویه‌حساب موازی ─────────────────
@@ -443,7 +624,7 @@ export async function startClearance(auditId: number) {
     await notifyRole(d.responsibleRoleCode, 'CLEARANCE_REQUEST',
       `درخواست تسویه‌حساب «${d.title}» برای یک دانش‌آموخته در انتظار بررسی است.`);
   }
-  if (stu) await notifyUser(stu.userId, 'GRADUATION_CLEARANCE', 'مرحلهٔ تسویه‌حساب پروندهٔ شما به‌صورت هم‌زمان در همهٔ واحدها آغاز شد.');
+  if (stu) await notifyUser(stu.userId, 'GRADUATION_CLEARANCE', 'مرحلهٔ تسویه‌حساب پروندهٔ شما به‌صورت هم‌زمان در همهٔ واحد‌ها آغاز شد.');
 
   return runAutoClearance(auditId);
 }
@@ -569,7 +750,7 @@ export async function advanceDossier(auditId: number): Promise<{ status: string;
     } else if (rows.some(r => r.status !== 'CLEARED' && r.status !== 'WAIVED')) {
       next = 'CLEARANCE';
     } else if (await sajjadPending(a)) {
-      // همهٔ امضاها گرفته شده؛ پیش از ارجاع به کارشناس صدور مدرک، خودِ دانشجو
+      // همهٔ امضا‌ها گرفته شده؛ پیش از ارجاع به کارشناس صدور مدرک، خودِ دانشجو
       // باید در سامانهٔ سجاد درخواست کد صحت ثبت کند و کد رهگیری را وارد کند.
       next = 'SAJJAD_REQUEST';
     } else {
@@ -659,6 +840,9 @@ export async function setFinalPhoto(auditId: number, documentId: number) {
  * تراکنش اتمیک، قفل ردیف و ممیزی.
  */
 export async function settleStampFeeByFinance(auditId: number, actorUserId: number) {
+  // 🔒 مرز دانشگاه: کارشناس مالی هر دانشگاه فقط پروندهٔ دانشگاه خودش را تسویه کند.
+  //    قبلاً با auditId دلخواه، ردیف PAYMENT در دفتر مالی دانشگاه دیگر نوشته می‌شد.
+  await assertDossierTenant(auditId);
   return db.transaction(async (tx) => {
     // 🔒 قفل ردیف: دو کارشناس همزمان نتوانند دو بار ثبت کنند
     const rows = await tx.execute(sql`
@@ -704,7 +888,7 @@ export async function settleStampFeeByFinance(auditId: number, actorUserId: numb
 const rnd = (n: number) => crypto.randomBytes(n).toString('hex').toUpperCase().slice(0, n * 2);
 
 /**
- * سریال‌سازی قطعی (کلیدهای مرتب) — PostgreSQL در ستون jsonb ترتیب کلیدها را
+ * سریال‌سازی قطعی (کلید‌های مرتب) — PostgreSQL در ستون jsonb ترتیب کلید‌ها را
  * حفظ نمی‌کند، پس هش باید روی شکل نرمال‌شده محاسبه شود تا استعلام بعدی هم بخواند.
  */
 function canonical(v: unknown): string {
@@ -729,24 +913,33 @@ export async function issueDegree(input: {
   if (input.degreeType !== 'TRANSCRIPT' && a.workflowStatus !== 'READY_TO_ISSUE' && a.workflowStatus !== 'ISSUED') {
     throw new Error('پرونده هنوز آمادهٔ صدور نیست؛ مراحل تسویه و مدارک پایانی باید کامل شود.');
   }
-  if (input.degreeType === 'PERMANENT' && !input.ministryVerificationCode) {
-    const existingCode = (await db.select({ code: issued_degrees.ministryVerificationCode }).from(issued_degrees)
-      .where(and(eq(issued_degrees.studentId, a.studentId), sql`${issued_degrees.ministryVerificationCode} is not null`)).limit(1))[0]?.code;
-    if (!existingCode) throw new Error('برای دانشنامه، ابتدا «کد صحت» وزارت علوم (سجاد) باید دریافت شود.');
-    // استفادهٔ مجدد از کد صحت قبلی: مقدار خام هرگز لاگ نمی‌شود (فقط ۴ رقم آخر)
-    log.warn('degree_verification_code_reused', { studentId: a.studentId, codeSuffix: existingCode.slice(-4) });
-    input.ministryVerificationCode = existingCode;
-  }
-
   const [s] = await db.select({
     studentCode: students.studentCode, entryYear: students.entryYear,
     firstName: users.firstName, lastName: users.lastName, nationalCode: users.nationalCode,
     majorName: majors.name, degreeTitle: degree_level_configs.title,
+    universityId: students.universityId,
   }).from(students)
     .innerJoin(users, eq(users.id, students.userId))
     .leftJoin(majors, eq(majors.id, students.majorId))
     .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
     .where(eq(students.id, a.studentId)).limit(1);
+
+  /**
+   * الزام «کد صحت وزارت علوم» از «تعریف مدرک» خوانده می‌شود، نه از کد.
+   * پیش‌فرضِ تعریفِ نبوده = همان رفتار قبلی (فقط دانشنامه الزام دارد)؛ اما
+   * مدیر آموزش می‌تواند برای هر نوع مدرک این الزام را در `/admin/documents/templates`
+   * روشن/خاموش کند. شکست خواندن تعریف نباید صدور را بشکند → fail-safe به رفتار قبلی.
+   */
+  const degreeDef = await effectiveDocTemplate(degreeTypeToKind(input.degreeType), s?.universityId ?? null).catch(() => null);
+  const needsMinistryCode = degreeDef ? degreeDef.requiresMinistryCode : input.degreeType === 'PERMANENT';
+  if (needsMinistryCode && !input.ministryVerificationCode) {
+    const existingCode = (await db.select({ code: issued_degrees.ministryVerificationCode }).from(issued_degrees)
+      .where(and(eq(issued_degrees.studentId, a.studentId), sql`${issued_degrees.ministryVerificationCode} is not null`)).limit(1))[0]?.code;
+    if (!existingCode) throw new Error('برای این مدرک، ابتدا «کد صحت» وزارت علوم (سجاد) باید دریافت شود.');
+    // استفادهٔ مجدد از کد صحت قبلی: مقدار خام هرگز لاگ نمی‌شود (فقط ۴ رقم آخر)
+    log.warn('degree_verification_code_reused', { studentId: a.studentId, codeSuffix: existingCode.slice(-4) });
+    input.ministryVerificationCode = existingCode;
+  }
 
   const prefix = (await getSetting('GRAD_SERIAL_PREFIX')) || 'AF';
   const year = new Date().getFullYear();
@@ -884,11 +1077,22 @@ export async function verifyDegree(verifyCode: string) {
   };
 }
 
-// ───────────────────── نماها ─────────────────────
+// ───────────────────── نما‌ها ─────────────────────
 
 export type DossierView = Awaited<ReturnType<typeof getDossier>>;
 
 export async function getDossier(auditId: number) {
+  // 🔒 خواندنِ پرونده هم مرز دانشگاهی دارد (قبلاً با auditId دلخواه، پروندهٔ
+  //    دانشگاه دیگر — با نام/کد دانشجو و مبالغ — خوانده می‌شد).
+  await assertDossierTenant(auditId);
+  return dossierView(auditId);
+}
+
+/**
+ * نمای پرونده **بدون** گارد دانشگاهی — فقط برای مسیر‌هایی که پیش‌تر خودشان
+ * مالکیت را ثابت کرده‌اند (نمای دانشجوی خودش). هرگز از actions فراخوانی نشود.
+ */
+async function dossierView(auditId: number) {
   const [a] = await db.select().from(graduation_audits).where(eq(graduation_audits.id, auditId)).limit(1);
   if (!a) return null;
   const [s] = await db.select({
@@ -943,7 +1147,10 @@ export async function getDossier(auditId: number) {
 export async function listDossiers(filter: { status?: string; q?: string; universityId?: number } = {}) {
   const conds = [];
   if (filter.status && filter.status !== 'ALL') conds.push(eq(graduation_audits.workflowStatus, filter.status));
-  if (filter.universityId) conds.push(eq(students.universityId, filter.universityId));
+  // 🔒 همیشه شرط دانشگاه را بگذار؛ `0`/خالی یعنی «هیچ پرونده‌ای»، نه «همهٔ دانشگاه‌ها».
+  conds.push(isRealUniversityId(filter.universityId)
+    ? eq(students.universityId, filter.universityId)
+    : sql`1 = 0`);
   const rows = await db.select({
     id: graduation_audits.id, studentId: graduation_audits.studentId,
     workflowStatus: graduation_audits.workflowStatus, gpa: graduation_audits.gpa,
@@ -976,7 +1183,10 @@ export async function listDossiers(filter: { status?: string; q?: string; univer
 }
 
 export async function pipelineStats({ universityId }: { universityId?: number } = {}) {
-  const whereCond = universityId ? eq(students.universityId, universityId) : undefined;
+  // 🔒 بدون دانشگاه معتبر هیچ آماری برنگردان (قبلاً undefined یعنی همهٔ دانشگاه‌ها)
+  const whereCond = isRealUniversityId(universityId)
+    ? eq(students.universityId, universityId)
+    : sql`1 = 0`;
   const rows = await db.select({
     status: graduation_audits.workflowStatus, n: sql<number>`count(*)::int`,
   }).from(graduation_audits)
@@ -1001,7 +1211,7 @@ export async function getStudentTracker(studentId: number) {
     const audit = await auditStudent(studentId);
     return { open: false as const, audit };
   }
-  const full = await getDossier(a.id);
+  const full = await dossierView(a.id);
   const needPhoto = await getBool('GRAD_REQUIRE_PHOTO');
   const sajjadRequired = await getBool('GRAD_REQUIRE_SAJJAD') && a.sajjadStatus !== 'SKIPPED';
   const steps = stepsFor({ thesisRequired: a.thesisRequired === 1, sajjadRequired });
@@ -1076,7 +1286,7 @@ export async function submitThesisTitleAndSupervisor(input: {
         nationalCode: stu.nationalCode,
         trackingCode: '', // prior check doesn't need tracking code
         thesisTitle: input.titleFa,
-        maxAllowedThreshold: await getNumber('GRAD_IRANDOC_MAX_SIMILARITY', 20),
+        maxAllowedThreshold: await maxSimilarityThreshold(),
       });
       priorTracking = r.trackingCode || '';
       priorSim = r.similarityPercentage;
@@ -1107,6 +1317,83 @@ export async function submitThesisTitleAndSupervisor(input: {
   return { thesisProgress: updated, priorStatus, priorSim };
 }
 
+/** بازبینی دستی پیشینهٔ ایرانداک توسط کارشناس/ادمین وقتی سرویس رد کرده یا در دسترس نیست. */
+export async function adminOverrideIrandocPrior(input: {
+  auditId: number;
+  approvedBy: number;
+  note?: string;
+}) {
+  const tp = await getOrCreateThesisProgress(input.auditId);
+  if (!tp.titleFa) throw new Error('ابتدا عنوان و استاد راهنما ثبت شود.');
+  if (tp.irandocPriorStatus === 'PASSED') {
+    return { thesisProgress: tp, changed: false };
+  }
+
+  const [updated] = await db.update(thesis_progress)
+    .set({
+      irandocPriorStatus: 'PASSED',
+      irandocPriorCheckedAt: new Date(),
+      proposalStatus: tp.proposalStatus === 'PRIOR_REJECTED' ? 'NOT_STARTED' : tp.proposalStatus,
+      updatedAt: new Date(),
+    })
+    .where(eq(thesis_progress.id, tp.id))
+    .returning();
+
+  await logIrandocCheck({
+    thesisProgressId: tp.id,
+    studentId: tp.studentId,
+    checkType: 'PRIOR',
+    trackingCode: tp.irandocPriorTracking || 'MANUAL-OVERRIDE',
+    title: tp.titleFa,
+    similarity: tp.irandocPriorSimilarity == null ? null : Number(tp.irandocPriorSimilarity),
+    decision: 'MANUAL_REVIEW',
+    raw: { manualOverride: true, approvedBy: input.approvedBy, note: input.note ?? null, previousStatus: tp.irandocPriorStatus },
+  });
+
+  return { thesisProgress: updated, changed: true };
+}
+
+/** بازبینی دستی استعلام نهایی ایرانداک توسط کارشناس/ادمین وقتی سرویس نتیجهٔ قطعی نمی‌دهد. */
+export async function adminOverrideIrandocFinal(input: {
+  auditId: number;
+  approvedBy: number;
+  note?: string;
+}) {
+  const tp = await getOrCreateThesisProgress(input.auditId);
+  if (!tp.finalThesisFileId) {
+    throw new Error('ابتدا نسخهٔ نهایی پایان‌نامه را بارگذاری کنید؛ استعلام نهایی پیش از آن مجاز نیست.');
+  }
+  if (tp.defenseRequestStatus !== 'PASSED') {
+    throw new Error('دفاع پایان‌نامه هنوز با موفقیت برگزار نشده است؛ ثبت استعلام نهایی پیش از قبولی دفاع مجاز نیست.');
+  }
+  if (tp.finalIrandocStatus === 'PASSED') {
+    return { thesisProgress: tp, changed: false };
+  }
+
+  const [updated] = await db.update(thesis_progress)
+    .set({
+      finalIrandocStatus: 'PASSED',
+      finalIrandocCheckedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(thesis_progress.id, tp.id))
+    .returning();
+
+  await logIrandocCheck({
+    thesisProgressId: tp.id,
+    studentId: tp.studentId,
+    checkType: 'FINAL',
+    trackingCode: tp.finalIrandocTracking || 'MANUAL-OVERRIDE',
+    title: tp.titleFa,
+    similarity: tp.finalIrandocSimilarity == null ? null : Number(tp.finalIrandocSimilarity),
+    decision: 'MANUAL_REVIEW',
+    raw: { manualOverride: true, approvedBy: input.approvedBy, note: input.note ?? null, previousStatus: tp.finalIrandocStatus },
+  });
+
+  await advanceDossier(input.auditId);
+  return { thesisProgress: updated, changed: true };
+}
+
 /** فاز ۲: آپلود پروپوزال → بررسی همانندجویی → تأیید کارشناس → آپلود ایرانداک */
 export async function submitProposal(input: {
   auditId: number;
@@ -1118,42 +1405,84 @@ export async function submitProposal(input: {
   if (!tp.titleFa) throw new Error('ابتدا عنوان و استاد راهنما را ثبت کنید (فاز ۱)');
   if (tp.irandocPriorStatus === 'REJECTED') throw new Error('پیشینه ایرانداک رد شده؛ ابتدا عنوان را تغییر دهید');
 
+  const configuredThreshold = await maxSimilarityThreshold();
+
   // محاسبه همانندجویی پروپوزال (نیاز به متن کامل یا Fitch - فعلاً شبیه‌سازی)
-  let propSim = 0;
+  let propSim: number | null = null;
+  let propStatus: 'SIMILARITY_PASSED' | 'SIMILARITY_HIGH' | 'SIMILARITY_CHECK' = 'SIMILARITY_CHECK';
+  let reason: string | null = IRANDOC_INCONCLUSIVE_MSG;
+  let usedThreshold = configuredThreshold;
   try {
     const [stu] = await db.select({ nationalCode: users.nationalCode })
       .from(students).innerJoin(users, eq(users.id, students.userId))
       .where(eq(students.id, tp.studentId)).limit(1);
-    if (stu?.nationalCode) {
+    if (!stu?.nationalCode) {
+      log.warn('proposal_similarity_no_national_code', { auditId: input.auditId });
+    } else {
       const r = await executeIrandocCheck({
         nationalCode: stu.nationalCode,
         trackingCode: '',
         thesisTitle: tp.titleFa,
-        maxAllowedThreshold: await getNumber('GRAD_IRANDOC_MAX_SIMILARITY', 20),
+        maxAllowedThreshold: configuredThreshold,
       });
-      propSim = r.similarityPercentage;
+      const sim = Number(r.similarityPercentage);
+      // خطای سرویس/درخواست بررسی دستی هرگز «قبول» یا «رد» قطعی نیست
+      const serviceOk = r.status !== 'FAILED' && r.decision !== 'MANUAL_REVIEW'
+        && Number.isFinite(r.similarityPercentage);
+      if (!serviceOk) {
+        log.warn('proposal_similarity_inconclusive', {
+          auditId: input.auditId, status: r.status, decision: r.decision,
+        });
+      } else {
+        usedThreshold = effectiveSimilarityThreshold(configuredThreshold, r.maxAllowedThreshold);
+        propSim = sim;
+        if (r.decision === 'REJECT_EXCEED_LIMIT' || sim > usedThreshold) {
+          propStatus = 'SIMILARITY_HIGH';
+          reason = `درصد همانندجویی پروپوزال (${sim}٪) از سقف مجاز (${usedThreshold}٪) بیشتر است؛ متن را اصلاح و دوباره بارگذاری کنید.`;
+        } else {
+          propStatus = 'SIMILARITY_PASSED';
+          reason = null;
+        }
+      }
+      await logIrandocCheck({
+        thesisProgressId: tp.id, studentId: tp.studentId, checkType: 'PROPOSAL',
+        trackingCode: '', title: tp.titleFa, similarity: propSim,
+        decision: serviceOk ? r.decision : 'MANUAL_REVIEW',
+        raw: { status: r.status, decision: r.decision, threshold: usedThreshold, message: reason },
+      });
     }
   } catch (e) {
     log.warn('proposal_similarity_failed', { auditId: input.auditId, err: (e as Error).message });
+    propStatus = 'SIMILARITY_CHECK';
+    reason = IRANDOC_INCONCLUSIVE_MSG;
   }
 
   const [updated] = await db.update(thesis_progress)
     .set({
       proposalFileId: input.fileId,
       proposalSubmittedAt: new Date(),
-      proposalSimilarity: String(propSim),
-      proposalStatus: propSim <= 20 ? 'SIMILARITY_PASSED' : 'SIMILARITY_HIGH',
+      proposalSimilarity: propSim == null ? null : String(propSim),
+      proposalStatus: propStatus,
       updatedAt: new Date(),
     })
     .where(eq(thesis_progress.id, tp.id))
     .returning();
 
-  // اگر مشابهت پایین است، مستقیماً به تأیید کارشناس می‌رود
-  if (propSim <= 20) {
-    // TODO: Notify EDU_EXPERT for review
+  // ارجاع به کارشناس: قبولی همانندجویی یا بررسی دستی (استعلام انجام‌نشده)
+  const party = await thesisParty(tp.studentId);
+  const who = `${party.fullName || 'دانشجو'}${party.studentCode ? ` (${party.studentCode})` : ''}`;
+  if (propStatus === 'SIMILARITY_PASSED') {
+    await notifyRole('EDU_EXPERT', 'THESIS_PROPOSAL_REVIEW',
+      `پروپوزال ${who} همانندجویی را گذراند (${propSim ?? 0}٪) و آمادهٔ تأیید کارشناس است.`);
+  } else if (propStatus === 'SIMILARITY_CHECK') {
+    await notifyRole('EDU_EXPERT', 'THESIS_PROPOSAL_MANUAL_REVIEW',
+      `استعلام همانندجویی پروپوزال ${who} انجام نشد؛ پرونده برای بررسی دستی به کارشناس ارجاع شد.`);
+  } else if (party.userId) {
+    await notifyUser(party.userId, 'THESIS_PROPOSAL_SIMILARITY_HIGH',
+      reason ?? `درصد همانندجویی پروپوزال بیش از سقف مجاز (${usedThreshold}٪) است.`);
   }
 
-  return { thesisProgress: updated, similarity: propSim };
+  return { thesisProgress: updated, similarity: propSim ?? 0, status: propStatus, reason };
 }
 
 /** تأیید پروپوزال توسط کارشناس آموزش + آپلود به ایرانداک */
@@ -1165,38 +1494,151 @@ export async function approveProposalAndUploadIrandoc(input: {
   
   const tp = await getOrCreateThesisProgress(input.auditId);
 
-  if (!['SIMILARITY_PASSED', 'EXPERT_REVIEW'].includes(tp.proposalStatus ?? '')) {
+  // پروپوزالِ با استعلام ناموفق (SIMILARITY_CHECK) هم پس از بررسی دستی کارشناس قابل تأیید است
+  if (!['SIMILARITY_PASSED', 'EXPERT_REVIEW', 'SIMILARITY_CHECK'].includes(tp.proposalStatus ?? '')) {
     throw new Error('پروپوزال در وضعیت قابل تأیید نیست');
   }
 
-  const [updated] = await db.update(thesis_progress)
-    .set({
-      proposalStatus: 'APPROVED',
-      proposalApprovedAt: new Date(),
-      proposalApprovedBy: input.approvedBy,
-      irandocUploadTracking: input.irandocTrackingCode,
-      irandocUploadStatus: 'UPLOADED',
-      irandocUploadedAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(eq(thesis_progress.id, tp.id))
-    .returning();
+  const trackingCode = (input.irandocTrackingCode ?? '').trim();
+  if (!trackingCode) throw new Error('کد رهگیری بارگذاری پروپوزال در ایرانداک را وارد کنید.');
 
-  // TODO: Update graduation_audits.irandocStatus = 'PASSED' + advanceDossier
+  // دو نوشتار اتمیک: تأیید پروپوزال و بستن مرحلهٔ ایرانداک پرونده باید با هم ثبت شوند،
+  // وگرنه پرونده تا ابد در IRANDOC_VERIFICATION می‌ماند (irandocStatus هرگز PASSED نمی‌شد).
+  const updated = await db.transaction(async tx => {
+    const [row] = await tx.update(thesis_progress)
+      .set({
+        proposalStatus: 'APPROVED',
+        proposalApprovedAt: new Date(),
+        proposalApprovedBy: input.approvedBy,
+        irandocUploadTracking: trackingCode,
+        irandocUploadStatus: 'UPLOADED',
+        irandocUploadedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(thesis_progress.id, tp.id))
+      .returning();
+
+    await tx.update(graduation_audits)
+      .set({
+        irandocStatus: 'PASSED',
+        irandocCheckedAt: new Date(),
+        lastEventAt: new Date(),
+      })
+      .where(eq(graduation_audits.id, input.auditId));
+
+    return row;
+  });
+
+  // پیشروی بیرون از تراکنش: ساخت چک‌لیست تسویه و اعلان‌ها
   await advanceDossier(input.auditId);
 
   return updated;
 }
 
 /** فاز ۳: درخواست دفاع + گزارش‌های پیشرفت */
+export type DefenseGate = { code: string; level: 'warn' | 'block'; message: string; overridableByExpert: boolean };
+
+export async function evaluateDefenseGates(auditId: number): Promise<{ gates: DefenseGate[]; blocks: DefenseGate[]; warnings: DefenseGate[] }> {
+  const tp = await getOrCreateThesisProgress(auditId);
+  const gates: DefenseGate[] = [];
+
+  if (tp.proposalStatus !== 'APPROVED') {
+    gates.push({ code: 'PROPOSAL_NOT_APPROVED', level: 'block', message: 'پروپوزال تأیید نشده است.', overridableByExpert: false });
+  }
+  if (tp.irandocUploadStatus !== 'UPLOADED') {
+    gates.push({ code: 'IRANDOC_NOT_UPLOADED', level: 'block', message: 'کد رهگیری ایرانداک ثبت نشده است.', overridableByExpert: false });
+  }
+
+  // دروازه ۳: خروجی علمی — تأیید دستاورد پژوهشی بر اساس آیین‌نامه
+  if (Number(tp.scientificOutputApproved ?? 0) !== 1) {
+    gates.push({
+      code: 'SCIENTIFIC_OUTPUTS_UNVERIFIED',
+      level: 'block',
+      message: 'خروجی علمی: کارشناس مربوطه باید تأیید کند که دستاورد پژوهشی (مقاله، پروژه یا گزارش نهایی) مطابق آیین‌نامه ثبت شده است. بدون تأیید خروجی علمی، درخواست دفاع مسدود میماند.',
+      overridableByExpert: true,
+    });
+  } else if (tp.scientificOutputNote) {
+    gates.push({
+      code: 'SCIENTIFIC_OUTPUTS_APPROVED',
+      level: 'warn',
+      message: `خروجی علمی: تأیید کارشناس ثبت شده است${tp.scientificOutputNote ? ` (یادداشت: ${tp.scientificOutputNote})` : ''}.`,
+      overridableByExpert: false,
+    });
+  }
+
+  // دروازه ۲: تلاش دفاع — حداکثر دو تلاش؛ تلاش دوم نیازمند بررسی کارشناس
+  const attemptCount = Number(tp.defenseAttemptCount ?? 0);
+  if (tp.defenseResult === 'FAILED') {
+    if (attemptCount >= 2) {
+      gates.push({
+        code: 'DEFENSE_ATTEMPT_LIMIT_REACHED',
+        level: 'block',
+        message: 'دفاع (تلاش دوم): دانشجو قبلاً یک بار مردود شده و تنها یک تلاش باقی مانده است. ادامه فقط با تأیید کارشناس و ثبت دلیل معتبر امکانپذیر است.',
+        overridableByExpert: true,
+      });
+    } else {
+      gates.push({
+        code: 'REDEFENSE_NEEDS_EXPERT_REVIEW',
+        level: 'block',
+        message: `دفاع (پس از مردودی): نتیجهٔ دفاع قبلی مردود ثبت شده (تعداد تلاش: ${attemptCount}). برای تلاش مجدد، تأیید کارشناس و ثبت دلیل لازم است.`,
+        overridableByExpert: true,
+      });
+    }
+  } else if (attemptCount >= 2) {
+    gates.push({
+      code: 'DEFENSE_ATTEMPT_LIMIT_WARNING',
+      level: 'warn',
+      message: `تعداد تلاش‌های دفاع: ${attemptCount}. دانشجو تنها دو تلاش مجاز دارد.`,
+      overridableByExpert: true,
+    });
+  }
+
+  // دروازه ۴: اصلاحات پس از دفاع — مهلت سه ماهه از تاریخ برگزاری دفاع
+  if (tp.defenseResult === 'PASSED' && tp.defenseConductedAt) {
+    const deadline = new Date(tp.defenseConductedAt);
+    deadline.setMonth(deadline.getMonth() + 3);
+    const now = new Date();
+    if (now > deadline) {
+      gates.push({
+        code: 'POST_DEFENSE_CORRECTION_OVERDUE',
+        level: 'block',
+        message: `اصلاحات پس از دفاع: مهلت سهماههٔ ثبت اصلاحات به پایان رسیده است (سررسید: ${deadline.toLocaleDateString('fa-IR-u-ca-persian')}).`,
+        overridableByExpert: true,
+      });
+    } else {
+      const daysLeft = Math.ceil((deadline.getTime() - now.getTime()) / 86400000);
+      if (daysLeft <= 30) {
+        gates.push({
+          code: 'POST_DEFENSE_CORRECTION_DUE_SOON',
+          level: 'warn',
+          message: `اصلاحات پس از دفاع: ${daysLeft} روز تا سررسید ثبت اصلاحات باقی مانده است.`,
+          overridableByExpert: true,
+        });
+      }
+    }
+  }
+
+  // دانشجویانی که دفاع آن‌ها مردود شده (FAILED) تنها با تأیید کارشناس اجازهٔ تلاش مجدد دارند
+  // (دروازه‌ها پیش از رندر هشدار‌ها برگردانده میشوند)
+  return { gates, blocks: gates.filter(g => g.level === 'block'), warnings: gates.filter(g => g.level === 'warn') };
+}
+
+/** درخواست دفاع: بررسی دروازه‌ها + ذخیرهٔ تلاش */
 export async function requestDefense(input: {
   auditId: number;
+  expertOverride?: boolean;
+  overrideReason?: string;
+  actorRole?: string | null;
 }) {
   
   const tp = await getOrCreateThesisProgress(input.auditId);
-
-  if (tp.proposalStatus !== 'APPROVED') throw new Error('پروپوزال هنوز تأیید نشده');
-  if (tp.irandocUploadStatus !== 'UPLOADED') throw new Error('پروپوزال در ایرانداک آپلود نشده');
+  const gateResult = await evaluateDefenseGates(input.auditId);
+  const canOverride = !!input.expertOverride && ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'].includes(String(input.actorRole ?? ''));
+  const blocking = gateResult.blocks.filter(g => !(canOverride && g.overridableByExpert));
+  if (blocking.length > 0) {
+    throw new Error(blocking.map(g => g.message).join(' '));
+  }
+  // basic gates enforced by evaluateDefenseGates above
 
   // محاسبه تاریخ رسیدن گزارش بعدی (۳ ماهه برای کارشناسی ارشد، ۶ ماهه برای دکتری)
   const [a] = await db.select({ degreeLevelId: students.degreeLevelId })
@@ -1216,7 +1658,11 @@ export async function requestDefense(input: {
     .where(eq(thesis_progress.id, tp.id))
     .returning();
 
-  // TODO: Notify supervisor for approval
+  // اطلاع به استاد راهنما برای تأیید یا رد درخواست دفاع
+  const party = await thesisParty(tp.studentId);
+  const who = `${party.fullName || 'دانشجو'}${party.studentCode ? ` (${party.studentCode})` : ''}`;
+  await notifyStaffIds([tp.supervisorId], 'THESIS_DEFENSE_REQUEST',
+    `${who} درخواست برگزاری دفاع پایان‌نامه ثبت کرد. لطفاً در میز «زمان‌بندی دفاع» درخواست را تأیید یا رد کنید.`);
   return updated;
 }
 
@@ -1242,7 +1688,11 @@ export async function supervisorApproveDefense(input: {
     .returning();
 
   if (input.approved) {
-    // TODO: Notify EDU_EXPERT
+    // اطلاع به کارشناس آموزش برای تعیین وقت و هیأت داوران
+    const party = await thesisParty(tp.studentId);
+    const who = `${party.fullName || 'دانشجو'}${party.studentCode ? ` (${party.studentCode})` : ''}`;
+    await notifyRole('EDU_EXPERT', 'THESIS_DEFENSE_APPROVED',
+      `درخواست دفاع ${who} توسط استاد راهنما تأیید شد؛ تعیین وقت و هیأت داوران در انتظار کارشناس آموزش است.`);
   }
   return updated;
 }
@@ -1252,8 +1702,17 @@ export async function expertScheduleDefense(input: {
   auditId: number;
   expertId: number;
   scheduledAt: Date;
+  expertOverride?: boolean;
+  overrideReason?: string;
+  actorRole?: string | null;
 }) {
   const tp = await getOrCreateThesisProgress(input.auditId);
+  const gateResult = await evaluateDefenseGates(input.auditId);
+  const canOverride = !!input.expertOverride && ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'].includes(String(input.actorRole ?? ''));
+  const blocking = gateResult.blocks.filter(g => !(canOverride && g.overridableByExpert));
+  if (blocking.length > 0) {
+    throw new Error(blocking.map(g => g.message).join(' '));
+  }
 
   if (tp.defenseRequestStatus !== 'EXPERT_REVIEW') throw new Error('درخواست دفاع در مرحله بررسی کارشناس نیست');
 
@@ -1332,6 +1791,27 @@ export async function expertScheduleDefense(input: {
       status: 'SCHEDULED',
     });
 
+  // اعلان زمان و مکان دفاع به دانشجو، استاد راهنما و هیأت داوران
+  const party = await thesisParty(tp.studentId);
+  const when = input.scheduledAt.toLocaleString('fa-IR', { dateStyle: 'full', timeStyle: 'short' });
+  let roomName: string | null = null;
+  if (roomId != null) {
+    const [roomRow] = await db.select({ name: classrooms.name })
+      .from(classrooms).where(eq(classrooms.id, roomId)).limit(1);
+    roomName = roomRow?.name ?? null;
+  }
+  const place = roomName ? `اتاق «${roomName}»` : 'محل دانشکده (طبق اعلام کارشناس)';
+  const who = `${party.fullName || 'دانشجو'}${party.studentCode ? ` (${party.studentCode})` : ''}`;
+  if (party.userId) {
+    await notifyUser(party.userId, 'THESIS_DEFENSE_SCHEDULED',
+      `جلسهٔ دفاع پایان‌نامهٔ شما در ${when} — ${place} برگزار می‌شود. لطفاً پیش از جلسه، نسخهٔ نهایی پایان‌نامه و مدارک لازم را آماده کنید.`);
+  }
+  await notifyStaffIds(
+    [updated.jurySupervisorId, updated.juryChairId, updated.juryInternalId, updated.juryExternalId],
+    'THESIS_DEFENSE_SCHEDULED',
+    `جلسهٔ دفاع ${who} در ${when} — ${place} برگزار می‌شود؛ حضور شما به‌عنوان عضو هیأت داوران/استاد راهنما الزامی است.`,
+  );
+
   return updated;
 }
 
@@ -1345,26 +1825,74 @@ export async function recordDefenseResult(input: {
   
   const tp = await getOrCreateThesisProgress(input.auditId);
 
-  const [updated] = await db.update(thesis_progress)
-    .set({
-      defenseRequestStatus: input.result === 'PASSED' ? 'PASSED' : 'FAILED',
-      defenseConductedAt: input.conductedAt,
-      defenseResult: input.result,
-      defenseNote: input.minutes,
-      updatedAt: new Date(),
-    })
-    .where(eq(thesis_progress.id, tp.id))
-    .returning();
+  /**
+   * نتیجهٔ «قبول مشروط» هرگز نباید PASSED تلقی شود (وگرنه دانشجو بدون اصلاحات
+   * به مرحلهٔ پایان‌نامهٔ نهایی می‌رود). enum و رابط کاربری مقدار CONDUCTED را
+   * می‌شناسند («برگزار شده»)، پس برای مشروط همان ثبت می‌شود تا از FAILED متمایز
+   * بماند؛ نتیجهٔ واقعی هم در defenseResult و defense_sessions.result می‌ماند.
+   */
+  const requestStatus = input.result === 'PASSED'
+    ? 'PASSED'
+    : input.result === 'CONDITIONAL' ? 'CONDUCTED' : 'FAILED';
+  /**
+   * ⚠ `defenseDate` ستونی با برچسب **شمسی** است (`schema.ts`)؛ تا پیش از این
+   * `toISOString().slice(0,10)` یعنی تاریخ میلادی خام (`2027-01-18`) که در
+   * گزارشهای رعایت و نمایش، روزِ اشتباه نشان میداد.
+   */
+  const defenseDate = examDateColumnValue(input.conductedAt);
 
-  // Update defense_sessions
-  await db.update(defense_sessions)
-    .set({ status: 'CONDUCTED', result: input.result, minutes: input.minutes })
-    .where(eq(defense_sessions.thesisProgressId, tp.id));
+  const updated = await db.transaction(async tx => {
+    const [row] = await tx.update(thesis_progress)
+      .set({
+        defenseRequestStatus: requestStatus,
+        defenseConductedAt: input.conductedAt,
+        defenseResult: input.result,
+        defenseNote: input.minutes,
+        defenseAttemptCount: sql`COALESCE(${thesis_progress.defenseAttemptCount}, 0) + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(thesis_progress.id, tp.id))
+      .returning();
 
-  if (input.result === 'PASSED') {
-    // Advance to final thesis upload phase
-    // graduation_audits workflowStatus -> FINAL_THESIS_UPLOAD
+    // Update/ایجاد defense_sessions — تاریخِ واقعی برگزاری مبنای «تاریخ دانش‌آموختگی» است
+    await tx.insert(defense_sessions)
+      .values({
+        thesisProgressId: tp.id,
+        studentId: tp.studentId,
+        scheduledAt: tp.defenseScheduledAt ?? input.conductedAt,
+        roomId: tp.defenseRoomId,
+        chairId: tp.juryChairId,
+        supervisorId: tp.jurySupervisorId ?? tp.supervisorId,
+        internalId: tp.juryInternalId,
+        externalId: tp.juryExternalId,
+        status: 'CONDUCTED',
+        result: input.result,
+        minutes: input.minutes,
+        defenseDate,
+      })
+      .onConflictDoUpdate({
+        target: defense_sessions.thesisProgressId,
+        set: { status: 'CONDUCTED', result: input.result, minutes: input.minutes, defenseDate },
+      });
+
+    return row;
+  });
+
+  // اعلان نتیجه به دانشجو و استاد راهنما
+  const label = DEFENSE_RESULT_FA[input.result];
+  const party = await thesisParty(tp.studentId);
+  const who = `${party.fullName || 'دانشجو'}${party.studentCode ? ` (${party.studentCode})` : ''}`;
+  if (party.userId) {
+    const next = input.result === 'PASSED'
+      ? ' می‌توانید نسخهٔ نهایی پایان‌نامه را بارگذاری کنید.'
+      : input.result === 'CONDITIONAL'
+        ? ' اصلاحات اعلام‌شده را انجام دهید و برای بررسی دوباره با کارشناس آموزش پیگیری کنید.'
+        : ' برای پیگیری وضعیت با کارشناس آموزش تماس بگیرید.';
+    await notifyUser(party.userId, 'THESIS_DEFENSE_RESULT',
+      `نتیجهٔ دفاع پایان‌نامهٔ شما ثبت شد: ${label}.${next}`);
   }
+  await notifyStaffIds([tp.supervisorId], 'THESIS_DEFENSE_RESULT',
+    `نتیجهٔ دفاع ${who} ثبت شد: ${label}.`);
 
   return updated;
 }
@@ -1402,39 +1930,99 @@ export async function runFinalIrandocCheck(input: {
   
   const tp = await getOrCreateThesisProgress(input.auditId);
 
+  // 🔒 پیش‌نیاز‌های قطعی: فایل پایان‌نامهٔ نهایی و دفاعِ قبول‌شده
+  if (!tp.finalThesisFileId) {
+    throw new Error('ابتدا نسخهٔ نهایی پایان‌نامه را بارگذاری کنید؛ استعلام نهایی پیش از آن مجاز نیست.');
+  }
+  if (tp.defenseRequestStatus !== 'PASSED') {
+    throw new Error('دفاع پایان‌نامه هنوز با موفقیت برگزار نشده است؛ ثبت استعلام نهایی پیش از قبولی دفاع مجاز نیست.');
+  }
+
+  const trackingCode = (input.trackingCode ?? '').trim();
+  if (!trackingCode) throw new Error('کد رهگیری استعلام نهایی ایرانداک را وارد کنید.');
+
   const [stu] = await db.select({
     nationalCode: users.nationalCode,
   }).from(students).innerJoin(users, eq(users.id, students.userId))
     .where(eq(students.id, tp.studentId)).limit(1);
 
   const title = input.title || tp.titleFa || '';
-  const r = await executeIrandocCheck({
-    nationalCode: stu?.nationalCode ?? '',
-    trackingCode: input.trackingCode,
-    thesisTitle: title,
-    maxAllowedThreshold: await getNumber('GRAD_IRANDOC_MAX_SIMILARITY', 20),
-  });
+  const configuredThreshold = await maxSimilarityThreshold();
 
-  const passed = r.decision === 'AUTO_APPROVE';
+  let passed = false;
+  let similarity: number | null = null;
+  let status: 'PENDING' | 'PASSED' | 'REJECTED' = 'PENDING';
+  let reason: string | null = IRANDOC_INCONCLUSIVE_MSG;
+  let usedThreshold = configuredThreshold;
+
+  try {
+    const r = await executeIrandocCheck({
+      nationalCode: stu?.nationalCode ?? '',
+      trackingCode,
+      thesisTitle: title,
+      maxAllowedThreshold: configuredThreshold,
+    });
+    const sim = Number(r.similarityPercentage);
+    // خطای سرویس/نبود کد ملی/درخواست بررسی دستی: نتیجهٔ قطعی ثبت نمی‌شود (fail-closed)
+    const inconclusive = !stu?.nationalCode
+      || r.status === 'FAILED'
+      || r.decision === 'MANUAL_REVIEW'
+      || !Number.isFinite(r.similarityPercentage);
+    if (inconclusive) {
+      log.warn('final_irandoc_inconclusive', {
+        auditId: input.auditId, status: r.status, decision: r.decision,
+      });
+    } else {
+      usedThreshold = effectiveSimilarityThreshold(configuredThreshold, r.maxAllowedThreshold);
+      similarity = sim;
+      if (r.decision === 'REJECT_EXCEED_LIMIT' || sim > usedThreshold) {
+        status = 'REJECTED';
+        reason = `درصد همانندجویی پایان‌نامهٔ نهایی (${sim}٪) از سقف مجاز (${usedThreshold}٪) بیشتر است؛ متن را اصلاح و دوباره بارگذاری کنید.`;
+      } else {
+        status = 'PASSED';
+        passed = true;
+        reason = null;
+      }
+    }
+    await logIrandocCheck({
+      thesisProgressId: tp.id, studentId: tp.studentId, checkType: 'FINAL',
+      trackingCode, title, similarity,
+      decision: inconclusive ? 'MANUAL_REVIEW' : r.decision,
+      raw: { status: r.status, decision: r.decision, threshold: usedThreshold, message: reason },
+    });
+  } catch (e) {
+    log.error('final_irandoc_failed', { auditId: input.auditId, err: (e as Error).message });
+    await logIrandocCheck({
+      thesisProgressId: tp.id, studentId: tp.studentId, checkType: 'FINAL',
+      trackingCode, title, similarity: null, decision: 'MANUAL_REVIEW',
+      raw: { error: (e as Error).message, threshold: configuredThreshold, message: IRANDOC_INCONCLUSIVE_MSG },
+    });
+  }
+
   const [updated] = await db.update(thesis_progress)
     .set({
-      finalIrandocTracking: input.trackingCode,
-      finalIrandocSimilarity: String(r.similarityPercentage),
-      finalIrandocStatus: passed ? 'PASSED' : 'REJECTED',
-      finalIrandocCheckedAt: new Date(),
+      finalIrandocTracking: trackingCode,
+      finalIrandocSimilarity: similarity == null ? null : String(similarity),
+      finalIrandocStatus: status,
+      finalIrandocCheckedAt: status === 'PENDING' ? null : new Date(),
       updatedAt: new Date(),
     })
     .where(eq(thesis_progress.id, tp.id))
     .returning();
 
-  if (passed) {
-    // Update graduation_audits -> READY_TO_ISSUE
-    await db.update(graduation_audits)
-      .set({ workflowStatus: 'READY_TO_ISSUE', lastEventAt: new Date() })
-      .where(eq(graduation_audits.id, input.auditId));
+  const party = await thesisParty(tp.studentId);
+  if (party.userId) {
+    if (status === 'PENDING') {
+      await notifyUser(party.userId, 'THESIS_FINAL_IRANDOC', IRANDOC_INCONCLUSIVE_MSG);
+    } else if (status === 'REJECTED') {
+      await notifyUser(party.userId, 'THESIS_FINAL_IRANDOC', reason ?? 'استعلام نهایی ایرانداک رد شد؛ برای اصلاح متن با کارشناس آموزش پیگیری کنید.');
+    }
   }
 
-  return { thesisProgress: updated, passed, similarity: r.similarityPercentage };
+  // مسیر عادی پرونده: همهٔ دروازه‌های تسویه/تأیید مدیر گروه/عکس باید دوباره اعمال شوند
+  if (passed) await advanceDossier(input.auditId);
+
+  return { thesisProgress: updated, passed, similarity: similarity ?? 0, status, reason };
 }
 
 /** دریافت پیشرفت پایان‌نامه برای نمایش در پورتال دانشجو/استاد/ادمین */
@@ -1442,9 +2030,21 @@ export async function getThesisProgress(auditId: number) {
   
   const tp = await getOrCreateThesisProgress(auditId);
 
-  const [supervisor] = tp.supervisorId ? await db.select({
+  let supervisorId = tp.supervisorId;
+  if (!supervisorId) {
+    try {
+      const { thesis_supervision_requests } = await import('@/db/schema');
+      const [req] = await db.select({ sid: thesis_supervision_requests.requestedSupervisorStaffId })
+        .from(thesis_supervision_requests)
+        .where(and(eq(thesis_supervision_requests.studentId, tp.studentId), eq(thesis_supervision_requests.status, 'CONFIRMED')))
+        .orderBy(desc(thesis_supervision_requests.id)).limit(1);
+      if (req?.sid) supervisorId = req.sid;
+    } catch { /* ignore */ }
+  }
+
+  const [supervisor] = supervisorId ? await db.select({
     id: staff.id, name: users.firstName, family: users.lastName
-  }).from(staff).innerJoin(users, eq(users.id, staff.userId)).where(eq(staff.id, tp.supervisorId)).limit(1) : [null];
+  }).from(staff).innerJoin(users, eq(users.id, staff.userId)).where(eq(staff.id, supervisorId)).limit(1) : [null];
 
   const [advisor] = tp.advisorId ? await db.select({
     id: staff.id, name: users.firstName, family: users.lastName
@@ -1454,6 +2054,7 @@ export async function getThesisProgress(auditId: number) {
 
   return {
     ...tp,
+    supervisorId: supervisorId ?? tp.supervisorId,
     supervisor: supervisor ? `${supervisor.name} ${supervisor.family}` : null,
     advisor: advisor ? `${advisor.name} ${advisor.family}` : null,
     defenseRoom: room?.name ?? null,

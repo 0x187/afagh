@@ -18,9 +18,9 @@ import { assertCsrf, requireStudentScope } from '@/lib/security';
 import { escapeLikeChars } from '@/lib/persian-search';
 
 // ══════════════════════════════════════════════════════════════════════
-//  API هشدارهای زمان‌بندی‌شدهٔ دانشجو
+//  API هشدار‌های زمان‌بندی‌شدهٔ دانشجو
 //  GET    ?action=students&q=… → جست‌وجوی دانشجو برای انتخاب‌گر فرم
-//  GET    → فهرست هشدارها (فیلتر status/type/studentId/dateFrom/dateTo/q)
+//  GET    → فهرست هشدار‌ها (فیلتر status/type/studentId/dateFrom/dateTo/q)
 //  POST   → ثبت هشدار جدید (در انتظار ارسال در موعد)
 //  PATCH  ?id= → ویرایش / لغو / ارسال فوری
 //  DELETE ?id= → حذف (فقط ADMIN)

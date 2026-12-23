@@ -16,6 +16,7 @@ import {
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope, listTermsForUniversity, termOrdinalForEntry } from '@/lib/term-scope';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { assertWindowOpen } from '@/lib/term-windows';
 import ScheduleClient, { type StudentScheduleCourse } from './ScheduleClient';
 
 export const dynamic = 'force-dynamic';
@@ -24,10 +25,18 @@ const DAY_NAMES = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه'
 
 type StudentWeekType = 'ALL' | 'EVEN' | 'ODD';
 
-function classWeekType(scheduleType: string | null | undefined): StudentWeekType {
-  const v = String(scheduleType ?? '').toUpperCase();
-  if (v === 'EVEN') return 'EVEN';
-  if (v === 'ODD') return 'ODD';
+function classWeekType(
+  weekPattern: string | null | undefined,
+  scheduleType?: string | null | undefined,
+): StudentWeekType {
+  // منبع اصلیِ الگوی هفته `weekPattern` است؛ برای داده‌های قدیمی که فقط
+  // `scheduleType` مقدار ODD/EVEN داشت، همان مقدار جایگزین می‌شود.
+  const wp = String(weekPattern ?? '').toUpperCase();
+  if (wp === 'EVEN') return 'EVEN';
+  if (wp === 'ODD') return 'ODD';
+  const st = String(scheduleType ?? '').toUpperCase();
+  if (st === 'EVEN') return 'EVEN';
+  if (st === 'ODD') return 'ODD';
   return 'ALL';
 }
 
@@ -122,6 +131,7 @@ export default async function StudentSchedulePage() {
         .select({
           offeringId: schedules.offeringId,
           scheduleType: schedules.scheduleType,
+          weekPattern: schedules.weekPattern,
           dayOfWeek: schedules.dayOfWeek,
           examDate: schedules.examDate,
           startTime: schedules.startTime,
@@ -175,10 +185,15 @@ export default async function StudentSchedulePage() {
         endTime: s.endTime.slice(0, 5),
         room: s.roomName || '',
         building: s.buildingName || '',
-        weekType: classWeekType(s.scheduleType),
+        weekType: classWeekType(s.weekPattern, s.scheduleType),
       });
     }
   }
+
+  const dropWindow = term
+    ? await assertWindowOpen({ universityId: me.universityId, termId: term.id, kind: 'DROP_ADD', audience: 'STUDENT' })
+    : { ok: false as const, reason: 'NO_TERM', message: 'نیمسال مشخص نیست.' };
+  const canDropCourses = dropWindow.ok;
 
   const coursesList: StudentScheduleCourse[] = studentEnrollments.map(e => {
     const s = schedMap.get(e.offeringId);
@@ -202,15 +217,6 @@ export default async function StudentSchedulePage() {
 
   return (
     <div className="space-y-4">
-      {filteredTerm && (
-        <>
-          {coursesList.length === 0 && (
-            <p className="card p-5 text-center text-xs text-slate-500">
-              برای نیمسال «{filteredTerm.title}» هیچ درس ثبت‌نام‌شده‌ای برای شما وجود ندارد؛ بنابراین برنامهٔ هفتگی و زمان‌بندی امتحان نمایش داده نمی‌شود.
-            </p>
-          )}
-        </>
-      )}
       <ScheduleClient
         student={{
           name: `${user.name}`,

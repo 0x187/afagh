@@ -8,11 +8,11 @@
 
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { course_offerings, course_rules, courses, curriculum_courses, departments, enrollments } from '@/db/schema';
+import { course_rules, courses, curriculum_courses, departments } from '@/db/schema';
 import { appendAudit } from '@/lib/audit';
 import { requireRole } from '@/lib/auth';
 import { roleFromBankType } from '@/lib/bank-roles';
-import { type Act, type AddCourseInput, type CreateBankCourseInput, EDITORS, PHASE, assertEditable, revalidateCurriculumPaths } from './shared';
+import { type Act, type AddCourseInput, type CreateBankCourseInput, EDITORS, PHASE, assertEditable, assertRemovable, revalidateCurriculumPaths } from './shared';
 
 /**
  * تعریف درس جدید از صفر در بانک دروس (معادل «معرفی درس جدید» سامانهٔ قدیم).
@@ -277,21 +277,16 @@ export async function markGraduationRequiredBulkAction(versionId: number): Promi
 export async function removeCourseFromCurriculumAction(versionId: number, courseId: number): Promise<Act<{ message: string }>> {
   await requireRole(EDITORS);
   try {
-    await assertEditable(versionId);
+    // برداشتن درس = اصلاح، نه ویرایش محتوا → تا وقتی نسخه منتشر نشده مجاز است
+    await assertRemovable(versionId);
     const [courseRow] = await db.select().from(courses).where(eq(courses.id, courseId)).limit(1);
     if (!courseRow) return { ok: false, error: 'درس یافت نشد.' };
 
-    // گارد وابستگی: اگر این درس در هر ارائهٔ ثبتنامشدهٔ فعال باشد، حذف مجاز نیست
-    const dep = await db
-      .select({ id: enrollments.id })
-      .from(enrollments)
-      .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
-      .where(eq(course_offerings.courseId, courseId))
-      .limit(5);
-    if (dep.length > 0) {
-      return { ok: false, error: 'این درس دارای ثبتنام فعال است و امکان حذف از نسخه وجود ندارد.' };
-    }
-
+    // ⚠️ عمداً گاردِ «ثبت‌نام فعال» نداریم: این عملیات فقط ردیفِ curriculum_courses
+    // (و قواعدِ همان نسخه) را برمی‌دارد و به ثبت‌نام‌ها، ارائه‌ها و رکورد بانک دروس
+    // دست نمی‌زند؛ پس داشتنِ ثبت‌نام در درس‌های عمومی (مثل فیزیک عمومی) نباید جلوی
+    // پاک‌کردنِ درسِ اشتباهی از کاتالوگِ منتشرنشده را بگیرد. محافظِ واقعی همان
+    // assertRemovable است: DRAFT/REVIEW/APPROVED مجاز، PUBLISHED/ARCHIVED ممنوع.
     await db.transaction(async (tx) => {
       await tx.delete(curriculum_courses).where(and(
         eq(curriculum_courses.curriculumVersionId, versionId),
@@ -365,10 +360,10 @@ export async function updateCourseInCurriculumAction(
       });
     });
     revalidateCurriculumPaths();
-    return { ok: true, message: 'مشخصات درس بهروزرسانی شد.' };
+    return { ok: true, message: 'مشخصات درس به‌روزرسانی شد.' };
   } catch (err: any) {
     console.error('updateCourseInCurriculumAction:', err);
-    return { ok: false, error: err.message || 'خطا در بهروزرسانی درس' };
+    return { ok: false, error: err.message || 'خطا در به‌روزرسانی درس' };
   }
 }
 

@@ -112,6 +112,14 @@ x-common-env: &common-env
   PREVIOUS_TICKET_TOKEN_SECRET: ${PREVIOUS_TICKET_TOKEN_SECRET:-}
   # 🔐 امنیت (موج audit) — بدون pepper، صدور OTP امضای الکترونیک در production fail-closed است
   AFAGH_OTP_PEPPER: ${AFAGH_OTP_PEPPER:-}
+  # 🔐 قفل مرورگر آزمون آنلاین (SEB): راز مشتق‌سازی کلید هر آزمون. خالی بماند،
+  #   آزمون‌های STRICT در production با ۴۰۳ و پیام «قفل پیکربندی نشده» بسته می‌شوند
+  #   (fail-closed عمدی). تولید: node afagh-next/scripts/lib/secret-policy.mjs --gen 48
+  AFAGH_SEB_SECRET: ${AFAGH_SEB_SECRET:-}
+  # 🔐 راز نشست کماختیار پرتال داوطلب و گیت ورود کلاس مجازی (fail-closed در production)
+  #   تولید: node afagh-next/scripts/lib/secret-policy.mjs --gen 48
+  AFAGH_APPLICANT_PORTAL_SECRET: ${AFAGH_APPLICANT_PORTAL_SECRET:?AFAGH_APPLICANT_PORTAL_SECRET تنظیم نشده — راز نشست پرتال داوطلب}
+  AFAGH_VIRTUAL_CLASS_SECRET: ${AFAGH_VIRTUAL_CLASS_SECRET:?AFAGH_VIRTUAL_CLASS_SECRET تنظیم نشده — راز گیت کلاس مجازی}
   # 🔐 رمزنگاری داده‌های هویتی (کد ملی سنجش، کارت دانشجویی…). ۶۴ hex یا عبارت عبور قوی.
   #   بدون این متغیر، `piiKey()` در production خطا می‌دهد و هر مسیر PII fail-closed می‌شود
   #   (قبلاً فقط در .env بود و به کانتینر نمی‌رسید ⇒ صفحهٔ سنجش بنر قرمز می‌داد).
@@ -160,6 +168,9 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     pids_limit: 512
+    # گاردریل حافظه (بک‌لاگ بهینه‌سازی): سقف ۱ گیگ — فراتر از آن OOM-kill
+    # کنترل‌شدهٔ همین کانتینر، نه کل میزبان.
+    mem_limit: 1g
     volumes:
       - afagh_pg:/var/lib/postgresql/data
     ports: ['127.0.0.1:${PG_HOST_PORT:-5432}:5432']
@@ -185,6 +196,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 256
+    # گاردریل حافظه: مصرف فعلی redis حدود ۲ مگ است؛ سقف ۲۵۶ مگ.
+    mem_limit: 256m
     volumes: [afagh_redis:/data]
     ports: ['127.0.0.1:${REDIS_HOST_PORT:-6379}:6379']
     healthcheck:
@@ -262,6 +275,9 @@ services:
         # P0-4: حساب‌های دمو با رمز شناخته‌شده در ایمیج تولید قفل‌اند. فقط برای
         # ایمیج نمایشی باز کنید:  AFAGH_DEMO_LOCK=0 make build
         AFAGH_DEMO_LOCK: ${AFAGH_DEMO_LOCK:-1}
+        # RUM/CWV (مرحلهٔ ۴): پیشفرض خاموش. فقط با مقدار 1 در .env،Next
+        # جمعآورندهٔ بی نام سنجههای Core Web Vitals را وارد باندل میکند.
+        NEXT_PUBLIC_RUM_ENABLED: ${NEXT_PUBLIC_RUM_ENABLED:-0}
     image: afagh-app:latest
     container_name: afagh_app
     restart: unless-stopped
@@ -272,6 +288,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 512
+    # گاردریل حافظه (بک‌لاگ بهینه‌سازی): سقف ۳ گیگ — مصرف فعلی ~۱.۲ گیگ
+    # به‌علاوهٔ سقف هیپ Node (NODE_MAX_OLD_SPACE، پیش‌فرض ۲۰۴۸ مگ).
+    mem_limit: 3g
     volumes:
       - afagh_uploads:/app/public/uploads
     # فاز ۲: به‌طور پیش‌فرض فقط روی 127.0.0.1 منتشر می‌شود (پشت Caddy/پروکسی).
@@ -316,6 +335,9 @@ services:
       WORKFLOW_EVENTS_INTERVAL_MIN: ${WORKFLOW_EVENTS_INTERVAL_MIN:-60}
       GREETINGS_INTERVAL_MIN: ${GREETINGS_INTERVAL_MIN:-1440}
       SCHED_WARNINGS_INTERVAL_MIN: ${SCHED_WARNINGS_INTERVAL_MIN:-15}
+      MSG_LINK_PURGE_INTERVAL_MIN: ${MSG_LINK_PURGE_INTERVAL_MIN:-1440}
+      # پاک‌سازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز)
+      EXAM_WEBCAM_PURGE_INTERVAL_MIN: ${EXAM_WEBCAM_PURGE_INTERVAL_MIN:-1440}
     depends_on:
       app:
         condition: service_started

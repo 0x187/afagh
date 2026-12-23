@@ -27,7 +27,7 @@ export function normalizeRequisiteText(raw: string | null | undefined): string {
 const EMPTY_TOKENS = ['', '-', '—', '–', 'ندارد', 'هیچ', 'بدون پیش نیاز', 'بدون پیش‌نیاز', 'ندارد.', '0'];
 
 /** برچسب‌های ابتدای سلول که باید حذف شوند («پیش‌نیاز: …») */
-const LABEL_RE = /^\s*(پیش\s*نیاز|پیشنیاز|هم\s*نیاز|همنیاز|هم\s*ارز|همارز|معادل|دروس\s*معادل|prereq(?:uisite)?s?|co-?req(?:uisite)?s?|equivalent)\s*[:：\-–]?\s*/i;
+const LABEL_RE = /^\s*(پیش\s*نیاز|پیش‌نیاز|هم\s*نیاز|هم‌نیاز|هم\s*ارز|همارز|معادل|دروس\s*معادل|prereq(?:uisite)?s?|co-?req(?:uisite)?s?|equivalent)\s*[:：\-–]?\s*/i;
 
 /**
  * جداکننده‌های عملگر — قرارداد واقعی «جدول دروس» سما:
@@ -56,7 +56,7 @@ export function parseRequisiteText(text: string | null | undefined): ParsedLogic
   const raw = normalizeRequisiteText(text).replace(LABEL_RE, '');
   if (EMPTY_TOKENS.includes(raw.toLowerCase())) return null;
 
-  // یکسان‌سازی عملگرها روی متن
+  // یکسان‌سازی عملگر‌ها روی متن
   const s = raw
     .replace(/\|\|/g, '|')
     .replace(/&&/g, '&')
@@ -64,7 +64,7 @@ export function parseRequisiteText(text: string | null | undefined): ParsedLogic
     .replace(AND_WORD_RE, ' & ')
     .replace(/[،,؛;+]/g, ' & ');
 
-  // توکن‌سازی: فقط کدها و عملگرها (متن آزاد نادیده گرفته می‌شود)
+  // توکن‌سازی: فقط کد‌ها و عملگر‌ها (متن آزاد نادیده گرفته می‌شود)
   const tokens: string[] = [];
   const re = /([A-Za-z]{0,6}\d{2,6})|([|&()])/g;
   for (const m of s.matchAll(re)) {
@@ -141,7 +141,7 @@ function normalizeGroup(operator: 'AND' | 'OR', nodes: (LogicLeaf | ParsedLogic)
   return { operator, conditions: flat };
 }
 
-/** حذف کدهای تکراری در هر گروه */
+/** حذف کد‌های تکراری در هر گروه */
 function dedupe(node: ParsedLogic): ParsedLogic {
   const seen = new Set<string>();
   const conditions: ParsedLogic['conditions'] = [];
@@ -156,7 +156,7 @@ function dedupe(node: ParsedLogic): ParsedLogic {
 }
 
 /**
- * استخراج کدهای درس از یک متن آزاد.
+ * استخراج کد‌های درس از یک متن آزاد.
  * الگو: حروف لاتین اختیاری + ۲ تا ۶ رقم؛ طول کل دست‌کم ۳ (تا «۱۲» اشتباهی کد نشود).
  */
 export function extractCourseCodes(text: string | null | undefined): string[] {
@@ -172,7 +172,7 @@ export function extractCourseCodes(text: string | null | undefined): string[] {
   return out;
 }
 
-/** متن «دروس هم‌ارز» → فهرست کدها (بدون خودِ درس) */
+/** متن «دروس هم‌ارز» → فهرست کد‌ها (بدون خودِ درس) */
 export function parseEquivalentCodes(text: string | null | undefined, selfCode?: string | null): string[] {
   const codes = extractCourseCodes(text);
   const self = (selfCode ?? '').toUpperCase().trim();

@@ -2,6 +2,7 @@ import { verifyFinanceStatement } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
 import PrintButton from './PrintButton';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,6 +57,9 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-4 font-sans text-slate-100" dir="rtl">
+      <header className="sticky top-0 z-40 mb-4 w-full border-b border-slate-800 bg-slate-950 py-3 print:hidden">
+        <p className="text-sm font-black text-white">کارنامهٔ مالی دانشجو — دانشگاه آفاق</p>
+      </header>
       <div className="w-full max-w-2xl space-y-5 rounded-3xl border border-emerald-900/60 bg-slate-900 p-6 shadow-2xl">
         {/* سربرگ */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -82,7 +86,7 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
               {photo ? (
                 <img src={photo} alt="عکس دانشجو" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-xl text-slate-500">👤</div>
+                <div className="flex h-full w-full items-center justify-center text-xl text-slate-500"><span aria-hidden="true">👤</span></div>
               )}
             </div>
             <div className="flex-1 space-y-2">
@@ -134,16 +138,17 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
 
         {/* ریز ترم‌به‌ترم */}
         <div className="space-y-2 text-xs">
-          <h2 className="font-bold text-slate-300">📋 ریز ترم‌به‌ترم:</h2>
+          <h2 className="font-bold text-slate-300"><span aria-hidden="true">📋</span> ریز ترم‌به‌ترم:</h2>
           <div className="overflow-x-auto rounded-2xl border border-slate-800">
             <table className="w-full text-right rt">
+              <caption className="sr-only">ریز مالی ترم‌به‌ترم</caption>
               <thead className="bg-slate-950 text-slate-400">
                 <tr>
-                  <th className="p-2">نیمسال</th>
-                  <th className="p-2">شهریه</th>
-                  <th className="p-2">تخفیف</th>
-                  <th className="p-2">پرداخت</th>
-                  <th className="p-2">مانده</th>
+                  <th scope="col" className="p-2">نیمسال</th>
+                  <th scope="col" className="p-2">شهریه</th>
+                  <th scope="col" className="p-2">تخفیف</th>
+                  <th scope="col" className="p-2">پرداخت</th>
+                  <th scope="col" className="p-2">مانده</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
@@ -166,12 +171,13 @@ export default async function VerifyFinancePage({ params }: { params: Promise<{ 
 
         {res.totals.chequesPending > 0 && (
           <p className="text-center text-2xs text-amber-300">
-            ⚠️ {faNum(res.totals.chequesPending)} ریال چک وصول‌نشده — در مانده لحاظ نشده است
+            
+            <span aria-hidden="true">⚠️</span> {faNum(res.totals.chequesPending)} ریال چک وصول‌نشده — در مانده لحاظ نشده است
           </p>
         )}
 
         <div className="text-center font-mono text-3xs text-slate-500">
-          استعلام زنده در {new Date(res.checkedAt).toLocaleString('fa-IR')}
+          استعلام زنده در {formatJalaliDateTime(res.checkedAt)}
         </div>
 
         <PrintButton />

@@ -9,9 +9,9 @@ import { requestClientIp } from './request-context';
  * ══════════════════════════════════════════════════════════════════
  *  Rate-Limit سراسری (M-1)
  *
- *  پیش از این هیچ محدودیت تلاشی روی مسیرهای پرخطر وجود نداشت:
+ *  پیش از این هیچ محدودیت تلاشی روی مسیر‌های پرخطر وجود نداشت:
  *    • login()      → brute-force رمز فقط با هزینهٔ scrypt (~۴۳ms) مهار می‌شد
- *    • id/actions   → شمارش کدهای دانشجویی و کشف نام برای هر کسی ممکن بود
+ *    • id/actions   → شمارش کد‌های دانشجویی و کشف نام برای هر کسی ممکن بود
  *    • verify-certificate → استعلام عمومی بدون سقف
  *
  *  پیاده‌سازی: شمارندهٔ اتمیک در Redis (INCR+EXPIRE). اگر Redis در دسترس
@@ -28,7 +28,7 @@ const rlRedis: Redis = g.__afaghRlRedis ?? new Redis(REDIS_URL, {
   maxRetriesPerRequest: 2,
   retryStrategy: (t) => Math.min(t * 200, 2000),
   lazyConnect: false,
-  // بدون این، دستورها هنگام قطعی در صف می‌مانند تا مهلت تمام شود؛ با آن،
+  // بدون این، دستور‌ها هنگام قطعی در صف می‌مانند تا مهلت تمام شود؛ با آن،
   // بی‌درنگ خطا می‌دهند و ما به شمارندهٔ حافظه‌ای سوییچ می‌کنیم.
   enableOfflineQueue: false,
   connectTimeout: 1000,
@@ -70,7 +70,7 @@ const memSweep = () => {
  *     زمان‌ثابت) آن را تأیید می‌کند. این تنها مسیری است که به هدرِ نوشته‌شده
  *     توسط خودِ پروکسی تکیه می‌کند (AFAGH_TRUST_PROXY + AFAGH_PROXY_SECRET).
  *
- *  ۲) سازگاری با استقرارهای قدیمی (TRUSTED_PROXY/AFAGH_TRUST_PROXY): فقط
+ *  ۲) سازگاری با استقرار‌های قدیمی (TRUSTED_PROXY/AFAGH_TRUST_PROXY): فقط
  *     «راست‌ترین» hop از XFF خوانده می‌شود. هر پروکسی آدرسِ همسایهٔ قبلی را به
  *     *انتهای* لیست اضافه می‌کند؛ پس راست‌ترین مقدار همان چیزی است که
  *     نزدیک‌ترین پروکسیِ ما نوشته، و چپ‌ترین مقدار کاملاً در اختیار کلاینت است.
@@ -89,7 +89,7 @@ const memSweep = () => {
  *     سمتِ مرورگر می‌مانند؛ پس محدودیت per-account (مثل login بر اساس نام
  *     کاربری) باید همیشه لایهٔ دوم بماند. برای تفکیک دقیق per-IP باید لایهٔ ۱
  *     فعال شود: AFAGH_TRUST_PROXY=true و AFAGH_PROXY_SECRET (≥۳۲ کاراکتر) و
- *     تزریق هدرهای x-afagh-* توسط پروکسی.
+ *     تزریق هدر‌های x-afagh-* توسط پروکسی.
  * ══════════════════════════════════════════════════════════════════
  */
 
@@ -114,7 +114,7 @@ function rightmostForwardedIp(value: string | null): string | null {
   return normalizeClientIp(parts[parts.length - 1] ?? '');
 }
 
-/** مقدار زبان اصلی از Accept-Language (بدون پارامترهای q). */
+/** مقدار زبان اصلی از Accept-Language (بدون پارامتر‌های q). */
 function primaryLanguage(value: string | null): string {
   return (value ?? '').split(',')[0]?.trim().slice(0, 32) ?? '';
 }
@@ -162,7 +162,7 @@ function noteUntrustedFallback(): void {
   lastFallbackWarnAt = now;
   console.warn(
     '[ratelimit] proxy-trust-missing — از کلید اثرانگشتِ جایگزین استفاده شد؛ ' +
-    'برای محدودسازی دقیق per-IP، AFAGH_TRUST_PROXY/AFAGH_PROXY_SECRET را تنظیم و هدرهای x-afagh-* را تزریق کنید.',
+    'برای محدودسازی دقیق per-IP، AFAGH_TRUST_PROXY/AFAGH_PROXY_SECRET را تنظیم و هدر‌های x-afagh-* را تزریق کنید.',
   );
 }
 
@@ -183,7 +183,7 @@ export async function clientIp(): Promise<string> {
 
   try {
     const h = await headers();
-    // لایهٔ ۲: استقرارهای قدیمی — فقط راست‌ترین hop، هرگز چپ‌ترین.
+    // لایهٔ ۲: استقرار‌های قدیمی — فقط راست‌ترین hop، هرگز چپ‌ترین.
     if (legacyProxyTrustEnabled()) {
       const hop = rightmostForwardedIp(h.get('x-forwarded-for'));
       if (hop) return hop;
@@ -228,7 +228,7 @@ export function progressiveDelay(failCount: number): Promise<void> {
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number };
 
 /**
- * بررسی بدون شمارش — برای گیت‌هایی که فقط «خطاها» باید بشمارند (مثل ورود:
+ * بررسی بدون شمارش — برای گیت‌هایی که فقط «خطا‌ها» باید بشمارند (مثل ورود:
  * موفقیت نباید سهمیه بسوزاند و قفل یک حساب نباید به حساب دیگر سرایت کند).
  */
 export async function peekRateLimit(key: string, limit: number, windowSec: number): Promise<RateLimitResult> {
@@ -283,6 +283,18 @@ export async function releaseRateLimit(key: string): Promise<void> {
       rec.count -= 1;
       if (rec.count <= 0) mem.delete(rkey);
     }
+  }
+}
+
+/** پاک‌سازی کامل یک کلید (مثلاً پس از صدور کد جدید، شمارندهٔ تلاش از نو شمرده شود) */
+export async function resetRateLimit(key: string): Promise<void> {
+  const rkey = `rl:${key}`;
+  try {
+    if (Date.now() < redisDownUntil) throw new Error('redis-breaker-open');
+    await rlRedis.del(rkey);
+  } catch {
+    redisDownUntil = Date.now() + BREAKER_MS;
+    mem.delete(rkey);
   }
 }
 

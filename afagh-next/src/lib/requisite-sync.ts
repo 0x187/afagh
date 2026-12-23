@@ -13,7 +13,7 @@ import 'server-only';
 //                    (سراسری)                            (به‌ازای هر نسخه)
 //
 //  قواعدِ دستیِ کاربر هرگز بازنویسی نمی‌شوند (`overwrite` پیش‌فرض false)؛
-//  فقط جای خالی پر می‌شود — همان سیاست «پر کردن جاهای خالی» در مهاجرت.
+//  فقط جای خالی پر می‌شود — همان سیاست «پر کردن جا‌های خالی» در مهاجرت.
 // ════════════════════════════════════════════════════════════════════════
 
 import { and, eq, inArray } from 'drizzle-orm';
@@ -32,7 +32,7 @@ export type SyncStats = {
   coreqRules: number;
   /** قاعده‌هایی که از قبل بود (دست نخورد) */
   skippedExisting: number;
-  /** کدهایی که در بانک دروس نیستند و در نتیجه قاعده‌شان ساخته نشد */
+  /** کد‌هایی که در بانک دروس نیستند و در نتیجه قاعده‌شان ساخته نشد */
   unresolvedCodes: string[];
   /** کد نسخه‌های به‌روزشده — برای پیام UI */
   versionCodes: string[];
@@ -48,7 +48,7 @@ const emptyStats = (): SyncStats => ({
 const codeKey = (c: unknown): string => String(c ?? '').trim().toUpperCase();
 
 /**
- * درخت قاعده را به کدهای موجود در بانک محدود می‌کند.
+ * درخت قاعده را به کد‌های موجود در بانک محدود می‌کند.
  * کدِ ناشناخته حذف می‌شود (نه اینکه قاعدهٔ معیوب ساخته شود) و در
  * `unresolved` گزارش می‌شود تا کاربر بداند چه چیزی جا افتاد.
  */
@@ -136,7 +136,7 @@ export async function syncRequisiteRulesFromCourses(
 
   const has = new Set(existing.map(r => `${r.syllabusId}|${r.courseId}|${r.ruleType}`));
 
-  // ── ۳) نوشتن (فقط جاهای خالی) ──
+  // ── ۳) نوشتن (فقط جا‌های خالی) ──
   type NewRule = { courseId: number; syllabusId: number; ruleType: 'PREREQ' | 'COREQ'; logicTree: string };
   const toInsert: NewRule[] = [];
 
@@ -198,7 +198,7 @@ export function describeSyncStats(s: SyncStats): string {
   if (s.unresolvedCodes.length > 0) {
     const head = s.unresolvedCodes.slice(0, 8).join('، ');
     const more = s.unresolvedCodes.length > 8 ? ` و ${s.unresolvedCodes.length - 8} کد دیگر` : '';
-    parts.push(`این کدها در بانک دروس نبودند و قاعده‌شان ساخته نشد: ${head}${more}.`);
+    parts.push(`این کد‌ها در بانک دروس نبودند و قاعده‌شان ساخته نشد: ${head}${more}.`);
   }
   return parts.join(' ');
 }

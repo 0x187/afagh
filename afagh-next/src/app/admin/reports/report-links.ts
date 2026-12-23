@@ -21,7 +21,7 @@ export const LINK_CARDS: ReportLinkCard[] = [
   { kind: 'link-migration', icon: '🔁', title: 'انتقال داده + خروجی اکسل', href: '/admin/migration' },
   { kind: 'link-admissions', icon: '📥', title: 'پذیرش / داده سنجش', href: '/admin/admissions' },
   { kind: 'link-samin', icon: '📡', title: 'هاب ثمین', href: '/admin/samin' },
-  { kind: 'link-workflows', icon: '🔀', title: 'فرآیندها و درخواست‌ها', href: '/admin/workflows' },
+  { kind: 'link-workflows', icon: '🔀', title: 'فرآیند‌ها و درخواست‌ها', href: '/admin/workflows' },
   { kind: 'link-pos', icon: '🏧', title: 'ترمینال‌های POS', href: '/admin/finance/pos' },
   { kind: 'link-students', icon: '🎓', title: 'پرونده دانشجویان', href: '/admin/students' },
   { kind: 'link-staff', icon: '👨‍🏫', title: 'اساتید و کارکنان', href: '/admin/staff' },

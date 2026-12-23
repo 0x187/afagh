@@ -29,7 +29,7 @@ export function jalaliSmart(value: unknown, withTime = false): string {
   return faDigits(`${date} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
 }
 
-export type ReportCellFormat = 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER' | undefined;
+export type ReportCellFormat = 'DATE' | 'DATETIME' | 'MONEY' | 'AMOUNT' | 'NUMBER' | 'YEAR' | undefined;
 
 /** قالب‌بندی یک سلول گزارش بر پایهٔ `format` ستون */
 export function formatReportCell(value: unknown, format?: string): string {
@@ -37,8 +37,31 @@ export function formatReportCell(value: unknown, format?: string): string {
   switch (format) {
     case 'DATE': return jalaliSmart(value);
     case 'DATETIME': return jalaliSmart(value, true);
-    case 'MONEY': return `${faNum(Math.round(Number(value) || 0).toLocaleString('en-US'))} ریال`;
-    case 'NUMBER': return faNum(Number(value).toLocaleString('en-US'));
+    case 'MONEY': {
+      /* 🔒 علامت منفی باید پیش از رقم بیاید؛ قبلاً «۱٬۰۰۰-» چاپ می‌شد
+         (dash در RTL به سمت راست عدد می‌رفت) و با ستون‌های NUMBER ناهمخوان بود.
+         مقدار غیرعددی هم «—» می‌شود، نه صفرِ خاموش.
+         واحد «ریال» یک‌بار در هدر/راهنمای جدول نشان داده می‌شود، نه در هر سلول. */
+      const n = Number(value);
+      if (!Number.isFinite(n)) return '—';
+      const r = Math.round(n);
+      return `${r < 0 ? '−' : ''}${faNum(Math.abs(r).toLocaleString('en-US'))}`;
+    }
+    /* مبلغ بدون واحد — فرم‌های رسمی قدیم (fqSumTa) خودشان واحد نمی‌نویسند و
+       هر سلول دو عدد انباشته دارند؛ «ریال» در هر خط باعث شلوغی می‌شد. */
+    case 'AMOUNT': {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return '—';
+      const r = Math.round(n);
+      return `${r < 0 ? '−' : ''}${faNum(Math.abs(r).toLocaleString('en-US'))}`;
+    }
+    case 'NUMBER': {
+      const n = Number(value);
+      return Number.isFinite(n) ? faNum(n.toLocaleString('en-US')) : '—';
+    }
+    /* سال (۱۴۰۳، ۱۴۰۵…) — «شناسه» است نه «کمیت»؛ جداکنندهٔ هزارگان نباید بگیرد.
+       قبلاً همین ستون‌ها با NUMBER رندر می‌شدند و «۱۴۰۳» به «۱٬۴۰۳» تبدیل می‌شد. */
+    case 'YEAR': return faNum(String(value).trim());
     default: return String(value);
   }
 }

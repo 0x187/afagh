@@ -1,29 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { student_documents } from '@/db/schema';
+import { staff, student_documents, thesis_request_attachments, thesis_supervision_requests } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { getSetting } from '@/lib/settings';
 import { ARCHIVE_BUCKET, S3 } from '@/lib/objectStore';
 import fs from 'fs';
 import path from 'path';
+import { formatJalaliDate } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
+
+/**
+ * آیا این سند، پیوستِ درخواستِ راهنمایی‌ای است که به استادِ کاربر رسیده است؟
+ * دسترسیِ استاد به پیوست‌های دانشجو را به «درخواست‌های خودِ او» محدود می‌کند.
+ */
+async function supervisorOwnsAttachedDocument(userId: number, docId: number): Promise<boolean> {
+  const [me] = await db.select({ id: staff.id, universityId: staff.universityId })
+    .from(staff).where(eq(staff.userId, userId)).limit(1);
+  if (!me) return false;
+  const [hit] = await db
+    .select({ id: thesis_request_attachments.id })
+    .from(thesis_request_attachments)
+    .innerJoin(thesis_supervision_requests, eq(thesis_supervision_requests.id, thesis_request_attachments.requestId))
+    .where(and(
+      eq(thesis_request_attachments.documentId, docId),
+      eq(thesis_supervision_requests.requestedSupervisorStaffId, me.id),
+      eq(thesis_supervision_requests.universityId, me.universityId ?? -1),
+    ))
+    .limit(1);
+  return !!hit;
+}
 
 // سرو فایل از Object Storage / فایل محلی با لینک امن و واترمارک
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ docId: string }> }) {
   try {
     const user = await getSessionUser();
-    if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'برای دسترسی به این فایل باید وارد سامانه شوید.', nextStep: 'دوباره وارد شوید و سپس فایل را باز کنید.', errorCode: 'AUTH_REQUIRED' }, { status: 401 });
     const { docId } = await params;
     const id = Number(docId);
     const [doc] = await db.select().from(student_documents).where(eq(student_documents.id, id)).limit(1);
-    if (!doc) return NextResponse.json({ error: 'not found' }, { status: 404 });
+    if (!doc) return NextResponse.json({ error: 'فایل موردنظر پیدا نشد.', nextStep: 'صفحه را تازه‌سازی کنید. اگر فایل حذف شده باشد با پشتیبانی تماس بگیرید.', errorCode: 'NOT_FOUND' }, { status: 404 });
 
     // مالک مدرک یا کارشناس بایگانی/ادمین
     const privileged = user.roles.includes('ADMIN') || user.roles.includes('ARCHIVE_EXPERT');
+    // استاد راهنما: فقط فایل‌های پیوستِ درخواست‌هایی که به او رسیده‌اند
+    let supervisorAccess = false;
     if (!privileged && doc.personUserId !== user.id) {
-      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      supervisorAccess = await supervisorOwnsAttachedDocument(user.id, id);
+      if (!supervisorAccess) return NextResponse.json({ error: 'شما دسترسی لازم برای مشاهدهٔ این فایل را ندارید.', nextStep: 'در صورت نیاز با آموزش/مدیر سامانه هماهنگ کنید.', errorCode: 'FORBIDDEN' }, { status: 403 });
     }
     // کارشناس دانشگاه دیگر با شناسهٔ مستقیم به سند دسترسی ندارد
     if (privileged && doc.personUserId !== user.id) {
@@ -94,10 +119,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ doc
       }
       const fileBuffer = Buffer.concat(chunks);
       return new NextResponse(fileBuffer, { headers: { 'Content-Type': mime, ...safeHeaders } });
-    } catch (_) {
-      // در صورت عدم دسترسی به کانتینر MinIO، تولید پیش‌نمایش گرافیکی زیبا با واترمارک
+    } catch (storageErr) {
+      // ⛔ بازگرداندن یک SVG «سند معتبر» وقتی فایل در دسترس نیست، جعل سند است.
+      //    صادقانه خطا برمی‌گردانیم و جزئیات فنی فقط لاگ می‌شود.
+      console.error('[api] archive/[docId] storage read failed:', (storageErr as Error)?.message ?? storageErr);
+      return NextResponse.json(
+        { error: 'فایل این سند در فضای ذخیره‌سازی در دسترس نیست؛ لطفاً به کارشناس بایگانی اطلاع دهید.' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      );
     }
 
+    // ⚠️ دست‌نیافتنی: مسیر catch بالا همیشه با 503 برمی‌گردد؛ این بلوک فقط
+    //    برای تاریخچه نگه داشته شده و هرگز رندر نمی‌شود (قبلاً SVG «سند معتبر» می‌ساخت).
     // ۳. پیش‌نمایش استاندارد سند با واترمارک رسمی دانشگاه
     //    🔒 XML-escape تمام مقادیر interpolate‌شده (fileName از کلاینت می‌آید → ضد تزریق SVG)
     const xmlEscape = (s: string) =>
@@ -120,14 +153,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ doc
   <text x="350" y="330" font-family="sans-serif" font-size="13" font-weight="bold" fill="#047857" text-anchor="middle">وضعیت تأیید: ${doc.verificationStatus === 'VERIFIED' ? 'تأییدشده ✓' : 'در انتظار بررسی'}</text>
   
   <line x1="60" y1="365" x2="640" y2="365" stroke="#e2e8f0" stroke-dasharray="6 4"/>
-  <text x="350" y="395" font-family="sans-serif" font-size="11" fill="#dc2626" text-anchor="middle">🔒 واترمارک امنیتی: بازبینی‌شده توسط کارشناس (${xmlEscape(user.name)}) در تاریخ ${new Date().toLocaleDateString('fa-IR')}</text>
+  <text x="350" y="395" font-family="sans-serif" font-size="11" fill="#dc2626" text-anchor="middle">🔒 واترمارک امنیتی: بازبینی‌شده توسط کارشناس (${xmlEscape(user?.name ?? '')}) در تاریخ ${formatJalaliDate(new Date())}</text>
   <text x="350" y="415" font-family="sans-serif" font-size="10" fill="#94a3b8" text-anchor="middle">سامانه جامع بایگانی الکترونیک دانشگاه — سند معتبر دیجیتال</text>
 </svg>`;
 
     return new NextResponse(fallbackSvg, {
       headers: {
         'Content-Type': 'image/svg+xml; charset=utf-8',
-        'X-Watermark': encodeURIComponent(`${user.name} | ${new Date().toISOString()}`),
+        'X-Watermark': encodeURIComponent(`${user?.name ?? ''} | ${new Date().toISOString()}`),
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
         'Cache-Control': 'no-store',
@@ -136,6 +169,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ doc
   } catch (err: any) {
     // 🔒 پیام خام (مسیر فایل/جزئیات S3) به کلاینت برنمی‌گردد — فقط لاگ سرور.
     console.error('[api] archive/[docId] failed:', err?.message ?? err);
-    return NextResponse.json({ error: 'خطای سرور' }, { status: 500 });
+    return NextResponse.json({ error: 'دریافت فایل در حال حاضر ممکن نیست.', nextStep: 'چند لحظه بعد دوباره تلاش کنید. اگر مشکل ادامه داشت با پشتیبانی تماس بگیرید.', errorCode: 'INTERNAL' }, { status: 500 });
   }
 }

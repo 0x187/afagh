@@ -111,7 +111,7 @@ export async function saveSessionAttendanceAction(sessionId: number, entries: At
     });
 
     // مادهٔ ۷ (بند ۳/۱۶): پس از هر ذخیرهٔ حضور، پرچم «مشمول نمرهٔ صفر»
-    // روی ثبتنامها بهروزشود. خودِ نمره هنگام نهاییسازی اعمال میگردد.
+    // روی ثبت‌نامها بهروزشود. خودِ نمره هنگام نهاییسازی اعمال میگردد.
     try {
       const { refreshAbsencePenalties } = await import('@/lib/compliance-integrations');
       await refreshAbsencePenalties([...new Set(owned.values())], (session as any).universityId ?? null);

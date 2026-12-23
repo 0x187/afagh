@@ -1,8 +1,8 @@
-import { and, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { departments, faculties, staff, user_roles, users } from '@/db/schema';
 import { currentExpertFilters } from '@/lib/expert-scope';
-import { faLikePattern, normCol } from '@/lib/persian-search';
+import { faLikePattern, fullNameCond, normCol } from '@/lib/persian-search';
 import type { StaffItem } from './types';
 
 /**
@@ -48,18 +48,18 @@ export async function loadStaffBundle(opts: {
   // قبلاً همهٔ ~۱۴۰۰ نفر × ۲۸ فیلد یکجا به کلاینت می‌رفت؛ حالا سرور فیلتر
   // می‌کند و حداکثر `limit` ردیف برمی‌گردد.
   const q = (opts.q ?? '').trim();
-  const qConds = q
+  const qConds: SQL[] = q
     ? [
-        sql`${normCol(users.firstName)} ILIKE ${faLikePattern(q)} ESCAPE '\\'`,
-        sql`${normCol(users.lastName)} ILIKE ${faLikePattern(q)} ESCAPE '\\'`,
-        sql`${normCol(sql`${users.firstName} || ' ' || ${users.lastName}`)} ILIKE ${faLikePattern(q)} ESCAPE '\\'`,
+        // «نام + نام خانوادگی» با هم، هر ترتیبی، با نرمال‌سازی فارسی (اساتید هم مثل دانشجویان)
+        fullNameCond(users.firstName, users.lastName, q),
         sql`${normCol(staff.staffCode)} ILIKE ${faLikePattern(q)} ESCAPE '\\'`,
         sql`${normCol(users.nationalCode)} ILIKE ${faLikePattern(q)} ESCAPE '\\'`,
-      ]
+      ].filter((c): c is SQL => c !== null)
     : [];
 
   const where = and(
-    universityId ? eq(staff.universityId, universityId) : undefined,
+    // 🔒 بدون دانشگاه معتبر هیچ استادی برنگردان (قبلاً undefined یعنی «همهٔ دانشگاه‌ها»).
+    universityId && universityId > 0 ? eq(staff.universityId, universityId) : sql`1 = 0`,
     ...(await staffScopeConds(roles)),
     qConds.length ? or(...qConds) : undefined,
   );
@@ -84,8 +84,10 @@ export async function loadStaffBundle(opts: {
       lastDegreeUniversity: staff.lastDegreeUniversity,
       lastDegreeCountryCode: staff.lastDegreeCountryCode,
       departmentName: departments.name,
+      departmentId: staff.departmentId,
       departmentCode: departments.departmentCode,
       facultyName: faculties.name,
+      facultyId: staff.facultyId,
       facultyCode: faculties.facultyCode,
       nationalCode: users.nationalCode,
       firstName: users.firstName,
@@ -144,8 +146,10 @@ export async function loadStaffBundle(opts: {
     email: st.email,
     maritalStatus: st.maritalStatus,
     departmentName: st.departmentName || '—',
+    departmentId: st.departmentId ?? null,
     departmentCode: st.departmentCode,
     facultyName: st.facultyName || '—',
+    facultyId: st.facultyId ?? null,
     facultyCode: st.facultyCode,
     fieldOfStudy: st.fieldOfStudy,
     fieldMain: st.fieldMain,

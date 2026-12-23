@@ -24,7 +24,10 @@ export type FinanceStudent = {
 };
 
 const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
-const faYear = (y: number | null) => (y ? fa(y) : '—');
+/** ارقام فارسی بدون جداکنندهٔ هزارگان — برای «شناسه»ها (سال ورود، کد، شماره). */
+const faDigits = (v: string | number) => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+// 🔒 سال ورود شناسه است نه کمیت: «۱۳۹۴» نباید «۱٬۳۹۴» شود.
+const faYear = (y: number | null) => (y != null && y > 0 ? faDigits(y) : '-');
 const money = (n: number) => (n > 0 ? fa(n) : '—');
 
 export default function FinanceTable({ students }: { students: FinanceStudent[] }) {
@@ -45,28 +48,44 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
   ];
   const t = useClientTable(students, COLS);
   const sum = (f: (s: FinanceStudent) => number) => t.visible.reduce((a, s) => a + f(s), 0);
+  const activeFilters = Object.entries(t.filters).filter(([, v]) => v.trim());
 
   const initial = (s: FinanceStudent) =>
     ((s.firstName || '').trim()[0] ?? '') + ((s.lastName || '').trim()[0] ?? '');
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-slate-200 hidden md:block">
-      <table className="w-full table-fixed text-right text-sm rt">
+      {/* راهنمای فیلترِ ستونی — بدون این توضیح، کاربر فکر می‌کند فیلترِ ستونی
+          روی کلِ کارتابل اثر دارد، حال آنکه فقط همین صفحه را می‌گردد. */}
+      <p className="mb-2 text-2xs text-slate-500 print:hidden">
+        
+        <span aria-hidden="true">💡</span> فیلتر و مرتب‌سازیِ داخلِ جدول فقط روی <b>همین صفحه</b> اثر دارد؛ برای فیلترِ
+        کلِ کارتابل از فیلتر‌های بالای صفحه استفاده کنید.
+      </p>
+
+      {activeFilters.length > 0 && (
+        <p className="mb-2 text-2xs font-bold text-indigo-700 print:hidden">
+          فیلترِ محلیِ فعال: {activeFilters.map(([k, v]) => `${COLS.find(c => c.key === k)?.label ?? k} = «${v}»`).join(' · ')}
+        </p>
+      )}
+
+      <div className="mc-desktop overflow-x-auto rounded-xl border border-slate-200">
+      <table className="dt-head w-full min-w-[1425px] table-fixed text-right text-sm rt">
+        <caption className="sr-only">وضعیت مالی دانشجویان</caption>
         <colgroup>
-          <col style={{ width: 205 }} />
-          <col style={{ width: 108 }} />
-          <col />
-          <col style={{ width: 95 }} />
-          <col style={{ width: 68 }} />
+          <col style={{ width: 215 }} />
+          <col style={{ width: 100 }} />
+          <col style={{ width: 150 }} />
+          <col style={{ width: 92 }} />
+          <col style={{ width: 62 }} />
           <col style={{ width: 100 }} />
           <col style={{ width: 98 }} />
+          <col style={{ width: 100 }} />
           <col style={{ width: 104 }} />
+          <col style={{ width: 100 }} />
+          <col style={{ width: 92 }} />
           <col style={{ width: 104 }} />
-          <col style={{ width: 104 }} />
-          <col style={{ width: 96 }} />
-          <col style={{ width: 104 }} />
-          <col style={{ width: 112 }} />
+          <col style={{ width: 108 }} />
         </colgroup>
         <thead>
           {/* ⚡ `backdrop-blur` حذف شد: سرستون چسبان روی ۵۰ ردیف، هنگام اسکرول
@@ -94,7 +113,7 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
                 i % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'
               }`}
             >
-              <td className="p-2">
+              <td className="p-2" dir="auto">
                 <div className="flex items-center gap-2">
                   <span
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-2xs font-black text-white shadow-sm ${
@@ -104,7 +123,7 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
                     {initial(s) || '؟'}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <Link prefetch={false} href={`/admin/finance/student/${s.studentId}`} className="block truncate font-bold text-slate-800 hover:text-emerald-700">
+                    <Link prefetch={false} href={`/admin/finance/student/${s.studentId}`} className="block truncate font-bold text-slate-800 hover:text-emerald-700" title={`${s.firstName || ''} ${s.lastName || ''}`}>
                       {`${s.firstName || ''} ${s.lastName || ''}`.trim() || '—'}
                     </Link>
                     <span className="mt-0.5 flex items-center justify-between gap-1">
@@ -114,26 +133,30 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
                         title="کارنامهٔ مالی دانشجو"
                         className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-px text-3xs font-black text-emerald-700 transition hover:bg-emerald-100 print:hidden"
                       >
-                        📄 کارنامهٔ مالی
+                        
+                        <span aria-hidden="true">📄</span> کارنامهٔ مالی
                       </Link>
                     </span>
                   </span>
                 </div>
               </td>
               <td className="p-2 font-mono text-xs text-slate-600" dir="ltr">{s.studentCode || '—'}</td>
-              <td className="p-2 text-xs text-slate-600">{s.majorTitle || '—'}</td>
-              <td className="p-2 text-xs text-slate-600">{s.degreeTitle || '—'}</td>
-              <td className="p-2 text-xs text-slate-600">{faYear(s.entryYear)}</td>
-              <td className="p-2 text-xs text-slate-700">{fa(s.charges)}</td>
-              <td className="p-2 text-xs text-violet-700">{money(s.discounts)}</td>
-              <td className="p-2 text-xs text-indigo-700">{money(s.sponsorships)}</td>
-              <td className="p-2 text-xs text-emerald-700">{fa(s.payments)}</td>
-              <td className="p-2 text-xs text-emerald-700">{money(s.chequesCleared)}</td>
-              <td className="p-2 text-xs text-sky-700">{money(s.loans)}</td>
-              <td className="p-2 text-xs text-amber-700">{money(s.pendingCheques)}</td>
-              <td className="p-2">
+              <td className="p-2 text-xs text-slate-600" dir="auto">
+                <span className="block truncate" title={s.majorTitle || undefined}>{s.majorTitle || '—'}</span>
+              </td>
+              <td className="p-2 text-xs text-slate-600" dir="auto"><span className="block truncate" title={s.degreeTitle || undefined}>{s.degreeTitle || '—'}</span></td>
+              <td className="p-2 text-xs text-slate-600 text-end tabular-nums whitespace-nowrap" dir="ltr">{faYear(s.entryYear)}</td>
+              <td className="p-2 text-xs text-slate-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(s.charges)}</td>
+              <td className="p-2 text-xs text-violet-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.discounts)}</td>
+              <td className="p-2 text-xs text-indigo-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.sponsorships)}</td>
+              <td className="p-2 text-xs text-emerald-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(s.payments)}</td>
+              <td className="p-2 text-xs text-emerald-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.chequesCleared)}</td>
+              <td className="p-2 text-xs text-sky-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.loans)}</td>
+              <td className="p-2 text-xs text-amber-700 text-end tabular-nums whitespace-nowrap" dir="ltr">{money(s.pendingCheques)}</td>
+              <td className="p-2 text-end">
                 <span
-                  className={`inline-block min-w-[86px] rounded-full border px-2 py-0.5 text-center text-2xs font-black ${
+                  dir="ltr"
+                  className={`inline-block min-w-[86px] rounded-full border px-2 py-0.5 text-center text-2xs font-black tabular-nums whitespace-nowrap ${
                     s.balance > 0
                       ? 'border-rose-200 bg-rose-50 text-rose-700'
                       : s.balance < 0
@@ -147,21 +170,22 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
             </tr>
           ))}
           {t.visible.length === 0 && (
-            <tr><td colSpan={13} className="p-8 text-center text-xs text-slate-500">دانشجویی با این فیلترها یافت نشد.</td></tr>
+            <tr><td colSpan={13} className="p-8 text-center text-xs text-slate-500">دانشجویی با این فیلتر‌ها یافت نشد.</td></tr>
           )}
         </tbody>
         <tfoot>
           <tr className="bg-slate-800 text-xs font-black text-white">
-            <td className="p-2" colSpan={5}>جمع ({fa(t.visible.length)} نفر)</td>
-            <td className="p-2">{fa(sum(s => s.charges))}</td>
-            <td className="p-2 text-violet-300">{fa(sum(s => s.discounts))}</td>
-            <td className="p-2 text-indigo-300">{fa(sum(s => s.sponsorships))}</td>
-            <td className="p-2 text-emerald-300">{fa(sum(s => s.payments))}</td>
-            <td className="p-2 text-emerald-300">{fa(sum(s => s.chequesCleared))}</td>
-            <td className="p-2 text-sky-300">{fa(sum(s => s.loans))}</td>
-            <td className="p-2 text-amber-300">{fa(sum(s => s.pendingCheques))}</td>
-            <td className="p-2">
-              <span className={`rounded-full px-2 py-0.5 ${sum(s => s.balance) > 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+            {/* «جمعِ این صفحه» — نه جمعِ کل؛ جمعِ کل در نوارِ KPI بالاست. */}
+            <td className="p-2" colSpan={5}>جمعِ این صفحه ({fa(t.visible.length)} نفر)</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(sum(s => s.charges))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-violet-300" dir="ltr">{fa(sum(s => s.discounts))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-indigo-300" dir="ltr">{fa(sum(s => s.sponsorships))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-emerald-300" dir="ltr">{fa(sum(s => s.payments))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-emerald-300" dir="ltr">{fa(sum(s => s.chequesCleared))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-sky-300" dir="ltr">{fa(sum(s => s.loans))}</td>
+            <td className="p-2 text-end tabular-nums whitespace-nowrap text-amber-300" dir="ltr">{fa(sum(s => s.pendingCheques))}</td>
+            <td className="p-2 text-end">
+              <span dir="ltr" className={`inline-block rounded-full px-2 py-0.5 text-center tabular-nums whitespace-nowrap ${sum(s => s.balance) > 0 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
                 {fa(sum(s => s.balance))}
               </span>
             </td>
@@ -194,10 +218,11 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
       getKey={(s) => s.studentId}
       renderActions={(s) => (
         <Link prefetch={false} href={`/admin/finance/student/${s.studentId}`} title="کارنامهٔ مالی دانشجو" className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-px text-3xs font-black text-emerald-700 transition hover:bg-emerald-100">
-          📄 کارنامهٔ مالی
+          
+          <span aria-hidden="true">📄</span> کارنامهٔ مالی
         </Link>
       )}
-      empty={<div className="p-8 text-center text-xs text-slate-500">دانشجویی با این فیلترها یافت نشد.</div>}
+      empty={<div className="p-8 text-center text-xs text-slate-500">دانشجویی با این فیلتر‌ها یافت نشد.</div>}
     />
     </>
   );

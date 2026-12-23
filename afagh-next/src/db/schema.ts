@@ -4,7 +4,7 @@
 //  SQLite→PG مستقیم باشد. لایهٔ سخت‌سازی (ایندکس/پارتیشن/RLS — سند §۲۰۹۳–۲۲۴۰)
 //  → src/db/pg-hardening.sql
 // ══════════════════════════════════════════════════════════════════════
-import { pgTable, serial, integer, varchar, text, timestamp, date, time, numeric, jsonb, boolean, unique, uniqueIndex, primaryKey, index, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { pgTable, serial, bigserial, integer, bigint, smallint, varchar, text, timestamp, date, time, numeric, jsonb, boolean, unique, uniqueIndex, primaryKey, index, check, customType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const roles = pgTable('roles', {
@@ -162,16 +162,27 @@ export const users = pgTable('users', {
 export const user_roles = pgTable('user_roles', {
   userId: integer('userId').notNull().references(() => users.id),
   roleId: integer('roleId').notNull().references(() => roles.id),
+  // اعتبار زمانی نقش (بخش B — ردیف ۱۳): تهی = بدون محدودیت زمانی (رفتار پیشین)
+  validFrom: timestamp('validFrom'),
+  validUntil: timestamp('validUntil'),
 }, (t) => ({ pk: primaryKey({ columns: [t.userId, t.roleId] }) }));
 
 export const sessions = pgTable('sessions', {
   token: varchar('token', { length: 64 }).primaryKey(),
   userId: integer('userId').notNull().references(() => users.id),
-  expiresAt: timestamp('expiresAt').notNull()
+  // «این دستگاه را به خاطر بسپار»: ۱ = نشست بلندمدت دستگاه شخصی؛ قفل بیکاری/غیبت
+  // روی آن اعمال نمی‌شود و ورود روی دستگاه دیگر آن را باطل نمی‌کند.
+  rememberDevice: integer('rememberDevice').notNull().default(0),
+  expiresAt: timestamp('expiresAt').notNull(),
+  // زمان صدور نشست — سیگنال بادوامِ «لاگین تازه» برای گارد انقضای فوری
+  // (مقدار Redisِ فعالیت per-user و میان workerها گم می‌شود؛ این ردیف نه).
+  createdAt: timestamp('createdAt').notNull().defaultNow()
 }, (t) => ({
   // M-4: پاکسازی نشست‌های منقضی (WHERE expiresAt) و چرخش per-user (WHERE userId ORDER BY expiresAt)
   sessionsUserIdIdx: index('sessions_userId_idx').on(t.userId),
   sessionsExpiresAtIdx: index('sessions_expiresAt_idx').on(t.expiresAt),
+  // پاک‌سازیِ «نشست‌های عادیِ کاربر» هنگام ورود (WHERE userId AND rememberDevice=0)
+  sessionsUserRememberIdx: index('sessions_userId_remember_idx').on(t.userId, t.rememberDevice),
 }));
 
 export const degree_level_configs = pgTable('degree_level_configs', {
@@ -191,6 +202,8 @@ export const degree_level_configs = pgTable('degree_level_configs', {
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
   /** حالت نمایش نمره در کارنامه: NUMERIC | QUALITATIVE | BOTH */
   transcriptDisplayMode: varchar('transcriptDisplayMode', { length: 20 }).default('NUMERIC'),
+  /** مبلغ علیالحسابِ شهریهٔ این مقطع (ریال) — ملاکِ سیاست قفل مالی ADVANCE_BY_DEGREE در انتخاب واحد */
+  advanceAmount: numeric('advanceAmount', { precision: 12, scale: 0 }),
 });
 
 /** آستانه‌های نمره کیفی (عالی/خیلی خوب/خوب/مردود) بر اساس مقطع */
@@ -440,9 +453,43 @@ export const admissions_staging = pgTable('admissions_staging', {
   rowNo: integer('rowNo'),
   assignedStudentCode: varchar('assignedStudentCode', { length: 14 }),
   matchedAt: timestamp('matchedAt'),
+  targetMajorId: integer('targetMajorId').references(() => majors.id),
+  academicProgramType: varchar('academicProgramType', { length: 20 }),
 }, (t) => [
   index('idx_adm_stg_nc_blind').on(t.nationalCodeBlindIndex),
   index('idx_adm_stg_file').on(t.fileId, t.rowNo),
+]);
+
+/**
+ * فاز ۱ نقشهٔ راه — چرخهٔ عمر جداگانهٔ داوطلب پیش از تبدیل به دانشجو.
+ * PII رمزشده ذخیره میشود و هیچ شمارهٔ دانشجویی در این جدول وجود ندارد.
+ */
+export const applicant_submissions = pgTable('applicant_submissions', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  stagingId: integer('stagingId').references((): AnyPgColumn => admissions_staging.id),
+  portalCode: varchar('portalCode', { length: 20 }).notNull().unique(),
+  trackingCode: varchar('trackingCode', { length: 30 }).unique(),
+  nationalCodeEnc: text('nationalCodeEnc'),
+  nationalCodeBlindIndex: varchar('nationalCodeBlindIndex', { length: 64 }).notNull(),
+  mobileEnc: text('mobileEnc'),
+  fullName: varchar('fullName', { length: 150 }),
+  formJson: jsonb('formJson').$type<Record<string, unknown>>().default({}),
+  completedSteps: jsonb('completedSteps').$type<string[]>().default([]),
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
+  reviewStatus: varchar('reviewStatus', { length: 20 }).notNull().default('NOT_SUBMITTED'),
+  reviewedByUserId: integer('reviewedByUserId').references((): AnyPgColumn => users.id),
+  reviewedAt: timestamp('reviewedAt'),
+  reviewNote: varchar('reviewNote', { length: 500 }),
+  dpiaVersion: varchar('dpiaVersion', { length: 60 }),
+  privacyConsentAt: timestamp('privacyConsentAt'),
+  submittedAt: timestamp('submittedAt'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_applicant_submissions_uni_status').on(t.universityId, t.status),
+  index('idx_applicant_submissions_nc_blind').on(t.nationalCodeBlindIndex),
+  index('idx_applicant_submissions_uni_review').on(t.universityId, t.reviewStatus),
 ]);
 
 export const student_id_formulas = pgTable('student_id_formulas', {
@@ -515,6 +562,13 @@ export const students = pgTable('students', {
   // واحدهای جبرانیِ تعیین‌شده توسط مدیر گروه؛ به سقف واحد همان ترم اضافه می‌شود
   // (مثلاً سقف ۲۰ + ۶ جبرانی = ۲۶) و در «کف واحد» شمرده نمی‌شود.
   compensatoryUnits: integer('compensatoryUnits').notNull().default(0),
+  /**
+   * آینهٔ قابلِ کوئریِ «compensatoryUnits > 0» (مهاجرت ۰۱۳۷).
+   * منبع حقیقت همان compensatoryUnits است؛ این ستون با تریگر
+   * trg_students_needs_compensatory هم‌گام نگه داشته می‌شود و هرگز دستی
+   * نوشته نمی‌شود. استفاده: resolveStudentCurricula / گزارش‌های گروه.
+   */
+  needsCompensatory: boolean('needsCompensatory').notNull().default(false),
   // ── منبع پذیرش (مهاجرت 0130): اعلام‌شده از سنجش یا ثبت متفرقه ──
   admissionSource: varchar('admissionSource', { length: 20 }).default('LEGACY'), // SANJESH | MANUAL | LEGACY
   sanjeshFileId: integer('sanjeshFileId'),
@@ -822,6 +876,21 @@ export const curriculum_versions = pgTable('curriculum_versions', {
   versionCode: varchar('versionCode', { length: 20 }).notNull(),        // «1404» یا «1404-R1»
   title: varchar('title', { length: 150 }).notNull(),                   // «برنامهٔ مهندسی نرم‌افزار ۱۴۰۴»
   status: varchar('status', { length: 20 }).notNull().default('DRAFT'), // DRAFT|REVIEW|APPROVED|PUBLISHED|ARCHIVED
+  /**
+   * حالت برنامه‌ریزی/فارغ‌التحصیلی:
+   * - TERM_MAPPED: چارت ترم‌به‌ترم (recommendedSemester معنا دارد) — رفتار پیشین.
+   * - COURSE_LIST: فهرست دروس به تفکیک نوع بدون ترم‌بندی؛ مدیر گروه در هر ترم
+   *   خودش درس‌ها را می‌چیند و ارائه‌ها را به رشته/نیمسال ورود تخصیص می‌دهد.
+   */
+  planningMode: varchar('planningMode', { length: 20 }).notNull().default('TERM_MAPPED'),
+  /**
+   * نوع کاتالوگ (مهاجرت ۰۱۳۷): NORMAL = برنامهٔ عادی، COMPENSATORY = کاتالوگ
+   * جبرانیِ مستقل. پیش از این، دروس جبرانی داخل همان نسخهٔ عادی بودند و جمع
+   * واحد ترم را از سقف می‌گذراندند. منطق کامل: src/lib/compensatory-catalog.ts
+   */
+  catalogKind: varchar('catalogKind', { length: 20 }).notNull().default('NORMAL'),
+  /** ارجاع نسخهٔ عادی به کاتالوگ جبرانیِ متناظر (NULL = ندارد) */
+  compensatoryVersionId: integer('compensatoryVersionId').references((): AnyPgColumn => curriculum_versions.id, { onDelete: 'set null' }),
   entryYearFrom: integer('entryYearFrom').notNull(),                    // بازهٔ ورودی: از
   entryYearTo: integer('entryYearTo'),                                  // بازهٔ ورودی: تا (NULL = به بعد)
   entryTermId: integer('entryTermId').references(() => financial_terms.id), // نیمسال ورودی مربوطه (۱=مهر، ۲=بهمن، ۳=تابستان)
@@ -839,6 +908,7 @@ export const curriculum_versions = pgTable('curriculum_versions', {
   updatedAt: timestamp('updatedAt').defaultNow()
 }, (t) => ({
   statusCheck: check('curriculum_versions_status_check', sql`${t.status} in ('DRAFT','REVIEW','APPROVED','PUBLISHED','ARCHIVED')`),
+  catalogKindCheck: check('curriculum_versions_catalog_kind_check', sql`${t.catalogKind} in ('NORMAL','COMPENSATORY')`),
 }));
 
 /** دروسِ هر نسخهٔ برنامه (ارتقای syllabus_courses) */
@@ -919,6 +989,33 @@ export const curriculum_approvals = pgTable('curriculum_approvals', {
   versionIdx: index('curriculum_approvals_version_idx').on(t.curriculumVersionId, t.approvedAt),
 }));
 
+/**
+ * قالب برنامه‌ریزی ترم — پیش‌نویسِ قابل ویرایش (نه قرارداد فارغ‌التحصیلی).
+ * هم دستی ساخته می‌شود و هم از «پیشنهاد کارنامهٔ فارغ‌التحصیل» پر می‌شود.
+ * items = JSON آرایهٔ { courseId, semester, sourceTermCode?, note? }
+ */
+export const term_plan_templates = pgTable('term_plan_templates', {
+  id: serial('id').primaryKey(),
+  curriculumVersionId: integer('curriculumVersionId').notNull().references(() => curriculum_versions.id, { onDelete: 'cascade' }),
+  majorId: integer('majorId').notNull().references(() => majors.id),
+  degreeLevelId: integer('degreeLevelId').notNull().references(() => degree_level_configs.id),
+  entryYearFrom: integer('entryYearFrom'),
+  entryYearTo: integer('entryYearTo'),
+  entryTermFrom: integer('entryTermFrom'), // 1=مهر،2=بهمن،3=تابستان؛ NULL=هر نیمسال
+  entryTermTo: integer('entryTermTo'),
+  title: varchar('title', { length: 150 }).notNull(),
+  sourceType: varchar('sourceType', { length: 30 }).notNull().default('MANUAL'), // MANUAL | GRADUATE_TRANSCRIPT
+  sourceStudentId: integer('sourceStudentId').references(() => students.id, { onDelete: 'set null' }),
+  coveragePercent: numeric('coveragePercent', { precision: 5, scale: 2 }),
+  items: text('items').notNull().default('[]'),
+  createdByUserId: integer('createdByUserId').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+}, (t) => ({
+  versionIdx: index('term_plan_templates_version_idx').on(t.curriculumVersionId),
+  majorIdx: index('term_plan_templates_major_idx').on(t.majorId),
+}));
+
 export const course_rules = pgTable('course_rules', {
   id: serial('id').primaryKey(),
   courseId: integer('courseId').notNull().references(() => courses.id),
@@ -955,6 +1052,8 @@ export const academic_terms = pgTable('academic_terms', {
   classStartDate: timestamp('classStartDate'),
   classEndDate: timestamp('classEndDate'),
   gradeEntryDeadline: timestamp('gradeEntryDeadline'),
+  midtermGradeEntryStart: timestamp('midtermGradeEntryStart'),
+  midtermGradeEntryDeadline: timestamp('midtermGradeEntryDeadline'),
   // ── زمان‌بندی نیمسال از فایل سما (zamanbandi) ──
   singleDropStartDate: timestamp('singleDropStartDate'), // حذف تک‌درس از
   singleDropEndDate: timestamp('singleDropEndDate'),     // حذف تک‌درس تا
@@ -1045,6 +1144,7 @@ export const course_offerings = pgTable('course_offerings', {
   sharedScheduleGroupKey: varchar('sharedScheduleGroupKey', { length: 50 }),
   offeringType: varchar('offeringType', { length: 30 }).notNull().default('NORMAL'),
   customGradeDeadline: timestamp('customGradeDeadline'),
+  customMidtermGradeDeadline: timestamp('customMidtermGradeDeadline'),
   isActive: integer('isActive').notNull().default(1),
   gradesHash: text('gradesHash'),
   gradesTemporaryAt: timestamp('gradesTemporaryAt'),
@@ -1053,6 +1153,10 @@ export const course_offerings = pgTable('course_offerings', {
   targetMajorId: integer('targetMajorId'),               // رشتهٔ هدف (NULL = همهٔ رشته‌ها)
   entryYearStart: integer('entryYearStart'),             // بازهٔ ورودی (NULL = بدون محدودیت)
   entryYearEnd: integer('entryYearEnd'),
+  /** نیمسالِ ورودیِ مرزِ شروع (۱=مهر، ۲=بهمن، ۳=تابستان) — NULL = شروعِ سال (مهر) */
+  entryTermStart: integer('entryTermStart'),
+  /** نیمسالِ ورودیِ مرزِ پایان — NULL = پایانِ سال (تابستان) */
+  entryTermEnd: integer('entryTermEnd'),
   // ── فاز تأمین/تخصیص درس‌های مشترک (موتور برنامه‌ریزی درسی) ──
   ownerDepartmentId: integer('ownerDepartmentId').references(() => departments.id), // گروه سازندهٔ کلاس
   isSharedService: integer('isSharedService').default(0),                            // 1 = استخر خدمات عمومی (فاز تأمین)
@@ -1177,6 +1281,8 @@ export const schedules = pgTable('schedules', {
   startTime: time('startTime').notNull(),
   endTime: time('endTime').notNull(),
   roomId: integer('roomId').references(() => classrooms.id),
+  /** الگوی هفتهٔ کلاس: EVERY=هر هفته، ODD=هفته‌های فرد، EVEN=هفته‌های زوج */
+  weekPattern: varchar('weekPattern', { length: 10 }).default('EVERY'),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
 });
 
@@ -1246,7 +1352,10 @@ export const cart_items = pgTable('cart_items', {
   createdAt: timestamp('createdAt').defaultNow(),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
   UNIQUE: text('UNIQUE')
-});
+}, (t) => [
+  // سبد انتخاب واحد: یک ردیف برای هر (دانشجو، ارائه) — لازمهٔ ON CONFLICT در addToCartAction
+  uniqueIndex('uq_cart_items_student_offering').on(t.studentId, t.offeringId),
+]);
 
 export const enrollments = pgTable('enrollments', {
   id: serial('id').primaryKey(),
@@ -1285,6 +1394,17 @@ export const enrollments = pgTable('enrollments', {
   sourceUniversityId: integer('sourceUniversityId').references((): AnyPgColumn => universities.id),
   /** ردیف enrollments مبدأ — کلید idempotency: هر نمرهٔ خارجی فقط یک‌بار قابل اعمال است. */
   sourceEnrollmentId: integer('sourceEnrollmentId').references((): AnyPgColumn => enrollments.id),
+  // ── اجزای نمره (مهاجرت ۰۱۴۳) ──
+  // هر جزء ستون مستقل خود را دارد تا ثبت میان‌ترم، پایان‌ترم را بازنویسی نکند.
+  // gradeValue تنها مرجع «نمرهٔ نهایی» است و پس از هر ثبت جزء، از روی همین
+  // ستون‌ها با calculateFinalScore بازمحاسبه و به‌صورت DRAFT ذخیره می‌شود.
+  midtermScore: numeric('midtermScore', { precision: 4, scale: 2 }),
+  finalExamScore: numeric('finalExamScore', { precision: 4, scale: 2 }),
+  homeworkScore: numeric('homeworkScore', { precision: 4, scale: 2 }),
+  participationScore: numeric('participationScore', { precision: 4, scale: 2 }),
+  theoryProfScore: numeric('theoryProfScore', { precision: 4, scale: 2 }),
+  labProfScore: numeric('labProfScore', { precision: 4, scale: 2 }),
+  practicalScore: numeric('practicalScore', { precision: 4, scale: 2 }),
 }, (t) => ({ uq: unique('uq_enrollments').on(t.studentId, t.offeringId) }));
 
 /**
@@ -1298,13 +1418,32 @@ export const enrollments = pgTable('enrollments', {
  * (رزرو). تأیید = تبدیل همان رزرو به ثبت‌نام قطعی (بدون افزایش دوباره)؛
  * رد/انقضا = آزادسازی صندلی.
  */
+/**
+ * «پنجرهٔ بازبینی برگه» — بازکردن دستیِ مهلت برای دانشجوی خاص (موارد خاص).
+ * طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است؛ درخواست
+ * بازبینی از نیمسال‌های قدیمی‌تر فقط وقتی ممکن است که ادمین/کارشناس آموزش برای
+ * آن دانشجو تا تاریخ مشخصی پنجره باز کرده باشد. لغو = حذف ردیف.
+ */
+export const review_window_grants = pgTable('review_window_grants', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  studentId: integer('studentId').notNull().references(() => students.id, { onDelete: 'cascade' }),
+  /** تا این تاریخ دانشجو میتواند «درخواست بازبینی برگه» برای نیمسال‌های قدیمی بزند */
+  validUntil: timestamp('validUntil').notNull(),
+  note: text('note'),
+  grantedByUserId: integer('grantedByUserId').references(() => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_rwg_student').on(t.studentId),
+]);
+
 export const enroll_bypass_requests = pgTable('enroll_bypass_requests', {
   id: serial('id').primaryKey(),
   studentId: integer('studentId').notNull().references(() => students.id, { onDelete: 'cascade' }),
   offeringId: integer('offeringId').notNull().references(() => course_offerings.id, { onDelete: 'cascade' }),
   termId: integer('termId').notNull().references(() => academic_terms.id, { onDelete: 'cascade' }),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
-  /** PREREQ | EXAM_CONFLICT */
+  /** PREREQ | EXAM_CONFLICT | HIGHER_TERM */
   kind: varchar('kind', { length: 20 }).notNull(),
   /** PENDING_MANAGER | ESCALATED_EXPERT | APPROVED | REJECTED | AUTO_REJECTED | CANCELLED */
   status: varchar('status', { length: 30 }).notNull().default('PENDING_MANAGER'),
@@ -1480,7 +1619,15 @@ export const evaluation_responses = pgTable('evaluation_responses', {
   selectedOptionId: integer('selectedOptionId').references(() => question_options.id),
   textAnswer: text('textAnswer'),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
-});
+  // منبع پاسخ (بخش B — ردیف ۹): STUDENT | VICE_EDU | DEP_HEAD
+  source: varchar('source', { length: 20 }).notNull().default('STUDENT'),
+  // هویت پاسخ‌دهنده فقط برای جلوگیری از پاسخ تکراری نگهداری می‌شود؛ هرگز نمایش داده نمی‌شود
+  respondentUserId: integer('respondentUserId').references((): AnyPgColumn => users.id),
+}, (t) => [
+  // پاسخ یک‌بارهٔ هر پاسخ‌دهندهٔ غیردانشجو روی هر سؤال/ارائه/دوره
+  unique('uq_eval_staff_response').on(t.periodId, t.offeringId, t.questionId, t.source, t.respondentUserId),
+  index('idx_eval_resp_source').on(t.periodId, t.offeringId, t.source),
+]);
 
 export const integrations_config = pgTable('integrations_config', {
   id: serial('id').primaryKey(),
@@ -1546,6 +1693,8 @@ export const process_steps = pgTable('process_steps', {
   integrationId: integer('integrationId').references(() => integrations_config.id),
   apiConfig: text('apiConfig'),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  // پست سازمانیِ الزامیِ گام (بخش B — ردیف ۱۰): تهی = رفتار پیشین (نقش ثابت roleCode)
+  requiredPostId: integer('requiredPostId').references((): AnyPgColumn => org_posts.id),
 });
 
 export const process_transitions = pgTable('process_transitions', {
@@ -1555,6 +1704,37 @@ export const process_transitions = pgTable('process_transitions', {
   toStepId: integer('toStepId').references(() => process_steps.id),
   isFinal: integer('isFinal').default(0)
 });
+
+// ── ماتریس سیاست درخواست (P0-01) — محدودیت/شرط ثبت درخواست به ازای دانشگاه+فرآیند ──
+export const request_policies = pgTable('request_policies', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  processId: integer('processId').notNull().references(() => process_definitions.id, { onDelete: 'cascade' }),
+  // بازهٔ زمانی مجاز ثبت (تهی = بدون محدودیت)
+  windowStartAt: timestamp('windowStartAt'),
+  windowEndAt: timestamp('windowEndAt'),
+  // سقف تعداد درخواست در هر ترم جاری
+  maxCountPerTerm: integer('maxCountPerTerm'),
+  // سقف واحد (برای فرآیندهای مرتبط با واحد/درس)
+  maxUnits: integer('maxUnits'),
+  // هزینهٔ ترم اول (ریال) — در صورت تعیین، جایگزین/مبنای هزینهٔ ترم اول می‌شود
+  firstTermFee: integer('firstTermFee'),
+  // حداکثر نیمسال مجاز برای ثبت این درخواست
+  maxSemesters: integer('maxSemesters'),
+  // حداکثر طول پیامک (کاراکتر)
+  smsMaxLength: integer('smsMaxLength'),
+  // جلوگیری از ثبت درخواست تکراریِ باز (در جریان) برای همان فرآیند
+  preventDuplicateOpen: integer('preventDuplicateOpen').notNull().default(0),
+  // وابستگی: کد فرآیندی که باید پیش‌تر تأیید نهایی شده باشد
+  prereqProcessCode: varchar('prereqProcessCode', { length: 50 }),
+  isActive: integer('isActive').notNull().default(1),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_request_policies_uni_proc').on(t.universityId, t.processId),
+  index('idx_request_policies_uni').on(t.universityId),
+  index('idx_request_policies_proc').on(t.processId),
+]);
 
 export const student_requests = pgTable('student_requests', {
   id: serial('id').primaryKey(),
@@ -1574,6 +1754,11 @@ export const student_requests = pgTable('student_requests', {
   createdAt: timestamp('createdAt').defaultNow(),
   updatedAt: timestamp('updatedAt').defaultNow(),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  targetMajorId: integer('targetMajorId').references(() => majors.id),
+  targetDegreeLevel: varchar('targetDegreeLevel', { length: 50 }),
+  targetField: varchar('targetField', { length: 100 }),
+  targetGroup: varchar('targetGroup', { length: 100 }),
+  targetAcademicStatus: varchar('targetAcademicStatus', { length: 50 }),
 });
 
 // ── اعتراض به نمره (دانشجو → کارشناس آموزش) ──
@@ -1678,12 +1863,30 @@ export const TransactionType = {
   LOAN: 'LOAN',                         // وام
 } as const;
 
+/**
+ * کدهای دوره (studyingMode سما) + پرچم «شهریهپرداز» — ماتریس ۱ سند
+ * docs/design/TUITION-APPLY-MATRIX-DESIGN-V1.md: کد دورهٔ معاف اقلام TUITION_*
+ * نمیگیرد (مثال کاربر: «روزانه» در حالت عادی شهریه نمیدهد).
+ * رکورد نبودن کد دوره یا تهی بودن studyingMode دانشجو = مشمول (fail-closed
+ * به رفتار فعلی — هیچ تغییر مالی پنهانی رخ نمیدهد).
+ */
+export const course_modes = pgTable('course_modes', {
+  id: serial('id').primaryKey(),
+  code: varchar('code', { length: 20 }).notNull(),
+  title: varchar('title', { length: 60 }).notNull(),
+  appliesTuition: integer('appliesTuition').notNull().default(1), // ۱ = مشمول، ۰ = معاف
+  note: text('note'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+}, (t) => [
+  unique('uq_course_modes_code_uni').on(t.code, t.universityId),
+]);
+
 export const student_ledger = pgTable('student_ledger', {
   id: serial('id').primaryKey(),
   studentId: integer('studentId').notNull().references(() => students.id),
   termId: integer('termId').references(() => academic_terms.id),
   financialTermId: integer('financialTermId').references(() => financial_terms.id),
-  transactionType: varchar('transactionType', { length: 25 }).notNull(),
+  transactionType: varchar('transactionType', { length: 32 }).notNull(),
   amount: numeric('amount', { precision: 12, scale: 0 }).notNull(),
   description: text('description'),
   referenceId: integer('referenceId'),
@@ -1722,7 +1925,8 @@ export const student_ledger = pgTable('student_ledger', {
   index('idx_student_ledger_student').on(t.studentId),
   // ۱۵ نوع معتبر — همراستا با 0073_ledger_types (منبع حقیقت: ledger-balance.ts)
   // ۱۷ نوع معتبر — همراستا با 0075_tuition_adjust (منبع حقیقت: ledger-balance.ts)
-  check('ck_student_ledger_txn_type', sql`"transactionType" IN ('TUITION_FIXED','TUITION_VARIABLE','PAYMENT','POS_PAYMENT','DISCOUNT_FIXED','DISCOUNT_VARIABLE','SUBJECT_ADDITIVE','SUBJECT_DEDUCTIVE','SPONSORSHIP','LOAN','TUITION_CHARGE','CHARGE','CREDIT','POS_REFUND','TUITION_BATES','TUITION_ADJUST_DEC','TUITION_ADJUST_INC')`),
+  // ۲۰ نوع معتبر — همراستا با 0137_ledger_bates_breakdown (منبع حقیقت: ledger-balance.ts)
+  check('ck_student_ledger_txn_type', sql`"transactionType" IN ('TUITION_FIXED','TUITION_VARIABLE','PAYMENT','POS_PAYMENT','DISCOUNT_FIXED','DISCOUNT_VARIABLE','SUBJECT_ADDITIVE','SUBJECT_DEDUCTIVE','SPONSORSHIP','LOAN','TUITION_CHARGE','CHARGE','CREDIT','POS_REFUND','TUITION_BATES','TUITION_ADJUST_DEC','TUITION_ADJUST_INC','TUITION_BATES_FIXED','TUITION_BATES_VARIABLE','TUITION_BATES_AMOUNT')`),
   // 🔒 شارژ شهریهٔ هر ترم یکتاست (بک‌استاپِ chargeTermTuition اتمیک): جزئی روی
   // TUITION_CHARGE تا برگشتی‌ها (همان transactionType با referenceId) نشکنند.
   uniqueIndex('uq_student_ledger_tuition_charge').on(t.studentId, t.termId, t.transactionType).where(sql`"transactionType" = 'TUITION_CHARGE'`),
@@ -1849,6 +2053,52 @@ export const teaching_rates = pgTable('teaching_rates', {
   versionId: integer('versionId'), // نسخه آیین‌نامه (مهاجرت 0085؛ NULL = همه نسخه‌ها)
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
 });
+
+/**
+ * نرخ ساعتی حق‌التدریس هر ترم — مهاجرت 0154.
+ *
+ * سیاست مالی: مبلغ حق‌التدریس بر مبنای «ساعت واقعی تدریس × نرخ ساعتی» است و
+ * نرخ هر ترم مستقل تعریف می‌شود؛ فقط بر اساس رتبه + پایه (بدون بُعد مدرک).
+ * جدول سالانهٔ teaching_rates فقط پیش‌فرض است (نرخ ساعتی آن = baseRatePerUnit ÷ ۱۶).
+ *
+ * اولویت در موتور (rate-match.ts):
+ *   ۱) سطر staffId-دار همین ترم  ۲) سطر رتبه+پایه همین ترم  ۳) پیش‌فرض سالانه
+ */
+export const teaching_term_rates = pgTable('teaching_term_rates', {
+  id: serial('id').primaryKey(),
+  termId: integer('termId').notNull().references(() => academic_terms.id),
+  /** NULL = نرخ بر اساس رتبه/پایه برای همهٔ اساتید؛ مقدار دار = override همان استاد */
+  staffId: integer('staffId').references(() => staff.id),
+  academicRank: varchar('academicRank', { length: 50 }),
+  academicBase: varchar('academicBase', { length: 20 }),
+  hourlyRate: numeric('hourlyRate', { precision: 12, scale: 0 }).notNull(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_teaching_term_rates_term').on(t.termId),
+]);
+
+/**
+ * مشخصات ترمی استاد (مهاجرت 0155) — رتبه/پایه هر نیمسال.
+ *
+ * رتبه و پایهٔ استاد ممکن است در هر ترم عوض شود؛ برای هر ترم می‌توان مشخصات
+ * ترمی را ثبت کرد. اگر برای استادی در ترم سطری ثبت نشده باشد، موتور از
+ * پروندهٔ استاد (staff) می‌خواند.
+ *
+ * اولویت مقطع/پایهٔ مؤثر در موتور:
+ *   ۱) professor_term_profiles  ۲) اسنپ‌شات قرارداد ترم  ۳) پروندهٔ استاد
+ */
+export const professor_term_profiles = pgTable('professor_term_profiles', {
+  id: serial('id').primaryKey(),
+  termId: integer('termId').notNull().references(() => academic_terms.id),
+  staffId: integer('staffId').notNull().references(() => staff.id),
+  academicRank: varchar('academicRank', { length: 50 }),
+  academicBase: varchar('academicBase', { length: 20 }),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_professor_term_profiles_term').on(t.termId),
+]);
 
 export const teaching_coefficients = pgTable('teaching_coefficients', {
   id: serial('id').primaryKey(),
@@ -2132,6 +2382,42 @@ export const student_documents = pgTable('student_documents', {
   rejectionReason: text('rejectionReason'),
   uploadedAt: timestamp('uploadedAt').defaultNow(),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  // ── بررسی خودکار کیفیت (مهاجرت ۰۱۶۷) ──
+  /** PASS | WARN | FAIL — نتیجهٔ تحلیل خودکار وضوح/ابعاد/حجم هنگام بارگذاری */
+  qualityStatus: varchar('qualityStatus', { length: 20 }),
+  qualityScore: integer('qualityScore'),
+  qualityNotes: text('qualityNotes'),
+  /** اگر از مسیر «درخواست مدرک» بارگذاری شده باشد، شناسهٔ همان درخواست */
+  requestId: integer('requestId'),
+});
+
+/**
+ * درخواست مدرک از دانشجو (مهاجرت ۰۱۶۷):
+ * ادمین/کارشناس بایگانی سندی را از دانشجو درخواست می‌کند → دانشجو بارگذاری
+ * می‌کند → کیفیت فایل خودکار سنجیده می‌شود (ابعاد/وضوح/حجم) → کارشناس بایگانی
+ * تأیید یا رد می‌کند → با تأیید، سند در بایگانی اصلی (VERIFIED) می‌نشیند.
+ */
+export const document_requests = pgTable('document_requests', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  studentUserId: integer('studentUserId').notNull().references(() => users.id),
+  requestedByUserId: integer('requestedByUserId').references(() => users.id),
+  categoryId: integer('categoryId').references(() => document_categories.id),
+  typeId: integer('typeId').references(() => document_types.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  note: text('note'),
+  dueDate: timestamp('dueDate'),
+  /** PENDING (در انتظار بارگذاری) | UPLOADED (بارگذاری شد — در انتظار کارشناس) | APPROVED | REJECTED | CANCELLED */
+  status: varchar('status', { length: 20 }).notNull().default('PENDING'),
+  documentId: integer('documentId').references(() => student_documents.id),
+  qualityStatus: varchar('qualityStatus', { length: 20 }),
+  qualityScore: integer('qualityScore'),
+  qualityNotes: text('qualityNotes'),
+  expertNote: text('expertNote'),
+  reviewedByUserId: integer('reviewedByUserId').references(() => users.id),
+  reviewedAt: timestamp('reviewedAt'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
 });
 
 export const kyc_verifications = pgTable('kyc_verifications', {
@@ -2175,6 +2461,15 @@ export const notifications = pgTable('notifications', {
   isRead: integer('isRead').default(0),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
   createdAt: timestamp('createdAt').defaultNow()
+});
+
+/** ترجیحات اعلان هر کاربر — P1-E3 گزارش UX: مرکز اعلان با ترجیح کاربر. */
+export const user_notification_prefs = pgTable('user_notification_prefs', {
+  id: serial('id').primaryKey(),
+  userId: integer('userId').notNull().unique().references((): AnyPgColumn => users.id, { onDelete: 'cascade' }),
+  /** اعلان رویدادهای آزمون (ثبت/اعلام نمره): ۱ فعال، ۰ خاموش */
+  examEvents: integer('examEvents').notNull().default(1),
+  updatedAt: timestamp('updatedAt').defaultNow(),
 });
 
 export const audit_logs = pgTable('audit_logs', {
@@ -2317,6 +2612,8 @@ export const student_cards = pgTable('student_cards', {
   secureToken: varchar('secureToken', { length: 64 }).notNull().unique(),
   printStatus: varchar('printStatus', { length: 20 }).default('PENDING'), // PENDING, PRINTED, LOST, REVOKED
   rfidSerialNumber: varchar('rfidSerialNumber', { length: 100 }),
+  /** شناسهٔ طراحیِ انتخاب‌شده هنگام صدور (STUDENT_CARD_DESIGNS) — null = طراحی پیش‌فرض */
+  designId: varchar('designId', { length: 40 }),
   issuedAt: timestamp('issuedAt'),
   expiresAt: timestamp('expiresAt'),
   createdAt: timestamp('createdAt').defaultNow(),
@@ -2880,6 +3177,13 @@ export const thesis_progress = pgTable('thesis_progress', {
   defenseConductedAt: timestamp('defenseConductedAt'),
   defenseResult: varchar('defenseResult', { length: 30 }), // PASSED|FAILED|CONDITIONAL
   defenseNote: text('defenseNote'),
+  defenseAttemptCount: integer('defenseAttemptCount').default(0),
+
+  //Scientific output gate (خروجی علمی)
+  scientificOutputApproved: integer('scientificOutputApproved').default(0),
+  scientificOutputNote: text('scientificOutputNote'),
+  scientificOutputApprovedAt: timestamp('scientificOutputApprovedAt'),
+  scientificOutputApprovedBy: integer('scientificOutputApprovedBy').references(() => users.id),
 
   // Final Thesis
   finalThesisFileId: integer('finalThesisFileId'),
@@ -2957,6 +3261,173 @@ export const defense_sessions = pgTable('defense_sessions', {
   uq: unique('uq_defense_session_progress').on(t.thesisProgressId),
 }));
 
+// ══════════════════════════════════════════════════════════════════════
+//  پایان‌نامه — فاز ۰/۱: سهمیهٔ راهنمایی، حوزهٔ پژوهشی، درخواست و اعضا
+//  جداول افزایشی‌اند؛ جریان فعلی thesis_progress دست‌نخورده می‌ماند و
+//  فعال‌سازی رفتار جدید فقط با کلیدهای THESIS_* انجام می‌شود.
+// ══════════════════════════════════════════════════════════════════════
+
+/**
+ * سهمیهٔ سالانهٔ راهنمایی هر استاد در هر رشته.
+ * `majorId` عمداً NOT NULL است تا یکتایی (دانشگاه، سال، رشته، استاد) در
+ * PostgreSQL بدون ترفند NULLS NOT DISTINCT درست کار کند.
+ */
+export const thesis_supervisor_quotas = pgTable('thesis_supervisor_quotas', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  academicYear: integer('academicYear').notNull(),
+  majorId: integer('majorId').notNull().references(() => majors.id),
+  supervisorStaffId: integer('supervisorStaffId').notNull().references(() => staff.id),
+
+  proposedCapacity: integer('proposedCapacity').notNull().default(0),
+  approvedCapacity: integer('approvedCapacity'),
+  /** رزروهای فعال (در انتظار تصمیم استاد) — با قفل ردیف به‌روز می‌شود */
+  reservedCount: integer('reservedCount').notNull().default(0),
+  /** تخصیص‌های تأییدشدهٔ جدید */
+  confirmedCount: integer('confirmedCount').notNull().default(0),
+  /** دانشجویان موجود پیش از فعال‌سازی سهمیه — برای نمایش و آشتی‌سازی */
+  legacyConfirmedCount: integer('legacyConfirmedCount').notNull().default(0),
+
+  status: varchar('status', { length: 30 }).notNull().default('DRAFT'), // DRAFT|PROPOSED|APPROVED|REJECTED|SUSPENDED
+  /** ردیف ساخته‌شده از دادهٔ قدیمی؛ سقف آن ممکن است کمتر از مصرف واقعی باشد */
+  isLegacy: integer('isLegacy').notNull().default(0),
+
+  proposedByUserId: integer('proposedByUserId').references(() => users.id),
+  proposedAt: timestamp('proposedAt'),
+  reviewedByUserId: integer('reviewedByUserId').references(() => users.id),
+  reviewedAt: timestamp('reviewedAt'),
+  reviewNote: text('reviewNote'),
+
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  unique('uq_thesis_quota_scope').on(t.universityId, t.academicYear, t.majorId, t.supervisorStaffId),
+  index('idx_thesis_quota_supervisor').on(t.supervisorStaffId, t.academicYear, t.status),
+  index('idx_thesis_quota_major').on(t.universityId, t.academicYear, t.majorId, t.status),
+]);
+
+/** حوزهٔ پژوهشی اعلام‌شدهٔ استاد برای یک سهمیه (انتخاب دانشجو اختیاری است) */
+export const thesis_supervisor_research_areas = pgTable('thesis_supervisor_research_areas', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  quotaId: integer('quotaId').references(() => thesis_supervisor_quotas.id, { onDelete: 'cascade' }),
+  supervisorStaffId: integer('supervisorStaffId').notNull().references(() => staff.id),
+  academicYear: integer('academicYear').notNull(),
+  majorId: integer('majorId').notNull().references(() => majors.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  description: text('description'),
+  keywords: text('keywords'),
+  isActive: integer('isActive').notNull().default(1),
+  sortOrder: integer('sortOrder').notNull().default(0),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_thesis_area_supervisor').on(t.supervisorStaffId, t.academicYear, t.isActive),
+  index('idx_thesis_area_quota').on(t.quotaId, t.sortOrder),
+]);
+
+/** درخواست/رزرو دانشجو برای راهنمایی — چرخهٔ وضعیت در thesis/types.ts */
+export const thesis_supervision_requests = pgTable('thesis_supervision_requests', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  studentId: integer('studentId').notNull().references(() => students.id),
+  thesisProgressId: integer('thesisProgressId').references(() => thesis_progress.id, { onDelete: 'set null' }),
+  quotaId: integer('quotaId').notNull().references(() => thesis_supervisor_quotas.id),
+  academicYear: integer('academicYear').notNull(),
+  termId: integer('termId').references(() => academic_terms.id),
+  majorId: integer('majorId').notNull().references(() => majors.id),
+
+  requestedSupervisorStaffId: integer('requestedSupervisorStaffId').notNull().references(() => staff.id),
+  requestedResearchAreaId: integer('requestedResearchAreaId').references(() => thesis_supervisor_research_areas.id, { onDelete: 'set null' }),
+
+  titleFa: varchar('titleFa', { length: 300 }),
+  titleEn: varchar('titleEn', { length: 300 }),
+  abstractText: text('abstractText'),
+  keywords: text('keywords'),
+
+  status: varchar('status', { length: 30 }).notNull().default('SUBMITTED'), // SUBMITTED|SUPERVISOR_APPROVED|SUPERVISOR_REJECTED|CONFIRMED|CANCELLED|EXPIRED|SUPERSEDED
+  supervisorDecisionByUserId: integer('supervisorDecisionByUserId').references(() => users.id),
+  supervisorDecisionAt: timestamp('supervisorDecisionAt'),
+  supervisorDecisionNote: text('supervisorDecisionNote'),
+  reviewedByUserId: integer('reviewedByUserId').references(() => users.id),
+  reviewedAt: timestamp('reviewedAt'),
+  reviewNote: text('reviewNote'),
+
+  /** درخواست جایگزین (تغییر استاد) — زنجیرهٔ تغییرات را نگه می‌دارد */
+  supersedesRequestId: integer('supersedesRequestId').references((): AnyPgColumn => thesis_supervision_requests.id, { onDelete: 'set null' }),
+  /** عکس فوری نتیجهٔ کنترل صلاحیت (اخذ درس THESIS، ترم، رشته) */
+  eligibilitySnapshotJson: jsonb('eligibilitySnapshotJson'),
+
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_thesis_request_student').on(t.studentId, t.status),
+  index('idx_thesis_request_supervisor').on(t.requestedSupervisorStaffId, t.status),
+  index('idx_thesis_request_quota').on(t.quotaId, t.status),
+  // هر دانشجو در هر سال تحصیلی فقط یک درخواست فعال دارد.
+  uniqueIndex('uq_thesis_request_active_student')
+    .on(t.studentId, t.academicYear)
+    .where(sql`"status" IN ('SUBMITTED','SUPERVISOR_APPROVED','CONFIRMED')`),
+]);
+
+/** اعضای راهنمایی/مشاورهٔ یک پایان‌نامه (چند راهنما/مشاور با درصد مشارکت) */
+export const thesis_supervision_members = pgTable('thesis_supervision_members', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  thesisProgressId: integer('thesisProgressId').notNull().references(() => thesis_progress.id, { onDelete: 'cascade' }),
+  requestId: integer('requestId').references(() => thesis_supervision_requests.id, { onDelete: 'set null' }),
+  staffId: integer('staffId').notNull().references(() => staff.id),
+  role: varchar('role', { length: 30 }).notNull(), // SUPERVISOR|CO_SUPERVISOR|ADVISOR_1|ADVISOR_2
+  contributionPercent: numeric('contributionPercent', { precision: 5, scale: 2 }).notNull().default('100'),
+  isActive: integer('isActive').notNull().default(1),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_thesis_member_role').on(t.thesisProgressId, t.staffId, t.role),
+  index('idx_thesis_member_staff').on(t.staffId, t.isActive),
+]);
+
+/** پیوست‌های درخواست راهنمایی — فایل‌های دانشجو (پیشینهٔ تحقیق و …) روی یک درخواست */
+export const thesis_request_attachments = pgTable('thesis_request_attachments', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  requestId: integer('requestId').notNull().references(() => thesis_supervision_requests.id, { onDelete: 'cascade' }),
+  documentId: integer('documentId').notNull().references(() => student_documents.id, { onDelete: 'cascade' }),
+  label: varchar('label', { length: 150 }),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_thesis_req_att').on(t.requestId, t.documentId),
+  index('idx_thesis_req_att_request').on(t.requestId),
+  index('idx_thesis_req_att_doc').on(t.documentId),
+]);
+
+/** تاریخچهٔ گذارهای وضعیت درخواست — برای کارتابل و حسابرسی */
+export const thesis_supervision_request_events = pgTable('thesis_supervision_request_events', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  requestId: integer('requestId').notNull().references(() => thesis_supervision_requests.id, { onDelete: 'cascade' }),
+  fromStatus: varchar('fromStatus', { length: 30 }),
+  toStatus: varchar('toStatus', { length: 30 }).notNull(),
+  actorUserId: integer('actorUserId').references(() => users.id),
+  note: text('note'),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_thesis_request_event_request').on(t.requestId, t.createdAt),
+]);
+
+/** تاریخچهٔ گذارهای وضعیت سهمیه — پیشنهاد/تأیید/رد/تعلیق */
+export const thesis_quota_events = pgTable('thesis_quota_events', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  quotaId: integer('quotaId').notNull().references(() => thesis_supervisor_quotas.id, { onDelete: 'cascade' }),
+  fromStatus: varchar('fromStatus', { length: 30 }),
+  toStatus: varchar('toStatus', { length: 30 }).notNull(),
+  actorUserId: integer('actorUserId').references(() => users.id),
+  note: text('note'),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_thesis_quota_event_quota').on(t.quotaId, t.createdAt),
+]);
+
 /** لاگ استعلام‌های ایرانداک */
 export const irandoc_logs = pgTable('irandoc_logs', {
   id: serial('id').primaryKey(),
@@ -3009,7 +3480,54 @@ export const issued_degrees = pgTable('issued_degrees', {
   revokedAt: timestamp('revokedAt'),
   revokeReason: text('revokeReason'),
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
-}); /** پروفایل دانش‌آموخته (پورتال آلومنای) */
+});
+
+/** ستون باینری (bytea) برای نگه‌داری فایل ورد قالب در همان ردیف تعریف. */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() { return 'bytea'; },
+});
+
+/**
+ * «قالب اسناد» — تعریف سراسری قالبِ هر نوع سند رسمی (نه فقط مدرک پایانی).
+ *
+ * چرا سراسری: انواع سند (گواهی اشتغال به تحصیل، گواهی موقت، دانشنامه،
+ * ریزنمرات) هر یک قالب و چیدمان خودشان را دارند و مدیر باید بتواند بدون
+ * تغییر کد، قالب جدید طراحی/آپلود کند.
+ *
+ * دو نوع قالب: HTML (ویرایشگر داخلی) و DOCX (فایل ورد — mail merge).
+ * منبع QR: `qrSource` = AUTO | CUSTOM | NONE؛ در حالت CUSTOM نشانی از
+ * `qrUrlTemplate` (با placeholder) ساخته می‌شود و محل چاپ آن با `{{qr}}`
+ * در HTML یا `{{%qr}}` در Word تعیین می‌شود — کاملاً جابه‌جاشدنی.
+ *
+ * یکتایی: هر نوع سند در هر دانشگاه فقط یک تعریف (ردیف universityId تهی =
+ * سراسری). نبودِ ردیف = قالب پیش‌فرض کد (`DEFAULT_DOC_TEMPLATES`).
+ */
+export const doc_template_defs = pgTable('doc_template_defs', {
+  id: serial('id').primaryKey(),
+  code: varchar('code', { length: 40 }).notNull(),                 // نوع سند: ENROLLMENT_CERT | GRAD_DIPLOMA | ...
+  title: varchar('title', { length: 150 }).notNull(),
+  templateHtml: text('templateHtml').notNull(),
+  templateKind: varchar('templateKind', { length: 10 }).notNull().default('HTML'),
+  templateDocx: bytea('templateDocx'),
+  docxFileName: varchar('docxFileName', { length: 200 }),
+  docxSize: integer('docxSize'),
+  docxUpdatedAt: timestamp('docxUpdatedAt'),
+  /** منبع QR: AUTO (پیش‌فرض نوع سند) | CUSTOM (از qrUrlTemplate) | NONE */
+  qrSource: varchar('qrSource', { length: 10 }).notNull().default('AUTO'),
+  qrUrlTemplate: varchar('qrUrlTemplate', { length: 500 }),
+  orientation: varchar('orientation', { length: 10 }).notNull().default('portrait'),
+  paperSize: varchar('paperSize', { length: 10 }).notNull().default('A4'),
+  requiresMinistryCode: integer('requiresMinistryCode').notNull().default(0),
+  isActive: integer('isActive').notNull().default(1),
+  sortOrder: integer('sortOrder').notNull().default(100),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  updatedByUserId: integer('updatedByUserId'),
+  createdAt: timestamp('createdAt').defaultNow().notNull(),
+  updatedAt: timestamp('updatedAt').defaultNow().notNull(),
+}, (t) => ({
+  uqUniCode: uniqueIndex('uq_doc_template_defs_uni_code').on(sql`COALESCE(${t.universityId}, 0)`, t.code),
+  codeIdx: index('idx_doc_template_defs_code').on(t.code),
+})); /** پروفایل دانش‌آموخته (پورتال آلومنای) */
 export const alumni_profiles = pgTable('alumni_profiles', {
   id: serial('id').primaryKey(),
   studentId: integer('studentId').notNull().references(() => students.id),
@@ -3532,6 +4050,9 @@ export const tuition_rules = pgTable('tuition_rules', {
   offeringType: varchar('offeringType', { length: 30 }),
   entryYearFrom: integer('entryYearFrom'),
   entryYearTo: integer('entryYearTo'),
+  /** بازهٔ اعتبار نیمسال قاعده (کد نیمسال مثل ۱۴۰۵۱) — تهی = همهٔ نیمسال‌ها (فرم گروهی قدیمی «از نیمسال / تا نیمسال») */
+  termFrom: varchar('termFrom', { length: 10 }),
+  termTo: varchar('termTo', { length: 10 }),
   entryTermId: integer('entryTermId').references(() => financial_terms.id),
   currentTermId: integer('currentTermId').references(() => financial_terms.id),
   clinicalPhase: varchar('clinicalPhase', { length: 20 }).default('NORMAL'), // NORMAL | CLINICAL | INTERNSHIP
@@ -3586,13 +4107,49 @@ export const tuition_term_tariff = pgTable('tuition_term_tariff', {
   maliType: integer('maliType').notNull(),
   thPrice: numeric('thPrice', { precision: 16, scale: 2 }).notNull().default('0'),
   opPrice: numeric('opPrice', { precision: 16, scale: 2 }).notNull().default('0'),
+  /** «کد قیمت واحد» (UPrice_code) — کد متغیر شهریه، سالبهسال عوض میشود */
   uPriceCode: varchar('uPriceCode', { length: 20 }),
+  /** «کد قیمت ثابت» (FPrice_code) — کد ثابت شهریه؛ مهاجرت ۰۱۳۶ (واردسازی TermPrice) */
+  fPriceCode: varchar('fPriceCode', { length: 30 }),
   source: varchar('source', { length: 40 }).default('SAMA'),
   updatedAt: timestamp('updatedAt').defaultNow(),
 }, (t) => [
   unique('uq_tuition_term_tariff').on(t.universityId, t.termCode, t.majorId, t.entryYear, t.maliType),
   index('idx_tuition_term_tariff_lookup').on(t.universityId, t.termCode, t.majorId, t.entryYear),
   index('idx_tuition_term_tariff_year').on(t.universityId, t.termYear, t.majorId, t.entryYear),
+]);
+
+/**
+ * «قالب کدهای شهریه» بهازای نیمسالِ ورود دانشجو (مهاجرت ۰۱۳۶).
+ *
+ * سربرگ کارنامهٔ مالی نوع الف چهار کد دارد: «کد ثابت» و «اولیهٔ ثابت» که
+ * در تمام ترمها یکیاند، و «کد متغیر» (سالبهسال از tuition_term_tariff) و
+ * «اولیهٔ متغیر» که کد متغیرِ همان سالِ ورود است. FPrice_code در واردسازی
+ * اولیهٔ سما ذخیره نشده بود؛ این جدول محلِ قابلپیکربندی آن است تا لایهٔ
+ * نمایش هرگز عددی را سختکد نکند. کلیدهای NULL یعنی «همه» (wildcard) و
+ * خاصترین ردیف برنده است.
+ */
+export const tuition_price_code_templates = pgTable('tuition_price_code_templates', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  majorId: integer('majorId').references(() => majors.id),
+  degreeLevelId: integer('degreeLevelId').references(() => degree_level_configs.id),
+  /** ۰ = همهٔ سالهای ورود */
+  entryYear: integer('entryYear').notNull().default(0),
+  /** ۰ = همهٔ نیمسالهای ورود (۱=مهر، ۲=بهمن، ۳=تابستان) */
+  entryTerm: integer('entryTerm').notNull().default(0),
+  /** کد ثابت (FPrice_code) — در تمام ترمها ثابت */
+  fixedPriceCode: varchar('fixedPriceCode', { length: 30 }),
+  /** اولیهٔ کد ثابت؛ اگر خالی باشد همان fixedPriceCode */
+  initialFixedPriceCode: varchar('initialFixedPriceCode', { length: 30 }),
+  /** اولیهٔ کد متغیر = UPrice_code سالِ ورود */
+  initialVariablePriceCode: varchar('initialVariablePriceCode', { length: 30 }),
+  source: varchar('source', { length: 40 }).notNull().default('SAMA'),
+  note: text('note'),
+  isActive: integer('isActive').notNull().default(1),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_tuition_price_code_lookup').on(t.universityId, t.majorId, t.entryYear, t.entryTerm),
 ]);
 
 // ══════════════════════════════════════════════════════════════════════
@@ -3612,7 +4169,6 @@ export const tuition_coefficients = pgTable('tuition_coefficients', {
 }, (t) => [
   unique('uq_tuition_coeff_term').on(t.termId),
   unique('uq_tuition_coeff_fin_term').on(t.financialTermId),
-  index('idx_tuition_coeff_fin_term').on(t.financialTermId),
 ]);
 
 /** کاتالوگ انواع مبالغ موضوعی شهریه */
@@ -3964,4 +4520,991 @@ export const comprehensive_exams = pgTable('comprehensive_exams', {
 }, (t) => [
   uniqueIndex('uq_comprehensive_exam_attempt').on(t.studentId, t.attemptNo),
   index('idx_comprehensive_exam_student').on(t.studentId),
+]);
+
+// ══════════════════════════════════════════════════════════════════════
+//  پایهٔ گزارش‌های مالیِ کلان (مهاجرت ۰۱۳۸)
+//
+//  تا پیش از این، بخشِ مالیِ آفاق فقط «امور مالیِ دانشجو» (شهریه، تخفیف،
+//  پرداخت، چک، وام) را پوشش می‌داد و گزارش‌های کلانِ حسابداری — بودجه،
+//  پیمانکاری، هزینه‌های شرکت، موجودی کالا، مالیات ارزش افزوده و پرونده‌های
+//  حقوقی — هیچ داده‌ای نداشتند.
+//
+//  این جدول‌ها «دادهٔ پایه»ٔ آن گزارش‌ها هستند. همهٔ آن‌ها دانشگاه‌محور
+//  (universityId) و در گزارش‌ها با اسکوپِ fail-closed خوانده می‌شوند.
+// ══════════════════════════════════════════════════════════════════════
+
+/** بودجهٔ مصوب — مبنای «انحراف بودجه» (بودجه درآمدی یا هزینه‌ای) */
+export const financial_budgets = pgTable('financial_budgets', {
+  id: serial('id').primaryKey(),
+  /** کد نیمسال؛ NULL = بودجهٔ سالانه/کل دوره */
+  termCode: varchar('termCode', { length: 10 }),
+  /** گروهِ بودجه (مثلاً «آموزشی»، «اداری»، «پشتیبانی») */
+  category: varchar('category', { length: 80 }).notNull(),
+  /** عنوان قلم بودجه */
+  lineItem: varchar('lineItem', { length: 160 }).notNull(),
+  /** جهت: REVENUE (درآمد) یا EXPENSE (هزینه) */
+  direction: varchar('direction', { length: 12 }).notNull().default('EXPENSE'),
+  /** مبلغِ مصوب (ریال) */
+  amount: numeric('amount', { precision: 14, scale: 0 }).notNull().default('0'),
+  description: text('description'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+}, (t) => [
+  check('ck_fin_budgets_direction', sql`"direction" IN ('REVENUE','EXPENSE')`),
+  index('idx_fin_budgets_uni').on(t.universityId),
+  index('idx_fin_budgets_term').on(t.universityId, t.termCode),
+]);
+
+/** پیمانکار / تأمین‌کننده — طرفِ قراردادهای بیرونی دانشگاه */
+export const financial_contractors = pgTable('financial_contractors', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 160 }).notNull(),
+  /** شناسهٔ ملی/ economic — یکتا در سطح دانشگاه */
+  identifier: varchar('identifier', { length: 40 }),
+  /** نوع (پیمانکار، مشاور، تأمین‌کننده، …) */
+  category: varchar('category', { length: 60 }),
+  phone: varchar('phone', { length: 40 }),
+  address: text('address'),
+  email: varchar('email', { length: 120 }),
+  notes: text('notes'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, (t) => [
+  index('idx_fin_contractors_uni').on(t.universityId),
+]);
+
+/** قرارداد با پیمانکار */
+export const financial_contracts = pgTable('financial_contracts', {
+  id: serial('id').primaryKey(),
+  contractorId: integer('contractorId').notNull().references(() => financial_contractors.id),
+  contractNo: varchar('contractNo', { length: 60 }),
+  /** موضوع قرارداد */
+  subject: varchar('subject', { length: 240 }),
+  /** نیمسالِ مرتبط (NULL = قراردادِ سالانه) */
+  termId: integer('termId').references(() => academic_terms.id),
+  signedAt: date('signedAt'),
+  /** مبلغ قرارداد (ریال) */
+  amount: numeric('amount', { precision: 14, scale: 0 }).notNull().default('0'),
+  /** مجموعِ پرداخت‌شده (ریال) */
+  paidAmount: numeric('paidAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  /** DRAFT | ACTIVE | SETTLED | TERMINATED */
+  status: varchar('status', { length: 20 }).notNull().default('ACTIVE'),
+  notes: text('notes'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt').notNull().defaultNow(),
+}, (t) => [
+  check('ck_fin_contracts_status', sql`"status" IN ('DRAFT','ACTIVE','SETTLED','TERMINATED')`),
+  index('idx_fin_contracts_uni').on(t.universityId),
+  index('idx_fin_contracts_contractor').on(t.contractorId),
+]);
+
+/** صورتحسابِ پیمانکار (مبنای «ماه‌حساب پیمانکاران») */
+export const financial_contract_invoices = pgTable('financial_contract_invoices', {
+  id: serial('id').primaryKey(),
+  contractId: integer('contractId').notNull().references(() => financial_contracts.id),
+  invoiceNo: varchar('invoiceNo', { length: 60 }),
+  invoiceDate: date('invoiceDate'),
+  description: text('description'),
+  /** مبلغ بدون مالیات ارزش افزوده (ریال) */
+  grossAmount: numeric('grossAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  /** مالیات بر ارزش افزوده (ریال) */
+  vatAmount: numeric('vatAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  /** پرداخت‌شده (ریال) */
+  paidAmount: numeric('paidAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, (t) => [
+  index('idx_fin_contract_inv_uni').on(t.universityId),
+  index('idx_fin_contract_inv_contract').on(t.contractId),
+]);
+
+/** هزینه‌های شرکت/عمومی — مبنای هزینهٔ سود و زیان و استخرِ تخصیص */
+export const financial_expenses = pgTable('financial_expenses', {
+  id: serial('id').primaryKey(),
+  /** گروه هزینه (اداری، تأسیسات، فناوری، پشتیبانی، …) */
+  category: varchar('category', { length: 80 }).notNull(),
+  /** شرح هزینه */
+  title: varchar('title', { length: 240 }).notNull(),
+  /** نیمسالِ مرتبط (NULL = سالانه) */
+  termId: integer('termId').references(() => academic_terms.id),
+  expenseDate: date('expenseDate'),
+  /** شمارهٔ سند/فاکتور */
+  documentNo: varchar('documentNo', { length: 60 }),
+  /** مبلغ بدون مالیات (ریال) */
+  netAmount: numeric('netAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  /** مالیات بر ارزش افزوده (ریال) */
+  vatAmount: numeric('vatAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  /** پرداخت‌شده (ریال) */
+  paidAmount: numeric('paidAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  description: text('description'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, (t) => [
+  index('idx_fin_expenses_uni').on(t.universityId),
+  index('idx_fin_expenses_term').on(t.universityId, t.termId),
+]);
+
+/** ردیف‌های مالیات بر ارزش افزوده (خروجیِ یکپارچهٔ فاکتورها و صورتحساب‌ها) */
+export const financial_vat_entries = pgTable('financial_vat_entries', {
+  id: serial('id').primaryKey(),
+  /** منبع سند: INVOICE (فاکتور فروش) | CONTRACT (صورتحساب پیمانکار) | EXPENSE */
+  source: varchar('source', { length: 30 }).notNull().default('INVOICE'),
+  documentNo: varchar('documentNo', { length: 60 }),
+  entryDate: date('entryDate'),
+  termId: integer('termId').references(() => academic_terms.id),
+  /** مبلغ مشمول (ریال) */
+  netAmount: numeric('netAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  /** نرخ مالیات (درصد) */
+  rate: numeric('rate', { precision: 5, scale: 2 }).notNull().default('0'),
+  /** مبلغ مالیات (ریال) */
+  vatAmount: numeric('vatAmount', { precision: 14, scale: 0 }).notNull().default('0'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, (t) => [
+  check('ck_fin_vat_source', sql`"source" IN ('INVOICE','CONTRACT','EXPENSE')`),
+  index('idx_fin_vat_uni').on(t.universityId),
+]);
+
+/** کالا/ملزومات — پایهٔ «موجودی کالا» */
+export const inventory_items = pgTable('inventory_items', {
+  id: serial('id').primaryKey(),
+  code: varchar('code', { length: 40 }),
+  name: varchar('name', { length: 160 }).notNull(),
+  category: varchar('category', { length: 80 }),
+  /** واحد شمارش (عدد، کیلوگرم، بسته، …) */
+  unitName: varchar('unitName', { length: 30 }).default('عدد'),
+  /** بهای واحد (ریال) */
+  unitPrice: numeric('unitPrice', { precision: 14, scale: 0 }).notNull().default('0'),
+  notes: text('notes'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, (t) => [
+  index('idx_inventory_items_uni').on(t.universityId),
+]);
+
+/** گردشِ کالا (ورود/خروج) — موجودی از جمعِ همین جدول می‌آید */
+export const inventory_movements = pgTable('inventory_movements', {
+  id: serial('id').primaryKey(),
+  itemId: integer('itemId').notNull().references(() => inventory_items.id),
+  /** IN (ورود) | OUT (خروج) */
+  direction: varchar('direction', { length: 8 }).notNull().default('IN'),
+  quantity: numeric('quantity', { precision: 14, scale: 2 }).notNull().default('0'),
+  unitPrice: numeric('unitPrice', { precision: 14, scale: 0 }).notNull().default('0'),
+  movementDate: date('movementDate'),
+  description: text('description'),
+  /** مرجع سند (شمارهٔ فاکتور/سند) */
+  documentNo: varchar('documentNo', { length: 60 }),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, (t) => [
+  check('ck_inventory_moves_direction', sql`"direction" IN ('IN','OUT')`),
+  index('idx_inventory_moves_item').on(t.itemId),
+  index('idx_inventory_moves_uni').on(t.universityId),
+]);
+
+/** پرونده‌های حقوقی — مبنای «گزارش حقوقی» */
+export const legal_cases = pgTable('legal_cases', {
+  id: serial('id').primaryKey(),
+  caseNo: varchar('caseNo', { length: 60 }),
+  subject: varchar('subject', { length: 240 }).notNull(),
+  /** نوع پرونده (حقوقی، انضباطی، شکایت دانشجو، …) */
+  caseType: varchar('caseType', { length: 60 }),
+  /** طرف پرونده */
+  partyName: varchar('partyName', { length: 160 }),
+  /** OPEN | IN_PROGRESS | CLOSED | SUSPENDED */
+  status: varchar('status', { length: 20 }).notNull().default('OPEN'),
+  /** مبلغِ مورد دعوا (ریال) */
+  amount: numeric('amount', { precision: 14, scale: 0 }).notNull().default('0'),
+  openedAt: date('openedAt'),
+  closedAt: date('closedAt'),
+  description: text('description'),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+}, (t) => [
+  check('ck_legal_cases_status', sql`"status" IN ('OPEN','IN_PROGRESS','CLOSED','SUSPENDED')`),
+  index('idx_legal_cases_uni').on(t.universityId),
+]);
+
+// ══════════════════════════════════════════════════════════════════════
+//  حسابداریِ دوبل — دفتر کل (مهاجرت 0142_gl_accounting.sql)
+//
+//  بدونِ دفترِ کل، «ترازنامه» فقط یک عددِ مشتق از ماندهٔ دانشجویان است و
+//  سندِ متوازن (بدهکار = بستانکار) وجود ندارد. این پنج جدول اسکلتِ
+//  حسابداریِ دوبل را می‌سازند: کدینگ، دورهٔ مالی، سند، ردیفِ سند و
+//  قاعدهٔ ثبت. پول همیشه ریال و numeric(18,0) است.
+// ══════════════════════════════════════════════════════════════════════
+
+/** کدینگ حساب‌ها (درختِ حساب) — type/normalSide واژگانِ ثابت دارند */
+export const gl_accounts = pgTable('gl_accounts', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  /** کدِ حساب (مثلاً 1101) — در هر دانشگاه یکتا */
+  code: varchar('code', { length: 20 }).notNull(),
+  name: varchar('name', { length: 120 }).notNull(),
+  /** حسابِ والد در همان درخت (NULL = حسابِ سطحِ اول) */
+  parentId: integer('parentId').references((): AnyPgColumn => gl_accounts.id),
+  /** ASSET | LIABILITY | EQUITY | REVENUE | EXPENSE */
+  type: varchar('type', { length: 12 }).notNull(),
+  /** DEBIT | CREDIT — طرفِ طبیعیِ حساب */
+  normalSide: varchar('normalSide', { length: 6 }).notNull(),
+  level: smallint('level').notNull().default(1),
+  isActive: integer('isActive').notNull().default(1),
+  /** آیا می‌توان روی این حساب سند زد؟ (حساب‌های تجمیعی: 0) */
+  isPostable: integer('isPostable').notNull().default(1),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('ck_gl_accounts_type', sql`"type" IN ('ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE')`),
+  check('ck_gl_accounts_normal_side', sql`"normalSide" IN ('DEBIT','CREDIT')`),
+  uniqueIndex('uq_gl_accounts_uni_code').on(t.universityId, t.code),
+  index('idx_gl_accounts_uni_type').on(t.universityId, t.type),
+]);
+
+/** دوره‌های مالی (ماهانه) — سند فقط در دورهٔ OPEN قابل ثبت است */
+export const gl_periods = pgTable('gl_periods', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  /** عنوانِ دوره، مثل 2025-11 (میلادی) */
+  title: varchar('title', { length: 60 }).notNull(),
+  startDate: date('startDate').notNull(),
+  endDate: date('endDate').notNull(),
+  /** OPEN | CLOSED */
+  status: varchar('status', { length: 8 }).notNull().default('OPEN'),
+  closedAt: timestamp('closedAt', { withTimezone: true }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('ck_gl_periods_status', sql`"status" IN ('OPEN','CLOSED')`),
+  uniqueIndex('uq_gl_periods_uni_title').on(t.universityId, t.title),
+]);
+
+/** سندِ حسابداری (سرسند) — همیشه باید متوازن باشد */
+export const gl_vouchers = pgTable('gl_vouchers', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  voucherNo: bigint('voucherNo', { mode: 'number' }).notNull(),
+  voucherDate: date('voucherDate').notNull(),
+  periodId: integer('periodId').references(() => gl_periods.id),
+  /** LEDGER | MANUAL | OPENING | PAYROLL | EXPENSE | CONTRACTOR | BACKFILL */
+  source: varchar('source', { length: 20 }).notNull(),
+  /** مرجعِ یکتا در مبدأ (مثلاً شناسهٔ ردیفِ student_ledger) — ضدِ ثبتِ تکراری */
+  sourceRef: varchar('sourceRef', { length: 80 }).notNull(),
+  description: varchar('description', { length: 300 }),
+  /** DRAFT | POSTED | REVERSED */
+  status: varchar('status', { length: 10 }).notNull().default('POSTED'),
+  totalDebit: numeric('totalDebit', { precision: 18, scale: 0 }).notNull().default('0'),
+  totalCredit: numeric('totalCredit', { precision: 18, scale: 0 }).notNull().default('0'),
+  createdByUserId: integer('createdByUserId').references(() => users.id),
+  postedAt: timestamp('postedAt', { withTimezone: true }),
+  /** سندِ برگشتی که این سند را خنثی کرده است */
+  reversedByVoucherId: integer('reversedByVoucherId').references((): AnyPgColumn => gl_vouchers.id),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  check('ck_gl_voucher_balanced', sql`"totalDebit" >= 0 AND "totalCredit" >= 0`),
+  check('ck_gl_vouchers_status', sql`"status" IN ('DRAFT','POSTED','REVERSED')`),
+  check('ck_gl_vouchers_source', sql`"source" IN ('LEDGER','MANUAL','OPENING','PAYROLL','EXPENSE','CONTRACTOR','BACKFILL')`),
+  uniqueIndex('uq_gl_vouchers_uni_no').on(t.universityId, t.voucherNo),
+  uniqueIndex('uq_gl_vouchers_source_ref').on(t.universityId, t.source, t.sourceRef),
+  index('idx_gl_vouchers_uni_date').on(t.universityId, sql`"voucherDate" DESC`),
+  index('idx_gl_vouchers_period').on(t.periodId),
+]);
+
+/** ردیف‌های سند — هر ردیف دقیقاً یک طرف (بدهکار یا بستانکار) و بزرگ‌تر از صفر */
+export const gl_voucher_lines = pgTable('gl_voucher_lines', {
+  id: serial('id').primaryKey(),
+  voucherId: integer('voucherId').notNull().references(() => gl_vouchers.id, { onDelete: 'cascade' }),
+  accountId: integer('accountId').notNull().references(() => gl_accounts.id),
+  debit: numeric('debit', { precision: 18, scale: 0 }).notNull().default('0'),
+  credit: numeric('credit', { precision: 18, scale: 0 }).notNull().default('0'),
+  description: varchar('description', { length: 200 }),
+  /** ابعادِ تحلیلی: دانشجو و نیمسال (اختیاری، برای گزارشِ تفصیلی) */
+  studentId: integer('studentId').references(() => students.id),
+  termId: integer('termId').references(() => academic_terms.id),
+}, (t) => [
+  check('ck_gl_line_one_side', sql`"debit" >= 0 AND "credit" >= 0 AND ("debit" = 0 OR "credit" = 0) AND ("debit" + "credit") > 0`),
+  index('idx_gl_lines_voucher').on(t.voucherId),
+  index('idx_gl_lines_account').on(t.accountId),
+  index('idx_gl_lines_student').on(t.studentId),
+]);
+
+/** قواعدِ ثبت — نگاشتِ رویداد به حسابِ بدهکار/بستانکار (کدها، نه id) */
+export const gl_posting_rules = pgTable('gl_posting_rules', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references(() => universities.id),
+  /** عیناً همان student_ledger."transactionType" */
+  eventKey: varchar('eventKey', { length: 40 }).notNull(),
+  debitAccountCode: varchar('debitAccountCode', { length: 20 }).notNull(),
+  creditAccountCode: varchar('creditAccountCode', { length: 20 }).notNull(),
+  isActive: integer('isActive').notNull().default(1),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('uq_gl_rules_uni_event').on(t.universityId, t.eventKey),
+]);
+
+
+/**
+ * کدِ کوتاهِ استعلام — نگاشتِ «کدِ روی کاغذ» به توکنِ امضاشده.
+ *
+ * توکن‌های استعلام ۱۰۰+ کاراکترند و روی سند چاپی قابل تایپ نیستند. این جدول
+ * یک کدِ ۸ کاراکتری می‌دهد که کاربر می‌تواند در صفحهٔ /verify بزند.
+ * ⚠ این کد خودش اعتبارسنجی نمی‌کند؛ فقط به توکنِ امضاشده اشاره می‌کند و
+ * اعتبار/انقضا در همان مسیرِ verify-* دوباره بررسی می‌شود.
+ */
+export const document_verify_codes = pgTable('document_verify_codes', {
+  code: varchar('code', { length: 16 }).primaryKey(),
+  token: text('token').notNull(),
+  kind: varchar('kind', { length: 20 }).notNull(),
+  expiresAt: timestamp('expiresAt').notNull(),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_dvc_expires').on(t.expiresAt),
+]);
+
+// ══════════════════════════════════════════════════════════════════════
+//  ماژول آزمون آنلاین — مهاجرت 0160 (هستهٔ تعریف و بانک سؤال)
+//  جدا از exam_sessions/exam_halls که چرخهٔ حضوری/کاغذی‌اند.
+//  مرجع طراحی: docs/PLAN-online-exam-module.md
+// ══════════════════════════════════════════════════════════════════════
+
+/** تعریف یک آزمون آنلاین — همهٔ ابعاد مدل (نوع، زمان، ساختار، رفتار، نظارت). */
+export const online_exam_defs = pgTable('online_exam_defs', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  termId: integer('termId').notNull().references(() => academic_terms.id),
+  offeringId: integer('offeringId').notNull().references(() => course_offerings.id),
+  comprehensiveExamId: integer('comprehensiveExamId').references((): AnyPgColumn => comprehensive_exams.id),
+
+  title: varchar('title', { length: 200 }).notNull(),
+  description: text('description'),
+
+  examType: varchar('examType', { length: 20 }).notNull().default('QUIZ'),
+  deliveryMode: varchar('deliveryMode', { length: 20 }).notNull().default('SCHEDULED'),
+  structureMode: varchar('structureMode', { length: 20 }).notNull().default('LINEAR'),
+  gradingMode: varchar('gradingMode', { length: 20 }).notNull().default('AUTO'),
+  questionBehaviour: varchar('questionBehaviour', { length: 30 }).notNull().default('DEFERRED'),
+  gradingMethod: varchar('gradingMethod', { length: 20 }).notNull().default('HIGHEST'),
+
+  startAt: timestamp('startAt', { withTimezone: true }),
+  endAt: timestamp('endAt', { withTimezone: true }),
+  durationMinutes: integer('durationMinutes').notNull().default(60),
+  graceSeconds: integer('graceSeconds').notNull().default(60),
+  attemptsAllowed: integer('attemptsAllowed').notNull().default(1),
+  passScore: numeric('passScore', { precision: 5, scale: 2 }),
+  decimalPlaces: smallint('decimalPlaces').notNull().default(2),
+
+  shuffleQuestions: smallint('shuffleQuestions').notNull().default(0),
+  shuffleOptions: smallint('shuffleOptions').notNull().default(0),
+  questionsPerPage: integer('questionsPerPage').notNull().default(1),
+  allowBackwardNav: smallint('allowBackwardNav').notNull().default(1),
+  allowReviewBeforeSubmit: smallint('allowReviewBeforeSubmit').notNull().default(1),
+
+  accessCodeHash: varchar('accessCodeHash', { length: 128 }),
+  ipAllowlist: text('ipAllowlist'),
+
+  requireProctor: smallint('requireProctor').notNull().default(0),
+  lockdownLevel: varchar('lockdownLevel', { length: 20 }).notNull().default('NONE'),
+  sebConfigKeyHash: varchar('sebConfigKeyHash', { length: 128 }),
+  sebExamKeyHash: varchar('sebExamKeyHash', { length: 128 }),
+  sebQuitPasswordHash: varchar('sebQuitPasswordHash', { length: 128 }),
+  webcamRequired: smallint('webcamRequired').notNull().default(0),
+  /** فاصلهٔ پایهٔ عکس‌برداری وب‌کم (ثانیه) — کلاینت بین این و ۲× تصادفی می‌گیرد. */
+  webcamIntervalSeconds: integer('webcamIntervalSeconds').notNull().default(90),
+
+  resultPolicy: varchar('resultPolicy', { length: 30 }).notNull().default('AFTER_PUBLISH'),
+  reviewPolicy: varchar('reviewPolicy', { length: 30 }).notNull().default('AFTER_CLOSE'),
+  reviewMatrix: jsonb('reviewMatrix'),
+
+  gradeComponent: varchar('gradeComponent', { length: 20 }).notNull().default('NONE'),
+  gradeSyncMode: varchar('gradeSyncMode', { length: 20 }).notNull().default('REPORT_ONLY'),
+  requireEduApproval: smallint('requireEduApproval').notNull().default(0),
+  levelCuts: jsonb('levelCuts'),
+
+  settingsJson: jsonb('settingsJson'),
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
+  publishedAt: timestamp('publishedAt', { withTimezone: true }),
+  publishedByUserId: integer('publishedByUserId').references((): AnyPgColumn => users.id),
+  closedAt: timestamp('closedAt', { withTimezone: true }),
+  createdByUserId: integer('createdByUserId').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_oe_defs_term_status').on(t.termId, t.status),
+  index('idx_oe_defs_offering').on(t.offeringId),
+  index('idx_oe_defs_window').on(t.startAt, t.endAt).where(sql`"status" IN ('PUBLISHED', 'RUNNING')`),
+]);
+
+/**
+ * نگاشت آزمون ↔ ارائه — مهاجرت 0165 (آزمون مشترک دروس ادغامی/هم‌جلسه).
+ *
+ * `online_exam_defs.offeringId` ارائهٔ اصلی (نمایش/مالکیت) می‌ماند؛ این جدول
+ * همهٔ ارائه‌هایی را که در همان آزمون شرکت می‌کنند نگه می‌دارد. یک دانشجو از
+ * ارائهٔ خودش (enrollmentId روی تلاش) در آزمون مشترک شرکت می‌کند.
+ */
+export const online_exam_offerings = pgTable('online_exam_offerings', {
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  offeringId: integer('offeringId').notNull().references(() => course_offerings.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.examId, t.offeringId] }),
+  index('idx_oe_offerings_offering').on(t.offeringId),
+]);
+
+/** بخش‌های آزمون — تایمر مستقل و دستورالعمل جدا. */
+export const online_exam_sections = pgTable('online_exam_sections', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  title: varchar('title', { length: 200 }).notNull(),
+  order: integer('order').notNull().default(0),
+  timeLimitMinutes: integer('timeLimitMinutes'),
+  instructions: text('instructions'),
+  shuffleQuestions: smallint('shuffleQuestions'),
+  questionsPerPage: integer('questionsPerPage'),
+}, (t) => [
+  unique('uq_oe_sections_order').on(t.examId, t.order),
+]);
+
+/** بانک سؤال — مستقل از آزمون؛ در انتشار به snapshot تبدیل می‌شود. */
+export const question_bank_items = pgTable('question_bank_items', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  courseId: integer('courseId').references(() => courses.id),
+  ownerStaffId: integer('ownerStaffId').references(() => staff.id),
+  type: varchar('type', { length: 30 }).notNull(),
+  stem: text('stem').notNull(),
+  stemFormat: varchar('stemFormat', { length: 20 }).notNull().default('MARKDOWN'),
+  mediaJson: jsonb('mediaJson'),
+  difficulty: smallint('difficulty').default(3),
+  bloomLevel: varchar('bloomLevel', { length: 20 }),
+  topicTags: text('topicTags'),
+  defaultScore: numeric('defaultScore', { precision: 6, scale: 2 }).notNull().default('1'),
+  negativeScore: numeric('negativeScore', { precision: 6, scale: 2 }).notNull().default('0'),
+  partialCreditMode: varchar('partialCreditMode', { length: 30 }).notNull().default('PROPORTIONAL'),
+  answerKeyJson: jsonb('answerKeyJson'),
+  explanation: text('explanation'),
+  settingsJson: jsonb('settingsJson'),
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'),
+  version: integer('version').notNull().default(1),
+  usageCount: integer('usageCount').notNull().default(0),
+  lastUsedAt: timestamp('lastUsedAt', { withTimezone: true }),
+  createdByUserId: integer('createdByUserId').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_qbi_pick').on(t.universityId, t.courseId, t.type, t.status),
+  index('idx_qbi_owner').on(t.ownerStaffId),
+  index('idx_qbi_course').on(t.courseId),
+]);
+
+/** گزینه/جفت/ناحیهٔ سؤال. */
+export const question_bank_options = pgTable('question_bank_options', {
+  id: serial('id').primaryKey(),
+  questionId: integer('questionId').notNull().references(() => question_bank_items.id, { onDelete: 'cascade' }),
+  order: integer('order').notNull().default(0),
+  label: varchar('label', { length: 10 }),
+  body: text('body').notNull(),
+  isCorrect: smallint('isCorrect').notNull().default(0),
+  scoreShare: numeric('scoreShare', { precision: 6, scale: 2 }),
+  matchKey: varchar('matchKey', { length: 100 }),
+  feedback: text('feedback'),
+}, (t) => [
+  unique('uq_qbo_order').on(t.questionId, t.order),
+]);
+
+/** سؤال داخل آزمون + snapshot قفل‌شده در لحظهٔ انتشار. */
+export const online_exam_questions = pgTable('online_exam_questions', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  sectionId: integer('sectionId').references(() => online_exam_sections.id, { onDelete: 'set null' }),
+  questionId: integer('questionId').references(() => question_bank_items.id, { onDelete: 'set null' }),
+  order: integer('order').notNull().default(0),
+  score: numeric('score', { precision: 6, scale: 2 }).notNull().default('1'),
+  isMandatory: smallint('isMandatory').notNull().default(1),
+  poolGroupId: varchar('poolGroupId', { length: 40 }),
+  snapshotJson: jsonb('snapshotJson'),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_oeq_exam').on(t.examId, t.order),
+  index('idx_oeq_section').on(t.sectionId),
+  index('idx_oeq_pool').on(t.examId, t.poolGroupId),
+]);
+
+/** قاعدهٔ استخر تصادفی — کدام سؤال‌ها و چند تا از بانک کشیده شوند. */
+export const online_exam_pool_rules = pgTable('online_exam_pool_rules', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  sectionId: integer('sectionId').references(() => online_exam_sections.id, { onDelete: 'cascade' }),
+  tagFilter: text('tagFilter'),
+  typeFilter: varchar('typeFilter', { length: 60 }),
+  difficultyMin: smallint('difficultyMin'),
+  difficultyMax: smallint('difficultyMax'),
+  drawCount: integer('drawCount').notNull(),
+  scoreEach: numeric('scoreEach', { precision: 6, scale: 2 }).notNull().default('1'),
+  drawMode: varchar('drawMode', { length: 20 }).notNull().default('PER_STUDENT'),
+}, (t) => [
+  index('idx_oepr_exam').on(t.examId, t.sectionId),
+]);
+
+
+// ══════════════════════════════════════════════════════════════════════
+//  ماژول آزمون آنلاین — مهاجرت 0161 (تلاش، پاسخ، رخداد)
+// ══════════════════════════════════════════════════════════════════════
+
+/** یک تلاش دانشجو — زمان پایان فقط از سرور. */
+export const online_exam_attempts = pgTable('online_exam_attempts', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  studentId: integer('studentId').notNull().references(() => students.id),
+  enrollmentId: integer('enrollmentId').notNull().references(() => enrollments.id),
+  attemptNo: integer('attemptNo').notNull().default(1),
+  status: varchar('status', { length: 20 }).notNull().default('IN_PROGRESS'),
+  seed: varchar('seed', { length: 80 }).notNull(),
+  formVariant: varchar('formVariant', { length: 40 }),
+  startedAt: timestamp('startedAt', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
+  submittedAt: timestamp('submittedAt', { withTimezone: true }),
+  submitReason: varchar('submitReason', { length: 20 }),
+  score: numeric('score', { precision: 8, scale: 2 }),
+  maxScore: numeric('maxScore', { precision: 8, scale: 2 }),
+  percentage: numeric('percentage', { precision: 6, scale: 2 }),
+  passed: smallint('passed'),
+  /** نتیجهٔ تعیین سطح — snapshot در لحظهٔ نمره‌دهی؛ تغییر برش‌ها آن را عوض نمی‌کند. */
+  levelResult: jsonb('levelResult'),
+  sessionTokenHash: varchar('sessionTokenHash', { length: 128 }),
+  lastHeartbeatAt: timestamp('lastHeartbeatAt', { withTimezone: true }),
+  extraTimePercent: smallint('extraTimePercent').notNull().default(0),
+  integrityScore: smallint('integrityScore').notNull().default(100),
+  ipFirst: varchar('ipFirst', { length: 64 }),
+  ipLast: varchar('ipLast', { length: 64 }),
+  uaHash: varchar('uaHash', { length: 64 }),
+
+  // ── نظارت سخت (0163) ──
+  /** قفل نظارتیِ همین تلاش در لحظهٔ شروع (snapshot؛ تغییر تنظیمات آزمون اثر ندارد). */
+  lockdownLevelAtStart: varchar('lockdownLevelAtStart', { length: 20 }).notNull().default('NONE'),
+  webcamRequiredAtStart: smallint('webcamRequiredAtStart').notNull().default(0),
+  sebVerifiedAt: timestamp('sebVerifiedAt', { withTimezone: true }),
+  sebMismatchCount: integer('sebMismatchCount').notNull().default(0),
+  /** هش SHA-256 گذرواژهٔ خروج SEB — متن هرگز ذخیره نمی‌شود. */
+  sebQuitPasswordHash: varchar('sebQuitPasswordHash', { length: 128 }),
+  webcamConsentAt: timestamp('webcamConsentAt', { withTimezone: true }),
+  lastWebcamAt: timestamp('lastWebcamAt', { withTimezone: true }),
+  deviceHash: varchar('deviceHash', { length: 64 }),
+  extendedMinutes: integer('extendedMinutes').notNull().default(0),
+  voidReason: text('voidReason'),
+  voidedByUserId: integer('voidedByUserId').references((): AnyPgColumn => users.id),
+  voidedAt: timestamp('voidedAt', { withTimezone: true }),
+
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('uq_oea_attempt').on(t.examId, t.studentId, t.attemptNo),
+  index('idx_oea_exam_status').on(t.examId, t.status),
+  index('idx_oea_student').on(t.studentId, t.examId),
+  index('idx_oea_live').on(t.examId, t.status, t.lastHeartbeatAt),
+]);
+
+/** سؤالِ همان تلاش + snapshot قفل‌شده (شامل کلید؛ فقط سرور). */
+export const online_exam_attempt_questions = pgTable('online_exam_attempt_questions', {
+  id: serial('id').primaryKey(),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  examQuestionId: integer('examQuestionId').references(() => online_exam_questions.id, { onDelete: 'set null' }),
+  questionId: integer('questionId').references(() => question_bank_items.id, { onDelete: 'set null' }),
+  order: integer('order').notNull(),
+  score: numeric('score', { precision: 6, scale: 2 }).notNull().default('1'),
+  snapshotJson: jsonb('snapshotJson').notNull(),
+  renderOptionsJson: jsonb('renderOptionsJson'),
+  answerJson: jsonb('answerJson'),
+  answerUpdatedAt: timestamp('answerUpdatedAt', { withTimezone: true }),
+  autoScore: numeric('autoScore', { precision: 6, scale: 2 }),
+  manualScore: numeric('manualScore', { precision: 6, scale: 2 }),
+  finalScore: numeric('finalScore', { precision: 6, scale: 2 }),
+  gradingStatus: varchar('gradingStatus', { length: 20 }).notNull().default('UNGRADED'),
+  graderUserId: integer('graderUserId').references((): AnyPgColumn => users.id),
+  graderComment: text('graderComment'),
+  isFlaggedByStudent: smallint('isFlaggedByStudent').notNull().default(0),
+  timeSpentMs: integer('timeSpentMs').notNull().default(0),
+}, (t) => [
+  uniqueIndex('uq_oeaq_order').on(t.attemptId, t.order),
+  index('idx_oeaq_attempt').on(t.attemptId),
+  index('idx_oeaq_exam_question').on(t.examQuestionId),
+]);
+
+/** رخدادهای یکپارچگی — append-only. */
+export const online_exam_events = pgTable('online_exam_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  type: varchar('type', { length: 40 }).notNull(),
+  severity: varchar('severity', { length: 10 }).notNull().default('INFO'),
+  payloadJson: jsonb('payloadJson'),
+  ip: varchar('ip', { length: 64 }),
+  uaHash: varchar('uaHash', { length: 64 }),
+}, (t) => [
+  index('idx_oee_attempt_at').on(t.attemptId, t.at),
+  index('idx_oee_type_at').on(t.type, t.at),
+]);
+
+// ══════════════════════════════════════════════════════════════════════
+//  ماژول آزمون آنلاین — مهاجرت 0162 (تعیین سطح، اتصال کارنامه، انتشار)
+// ══════════════════════════════════════════════════════════════════════
+
+/**
+ * اتصال آیندهٔ نمرهٔ آزمون به کارنامه.
+ * در v1 فقط `REPORT_ONLY` نوشته می‌شود: ردیف ثبت می‌شود تا فعال‌سازی بعدی
+ * فقط تغییر تنظیم باشد، نه مهاجرت. هیچ نوشتنی روی `enrollments` انجام نمی‌شود.
+ */
+export const online_exam_grade_syncs = pgTable('online_exam_grade_syncs', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  enrollmentId: integer('enrollmentId').notNull().references(() => enrollments.id, { onDelete: 'cascade' }),
+  attemptId: integer('attemptId').references(() => online_exam_attempts.id, { onDelete: 'set null' }),
+  component: varchar('component', { length: 20 }).notNull().default('NONE'),
+  /** نمرهٔ پیشنهادی در مقیاس ۲۰. */
+  score: numeric('score', { precision: 6, scale: 2 }),
+  previousValue: numeric('previousValue', { precision: 6, scale: 2 }),
+  /** REPORT_ONLY | PENDING | APPLIED | FAILED | REVERTED */
+  status: varchar('status', { length: 20 }).notNull().default('REPORT_ONLY'),
+  appliedByUserId: integer('appliedByUserId').references((): AnyPgColumn => users.id),
+  appliedAt: timestamp('appliedAt', { withTimezone: true }),
+  note: text('note'),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('uq_oegs_exam_enrollment_component').on(t.examId, t.enrollmentId, t.component),
+  index('idx_oegs_exam_status').on(t.examId, t.status),
+  index('idx_oegs_enrollment').on(t.enrollmentId),
+]);
+
+/** هر بار انتشار نتیجه برای دانشجوها — ردّ حسابرسی قابل ارجاع. */
+export const online_exam_result_publications = pgTable('online_exam_result_publications', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  publishedByUserId: integer('publishedByUserId').references((): AnyPgColumn => users.id),
+  publishedAt: timestamp('publishedAt', { withTimezone: true }).notNull().defaultNow(),
+  /** ALL_GRADED | SELECTED */
+  scope: varchar('scope', { length: 30 }).notNull().default('ALL_GRADED'),
+  publishedCount: integer('publishedCount').notNull().default(0),
+  note: text('note'),
+}, (t) => [
+  index('idx_oerp_exam_at').on(t.examId, t.publishedAt),
+]);
+
+/**
+ * گزارش تخلف — چرخهٔ «باز → بررسی → بسته» دارد و باید قابل ویرایش باشد،
+ * پس در `online_exam_events` فقط-افزودنی نمی‌گنجد (0163).
+ */
+export const online_exam_incidents = pgTable('online_exam_incidents', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  type: varchar('type', { length: 40 }).notNull(),
+  description: text('description'),
+  evidenceUrl: text('evidenceUrl'),
+  reportedByUserId: integer('reportedByUserId').references((): AnyPgColumn => users.id),
+  /** OPEN | REVIEWING | RESOLVED | DISMISSED */
+  status: varchar('status', { length: 20 }).notNull().default('OPEN'),
+  resolution: text('resolution'),
+  resolvedByUserId: integer('resolvedByUserId').references((): AnyPgColumn => users.id),
+  resolvedAt: timestamp('resolvedAt', { withTimezone: true }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('idx_oei_exam_status').on(t.examId, t.status, t.createdAt),
+  index('idx_oei_attempt').on(t.attemptId, t.createdAt),
+]);
+
+/**
+ * عکس وب‌کم — مدرک، نه دادهٔ آموزشی.
+ * متن تصویر در MinIO است؛ این‌جا فقط کلید شیء + مهلت نگهداری. `deletedAt`
+ * می‌ماند تا «حذف انجام شد» قابل حسابرسی باشد، در حالی که شیء پاک شده است.
+ */
+export const online_exam_webcam_shots = pgTable('online_exam_webcam_shots', {
+  id: serial('id').primaryKey(),
+  attemptId: integer('attemptId').notNull().references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  objectKey: varchar('objectKey', { length: 300 }).notNull(),
+  mime: varchar('mime', { length: 40 }).notNull().default('image/jpeg'),
+  bytes: integer('bytes').notNull().default(0),
+  /** PERIODIC | EVENT | MANUAL */
+  trigger: varchar('trigger', { length: 20 }).notNull().default('PERIODIC'),
+  expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
+  deletedAt: timestamp('deletedAt', { withTimezone: true }),
+}, (t) => [
+  index('idx_oews_attempt_at').on(t.attemptId, t.at),
+  index('idx_oews_expiry').on(t.expiresAt),
+]);
+
+/**
+ * اعتراض به نمره و درخواست بازبینی (مهاجرت ۰۱۶۴) — هم برای آزمون آنلاین و
+ * هم برای امتحان آفلاین (کاغذی) با «کمی تغییر» همان گردشکار:
+ *
+ *  ① kind = 'OBJECTION' — «اعتراض به نمره» پیش از نهایی‌شدن نمرات:
+ *     دانشجو روی نمرهٔ (گرید‌شدهٔ) درس اعتراض میزند → مستقیم به استادِ درس
+ *     میرسد و خود استاد پاسخ میدهد. با نهایی‌شدن نمرات ارائه بسته میشود.
+ *  ② kind = 'REVIEW' — «درخواست بازبینی نمره» فقط پس از نهایی‌شدن نمرات
+ *     (course_offerings.gradesFinalizedAt):
+ *     ۱. درخواست مستقیم به «مدیرگروه» میرود (departments.headStaffId گروهِ درس؛
+ *        NULL = ادمین دستی تعیین میکند). مدیرگروه میتواند خودش مصحح دوم باشد.
+ *     ۲. مدیرگروه «مصحح دوم» را تعیین میکند (یا رد میکند)؛ هنگام تخصیص،
+ *        حق‌التدریسِ اصلاح (ساعتِ تنظیم‌شدهٔ ادمین) اسنپ‌شات میشود.
+ *     ۳. مصحح دوم برگه را بازبینی و نمرهٔ پیشنهادی ثبت میکند — نمرهٔ اصلی تا
+ *        حکم شورا دستنخورده میماند (audit-friendly).
+ *     ۴. تفاوت نمره → ارجاع به «شورای آموزشی»؛ حکم (اعمال تغییر یا تأیید
+ *        نمرهٔ اولیه) ادمین ثبت میکند.
+ *
+ * لنگرگاه:
+ *  - source = 'ONLINE' → attemptId (تلاش آزمون آنلاین) + onlineExamId
+ *  - source = 'OFFLINE' → فقط enrollmentId (برگه فیزیکی است؛ مصحح دوم کاغذ را
+ *    بازبینی و فقط نمرهٔ پیشنهادی ثبت میکند — هیچ سؤالی سیستمی وجود ندارد)
+ *  - در هر دو حالت enrollmentId پر میشود (اجزای نمرهٔ میان‌ترم/فعالیت و… از
+ *    همان خوانده میشود تا مدیرگروه سنجش نسبی داشته باشد).
+ */
+export const online_exam_review_requests = pgTable('online_exam_review_requests', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  /** ONLINE = آزمون آنلاین | OFFLINE = امتحان کاغذی */
+  source: varchar('source', { length: 20 }).notNull().default('ONLINE'),
+  /** OBJECTION = اعتراض به نمره (پیش از نهایی، پاسخ استاد) | REVIEW = بازبینی (پس از نهایی، گردشکار مدیرگروه) */
+  kind: varchar('kind', { length: 20 }).notNull().default('REVIEW'),
+  /** آزمون آنلاین (فقط ONLINE) */
+  onlineExamId: integer('onlineExamId').references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  /** تلاش آزمون آنلاین (فقط ONLINE؛ NULL برای OFFLINE) */
+  attemptId: integer('attemptId').references(() => online_exam_attempts.id, { onDelete: 'cascade' }),
+  /** لنگرگاه مشترک — ثبت‌نامِ همان درس (هر دو منبع) */
+  enrollmentId: integer('enrollmentId').notNull().references(() => enrollments.id),
+  studentId: integer('studentId').notNull().references(() => students.id),
+  /** توضیح اعتراض/درخواست دانشجو */
+  reasonText: text('reasonText').notNull(),
+  /** OBJECTION: OBJECTION_PENDING → OBJECTION_ANSWERED · REVIEW: PENDING_HEAD → ASSIGNED → NO_CHANGE|COUNCIL → RESOLVED (یا REJECTED) */
+  status: varchar('status', { length: 30 }).notNull().default('PENDING_HEAD'),
+  /** استادِ صاحب درس (گیرندهٔ OBJECTION) */
+  professorStaffId: integer('professorStaffId').references(() => staff.id),
+  /** مدیرگروهِ رسیدگیکننده (از departments.headStaffId گروهِ درس — فقط REVIEW) */
+  headStaffId: integer('headStaffId').references(() => staff.id),
+  /** مصحح دومِ تعیینشده توسط مدیرگروه (فقط REVIEW) — مدیرگروه میتواند خودش مصحح دوم باشد */
+  assignedStaffId: integer('assignedStaffId').references(() => staff.id),
+  assignedAt: timestamp('assignedAt', { withTimezone: true }),
+  /** ساعت حق‌التدریسِ اصلاحِ ثبتشده برای مصحح دوم هنگام تخصیص (اسنپ‌شاتِ تنظیم؛ 0/NULL = بدون حق‌التدریس) */
+  graderPayHours: numeric('graderPayHours', { precision: 5, scale: 2 }),
+  /** نمرهٔ فعلی هنگام ثبت درخواست (آنلاین: تلاش | آفلاین: gradeValue ثبتنام) */
+  oldTotal: numeric('oldTotal', { precision: 8, scale: 2 }),
+  /** نمرهٔ پیشنهادی مصحح دوم + توضیح (فقط REVIEW) */
+  proposedTotal: numeric('proposedTotal', { precision: 8, scale: 2 }),
+  regradeNote: text('regradeNote'),
+  regradedAt: timestamp('regradedAt', { withTimezone: true }),
+  /** پاسخ استاد به OBJECTION */
+  professorReply: text('professorReply'),
+  professorReplyAt: timestamp('professorReplyAt', { withTimezone: true }),
+  /** متن مصوبهٔ شورای آموزشی + تصمیم (فقط REVIEW) */
+  councilNote: text('councilNote'),
+  /** APPLY_CHANGE | KEEP_ORIGINAL */
+  councilDecision: varchar('councilDecision', { length: 30 }),
+  councilDecidedAt: timestamp('councilDecidedAt', { withTimezone: true }),
+  resolvedAt: timestamp('resolvedAt', { withTimezone: true }),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  // حداکثر یک OBJECTION و یک REVIEW برای هر تلاش آنلاین
+  uniqueIndex('uq_oerr_online_attempt').on(t.attemptId, t.kind).where(sql`"attemptId" is not null`),
+  // و برای آفلاین، حداکثر یکی از هر kind برای هر ثبت‌نام
+  uniqueIndex('uq_oerr_offline_enrollment').on(t.enrollmentId, t.kind).where(sql`"source" = 'OFFLINE'`),
+  index('idx_oerr_head_status').on(t.headStaffId, t.status),
+  index('idx_oerr_assigned_status').on(t.assignedStaffId, t.status),
+  index('idx_oerr_prof_status').on(t.professorStaffId, t.status),
+  index('idx_oerr_enrollment').on(t.enrollmentId),
+]);
+
+// ── P1-06: اعلان‌های زمان‌بندی‌شده (حذف‌و‌اضافه، معرفی به استاد و ...) ──
+export const announcements = pgTable('announcements', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  body: text('body').notNull(),
+  audience: varchar('audience', { length: 20 }).notNull().default('ALL'), // ALL | STUDENT | PROFESSOR
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt').notNull(),
+  isActive: integer('isActive').notNull().default(1),
+  createdBy: integer('createdBy').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_announcements_uni_active').on(t.universityId, t.isActive),
+  index('idx_announcements_window').on(t.startsAt, t.endsAt),
+]);
+
+// ── P1-08: مرکز پیام یکپارچه (دانشجو/استاد/کارشناس) ──
+export const message_center_messages = pgTable('message_center_messages', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  senderUserId: integer('senderUserId').notNull().references((): AnyPgColumn => users.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  body: text('body').notNull(),
+  audience: varchar('audience', { length: 20 }).notNull().default('ALL'), // ALL | STUDENT | PROFESSOR | USER
+  targetUserId: integer('targetUserId').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_msgcenter_messages_uni_created').on(t.universityId, t.createdAt),
+]);
+
+export const message_center_recipients = pgTable('message_center_recipients', {
+  id: serial('id').primaryKey(),
+  messageId: integer('messageId').notNull().references((): AnyPgColumn => message_center_messages.id, { onDelete: 'cascade' }),
+  userId: integer('userId').notNull().references((): AnyPgColumn => users.id),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  isRead: integer('isRead').notNull().default(0),
+  readAt: timestamp('readAt'),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_msgcenter_recipient').on(t.messageId, t.userId),
+  index('idx_msgcenter_recipients_user').on(t.universityId, t.userId, t.isRead),
+  index('idx_msgcenter_recipients_message').on(t.messageId),
+]);
+
+// ── P3-02: نظرسنجی عمومی/انتخابات ─────────────────────────────────────────
+// سه جدول با مالکیتِ دانشگاه؛ رأی یک‌باره با یکتاییِ (pollId, userId, optionId).
+// شناسهٔ رأی‌دهنده فقط برای جلوگیری از رأیِ تکراری نگهداری می‌شود و در هیچ
+// خروجی/گزارشی نمایش داده نمی‌شود (ناشناسی در سطح نمایش).
+export const polls = pgTable('polls', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  kind: varchar('kind', { length: 20 }).notNull().default('POLL'), // POLL | ELECTION
+  title: varchar('title', { length: 200 }).notNull(),
+  description: text('description'),
+  audience: varchar('audience', { length: 20 }).notNull().default('STUDENT'), // STUDENT | PROFESSOR | ALL
+  status: varchar('status', { length: 20 }).notNull().default('DRAFT'), // DRAFT | OPEN | CLOSED
+  maxChoices: integer('maxChoices').notNull().default(1),
+  showResults: varchar('showResults', { length: 20 }).notNull().default('AFTER_CLOSE'), // LIVE | AFTER_CLOSE | NEVER
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt').notNull(),
+  createdBy: integer('createdBy').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_polls_uni_status').on(t.universityId, t.status),
+  index('idx_polls_window').on(t.startsAt, t.endsAt),
+]);
+
+export const poll_options = pgTable('poll_options', {
+  id: serial('id').primaryKey(),
+  pollId: integer('pollId').notNull().references((): AnyPgColumn => polls.id, { onDelete: 'cascade' }),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  title: varchar('title', { length: 200 }).notNull(),
+  sortOrder: integer('sortOrder').notNull().default(0),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_poll_options_poll').on(t.pollId),
+]);
+
+export const poll_votes = pgTable('poll_votes', {
+  id: serial('id').primaryKey(),
+  pollId: integer('pollId').notNull().references((): AnyPgColumn => polls.id, { onDelete: 'cascade' }),
+  optionId: integer('optionId').notNull().references((): AnyPgColumn => poll_options.id, { onDelete: 'cascade' }),
+  userId: integer('userId').notNull().references((): AnyPgColumn => users.id),
+  universityId: integer('universityId').references((): AnyPgColumn => universities.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  unique('uq_poll_votes_user_choice').on(t.pollId, t.userId, t.optionId),
+  index('idx_poll_votes_poll').on(t.pollId),
+  index('idx_poll_votes_user').on(t.pollId, t.userId),
+]);
+
+// ── بخش B — ردیف ۹ (G7): منابع و ضرایب ارزشیابی چندمنبعی (مثلثی‌سازی) ──────
+// چهار منبع با وزن قابل تنظیم در سطح دانشگاه (یا دورهٔ خاص):
+//   STUDENT      — دانشجوی عادیِ همان کلاس
+//   STUDENT_TOP20 — ۲۰٪ بالای کلاس بر پایهٔ نمرهٔ نهایی (وزنِ بالاتر)
+//   VICE_EDU     — معاون آموزش
+//   DEP_HEAD     — مدیر گروه
+export const evaluation_source_weights = pgTable('evaluation_source_weights', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  // تهی = اعمال سراسریِ دانشگاه؛ مقداردار = مخصوص همان دورهٔ ارزشیابی
+  periodId: integer('periodId').references((): AnyPgColumn => evaluation_periods.id),
+  source: varchar('source', { length: 20 }).notNull(),
+  weight: numeric('weight', { precision: 5, scale: 2 }).notNull().default('1.00'),
+  isActive: integer('isActive').notNull().default(1),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_eval_src_weights_uni').on(t.universityId, t.periodId),
+]);
+
+// ── بخش B — ردیف ۱۰ (G8-الف): پست سازمانی با اعتبار زمانی ──────────────────
+export const org_posts = pgTable('org_posts', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  code: varchar('code', { length: 30 }).notNull(),
+  title: varchar('title', { length: 150 }).notNull(),
+  description: text('description'),
+  isActive: integer('isActive').notNull().default(1),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  unique('uq_org_posts_uni_code').on(t.universityId, t.code),
+]);
+
+export const org_post_assignments = pgTable('org_post_assignments', {
+  id: serial('id').primaryKey(),
+  userId: integer('userId').notNull().references((): AnyPgColumn => users.id),
+  postId: integer('postId').notNull().references((): AnyPgColumn => org_posts.id, { onDelete: 'cascade' }),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt'),
+  isActive: integer('isActive').notNull().default(1),
+  createdAt: timestamp('createdAt').defaultNow(),
+}, (t) => [
+  index('idx_org_post_assign_post').on(t.postId),
+  index('idx_org_post_assign_user').on(t.universityId, t.userId, t.isActive),
+]);
+
+// ── بخش B — ردیف ۱۰ (G8-ب): پنجره‌های تقویم آموزشی (گارد زمانی) ─────────────
+export const term_windows = pgTable('term_windows', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  termId: integer('termId').notNull().references((): AnyPgColumn => academic_terms.id),
+  // ENROLL | LATE_ENROLL | DROP_ADD | EMERGENCY_DROP | EXAMS | THESIS_REVIEW
+  kind: varchar('kind', { length: 30 }).notNull(),
+  title: varchar('title', { length: 150 }).notNull(),
+  audience: varchar('audience', { length: 20 }).notNull().default('STUDENT'), // STUDENT | STAFF | ALL
+  startsAt: timestamp('startsAt').notNull(),
+  endsAt: timestamp('endsAt').notNull(),
+  allowAdminOverride: integer('allowAdminOverride').notNull().default(1),
+  isActive: integer('isActive').notNull().default(1),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  index('idx_term_windows_scope').on(t.universityId, t.termId, t.kind),
+]);
+
+// ── بخش B — ردیف ۱۰ (G8-ج): بازبینی دروس توسط استاد راهنما ──────────────────
+export const enrollment_supervisor_reviews = pgTable('enrollment_supervisor_reviews', {
+  id: serial('id').primaryKey(),
+  enrollmentId: integer('enrollmentId').notNull().references((): AnyPgColumn => enrollments.id, { onDelete: 'cascade' }),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  // کاربرِ بررسی‌کننده (استاد راهنما/مدیر گروه)
+  reviewerUserId: integer('reviewerUserId').notNull().references((): AnyPgColumn => users.id),
+  // SUBMITTED | IN_REVIEW | APPROVED | CHANGED | REJECTED
+  status: varchar('status', { length: 20 }).notNull().default('SUBMITTED'),
+  comment: text('comment'),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+}, (t) => [
+  unique('uq_supervisor_review_enrollment').on(t.enrollmentId),
+  index('idx_supervisor_review_uni').on(t.universityId, t.reviewerUserId),
+]);
+
+// ── بخش B — ردیف ۱۲ (P3-03): درخواست خدمات رفاهی/سلفسرویس دانشجو ────────────
+export const welfare_requests = pgTable('welfare_requests', {
+  id: serial('id').primaryKey(),
+  universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
+  studentId: integer('studentId').notNull().references((): AnyPgColumn => students.id),
+  // وام | کمک‌هزینه | خوابگاه | سبد غذا | سایر
+  kind: varchar('kind', { length: 50 }).notNull(),
+  title: varchar('title', { length: 200 }).notNull(),
+  details: text('details'),
+  // SUBMITTED | UNDER_REVIEW | ACCEPTED | REJECTED | DONE
+  status: varchar('status', { length: 20 }).notNull().default('SUBMITTED'),
+  decisionComment: text('decisionComment'),
+  handledBy: integer('handledBy').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt').defaultNow(),
+  updatedAt: timestamp('updatedAt').defaultNow(),
+  closedAt: timestamp('closedAt'),
+}, (t) => [
+  index('idx_welfare_uni_status').on(t.universityId, t.status),
+  index('idx_welfare_student').on(t.studentId),
 ]);

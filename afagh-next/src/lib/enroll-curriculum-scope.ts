@@ -26,6 +26,8 @@ export interface StudentCurriculumScope {
   reason: ResolutionReason | 'NO_STUDENT';
   versionId: number | null;
   versionCode: string | null;
+  /** TERM_MAPPED = چارت ترم‌به‌ترم، COURSE_LIST = فهرست بدون ترم‌بندی */
+  planningMode: 'TERM_MAPPED' | 'COURSE_LIST';
   /** همهٔ courseIdهای موجود در نسخهٔ برنامه (چارت) */
   courseIds: Set<number>;
   /** courseId → ترم پیشنهادی (recommendedSemester، ۱..۸ / ۹=تابستان)؛ null = بدون ترم مشخص */
@@ -58,6 +60,7 @@ export async function resolveStudentCurriculumScope(
       reason: resolution.reason,
       versionId: null,
       versionCode: null,
+      planningMode: 'TERM_MAPPED',
       courseIds: new Set(),
       recommendedByCourse: new Map(),
       grantedCourseIds,
@@ -65,6 +68,7 @@ export async function resolveStudentCurriculumScope(
   }
 
   const versionId = resolution.version.id;
+  const planningMode = resolution.version.planningMode === 'COURSE_LIST' ? 'COURSE_LIST' : 'TERM_MAPPED';
   const rows = await db
     .select({
       courseId: curriculum_courses.courseId,
@@ -86,6 +90,7 @@ export async function resolveStudentCurriculumScope(
     reason: 'RESOLVED',
     versionId,
     versionCode: resolution.version.versionCode ?? null,
+    planningMode,
     courseIds,
     recommendedByCourse,
     grantedCourseIds,
@@ -127,6 +132,11 @@ export function scopeOfferingsByCurriculum<T extends { courseId: number | null }
     const cid = o.courseId;
     if (cid == null) return false;                  // ارائه بدون درس پیوست → خارج از چارت
     if (!scope.courseIds.has(cid)) return false;    // خارج از چارت → مخفی
+
+    // حالت فهرست بدون ترم‌بندی: مدیر گروه خودش درس‌ها را برای ترم می‌چیند و به
+    // رشته/نیمسال ورود تخصیص می‌دهد؛ بنابراین عضویت در چارت + هدف‌گیریِ ارائه کافی است.
+    if (scope.planningMode === 'COURSE_LIST') return true;
+
     // تخصیص صریح مدیر گروه — تنها راه بازشدنِ درسِ ترم بالاتر (بعد از چک عضویت،
     // پس تخصیص نمی‌تواند درسی از خارج چارت را باز کند).
     if (scope.grantedCourseIds.has(cid)) return true;

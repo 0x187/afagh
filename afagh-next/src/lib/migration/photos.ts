@@ -34,7 +34,7 @@ export type PhotoReport = {
 };
 
 /**
- * افرادی که می‌توانند عکس بگیرند + همهٔ کدهایی که ممکن است نام فایل عکس باشند.
+ * افرادی که می‌توانند عکس بگیرند + همهٔ کد‌هایی که ممکن است نام فایل عکس باشند.
  * (یک نفر می‌تواند هم دانشجو باشد هم کارمند؛ کدهایش کنار هم جمع می‌شوند.)
  */
 export async function photoPeople(scope: PhotoScope): Promise<PhotoPerson[]> {
@@ -151,12 +151,12 @@ export async function importPhotoArchive(
       // خطای اتصال به انبار فایل یعنی هیچ عکسی ذخیره نخواهد شد؛ ادامهٔ حلقه
       // فقط هزاران خطای تکراری تولید می‌کند.
       if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|connect/i.test(msg)) {
-        report.errors.push(`اتصال به انبار فایل (Object Storage) برقرار نشد: ${msg} — عکس‌ها ذخیره نشدند. سرویس MinIO/S3 و متغیرهای S3_ENDPOINT/S3_ACCESS_KEY را بررسی کنید.`);
+        report.errors.push(`اتصال به انبار فایل (Object Storage) برقرار نشد: ${msg} — عکس‌ها ذخیره نشدند. سرویس MinIO/S3 و متغیر‌های S3_ENDPOINT/S3_ACCESS_KEY را بررسی کنید.`);
         break;
       }
       report.errors.push(`ذخیرهٔ «${m.path}» ناموفق بود: ${msg}`);
       if (report.errors.length > 20) {
-        report.errors.push('… ادامهٔ خطاها نمایش داده نشد.');
+        report.errors.push('… ادامهٔ خطا‌ها نمایش داده نشد.');
         break;
       }
     }

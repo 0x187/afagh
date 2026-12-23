@@ -91,7 +91,7 @@ export default function OpenCoursesClient({
     e.preventDefault();
     if (!checkoutCourse) return;
     if (!fullName || !mobile || !nationalId) {
-      notify('لطفاً تمامی فیلدهای الزامی (نام و نام‌خانوادگی، کدملی و شماره همراه) را تکمیل فرمایید.', 'error');
+      notify('لطفاً تمامی فیلد‌های الزامی (نام و نام‌خانوادگی، کدملی و شماره همراه) را تکمیل فرمایید.', 'error');
       return;
     }
 
@@ -106,7 +106,7 @@ export default function OpenCoursesClient({
         discountCode: discountCode.trim() || undefined,
       });
       if (!res.ok) {
-        notify(res.error || 'ثبت‌نام ناموفق بود.', 'error');
+        notify(((res.error || 'ثبت‌نام ناموفق بود.') + ((res as any).nextStep ? ' ' + (res as any).nextStep : '')), 'error');
         return;
       }
       setPaymentSuccessData({
@@ -122,7 +122,7 @@ export default function OpenCoursesClient({
       setDiscountAmount(0);
       setDiscountAppliedCode('');
     } catch {
-      notify('خطا در ارتباط با سرور.', 'error');
+      notify('ارتباط با سامانه برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.', 'error');
     } finally {
       setIsProcessingPayment(false);
     }
@@ -165,7 +165,7 @@ export default function OpenCoursesClient({
               href="/verify-certificate"
               className="px-3.5 py-1.5 rounded-xl bg-indigo-950 hover:bg-indigo-900 text-indigo-200 border border-indigo-800 text-xs font-bold transition flex items-center gap-1.5"
             >
-              <span>🔍 استعلام اصالت گواهینامه</span>
+              <span><span aria-hidden="true">🔍</span> استعلام اصالت گواهینامه</span>
             </Link>
             <Link prefetch={false}
               href="/login"
@@ -181,7 +181,8 @@ export default function OpenCoursesClient({
       <section className="relative overflow-hidden py-12 px-4 bg-gradient-to-b from-indigo-950/90 via-slate-900 to-slate-900 border-b border-indigo-900/40">
         <div className="max-w-4xl mx-auto text-center space-y-4">
           <span className="px-3 py-1 rounded-full text-xs font-black bg-amber-400/20 text-amber-300 border border-amber-400/30 inline-block">
-            🚀 ثبت‌نام ترم پاییز و زمستان ۱۴۰۵ آغاز شد
+            
+            <span aria-hidden="true">🚀</span> ثبت‌نام ترم پاییز و زمستان ۱۴۰۵ آغاز شد
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-white leading-tight">
             توسعه مهارت‌های کاربردی بازار کار با اساتید برتر صنعت
@@ -217,7 +218,7 @@ export default function OpenCoursesClient({
                   : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700/60'
               }`}
             >
-              {cat === 'ALL' ? '🌐 همه دوره‌ها' : cat}
+              {cat === 'ALL' ? <><span aria-hidden="true">{"🌐"}</span>{" همه دوره‌ها"}</> : cat}
             </button>
           ))}
         </div>
@@ -254,20 +255,20 @@ export default function OpenCoursesClient({
                     </p>
                   </div>
 
-                  <p className="text-xs text-slate-300 line-clamp-2 leading-5">{course.description}</p>
+                  {/* توضیح در hover از طریق title */}
 
                   {/* Course Metadata */}
                   <div className="bg-slate-900/80 rounded-2xl p-3 border border-slate-800/80 space-y-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">👤 مدرس دوره:</span>
+                      <span className="text-slate-400"><span aria-hidden="true">👤</span> مدرس دوره:</span>
                       <span className="font-bold text-slate-200">{course.instructorName}</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">⏱️ طول دوره:</span>
+                      <span className="text-slate-400"><span aria-hidden="true">⏱️</span> طول دوره:</span>
                       <span className="font-mono font-bold text-amber-300">{faNum(course.hours)} ساعت تخصصی</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">📅 زمان برگزاری:</span>
+                      <span className="text-slate-400"><span aria-hidden="true">📅</span> زمان برگزاری:</span>
                       <span className="text-slate-200 text-2xs">{course.scheduleText}</span>
                     </div>
                   </div>
@@ -357,19 +358,19 @@ export default function OpenCoursesClient({
 
             <div className="space-y-3 text-xs leading-6 text-slate-300">
               <div>
-                <h4 className="font-bold text-white mb-1">📖 درباره دوره:</h4>
+                <h4 className="font-bold text-white mb-1"><span aria-hidden="true">📖</span> درباره دوره:</h4>
                 <p>{selectedCourseForDetail.description}</p>
               </div>
 
               <div>
-                <h4 className="font-bold text-white mb-1">👨‍🏫 مدرس و رزومه:</h4>
+                <h4 className="font-bold text-white mb-1"><span aria-hidden="true">👨‍🏫</span> مدرس و رزومه:</h4>
                 <p className="bg-slate-950 p-3 rounded-2xl border border-slate-800 text-slate-300">
                   <b className="text-indigo-300">{selectedCourseForDetail.instructorName}</b>: {selectedCourseForDetail.instructorBio}
                 </p>
               </div>
 
               <div>
-                <h4 className="font-bold text-white mb-1.5">📑 سرفصل‌های آموزشی دوره:</h4>
+                <h4 className="font-bold text-white mb-1.5"><span aria-hidden="true">📑</span> سرفصل‌های آموزشی دوره:</h4>
                 <ul className="space-y-1.5 list-disc list-inside bg-slate-950 p-3.5 rounded-2xl border border-slate-800">
                   {selectedCourseForDetail.syllabus.map((s, i) => (
                     <li key={i} className="text-slate-200">
@@ -537,12 +538,12 @@ export default function OpenCoursesClient({
                 >
                   {isProcessingPayment ? (
                     <>
-                      <span className="animate-spin text-sm">⏳</span>
+                      <span className="animate-spin text-sm"><span aria-hidden="true">⏳</span></span>
                       <span>در حال اتصال به درگاه پرداخت شاپرک...</span>
                     </>
                   ) : (
                     <>
-                      <span>💳 پرداخت و ثبت‌نام قطعی</span>
+                      <span><span aria-hidden="true">💳</span> پرداخت و ثبت‌نام قطعی</span>
                     </>
                   )}
                 </button>

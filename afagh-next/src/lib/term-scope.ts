@@ -66,7 +66,7 @@ export function filterTeachingTerms<T extends { termType?: string | null }>(
 }
 
 export function termSemesterIndex(termCode: string | null | undefined): number {
-  // ارقام فارسی/عربی هم پذیرفته شود (کدهای مهاجرت‌شده از سما)
+  // ارقام فارسی/عربی هم پذیرفته شود (کد‌های مهاجرت‌شده از سما)
   const last = toEnDigits((termCode ?? '').trim()).slice(-1);
   const index = SEMESTER_INDEX[last];
   return index === undefined ? 3 : index;
@@ -81,7 +81,7 @@ export function termAcademicYear(term: TermCodeLike): number | null {
 }
 
 export function termCodeNumber(termCode: string | null | undefined): number {
-  // ارقام فارسی/عربی → لاتین (کدهای مهاجرت‌شده از سما با ارقام فارسی
+  // ارقام فارسی/عربی → لاتین (کد‌های مهاجرت‌شده از سما با ارقام فارسی
   // ذخیره شده‌اند و Number() روی آن‌ها NaN می‌دهد — منجر به محاسبهٔ اشتباه
   // شمارهٔ ترم و مرتب‌سازی خراب می‌شده).
   const parsed = Number(toEnDigits((termCode ?? '').trim()));
@@ -295,7 +295,7 @@ export function termOrdinalForEntry(opts: {
   const entryCode = Number(`${entryYear}${entryTerm ?? 1}`);
   const targetCode = termCodeNumber(targetTermCode);
   if (!Number.isFinite(entryCode) || !Number.isFinite(targetCode) || targetCode === Number.NEGATIVE_INFINITY) return null;
-  // شمارهٔ ترم را مستقیماً از کدهای ترم حساب می‌کنیم (هر سال = ۲ نیمسال):
+  // شمارهٔ ترم را مستقیماً از کد‌های ترم حساب می‌کنیم (هر سال = ۲ نیمسال):
   // ورودی ۱۴۰۳۲ → ۴ نیمسال پس از مبدأ، ۱۴۰۵۱ → ۷ نیمسال ⇒ اختلاف + ۱ = ترم ۴.
   // این روش مستقل از این است که دانشگاه چه تعداد ترم را در جدول ثبت کرده باشد
   // (پیش‌تر به‌خاطر کوتاه‌بودن فهرستِ ترم‌ها، همیشه «ترم ۱» نمایش می‌داد).

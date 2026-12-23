@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const log = createLogger({ mod: 'cron.workflow-events' });
 const ACTION = 'CRON_WORKFLOW_EVENTS';
 
-// اجرای دوبارهٔ رویدادهای ناموفق موتور گردش کار.
+// اجرای دوبارهٔ رویداد‌های ناموفق موتور گردش کار.
 // اثر تجاری یک پروندهٔ تأییدشده (مثلاً ثبت درس تطبیق‌شده در کارنامه) اگر وسط کار
 // خطا داده باشد، در جدول workflow_events با وضعیت FAILED می‌ماند و این job آن
 // را دوباره اجرا می‌کند.
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) return auth.res;
 
   // limit از query می‌آید و پیش از این بی‌سقف بود: Number('1e9') متناهی است و
-  // می‌شد یک درخواست را به «اجرای همهٔ رویدادهای ناموفق» تبدیل کرد. بازهٔ ۱..۲۰۰.
+  // می‌شد یک درخواست را به «اجرای همهٔ رویداد‌های ناموفق» تبدیل کرد. بازهٔ ۱..۲۰۰.
   const rawLimit = Number(req.nextUrl.searchParams.get('limit') ?? 50);
   const limit = Number.isFinite(rawLimit)
     ? Math.min(200, Math.max(1, Math.trunc(rawLimit)))
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ...result, ok: true, durationMs });
   } catch (e) {
     log.error('cron_workflow_events_failed', { error: (e as Error)?.message });
-    return NextResponse.json({ ok: false, error: 'اجرای دوبارهٔ رویدادها ناموفق بود؛ دوباره تلاش کنید.' }, { status: 500 });
+    return NextResponse.json({ ok: false, error: 'اجرای دوبارهٔ رویداد‌ها ناموفق بود؛ دوباره تلاش کنید.' }, { status: 500 });
   }
 }
 
@@ -90,6 +90,6 @@ export async function GET(req: NextRequest) {
     ok: true,
     dryRun: true,
     status: 'آماده',
-    hint: 'اجرای دوبارهٔ رویدادها فقط با POST انجام می‌شود (پارامتر limit، بازهٔ ۱ تا ۲۰۰).',
+    hint: 'اجرای دوبارهٔ رویداد‌ها فقط با POST انجام می‌شود (پارامتر limit، بازهٔ ۱ تا ۲۰۰).',
   });
 }

@@ -1,24 +1,18 @@
+import { toJalaliDisplay } from '@/lib/shamsi';
 import { verifyTranscript } from '@/lib/verification';
 import { studentPhotoDataUrl, universityBrand } from '@/lib/verify-assets';
 import NationalIdCheck from '@/components/NationalIdCheck';
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
 const faNum = (n: unknown) =>
   n === null || n === undefined || n === '' ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
-const jdate = (d: string | Date | null | undefined) => {
-  if (!d) return '—';
-  const date = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(date.getTime())) return '—';
-  const { jy, jm, jd } = toJalaliFromDate(date);
-  return faDigits(`${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`);
-};
+const jdate = (d: string | Date | null | undefined) => toJalaliDisplay(d);
 
 /**
  * استعلام برخط کارنامهٔ تحصیلی — بدون نیاز به ورود؛ مقصد QR روی کارنامهٔ چاپی.
- * توکن باید امضای HMAC سامانه را داشته باشد؛ واحدها و معدل زنده از موتور قوانین
+ * توکن باید امضای HMAC سامانه را داشته باشد؛ واحد‌ها و معدل زنده از موتور قوانین
  * آموزشی خوانده می‌شود و توکن نامعتبر/منقضی صریحاً رد می‌شود.
  */
 export default async function VerifyTranscriptPage({ params }: { params: Promise<{ token: string }> }) {
@@ -49,7 +43,10 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
   ]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4 font-sans" dir="rtl">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-100 p-4 font-sans" dir="rtl">
+      <header className="sticky top-0 z-40 mb-4 w-full border-b border-slate-200 bg-white py-3 print:hidden">
+        <p className="text-sm font-black text-slate-900">کارنامهٔ تحصیلی معتبر است</p>
+      </header>
       <div className="w-full max-w-2xl space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl">
         {/* سربرگ: ارم دانشگاه + عنوان + عکس دانشجو (برای تطبیق هویت) */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
@@ -61,7 +58,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
             )}
             <div>
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-50 text-sm text-emerald-600">✓</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-50 text-sm text-emerald-600" aria-hidden>✓</span>
                 <h1 className="text-base font-black text-slate-900">کارنامهٔ تحصیلی معتبر است</h1>
               </div>
               <p className="mt-1 text-xs text-slate-500">{brand.title ?? 'دانشگاه غیرانتفاعی آفاق ارومیه'} — استعلام برخط</p>
@@ -72,8 +69,8 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
               <img src={photo} alt="عکس دانشجو" className="h-24 w-20 rounded-xl border-2 border-slate-200 object-cover shadow-sm" />
             ) : (
               <div className="flex h-24 w-20 flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400">
-                <span className="text-2xl">👤</span>
-                <span className="mt-1 text-[9px] font-bold">بدون عکس</span>
+                <span className="text-2xl" aria-hidden>👤</span>
+                <span className="mt-1 text-xs font-bold">بدون عکس</span>
               </div>
             )}
           </div>
@@ -89,7 +86,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
             ['سال ورود', res.entryYear ? faNum(res.entryYear) : '—'],
           ].map(([k, v]) => (
             <div key={String(k)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <dt className="text-3xs font-bold text-slate-500">{k}</dt>
+              <dt className="text-xs font-bold text-slate-500 lg:text-3xs">{k}</dt>
               <dd className="mt-0.5 font-black text-slate-800" dir={k === 'کد ملی' || k === 'شمارهٔ دانشجویی' ? 'ltr' : undefined}>{v}</dd>
             </div>
           ))}
@@ -97,37 +94,38 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
 
         <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
-            <p className="text-3xs font-bold text-emerald-700">معدل کل</p>
+            <p className="text-xs font-bold text-emerald-700 lg:text-3xs">معدل کل</p>
             <p className="mt-1 text-lg font-black text-emerald-800">{faNum(res.gpa)}</p>
           </div>
           <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-3">
-            <p className="text-3xs font-bold text-sky-700">واحد گذرانده</p>
+            <p className="text-xs font-bold text-sky-700 lg:text-3xs">واحد گذرانده</p>
             <p className="mt-1 text-lg font-black text-sky-800">{faNum(res.passedUnits)}</p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-            <p className="text-3xs font-bold text-slate-600">واحد محاسبه‌شده</p>
+            <p className="text-xs font-bold text-slate-600 lg:text-3xs">واحد محاسبه‌شده</p>
             <p className="mt-1 text-lg font-black text-slate-800">{faNum(res.totalUnits)}</p>
           </div>
           <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-3">
-            <p className="text-3xs font-bold text-indigo-700">وضعیت تحصیلی (کل)</p>
+            <p className="text-xs font-bold text-indigo-700 lg:text-3xs">وضعیت تحصیلی (کل)</p>
             <p className="mt-1 text-sm font-black text-indigo-800">{res.statusLabel}</p>
           </div>
         </div>
 
         {/* وضعیت ترم‌به‌ترم: معدل، واحد و مشروطی همان نیمسال */}
-        <div className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
           <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-2xs font-black text-slate-700">
             وضعیت تحصیلی در هر نیمسال <span className="font-normal text-slate-500">(مرز مشروطی این مقطع: {faNum(res.probationThreshold)})</span>
           </div>
           {res.terms.length ? (
             <table className="w-full text-xs rt">
+              <caption className="sr-only">وضعیت ترم‌به‌ترم تحصیلی</caption>
               <thead>
                 <tr className="bg-slate-100 text-3xs text-slate-600">
-                  <th className="p-2 text-right">نیمسال</th>
-                  <th className="p-2">معدل ترم</th>
-                  <th className="p-2">واحد محاسبه‌شده</th>
-                  <th className="p-2">واحد گذرانده</th>
-                  <th className="p-2">وضعیت</th>
+                  <th scope="col" className="p-2 text-right">نیمسال</th>
+                  <th scope="col" className="p-2">معدل ترم</th>
+                  <th scope="col" className="p-2">واحد محاسبه‌شده</th>
+                  <th scope="col" className="p-2">واحد گذرانده</th>
+                  <th scope="col" className="p-2">وضعیت</th>
                 </tr>
               </thead>
               <tbody>
@@ -151,6 +149,15 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
           )}
         </div>
 
+        {res.issuer ? (
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600 lg:text-3xs">
+            <b>صادرکنندهٔ این نسخه: </b>{res.issuer.name} — {res.issuer.roleTitle}
+            {res.issuer.self
+              ? ' · صدور خودکار از کارتابل دانشجو (بدون تأیید کارشناس)'
+              : ' · صادرشده از کارتابل کارشناس/مدیر سامانه'}
+          </p>
+        ) : null}
+
         <NationalIdCheck token={token} />
 
         {res.otherRecords.length > 0 && (
@@ -161,7 +168,7 @@ export default async function VerifyTranscriptPage({ params }: { params: Promise
           </div>
         )}
 
-        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-3xs leading-5 text-slate-500">
+        <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500 lg:text-3xs">
           اعداد این صفحه به‌صورت زنده از موتور قوانین آموزشی سامانه خوانده می‌شود (سیاست معدل: {res.policy || '—'}).
           زمان استعلام: {jdate(res.checkedAt)}.{' '}
           {res.pinned

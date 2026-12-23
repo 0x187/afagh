@@ -164,7 +164,7 @@ export async function getTodayLiveClasses(opts?: {
   const offeringIds = rows.map(r => r.offeringId);
   const classroomIds = rows.map(r => r.classroomId);
 
-  const [recordings, schedulesToday, sessionsToday] = await Promise.all([
+  const [recordings, scheduleRows, sessionsToday] = await Promise.all([
     db
       .select({ classroomId: virtual_class_recordings.classroomId, n: sql<number>`count(*)::int` })
       .from(virtual_class_recordings)
@@ -173,17 +173,12 @@ export async function getTodayLiveClasses(opts?: {
     db
       .select({
         offeringId: schedules.offeringId,
+        dayOfWeek: schedules.dayOfWeek,
         startTime: schedules.startTime,
         endTime: schedules.endTime,
       })
       .from(schedules)
-      .where(
-        and(
-          inArray(schedules.offeringId, offeringIds),
-          eq(schedules.scheduleType, 'CLASS'),
-          eq(schedules.dayOfWeek, jalaliWeekdayIndex(new Date())),
-        ),
-      ),
+      .where(and(inArray(schedules.offeringId, offeringIds), eq(schedules.scheduleType, 'CLASS'))),
     db
       .select({
         offeringId: class_sessions.offeringId,
@@ -195,13 +190,46 @@ export async function getTodayLiveClasses(opts?: {
   ]);
 
   const recordingCount = new Map(recordings.map(r => [r.classroomId, Number(r.n)]));
+  const now = new Date();
+  const todayDow = jalaliWeekdayIndex(now);
+  const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const timeOf = new Map<number, { start: string; end: string }>();
+
+  // نیمسال جاری: جلسات امروز (در حال برگزاری) — نزدیکترین جلسه به زمان فعلی
+  const todaySessionsByOffering = new Map<number, { start: string; end: string }[]>();
   for (const s of sessionsToday) {
-    timeOf.set(s.offeringId, { start: String(s.startTime).slice(0, 5), end: String(s.endTime).slice(0, 5) });
+    const item = { start: String(s.startTime).slice(0, 5), end: String(s.endTime).slice(0, 5) };
+    const list = todaySessionsByOffering.get(s.offeringId) ?? [];
+    list.push(item);
+    todaySessionsByOffering.set(s.offeringId, list);
   }
-  for (const s of schedulesToday) {
-    if (timeOf.has(s.offeringId)) continue;
-    timeOf.set(s.offeringId, { start: String(s.startTime).slice(0, 5), end: String(s.endTime).slice(0, 5) });
+  for (const [offeringId, list] of todaySessionsByOffering) {
+    list.sort((a, b) => a.start.localeCompare(b.start));
+    const upcoming = list.find(s => s.end >= nowHHMM) ?? list[list.length - 1];
+    if (upcoming) timeOf.set(offeringId, upcoming);
+  }
+
+  // بازگشتی: نزدیکترین جلسهٔ آینده از جدول برنامه (امروز و روز‌های بعد)
+  const schedByOffering = new Map<number, { dayOfWeek: number; start: string; end: string }[]>();
+  for (const s of scheduleRows) {
+    const list = schedByOffering.get(s.offeringId) ?? [];
+    list.push({
+      dayOfWeek: Number(s.dayOfWeek),
+      start: String(s.startTime).slice(0, 5),
+      end: String(s.endTime).slice(0, 5),
+    });
+    schedByOffering.set(s.offeringId, list);
+  }
+  for (const [offeringId, list] of schedByOffering) {
+    if (timeOf.has(offeringId)) continue;
+    let best: { start: string; end: string; score: number } | null = null;
+    for (const s of list) {
+      const dayDelta = (s.dayOfWeek - todayDow + 7) % 7;
+      const isTodayPast = dayDelta === 0 && s.end < nowHHMM;
+      const score = (isTodayPast ? 7 : dayDelta) * 24 * 60 + Number(s.start.slice(0, 2)) * 60 + Number(s.start.slice(3, 5));
+      if (!best || score < best.score) best = { start: s.start, end: s.end, score };
+    }
+    if (best) timeOf.set(offeringId, { start: best.start, end: best.end });
   }
 
   return rows.map(r => ({
@@ -210,8 +238,8 @@ export async function getTodayLiveClasses(opts?: {
     courseTitle: r.courseTitle,
     professorName: r.professorName || '—',
     meetingId: r.meetingId,
-    startTime: timeOf.get(r.offeringId)?.start ?? '—',
-    endTime: timeOf.get(r.offeringId)?.end ?? '—',
+    startTime: timeOf.get(r.offeringId)?.start ?? '?',
+    endTime: timeOf.get(r.offeringId)?.end ?? '?',
     isRunning: (r.isRunning ?? 0) === 1,
     activeParticipantsCount: Number(r.activeParticipantsCount ?? 0),
     recordingsCount: recordingCount.get(r.classroomId) ?? 0,

@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { recordPosSale, voidPosTransaction, getPosTransactions } from '@/lib/pos-actions';
+import { POS_ENTRY_MODE_FA, POS_TXN_STATUS_FA, POS_TXN_TYPE_FA, posLabel } from '@/lib/pos-labels';
+import { formatJalaliDateTime, formatJalaliTime } from '@/lib/calendar';
 
 type Terminal = {
   id: number;
@@ -56,7 +58,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
   async function handleSale(e: React.FormEvent) {
     e.preventDefault();
     if (!saleForm.studentCode || !saleForm.amount || !saleForm.stan || !saleForm.cardPan) {
-      setMsg({ ok: false, text: 'تمام فیلدهای ستاره‌دار الزامی هستند' });
+      setMsg({ ok: false, text: 'تمام فیلد‌های ستاره‌دار الزامی هستند' });
       return;
     }
     setPending(true);
@@ -123,7 +125,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
               tab === t ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            {t === 'sale' && '💳 فروش'}, {t === 'void' && '↩️ ویدی'}, {t === 'history' && '📋 تاریخچه'}
+            {t === 'sale' && <><span aria-hidden="true">{"💳"}</span>{" فروش"}</>}, {t === 'void' && <><span aria-hidden="true">{"↩️"}</span>{" ویدی"}</>}, {t === 'history' && <><span aria-hidden="true">{"📋"}</span>{" تاریخچه"}</>}
           </button>
         ))}
       </div>
@@ -131,7 +133,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
       <div className="flex items-center justify-between text-xs text-slate-500">
         <span className="font-medium text-slate-700">{terminal.title}</span>
         <span className={terminal.lastHeartbeatAt ? 'text-emerald-600' : 'text-rose-600'}>
-          {terminal.lastHeartbeatAt ? `🟢 آنلاین (${new Date(terminal.lastHeartbeatAt).toLocaleString('fa-IR')})` : '🔴 آفلاین'}
+          {terminal.lastHeartbeatAt ? `🟢 آنلاین (${formatJalaliDateTime(terminal.lastHeartbeatAt)})` : <><span aria-hidden="true">{"🔴"}</span>{" آفلاین"}</>}
         </span>
       </div>
       <p className="text-2xs text-slate-500">مکان: {terminal.location ?? 'تعیین نشده'} | TID: {terminal.terminalId} | MID: {terminal.merchantId}</p>
@@ -190,7 +192,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
             </label>
           </div>
           <button type="submit" disabled={pending} className={`${btnCls} w-full sm:w-auto`}>
-            {pending ? '⏳ در حال ثبت...' : '✅ ثبت پرداخت'}
+            {pending ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ثبت..."}</> : <><span aria-hidden="true">{"✅"}</span>{" ثبت پرداخت"}</>}
           </button>
         </form>
       )}
@@ -199,7 +201,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
       {tab === 'void' && (
         <form onSubmit={e => { e.preventDefault(); handleVoid(); }} className="space-y-3">
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs text-amber-800 mb-3">⚠️ ویدی تراکنش: مبلغ از حساب دانشجو کسر و تراکنش اصلی باطل می‌شود. فقط در همان روز و با مجوز مدیر صندوق انجام دهید.</p>
+            <p className="text-xs text-amber-800 mb-3"><span aria-hidden="true">⚠️</span> ویدی تراکنش: مبلغ از حساب دانشجو کسر و تراکنش اصلی باطل می‌شود. فقط در همان روز و با مجوز مدیر صندوق انجام دهید.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className={labelCls}>
                 STAN تراکنش اصلی *
@@ -211,7 +213,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
               </label>
             </div>
             <button type="submit" disabled={pending} className={`${dangerBtn} w-full sm:w-auto`}>
-              {pending ? '⏳ در حال ویدی...' : '↩️ ویدی تراکنش'}
+              {pending ? <><span aria-hidden="true">{"⏳"}</span>{" در حال ویدی..."}</> : <><span aria-hidden="true">{"↩️"}</span>{" ویدی تراکنش"}</>}
             </button>
           </div>
         </form>
@@ -221,22 +223,23 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
       {tab === 'history' && (
         <div className="space-y-3">
           <button onClick={loadHistory} disabled={pending} className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
-            {pending ? '⏳ بارگذاری...' : '🔄 بارگذاری مجدد'}
+            {pending ? <><span aria-hidden="true">{"⏳"}</span>{" بارگذاری..."}</> : <><span aria-hidden="true">{"🔄"}</span>{" بارگذاری مجدد"}</>}
           </button>
           {history.length === 0 ? (
             <p className="text-center text-slate-500 py-4 text-xs">تراکنشی یافت نشد</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-right text-2xs rt">
+                <caption className="sr-only">تاریخچهٔ تراکنش‌های پایانه</caption>
                 <thead>
                   <tr className="border-b border-slate-100 text-slate-500">
-                    <th className="pb-1">STAN</th>
-                    <th className="pb-1">مبلغ</th>
-                    <th className="pb-1">نوع</th>
-                    <th className="pb-1">روش</th>
-                    <th className="pb-1">وضعیت</th>
-                    <th className="pb-1">دانشجو</th>
-                    <th className="pb-1">زمان</th>
+                    <th scope="col" className="pb-1">STAN</th>
+                    <th scope="col" className="pb-1">مبلغ</th>
+                    <th scope="col" className="pb-1">نوع</th>
+                    <th scope="col" className="pb-1">روش</th>
+                    <th scope="col" className="pb-1">وضعیت</th>
+                    <th scope="col" className="pb-1">دانشجو</th>
+                    <th scope="col" className="pb-1">زمان</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -245,21 +248,21 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
                       <td className="py-1 font-mono text-slate-700">{tx.stan}</td>
                       <td className="py-1 font-bold text-slate-800">{fa(Number(tx.amount))}</td>
                       <td className="py-1">
-                        <span className={`inline-block px-1 py-0.5 rounded text-[9px] font-medium ${
+                        <span className={`inline-block px-1 py-0.5 rounded text-2xs font-medium ${
                           tx.txnType === 'SALE' ? 'bg-emerald-50 text-emerald-700' :
                           tx.txnType === 'REFUND' ? 'bg-amber-50 text-amber-700' :
                           'bg-rose-50 text-rose-700'
-                        }`}>{tx.txnType}</span>
+                        }`}>{posLabel(POS_TXN_TYPE_FA, tx.txnType)}</span>
                       </td>
-                      <td className="py-1 text-slate-600">{tx.entryMode}</td>
+                      <td className="py-1 text-slate-600">{posLabel(POS_ENTRY_MODE_FA, tx.entryMode)}</td>
                       <td className="py-1">
-                        <span className={`inline-block px-1 py-0.5 rounded text-[9px] font-medium ${
+                        <span className={`inline-block px-1 py-0.5 rounded text-2xs font-medium ${
                           tx.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' :
                           'bg-rose-50 text-rose-700'
-                        }`}>{tx.status}</span>
+                        }`}>{posLabel(POS_TXN_STATUS_FA, tx.status)}</span>
                       </td>
                       <td className="py-1 text-slate-600">{tx.studentCode}</td>
-                      <td className="py-1 text-slate-500">{new Date(tx.createdAt).toLocaleTimeString('fa-IR')}</td>
+                      <td className="py-1 text-slate-500">{formatJalaliTime(tx.createdAt)}</td>
                     </tr>
                   ))}
                 </tbody>

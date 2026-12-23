@@ -17,12 +17,18 @@ import {
   universities,
 } from '@/db/schema';
 import { getSetting } from '@/lib/settings';
+import { formatJalaliDate } from '@/lib/calendar';
+import { contractTypeLabel } from '@/lib/professor-labels';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import VirtualClassroomWidget from '@/components/VirtualClassroomWidget';
 import MessengerOnboardBanner from '@/components/MessengerOnboardBanner';
+import AnnouncementsBanner from '@/components/AnnouncementsBanner';
+import { getActiveAnnouncementsFor } from '@/lib/announcements';
 import PanelHero from '@/components/PanelHero';
+import Icon from '@/components/ui/Icon';
 import { getTodayLiveClasses, hasVirtualClassroomSetup } from '@/lib/moodle-bbb';
 import { professorTermFilter } from '@/lib/professor-term-filter';
+import { listInboxForUser } from '@/lib/message-center';
 import {
   getProfessorMergedClasses,
   mergedDisplayTitle,
@@ -35,7 +41,7 @@ export const dynamic = 'force-dynamic';
 const faNum = (n: any) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
 
 const faDate = (d: Date | string | null | undefined) =>
-  d ? new Date(d).toLocaleDateString('fa-IR') : null;
+  d ? formatJalaliDate(d) : null;
 
 export default async function ProfessorHome() {
   const user = await requireRole(['PROFESSOR']);
@@ -43,6 +49,7 @@ export default async function ProfessorHome() {
   if (!me) return <p className="card">پروندهٔ هیئت علمی یافت نشد.</p>;
 
   const universityId = me.universityId ?? user.universityId ?? null;
+  const activeAnnouncements = await getActiveAnnouncementsFor(universityId, 'PROFESSOR').catch(() => []);
 
   const [termFilter, liveSessions, vcConfigured, uniRows] = await Promise.all([
     professorTermFilter(universityId),
@@ -58,7 +65,7 @@ export default async function ProfessorHome() {
   const [uniRow] = uniRows;
   const needLogoFallback = !uniRow?.logoUrl;
 
-  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows] = await Promise.all([
+  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows, inboxPreview, onlineExamDashboardShow] = await Promise.all([
     term ? getProfessorMergedClasses(me.id, term.id, universityId) : Promise.resolve(null),
     term
       ? db.select({ id: professor_term_contracts.id, contractType: professor_term_contracts.contractType, baseDutyUnits: professor_term_contracts.baseDutyUnits })
@@ -79,7 +86,14 @@ export default async function ProfessorHome() {
       ? db.select({ n: count() }).from(professor_availabilities)
           .where(and(eq(professor_availabilities.staffId, me.id), eq(professor_availabilities.termId, term.id)))
       : Promise.resolve([]),
+    // پیش‌نمایش صندوق پیام برای «وظیفهٔ بعدی» — فقط شمارش خوانده‌نشده لازم
+    // است، پس صفحه‌اول با اندازهٔ ۱ گرفته می‌شود (همان الگوی کارتابل دانشجو).
+    !demo && universityId
+      ? listInboxForUser(user.id, universityId, 1, 1).catch(() => null)
+      : Promise.resolve(null),
+    getSetting('ONLINE_EXAM_DASHBOARD_SHOW').catch(() => '1'),
   ]);
+  const showOnlineExamCard = onlineExamDashboardShow !== '0';
   const availabilityCount = Number(availabilityRows?.[0]?.n ?? 0);
   const universityLogoUrl = uniRow?.logoUrl || logoFallback || null;
 
@@ -101,6 +115,12 @@ export default async function ProfessorHome() {
     : termDocs.length > 0
       ? 'PENDING'
       : 'NONE';
+
+  // داده‌های «وظیفهٔ بعدی» — همه از همین صفحه: جلسهٔ زندهٔ امروز (همان
+  // منبعی که ویجت کلاس مجازی می‌خواند)، شمارش پیام خوانده‌نشده و وضعیت
+  // امضای سند و ساعات حضور این ترم که بالا محاسبه شده‌اند.
+  const unreadCount = inboxPreview?.unreadCount ?? 0;
+  const runningSession = (demo ? DEMO_LIVE_SESSIONS : liveSessions).find(s => s.isRunning) ?? null;
 
   const termTitle = demo ? DEMO_TERM_TITLE : term?.title ?? '';
 
@@ -195,222 +215,241 @@ export default async function ProfessorHome() {
   ];
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="flex flex-col gap-6" dir="rtl">
+
+      {/* اعلان‌های زمان‌بندی‌شدهٔ فعال دانشگاه (P1-06) */}
+      <div className="order-6 lg:order-1">
+        <AnnouncementsBanner items={activeAnnouncements} />
+      </div>
 
       {/* ویجت کلاس مجازی فقط وقتی رندر می‌شود که در سامانه برای این استاد
           اتاق کلاس آنلاین تعریف شده باشد. اگر Moodle/BBB راه‌اندازی نشده
           باشد، این بلوک به‌کل از داشبورد حذف می‌شود (نه با پیام «خالی»). */}
       {(demo || vcConfigured) && (
-        <VirtualClassroomWidget
-          user={{ id: user.id, name: user.name, role: 'PROFESSOR' }}
-          initialSessions={demo ? DEMO_LIVE_SESSIONS : liveSessions}
-          recordings={demo ? DEMO_RECORDINGS : undefined}
-        />
+        <div className="order-7 lg:order-2">
+          <VirtualClassroomWidget
+            user={{ id: user.id, name: user.name, role: 'PROFESSOR' }}
+            initialSessions={demo ? DEMO_LIVE_SESSIONS : liveSessions}
+            recordings={demo ? DEMO_RECORDINGS : undefined}
+          />
+        </div>
       )}
 
       {/* ── ویترینِ صفحهٔ اول ────────────────────────────────────────────────
           پیش‌تر یک نوارِ چهارکاشیِ تخت بود که هم بی‌عنوان شروع می‌شد و هم از
           سربرگ جدا افتاده بود؛ حالا عنوان/نیمسال و همان چهار عدد در یک بلوکِ
           واحد و هم‌تراز با ویترینِ سه کارتابل دیگر. */}
-      <PanelHero
-        tone="indigo"
-        icon="🎓"
-        eyebrow="کارتابل استاد"
-        title="میز کار استاد"
-        subtitle={
-          term?.title
-            ? `نیمسال جاری: ${term.title} — خلاصهٔ تدریس، حضور، قرارداد و مهلت نمرات شما`
-            : 'نیمسال جاری برای شما تعیین نشده است؛ در صورت نیاز با آموزش تماس بگیرید.'
-        }
-        stats={stats.map(s => ({ label: s.label, value: s.value, tone: s.tone, title: s.title }))}
-      />
+      <div className="order-3">
+        <PanelHero
+          tone="indigo"
+          icon="🎓"
+          eyebrow="کارتابل استاد"
+          title="میز کار استاد"
+          subtitle={
+            term?.title
+              ? `نیمسال جاری: ${term.title} — خلاصهٔ تدریس، حضور، قرارداد و مهلت نمرات شما`
+              : 'نیمسال جاری برای شما تعیین نشده است؛ در صورت نیاز با آموزش تماس بگیرید.'
+          }
+          stats={stats.map(s => ({ label: s.label, value: s.value, tone: s.tone, title: s.title }))}
+        />
+      </div>
+
+      {showOnlineExamCard && (
+        <div className="order-4">
+          <Link prefetch={false} href="/admin/online-exams" className="card flex items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-3 transition hover:border-violet-300 hover:bg-violet-50 sm:p-4">
+            <div className="min-w-0">
+              <p className="text-sm font-black text-violet-950"><span aria-hidden="true">🧪 </span>آزمون آنلاین</p>
+              <p className="mt-0.5 text-xs text-violet-800">ساخت، برگزاری و بررسی آزمون‌های آنلاین درس‌های شما</p>
+            </div>
+            <span className="shrink-0 text-sm font-bold text-violet-700" aria-hidden="true">ورود ←</span>
+          </Link>
+        </div>
+      )}
+
+      {/* وظیفهٔ بعدی (نقشهٔ موبایل P1-2 — همتای کارتابل دانشجو؛ مجاز در سند
+          تصمیم §۴): مهم‌ترین کارِ بازِ استاد در یک نوار — کلاسِ زندهٔ آنلاین ←
+          پیامِ خوانده‌نشده ← سندِ در انتظارِ امضا ← ساعاتِ حضورِ ثبت‌نشدهٔ
+          ترم. جلسهٔ غیرِزنده عمداً در اولویت نیست چون ساعتِ برگشتیِ
+          `getTodayLiveClasses` ممکن است جلسهٔ گذشتهٔ امروز یا روزِ دیگری
+          باشد و ادعای «کلاسِ بعدی» با آن درست از آب درنمی‌آید. */}
+      {(runningSession || unreadCount > 0 || (!demo && signatureStatus === 'PENDING') || (!demo && term && availabilityCount === 0)) && (
+        <div className="order-4 card flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 sm:p-4">
+          <p className="min-w-0 max-w-[70ch] text-sm font-bold text-indigo-950">
+            <span aria-hidden="true">📌 </span>وظیفهٔ بعدی:{' '}
+            {runningSession ? (
+              <>کلاس <span dir="auto" className="font-black">«{runningSession.courseTitle}»</span> هم‌اکنون در حال برگزاری است.</>
+            ) : unreadCount > 0 ? (
+              <>{unreadCount.toLocaleString('fa-IR')} پیام خوانده‌نشده در صندوق پیام‌های شما هست.</>
+            ) : signatureStatus === 'PENDING' ? (
+              <>سند قرارداد این ترم در انتظار امضای دیجیتال روی سامانه است.</>
+            ) : (
+              <>بازه‌های اعلام ساعات حضور این ترم هنوز ثبت نشده‌اند.</>
+            )}
+          </p>
+          <Link prefetch={false}
+            href={runningSession ? '/professor/virtual-classes' : unreadCount > 0 ? '/professor/messages' : signatureStatus === 'PENDING' ? '/professor/finance-documents' : '/professor/availability'}
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white transition hover:bg-indigo-800"
+          >
+            {runningSession ? 'ورود به کلاس' : unreadCount > 0 ? 'مشاهدهٔ پیام‌ها' : signatureStatus === 'PENDING' ? 'مشاهده و امضای اسناد' : 'ثبت ساعات حضور'}
+          </Link>
+        </div>
+      )}
 
       {/* عنوانِ بخشِ دسترسی سریع — پیش‌تر شبکهٔ کاشی‌ها بدون سرفصل شروع می‌شد
           و در موبایل معلوم نبود این کاشی‌ها «میان‌بر»اند یا محتوای صفحه. */}
+      <section className="print:hidden order-1 lg:order-4 space-y-3">
       <div className="print:hidden flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
         <h2 className="text-xs font-extrabold text-slate-900 sm:text-sm">دسترسی سریع</h2>
-        <span className="text-3xs font-bold text-slate-400">۱۱ میان‌بر</span>
+        <span className="text-3xs font-bold text-slate-400">۱۰ میان‌بر</span>
       </div>
 
-      <div className="print:hidden grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
+      <div className="print:hidden grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4">
         <Link prefetch={false}
           href="/professor/schedule"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            🗓️
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="🗓️" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">برنامه هفتگی</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              مشاهده روزها، ساعات تشکیل، شماره کلاس فیزیکی و تواتر زوج/فرد
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">برنامه هفتگی</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده برنامه هفتگی و جزئیات کلاس‌ها</p>
           </div>
         </Link>
 
         <Link prefetch={false}
           href="/professor/virtual-classes"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📡
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="📡" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">کلاس آنلاین</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              تعریف جلسهٔ BigBlueButton برای هر کلاس و ورود به اتاق
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">کلاس آنلاین</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مدیریت و ورود به کلاس‌های برخط</p>
           </div>
         </Link>
 
         <Link prefetch={false}
           href="/professor/attendance"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-2 group"
-        >          <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📋
-          </div>
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
+        >          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="📋" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">حضور و غیاب</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              ثبت وضعیت هر جلسه، تاخیر، غیبت موجه و هشدار ماده ۳/۱۶
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">حضور و غیاب</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت حضور و غیاب و پیگیری جلسات</p>
           </div>
         </Link>
 
         <Link prefetch={false}
           href="/professor/grades"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-purple-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-purple-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📝
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="📝" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">ثبت نمرات</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              تعیین سهم میان‌ترم و پایان‌ترم (جمع ۲۰)، نمرات مشترک و رسیدگی به اعتراضات
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ثبت نمرات</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت و نهایی‌سازی نمرات دانشجویان</p>
           </div>
         </Link>
 
         <Link prefetch={false}
-          href="/professor/contract"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-amber-400 hover:shadow-md transition space-y-2 group"
+          href="/professor/thesis"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-rose-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📑
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="🔬" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">قرارداد و مالی</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              مشاهده فرم رسمی، جزئیات مالی، نرخ هر ساعت و امضای دیجیتال
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پایان‌نامه‌های من</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">بررسی و پیگیری پرونده‌های پایان‌نامه</p>
+          </div>
+        </Link>
+
+        <Link prefetch={false}
+          href="/professor/finance-documents"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-amber-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
+        >
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="📑" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
+          <div>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">قرارداد، مالی و اسناد</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده احکام، فیش‌ها و اسناد مالی</p>
           </div>
         </Link>
 
         <Link prefetch={false}
           href="/professor/availability"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-teal-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-teal-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            ⏰
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="⏰" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">ساعات حضور</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              اعلام بازه‌های زمانی حضور در ترم
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ساعات حضور</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">اعلام زمان‌های در دسترس برای برنامه‌ریزی</p>
           </div>
         </Link>
 
         <Link prefetch={false}
-          href="/professor/performance"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-2 group"
+          href="/professor/performance-evaluation"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-sky-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📊
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="📊" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">عملکرد</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              کارنامه عملکرد تدریس و ارزیابی‌ها
-            </p>
-          </div>
-        </Link>
-
-        <Link prefetch={false}
-          href="/professor/evaluation"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-rose-400 hover:shadow-md transition space-y-2 group"
-        >
-          <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📈
-          </div>
-          <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">ارزشیابی</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              ارزشیابی دانشجویان هر کلاس
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">عملکرد و ارزشیابی</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده نتایج ارزیابی و بازخوردها</p>
           </div>
         </Link>
 
         <Link prefetch={false}
           href="/professor/broadcast"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-indigo-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📣
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="📣" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">پیام به کلاس</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              ارسال پیام به دانشجویان کلاس‌های شما
-            </p>
-          </div>
-        </Link>
-
-        <Link prefetch={false}
-          href="/professor/documents"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-400 hover:shadow-md transition space-y-2 group"
-        >
-          <div className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📄
-          </div>
-          <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">اسناد و امضا</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              اسناد الکترونیک و امضای دیجیتال
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پیام به کلاس</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ارسال پیام گروهی به دانشجویان کلاس</p>
           </div>
         </Link>
 
         <Link prefetch={false}
           href="/help/professor"
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-2 group"
+          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
         >
-          <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg group-hover:scale-110 transition">
-            📖
-          </div>
+          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
+              <Icon emoji="📖" className="h-5 w-5" />
+            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
-            <h3 className="font-extrabold text-2xs sm:text-sm text-slate-900 leading-tight">راهنما</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">
-              راهنمای استفاده و PDF
-            </p>
+            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">راهنما</h3>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">راهنمای استفاده از پنل استاد</p>
           </div>
         </Link>
       </div>
+      </section>
 
       {!demo && (
-        <ProfessorWeekTable
-          termTitle={termTitle}
-          selectedTermTitle={selectedTerm?.title ?? null}
-          rows={weekTableRows}
-          professorName={user.name}
-          staffCode={me.staffCode}
-          universityTitle={uniRow?.title ?? null}
-          universityLogoUrl={universityLogoUrl}
-        />
+        <div className="order-5">
+          <ProfessorWeekTable
+            termTitle={termTitle}
+            selectedTermTitle={selectedTerm?.title ?? null}
+            rows={weekTableRows}
+            professorName={user.name}
+            staffCode={me.staffCode}
+            universityTitle={uniRow?.title ?? null}
+            universityLogoUrl={universityLogoUrl}
+          />
+        </div>
       )}
 
-      <div className="print:hidden grid gap-6 md:grid-cols-3">
+      <div className="hidden print:hidden md:grid gap-6 lg:order-6">
 
         <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 md:col-span-2 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
@@ -418,7 +457,7 @@ export default async function ProfessorHome() {
               <h2 className="font-extrabold text-slate-900 text-base">
                 کلاس‌های آموزشی {termTitle}
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">فهرست دروس تخصیص‌یافته به همراه عملیات سریع</p>
+              <p className="text-xs text-slate-500 mt-0.5">فهرست دروس تخصیص‌یافته به‌همراه عملیات سریع</p>
             </div>
             <Link prefetch={false} href="/professor/schedule" className="text-xs font-bold text-indigo-700 hover:underline">
               مشاهده تقویم هفتگی ←
@@ -445,9 +484,9 @@ export default async function ProfessorHome() {
                   <div className="flex items-center gap-2">
                     <p className={`font-extrabold text-sm ${c.isCoTaught ? 'text-purple-950' : 'text-slate-900'}`}>{c.title}</p>
                     {c.isMerged ? (
-                      <span className="px-2 py-0.5 rounded bg-teal-200 text-teal-950 font-bold text-3xs">🔗 کلاس ادغامی</span>
+                      <span className="px-2 py-0.5 rounded bg-teal-200 text-teal-950 font-bold text-3xs"><span aria-hidden="true">🔗</span> کلاس ادغامی</span>
                     ) : c.isCoTaught ? (
-                      <span className="px-2 py-0.5 rounded bg-purple-200 text-purple-950 font-bold text-3xs">👥 درس مشترک</span>
+                      <span className="px-2 py-0.5 rounded bg-purple-200 text-purple-950 font-bold text-3xs"><span aria-hidden="true">👥</span> درس مشترک</span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 font-bold text-3xs">گروه {faNum(c.group)}</span>
                     )}
@@ -509,7 +548,7 @@ export default async function ProfessorHome() {
 
               <div className="pt-2">
                 <Link prefetch={false}
-                  href="/professor/contract"
+                  href="/professor/finance-documents"
                   className="w-full block text-center py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow transition"
                 >
                   مشاهده فرم کامل و امضای دیجیتال ←
@@ -520,7 +559,7 @@ export default async function ProfessorHome() {
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">نوع قرارداد:</span>
-                <span className="font-bold text-slate-900">{contract.contractType ?? '—'}</span>
+                <span className="font-bold text-slate-900">{contractTypeLabel(contract.contractType)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">وضعیت سند:</span>
@@ -539,7 +578,7 @@ export default async function ProfessorHome() {
 
               <div className="pt-2">
                 <Link prefetch={false}
-                  href="/professor/contract"
+                  href="/professor/finance-documents"
                   className="w-full block text-center py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-xs shadow transition"
                 >
                   مشاهده فرم کامل و امضای دیجیتال ←
@@ -554,7 +593,7 @@ export default async function ProfessorHome() {
                   : 'برای نیمسال جاری دانشگاه شما قرارداد حق‌التدریسی ثبت نشده است.'}
               </div>
               <Link prefetch={false}
-                href="/professor/documents"
+                href="/professor/finance-documents?tab=documents"
                 className="w-full block text-center py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs transition"
               >
                 مشاهده اسناد الکترونیک من ←
@@ -567,7 +606,9 @@ export default async function ProfessorHome() {
 
       {/* بنر اتصال پیام‌رسان — انتهای صفحه (پیش‌تر بالای کارتابل بود و
           محتوای اصلی را پایین می‌راند) */}
-      <MessengerOnboardBanner />
+      <div className="order-8 lg:order-7">
+        <MessengerOnboardBanner />
+      </div>
 
     </div>
   );

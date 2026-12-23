@@ -8,14 +8,14 @@
  *      `pg.PoolClient` پروداکشن و هم در PGliteِ تست قابل اجراست (بدون Next.js).
  *
  * ترتیب emit در `openSignedDumpStream`:
- *   pre  → پاکسازی، نقشها، schemaها، extensionها، enumها، sequenceها، جدولها
+ *   pre  → پاکسازی، نقش‌ها، schemaها، extensionها، enumها، sequenceها، جدول‌ها
  *   data → INSERTها (وسط؛ موقعی که هنوز constraint/RLS فعالبندی نشده)
  *   post → OWNED BY، constraintها، indexها، RLS/policyها، view/function/trigger،
  *          GRANTها، setvalها
  *
  * تمام DDL از توابع رسمی کاتالوگ (`pg_get_constraintdef`, `pg_get_indexdef`,
  * `pg_get_expr`, `format_type`, …) گرفته میشود و پیش از آن `search_path=''`
- * ست میگردد تا نامها حتماً schema-qualified باشند؛ یعنی فایل خروجی به ترتیبِ
+ * ست میگردد تا نام‌ها حتماً schema-qualified باشند؛ یعنی فایل خروجی به ترتیبِ
  * `search_path` مقصد وابسته نیست. خروجی SQL ساده است (نه psql meta-command)
  * ⇒ هم `psql` و هم درایور `pg` آن را اجرا میکنند.
  */
@@ -54,7 +54,7 @@ export interface BackupManifest {
   grants: number;
   drizzleMigrations: number;
   redacted: boolean;
-  /** فقط نام متغیرها — هیچ مقدار محرمانهای وارد فایل بکاپ نمیشود. */
+  /** فقط نام متغیر‌ها — هیچ مقدار محرمانهای وارد فایل بکاپ نمیشود. */
   requiredEnv: string[];
   restoreCommand: string;
 }
@@ -119,8 +119,8 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
   schemas.sort();
   const IN = schemas.map(ql).join(', ');
 
-  // توابع pg_get_* بر اساس search_path جاری نامها را کوتاه میکنند. خالی کردن آن
-  // باعث میشود نامها همیشه schema-qualified تولید شوند و در مقصد هم بدرستی اجرا گردند.
+  // توابع pg_get_* بر اساس search_path جاری نام‌ها را کوتاه میکنند. خالی کردن آن
+  // باعث میشود نام‌ها همیشه schema-qualified تولید شوند و در مقصد هم بدرستی اجرا گردند.
   await q("SELECT pg_catalog.set_config('search_path', '', false)");
 
   const pre: string[] = [];
@@ -135,7 +135,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
     '',
   );
 
-  // ── ۱. نقشها ────────────────────────────────────────────────────────────
+  // ── ۱. نقش‌ها ────────────────────────────────────────────────────────────
   // GRANTها و policyها به `afagh_app` ارجاع میدهند؛ روی دیتابیس تازه نقش وجود
   // ندارد. ساخت شرطی + تحمل کمبود مجوز ⇒ restore روی نصب تمیز هم نمی‌شکند.
   const rolesRes = await q("SELECT rolname FROM pg_roles WHERE rolname !~ '^pg_' ORDER BY rolname");
@@ -206,7 +206,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
   }
   pre.push('');
 
-  // ── ۴. sequenceها (پیش از جدولها چون DEFAULTها به آنها ارجاع میدهند) ───────
+  // ── ۴. sequenceها (پیش از جدول‌ها چون DEFAULTها به آن‌ها ارجاع میدهند) ───────
   const seqRes = await q(
     `SELECT n.nspname AS schema, c.relname AS name,
             format_type(s.seqtypid, NULL) AS typ,
@@ -230,7 +230,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
   }
   pre.push('');
 
-  // ── ۵. جدولها (ستونها + DEFAULT؛ بدون constraint/index/RLS) ───────────────
+  // ── ۵. جدول‌ها (ستونها + DEFAULT؛ بدون constraint/index/RLS) ───────────────
   const tblRes = await q(
     `SELECT c.oid, n.nspname AS schema, c.relname AS name,
             c.relrowsecurity AS rls, c.relforcerowsecurity AS force_rls
@@ -289,7 +289,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
     }
   }
 
-  // ── ۶. ownershipـ sequenceها (بعد از ساخت جدولها) ──────────────────────────
+  // ── ۶. ownershipـ sequenceها (بعد از ساخت جدول‌ها) ──────────────────────────
   const ownedRes = await q(
     `SELECT ns.nspname AS seq_schema, s.relname AS seq_name,
             tn.nspname AS tbl_schema, t.relname AS tbl_name, a.attname AS col
@@ -310,7 +310,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
   }
   post.push('');
 
-  // ── ۷. constraintها (بعد از داده ⇒ ترتیب جدولها مهم نیست) ──────────────────
+  // ── ۷. constraintها (بعد از داده ⇒ ترتیب جدول‌ها مهم نیست) ──────────────────
   const conRes = await q(
     `SELECT n.nspname AS schema, c.relname AS table_name, con.conname AS name,
             pg_get_constraintdef(con.oid) AS def, con.convalidated
@@ -334,7 +334,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
   }
   post.push('');
 
-  // ── ۸. indexها (آنهایی که پشتوانهٔ constraint نیستند) ─────────────────────
+  // ── ۸. indexها (آن‌هایی که پشتوانهٔ constraint نیستند) ─────────────────────
   const idxRes = await q(
     `SELECT pg_get_indexdef(i.indexrelid) AS def
      FROM pg_index i
@@ -405,7 +405,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
   post.push('');
 
   // ── ۱۱. GRANTها ──────────────────────────────────────────────────────────
-  // فقط ACLهای صریح (`relacl IS NOT NULL`)؛ ACL پیشفرض وابسته به مالک مقصد است و
+  // فقط ACLهای صریح (`relacl IS NOT NULL`)؛ ACL پیش‌فرض وابسته به مالک مقصد است و
   // صادر کردنش روی sequenceها دستورات نامعتبر تولید میکند.
   const relGrantsRes = await q(
     `SELECT n.nspname AS schema, c.relname AS name, c.relkind,
@@ -485,7 +485,7 @@ export async function buildSchemaDump(q: CatalogQuery): Promise<SchemaDump> {
   try {
     const dm = await q('SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations');
     drizzleMigrations = Number(dm.rows[0]?.n ?? 0);
-  } catch { /* اسکیمای drizzle ممکن است در نصبهای قدیمی نباشد */ }
+  } catch { /* اسکیمای drizzle ممکن است در نصب‌های قدیمی نباشد */ }
 
   return {
     pre: pre.join('\n'),
@@ -540,9 +540,9 @@ export function restoreGuide(): string {
     '  ۳) مقادیر .env (بهویژه AFAGH_PII_KEY و AFAGH_BACKUP_SIGNING_KEY) را از خزانهٔ اسرار سازمان برگردانید.',
     '  ۴) بستهٔ minio-*.zip را در باکت آرشیو استخراج کنید و اپ/مهاجر را بالا بیاورید.',
     '  ۵) درستی امضا پیش از بازیابی: node scripts/verify-db-backup.mjs backup.sql.gz',
-    'توجه: اسکیمای pii_backups (پشتیبانهای موقت حاوی PII خام) عمداً خارج از بکاپ است.',
-    'توجه: هش رمزهای عبور حفظ میشود ⇒ پس از بازیابی لاگین کاربران برقرار است.',
-    '      رازهای زنده (توکنها، OTP، کلید درگاهها، PAN کارت) در حالت پیشفرض [REDACTED]اند؛',
-    '      برای بازیابی صددرصدی آنها بکاپ «کامل» تهیه کنید.',
+    'توجه: اسکیمای pii_backups (پشتیبان‌های موقت حاوی PII خام) عمداً خارج از بکاپ است.',
+    'توجه: هش رمز‌های عبور حفظ میشود ⇒ پس از بازیابی لاگین کاربران برقرار است.',
+    '      راز‌های زنده (توکن‌ها، OTP، کلید درگاه‌ها، PAN کارت) در حالت پیش‌فرض [REDACTED]اند؛',
+    '      برای بازیابی صددرصدی آن‌ها بکاپ «کامل» تهیه کنید.',
   ].join('\n');
 }

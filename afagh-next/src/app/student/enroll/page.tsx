@@ -24,7 +24,9 @@ import { offeringVisible } from '@/lib/offering-targeting';
 import { evaluateStudentRegulationStatus, type StudentAcademicSummary } from '@/lib/regulations-engine';
 import { getBool, getSetting } from '@/lib/settings';
 import { toShamsi } from '@/lib/shamsi';
-import EnrollClient from './EnrollClient';
+import { windowStatus } from '@/lib/enrollment-window';
+import EnrollClient, { type HigherTermOfferingItem, type HigherTermEligibility } from './EnrollClient';
+import { loadHigherTermState, checkHigherTermOffering, type SimpleSched } from '@/lib/higher-term';
 import { emergencyDropFormAction } from './actions';
 import { resolveTuitionRule, type TuitionRuleContext } from '@/lib/tuition-resolver';
 import { toNum } from '@/lib/finance-rules';
@@ -71,6 +73,8 @@ export default async function EnrollPage() {
           targetMajorId: course_offerings.targetMajorId,
           entryYearStart: course_offerings.entryYearStart,
           entryYearEnd: course_offerings.entryYearEnd,
+          entryTermStart: course_offerings.entryTermStart,
+          entryTermEnd: course_offerings.entryTermEnd,
         })
         .from(course_offerings)
         .innerJoin(courses, eq(courses.id, course_offerings.courseId))
@@ -88,7 +92,7 @@ export default async function EnrollPage() {
   //    کاتالوگ اعمال نمی‌شد. offeringVisible تنها مرجع درست است.
   const offeringsForStudent = rawOfferings.filter(o => offeringVisible(
     o,
-    { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear },
+    { degreeLevelId: me.degreeLevelId, majorId: me.majorId ?? null, entryYear: me.entryYear, entryTerm: me.entryTerm },
   ));
 
   // ── 🗺️ اعمال چارت تحصیلی (چارت درسی مصوب): دانشجو فقط دروسِ ترم خودش را ببیند ──
@@ -214,6 +218,18 @@ export default async function EnrollPage() {
     }
   }
 
+  // نسخهٔ خامِ زمان‌بندی (بدون تبدیل تاریخ امتحان) برای مقایسهٔ تداخل در درخواست ترم بالاتر
+  const rawSchedMap = new Map<number, SimpleSched>();
+  for (const s of rawSchedules) {
+    if (!rawSchedMap.has(s.offeringId)) rawSchedMap.set(s.offeringId, { classes: [] });
+    const entry = rawSchedMap.get(s.offeringId)!;
+    if (s.scheduleType === 'CLASS' && s.dayOfWeek != null) {
+      entry.classes.push({ dayOfWeek: s.dayOfWeek, startTime: String(s.startTime), endTime: String(s.endTime) });
+    } else if (s.scheduleType === 'EXAM' && s.examDate) {
+      entry.exam = { examDate: String(s.examDate), startTime: String(s.startTime), endTime: String(s.endTime) };
+    }
+  }
+
   // برچسب پیش‌نیاز هر درس از قاعدهٔ مؤثر دانشجو
   const prereqCtx = await buildPrereqContext(me.id);
   const prereqLabel = new Map<number, string>();
@@ -316,16 +332,20 @@ export default async function EnrollPage() {
     };
   });
 
-  // ── وضعیت پنجرهٔ انتخاب واحد: پرچم ترم + کلید سراسری مدیر + مهلت حذف و اضافه ──
-  // پیش از این فقط isEnrollmentOpen ترم بررسی می‌شد؛ اگر تاریخ مهلت گذشته
-  // یا مدیر کلید سراسری را خاموش کرده بود، صفحه هنوز باز نشان داده می‌شد.
+  // ── وضعیت پنجرهٔ انتخاب واحد: پرچم ترم + کلید سراسری مدیر + مهلت‌ها ──
+  // پیش از این فقط isEnrollmentOpen ترم بررسی می‌شد و مقدار محاسبه‌شده هم
+  // به کلاینت پاس نمی‌شد (`open: !!term.isEnrollmentOpen`)؛ اکنون «وضعیت واقعی»
+  // و برچسب انسانیِ «کِی باز/بسته می‌شود» به کلاینت می‌رود.
   const [enrollmentWindowOpen, emergencyWithdrawOpen] = await Promise.all([
     getBool('ENROLLMENT_WINDOW_OPEN').catch(() => true),
     getBool('EMERGENCY_WITHDRAW_OPEN').catch(() => false),
   ]);
-  const addDropEnd = term?.addDropEndDate ?? null;
-  const addDropTimeOpen = !addDropEnd || addDropEnd.getTime() >= Date.now();
-  const enrollOpen = !!term?.isEnrollmentOpen && enrollmentWindowOpen && addDropTimeOpen;
+  const win = windowStatus(term);
+  // کلید سراسری مدیر هم شرط است — هم‌راستا با assertEnrollmentWrite
+  const enrollOpen = win.state === 'OPEN' && enrollmentWindowOpen;
+  const windowLabel = win.open && !enrollmentWindowOpen
+    ? 'انتخاب واحد موقتاً توسط آموزش بسته شده است.'
+    : win.label;
 
   // ── دروس ثبت‌شدهٔ همین نیمسال (از داشبورد به اینجا منتقل شد) ──
   const studentEnrollments = term
@@ -378,6 +398,82 @@ export default async function EnrollPage() {
     };
   });
 
+  // ── ⬆️ دروس ترم‌های بالاتر (درخواست اخذ) — خارج از کاتالوگ عادی ──
+  // این دروس عمداً در scopeOfferingsByCurriculum نیستند (ترم پیشنهادی > ترم جاری)؛
+  // فقط برای «درخواست اخذ از ترم بالاتر» و پس از سنجش شرایط/قواعد نمایش داده می‌شوند.
+  let higherTermOfferings: HigherTermOfferingItem[] = [];
+  let higherTermEligibility: HigherTermEligibility | null = null;
+  if (term && curriculumScope.resolved && curriculumScope.planningMode === 'TERM_MAPPED' && studentTermOrdinal != null) {
+    const scopedIds = new Set(scopedOfferings.map(o => o.id));
+    const higherCandidates = offeringsForStudent.filter(o => {
+      if (scopedIds.has(o.id)) return false;
+      if (o.courseId == null) return false;
+      const rec = curriculumScope.recommendedByCourse.get(o.courseId);
+      if (rec == null || rec <= studentTermOrdinal) return false;
+      if (curriculumScope.grantedCourseIds.has(o.courseId)) return false;
+      if (passedCourseIds.has(o.courseId) || prereqCtx.passed.has(o.code)) return false;
+      if (inProgressCourseIds.has(o.courseId)) return false;
+      if (me.degreeLevelId === 1 && (o.code.startsWith('21') || o.title.includes('پایان‌نامه'))) return false;
+      if (o.title.includes('معرفی به استاد') || o.title.includes('مطالعه فردی')) return false;
+      return true;
+    });
+    if (higherCandidates.length > 0) {
+      const state = await loadHigherTermState(me.id, term.id);
+      higherTermEligibility = {
+        eligible: state.eligible,
+        reasons: state.reasons,
+        gpa: state.gpa,
+        minGpa: state.minGpa,
+        usedUnits: state.usedUnits,
+        capUnits: state.capUnits,
+        remainingUnits: state.remainingUnits,
+        graduating: state.graduating,
+        remainingUnitsToGraduate: state.remainingUnitsToGraduate,
+        currentOrdinal: state.currentOrdinal,
+        previousRemainingCount: state.previousRemaining.length,
+        ownTermMissingCount: state.ownTermMissing.length,
+      };
+      higherTermOfferings = higherCandidates.map(o => {
+        const check = checkHigherTermOffering(
+          state,
+          {
+            id: o.id,
+            courseId: o.courseId,
+            code: o.code,
+            title: o.title,
+            units: Number(o.units),
+            capacity: o.capacity,
+            enrolled: o.enrolled,
+          },
+          rawSchedMap.get(o.id),
+        );
+        const s = schedMap.get(o.id);
+        return {
+          id: o.id,
+          courseId: o.courseId,
+          code: o.code,
+          title: o.title,
+          units: Number(o.units),
+          capacity: o.capacity,
+          enrolled: o.enrolled,
+          group: o.group,
+          professor: o.professorId ? profMap.get(o.professorId) || 'نامشخص' : 'نامشخص',
+          prereq: formatPrereq(prereqCtx.ruleByCourse.get(o.courseId), prereqCtx.titles),
+          prereqMet: check.prereqMet,
+          classSchedules: s?.classes || [],
+          examSchedule: s?.exam || null,
+          tuitionTotal: 0,
+          recommendedSemester: curriculumScope.recommendedByCourse.get(o.courseId) ?? 0,
+          classConflict: check.classConflict,
+          examConflict: check.examConflict,
+          capacityFull: check.capacityFull,
+          alreadyRequested: check.alreadyRequested,
+          checkReasons: check.reasons,
+        };
+      });
+    }
+  }
+
   return (
     <div className="space-y-4">
       {filteredTerm && (
@@ -392,9 +488,20 @@ export default async function EnrollPage() {
       <EnrollClient
         sajjadPortalUrl={await getSetting('SAJJAD_PORTAL_URL')}
         student={{ id: me.id, status: me.status }}
-        term={{ id: term?.id ?? null, title: term?.title ?? '', open: !!term?.isEnrollmentOpen, isSummer: !!term?.isSummer }}
+        term={{ id: term?.id ?? null, title: term?.title ?? '', open: enrollOpen, isSummer: !!term?.isSummer, windowState: win.state, windowLabel }}
         offerings={offerings}
         cart={cartList}
+        enrolled={studentEnrollments
+          .filter(e => e.status !== 'DROPPED')
+          .map(e => ({
+            enrollmentId: e.enrollmentId,
+            status: e.status,
+            code: e.code,
+            title: e.title,
+            units: Number(e.units || 0),
+            group: e.group,
+            professor: e.professorId ? profMap.get(e.professorId) ?? null : null,
+          }))}
         cartStartedAt={cart.length ? cart.map(c => c.createdAt?.getTime?.() ?? 0).filter(Boolean).sort((a, b) => a - b)[0] || null : null}
         regulationStatus={regulationStatus}
         bypassRequests={bypassRequests}
@@ -404,6 +511,8 @@ export default async function EnrollPage() {
         curriculumReason={curriculumScope.reason}
         curriculumVersionLabel={curriculumScope.versionCode ?? null}
         studentTermOrdinal={studentTermOrdinal}
+        higherTermOfferings={higherTermOfferings}
+        higherTermEligibility={higherTermEligibility}
       />
     </div>
   );

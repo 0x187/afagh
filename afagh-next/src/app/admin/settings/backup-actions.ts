@@ -6,7 +6,10 @@ import { Pool, type PoolClient } from 'pg';
 import { pool, db } from '@/db';
 import { audit_logs } from '@/db/schema';
 import { observePoolErrors } from '@/db/pool-errors';
-import { S3, ARCHIVE_BUCKET, ensureBucket } from '@/lib/objectStore';
+import {
+  S3, ARCHIVE_BUCKET, BACKUP_BUCKET, BACKUP_KEY_PREFIX,
+  ensureBackupBucket, isBucketAvailable, isSseUnsupportedError, putArchiveObject,
+} from '@/lib/objectStore';
 import { getSessionUser } from '@/lib/auth';
 import { createLogger } from '@/lib/logger';
 import { assertAdmin, assertPlatformAdmin, isBackupAuthError } from '@/lib/backup-auth';
@@ -44,7 +47,7 @@ function actionError(err: unknown, fallback: string): { ok: false; error: string
 
 // ═══ استخر اختصاصی پشتیبان/بازیابی (فاز ۳) ═══
 // پیش‌فرض: همان استخر مالک (`pool` از DATABASE_URL) تا رفتار امروز دست‌نخورده بماند.
-// ⚠ ریسک باقی‌مانده در حالت پیش‌فرض: این نقش مالک (و در استقرارهای فعلی سوپرکاربر)
+// ⚠ ریسک باقی‌مانده در حالت پیش‌فرض: این نقش مالک (و در استقرار‌های فعلی سوپرکاربر)
 // است؛ دستورات DDL دامپ را اجرا می‌کند و RLS را دور می‌زند. یعنی هر نقص در همین
 // اکشن، دسترسی کامل به دیتابیس است. برای حذف این ریسک، DATABASE_URL_BACKUP را به
 // نقش کم‌مجوز afagh_backup بدهید (scripts/hardening.mjs آن را می‌سازد).
@@ -78,11 +81,11 @@ function backupPool(): Pool {
   return globalForBackup.backupPool;
 }
 
-// قواعد ردکشن و ساخت لیترال ردیفها در `src/lib/backup-dump.ts` قرار دارند
+// قواعد ردکشن و ساخت لیترال ردیف‌ها در `src/lib/backup-dump.ts` قرار دارند
 // (بدون `'use server'` ⇒ قابل تست مستقل).
 // کلید/نشانگر/تأیید امضا در `src/lib/backup-signing.ts` قرار دارد (بدون
 // `'use server'` ⇒ قابل تست مستقل). امضا با کلید صریح انجام میشود، ولی تأیید
-// همۀ کلیدهای معتبر (صریح + مشتق قدیمی) را امتحان میکند ⇒ گردش کلید، بکاپهای
+// همۀ کلید‌های معتبر (صریح + مشتق قدیمی) را امتحان میکند ⇒ گردش کلید، بکاپ‌های
 // آرشیوشده را بیاعتبار نمیکند.
 let warnedDerivedSigningKey = false;
 
@@ -97,7 +100,7 @@ function signingKey(): Buffer {
   return key;
 }
 
-/** تأیید امضای فایل آپلودشده با همۀ کلیدهای معتبر (سازگار با بکاپهای قدیمی). */
+/** تأیید امضای فایل آپلودشده با همۀ کلید‌های معتبر (سازگار با بکاپ‌های قدیمی). */
 function verifyBackup(signedSql: string): string {
   return verifySignedBackup(signedSql, backupSigningKeys().map(c => c.key));
 }
@@ -130,18 +133,18 @@ async function getUserTables(): Promise<string[]> {
 }
 
 // ═══ دامپ جریانی DR-ready (بدون رشتۀ غولپیکر) ═══
-// دیتابیس پروداکشن ~۱ گیگابایت است. نسخۀ پیشین تمام ردیفها را در یک رشتۀ JS
+// دیتابیس پروداکشن ~۱ گیگابایت است. نسخۀ پیشین تمام ردیف‌ها را در یک رشتۀ JS
 // میریخت ⇒ «Invalid string length». اینجا یک تراکنش REPEATABLE READ READ ONLY
 // اسنپشات میگیرد، DDL کامل را از همان اسنپشات میخواند (lib/backup-schema.ts)،
-// سپس هر جدول با CURSOR سمتسرور FETCH میشود و بایتها بلافاصله به gzip/MinIO
-// میروند؛ امضا هم افزایشی روی همان بایتها حساب میشود.
-// لیترال ردیفها را خود Postgres با quote_nullable میسازد (lib/backup-dump.ts)
-// ⇒ jsonb/array/bytea و بکاسلشها دیگر فاسد نمیشوند.
+// سپس هر جدول با CURSOR سمتسرور FETCH میشود و بایت‌ها بلافاصله به gzip/MinIO
+// میروند؛ امضا هم افزایشی روی همان بایت‌ها حساب میشود.
+// لیترال ردیف‌ها را خود Postgres با quote_nullable میسازد (lib/backup-dump.ts)
+// ⇒ jsonb/array/bytea و بکاسلش‌ها دیگر فاسد نمیشوند.
 
 // صفحة بزرگتر ⇒ رفتوبرگشت کمتر با Postgres در دیتابیس ۱ گیگابایتی.
 const DUMP_FETCH_SIZE = 2000;
 
-/** نقلقول امن شناسه (نامها از کاتالوگ میآیند، نه ورودی کاربر). */
+/** نقلقول امن شناسه (نام‌ها از کاتالوگ میآیند، نه ورودی کاربر). */
 function quoteIdent(name: string): string {
   return '"' + String(name).replace(/"/g, '""') + '"';
 }
@@ -198,13 +201,13 @@ async function openSignedDumpStream(includeSecrets = false): Promise<{ stream: R
         for (const line of restoreGuide().split('\n')) yield* feed(`-- ${line}\n`);
         yield* feed('\n');
 
-        yield* feed('-- ═══ بخش ۱/۳: ساختار (اسکیما، sequenceها، جدولها) ═══\n\n');
+        yield* feed('-- ═══ بخش ۱/۳: ساختار (اسکیما، sequenceها، جدول‌ها) ═══\n\n');
         yield* feed(pre);
-        yield* feed('\n-- ═══ بخش ۲/۳: دادهها ═══\n\n');
+        yield* feed('\n-- ═══ بخش ۲/۳: داده‌ها ═══\n\n');
 
         for (const t of dataTables) {
           const tableRef = `${quoteIdent(t.schema)}.${quoteIdent(t.name)}`;
-          // لیترالها سمت سرور ساخته میشوند؛ فقط یک رشته از هر ردیف به Node میآید.
+          // لیترال‌ها سمت سرور ساخته میشوند؛ فقط یک رشته از هر ردیف به Node میآید.
           const expr = buildRowLiteralSql(t.schema, t.name, t.insertColumns, !includeSecrets);
           const head = insertHead(t.schema, t.name, t.insertColumns, t.hasIdentityAlways);
           await client.query(
@@ -222,10 +225,10 @@ async function openSignedDumpStream(includeSecrets = false): Promise<{ stream: R
           }
         }
 
-        yield* feed('\n-- ═══ بخش ۳/۳: قیود، ایندکسها، RLS، GRANTها، setval ═══\n\n');
+        yield* feed('\n-- ═══ بخش ۳/۳: قیود، ایندکس‌ها، RLS، GRANTها، setval ═══\n\n');
         yield* feed(post);
 
-        // دامپ sanitize شده است (ردکشن رازها) — ثبت ممیزی، بدون اثر بر خروجی.
+        // دامپ sanitize شده است (ردکشن راز‌ها) — ثبت ممیزی، بدون اثر بر خروجی.
         await auditBackup(dataTables.length, includeSecrets);
         yield writer.finish();
         await client.query('COMMIT');
@@ -242,7 +245,7 @@ async function openSignedDumpStream(includeSecrets = false): Promise<{ stream: R
   }
 }
 
-/** مسیر قدیمی inline: فقط دامپهای کوچک؛ برای پروداکشن خطای تمیز میدهد. */
+/** مسیر قدیمی inline: فقط دامپ‌های کوچک؛ برای پروداکشن خطای تمیز میدهد. */
 const MAX_INLINE_SQL = 16 * 1024 * 1024;
 
 async function collectSignedDump(): Promise<{ sql: string; tables: number }> {
@@ -273,12 +276,15 @@ export async function backupDatabaseAction(): Promise<{ ok: boolean; sql?: strin
 }
 
 // ═══ بکاپ مستقیم از UI (جریانی، بدون پاسخ RSC حجیم) ═══
-// دامپ/زیپ ابتدا در MinIO (کلید afagh-backup/) ذخیره می‌شود و کلاینت سپس از
-// مسیر /api/admin/backup/download آن را به‌صورت جریانی دریافت می‌کند. این کار
+// دامپ/زیپ ابتدا در باکت اختصاصی پشتیبان (MINIO_BACKUP_BUCKET، پیش‌فرض
+// afagh-backup) با کلید afagh-backup/ ذخیره می‌شود و کلاینت سپس از مسیر
+// /api/admin/backup/download آن را به‌صورت جریانی دریافت می‌کند. این کار
 // پاسخِ حجیمِ سروراکشن (که لبهٔ Arvan قطع می‌کرد) را حذف می‌کند و احراز هویت نیز
 // پیام فارسیِ خوانا می‌دهد (نه دیالوگِ مرموز).
-
-const BACKUP_KEY_PREFIX = 'afagh-backup/';
+//
+// 🔒 پشتیبان‌ها دیگر کنار مدارک دانشجویان نمی‌نشینند: باکت جدا + SSE (AES256).
+// خواندن اشیای قدیمی (که هنوز داخل باکت اسناد هستند) در objectStore.ts به‌صورت
+// شفاف fallback می‌شود ⇒ دانلود/بازیابی بکاپ‌های موجود نمی‌شکند.
 
 function backupKey(kind: 'db' | 'minio'): string {
   const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -288,17 +294,59 @@ function backupKey(kind: 'db' | 'minio'): string {
 
 /** حذف بکاپ‌های قدیمی (فراتر از keep) تا باکت پر نشود. */
 async function cleanupOldBackups(keep = 10): Promise<void> {
-  try {
-    const keys: string[] = [];
-    for await (const obj of S3.listObjectsV2(ARCHIVE_BUCKET, BACKUP_KEY_PREFIX, true)) {
-      if (obj.name) keys.push(obj.name);
-    }
-    keys.sort();
-    for (const old of keys.slice(0, Math.max(0, keys.length - keep))) {
-      await S3.removeObject(ARCHIVE_BUCKET, old).catch(() => {});
-    }
-  } catch { /* بکاپ‌پاکسازی نباید جلوی بکاپ جدید را بگیرد */ }
+  // هم باکت پشتیبان (مکان تازه) و هم مکان قدیمی (پیشوند afagh-backup/ داخل باکت
+  // اسناد) هرس می‌شوند؛ وگرنه بکاپ‌های تازه باکت اسناد را پر می‌کردند و اشیای
+  // قدیمی هرگز پاک نمی‌شدند. خطای یک باکت مانع پاک‌سازی دیگری نیست.
+  for (const bucket of [BACKUP_BUCKET, ARCHIVE_BUCKET]) {
+    try {
+      const keys: string[] = [];
+      for await (const obj of S3.listObjectsV2(bucket, BACKUP_KEY_PREFIX, true)) {
+        if (obj.name) keys.push(obj.name);
+      }
+      keys.sort();
+      for (const old of keys.slice(0, Math.max(0, keys.length - keep))) {
+        await S3.removeObject(bucket, old).catch(() => {});
+      }
+    } catch { /* بکاپ‌پاکسازی نباید جلوی بکاپ جدید را بگیرد */ }
+  }
 }
+
+/**
+ * آپلود فایل پشتیبان در باکت اختصاصی پشتیبان با رمزنگاری SSE (AES256).
+ *
+ * - باکت پشتیبان یک‌بار در هر پروسه ساخته/بررسی می‌شود (ensureBackupBucket).
+ * - ContentType صریح است تا دانلود، نوع درست ببیند (`application/gzip` برای دامپ).
+ * - اگر نوشتن با SSE شکست بخورد، یک بار بدون رمزنگاری تکرار و هشدار فارسی ثبت
+ *   می‌شود؛ اگر آن هم شکست بخورد خطای واقعی بالا می‌رود (پشتیبانِ ناموفق هرگز
+ *   «موفق» گزارش نمی‌شود).
+ */
+async function putBackupObject(key: string, filePath: string, size: number, contentType: string): Promise<void> {
+  await ensureBackupBucket();
+  const plainMeta = { 'Content-Type': contentType };
+  try {
+    await S3.putObject(BACKUP_BUCKET, key, createReadStream(filePath), size, {
+      ...plainMeta,
+      'x-amz-server-side-encryption': 'AES256',
+    });
+  } catch (err) {
+    // یک بار بدون رمزنگاری تکرار می‌شود (هشدار فارسی ثبت می‌گردد)؛ اگر آن هم
+    // شکست بخورد، خطای واقعی بالا می‌رود تا پشتیبان «موفق» گزارش نشود.
+    if (isSseUnsupportedError(err)) {
+      log.warn('backup_sse_unsupported', {
+        detail: 'سرور Object Storage رمزنگاری SSE (AES256) را نپذیرفت؛ پشتیبان بدون رمزنگاری ذخیره می‌شود.',
+      });
+    } else {
+      log.warn('backup_sse_put_retry', {
+        detail: 'نوشتن پشتیبان با رمزنگاری SSE شکست خورد؛ یک بار بدون رمزنگاری تکرار می‌شود.',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    await S3.putObject(BACKUP_BUCKET, key, createReadStream(filePath), size, plainMeta);
+  }
+}
+
+/** پیام فارسیِ یکسان برای «باکت اسناد در دسترس نیست» (۵۰۳ در مسیر‌های API). */
+const ARCHIVE_UNAVAILABLE = 'فضای ذخیره‌سازی اسناد در دسترس نیست؛ با مدیر سامانه تماس بگیرید.';
 
 /** اجرای واقعی دامپ → فایل موقت gzip → MinIO (مشترکِ مسیر همزمان و پسزمینه). */
 async function performDatabaseBackup(includeSecrets = false): Promise<{ key: string; size: number; tables: number }> {
@@ -313,7 +361,7 @@ async function performDatabaseBackup(includeSecrets = false): Promise<{ key: str
     await pipeline(stream, createGzip({ level: 1 }), createWriteStream(tmpFile));
     const size = statSync(tmpFile).size;
     // minio-js رشته را محتوای شیء میداند ⇒ استریم فایل + اندازة معلوم (multipart).
-    await S3.putObject(ARCHIVE_BUCKET, key, createReadStream(tmpFile), size, { 'Content-Type': 'application/gzip' });
+    await putBackupObject(key, tmpFile, size, 'application/gzip');
     await cleanupOldBackups();
     return { key, size, tables };
   } finally {
@@ -397,7 +445,10 @@ export async function getDatabaseBackupJobAction(jobId: string): Promise<{ ok: b
 export async function startMinioBackupAction(): Promise<{ ok: boolean; key?: string; size?: number; objects?: number; error?: string }> {
   try {
     await assertPlatformAdmin();
-    await ensureBucket();
+    // باکت اسناد دیگر در هر درخواست ساخته/بررسی نمی‌شود؛ نبودش خطای صریح است.
+    if (!(await isBucketAvailable(ARCHIVE_BUCKET))) {
+      return { ok: false, error: ARCHIVE_UNAVAILABLE };
+    }
     const objects: string[] = [];
     for await (const obj of S3.listObjectsV2(ARCHIVE_BUCKET, '', true)) {
       // خودِ بکاپ‌ها را وارد بکاپ نمی‌کنیم (جلوگیری از بازگشتی).
@@ -405,16 +456,24 @@ export async function startMinioBackupAction(): Promise<{ ok: boolean; key?: str
     }
     objects.sort();
 
-    // کلید پشتیبانهای دیتابیس موجود (برای پیوند دادن بستۀ فایلها به دامپ SQL).
+    // کلید پشتیبان‌های دیتابیس موجود (برای پیوند دادن بستۀ فایل‌ها به دامپ SQL).
     const dbKeys: string[] = [];
     try {
       for await (const obj of S3.listObjectsV2(ARCHIVE_BUCKET, BACKUP_KEY_PREFIX, true)) {
         if (obj.name && /^afagh-backup\/db-.*\.sql\.gz$/.test(obj.name)) dbKeys.push(obj.name);
       }
-    } catch { /* نبود فهرست نباید بستۀ فایلها را خراب کند */ }
+    } catch { /* نبود فهرست نباید بستۀ فایل‌ها را خراب کند */ }
+    // بکاپ‌های دیتابیس در باکت تازه هم فهرست می‌شوند (بکاپ‌های قدیمی در باکت اسنادند).
+    try {
+      for await (const obj of S3.listObjectsV2(BACKUP_BUCKET, BACKUP_KEY_PREFIX, true)) {
+        if (obj.name && /^afagh-backup\/db-.*\.sql\.gz$/.test(obj.name) && !dbKeys.includes(obj.name)) {
+          dbKeys.push(obj.name);
+        }
+      }
+    } catch { /* باکت پشتیبان ممکن است هنوز ساخته نشده باشد */ }
     dbKeys.sort();
 
-    // بستۀ پیکربندی: فقط «نام» متغیرها و اینکه تنظیم شدهاند یا نه. هیچ مقدار
+    // بستۀ پیکربندی: فقط «نام» متغیر‌ها و اینکه تنظیم شدهاند یا نه. هیچ مقدار
     // محرمانهای (رمز DB، PII_KEY، کلید MinIO) وارد فایل قابلدانلود نمیشود.
     const envManifest = REQUIRED_ENV_KEYS.map(name => ({ name, set: !!process.env[name]?.trim() }));
     const bundle = {
@@ -448,7 +507,7 @@ export async function startMinioBackupAction(): Promise<{ ok: boolean; key?: str
     await pipeline(createZipStream(entries), writeStream);
     const size = statSync(tmpFile).size;
     // minio-js رشته را محتوای شیء می‌داند (نه مسیر فایل) ⇒ از stream فایل استفاده می‌کنیم.
-    await S3.putObject(ARCHIVE_BUCKET, key, createReadStream(tmpFile), size, { 'Content-Type': 'application/zip' });
+    await putBackupObject(key, tmpFile, size, 'application/zip');
     await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     await cleanupOldBackups();
     return { ok: true, key, size, objects: objects.length };
@@ -463,8 +522,8 @@ export async function startMinioBackupAction(): Promise<{ ok: boolean; key?: str
 export async function listMinioObjectsAction(): Promise<{ ok: boolean; objects?: { key: string; size: number; lastModified: Date }[]; error?: string }> {
   try {
     await assertAdmin();
-    await ensureBucket();
-    const exists = await S3.bucketExists(ARCHIVE_BUCKET);
+    // وجود باکت اسناد یک‌بار در هر پروسه بررسی می‌شود (memoised) — بدون ساخت.
+    const exists = await isBucketAvailable(ARCHIVE_BUCKET);
     if (!exists) return { ok: true, objects: [] };
 
     const objects: { key: string; size: number; lastModified: Date }[] = [];
@@ -486,7 +545,7 @@ export async function listMinioObjectsAction(): Promise<{ ok: boolean; objects?:
 }
 
 export async function downloadMinioObjectAction(key: string): Promise<{ ok: boolean; data?: string; name?: string; error?: string }> {
-  // اعتبارسنجی کلید: جلوگیری از traversal، جداکنندهٔ بک‌اسلش و کلیدهای خارج از bucket آرشیو.
+  // اعتبارسنجی کلید: جلوگیری از traversal، جداکنندهٔ بک‌اسلش و کلید‌های خارج از bucket آرشیو.
   if (typeof key !== 'string' || key.length === 0 || key.length > 512 ||
       key.startsWith('/') || key.includes('..') || key.includes('\\') || key.includes('\u0000') ||
       !/^archive\/[A-Za-z0-9][A-Za-z0-9._\-\/]*$/i.test(key)) {
@@ -525,9 +584,9 @@ export async function downloadMinioObjectAction(key: string): Promise<{ ok: bool
  * دامپ فعلی برای هر جدول `DROP TABLE ...; CREATE TABLE ...; INSERT ...` می‌سازد.
  * DROP TABLE فقط با مالکیت جدول ممکن است و هیچ GRANTای مالکیت نمی‌دهد؛ پس با نقش
  * afagh_backup بخش DDL رد می‌شود و فقط داده اجرا می‌شود: یک TRUNCATE ... CASCADE و
- * سپس INSERTها. چون ترتیب الفبایی جداول با کلیدهای خارجی سازگار نیست، در همان
+ * سپس INSERTها. چون ترتیب الفبایی جداول با کلید‌های خارجی سازگار نیست، در همان
  * تراکنش session_replication_role=replica ست می‌شود (مجوزش را hardening می‌دهد)؛
- * این کار تریگرهای جانبی را هم در طول بازیابی خاموش می‌کند.
+ * این کار تریگر‌های جانبی را هم در طول بازیابی خاموش می‌کند.
  */
 async function restoreDataOnly(statements: string[], tables: string[]): Promise<number> {
   const client = await backupPool().connect();
@@ -620,8 +679,8 @@ export async function restoreDatabaseAction(sql: string): Promise<{ ok: boolean;
 export async function restoreMinioObjectAction(key: string, dataBase64: string): Promise<{ ok: boolean; error?: string }> {
   try {
     await assertPlatformAdmin();
-    // بازیابی فقط به کلیدهای تولیدشدهٔ اسناد آرشیو محدود است؛ از نوشتن در کلید
-    // دلخواه یا مسیرهای دیگر bucket جلوگیری می‌شود.
+    // بازیابی فقط به کلید‌های تولیدشدهٔ اسناد آرشیو محدود است؛ از نوشتن در کلید
+    // دلخواه یا مسیر‌های دیگر bucket جلوگیری می‌شود.
     if (!/^archive\/[1-9]\d{0,9}\/[1-9]\d{0,9}-\d{10,13}-[a-f0-9]{16}\.(?:pdf|png|jpe?g|webp|gif|bmp)$/i.test(key)) {
       return { ok: false, error: 'کلید فایل برای بازیابی مجاز نیست.' };
     }
@@ -629,7 +688,8 @@ export async function restoreMinioObjectAction(key: string, dataBase64: string):
         !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(dataBase64)) {
       return { ok: false, error: 'محتوای فایل نامعتبر یا بزرگ‌تر از حد مجاز است.' };
     }
-    await ensureBucket();
+    // نوشتن در باکت اسناد: وجود باکت memoised بررسی و SSE درخواست می‌شود
+    // (بدون ساخت باکت در هر درخواست — رفتار پیشین باکتِ گم‌شده را می‌پوشاند).
     const buf = Buffer.from(dataBase64, 'base64');
     if (buf.length > 20 * 1024 * 1024) return { ok: false, error: 'حجم فایل از ۲۰ مگابایت بیشتر است.' };
     const ext = key.split('.').pop()?.toLowerCase() || 'bin';
@@ -637,7 +697,7 @@ export async function restoreMinioObjectAction(key: string, dataBase64: string):
       : ext === 'png' ? 'image/png'
       : ext === 'pdf' ? 'application/pdf'
       : 'application/octet-stream';
-    await S3.putObject(ARCHIVE_BUCKET, key, buf, buf.length, { 'Content-Type': contentType });
+    await putArchiveObject(key, buf, contentType);
     return { ok: true };
   } catch (err: any) {
     log.error('minio_restore_failed', { error: err instanceof Error ? err.message : String(err), auth: !!err?.auth });
@@ -663,9 +723,7 @@ export async function getBackupStatsAction(): Promise<{ ok: boolean; stats?: { t
     let minioObjects = 0;
     let minioSize = 0;
     try {
-      await ensureBucket();
-      const exists = await S3.bucketExists(ARCHIVE_BUCKET);
-      if (exists) {
+      if (await isBucketAvailable(ARCHIVE_BUCKET)) {
         const stream = S3.listObjectsV2(ARCHIVE_BUCKET, '', true);
         for await (const obj of stream) {
           minioObjects++;

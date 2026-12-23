@@ -10,6 +10,7 @@
  *   ۳) بدون رندر React قابل Unit Test باشد (tests/grades-reducer.test.ts).
  */
 import { Dispatch } from 'react';
+import { formatJalaliDateTime } from '@/lib/calendar';
 import type {
   GradeAppealBreakdown,
   GradeTabType,
@@ -106,7 +107,7 @@ export function gradesReducer(state: GradesState, action: GradesAction): GradesS
       return {
         ...state,
         offerings,
-        toastMessage: `دیدگاه تغییر یافت: اکنون در حال ورود نمرات به عنوان استاد ${profTitle} هستید.`,
+        toastMessage: `دیدگاه تغییر یافت: اکنون در حال ورود نمرات به‌عنوان استاد ${profTitle} هستید.`,
       };
     }
 
@@ -191,14 +192,14 @@ export function gradesReducer(state: GradesState, action: GradesAction): GradesS
           ...off,
           students: off.students.map(s => ({ ...s, status: 'TEMPORARY' })),
         })),
-        toastMessage: '✅ نمرات به صورت «موقت» ثبت گردید. کارنامه دانشجویان باز شده و مهلت اعتراض ۳ روزه آغاز شد.',
+        toastMessage: '✅ نمرات به‌صورت «موقت» ثبت گردید. کارنامه دانشجویان باز شده و مهلت اعتراض ۳ روزه آغاز شد.',
       };
     }
 
     case 'SIGN_OFFERING': {
       const offering = state.offerings.find(o => o.id === state.selectedOfferingId);
       if (!offering || isOfferingFinalized(offering)) return state;
-      const nowStr = new Date().toLocaleString('fa-IR');
+      const nowStr = formatJalaliDateTime(new Date());
       const sigHash = computeGradesHash(offering);
 
       const updated = patchOffering(state, offering.id, off => {
@@ -315,7 +316,7 @@ export function gradesReducer(state: GradesState, action: GradesAction): GradesS
         offerings: patchOffering(state, offering.id, off => ({
           ...off,
           isArchived: true,
-          archivedAt: new Date().toLocaleString('fa-IR'),
+          archivedAt: formatJalaliDateTime(new Date()),
         })),
         toastMessage: '📁 صورت‌جلسهٔ رسمی آزمون در پروندهٔ الکترونیک این درس علامت‌گذاری شد.',
       };

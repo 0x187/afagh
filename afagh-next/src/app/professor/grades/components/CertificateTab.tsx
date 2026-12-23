@@ -26,22 +26,23 @@ export default function CertificateTab({ offering, termTitle, professorName, uni
   };
 
   return (
-    <div className="print-area bg-white rounded-3xl p-6 shadow-xl border-2 border-slate-800 space-y-6">
+    <div className="print-area bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-xl border-2 border-slate-800 dark:border-slate-600 space-y-6">
       {/* سربرگ رسمی */}
       <div className="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           {universityLogoUrl ? (
             <img src={universityLogoUrl} alt="" width={56} height={56} className="w-14 h-14 object-contain" />
           ) : (
-            <div className="w-14 h-14 rounded-2xl bg-slate-950 text-white flex items-center justify-center font-black text-2xl shadow-md">
-              آ
+            <div className="w-14 h-14 rounded-2xl bg-slate-950 text-white flex items-center justify-center text-2xl shadow-md" title="لوگوی دانشگاه در سامانه ثبت نشده است">
+              
+              <span aria-hidden="true">🏛️</span>
             </div>
           )}
           <div>
-            <h2 className="text-base sm:text-lg font-black text-slate-950">
+            <h2 className="text-base sm:text-lg font-black text-slate-950 dark:text-slate-100">
               {universityTitle || 'نام دانشگاه در سامانه ثبت نشده است'} — معاونت آموزشی و تحصیلات تکمیلی
             </h2>
-            <p className="text-xs font-bold text-slate-600">
+            <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
               صورت‌جلسه رسمی و لیست نمرات نهایی پایان‌ترم · {termTitle || 'نیمسال تعیین نشده'}
             </p>
           </div>
@@ -51,14 +52,14 @@ export default function CertificateTab({ offering, termTitle, professorName, uni
             onClick={() => window.print()}
             className="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow flex items-center gap-1.5"
           >
-            <span>🖨️ چاپ و ذخیره صورت‌جلسه (PDF)</span>
+            <span><span aria-hidden="true">🖨️</span> چاپ و ذخیره صورت‌جلسه (PDF)</span>
           </button>
           {!offering.isArchived ? (
             <button
               onClick={handleArchive}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow flex items-center gap-1.5"
             >
-              <span>📁 ثبت امضای دیجیتال و بایگانی اسناد</span>
+              <span><span aria-hidden="true">📁</span> ثبت امضای دیجیتال و بایگانی اسناد</span>
             </button>
           ) : (
             <span className="px-4 py-2 rounded-xl bg-emerald-100 text-emerald-950 font-black text-xs border border-emerald-300 flex items-center gap-1.5">
@@ -97,21 +98,22 @@ export default function CertificateTab({ offering, termTitle, professorName, uni
       {/* جدول نمرات */}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse border border-slate-400 text-xs rt">
+              <caption className="sr-only">جدول اطلاعات</caption>
           <thead>
             <tr className="bg-slate-900 text-white text-center">
-              <th className="p-2 border border-slate-700 w-12 font-bold">ردیف</th>
-              <th className="p-2 border border-slate-700 font-bold">شماره دانشجویی</th>
-              <th className="p-2 border border-slate-700 text-right font-bold">نام و نام خانوادگی دانشجو</th>
+              <th scope="col" className="p-2 border border-slate-700 w-12 font-bold">ردیف</th>
+              <th scope="col" className="p-2 border border-slate-700 font-bold">شماره دانشجویی</th>
+              <th scope="col" className="p-2 border border-slate-700 text-right font-bold">نام و نام خانوادگی دانشجو</th>
               {offering.isCoTaught ? (
                 <>
-                  <th className="p-2 border border-slate-700 font-bold">نمره تئوری ({faNum((offering.coTaughtDetails?.theoryWeightRatio || 0.6) * 100)}٪)</th>
-                  <th className="p-2 border border-slate-700 font-bold">نمره عملی ({faNum((offering.coTaughtDetails?.labWeightRatio || 0.4) * 100)}٪)</th>
+                  <th scope="col" className="p-2 border border-slate-700 font-bold">نمره تئوری ({faNum((offering.coTaughtDetails?.theoryWeightRatio || 0.6) * 100)}٪)</th>
+                  <th scope="col" className="p-2 border border-slate-700 font-bold">نمره عملی ({faNum((offering.coTaughtDetails?.labWeightRatio || 0.4) * 100)}٪)</th>
                 </>
               ) : (
-                <th className="p-2 border border-slate-700 font-bold">نمره مستمر و کلاسی</th>
+                <th scope="col" className="p-2 border border-slate-700 font-bold">نمره مستمر (غیر از پایان‌ترم)</th>
               )}
-              <th className="p-2 border border-slate-700 font-black text-amber-300">نمره نهایی (از ۲۰)</th>
-              <th className="p-2 border border-slate-700 font-bold">نتیجه ارزشیابی</th>
+              <th scope="col" className="p-2 border border-slate-700 font-black text-amber-300">نمره نهایی (از ۲۰)</th>
+              <th scope="col" className="p-2 border border-slate-700 font-bold">نتیجه ارزشیابی</th>
             </tr>
           </thead>
           <tbody>
@@ -156,7 +158,7 @@ export default function CertificateTab({ offering, termTitle, professorName, uni
         </table>
       </div>
 
-      {/* امضاها */}
+      {/* امضا‌ها */}
       <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-300">
         <div className="text-center">
           {offering.isCoTaught && offering.coTaughtDetails ? (

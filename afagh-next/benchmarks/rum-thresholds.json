@@ -1,0 +1,22 @@
+{
+  "percentile": 75,
+  "source": "https://web.dev/articles/vitals",
+  "note": "آستانه‌های «خوب» Core Web Vitals در صدک p75 دادهٔ میدانی (Field).",
+  "thresholds": {
+    "lcp": {
+      "value": 2500,
+      "unit": "ms",
+      "label": "Largest Contentful Paint — بزرگ‌ترین رندر محتوا"
+    },
+    "inp": {
+      "value": 200,
+      "unit": "ms",
+      "label": "Interaction to Next Paint — تأخیر تعامل"
+    },
+    "cls": {
+      "value": 0.1,
+      "unit": "score",
+      "label": "Cumulative Layout Shift — جابه‌جایی چیدمان"
+    }
+  }
+}

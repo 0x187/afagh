@@ -344,7 +344,7 @@ export async function listTodaySessionsForRooms(
     for (const f of fs) facultyName.set(f.id, f.name);
   }
 
-  // استادها
+  // استاد‌ها
   const profIds = [...new Set(rows.map((r) => r.professorStaffId).filter((v): v is number => typeof v === 'number'))];
   const profName = new Map<number, string>();
   const profCode = new Map<number, string | null>();
@@ -358,7 +358,7 @@ export async function listTodaySessionsForRooms(
     for (const p of ps) { profName.set(p.id, `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim()); profCode.set(p.id, p.staffCode ?? null); }
   }
 
-  // حضورهای ثبت‌شده (همهٔ روش‌ها؛ آخرین ردیفِ معتبر برنده است)
+  // حضور‌های ثبت‌شده (همهٔ روش‌ها؛ آخرین ردیفِ معتبر برنده است)
   const sessionIds = rows.map((r) => r.sessionId);
   const att = await db
     .select({

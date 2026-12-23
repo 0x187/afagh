@@ -8,7 +8,7 @@ import { assertCsrf } from '@/lib/security';
 //  DELETE → حذف مصوبه
 //
 //  جدول: council_decisions (schema-council.ts)
-//  قراردادها: src/lib/council.ts — نوع/وضعیت فارسی = مقدار ذخیره‌شده
+//  قرارداد‌ها: src/lib/council.ts — نوع/وضعیت فارسی = مقدار ذخیره‌شده
 // ══════════════════════════════════════════════════════════════════════
 import { NextRequest, NextResponse } from 'next/server';
 import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm';

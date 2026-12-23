@@ -15,7 +15,7 @@ export { pickTariffRate, tariffCourseAmount, tariffAmountOrZero } from '@/lib/tu
  *
  * سامانهٔ مبدأ (سما) شهریهٔ هر درس را این‌گونه می‌ساخته:
  *
- *     مبلغ درس = واحدهای نظری × Th(نوع درس مالی) + واحدهای عملی × OP(نوع درس مالی)
+ *     مبلغ درس = واحد‌های نظری × Th(نوع درس مالی) + واحد‌های عملی × OP(نوع درس مالی)
  *
  * و Th/OP برای هر (نیمسال، رشته، سالِ ورود) جداگانه تعریف می‌شده است. بنابراین
  * برای این‌که ریز کارنامهٔ مالی با کارنامهٔ رسمیِ همان نیمسال (سند دانشگاه)
@@ -27,7 +27,7 @@ export { pickTariffRate, tariffCourseAmount, tariffAmountOrZero } from '@/lib/tu
  * است؛ در نبود تعرفه، لایهٔ فراخوان به موتور برمی‌گردد.
  */
 
-/** فرادادهٔ تعرفهٔ هر نیمسال — همان کد گروهی که نرخها از آن خوانده شدند. */
+/** فرادادهٔ تعرفهٔ هر نیمسال — همان کد گروهی که نرخ‌ها از آن خوانده شدند. */
 export interface TariffTermMeta {
   /** «کد گروه تعرفه» (tuition_term_tariff.uPriceCode) بهازای هر نیمسال */
   groupCodes: Record<number, string | null>;
@@ -83,8 +83,8 @@ export async function computeTariffCourseLinesForTerms(
     ));
   // کلید تطبیق «سالِ تعرفه» است (نرخ سما سالانه است، نه هر نیمسال)
   const byYear = new Map<number, Map<number, TariffRate>>();
-  // رأیگیریِ «کد گروه تعرفه» برای هر سال: ردیفها بهازای هر نوع درس مالی تکرار
-  // میشوند؛ پرتکرارترین کد همان گروه تعرفهای است که نرخها از آن آمدند.
+  // رأیگیریِ «کد گروه تعرفه» برای هر سال: ردیف‌ها بهازای هر نوع درس مالی تکرار
+  // میشوند؛ پرتکرارترین کد همان گروه تعرفهای است که نرخ‌ها از آن آمدند.
   const groupVotes = new Map<number, Map<string, number>>();
   for (const r of rateRows) {
     const raw = r.termYear ?? Number(String(r.termCode ?? '').slice(0, 4));

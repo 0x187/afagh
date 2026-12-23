@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendOtpAction, verifySignAction } from '@/app/professor/documents/actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Phase = 'IDLE' | 'OTP_SENT' | 'SIGNED';
 
@@ -58,9 +59,9 @@ export default function ElectronicSignature(props: {
       <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full border-4 border-emerald-600 text-2xl text-emerald-700 dark:text-emerald-300">✓</div>
       <p className="font-bold text-emerald-800 dark:text-emerald-200">امضا شد</p>
       <p className="mt-1 text-xs text-emerald-700">
-        {signedAt ? new Date(signedAt).toLocaleString('fa-IR') : ''}
+        {signedAt ? formatJalaliDateTime(signedAt) : ''}
       </p>
-      <p className="mt-1 break-all font-mono text-3xs text-emerald-600" dir="ltr">SHA-256: {props.documentHash.slice(0, 32)}…</p>
+      <p className="mt-1 break-all font-mono text-3xs text-emerald-600">اثر انگشت سند (SHA-256): <span dir="ltr">{props.documentHash.slice(0, 32)}…</span></p>
     </div>
   );
 

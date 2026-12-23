@@ -253,7 +253,7 @@ export function buildPlan(sama: SamaSnapshot, afagh: AfaghSnapshot): SyncPlan {
   stats.samaUniqueStudents = samaStudents.size;
   stats.samaUniqueOfferings = samaOfferings.size;
 
-  /* ── ۵) واحدهای اضافیِ آفاق (فقط گزارش) ── */
+  /* ── ۵) واحد‌های اضافیِ آفاق (فقط گزارش) ── */
   const samaPairs = new Set<string>();
   for (const { row } of samaByKey.values()) {
     const sKey = studentKey(row.studentCode);

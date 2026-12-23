@@ -20,7 +20,8 @@
   table.rt:not(.rt--scroll) {
     display: block;
   }
-  table.rt:not(.rt--scroll) thead {
+  table.rt:not(.rt--scroll) thead,
+  table.rt:not(.rt--scroll) colgroup {
     display: none;
   }
   table.rt:not(.rt--scroll) tbody {
@@ -67,12 +68,41 @@
   }
 }
 
+/* کفِ هدف لمسی در کارت‌های موبایلِ جداول و کارت‌های MobileCardList (P0-2):
+   دکمه/پیوند/ورودیِ داخل جدول روی صفحهٔ کوچک دست‌کم ۴۴px بلندا می‌گیرد تا
+   لمسِ اشتباه رخ ندهد. فقط صفحه و فقط موبایل — چاپ و دسکتاپ دست‌نخورده می‌مانند.
+   چک‌باکس و رادیو مستثنا‌اند چون بلندا روی خودِ کنترل اثر بد می‌گذارد. */
+@media screen and (max-width: 768px) {
+  table.rt button,
+  table.rt a,
+  table.rt select,
+  table.rt textarea,
+  table.rt input:not([type="checkbox"]):not([type="radio"]),
+  .mc-card button,
+  .mc-card a,
+  .mc-card select,
+  .mc-card textarea,
+  .mc-card input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 44px;
+  }
+}
+
 /* مدل ۲ (اختیاری `rt rt--scroll`): اسکرول افقی + ستون اول چسبان.
-   جدول باید داخل `.rt-wrap` باشد (یا کانتینرِ اسکرولِ موجود). */
+   جدول باید داخل `.rt-wrap` باشد (یا کانتینرِ اسکرولِ موجود).
+   ⚠ فقط برای جدول‌های دارای سرستون چسبان (`dt-head`) در دسکتاپ باز می‌شود:
+   هر `overflow-x: auto` یک «ظرف اسکرول» می‌سازد و `position: sticky` به نزدیک‌ترین
+   ظرف اسکرول می‌چسبد؛ چون این ظرف ارتفاع مقید ندارد، سرستون در عمل نمی‌چسبد
+   (نقشهٔ دسکتاپ P0-3). جدول‌های معمولی در عرض ≥۷۶۹px همان اسکرول افقی را
+   نگه می‌دارند تا ستون‌های پهن بریده نشوند. */
 .rt-wrap {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+@media screen and (min-width: 769px) {
+  .rt-wrap:has(> .dt-head) {
+    overflow: visible;
+  }
 }
 @media screen and (max-width: 768px) {
   table.rt--scroll {
@@ -87,6 +117,16 @@
        وگرنه در حالت روشن نامرئی می‌شود. */
     color: var(--t-800) !important;
     z-index: 1;
+  }
+}
+
+/* `.mc-desktop`: جدول/بلوکِ دسکتاپ که در موبایل (≤۷۶۸px صفحه‌نمایش) پنهان
+   می‌شود و جای آن کارت‌های `.mc-list` می‌نشیند. برخلاف `hidden md:block`،
+   این کلاس فقط روی «صفحه‌نمایش» اعمال می‌شود؛ پس در چاپ (از جمله چاپ
+   مستقیم از گوشی) جدولِ رسمی همیشه دیده می‌شود. */
+@media screen and (max-width: 768px) {
+  .mc-desktop {
+    display: none !important;
   }
 }
 
@@ -177,6 +217,15 @@
   .mc-card__foot > * {
     flex: 1 1 auto;
   }
+  /* وقتی دکمه‌ها زیر سربرگ (عنوان) می‌آیند: خط جداکننده پایین‌شان باشد نه بالا */
+  .mc-card__foot--first {
+    margin-top: 0;
+    margin-bottom: 10px;
+    padding-top: 0;
+    padding-bottom: 8px;
+    border-top: 0;
+    border-bottom: 1px solid var(--b-100);
+  }
   .mc-empty {
     padding: 24px;
     text-align: center;
@@ -236,41 +285,6 @@
 /* ─────────────────────────────────────────────────────────────────────────
    لایهٔ ج — قابِ پنل (drawer همبرگری + تب‌های افقی + نوارِ عملیاتِ پایین)
    ───────────────────────────────────────────────────────────────────────── */
-
-/* سایدبارِ ادمین روی موبایل به کشوی کشویی (drawer) تبدیل می‌شود.
-   والدِ ناوبری باید `.app-shell` و خودِ سایدبار `.app-nav` باشد. */
-@media screen and (max-width: 768px) {
-  .app-nav {
-    position: fixed;
-    inset-block: 0;
-    inset-inline-start: 0;
-    width: min(82vw, 320px);
-    transform: translateX(100%);
-    transition: transform 0.25s ease;
-    z-index: 60;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.25);
-  }
-  .app-nav[data-open='true'] {
-    transform: translateX(0);
-  }
-  .app-nav__scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    z-index: 55;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
-  }
-  .app-nav__scrim[data-open='true'] {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  /* دکمهٔ همبرگر در هدرِ پنل (توسط AdminNav تزریق می‌شود) */
-  .app-nav__toggle {
-    display: inline-flex;
-  }
-}
 
 /* نوارِ تب‌ها روی موبایل افقی اسکرول می‌شود (بدون شکستن به چند ردیف) */
 .tabstrip {

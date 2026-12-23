@@ -7,6 +7,8 @@ import { faIncludes } from '@/lib/persian-search';
 import { targetingLabel } from '@/lib/offering-targeting';
 import { getBool } from '@/lib/settings';
 import { addScheduleAction, createOfferingAction, deactivateOfferingAction, deleteScheduleAction, updateOfferingAction } from './actions';
+import PanelHero from '@/components/PanelHero';
+import ConfirmSubmit from '../ConfirmSubmit';
 
 export const dynamic = 'force-dynamic';
 const DAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
@@ -26,23 +28,23 @@ const OFFERING_CAP = 25;
 /**
  * سلولِ برچسب‌دارِ گرید — یک برچسب کوچک بالای فیلد، خودِ فیلد تمام‌عرضِ خانه.
  *
- * چرا این‌طور بازنویسی شد: پیش‌تر فیلدها در یک `flex flex-wrap` بودند و
+ * چرا این‌طور بازنویسی شد: پیش‌تر فیلد‌ها در یک `flex flex-wrap` بودند و
  * `.input` هم `w-full` دارد، پس هر فیلد تمام‌عرض می‌شد و `flex-wrap` آن‌ها را
  * یکی‌یکی در سطر جدا می‌ریخت (فرمِ ۹ فیلدی = ۹ سطر). عرضِ گرید جای عرضِ
  * ثابت را می‌گیرد و `min-w-0` جلوی سرریزِ متنِ گزینه‌های بلند را می‌گیرد.
  */
 const F = ({ label, span, children }: { label: string; span: string; children: ReactNode }) => (
-  <label className={`flex min-w-0 flex-col gap-0.5 text-3xs leading-4 text-slate-500 ${span}`}>
+  <label className={`flex min-w-0 flex-col gap-0.5 text-xs leading-4 text-slate-500 lg:text-3xs ${span}`}>
     <span className="truncate">{label}</span>
     {children}
   </label>
 );
 
-const INPUT = 'input !py-1 !px-2 text-xs';
+const INPUT = 'input !py-1 !px-2 text-xs min-h-[44px] lg:min-h-0';
 
 export default async function OfferingsPage({ searchParams }: { searchParams: Promise<{ msg?: string; err?: string; q?: string }> }) {
   const sp = await searchParams;
-  const { staff: me, deptId } = await requireDepHead();
+  const { staff: me, deptId, dept } = await requireDepHead();
   const [term] = await db.select().from(academic_terms).where(eq(academic_terms.isCurrent, 1)).limit(1);
   // آیا چارت تحصیلی در انتخاب واحد الزامی است؟ (تنظیم پنل مدیر)
   // وقتی خاموش باشد، هدف‌گیریِ هر ارائه (رشته/ورودی) تنها راه کنترل دسترسی است
@@ -131,23 +133,39 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
    */
   const TargetCells = (o: typeof mine[number] | null) => (
     <>
-      <F label="مقطع مجاز" span="md:col-span-2">
+      <F label="مقطع مجاز" span="col-span-2 md:col-span-2">
         <select name="deg" defaultValue={o?.targetDegreeLevelId ?? ''} className={INPUT}>
           <option value="">همه</option>
           {degrees.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
         </select>
       </F>
-      <F label={`رشتهٔ مجاز${requireChart ? '' : ' (الزامی)'}`} span="md:col-span-3">
+      <F label={`رشتهٔ مجاز${requireChart ? '' : ' (الزامی)'}`} span="col-span-2 md:col-span-2">
         <select name="major" defaultValue={o?.targetMajorId ?? ''} className={INPUT} required={!requireChart}>
           <option value="">{requireChart ? 'همه' : '— انتخاب —'}</option>
           {majorSelectRows.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
       </F>
-      <F label="ورودی مجاز از" span="md:col-span-2">
-        <input name="ys" type="number" placeholder="مثلاً 1403" defaultValue={o?.entryYearStart ?? ''} className={INPUT} dir="ltr" required={!requireChart} />
+      {/* «نیمسال ورود» = سال + نیمسال (مهر/بهمن/تابستان). خالی‌بودن نیمسال یعنی
+          مرزِ آغازِ سال (مهر) برای «از» و پایانِ سال (تابستان) برای «تا». */}
+      <F label="ورودی مجاز از (نیمسال)" span="col-span-2 md:col-span-3">
+        <div className="flex min-w-0 gap-1">
+          <input name="ys" type="number" placeholder="۱۴۰۳" defaultValue={o?.entryYearStart ?? ''} className={`${INPUT} min-w-0 flex-1`} dir="ltr" required={!requireChart} />
+          <select name="termStart" defaultValue={o?.entryTermStart ?? ''} className={`${INPUT} w-[4.6rem] shrink-0 !px-1`} aria-label="نیمسال شروع">
+            <option value="">مهر</option>
+            <option value="2">بهمن</option>
+            <option value="3">تابستان</option>
+          </select>
+        </div>
       </F>
-      <F label="تا" span="md:col-span-2">
-        <input name="ye" type="number" placeholder="مثلاً 1405" defaultValue={o?.entryYearEnd ?? ''} className={INPUT} dir="ltr" />
+      <F label="تا (نیمسال)" span="col-span-2 md:col-span-2">
+        <div className="flex min-w-0 gap-1">
+          <input name="ye" type="number" placeholder="۱۴۰۵" defaultValue={o?.entryYearEnd ?? ''} className={`${INPUT} min-w-0 flex-1`} dir="ltr" />
+          <select name="termEnd" defaultValue={o?.entryTermEnd ?? ''} className={`${INPUT} w-[4.6rem] shrink-0 !px-1`} aria-label="نیمسال پایان">
+            <option value="">تابستان</option>
+            <option value="1">مهر</option>
+            <option value="2">بهمن</option>
+          </select>
+        </div>
       </F>
     </>
   );
@@ -161,15 +179,31 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-4">
-      {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ {sp.msg}</p>}
-      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">⛔ {sp.err}</p>}
+      <PanelHero
+        tone="teal"
+        icon="📚"
+        eyebrow="کارتابل مدیر گروه"
+        title={`ارائه‌های گروه ${dept.name}`}
+        subtitle="ارائه‌های ترم جاری را تعریف، هدف‌گیری و زمان‌بندی کنید. هر تغییر روی نمای دانشجو و کنترل تداخل اثر می‌گذارد."
+        stats={[
+          { label: 'ارائه در این نمایش', value: shown.length.toLocaleString('fa-IR') },
+          { label: 'کل ارائهٔ گروه', value: totalOffs.toLocaleString('fa-IR') },
+          { label: 'نیمسال جاری', value: term?.title ?? '—' },
+        ]}
+      >
+        <a href="#create-offering" className="btn-primary min-h-[44px] lg:min-h-0">ایجاد ارائهٔ جدید</a>
+      </PanelHero>
+
+      {sp.msg && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">✓ {sp.msg}</p>}
+      {sp.err && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800" role="alert"><span aria-hidden="true">⛔</span> {sp.err}</p>}
       {!requireChart && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">
-          ⚠️ چارت تحصیلی در انتخاب واحد الزامی <b>نیست</b>؛ بنابراین هدف‌گیریِ هر ارائه (رشته مجاز + بازهٔ ورودی) تعیین‌کنندهٔ این است که کدام دانشجو آن را می‌بیند. تعیین «رشتهٔ مجاز» و «ورودی مجاز از» هنگام ایجاد/ویرایش ارائه <b>الزامی</b> است.
+          
+          <span aria-hidden="true">⚠️</span> چارت تحصیلی در انتخاب واحد الزامی <b>نیست</b>؛ بنابراین هدف‌گیریِ هر ارائه (رشته مجاز + بازهٔ ورودی) تعیین‌کنندهٔ این است که کدام دانشجو آن را می‌بیند. تعیین «رشتهٔ مجاز» و «ورودی مجاز از» هنگام ایجاد/ویرایش ارائه <b>الزامی</b> است.
         </div>
       )}
 
-      <div className="card space-y-2 !p-3">
+      <div className="card space-y-2 !p-3" id="create-offering">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-bold">ارائهٔ جدید</h2>
           <p className="text-2xs text-slate-500">ترم جاری: {term?.title ?? '—'}</p>
@@ -203,7 +237,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
             <input name="waitCap" type="number" min={0} defaultValue={0} className={INPUT} dir="ltr" />
           </F>
           {TargetCells(null)}
-          <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3">ایجاد ارائه</button>
+          <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3 min-h-[44px] lg:min-h-0">ایجاد ارائه</button>
         </form>
       </div>
 
@@ -246,7 +280,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
                 {rooms.map(r => <option key={r.id} value={r.id}>{r.name} ({r.capacity})</option>)}
               </select>
             </F>
-            <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3">افزودن جلسه</button>
+            <button className="btn-primary col-span-2 !py-1.5 text-xs md:col-span-3 min-h-[44px] lg:min-h-0">افزودن جلسه</button>
           </form>
         </div>
       )}
@@ -256,10 +290,10 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
         <form method="GET" className="flex flex-wrap items-end gap-2">
           <label className="min-w-52 flex-1 text-xs text-slate-500">
             جست‌وجوی ارائه (کد یا عنوان درس، یا شمارهٔ گروه)
-            <input name="q" defaultValue={q} placeholder="مثلاً 5122305 یا ریاضی یا 2" className="input mt-1" />
+            <input name="q" defaultValue={q} placeholder="مثلاً 5122305 یا ریاضی یا 2" className="input mt-1 min-h-[44px] lg:min-h-0" />
           </label>
-          <button type="submit" className="btn-primary">جست‌وجو</button>
-          {q && <a href="/group-manager/offerings" className="btn-ghost">پاک‌کردن جست‌وجو</a>}
+          <button type="submit" className="btn-primary min-h-[44px] lg:min-h-0">جست‌وجو</button>
+          {q && <a href="/group-manager/offerings" className="btn-ghost min-h-[44px] lg:min-h-0">پاک‌کردن جست‌وجو</a>}
           <span className="text-2xs text-slate-500">
             {shown.length.toLocaleString('fa-IR')} از {totalOffs.toLocaleString('fa-IR')} ارائه
           </span>
@@ -303,31 +337,54 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
                 </F>
                 <F label="استاد" span="col-span-2 md:col-span-6">{ProfessorSelect(o)}</F>
                 {TargetCells(o)}
-                <button className="btn-ghost col-span-2 !py-1.5 text-xs md:col-span-3">ذخیره</button>
+                <button className="btn-ghost col-span-2 !py-1.5 text-xs md:col-span-3 min-h-[44px] lg:min-h-0">ذخیره</button>
               </form>
 
               <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-2xs">
                 <span className="text-slate-500">برنامهٔ هفتگی:</span>
                 {sch.length === 0 && <span className="text-slate-400">— ثبت نشده —</span>}
-                {sch.map(s => (
-                  <form key={s.id} action={deleteScheduleAction} className="flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5">
-                    <input type="hidden" name="id" value={s.id} />
-                    <span className="whitespace-nowrap">{DAYS[s.day ?? 0]} {hm(s.st)}–{hm(s.en)}{s.room ? ' · ' + s.room : ''}</span>
-                    <button className="text-red-500 hover:underline" aria-label="حذف این جلسه">×</button>
-                  </form>
+                {sch.map(schItem => (
+                  <span key={schItem.id} className="flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5">
+                    <span className="whitespace-nowrap">{DAYS[schItem.day ?? 0]} {hm(schItem.st)}–{hm(schItem.en)}{schItem.room ? ' · ' + schItem.room : ''}</span>
+                    <ConfirmSubmit
+                      action={deleteScheduleAction}
+                      fields={{ id: schItem.id }}
+                      label="×"
+                      ariaLabel="حذف این جلسه"
+                      message="این جلسه حذف شود؟"
+                      confirmLabel="حذف جلسه"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-red-500 hover:underline lg:min-h-0 lg:min-w-0"
+                      confirmClassName="inline-flex min-h-[44px] items-center rounded-lg bg-rose-600 px-2 py-1 text-white lg:min-h-0"
+                    />
+                  </span>
                 ))}
-                <form action={deactivateOfferingAction} className="ms-auto">
-                  <input type="hidden" name="id" value={o.id} />
-                  <button className="text-red-600 text-2xs hover:underline">{o.enrolledCount > 0 ? 'غیرفعال‌سازی' : 'حذف ارائه'}</button>
-                </form>
+                <div className="ms-auto">
+                  <ConfirmSubmit
+                    action={deactivateOfferingAction}
+                    fields={{ id: o.id }}
+                    label={o.enrolledCount > 0 ? 'غیرفعال‌سازی' : 'حذف ارائه'}
+                    ariaLabel={o.enrolledCount > 0 ? `غیرفعال‌سازی ارائه ${c.title}` : `حذف ارائه ${c.title}`}
+                    message={o.enrolledCount > 0 ? 'این ارائه غیرفعال شود؟' : 'این ارائه حذف شود؟'}
+                    confirmLabel={o.enrolledCount > 0 ? 'بله، غیرفعال شود' : 'بله، حذف شود'}
+                    className="inline-flex min-h-[44px] items-center text-red-600 text-2xs hover:underline lg:min-h-0"
+                    confirmClassName="inline-flex min-h-[44px] items-center rounded-lg bg-rose-600 px-2 py-1 text-white lg:min-h-0"
+                  />
+                </div>
               </div>
             </div>
           );
         })}
         {shown.length === 0 && (
-          <p className="card text-center text-sm text-slate-400">
-            {q ? 'ارائه‌ای با این عبارت پیدا نشد.' : 'ارائه‌ای برای ترم جاری در گروه شما نیست.'}
-          </p>
+          <div className="card p-6 text-center">
+            <p className="text-sm text-slate-500">
+              {q ? 'ارائه‌ای با این عبارت پیدا نشد.' : 'هنوز ارائه‌ای برای ترم جاری در این گروه ثبت نشده است.'}
+            </p>
+            {q ? (
+              <a href="/group-manager/offerings" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-teal-700 hover:underline lg:min-h-0">پاک کردن جست‌وجو</a>
+            ) : (
+              <a href="#create-offering" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-teal-700 hover:underline lg:min-h-0">اولین ارائه را ایجاد کنید</a>
+            )}
+          </div>
         )}
       </div>
     </div>

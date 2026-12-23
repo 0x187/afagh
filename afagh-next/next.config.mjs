@@ -27,6 +27,24 @@ const buildId = process.env.NEXT_PUBLIC_BUILD_ID || `b${Date.now()}`;
 // «Unrecognized key(s) in object: 'eslint'» در لاگ بیلد تولید می‌کرد.
 // (پروژه اسکریپت lint جداگانه ندارد؛ دروازه‌های CI تایپ‌چک و تست‌اند.)
 const nextConfig = {
+  // minio 8.x -> stream-json export resolution breaks Turbopack bundling; keep it external.
+  // docxtemplater/pizzip/image-module → require های پویا دارند (ماژول‌های درونی‌شان
+  // با مسیرِ رشته‌ای لود می‌شوند)؛ باندل‌کردن‌شان هم بیلد را می‌شکند هم ران‌تایم را.
+  serverExternalPackages: ['minio', 'docxtemplater', 'docxtemplater-image-module-free', 'pizzip'],
+  /**
+   * 🔧 اصلاحِ «Cannot find module 'docxtemplater'» در ایمیج تولید:
+   * خروجی standalone فقط وابستگی‌های «ردیابی‌شده» را در node_modules می‌گذارد
+   * و tracerِ Next ماژول‌های require-پویا (docxtemplater, pizzip و ماژول تصویر)
+   * را از قلم می‌اندازد → در کانتینر واقعاً نبودند و تولیدِ docx با ۵۰۰ می‌مرد.
+   * این کلید آن‌ها را صریحاً به خروجی standalone کپی می‌کند.
+   */
+  outputFileTracingIncludes: {
+    '/**': [
+      './node_modules/docxtemplater/**/*',
+      './node_modules/pizzip/**/*',
+      './node_modules/docxtemplater-image-module-free/**/*',
+    ],
+  },
   reactStrictMode: true,
   /**
    * ⚡ کشِ سمتِ کلاینتِ RSC (staleTimes).
@@ -42,7 +60,10 @@ const nextConfig = {
    * انتخاب شد (نه ۳۰ یا ۶۰) چون در سامانهٔ آموزشی، کهنگیِ نمره/مالی گران است.
    */
   experimental: {
-    staleTimes: { dynamic: 10, static: 180 },
+    // dynamic: 0 → هر ناوبری، RSC تازه می‌گیرد. مقدار ۱۰ باعث می‌شد بعد از
+    // عوض‌کردن نیمسال از سوییچر هدر، صفحه/کارت‌های KPI تا ۱۰ ثانیه با اعداد
+    // ترم قبلی (از کش کلاینت) نمایش داده شوند و «هر بار عدد متفاوت» دیده شود.
+    staleTimes: { dynamic: 0, static: 180 },
   },
   // شناسهٔ نسخه در باندل کلاینت و سرور هر دو inline می‌شود (VersionGuard + /api/version)
   env: { NEXT_PUBLIC_BUILD_ID: buildId },

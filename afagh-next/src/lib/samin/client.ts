@@ -89,7 +89,7 @@ async function saminFetch(url: string, init?: RequestInit): Promise<Response> {
 
 /**
  * شکل پاسخ `bulk_import_data`.
- * فیلدهای `traceId`/`status` در بعضی نسخه‌های سرویس ثمین با نام دیگری
+ * فیلد‌های `traceId`/`status` در بعضی نسخه‌های سرویس ثمین با نام دیگری
  * برمی‌گردند؛ اینجا اختیاری اعلام شده‌اند تا رابط کاربری بتواند هر دو را بخواند
  * بدون `as any`.
  */

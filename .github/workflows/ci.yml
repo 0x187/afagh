@@ -1,7 +1,10 @@
 name: CI
 on:
-  push: { branches: [main, FINAL] }
+  push: { branches: [main, FINAL, dev] }
   pull_request:
+  schedule:
+    - cron: '0 2 * * *'   # ۰۲:۰۰ UTC = ۰۵:۳۰ به وقت تهران
+  workflow_dispatch:
 
 jobs:
   afagh-next:
@@ -45,7 +48,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       DATABASE_URL: postgres://afagh:test-password@127.0.0.1:5432/afagh_db
-      DATABASE_URL_APP: postgres://afagh_app:test-app-password@127.0.0.1:5432/afagh_db
+      DATABASE_URL_APP: postgres://afagh_app:test-app-password-202612@127.0.0.1:5432/afagh_db
       REDIS_URL: redis://127.0.0.1:6379
     steps:
       - uses: actions/checkout@v4
@@ -58,13 +61,13 @@ jobs:
       # not exist yet. hardening.mjs sets the password/grants afterwards (idempotent).
       - run: |
           PGPASSWORD=test-password psql "postgres://afagh:test-password@127.0.0.1:5432/afagh_db" \
-            -v ON_ERROR_STOP=1 -c "CREATE ROLE afagh_app LOGIN PASSWORD 'test-app-password' NOSUPERUSER NOBYPASSRLS"
-      # Mirrors the production migrator pipeline: schema -> patches -> seed data -> hardening
+            -v ON_ERROR_STOP=1 -c "CREATE ROLE afagh_app LOGIN PASSWORD 'test-app-password-202612' NOSUPERUSER NOBYPASSRLS"
+      # طبق پایپ‌لاین تولیدی migrator: اسکیما → پچ‌ها → دادهٔ پایه → سخت‌سازی
       - run: AFAGH_BACKUP_DIR="$RUNNER_TEMP/backups" node scripts/migrate-db.mjs   # مهاجرت‌های نسخه‌دار (بکاپ→migrate→verify) به‌جای push --force
       - run: node scripts/apply-patches.mjs
       - run: node scripts/seed-base.mjs
-      - run: AFAGH_APP_DB_PASSWORD=test-app-password node scripts/hardening.mjs
-      # P0 proof: user A never sees or mutates user B's data
+      - run: AFAGH_APP_DB_PASSWORD=test-app-password-202612 node scripts/hardening.mjs
+      # اثبات P0: کاربر A هرگز دادهٔ B را نمی‌بیند/تغییر نمی‌دهد
       - run: node scripts/rls-test.mjs
       # P1 proof (review): concurrency race — approval/settlement has exactly one winner
       - run: node scripts/concurrency-test.mjs
@@ -129,3 +132,345 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: backend-go/go.mod }
       - run: go run github.com/securego/gosec/v2/cmd/gosec@latest -quiet -severity medium -confidence medium ./...
+
+  # مرحلهٔ ۲ اصلاح بنچمارک: دروازهٔ سریع هر PR — مقایسه با baseline، بدون دیتابیس.
+  bench-smoke:
+    name: بنچمارک — Smoke (هر PR)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: afagh-next } }
+    env:
+      BENCH_OUT: benchmarks/current.json   # لازم برای یافتن خروجی فعلی توسط bench:compare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: afagh-next/package-lock.json }
+      - run: npm ci
+      - run: npm run bench:micro
+      - run: npm run bench:compare -- --metric mean --max-regression 10 --warn-only
+
+  # مرحلهٔ ۲ اصلاح بنچمارک: baseline شبانه/دستی روی دیتابیس کاملاً جدا (afagh_bench).
+  # محافظ bench:guard و load-test-seed فقط afagh_db/100.70.187.120 را مسدود میکنند.
+  bench-baseline:
+    name: بنچمارک — Baseline شبانه (دیتابیس جدا)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: afagh-next } }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: test-password
+          POSTGRES_DB: afagh_bench
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://afagh:test-password@127.0.0.1:5432/afagh_bench
+      BENCH_OUT: benchmarks/baseline.new.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: afagh-next/package-lock.json }
+      - run: npm ci
+      - run: npm run bench:guard
+      # همانند job rls-integration: نقش afagh_app پیش از مهاجرتهای RLS لازم است.
+      - run: |
+          PGPASSWORD=test-password psql "postgres://afagh:test-password@127.0.0.1:5432/afagh_bench" \
+            -v ON_ERROR_STOP=1 -c "CREATE ROLE afagh_app LOGIN PASSWORD 'test-app-password-202612' NOSUPERUSER NOBYPASSRLS"
+      - run: AFAGH_BACKUP_DIR="$RUNNER_TEMP/backups" node scripts/migrate-db.mjs
+      - run: node scripts/apply-patches.mjs
+      - run: node scripts/seed-base.mjs
+      - run: AFAGH_APP_DB_PASSWORD=test-app-password-202612 node scripts/hardening.mjs
+      - run: node scripts/load-test-seed.mjs --reset
+      - run: PHASE=warmup,load,compute npm run bench:db
+      - run: npm run bench:micro
+      - run: npm run bench:compare -- --metric mean --max-regression 10 --warn-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-baseline-new
+          path: afagh-next/benchmarks/baseline.new.json
+
+  # مرحلهٔ ۴ اصلاح بنچمارک: اطمینان از اینکه دروازهٔ Core Web Vitals و گارد
+  bench-infra:
+    name: بنچمارک — Infra شبانه
+    # Redis/MinIO/PostgreSQL are cheap service containers; no app image needed.
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.BENCH_DISABLE_NIGHTLY != 'true' }}
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: afagh-next } }
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: afagh
+          POSTGRES_DB: afagh_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: bench
+          MINIO_ROOT_PASSWORD: bench-minio-secret-123456
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: afagh-next/package-lock.json
+
+      - run: npm ci
+
+      - name: Ensure bench bucket exists
+        run: |
+          node -e '
+            const Minio = require("minio");
+            const c = new Minio.Client({
+              endPoint: "127.0.0.1", port: 9000, useSSL: false,
+              accessKey: "bench", secretKey: "bench-minio-secret-123456", pathStyle: true,
+            });
+            c.bucketExists("bench").then((ok) => ok ? null : c.makeBucket("bench")).catch((e) => { console.error(e); process.exit(1); });
+          '
+
+      - name: Run infra benchmarks
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+          REDIS_URL: redis://127.0.0.1:6379
+          MINIO_ENDPOINT: 127.0.0.1
+          MINIO_PORT: '9000'
+          MINIO_ACCESS_KEY: bench
+          MINIO_SECRET_KEY: bench-minio-secret-123456
+          MINIO_BUCKET: bench
+          MINIO_PATH_STYLE: '1'
+          BENCH_OUT: benchmarks/out/infra.json
+        run: node scripts/bench-infra.mjs --runs=10
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out-infra
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  bench-scenario:
+    name: HTTP scenario (nightly)
+    # Needs a booted app + seeded DB. Enabled by default; set
+    # the repository variable BENCH_ENABLE_APP=false to skip it.
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.BENCH_ENABLE_APP != 'false' && vars.BENCH_DISABLE_NIGHTLY != 'true' }}
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: afagh-next } }
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: afagh
+          POSTGRES_DB: afagh_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: bench
+          MINIO_ROOT_PASSWORD: bench-minio-secret-123456
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: afagh-next/package-lock.json
+
+      - run: npm ci
+
+      - name: Prepare bench app env
+        run: |
+          cp .env.example .env
+          {
+            echo "PORT=3000"
+            echo "DATABASE_URL=postgres://afagh:afagh@127.0.0.1:5432/afagh_bench"
+            echo "REDIS_URL=redis://127.0.0.1:6379"
+            echo "S3_ENDPOINT=127.0.0.1"
+            echo "S3_PORT=9000"
+            echo "S3_BUCKET=bench"
+            echo "S3_ACCESS_KEY=bench"
+            echo "S3_SECRET_KEY=bench-minio-secret-123456"
+            echo "AFAGH_PII_KEY=$(openssl rand -hex 32)"
+            echo "AFAGH_CERT_SALT=$(openssl rand -hex 32)"
+            echo "TICKET_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "SAMIN_MASTER_KEY=$(openssl rand -hex 32)"
+          } >> .env
+
+      - name: Ensure bench bucket exists
+        run: |
+          node -e '
+            const Minio = require("minio");
+            const c = new Minio.Client({
+              endPoint: "127.0.0.1", port: 9000, useSSL: false,
+              accessKey: "bench", secretKey: "bench-minio-secret-123456", pathStyle: true,
+            });
+            c.bucketExists("bench").then((ok) => ok ? null : c.makeBucket("bench")).catch((e) => { console.error(e); process.exit(1); });
+          '
+
+      - name: Apply schema and seed dataset
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+        run: |
+          npm run db:migrate
+          npm run db:base
+
+      - name: Start app and wait for /login
+        run: |
+          npm run dev > /tmp/bench-app.log 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login || true)
+            if [ "$code" = "200" ]; then echo "app ready after $i checks"; exit 0; fi
+            sleep 2
+          done
+          cat /tmp/bench-app.log
+          exit 1
+
+      - name: Run public HTTP scenario
+        env:
+          LOAD_URL: http://127.0.0.1:3000
+        run: node scripts/bench-scenarios.mjs --scenario benchmarks/scenarios/public-pages.json --runs 5 --out benchmarks/out/scenario.json
+
+      - name: Run HTTP harness
+        env:
+          LOAD_URL: http://127.0.0.1:3000
+          LOAD_PATHS: /login,/
+          LOAD_DURATION_SEC: '20'
+          LOAD_CONNECTIONS: '10'
+          LOAD_WARMUP: '3'
+          LOAD_OUT: benchmarks/out/http.json
+        run: npx tsx scripts/http-load-run.mts
+
+      - name: Upload app log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-app-log
+          path: /tmp/bench-app.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out-scenario
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+  bench-pool:
+    name: Pool saturation (nightly)
+    # Read-only SELECT 1 ladder; no schema/seed needed.
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.BENCH_DISABLE_NIGHTLY != 'true' }}
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: afagh-next } }
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: afagh
+          POSTGRES_PASSWORD: afagh
+          POSTGRES_DB: afagh_bench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U afagh -d afagh_bench"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: afagh-next/package-lock.json
+
+      - run: npm ci
+
+      - name: Run pool saturation benchmark
+        env:
+          DATABASE_URL: postgres://afagh:afagh@127.0.0.1:5432/afagh_bench
+          BENCH_OUT: benchmarks/out/pool.json
+          BENCH_POOL_CLIENTS: 5,10,20,40
+          BENCH_POOL_ITERATIONS: '1000'
+          BENCH_POOL_MAX: '20'
+        run: node scripts/bench-pool.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-out-pool
+          path: benchmarks/out/
+          retention-days: 14
+          if-no-files-found: warn
+
+
+  # حریم خصوصیِ RUM هرگز بیصدا خراب نمیشوند. دادهٔ میدانی واقعی در CI وجود
+  # ندارد؛ بنابراین از یک نمونهٔ نماینده استفاده میشود و حالت warn-only است.
+  rum-smoke:
+    name: RUM — Smoke (گارد حریم خصوصی + آستانهها)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: afagh-next } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: afagh-next/package-lock.json }
+      - run: npm ci
+      - run: npx tsx tests/rum-guard.test.ts
+      - run: npm run rum:check -- --current benchmarks/rum-samples.example.json --warn-only

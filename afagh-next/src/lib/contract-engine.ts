@@ -7,6 +7,7 @@ import {
   teaching_rates,
 } from '@/db/schema';
 import { getFiscalYear, getSetting } from '@/lib/settings';
+import { formatJalaliDate } from '@/lib/calendar';
 import { isDemoMode } from '@/lib/auth';
 import { logger as log } from '@/lib/logger';
 import { legacyOtpDigest, newOtpCode, otpDigest, otpEqual } from '@/lib/otp';
@@ -36,6 +37,7 @@ export type ContractDraft = {
   bankAccountNo: string;
   staffType: string;
   academicRank: string;
+  academicBase: string;
   degree: string;
   departmentName: string;
   cooperationType: string;
@@ -168,7 +170,7 @@ export async function buildContractDraft(staffId: number, termId: number): Promi
 
   return {
     contractNo,
-    contractDate: new Date().toLocaleDateString('fa-IR'),
+    contractDate: formatJalaliDate(new Date()),
     termTitle: term.title,
     professorName: '',
     nationalCode: '',
@@ -177,6 +179,7 @@ export async function buildContractDraft(staffId: number, termId: number): Promi
     bankAccountNo: me.bankAccountNo || '',
     staffType: me.staffType || '',
     academicRank: me.academicRank || '',
+    academicBase: me.academicBase || '',
     degree: me.degree || '',
     departmentName: dep?.name || '',
     cooperationType: me.cooperationType || 'حق‌التدریس',

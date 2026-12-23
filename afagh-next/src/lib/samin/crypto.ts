@@ -6,7 +6,7 @@ function keyBuf(): Buffer {
   if (!raw) throw new Error('SAMIN_MASTER_KEY تعریف نشده — در .env مقداردهی کنید');
   // اگر 64 کاراکتر hex بود، همان را بگیریم
   if (/^[0-9a-fA-F]{64}$/.test(raw.trim())) return Buffer.from(raw.trim(), 'hex');
-  // وگرنه SHA256 روی رشته (برای کلیدهای کوتاه توسعه)
+  // وگرنه SHA256 روی رشته (برای کلید‌های کوتاه توسعه)
   const { createHash } = require('crypto');
   return createHash('sha256').update(raw).digest();
 }

@@ -5,7 +5,7 @@ import { requireMigrationAdmin, xlsxResponse } from '@/lib/migration/http';
 
 export const dynamic = 'force-dynamic';
 
-/** خروجی اکسل: نگاشت کدها، مقایسهٔ شهریه، نمرات، مالی قدیمی */
+/** خروجی اکسل: نگاشت کد‌ها، مقایسهٔ شهریه، نمرات، مالی قدیمی */
 export async function GET(req: NextRequest) {
   const auth = await requireMigrationAdmin();
   if ('res' in auth) return auth.res;

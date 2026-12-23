@@ -2,7 +2,7 @@
 // این فایل عمداً server-only نیست تا هم کامپوننت‌های کلاینت و هم موتور سمت سرور
 // بتوانند از یک منبع واحد برچسب‌ها استفاده کنند.
 
-export type BypassKind = 'PREREQ' | 'EXAM_CONFLICT';
+export type BypassKind = 'PREREQ' | 'EXAM_CONFLICT' | 'HIGHER_TERM';
 export type BypassStatus =
   | 'PENDING_MANAGER'
   | 'ESCALATED_EXPERT'
@@ -14,6 +14,7 @@ export type BypassStatus =
 export const BYPASS_KIND_LABEL: Record<BypassKind, string> = {
   PREREQ: 'پیش‌نیاز',
   EXAM_CONFLICT: 'تداخل امتحانی',
+  HIGHER_TERM: 'اخذ از ترم بالاتر',
 };
 
 export const BYPASS_REASON_LABEL: Record<string, string> = {

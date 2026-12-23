@@ -39,7 +39,7 @@ export function trustedClientIp(headers: HeaderReader, config: ProxyConfig): str
  *  ماتریس تصمیم انتقال کوکی نشست (منبع واحد حقیقت)
  * ────────────────────────────────────────────────────────────────────────
  *
- *  تصمیم فقط از ENV گرفته می‌شود، هرگز از هدرهای درخواست (Host /
+ *  تصمیم فقط از ENV گرفته می‌شود، هرگز از هدر‌های درخواست (Host /
  *  X-Forwarded-Proto / X-Forwarded-For / ...). دلیل: اگر هدر مبنا باشد، یک
  *  پروکسی نادرست یا مهاجم می‌تواند کوکی را به کانال ناامن «تنزل» بدهد.
  *
@@ -61,7 +61,7 @@ export function trustedClientIp(headers: HeaderReader, config: ProxyConfig): str
  *         lax / auto / خالی / نامعتبر → lax  (پیش‌فرض امن)
  *
  *  ۳) قاعدهٔ اجباری «none + ناامن ممنوع»:
- *     مرورگرها SameSite=None را بدون Secure رد می‌کنند؛ اگر جایی پذیرفته
+ *     مرورگر‌ها SameSite=None را بدون Secure رد می‌کنند؛ اگر جایی پذیرفته
  *     شود، کوکی روی HTTP قابل شنود/سرقت است. بنابراین ترکیب
  *     SameSite=None با Secure=false «رد» و به Lax برگردانده می‌شود
  *     (fail-safe) و هشدار لاگ می‌گیرد. برای SameSite=None باید
@@ -76,7 +76,7 @@ export function trustedClientIp(headers: HeaderReader, config: ProxyConfig): str
  * ────────────────────────────────────────────────────────────────────────
  */
 
-/** هشدارها فقط یک‌بار چاپ می‌شوند تا لاگ در هر درخواست پر نشود. */
+/** هشدار‌ها فقط یک‌بار چاپ می‌شوند تا لاگ در هر درخواست پر نشود. */
 let warnedInsecureNone = false;
 let warnedCrossSiteNone = false;
 let warnedProductionSecureOverride = false;

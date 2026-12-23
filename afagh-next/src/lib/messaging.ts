@@ -16,7 +16,7 @@ import { createLogger } from '@/lib/logger';
 
 const log = createLogger({ mod: 'messaging' });
 
-/** رویدادهای حامل کد یک‌بارمصرف — متن آن‌ها هرگز ذخیره/لاگ نمی‌شود */
+/** رویداد‌های حامل کد یک‌بارمصرف — متن آن‌ها هرگز ذخیره/لاگ نمی‌شود */
 const OTP_EVENT_RE = /OTP/i;
 const isOtpEvent = (eventCode: string) => OTP_EVENT_RE.test(eventCode);
 export const OTP_REDACTED_BODY = '[REDACTED]';
@@ -77,7 +77,7 @@ export async function sendSms(to: string, text: string): Promise<DeliveryResult>
   try {
     let ref = '';
     if (provider === 'KAVENEGAR') {
-      // کلید فقط در بخش مسیر (الزام API کاوه‌نگار)؛ پارامترها با POST در بدنه می‌روند
+      // کلید فقط در بخش مسیر (الزام API کاوه‌نگار)؛ پارامتر‌ها با POST در بدنه می‌روند
       // تا کلید/متن در query-stringِ URL (و لاگ‌های واسط) نماند.
       const root = base || 'https://api.kavenegar.com';
       const url = `${root}/v1/${encodeURIComponent(key)}/sms/send.json`;
@@ -195,6 +195,8 @@ export async function activeChannels(): Promise<Channel[]> {
  */
 export async function notifyUserMultichannel(input: {
   userId: number; eventCode: string; text: string; channels?: Channel[];
+  /** ارسال بیرونی را حتی وقتی NOTIFY_ENABLED خاموش است انجام بده (فقط برای جریان‌های امنیتی مثل بازیابی رمز) */
+  forceExternal?: boolean;
 }): Promise<{ notificationId: number | null; results: DeliveryResult[] }> {
   const signature = (await getSetting('NOTIFY_SIGNATURE')).trim();
   const body = signature ? `${input.text}\n${signature}` : input.text;
@@ -205,7 +207,7 @@ export async function notifyUserMultichannel(input: {
   const notificationId = ins?.id ?? null;
 
   const results: DeliveryResult[] = [];
-  const externalEnabled = await getBool('NOTIFY_ENABLED');
+  const externalEnabled = input.forceExternal === true || await getBool('NOTIFY_ENABLED');
   const channels = (input.channels ?? (await activeChannels())).filter(c => c !== 'INAPP');
 
   if (externalEnabled) {

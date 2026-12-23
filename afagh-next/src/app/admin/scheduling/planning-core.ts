@@ -9,15 +9,62 @@ import type {
 } from './types';
 
 /**
- * مدل‌های چیدمان هوشمند (ترجیح شیفت). تنها منبع حقیقت برای هر دو جای UI:
- * نوار تب‌ها («… مدل») و کشویی هدر. پیش‌تر نوار تب‌ها «۴ مدل» می‌نوشت در حالی
- * که فقط ۳ گزینه وجود داشت.
+ * ═══════════════════════════════════════════════════════════════════════
+ *  مدل‌های چیدمان هوشمند — تنها منبع حقیقتِ «۴ مدل» برای کل کارتابل.
+ * ───────────────────────────────────────────────────────────────────────
+ *  ۳ مدلِ شیفت‌محورِ قبلی + مدلِ چهارم «فشرده ۲–۳ روز» که مخصوص مدیرگروه
+ *  است. پیش‌تر نوار تب‌ها «۴ مدل» می‌نوشت ولی فقط ۳ گزینه وجود داشت و گام ۴
+ *  هیچ کارتی برای مدل چهارم نداشت. حالا هر دو جای UI از همین آرایه می‌خوانند
+ *  تا عدد و گزینه‌ها هرگز ناهماهنگ نشوند.
+ * ═══════════════════════════════════════════════════════════════════════
  */
-export const SHIFT_MODELS: { value: ProgramShiftType; label: string }[] = [
-  { value: 'AFTERNOON_WORKING', label: '🌆 شیفت عصر/شب (دانشجویان شاغل)' },
-  { value: 'MORNING', label: '☀️ شیفت صبح (دانشجویان تمام‌وقت)' },
-  { value: 'FLEXIBLE', label: '⚡ شناور و متوازن' },
-];
+export type AutoModelId = 'MORNING' | 'AFTERNOON_WORKING' | 'FLEXIBLE' | 'COMPACT';
+
+export const AUTO_SCHEDULE_MODELS = [
+  {
+    id: 'MORNING',
+    label: '☀️ شیفت صبح',
+    hint: 'جلسات را داخل بازهٔ ۰۶:۰۰–۱۳:۰۰ می‌چیند؛ مناسب دانشجویان تمام‌وقت.',
+  },
+  {
+    id: 'AFTERNOON_WORKING',
+    label: '🌆 شیفت عصر/شب',
+    hint: 'جلسات را داخل بازهٔ ۱۳:۰۰–۲۰:۰۰ می‌چیند؛ مناسب دانشجویان شاغل.',
+  },
+  {
+    id: 'FLEXIBLE',
+    label: '⚡ شناور و متوازن',
+    hint: 'بدون اجبار شیفت؛ فقط درٔ دسترس بودن استاد، ظرفیت و اشغال سالن.',
+  },
+  {
+    id: 'COMPACT',
+    label: '🗜️ فشرده ۲–۳ روز (ویژهٔ مدیرگروه)',
+    hint: 'حداکثر ۳ روز هفته، بلوک‌های پشت‌سرهم و بدون ساعت خالی برای همان رشته.',
+  },
+] as const satisfies readonly { id: AutoModelId; label: string; hint: string }[];
+
+/** مدل‌های شیفت‌محور — برای سازگاری با کد‌های قبلی (کشویی هدر) */
+export const SHIFT_MODELS: { value: ProgramShiftType; label: string }[] = AUTO_SCHEDULE_MODELS
+  .filter(m => m.id !== 'COMPACT')
+  .map(m => ({ value: m.id as ProgramShiftType, label: m.label }));
+
+/** نقش‌هایی که اجازهٔ اعمال مدل «فشرده» را دارند (ویژهٔ مدیرگروه / مدیر آموزش) */
+export const COMPACT_MODEL_ROLES = ['DEP_HEAD', 'ADMIN'] as const;
+
+/**
+ * گیت مدل فشرده — خالص و قابل تست.
+ * اگر نقش‌ها از سرور برسد، فقط DEP_HEAD/ADMIN مجازند. اگر نرسد (نسخهٔ قدیمی
+ * payload) به دامنه برمی‌گردیم: کارتابل دپارتمان فقط با DEP_HEAD باز می‌شود.
+ */
+export function canUseCompactModel(
+  roles: readonly string[] | null | undefined,
+  scope?: 'admin' | 'dept',
+): boolean {
+  if (roles && roles.length > 0) {
+    return roles.some(r => (COMPACT_MODEL_ROLES as readonly string[]).includes(r));
+  }
+  return scope === 'dept';
+}
 
 /**
  * استادِ «تهی» برای وقتی هنوز هیچ استادی در سامانه ثبت نشده (دانشگاهِ تازه‌راه‌افتاده).
@@ -27,10 +74,92 @@ export const SHIFT_MODELS: { value: ProgramShiftType; label: string }[] = [
 export const NO_PROFESSOR: ProfessorOption = {
   id: 0, name: '— استادی ثبت نشده —', staffCode: '', academicRank: '—',
   contractType: 'تمام‌وقت', departmentId: null, departmentName: '—', maxWeeklyUnits: 1,
-  maxDailyHours: 0, hasSubmittedAvailability: false,
+  maxDailyHours: 0, hasSubmittedAvailability: false, employmentType: null,
 };
 
 export const faNum = (n: number | string | null | undefined) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
+
+/**
+ * وزن مرتبهٔ علمی استاد — از متن فارسی `academicRank`.
+ * ترتیب بررسی مهم است: اول «دانشیار»/«استادیار» (چون هر دو شامل «استاد»اند)،
+ * بعد «استاد» خالص (استاد تمام). تطابق شامل شروعِ رشته هم هست (مثل «مربی‌ارشد»).
+ * نامشخص/خالی/«کارشناس» → ۲ (خنثی، نه صفر مطلق).
+ */
+export function profRankWeight(academicRank: string | null | undefined): number {
+  const r = normalizeFa(String(academicRank ?? ''));
+  if (!r || /کارشناس/.test(r)) return 2;
+  if (r.includes('دانشیار')) return 12;
+  if (r.includes('استادیار')) return 8;
+  if (r.includes('استاد')) return 16;
+  if (r.includes('مربی')) return 4;
+  return 2;
+}
+
+/**
+ * وزن نوع همکاری استاد — از `cooperationType`/`employmentType`.
+ * تمام‌وقت → ۶، حق‌التدریس یا نیمه‌وقت → ۲، نامشخص → ۰ (خنثی).
+ */
+export function profEmploymentWeight(employmentType: string | null | undefined): number {
+  const t = normalizeFa(String(employmentType ?? ''));
+  if (!t) return 0;
+  if (t.includes('تمام')) return 6;
+  if (t.includes('حق') || t.includes('نیمه')) return 2;
+  return 0;
+}
+
+/**
+ * رتبه‌بندی «پیشنهاد استاد» برای یک ارائهٔ گام ۱ — خالص و Unit-Test‌شده.
+ *
+ * امتیاز ADDITIVE است (هرگز ضربی) تا در دانشگاه‌های بدونِ ارزشیابی صفر نشود:
+ *   score = rankWeight + employmentWeight + dedicatedGroupWeight + times*2 + evalScore
+ *   - rankWeight: وزن مرتبهٔ علمی (profRankWeight).
+ *   - employmentWeight: وزن نوع همکاری (profEmploymentWeight).
+ *   - dedicatedGroupWeight: استادِ «اختصاصی گروه» (departmentId او دقیقاً برابر
+ *     courseDeptId درس) → ۴؛ مشترک/غیراختصاصی → ۰.
+ * مبنای سابقه: تعداد ارائه‌های «ترم‌های دیگر» همان درس. نمرهٔ ارزشیابی عددِ
+ * واقعیِ ثبت‌شدهٔ دیتابیس است (evaluation_responses)؛ نبودِ رکورد فقط یعنی
+ * ۰ امتیاز از آن جمله — هرگز کل score صفر نمیشود. اساتیدی که با این ارائه
+ * از سقف بارشان (`maxWeeklyUnits`) رد می‌شوند، بعد از گزینه‌های جای‌جای‌شده
+ * می‌آیند. فقط «پیشنهاد» است — انتخاب خودکار انجام نمی‌شود.
+ */
+export type ProfSuggestionEntry = {
+  profId: number;
+  times: number;
+  evalScore: number;
+  fitsCap: boolean;
+  score: number;
+};
+
+export function suggestProfessorRanking(opts: {
+  pool: { id: number; maxWeeklyUnits: number; academicRank?: string | null; employmentType?: string | null; departmentId?: number | null }[];
+  demand: { courseId: number; units: number; groupCount?: number; courseDeptId?: number | null };
+  history: Record<string, number>;
+  evalScores: Record<number, number>;
+  currentLoads: Record<number, number>;
+}): ProfSuggestionEntry[] {
+  const groupCount = opts.demand.groupCount ?? 1;
+  const load = (Number(opts.demand.units) || 0) * groupCount;
+  return opts.pool
+    .map(p => {
+      const times = opts.history[`${opts.demand.courseId}:${p.id}`] ?? 0;
+      const evalScore = opts.evalScores[p.id] ?? 0;
+      const fitsCap = (opts.currentLoads[p.id] ?? 0) + load <= p.maxWeeklyUnits;
+      const empW = profEmploymentWeight(p.employmentType);
+      const dedicated = p.departmentId != null && p.departmentId === opts.demand.courseDeptId ? 4 : 0;
+      return {
+        profId: p.id,
+        times,
+        evalScore,
+        fitsCap,
+        score: profRankWeight(p.academicRank) + empW + dedicated + times * 2 + evalScore,
+        empW,
+      };
+    })
+    // گزینه‌های در-سقف اول؛ امتیاز نزولی؛ تساویِ امتیاز با وزن نوع همکاری شکسته
+    // می‌شود (تعهد تماموقت مقدم) و در نهایت ترتیب pool حفظ می‌شود.
+    .sort((a, b) => Number(b.fitsCap) - Number(a.fitsCap) || b.score - a.score || b.empW - a.empW)
+    .map(({ empW: _empW, ...entry }) => entry);
+}
 
 /**
  * سقف تعداد گروه‌های موازی یک درس در یک ترم.
@@ -70,7 +199,7 @@ export function suggestGroupsCount(opts: {
   return clampGroupsCount(Math.ceil(students / per));
 }
 
-export const DAY_NAMES = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه'];
+export const DAY_NAMES = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 export const faToEnDigits = (s: string) =>
   String(s)
     .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
@@ -183,6 +312,7 @@ export function mapProfessors(profs: SchedulingWorkspace['professors'], avail: S
     staffCode: p.staffCode ?? '—',
     academicRank: p.academicRank ?? '—',
     contractType: 'تمام‌وقت',
+    employmentType: (p as any).employmentType ?? null,
     departmentId: p.departmentId ?? null,
     departmentName: p.departmentName ?? '—',
     maxWeeklyUnits: PROF_DEFAULT_MAX_UNITS,
@@ -338,9 +468,9 @@ export const DEMAND_PAGE = 100;
 
 /** تب‌های مشروع کارتابل — تنها ورودی قابل قبول برای ?tab= */
 export const PLANNING_TABS = [
-  // فاز ۰: انتخاب رشته × ترم — تا این قلم تعیین نشود، فازهای بعدی معنا ندارند
+  // فاز ۰: انتخاب رشته × ترم — تا این قلم تعیین نشود، فاز‌های بعدی معنا ندارند
   'PROGRAM_SCOPE',
-  'CURRICULUM_ASSIGN', 'PROF_QUOTAS', 'DEPT_ROOMS', 'SCENARIOS',
+  'CURRICULUM_ASSIGN', 'TERM_PLAN', 'PROF_QUOTAS', 'DEPT_ROOMS', 'SCENARIOS',
   'PROFESSOR_SCHEDULE', 'APPROVED', 'TERM_CALENDAR',
 ] as const satisfies readonly PlanningTab[];
 
@@ -354,7 +484,7 @@ export function resolveTab(v: string | null | undefined): PlanningTab {
 }
 
 /**
- * بار واحد هر استاد از روی تقاضاها، با احتساب درس‌های مشترک (تئوری/عملی).
+ * بار واحد هر استاد از روی تقاضا‌ها، با احتساب درس‌های مشترک (تئوری/عملی).
  * ⚠️ قبلاً داخل useMemo کامپوننت بود؛ بیرون‌آمدنش یعنی «سقف واحد و تقسیم سهم»
  *    حالا قابل Unit Test است → tests/scheduling-planning-core.test.ts
  */
@@ -448,7 +578,7 @@ export function filterContextDemands(
 }
 
 /**
- * دامنهٔ مدیرگروه بر تقاضاها: فقط دروسِ دپارتمان‌های تحت مدیریت.
+ * دامنهٔ مدیرگروه بر تقاضا‌ها: فقط دروسِ دپارتمان‌های تحت مدیریت.
  *
  * دروسِ عمومی/معارف (مثل «انقلاب اسلامی») را مدیرگروهِ همان گروه تخصیص
  * می‌دهد؛ نمایشِ آن‌ها در تابلوِ گروه تخصصی فقط زمانِ برنامه‌ریزی را پر
@@ -493,7 +623,7 @@ export function scopeClassroomsToDepts<
  *
  * یک گروه می‌تواند چند رشته داشته باشد و برنامه‌ریزی هر رشته جدا تمام
  * می‌شود؛ مدیر گروه باید ببیند کدام رشته تمام شده و کدام هنوز درسِ بی‌استاد
- * یا بدون جایگاه در هفته دارد. منبع: تقاضاهای همان رشته + برنامهٔ مصوب.
+ * یا بدون جایگاه در هفته دارد. منبع: تقاضا‌های همان رشته + برنامهٔ مصوب.
  */
 export function programCompletion(
   demands: CourseDemand[],
@@ -521,7 +651,7 @@ export function programCompletion(
  *
  * چرا لازم است: با انتخاب «نیمسال ورود مهر ۱۴۰۳» نباید کل چارت (ترم ۱ تا ۸)
  * یک‌جا نمایش داده شود؛ دانشجوی آن ورودی الان در ترم ۵ است و فقط دروس همان
- * ترم باید بیاید. محاسبه از روی کدهای ترم انجام می‌شود (هر سال = ۲ نیمسال) و
+ * ترم باید بیاید. محاسبه از روی کد‌های ترم انجام می‌شود (هر سال = ۲ نیمسال) و
  * به تعداد ترم‌های ثبت‌شده در دیتابیس وابسته نیست.
  */
 export function cohortSemesterNo(
@@ -579,7 +709,7 @@ export function programSemesterMatrix(
   programs: { id: number; title: string; code?: string }[],
 ): {
   id: number; title: string; code: string;
-  semesters: { semester: number | null; total: number; missingProf: number; unscheduled: number; complete: boolean }[];
+  semesters: { semester: number | null; total: number; courses: number; missingProf: number; unscheduled: number; complete: boolean }[];
 }[] {
   const scheduled = new Set(approved.map(o => o.id));
   return programs.map(p => {
@@ -597,7 +727,10 @@ export function programSemesterMatrix(
         const unscheduled = rows.filter(d => !scheduled.has(d.id)).length;
         return {
           semester,
+          // total = تعداد گروه‌های ارائه؛ courses = درس متمایز — یک درس با
+          // چند گروه فقط یک بار شمرده میشود (درخواست ۱۴۰۵/۰۸/۲۸).
           total: rows.length,
+          courses: new Set(rows.map(r => r.courseId)).size,
           missingProf,
           unscheduled,
           complete: rows.length > 0 && missingProf === 0 && unscheduled === 0,
@@ -609,7 +742,7 @@ export function programSemesterMatrix(
   });
 }
 
-/** آمار پنل بازرس استاد: مجموع واحد، گروه‌ها، روزهای در‌گیر و درصد سهمیه */export function inspectorSummary(offeringList: DepartmentOffering[], maxWeeklyUnits: number) {
+/** آمار پنل بازرس استاد: مجموع واحد، گروه‌ها، روز‌های در‌گیر و درصد سهمیه */export function inspectorSummary(offeringList: DepartmentOffering[], maxWeeklyUnits: number) {
   const totalUnits = offeringList.reduce((sum, o) => sum + o.units, 0);
   const distinctDays = new Set(offeringList.flatMap(o => o.classSchedules.map(cs => cs.dayOfWeek))).size;
   const distinctPrograms = Array.from(new Set(offeringList.map(o => o.programTitle)));

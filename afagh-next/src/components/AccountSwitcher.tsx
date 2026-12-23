@@ -41,7 +41,8 @@ export default function AccountSwitcher({ siblings }: { siblings: SiblingAccount
     <div className="print:hidden mx-auto max-w-6xl scroll-mt-24 px-4 pt-3" dir="rtl" id="account-switch">
       <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs shadow-xs">
         <p className="font-extrabold text-amber-900">
-          🔀 حساب دیگری با همین کدملی دارید — برای مشاهدهٔ کارتابل آن، انتخاب کنید:
+          
+          <span aria-hidden="true">🔀</span> حساب دیگری با همین کدملی دارید — برای مشاهدهٔ کارتابل آن، انتخاب کنید:
         </p>
         <div className="mt-2 space-y-2">
           {siblings.map((s) => {
@@ -49,27 +50,27 @@ export default function AccountSwitcher({ siblings }: { siblings: SiblingAccount
             return (
               <div key={key} className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-2 shadow-xs">
                 <span className="font-bold text-slate-800">
-                  {s.kind === 'staff' ? '👨‍🏫 کد پرسنلی' : '🎓 شماره دانشجویی'} {s.code}
+                  {s.kind === 'staff' ? <><span aria-hidden="true">{"👨‍🏫"}</span>{" کد پرسنلی"}</> : <><span aria-hidden="true">{"🎓"}</span>{" شماره دانشجویی"}</>} {s.code}
                 </span>
                 <span className="text-slate-500">
                   {s.name}
                   {s.universityTitle ? ` · ${s.universityTitle}` : ''}
                 </span>
                 {openFor === key ? (
-                  <span className="flex items-center gap-1.5 mr-auto">
+                  <span className="flex w-full flex-wrap items-center gap-1.5 sm:mr-auto sm:w-auto">
                     <input
                       type="password"
                       dir="ltr"
                       placeholder="رمز این حساب"
                       value={pw}
                       onChange={(e) => setPw(e.target.value)}
-                      className="w-36 rounded-lg border border-slate-300 bg-white px-2 py-1 text-left text-xs"
+                      className="min-h-[44px] w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-left text-xs sm:min-h-0 sm:w-36 sm:py-1"
                       autoComplete="current-password"
                     />
                     <button
                       disabled={busy}
                       onClick={() => go(s)}
-                      className="rounded-lg bg-emerald-700 px-3 py-1 font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+                      className="min-h-[44px] rounded-lg bg-emerald-700 px-3 py-2 font-bold text-white hover:bg-emerald-800 disabled:opacity-60 sm:min-h-0 sm:py-1"
                     >
                       {busy ? '…' : 'ورود'}
                     </button>
@@ -80,7 +81,7 @@ export default function AccountSwitcher({ siblings }: { siblings: SiblingAccount
                         setPw('');
                         setErr('');
                       }}
-                      className="rounded-lg bg-white px-2 py-1 text-slate-500 hover:underline"
+                      className="min-h-[44px] rounded-lg bg-white px-2 py-2 text-slate-500 hover:underline sm:min-h-0 sm:py-1"
                     >
                       انصراف
                     </button>
@@ -92,7 +93,7 @@ export default function AccountSwitcher({ siblings }: { siblings: SiblingAccount
                       setPw('');
                       setErr('');
                     }}
-                    className="mr-auto rounded-lg bg-indigo-700 px-3 py-1 font-bold text-white hover:bg-indigo-800"
+                    className="mr-auto min-h-[44px] rounded-lg bg-indigo-700 px-3 py-2 font-bold text-white hover:bg-indigo-800 sm:min-h-0 sm:py-1"
                   >
                     مشاهده با این کد ←
                   </button>

@@ -238,7 +238,7 @@ export async function PATCH(req: NextRequest) {
         .for('update')
         .limit(1);
       if (!before) return null;
-      // فقط کلیدهای تعریف‌شده ارسال می‌شوند تا drizzle مقدار undefined نگیرد
+      // فقط کلید‌های تعریف‌شده ارسال می‌شوند تا drizzle مقدار undefined نگیرد
       const patch: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(parsed.data)) {
         if (v !== undefined) patch[k] = v;

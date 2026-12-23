@@ -22,7 +22,7 @@ import { ssrfFetch } from '@/lib/ssrf-guard';
 //  دو نکتهٔ عملیاتی:
 //    • رویداد *داخل* تراکنش گردش کار درج می‌شود → اگر تراکنش rollback شود،
 //      رویدادی هم باقی نمی‌ماند (بدون رویداد شبح).
-//    • پردازش هندلرها *پس از* commit انجام می‌شود → خطای ماژول آموزشی هرگز
+//    • پردازش هندلر‌ها *پس از* commit انجام می‌شود → خطای ماژول آموزشی هرگز
 //      پروندهٔ تأییدشده را برنمی‌گرداند؛ نتیجه در جدول workflow_events
 //      می‌نشیند و با retryPendingWorkflowEvents قابل اجرای دوباره است.
 // ══════════════════════════════════════════════════════════════════════
@@ -58,7 +58,7 @@ export type WorkflowEventHandler = {
   name: string;
   /** کد فرایندی که این هندلر به آن گوش می‌دهد (مثلاً COURSE_TRANSFER) */
   processCode: string;
-  /** کد رویدادهایی که این هندلر را بیدار می‌کند */
+  /** کد رویداد‌هایی که این هندلر را بیدار می‌کند */
   events: WorkflowEventCode[];
   /** اجرای اثر تجاری؛ هر خطا به‌عنوان FAILED ثبت می‌شود */
   run: (ev: WorkflowEvent) => Promise<void>;
@@ -132,7 +132,7 @@ export async function fireWorkflowEvent(
 }
 
 /**
- * پردازش رویدادهای PENDING یک درخواست — پس از commit.
+ * پردازش رویداد‌های PENDING یک درخواست — پس از commit.
  * خطای هر هندلر فقط ثبت می‌شود و به فراخوان پرتاب نمی‌شود.
  */
 export async function dispatchWorkflowEvent(
@@ -246,7 +246,7 @@ export async function dispatchWorkflowEvent(
   return { processed, failed, skipped };
 }
 
-/** اجرای دوبارهٔ رویدادهای ناموفق — از پنل مدیر یا cron */
+/** اجرای دوبارهٔ رویداد‌های ناموفق — از پنل مدیر یا cron */
 export async function retryPendingWorkflowEvents(limit = 50): Promise<{ retried: number; ok: number; failed: number }> {
   const rows = await db
     .select()
@@ -274,7 +274,7 @@ export async function retryPendingWorkflowEvents(limit = 50): Promise<{ retried:
   return { retried: rows.length, ok, failed };
 }
 
-/** رویدادهای یک پرونده — برای نمایش در کارتابل مدیر */
+/** رویداد‌های یک پرونده — برای نمایش در کارتابل مدیر */
 export async function eventsForRequest(requestId: number) {
   return db.select().from(workflow_events).where(eq(workflow_events.requestId, requestId)).orderBy(workflow_events.id);
 }

@@ -6,10 +6,17 @@ import {
 } from '@/db/schema';
 import { withUserRls } from '@/db';
 import { ledgerBalance } from '../ledger-balance';
+import { evaluateEnrollmentPaymentPolicy, getEnrollmentPaymentPolicy, type PaymentPolicyState } from '../enrollment-payment-policy';
 import { offeringVisible } from '../offering-targeting';
+import { resolveStudentCurriculumScope, scopeOfferingsByCurriculum } from '../enroll-curriculum-scope';
+import { getBool } from '../settings';
+import { listTermsForUniversity, termOrdinalForEntry } from '../term-scope';
 import { atomicSeat, nextWaitlistPosition, releaseSeat, warmupCapacities } from '../waitingRoom';
 import { evaluateStudentRegulationStatus, parseUnits } from '../regulations-engine';
-import { buildPrereqContext, evaluateLogicTree, type PrereqContext } from './prereqs';
+import { buildPrereqContext, evaluateCoreqTree, evaluateLogicTree, type PrereqContext } from './prereqs';
+import { assertEnrollmentWrite } from '../enrollment-window';
+import { assertAddDropBudget } from '../add-drop-limit';
+import { recountOfferings } from '../enrollment-count';
 
 // ═══ خط لولهٔ اعتبارسنجی — سند §۱۰۰۸ ═══
 // هر درخواست انتخاب واحد از ۵ فیلتر می‌گذرد:
@@ -29,6 +36,8 @@ export type SubmitResult = {
   softErrors: { offeringId: number; msg: string }[];
   /** ردیف‌های سبد که در این ثبت حذف/نادیده شدند (H2 — اطلاعاتی، غیرمسدودکننده) */
   droppedCart?: { offeringId: number; title: string; reason: string }[];
+  /** پذیرش‌های ناشی از سیاست PREREQ_FAIL_POLICY — اطلاعاتی، برای ردگیری */
+  policyAdmissions?: { offeringId: number; title: string; code: string; policy: string }[];
 };
 
 export type SubmitDeps = {
@@ -45,6 +54,9 @@ export type SubmitDeps = {
   buildPrereq?: (studentId: number) => Promise<PrereqContext>;
   getDebtThreshold?: () => Promise<number>;
   notifyEnrollmentDone?: (args: { userId: number; registered: string[]; waitlisted: string[] }) => Promise<void>;
+  resolveCurriculumScope?: (studentId: number) => Promise<any>;
+  listTermsForUni?: (universityId: number | null) => Promise<any[]>;
+  requireChart?: boolean;
 };
 
 export function buildClaimSeatsQuery(exec: any, ids: number[]) {
@@ -54,6 +66,15 @@ export function buildClaimSeatsQuery(exec: any, ids: number[]) {
     .returning({ id: course_offerings.id });
 }
 
+/**
+ * رزروِ اتمیِ صندلی برای درخواستِ در جریان.
+ *
+ * این `+1` **قفلِ ظرفیت** است، نه شمارشِ نهایی: لحظه‌ای که ردیفِ enrollment
+ * هنوز ساخته نشده، همین افزایش جلوی ثبتِ هم‌زمانِ بیش از ظرفیت را می‌گیرد.
+ * پس از درج/به‌روزرسانیِ ردیف، `enrolledCount` از تعریفِ یکتا
+ * (`recountOfferings`) بازشماری می‌شود و این `+1` جای خود را به عددِ واقعی
+ * می‌دهد؛ آزادسازی هم با بازشماری انجام می‌شود (پایین‌تر).
+ */
 export async function claimSeatsBatch(exec: any, ids: number[]): Promise<Set<number>> {
   if (ids.length === 0) return new Set<number>();
   const rows = await buildClaimSeatsQuery(exec, ids) as { id: number }[];
@@ -69,8 +90,9 @@ export async function readFreshCapacities(exec: any, ids: number[]): Promise<Map
   return new Map(rows.map(r => [Number(r.id), { enrolled: Number(r.enrolled), capacity: Number(r.capacity) }]));
 }
 
+/** آزادسازیِ صندلیِ رزروشده — با بازشماریِ کامل، نه `-1` دستی */
 export async function compensateSeatDb(exec: any, id: number): Promise<void> {
-  await exec.execute(sql`UPDATE course_offerings SET "enrolledCount" = GREATEST("enrolledCount" - 1, 0) WHERE id = ${id}`).catch(() => {});
+  await recountOfferings([id], exec).catch(() => {});
 }
 
 /**
@@ -104,7 +126,7 @@ function examOverlaps(a: { examDate: string | null; startTime: string; endTime: 
  * طبق §۶۹۰۶ فقط نتیجهٔ نهایی در PostgreSQL ثبت می‌شود؛ ظرفیت زنده در Redis می‌ماند.
  */
 export async function processQueuedSubmit(userId: number, studentId: number, acceptSameDayRisk = false, deps: SubmitDeps = {}): Promise<SubmitResult> {
-  const out: SubmitResult = { ok: true, registered: [], waitlisted: [], hardErrors: [], softErrors: [], droppedCart: [] };
+  const out: SubmitResult = { ok: true, registered: [], waitlisted: [], hardErrors: [], softErrors: [], droppedCart: [], policyAdmissions: [] };
   const D: typeof db = deps.db ?? db;
   const doRls = deps.withUserRls ?? withUserRls;
 
@@ -121,6 +143,25 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
     stuUni == null ? sql`1 = 0` : eq(academic_terms.universityId, stuUni),
   ));
   if (!term || !term.isEnrollmentOpen) { out.ok = false; out.hardErrors.push('پنجرهٔ انتخاب واحد بسته است.'); return out; }
+
+  // ⏳ گیت سروری پنجرهٔ انتخاب واحد — کارگر صف نباید به UI اعتماد کند.
+  //    همین تابع، همان قواعد action‌ها را اعمال می‌کند (پرچم + کلید سراسری + بازهٔ زمانی).
+  //    استثنا: اگر پنجرهٔ اصلی انتخاب واحد بسته ولی بازهٔ حذف و اضافه باز باشد،
+  //    ثبتِ «اضافه» ادامه می‌یابد اما مشمول سقف ADD_DROP_MAX_CHANGES می‌شود (فیلتر ۴).
+  let inAddDrop = false;
+  {
+    const gate = await assertEnrollmentWrite(term.id, 'ADD', D as any);
+    if (!gate.ok) {
+      const dropGate = await assertEnrollmentWrite(term.id, 'DROP', D as any);
+      if (dropGate.ok) {
+        inAddDrop = true;
+      } else {
+        out.ok = false;
+        out.hardErrors.push(gate.error);
+        return out;
+      }
+    }
+  }
 
   // گیت «فعال‌سازی ترم» (اختیاری — تنظیم ENFORCE_TERM_ACTIVATION)
   if (await import('../settings').then(m => m.getBool('ENFORCE_TERM_ACTIVATION')).catch(() => false)) {
@@ -158,17 +199,24 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
   }
   const [fin] = await D.select().from(financial_clearances)
     .where(and(eq(financial_clearances.studentId, studentId), eq(financial_clearances.termId, clearanceTermId)));
-  
-  let debtThreshold = 0;
-  if (!fin || !fin.isCleared) {
+
+  // ── گیت مالی — سیاست‌محور: غیر-NONE ⇒ ملاک پرداختِ خودِ دانشجو (یک منبع حقیقت:
+  //    src/lib/enrollment-payment-policy.ts)؛ NONE ⇒ رفتار کلاسیک (clearance + آستانه) ──
+  const payPolicy = await getEnrollmentPaymentPolicy(stu.universityId ?? null);
+  const thresholdRaw = await import('../settings').then(m => m.getSetting('ENROLLMENT_DEBT_THRESHOLD'));
+  const debtThreshold = Math.max(0, Number(thresholdRaw ?? 0));
+  let policyState: PaymentPolicyState | null = null;
+  if (payPolicy !== 'NONE') {
+    policyState = await evaluateEnrollmentPaymentPolicy({ studentId, termId: term.id, universityId: stu.universityId ?? null });
+    if (!policyState.allowed) {
+      out.ok = false;
+      out.hardErrors.push(policyState.error ?? 'شرایط مالی انتخاب واحد برقرار نیست.');
+    }
+  } else if (!fin || !fin.isCleared) {
     out.ok = false;
     out.hardErrors.push('تسویه‌حساب مالی این ترم ثبت نشده است. برای انتخاب واحد باید بدهکاری‌تان تسویه شود.');
-  } else {
-    const getThreshold = deps.getDebtThreshold ?? (async () => {
-      const thresholdRaw = await import('../settings').then(m => m.getSetting('ENROLLMENT_DEBT_THRESHOLD'));
-      return Math.max(0, Number(thresholdRaw ?? 0));
-    });
-    debtThreshold = await getThreshold();
+  }
+  {
     // تراز کانونی (واژگان یکتا) روی کل دفتر — همهٔ ترم‌ها، نه فقط ترم
     // تسویه: مثبت = بدهی، بدون هیچ معکوسیتی در علامت تا ریاضیِ گیت با
     // ریاضیِ نمایش (کارنامه/کارتابل) یکی باشد. آستانهٔ صفر fail-closed
@@ -193,7 +241,7 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
   //    رخنه‌ای دیگر وارد سبد شده باشد، اینجا حذف و ثبت نمی‌شود.
   //    + isActive=1: ارائهٔ غیرفعال‌شده (G4) نباید از طریق سبد کهنه ثبت شود.
   const offs = await D
-    .select({ id: course_offerings.id, courseId: course_offerings.courseId, code: courses.code, title: courses.title, units: courses.units, capacity: course_offerings.capacity, enrolled: course_offerings.enrolledCount, waitCap: course_offerings.waitlistCapacity, targetDegreeLevelId: course_offerings.targetDegreeLevelId, targetMajorId: course_offerings.targetMajorId, entryYearStart: course_offerings.entryYearStart, entryYearEnd: course_offerings.entryYearEnd })
+    .select({ id: course_offerings.id, courseId: course_offerings.courseId, code: courses.code, title: courses.title, units: courses.units, capacity: course_offerings.capacity, enrolled: course_offerings.enrolledCount, waitCap: course_offerings.waitlistCapacity, targetDegreeLevelId: course_offerings.targetDegreeLevelId, targetMajorId: course_offerings.targetMajorId, entryYearStart: course_offerings.entryYearStart, entryYearEnd: course_offerings.entryYearEnd, entryTermStart: course_offerings.entryTermStart, entryTermEnd: course_offerings.entryTermEnd })
     .from(course_offerings).innerJoin(courses, eq(courses.id, course_offerings.courseId))
     .where(and(
       inArray(course_offerings.id, ids),
@@ -233,8 +281,8 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
   // دانشجوی خارج از هدف روی ارائهٔ اختصاصی ثبت‌نام می‌کرد. گیت سروری:
   // offeringVisible تنها مرجع درست دیده‌شدن است (offering-targeting.ts).
   const visible = offs.filter(o => offeringVisible(
-    { targetDegreeLevelId: o.targetDegreeLevelId, targetMajorId: o.targetMajorId, entryYearStart: o.entryYearStart, entryYearEnd: o.entryYearEnd },
-    { degreeLevelId: stu.degreeLevelId, majorId: stu.majorId ?? null, entryYear: stu.entryYear },
+    { targetDegreeLevelId: o.targetDegreeLevelId, targetMajorId: o.targetMajorId, entryYearStart: o.entryYearStart, entryYearEnd: o.entryYearEnd, entryTermStart: o.entryTermStart, entryTermEnd: o.entryTermEnd },
+    { degreeLevelId: stu.degreeLevelId, majorId: stu.majorId ?? null, entryYear: stu.entryYear, entryTerm: stu.entryTerm },
   ));
   // H2 (ادامه): ردیفِ فعال اما خارج از هدف هم سبد را قفل نمی‌کند — حذف + گزارش.
   const offTargeted = offs.filter(o => !visible.some(v => v.id === o.id));
@@ -247,16 +295,76 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
     }
     await dropCartRows(D, studentId, offTargeted.map(o => Number(o.id)));
   }
-  const activeOffs = visible;
+
+  // ── فیلتر ۰پ: قرارداد چارت (خارج از چارت بلوکه) ──
+  let activeOffs = visible;
+  const requireChart = deps.requireChart ?? await getBool('ENROLL_REQUIRE_CURRICULUM_CHART').catch(() => true);
+  const resolveScopeFn = deps.resolveCurriculumScope ?? resolveStudentCurriculumScope;
+  const listTermsFn = deps.listTermsForUni ?? listTermsForUniversity;
+  const curriculumScope = await resolveScopeFn(studentId);
+  if (requireChart || curriculumScope.resolved) {
+    const uniTerms = await listTermsFn(stuUni).catch(() => [] as any[]);
+    const studentTermOrdinal = termOrdinalForEntry({
+      entryYear: stu.entryYear,
+      entryTerm: stu.entryTerm,
+      targetTermCode: term.termCode ?? null,
+      terms: uniTerms as any,
+    });
+    const prevEnr = await D.select({
+      courseId: course_offerings.courseId,
+      grade: enrollments.gradeValue,
+      status: enrollments.status,
+      gradingType: courses.gradingType,
+      affectsGpa: courses.affectsGpa,
+      minPassedMark: courses.minPassedMark,
+    })
+      .from(enrollments)
+      .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
+      .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .where(eq(enrollments.studentId, studentId));
+    const passed = new Set<number>();
+    const inProgress = new Set<number>();
+    const failed = new Set<number>();
+    for (const r of prevEnr) {
+      const isDesc = r.gradingType === 'DESCRIPTIVE' || r.affectsGpa === 0;
+      const minMark = Number(r.minPassedMark ?? 10);
+      const grade = r.grade != null ? Number(r.grade) : null;
+      const isPassed = r.status === 'EQUIV_PASSED' || (grade != null && (isDesc ? grade !== 0 : grade >= minMark));
+      if (isPassed) { passed.add(r.courseId); continue; }
+      if (r.status === 'DROPPED') continue;
+      if (grade == null && ['REGISTERED', 'FINALIZED', 'WAITLISTED', 'PENDING_COUNCIL'].includes(r.status)) {
+        inProgress.add(r.courseId); continue;
+      }
+      failed.add(r.courseId);
+    }
+    const retakeCourseIds = new Set<number>([...failed].filter(c => !passed.has(c) && !inProgress.has(c)));
+    const scoped = scopeOfferingsByCurriculum(activeOffs, curriculumScope, studentTermOrdinal, retakeCourseIds, requireChart);
+    const offChart = activeOffs.filter(o => !scoped.some(s => s.id === o.id));
+    if (offChart.length > 0) {
+      for (const o of offChart) {
+        out.droppedCart!.push({
+          offeringId: Number(o.id), title: o.title,
+          reason: curriculumScope.resolved
+            ? 'این درس در قرارداد/چارت تحصیلی مجاز شما نیست (خارج از چارت یا ترم غیرمجاز).'
+            : 'برای شما چارت تحصیلی مصوب قابل اعمالی پیدا نشد؛ انتخاب واحد نیازمند تعیین چارت است.',
+        });
+      }
+      await dropCartRows(D, studentId, offChart.map(o => Number(o.id)));
+      activeOffs = scoped;
+    } else {
+      activeOffs = scoped;
+    }
+  }
+
   if (activeOffs.length === 0) {
     out.ok = false;
-    out.hardErrors.push('هیچ درس قابل ثبت در سبد شما برای این نیمسال نمانده است — ردیف‌های نامرتبط یا غیرفعال از سبد حذف شدند.');
+    out.hardErrors.push('هیچ درس قابل ثبت در سبد شما برای این نیمسال نمانده است — ردیف‌های نامرتبط، غیرفعال یا خارج از چارت از سبد حذف شدند.');
     return out;
   }
 
   // دروس همین ترم که قبلاً ثبت شده‌اند (تکراری نگیریم)
   const current = await D
-    .select({ offeringId: enrollments.offeringId, courseId: course_offerings.courseId, units: courses.units })
+    .select({ offeringId: enrollments.offeringId, courseId: course_offerings.courseId, code: courses.code, units: courses.units })
     .from(enrollments).innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
     .innerJoin(courses, eq(courses.id, course_offerings.courseId))
     .where(and(eq(enrollments.studentId, studentId), eq(course_offerings.termId, term.id), inArray(enrollments.status, ['REGISTERED', 'PENDING_COUNCIL'])));
@@ -362,18 +470,84 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
     }
   }
 
-  // ── فیلتر ۴: پیش‌نیاز — درخت منطقی (§۱۰۱۲، خطای نرم) ──
+  // ── فیلتر ۴: پیش‌نیاز/هم‌نیاز — درخت منطقی (§۱۰۱۲) ──
+  //    پیش‌نیاز: خطای نرمِ قابل گذر با درخواست مدیر. سیاست PREREQ_FAIL_POLICY
+  //    (STRICT | COREQ_REQUIRED | WAIVED — مقدارِ ناشناخته = STRICT، شکستِ امن):
+  //      WAIVED         → پیش‌نیازِ تلاش‌شدهٔ ناموفق (مردودی/حذف) پاس‌انگاشته می‌شود
+  //      COREQ_REQUIRED → پیش‌نیازِ تلاش‌شدهٔ ناموفق فقط به‌صورت هم‌نیاز در همین ترم مجاز است
+  //    هم‌نیاز (COREQ): خطای سخت — درخواستِ گذرِ پیش‌نیاز آن را پوشش نمی‌دهد.
   const buildCtx = deps.buildPrereq ?? buildPrereqContext;
   const prereq = await buildCtx(studentId);
+  const policyRaw = await import('../settings').then(m => m.getSetting('PREREQ_FAIL_POLICY')).catch(() => 'STRICT');
+  const policy = ['STRICT', 'COREQ_REQUIRED', 'WAIVED'].includes(String(policyRaw)) ? String(policyRaw) : 'STRICT';
+
+  // ── سقف حذف و اضافه: فقط وقتی پنجرهٔ اصلی بسته و بازهٔ حذف و اضافه باز است
+  //    (inAddDrop از گیتِ پنجره بالا می‌آید) — خطای سخت، غیرقابل گذر.
+  if (inAddDrop) {
+    const budget = await assertAddDropBudget(studentId, term.id);
+    if (!budget.ok) {
+      out.ok = false;
+      out.hardErrors.push(budget.error);
+    }
+  }
+
+  // کد‌های «همین ترم» برای بررسی هم‌نیاز: ثبت‌شدهٔ فعلی (REGISTERED/PENDING_COUNCIL)
+  // + همهٔ درس‌های سبدِ همین ارسال (دستهٔ یکجا).
+  const codesThisTerm = new Set<string>([
+    ...current.map(c => c.code),
+    ...activeOffs.map(o => o.code),
+  ]);
+
   for (const o of activeOffs) {
     if (already.has(o.id)) continue;
+
+    // هم‌نیاز (COREQ): ارزیابیِ درخت با ثبتِ «همین ترم» — AND/OR تودرتو رعایت
+    // می‌شود (برگِ درسی = کدش در codesThisTerm؛ برگ غیردرسی = برآورده).
+    const coreqRule = prereq.coreqRuleByCourse?.get(o.courseId);
+    if (coreqRule) {
+      const coreqEv = evaluateCoreqTree(coreqRule, codesThisTerm);
+      if (!coreqEv.ok) {
+        const nameOf = (c: string) => '«' + (prereq.titles.get(c) ?? c) + '»';
+        const groupNames = coreqEv.missingGroups.map(g => [...new Set(g.map(nameOf))].join(' یا '));
+        out.ok = false;
+        if (groupNames.length === 1) {
+          out.hardErrors.push(
+            groupNames[0].includes(' یا ')
+              ? `برای اخذ «${o.title}» یکی از درس‌های هم‌نیاز ${groupNames[0]} باید در همین ترم اخذ شود.`
+              : `برای اخذ «${o.title}» باید درس هم‌نیاز ${groupNames[0]} را نیز در همین ترم بگیرید.`
+          );
+        } else {
+          out.hardErrors.push(`برای اخذ «${o.title}» باید درس‌های هم‌نیاز ${groupNames.join('، ')} را نیز در همین ترم بگیرید.`);
+        }
+      }
+    }
+
     const rule = prereq.ruleByCourse.get(o.courseId);
     if (!rule) continue;
     const ev = evaluateLogicTree(rule, prereq.passed, prereq);
-    if (!ev.ok) {
-      const missing = ev.missing.map(c => prereq.titles.get(c) ?? c).join('، ');
-      out.softErrors.push({ offeringId: o.id, msg: 'عدم پیش‌نیاز: «' + o.title + '» نیازمند گذرانده‌شدن «' + missing + '» است.' });
+    if (ev.ok) continue;
+    const missingCodes = ev.missing;
+    const missing = missingCodes.map(c => prereq.titles.get(c) ?? c).join('، ');
+
+    const allAttempted = missingCodes.length > 0 && missingCodes.every(c => prereq.attempted?.has(c) ?? false);
+    if (policy === 'WAIVED' && allAttempted) {
+      // پیش‌نیاز‌های ناقص سابقهٔ تلاش دارند → بدون درخواستِ گذر پذیرفته می‌شود (قابل ردگیری)
+      out.policyAdmissions!.push({ offeringId: o.id, title: o.title, code: o.code, policy: 'WAIVED' });
+      continue;
     }
+    if (policy === 'COREQ_REQUIRED' && allAttempted) {
+      const notThisTerm = missingCodes.filter(c => !codesThisTerm.has(c));
+      if (notThisTerm.length === 0) {
+        // پیش‌نیازِ مردوده در همین ترم هم‌نیاز اخذ می‌شود → پذیرشِ ناشی از سیاست (قابل ردگیری)
+        out.policyAdmissions!.push({ offeringId: o.id, title: o.title, code: o.code, policy: 'COREQ_REQUIRED' });
+        continue;
+      }
+      const names = notThisTerm.map(c => '«' + (prereq.titles.get(c) ?? c) + '»').join('، ');
+      out.ok = false;
+      out.hardErrors.push(`پیش‌نیاز ${names} پاس نشده است؛ با توجه به سیاست سازمان، اخذ «${o.title}» فقط به‌صورت هم‌نیاز (همراه همان درس در همین ترم) مجاز است.`);
+      continue;
+    }
+    out.softErrors.push({ offeringId: o.id, msg: 'عدم پیش‌نیاز: «' + o.title + '» نیازمند گذرانده‌شدن «' + missing + '» است.' });
   }
 
   if (out.hardErrors.length) { out.ok = false; return out; }
@@ -401,8 +575,16 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
     excluded: boolean;
     failMessage: string | null;
   };
+  // 🛡 ردیف تکراری سبد (offeringId یکسان) نباید دو صندلی claim کند و
+  //    enrolledCount را باد کند؛ پیش از claim/درج یکتا می‌شود.
+  const plannedOfferingIds = new Set<number>();
   const plans: SubmitPlan[] = activeOffs
     .filter(o => !already.has(o.id) && !softSet.has(o.id))
+    .filter(o => {
+      if (plannedOfferingIds.has(o.id)) return false;
+      plannedOfferingIds.add(o.id);
+      return true;
+    })
     .map(o => ({ o, gotSeat: false, redisSeatTaken: false, waitlisted: false, wlPos: null, excluded: false, failMessage: null }));
 
   const doSeat = deps.atomicSeat ?? atomicSeat;
@@ -446,6 +628,9 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
   }
 
   let txError: unknown = null;
+  /** ارائه‌هایی که ردیفشان در تراکنش نوشته شد — برای بازشماریِ شمارنده */
+  const seatRecountIds: number[] = [];
+  let recountedInTx = false;
   try {
     await doRls(userId, async (tx: any) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('enroll:' || ${String(studentId)}))`);
@@ -453,6 +638,14 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
       const balanceNow = ledgerBalance((debtNow.rows ?? []) as { transactionType: string | null; amount: number | string | null }[]);
       if (balanceNow > debtThreshold) {
         throw new Error(`مانده بدهکاری شما (${balanceNow.toLocaleString('fa-IR')} ریال) بیش از حد مجاز (${debtThreshold.toLocaleString('fa-IR')} ریال) است. ابتدا بدهکاری را کاهش دهید.`);
+      }
+      // 🚫 بازچکِ سیاست پرداخت در لحظهٔ اجرا — اگر بینِ اعتبارسنجی و اجرا پرداخت/شارژی
+      //    عوض شده باشد، همین‌جا مسدود می‌شود (race-safe: قبل از هر درجِ ثبت‌نام).
+      if (payPolicy !== 'NONE') {
+        const stateNow = await evaluateEnrollmentPaymentPolicy({ studentId, termId: term.id, universityId: stu.universityId ?? null });
+        if (!stateNow.allowed) {
+          throw new Error(stateNow.error ?? 'شرایط مالی انتخاب واحد برقرار نیست.');
+        }
       }
       const takenNow = await tx.execute(sql`
         select c.units as units
@@ -465,7 +658,7 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
       const takenUnits = ((takenNow.rows ?? []) as { units: string | number | null }[])
         .reduce((s, r) => s + parseUnits(r.units), 0);
 
-      // واحدهای درخواست‌های باز نیز در سقف حساب می‌شوند (در صورت وجود جدول)
+      // واحد‌های درخواست‌های باز نیز در سقف حساب می‌شوند (در صورت وجود جدول)
       let pendingUnitsNow = 0;
       await tx.execute(sql.raw('SAVEPOINT bypass_units'));
       try {
@@ -486,6 +679,34 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
       if (takenTotal + newUnits > allowedMaxUnits) {
         throw new Error(`سقف مجاز انتخاب واحد طبق آیین‌نامه آموزشی (${allowedMaxUnits} واحد) رعایت نشده است (ثبت‌شدهٔ هم‌زمان: ${takenTotal} + جدید: ${newUnits}).`);
       }
+      // ── قیدِ «یک درس، یک بار در هر نیمسال» ──
+      // قبلاً یکتایی فقط روی (studentId, offeringId) بود؛ اگر همان درس روی
+      // «ارائه»ی دیگری در همان ترم ثبت می‌شد، دو ردیفِ فعال ساخته می‌شد و
+      // کارنامه درس را دوبار چاپ می‌کرد. اینجا در سطحِ «درس» جلوگیری می‌کنیم.
+      const wantedOfferingIds = plans.filter((p) => !p.excluded).map((p) => p.o.id);
+      if (wantedOfferingIds.length > 0) {
+        const dupRes = await tx.execute(sql`
+          select c.title as title, co."courseId" as cid
+          from enrollments e
+          join course_offerings co on co.id = e."offeringId"
+          join courses c on c.id = co."courseId"
+          where e."studentId" = ${studentId}
+            and e.status <> 'DROPPED'
+            and co."termId" = ${term.id}
+            and co."courseId" in (
+              select co2."courseId" from course_offerings co2
+              where co2.id in (${sql.join(wantedOfferingIds.map((id) => sql`${id}`), sql`, `)})
+            )
+          limit 1
+        `);
+        const dup = ((dupRes.rows ?? []) as { title: string | null }[])[0];
+        if (dup) {
+          throw new Error(
+            `درس «${dup.title ?? 'انتخاب‌شده'}» قبلاً در همین نیمسال ثبت شده است؛ ثبتِ دوبارهٔ یک درس در یک نیمسال مجاز نیست.`,
+          );
+        }
+      }
+
       for (const p of plans) {
         if (p.excluded) continue;
         await tx.execute(sql.raw('SAVEPOINT enroll_sp'));
@@ -495,6 +716,7 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
               studentId, offeringId: p.o.id, status: p.waitlisted ? 'WAITLISTED' : 'REGISTERED',
               waitlistPosition: p.waitlisted ? (p.wlPos ?? 1) : null,
               hasAcceptedSameDayExam: acceptSameDayRisk && examSoft.has(p.o.id) ? 1 : 0,
+              universityId: stuUni,
             })
             .onConflictDoUpdate({
               target: [enrollments.studentId, enrollments.offeringId],
@@ -510,6 +732,21 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
           continue;
         }
         await tx.execute(sql.raw('RELEASE SAVEPOINT enroll_sp')).catch(() => {});
+        seatRecountIds.push(Number(p.o.id));
+      }
+      // ── شمارندهٔ صندلی: از تعریفِ یکتا بازشماری می‌شود، نه +1/−1 دستی ──
+      // داخل همان تراکنش تا شمارنده و ردیف‌های ثبت‌نام با هم commit شوند.
+      // SAVEPOINT: اگر نقشِ RLS اجازهٔ UPDATE روی course_offerings را ندهد،
+      // تراکنش مسموم نشود و بازشماری پس از commit روی اتصال اصلی انجام گیرد.
+      if (seatRecountIds.length > 0) {
+        await tx.execute(sql.raw('SAVEPOINT seat_recount'));
+        try {
+          await recountOfferings(seatRecountIds, tx);
+          await tx.execute(sql.raw('RELEASE SAVEPOINT seat_recount')).catch(() => {});
+          recountedInTx = true;
+        } catch {
+          await tx.execute(sql.raw('ROLLBACK TO SAVEPOINT seat_recount')).catch(() => {});
+        }
       }
       const winners = plans.filter(p => !p.excluded && !p.failMessage);
       if (winners.length > 0) {
@@ -531,6 +768,9 @@ export async function processQueuedSubmit(userId: number, studentId: number, acc
     for (const p of plans) {
       if (!p.excluded && !p.failMessage) p.failMessage = 'خطا در ثبت «' + p.o.title + '»: ' + msg;
     }
+  } else if (!recountedInTx && seatRecountIds.length > 0) {
+    // بازشماریِ پس از commit (مسیرِ جایگزین وقتی tx اجازهٔ UPDATE نداشت)
+    await recountOfferings(seatRecountIds, D).catch(() => {});
   }
   for (const p of plans) {
     if (p.failMessage && !p.excluded && !p.waitlisted) {
