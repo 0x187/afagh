@@ -599,8 +599,9 @@ func (s *Service) Callback(ctx context.Context, authority, gwStatus string) (str
 	// Audit inside the same tx (hash chain, best effort like Next).
 	var prev string
 	_ = tx.QueryRow(ctx, `select coalesce(hash,'') from audit_logs order by id desc limit 1 for update`).Scan(&prev)
-	details := fmt.Sprintf(`{"studentId":%d,"amount":%d,"ledgerTxnId":%d,"gatewayStatus":%q}`,
-		lockedStudent, amount, ledgerID, verify.Status)
+	wage := s.wageSplit(ctx, amount)
+	details := fmt.Sprintf(`{"studentId":%d,"amount":%d,"ledgerTxnId":%d,"gatewayStatus":%q,"wagePercent":%v,"wageAmount":%d,"netAmount":%d}`,
+		lockedStudent, amount, ledgerID, verify.Status, wage.Percent, wage.Wage, wage.Net)
 	h := sha256.Sum256([]byte(prev + "|PAYMENT_VERIFIED|payment_transactions|" + strconv.FormatInt(txn.ID, 10) + "|" + details))
 	_, _ = tx.Exec(ctx, `
 		insert into audit_logs ("actorUserId",action,"entityType","entityId",details,"prevHash",hash)

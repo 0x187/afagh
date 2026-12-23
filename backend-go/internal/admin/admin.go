@@ -132,6 +132,9 @@ type DashboardResponse struct {
 	QueueLength         int            `json:"queueLength"`
 	WarmedOfferings     int            `json:"warmedOfferings"`
 	GradeLive           []GradeLive    `json:"gradeLive"`
+	// GradeLiveVisible mirrors GradeLiveSection gating (role +
+	// GRADE_EDIT_NOTIFY_BOARD); false = React renders nothing.
+	GradeLiveVisible bool `json:"gradeLiveVisible"`
 }
 
 // GetDashboard ports admin/page.tsx (summary).
@@ -228,25 +231,32 @@ func (s *Service) GetDashboard(ctx context.Context, user *session.User, uniCooki
 		rows.Close()
 	}
 
-	// Live grade activity for the last 30 minutes.
-	grows, err := s.DB.Pool.Query(ctx, `
+	// Live grade activity for the last 30 minutes — GradeLiveSection port:
+	// only ADMIN/EDU_EXPERT/VICE_EDU, only when GRADE_EDIT_NOTIFY_BOARD is
+	// on (default on), scoped to this university (or unscoped students).
+	resp.GradeLiveVisible = hasRole(user, "ADMIN", "EDU_EXPERT", "VICE_EDU") &&
+		s.settingBool(ctx, "GRADE_EDIT_NOTIFY_BOARD", true)
+	if resp.GradeLiveVisible {
+		grows, err := s.DB.Pool.Query(ctx, `
 		select coalesce(u2."firstName" || ' ' || u2."lastName",'—'), g."actorRole",
-		       st."studentCode", c.title, g."newGradeValue"::text, g."createdAt"::text
+		       st."studentCode", coalesce(c.title, c.code), g."newGradeValue"::text, g."createdAt"::text
 		  from grade_change_log g
 		  left join users u2 on u2.id = g."actorUserId"
 		  left join students st on st.id = g."studentId"
 		  left join course_offerings o on o.id = g."offeringId"
 		  left join courses c on c.id = o."courseId"
 		 where g."createdAt" > now() - interval '30 minutes'
-		 order by g.id desc limit 15`)
-	if err == nil {
-		for grows.Next() {
-			var g GradeLive
-			if err := grows.Scan(&g.Actor, &g.ActorRole, &g.StudentCode, &g.Course, &g.Grade, &g.At); err == nil {
-				resp.GradeLive = append(resp.GradeLive, g)
+		   and (st."universityId" = $1 or st."universityId" is null)
+		 order by g.id desc limit 10`, uniID)
+		if err == nil {
+			for grows.Next() {
+				var g GradeLive
+				if err := grows.Scan(&g.Actor, &g.ActorRole, &g.StudentCode, &g.Course, &g.Grade, &g.At); err == nil {
+					resp.GradeLive = append(resp.GradeLive, g)
+				}
 			}
+			grows.Close()
 		}
-		grows.Close()
 	}
 	return resp, nil
 }

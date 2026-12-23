@@ -9,6 +9,7 @@ export type AdminDashboardData = {
   inbox: { id: number; trackingCode: string; status: string; created: string | null; studentName: string; studentCode: string; processTitle: string | null; offeringTitle?: string | null; reasons?: string[] | null; targets?: { targetMajorId: number | null; targetDegreeLevel: string | null; targetField: string | null; targetGroup: string | null; targetAcademicStatus: string | null } | null }[];
   queueLength: number;
   warmedOfferings: number;
+  gradeLiveVisible?: boolean;
   gradeLive: { actor: string; actorRole: string | null; studentCode: string | null; course: string | null; grade: string | null; at: string | null }[];
 };
 
