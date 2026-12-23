@@ -98,6 +98,17 @@ type InboxItem struct {
 	FormData          map[string]any    `json:"formData"`
 	SatisfactionScore *int              `json:"satisfactionScore"`
 	Checkpoints       []InboxCheckpoint `json:"checkpoints"`
+	// Current request-target assignment (RequestTargetAssigner prefill).
+	Targets *RequestTargets `json:"targets,omitempty"`
+}
+
+// RequestTargets mirrors student_requests target* columns.
+type RequestTargets struct {
+	TargetMajorID        *int64  `json:"targetMajorId"`
+	TargetDegreeLevel    *string `json:"targetDegreeLevel"`
+	TargetField          *string `json:"targetField"`
+	TargetGroup          *string `json:"targetGroup"`
+	TargetAcademicStatus *string `json:"targetAcademicStatus"`
 }
 
 // HeatmapItem is a step's heatmap entry.
@@ -253,13 +264,16 @@ func (e *Engine) LoadAdminWorkflows(ctx context.Context, universityID *int64) (*
 		LastName      string
 		ProcTitle     string
 		ProcCode      string
+		Targets       RequestTargets
 	}
 	reqs := []reqRow{}
 	rrows, err := e.Pool.Query(ctx, `
 		select r.id, r."trackingCode", coalesce(r.status,'SUBMITTED'), r."createdAt", r."formData",
 		       r."currentStepId", r."satisfactionScore",
 		       coalesce(st."studentCode",''), coalesce(u."firstName",''), coalesce(u."lastName",''),
-		       coalesce(p.title,''), coalesce(p.code,'')
+		       coalesce(p.title,''), coalesce(p.code,''),
+		       r."targetMajorId", r."targetDegreeLevel", r."targetField",
+		       r."targetGroup", r."targetAcademicStatus" 
 		  from student_requests r
 		  left join students st on st.id = r."studentId"
 		  left join users u on u.id = st."userId"
@@ -271,7 +285,9 @@ func (e *Engine) LoadAdminWorkflows(ctx context.Context, universityID *int64) (*
 	for rrows.Next() {
 		var r reqRow
 		if err := rrows.Scan(&r.ID, &r.TrackingCode, &r.Status, &r.Created, &r.FormData, &r.CurrentStepID, &r.SatScore,
-			&r.StudentCode, &r.FirstName, &r.LastName, &r.ProcTitle, &r.ProcCode); err == nil {
+			&r.StudentCode, &r.FirstName, &r.LastName, &r.ProcTitle, &r.ProcCode,
+			&r.Targets.TargetMajorID, &r.Targets.TargetDegreeLevel, &r.Targets.TargetField,
+			&r.Targets.TargetGroup, &r.Targets.TargetAcademicStatus); err == nil {
 			reqs = append(reqs, r)
 		}
 	}
@@ -338,7 +354,7 @@ func (e *Engine) LoadAdminWorkflows(ctx context.Context, universityID *int64) (*
 			StudentName: strings.TrimSpace(r.FirstName + " " + r.LastName),
 			StudentCode: r.StudentCode, ProcessTitle: r.ProcTitle, ProcessCode: r.ProcCode,
 			Status: r.Status, FormData: map[string]any{}, SatisfactionScore: r.SatScore,
-			SLAHours: 48, Checkpoints: []InboxCheckpoint{},
+			SLAHours: 48, Checkpoints: []InboxCheckpoint{}, Targets: &r.Targets,
 		}
 		if r.Created != nil {
 			v := r.Created.Format(time.RFC3339)

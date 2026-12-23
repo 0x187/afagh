@@ -74,8 +74,15 @@ export function OnlineExamReportPage() {
           <h1 className="text-base font-black">📑 گزارش آزمون{rep ? ` — ${rep.exam.title}` : ''}</h1>
           {rep && (
             <p className="mt-1 text-xs opacity-80">
-              {rep.exam.course} · {EXAM_STATUS_FA[rep.exam.status] ?? rep.exam.status}
+              {rep.exam.course}{rep.exam.courseCode ? ` (${rep.exam.courseCode})` : ''}
+              {rep.exam.groupNumber != null ? ` · گروه ${faDigits(rep.exam.groupNumber)}` : ''}
+              {rep.exam.termTitle ? ` · ${rep.exam.termTitle}` : ''}
+              {rep.exam.professorName ? ` · استاد: ${rep.exam.professorName}` : ''}
+              {' · '}{EXAM_STATUS_FA[rep.exam.status] ?? rep.exam.status}
+              {rep.exam.lockdownLevel ? ` · قفل: ${rep.exam.lockdownLevel}` : ''}
+              {rep.exam.questionCount != null ? ` · سؤال‌های آزمون: ${faDigits(rep.exam.questionCount)}${rep.exam.poolRuleCount ? ` + ${faDigits(rep.exam.poolRuleCount)} قاعدهٔ استخر` : ''}` : ''}
               {' · '}{faDateTime(rep.exam.startAt)} تا {faDateTime(rep.exam.endAt)}
+              {rep.generatedAt ? ` · تولید گزارش: ${faDateTime(rep.generatedAt)}` : ''}
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
@@ -106,13 +113,90 @@ export function OnlineExamReportPage() {
               </Card>
             ))}
           </div>
+          {/* ── Reference monitor-report sections (MonitorReportView) ── */}
+          {rep.monitorSummary && (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {([
+                ['حاضر', rep.monitorSummary.present],
+                ['شروع نکرده', rep.monitorSummary.notStarted],
+                ['نرخ حضور', rep.monitorSummary.attendanceRate == null ? '—' : `${faDigits(Math.round(rep.monitorSummary.attendanceRate * 100))}٪`],
+                ['در حال اجرا', rep.monitorSummary.inProgress],
+                ['در انتظار تصحیح', rep.monitorSummary.submitted],
+                ['تصحیح‌شده / منتشرشده', `${faDigits(rep.monitorSummary.graded)} / ${faDigits(rep.monitorSummary.published)}`],
+                ['بدون بارگذاری سؤال', rep.monitorSummary.noQuestionsLoaded],
+                ['بدون پاسخ', rep.monitorSummary.noAnswers],
+                ['مغایرت سؤال/نمره', rep.monitorSummary.scoreMismatch],
+                ['مغایرت قفل', rep.monitorSummary.lockMismatch],
+                ['تلاش سررسیدگذشته', rep.monitorSummary.overdueInProgress],
+                ['دانشجوی دارای مغایرت', rep.monitorSummary.studentsWithIssues],
+              ] as [string, number | string][]).map(([label, value]) => (
+                <Card key={label}>
+                  <CardContent className="p-3 text-center">
+                    <p className="text-lg font-black">{typeof value === 'number' ? faDigits(value) : value}</p>
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {(rep.examIssues ?? []).length > 0 && (
+            <div className="space-y-1.5" role="alert">
+              {(rep.examIssues ?? []).map(i => (
+                <div key={i.code} className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                  i.severity === 'HIGH' ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200'
+                    : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'}`}>
+                  {i.label}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {(rep.issueCounts ?? []).length > 0 && (
+            <Card>
+              <CardContent className="p-3">
+                <h2 className="text-sm font-extrabold">شمارش مغایرت‌ها ({faDigits(rep.totalIssueCount ?? 0)})</h2>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {(rep.issueCounts ?? []).map(i => (
+                    <span key={i.code} className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${
+                      i.severity === 'HIGH' ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200'
+                        : i.severity === 'MEDIUM' ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                          : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'}`}>
+                      {i.label}: {faDigits(i.count)}
+                    </span>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {(rep.absentees ?? []).length > 0 && (
+            <Card>
+              <CardContent className="p-3">
+                <h2 className="text-sm font-extrabold">غایبین ({faDigits((rep.absentees ?? []).length)})</h2>
+                <ul className="mt-2 space-y-1 text-xs">
+                  {(rep.absentees ?? []).map(a => (
+                    <li key={a.studentId} className="flex flex-wrap items-center gap-x-2 border-b border-border/50 pb-1 last:border-0">
+                      <b>{a.studentName}</b>
+                      <span className="font-mono text-muted-foreground" dir="ltr">{faDigits(a.studentCode)}</span>
+                      <span className="rounded-full bg-rose-100 px-2 py-0.5 font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">{a.reasonLabel}</span>
+                      {a.voidReason && <span className="text-muted-foreground">دلیل ابطال: {a.voidReason}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
           <div className="overflow-auto rounded-md border">
             <table className="w-full text-xs">
+              <caption className="sr-only">گزارش پایش آزمون — ردیف هر دانشجو</caption>
               <thead className="bg-muted">
                 <tr>
-                  <th className="p-2 text-right">دانشجو</th><th className="p-2">وضعیت</th>
-                  <th className="p-2">یکپارچگی</th><th className="p-2">نمره</th>
-                  <th className="p-2">ثبت</th><th className="p-2 text-right">نکته‌های نظارتی</th>
+                  <th scope="col" className="p-2 text-right">دانشجو</th><th scope="col" className="p-2">وضعیت</th>
+                  <th scope="col" className="p-2">یکپارچگی</th><th scope="col" className="p-2">نمره</th>
+                  <th scope="col" className="p-2">سؤال/پاسخ</th><th scope="col" className="p-2">قفل</th>
+                  <th scope="col" className="p-2">ثبت</th><th scope="col" className="p-2 text-right">نکته‌های نظارتی و مغایرت‌ها</th>
                 </tr>
               </thead>
               <tbody>
@@ -127,7 +211,12 @@ export function OnlineExamReportPage() {
                       {faDigits(r.integrity)}
                     </td>
                     <td className="p-2 text-center">
-                      {r.score != null ? `${faDigits(r.score)} (${faDigits(r.percentage ?? 0)}٪)` : '—'}
+                      {r.score != null ? `${faDigits(r.score)}${r.maxScore != null ? ` / ${faDigits(r.maxScore)}` : ''} (${faDigits(r.percentage ?? 0)}٪)` : '—'}
+                      {r.passed != null && <div className={r.passed ? 'text-emerald-700' : 'text-rose-700'}>{r.passed ? 'قبول' : 'مردود'}</div>}
+                    </td>
+                    <td className="p-2 text-center">{faDigits(r.answeredCount ?? 0)} / {faDigits(r.questionCount ?? 0)}</td>
+                    <td className={`p-2 text-center font-bold ${r.lockMismatch ? 'text-rose-700' : ''}`} dir="ltr">
+                      {r.lockdownLevel ?? '—'}{r.lockMismatch ? ' ⚠' : ''}
                     </td>
                     <td className="p-2 text-center">
                       {faDateTime(r.submittedAt)}
@@ -135,7 +224,15 @@ export function OnlineExamReportPage() {
                     </td>
                     <td className="p-2">
                       <div className="flex flex-wrap gap-1">
-                        {r.issues.length === 0 && <span className="text-emerald-700">بدون نکته</span>}
+                        {r.issues.length === 0 && (r.monitorIssues ?? []).length === 0 && <span className="text-emerald-700">بدون نکته</span>}
+                        {(r.monitorIssues ?? []).map((issue, i) => (
+                          <span key={`m${i}`} className={`rounded-full border px-2 py-0.5 font-bold ${
+                            issue.severity === 'HIGH' ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200'
+                              : issue.severity === 'MEDIUM' ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                                : 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200'}`}>
+                            {issue.label}{issue.detail ? ` (${issue.detail})` : ''}
+                          </span>
+                        ))}
                         {r.issues.map((issue, i) => (
                           <span key={i} className={`rounded-full px-2 py-0.5 font-bold ${
                             issue.severity === 'HIGH' ? 'bg-rose-100 text-rose-900'

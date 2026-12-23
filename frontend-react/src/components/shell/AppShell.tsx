@@ -4,6 +4,9 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AdminBackBar } from '@/components/shell/AdminBackBar';
+import { DensityToggle } from '@/components/shell/DensityToggle';
+import { MobileTableEnhancer } from '@/components/shell/MobileTableEnhancer';
+import { PwaInstallPrompt } from '@/components/shell/PwaInstallPrompt';
 import { AdminNav } from '@/components/shell/AdminNav';
 import { HeaderActions } from '@/components/shell/HeaderActions';
 import { MobileTabBar, sectionOf } from '@/components/shell/MobileTabBar';
@@ -113,7 +116,10 @@ export function AppShell() {
 
   if (isAdmin || isStudent || isProfessor) {
     return (
-      <div className={`min-h-screen ${chrome.page} print:!bg-white dark:bg-slate-950`}>
+      <div className={`app-page min-h-screen ${chrome.page} print:!bg-white dark:bg-slate-950`}>
+        <a href="#main" className="skip-link print:hidden">پرش به محتوای اصلی</a>
+        <MobileTableEnhancer />
+        <PwaInstallPrompt />
         <SessionLockOverlay />
         <header className={`sticky top-0 z-40 ${chrome.header} text-white shadow-sm transition-colors print:hidden`}>
           {/* Explicit two-row header (same pattern as the professor panel):
@@ -167,6 +173,7 @@ export function AppShell() {
 
             {/* Tools */}
             <div className="order-2 flex shrink-0 items-center gap-1.5 lg:order-3">
+              <DensityToggle variant="header" />
               <HeaderActions helpHref={chrome.help} pdfHref={chrome.pdf} />
             </div>
           </div>
@@ -181,7 +188,7 @@ export function AppShell() {
             </main>
           </div>
         ) : (
-          <main className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 ${sectionOf(location.pathname) ? 'pb-24 md:pb-6' : 'pb-6'}`}>
+          <main id="main" className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 ${sectionOf(location.pathname) ? 'pb-24 md:pb-6' : 'pb-6'}`}>
             <Outlet />
           </main>
         )}
@@ -191,7 +198,10 @@ export function AppShell() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="app-page flex min-h-dvh flex-col">
+      <a href="#main" className="skip-link print:hidden">پرش به محتوای اصلی</a>
+      <MobileTableEnhancer />
+      <PwaInstallPrompt />
       <SessionLockOverlay />
       <header className="border-b border-black/10 bg-header text-header-foreground">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4">
@@ -229,7 +239,7 @@ export function AppShell() {
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 ${sectionOf(location.pathname) ? 'pb-24 md:pb-6' : 'pb-6'}`}>
+      <main id="main" className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 ${sectionOf(location.pathname) ? 'pb-24 md:pb-6' : 'pb-6'}`}>
         <Outlet />
       </main>
       <MobileTabBar />

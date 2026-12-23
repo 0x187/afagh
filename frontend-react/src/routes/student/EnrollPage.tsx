@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -293,9 +294,9 @@ export function StudentEnrollPage() {
             <a className="rounded-xl bg-rose-700 px-3 py-1.5 font-bold text-white" href={data.sajjadPortalUrl || 'https://portal.saorg.ir'} target="_blank" rel="noreferrer">
               ورود به سامانهٔ سجاد
             </a>
-            <a className="rounded-xl bg-slate-800 px-3 py-1.5 font-bold text-white" href="/app/student/requests">
+            <Link className="rounded-xl bg-slate-800 px-3 py-1.5 font-bold text-white" to="/student/requests">
               ارسال رأی در میز خدمات
-            </a>
+            </Link>
           </div>
         </div>
       ) : null}

@@ -8,6 +8,7 @@ import { getAdminDashboard } from '@/lib/admin-api';
 import { useSession } from '@/lib/session';
 import { groupedModules } from './admin-modules';
 import { MakeupInboxCard } from './MakeupInboxCard';
+import { RequestTargetAssigner } from './RequestTargetAssigner';
 import PanelHero, { HeroStatsRow } from '@/components/PanelHero';
 
 // ═══ Admin dashboard — line-by-line port of admin/page.tsx ═══
@@ -246,7 +247,8 @@ export function AdminDashboardPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-right text-sm">
+              <table className="rt rt--scroll w-full text-right text-sm">
+                <caption className="sr-only">کارتابل رسیدگی به درخواست‌های دانشجویی</caption>
                 <thead>
                   <tr className="border-b border-slate-200 text-xs text-slate-500 dark:border-slate-700">
                     <InboxTh label="کد رهگیری" col="track" sortKey={sortKey} sortDir={sortDir} />
@@ -254,7 +256,7 @@ export function AdminDashboardPage() {
                     <InboxTh label="موضوع / درس" col="proc" sortKey={sortKey} sortDir={sortDir} />
                     <InboxTh label="وضعیت" col="status" sortKey={sortKey} sortDir={sortDir} />
                     <InboxTh label="زمان" col="created" sortKey={sortKey} sortDir={sortDir} />
-                    <th className="p-2.5 text-left">اقدام شورا</th>
+                    <th scope="col" className="p-2.5 text-left">اقدام شورا</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -293,7 +295,10 @@ export function AdminDashboardPage() {
                         {r.created ? new Date(r.created).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                       </td>
                       <td className="p-2.5 text-left">
-                        <RequestActionButtons requestId={r.id} status={r.status} />
+                        <div className="flex items-center justify-end gap-1.5">
+                          <RequestTargetAssigner requestId={r.id} currentTargets={r.targets} />
+                          <RequestActionButtons requestId={r.id} status={r.status} />
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -78,6 +78,17 @@ type InboxRow struct {
 	Process       *string  `json:"processTitle"`
 	OfferingTitle *string  `json:"offeringTitle,omitempty"`
 	Reasons       []string `json:"reasons,omitempty"`
+	// Current request-target assignment (RequestTargetAssigner prefill).
+	Targets *RequestTargets `json:"targets,omitempty"`
+}
+
+// RequestTargets mirrors student_requests target* columns.
+type RequestTargets struct {
+	TargetMajorID        *int64  `json:"targetMajorId"`
+	TargetDegreeLevel    *string `json:"targetDegreeLevel"`
+	TargetField          *string `json:"targetField"`
+	TargetGroup          *string `json:"targetGroup"`
+	TargetAcademicStatus *string `json:"targetAcademicStatus"`
 }
 
 // GradeLive is live grade activity.
@@ -157,7 +168,9 @@ func (s *Service) GetDashboard(ctx context.Context, user *session.User, uniCooki
 	rows, err := s.DB.Pool.Query(ctx, `
 		select r.id, r."trackingCode", r.status, r."createdAt"::text,
 		       coalesce(u."firstName" || ' ' || u."lastName",''), st."studentCode", p.title,
-		       coalesce(r."formData",'')
+		       coalesce(r."formData",''),
+		       r."targetMajorId", r."targetDegreeLevel", r."targetField",
+		       r."targetGroup", r."targetAcademicStatus" 
 		  from student_requests r
 		  join students st on st.id = r."studentId"
 		  join users u on u.id = st."userId"
@@ -168,7 +181,10 @@ func (s *Service) GetDashboard(ctx context.Context, user *session.User, uniCooki
 		for rows.Next() {
 			var r InboxRow
 			var formData string
-			if err := rows.Scan(&r.ID, &r.Track, &r.Status, &r.Created, &r.Student, &r.Code, &r.Process, &formData); err == nil {
+			var tg RequestTargets
+			if err := rows.Scan(&r.ID, &r.Track, &r.Status, &r.Created, &r.Student, &r.Code, &r.Process, &formData,
+				&tg.TargetMajorID, &tg.TargetDegreeLevel, &tg.TargetField, &tg.TargetGroup, &tg.TargetAcademicStatus); err == nil {
+				r.Targets = &tg
 				// formData extras — the offering title and rejection reasons the
 				// reference inbox shows under the process column.
 				var extra struct {

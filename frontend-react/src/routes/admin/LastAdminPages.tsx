@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Megaphone, Radio, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -1326,7 +1327,7 @@ export function AdminScheduleConflictsPage() {
         <option value="">پذیرش…</option>
         {CONFLICT_REASON_CODES.map((c) => <option key={c} value={c}>{CONFLICT_REASON_LABELS[c]}</option>)}
       </select>
-      <a href="/admin/offering-editor" className="rounded border border-border px-2 py-1 text-[11px]">اصلاح</a>
+      <Link to="/admin/offering-editor" className="rounded border border-border px-2 py-1 text-[11px]">اصلاح</Link>
     </div>
   );
 
