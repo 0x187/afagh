@@ -151,6 +151,17 @@ const VerifyEnrollmentPage = lazyNamed(() => import('@/routes/public/PublicVerif
 const VerifyFinancePage = lazyNamed(() => import('@/routes/public/PublicVerifyPages'), 'VerifyFinancePage');
 const VerifyTranscriptPage = lazyNamed(() => import('@/routes/public/PublicVerifyPages'), 'VerifyTranscriptPage');
 const StudentIdCardPage = lazyNamed(() => import('@/routes/public/PublicExtraPages'), 'StudentIdCardPage');
+// Wave A gaps: /id scanner entry
+const IdScannerPage = lazyNamed(() => import('@/routes/public/IdScannerPage'), 'IdScannerPage');
+// Wave A gaps: track-request + verify landings
+const TrackRequestPage = lazyNamed(() => import('@/routes/public/TrackRequestPage'), 'TrackRequestPage');
+const VerifyToUnifiedPage = lazyNamed(() => import('@/routes/public/VerifyRedirects'), 'VerifyToUnifiedPage');
+// Wave A gaps: forgot-password
+const ForgotPasswordPage = lazyNamed(() => import('@/routes/public/ForgotPasswordPage'), 'ForgotPasswordPage');
+// Wave A gaps: deep help routes
+const HelpRolePage = lazyNamed(() => import('@/routes/public/help/HelpPages'), 'HelpRolePage');
+const HelpTopicPage = lazyNamed(() => import('@/routes/public/help/HelpPages'), 'HelpTopicPage');
+const HelpPrintPage = lazyNamed(() => import('@/routes/public/help/HelpPages'), 'HelpPrintPage');
 const VerifyCertificatePage = lazyNamed(() => import('@/routes/public/PublicExtraPages'), 'VerifyCertificatePage');
 const VerifyDegreePage = lazyNamed(() => import('@/routes/public/PublicExtraPages'), 'VerifyDegreePage');
 const OpenCoursesPage = lazyNamed(() => import('@/routes/public/OpenCoursesPage'), 'OpenCoursesPage');
@@ -180,10 +191,17 @@ export function App() {
         {/* Public routes (no shell/header) */}
         <Route path="login" element={<LoginPage />} />
         {/* Public inquiry pages (root, no shell/session) */}
+        {/* Wave A gaps: verify landings redirect to /verify; track-request */}
+        <Route path="verify-transcript" element={<VerifyToUnifiedPage />} />
+        <Route path="verify-finance" element={<VerifyToUnifiedPage />} />
+        <Route path="track-request" element={<TrackRequestPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="verify-transcript/:token" element={<VerifyTranscriptPage />} />
         <Route path="verify-finance/:token" element={<VerifyFinancePage />} />
         <Route path="verify-enrollment/:token" element={<VerifyEnrollmentPage />} />
         <Route path="exam-ticket/:token" element={<ExamTicketPage />} />
+        {/* Wave A gaps: /id scanner entry */}
+        <Route path="id" element={<IdScannerPage />} />
         <Route path="id/:token" element={<StudentIdCardPage />} />
         <Route path="verify-degree" element={<VerifyDegreePage />} />
         <Route path="verify-degree/:code" element={<VerifyDegreePage />} />
@@ -197,6 +215,10 @@ export function App() {
         <Route path="verify/document/:hash" element={<VerifyDocumentPage />} />
         <Route path="verify-degree/search" element={<VerifyDegreeSearchPage />} />
         <Route path="help" element={<HelpPage />} />
+        {/* Wave A gaps: deep help routes */}
+        <Route path="help/print/:role" element={<HelpPrintPage />} />
+        <Route path="help/:role" element={<HelpRolePage />} />
+        <Route path="help/:role/:slug" element={<HelpTopicPage />} />
         <Route path="manual" element={<ManualPage />} />
         <Route path="alumni" element={<AlumniPage />} />
         <Route path="proctor" element={<ProctorPage />} />

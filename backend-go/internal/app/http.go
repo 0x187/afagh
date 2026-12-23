@@ -32,7 +32,10 @@ func (a *App) buildHTTP() {
 
 	// ── Phase 1: auth, session, scope ──
 	(&httpapi.SessionAPI{Store: a.store}).Register(g)
-	(&httpapi.AuthAPI{Svc: a.authSvc}).Register(g)
+	authAPI := &httpapi.AuthAPI{Svc: a.authSvc}
+	authAPI.Register(g)
+	// Wave A gaps: forgot-password
+	authAPI.RegisterForgotPassword(g)
 	(&httpapi.SessionLockAPI{
 		Store: a.store, Locks: a.locks, Limiter: a.limiter, Verifier: a.authSvc,
 	}).Register(g)
@@ -92,10 +95,14 @@ func (a *App) buildHTTP() {
 		Open:    &opencourses.Service{Pool: a.DB.Pool},
 		Limiter: a.limiter,
 	}).Register(g)
-	(&httpapi.PublicExtraAPI{
+	publicExtraAPI := &httpapi.PublicExtraAPI{
 		Pool: a.DB.Pool, Store: a.store,
 		Settings: a.settings, Limiter: a.limiter, Signer: a.signer,
-	}).Register(g)
+	}
+	publicExtraAPI.Register(g)
+	// Wave A gaps: /id scanner lookup + track-request
+	publicExtraAPI.RegisterIDScanner(g)
+	publicExtraAPI.RegisterTrackRequest(g)
 }
 
 // buildServer wraps the gin engine in the strangler edge and creates the
