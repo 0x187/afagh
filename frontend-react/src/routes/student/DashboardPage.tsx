@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber, faRial } from '@/lib/fa';
 import { getStudentDashboard } from '@/lib/student-api';
+import { studentExams } from '@/lib/online-exam-api'; // online exams (wave B)
 
 // ═══ Student dashboard — port of student/page.tsx ═══
 
@@ -47,6 +48,28 @@ const QUICK_LINKS: QuickLink[] = [
 function faDate(value: string | null): string {
   if (!value) return '—';
   return faDigits(value.replace(/-/g, '/'));
+}
+
+
+// ── Online exams dashboard card (wave B; gated by ONLINE_EXAM_DASHBOARD_SHOW) ──
+function OnlineExamDashboardCard() {
+  const { data } = useQuery({
+    queryKey: ['student-online-exams-dashboard'],
+    queryFn: () => studentExams(),
+    staleTime: 60_000,
+  });
+  if (!data?.dashboardShow) return null;
+  return (
+    <Link to="/student/online-exams"
+      className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-md dark:border-indigo-900 dark:bg-indigo-950">
+      <span className="text-2xl">🧪</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-black">آزمون آنلاین</span>
+        <span className="block text-xs text-muted-foreground">ورود به آزمون‌های آنلاین درس‌های شما</span>
+      </span>
+      <span className="font-black text-indigo-700">ورود ←</span>
+    </Link>
+  );
 }
 
 export function StudentDashboardPage() {
@@ -123,6 +146,8 @@ export function StudentDashboardPage() {
           </p>
         </div>
       ) : null}
+
+      <OnlineExamDashboardCard />
 
       {/* Quick links */}
       <section className="space-y-3">

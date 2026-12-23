@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber } from '@/lib/fa';
 import { getProfessorDashboard, type ProfScheduleRow } from '@/lib/professor-api';
+import { listExams } from '@/lib/online-exam-api'; // online exams (wave B)
 
 // ═══ Professor dashboard — port of professor/page.tsx ═══
 
@@ -50,6 +51,28 @@ const QUICK = [
   { to: '/professor/contract', label: 'قرارداد تدریس', icon: FileSignature, tone: 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300' },
   { to: '/professor/broadcast', label: 'پیام به کلاس', icon: Wallet, tone: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
 ];
+
+
+// ── Online exams dashboard card (wave B; gated by ONLINE_EXAM_DASHBOARD_SHOW) ──
+function OnlineExamDashboardCard() {
+  const { data } = useQuery({
+    queryKey: ['professor-online-exams-dashboard'],
+    queryFn: () => listExams(),
+    staleTime: 60_000,
+  });
+  if (!data?.dashboardShow) return null;
+  return (
+    <Link to="/admin/online-exams"
+      className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-md dark:border-indigo-900 dark:bg-indigo-950">
+      <span className="text-2xl">🧪</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-black">آزمون آنلاین</span>
+        <span className="block text-xs text-muted-foreground">ساخت، برگزاری و بررسی آزمون‌های آنلاین درس‌های شما</span>
+      </span>
+      <span className="font-black text-indigo-700">ورود ←</span>
+    </Link>
+  );
+}
 
 export function ProfessorDashboardPage() {
   const { data, isLoading, isError } = useQuery({ queryKey: ['professor-dashboard'], queryFn: getProfessorDashboard, staleTime: 30_000 });
@@ -86,6 +109,8 @@ export function ProfessorDashboardPage() {
           </div>
         </CardContent>
       </Card>
+
+      <OnlineExamDashboardCard />
 
       <div className="grid grid-cols-4 overflow-hidden rounded-2xl border border-border bg-card shadow-xs [&>*+*]:border-s border-border">
         {[

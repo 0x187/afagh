@@ -9,6 +9,7 @@ import (
 	"backend-go/internal/edge"
 	"backend-go/internal/httpapi"
 	"backend-go/internal/logger"
+	"backend-go/internal/onlineexam"
 	"backend-go/internal/opencourses"
 	"backend-go/internal/publicverify"
 )
@@ -87,6 +88,14 @@ func (a *App) buildHTTP() {
 	(&httpapi.PublicExtraAPI{
 		Pool: a.DB.Pool, Store: a.store,
 		Settings: a.settings, Limiter: a.limiter, Signer: a.signer,
+	}).Register(g)
+
+	// ── Online exams / proctoring (wave B port) ──
+	(&httpapi.OnlineExamAPI{
+		Svc:      onlineexam.New(a.DB.Pool, a.scopeSvc, a.settings, a.archiveStore),
+		Store:    a.store,
+		Settings: a.settings,
+		Limiter:  a.limiter,
 	}).Register(g)
 }
 
