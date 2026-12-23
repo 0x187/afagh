@@ -525,3 +525,108 @@ export async function getStudentDocPrint(
 
 export const studentDocDocxUrl = (kind: string, studentId: number, sample = false) =>
   `/api/v2/admin/documents/print/${encodeURIComponent(kind)}/docx?studentId=${studentId}${sample ? '&sample=1' : ''}`;
+
+// ── Evaluation sources/staff (0177) ──
+
+export type StaffEvalPeriod = {
+  id: number; title: string; termTitle: string | null; termId: number | null;
+  isActive: number | null; startDate: string | null; endDate: string | null; label: string;
+};
+export type StaffEvalOffering = {
+  id: number; courseTitle: string; professorName: string | null;
+  termTitle: string | null; termId: number | null; label: string;
+};
+export type StaffEvalReport = {
+  periodId: number; offeringId: number; offeringLabel: string;
+  breakdown: Array<{
+    source: string; sourceLabel: string; respondentCount: number; responseCount: number;
+    averageScore: number | null; weight: number; isDefaultWeight: boolean;
+  }>;
+  triangulation: {
+    available: boolean; finalScore: number | null; top20Applied: boolean;
+    totalResponses: number; note: string;
+  };
+};
+export type StaffEvalPageData = {
+  periods: StaffEvalPeriod[]; offerings: StaffEvalOffering[];
+  selectedPeriodId: number; selectedOfferingId: number; defaultSource: string;
+  window: { open: boolean; message: string; reason: string };
+  report: StaffEvalReport | null; userRoles: string[];
+  selectedPeriod: StaffEvalPeriod | null;
+};
+
+export async function getStaffEvaluation(
+  periodId?: number, offeringId?: number, source?: string,
+): Promise<StaffEvalPageData> {
+  const q = new URLSearchParams();
+  if (periodId) q.set('periodId', String(periodId));
+  if (offeringId) q.set('offeringId', String(offeringId));
+  if (source) q.set('source', source);
+  const res = await apiGet<{ ok: boolean; data: StaffEvalPageData }>(
+    `/admin/evaluation-staff?${q.toString()}`);
+  return res.data;
+}
+
+export async function submitStaffEvaluation(input: {
+  periodId: number; offeringId: number; source: string;
+  payload: Record<string, unknown>;
+}): Promise<string> {
+  const res = await apiPost<{ ok: boolean; message: string }>(
+    '/admin/evaluation-staff/submit', input);
+  return res.message;
+}
+
+// ── Professor term rates/profiles (0154/0155) ──
+
+export type TermRate = {
+  id: number; termId: number; staffId: number | null;
+  academicRank: string | null; academicBase: string | null;
+  hourlyRate: number; universityId: number | null; updatedAt: string | null;
+};
+export type TermProfile = {
+  id: number; termId: number; staffId: number;
+  academicRank: string | null; academicBase: string | null;
+  universityId: number | null; updatedAt: string | null;
+};
+export type TermStaffOption = {
+  staffId: number; staffCode: string | null;
+  academicRank: string | null; academicBase: string | null; name: string;
+};
+
+export async function getTermRates(): Promise<{
+  termId: number | null; termRates: TermRate[]; staffOptions: TermStaffOption[];
+}> {
+  const res = await apiGet<{ ok: boolean; data: {
+    termId: number | null; termRates: TermRate[]; staffOptions: TermStaffOption[];
+  } }>('/admin/payroll/term-rates');
+  return res.data;
+}
+
+export async function saveTermRate(input: {
+  id?: number; academicRank: string; academicBase: string; hourlyRate: number;
+}): Promise<void> {
+  await apiPost('/admin/payroll/term-rates', input);
+}
+
+export async function deleteTermRate(id: number): Promise<void> {
+  await apiPost('/admin/payroll/term-rates/delete', { id });
+}
+
+export async function getTermProfiles(): Promise<{
+  termId: number | null; profiles: TermProfile[]; staffOptions: TermStaffOption[];
+}> {
+  const res = await apiGet<{ ok: boolean; data: {
+    termId: number | null; profiles: TermProfile[]; staffOptions: TermStaffOption[];
+  } }>('/admin/payroll/term-profiles');
+  return res.data;
+}
+
+export async function saveTermProfile(input: {
+  staffId: number; academicRank: string | null; academicBase: string | null;
+}): Promise<void> {
+  await apiPost('/admin/payroll/term-profiles', input);
+}
+
+export async function deleteTermProfile(id: number): Promise<void> {
+  await apiPost('/admin/payroll/term-profiles/delete', { id });
+}

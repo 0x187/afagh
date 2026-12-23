@@ -1259,6 +1259,25 @@ export const ADMIN_MODULES: AdminModule[] = [
     "inNav": true,
     "inGrid": true
   },
+  // Wave E (edu): evaluation staff
+  {
+    "href": "/admin/evaluation-staff",
+    "title": "ارزشیابی همکاران",
+    "desc": "ورودی معاون آموزش و مدیر گروه با گزارش چندمنبعی",
+    "group": "plan",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "VICE_EDU",
+      "DEP_HEAD"
+    ],
+    "permissions": [],
+    "accent": "from-violet-900 to-indigo-950 border-violet-700/50",
+    "iconBg": "bg-violet-700/80 border-violet-500/50",
+    "emoji": "🧑‍🏫",
+    "inNav": true,
+    "inGrid": true
+  },
 ];
 
 /**

@@ -15,6 +15,7 @@ import {
   requestUnfinalize,
   resolveAppeal,
   saveGrade,
+  saveMidtermGrade,
   submitGradesTemporary,
   type GradeOffering,
   type GradeStudent,
@@ -58,15 +59,23 @@ function StudentRow({
   student,
   disabled,
   onSave,
+  onSaveMidterm,
 }: {
   offering: GradeOffering;
   student: GradeStudent;
   disabled: boolean;
   onSave: (value: number | null) => void;
+  onSaveMidterm: (value: number | null) => void;
 }) {
   const [value, setValue] = useState(student.gradeValue == null ? '' : String(student.gradeValue));
   const [open, setOpen] = useState(false);
-  const [components, setComponents] = useState<Components>(() => loadComponents(offering.id, student.studentId));
+  const [components, setComponents] = useState<Components>(() => {
+    const local = loadComponents(offering.id, student.studentId);
+    if (local.midterm === undefined && student.midtermScore != null) {
+      local.midterm = student.midtermScore;
+    }
+    return local;
+  });
 
   useEffect(() => {
     setValue(student.gradeValue == null ? '' : String(student.gradeValue));
@@ -154,6 +163,11 @@ function StudentRow({
                           /* storage is unavailable */
                         }
                       }}
+                      onBlur={(e) => {
+                        if (f.key !== 'midterm') return;
+                        const raw = e.target.value.trim();
+                        onSaveMidterm(raw === '' ? null : Number(raw));
+                      }}
                       className="mt-1 h-7 text-center text-xs"
                     />
                   </div>
@@ -202,6 +216,15 @@ export function ProfessorGradesPage() {
     mutationFn: ({ studentId, value }: { studentId: number; value: number | null }) => saveGrade(offering!.id, studentId, value),
     onSuccess: async () => {
       setMsg('نمره ذخیره شد.');
+      await refresh();
+    },
+    onError: (e: Error) => setMsg(e.message),
+  });
+  const midtermMut = useMutation({
+    mutationFn: ({ studentId, value }: { studentId: number; value: number | null }) =>
+      saveMidtermGrade(offering!.id, studentId, value),
+    onSuccess: async () => {
+      setMsg('نمرهٔ میان‌ترم ذخیره شد.');
       await refresh();
     },
     onError: (e: Error) => setMsg(e.message),
@@ -397,6 +420,7 @@ export function ProfessorGradesPage() {
                       student={st}
                       disabled={locked || saveMut.isPending}
                       onSave={(value) => saveMut.mutate({ studentId: st.studentId, value })}
+                      onSaveMidterm={(value) => midtermMut.mutate({ studentId: st.studentId, value })}
                     />
                   ))}
                 </tbody>

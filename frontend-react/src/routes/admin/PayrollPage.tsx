@@ -22,6 +22,7 @@ import {
   type ApprovalHistoryRow,
   type OverviewItem,
 } from '@/lib/payroll-api';
+import { TermRatesProfilesCards } from '@/routes/admin/EvaluationStaffPage';
 
 // ═══ Teaching pay desk — port of admin/payroll (real calculation) ═══
 
@@ -48,6 +49,9 @@ const RATE_SOURCE_FA: Record<string, string> = {
   TABLE: 'سطر عمومی جدول',
   SNAPSHOT: 'اسنپ‌شات قرارداد',
   FRACTION: 'نسبت حکم (۱/N)',
+  TERM_STAFF: 'نرخ ترمی اختصاصی استاد',
+  TERM_RANK: 'نرخ ترمی رتبه+پایه',
+  YEARLY: 'پیش‌فرض سالانه',
 };
 
 const ROLE_FA: Record<string, string> = {
@@ -221,6 +225,7 @@ export function AdminPayrollPage() {
           </CardContent>
         </Card>
       ) : null}
+      <TermRatesProfilesCards />
     </div>
   );
 }

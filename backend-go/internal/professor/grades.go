@@ -26,6 +26,7 @@ type GradeStudent struct {
 	OfferingID   int64    `json:"enrollmentOfferingId"`
 	EntryYear    int      `json:"entryYear"`
 	GradeValue   *float64 `json:"gradeValue"`
+	MidtermScore *float64 `json:"midtermScore"`
 	GradeStatus  string   `json:"status"`
 	SamaCode     *string  `json:"samaGradeStatusCode"`
 }
@@ -172,7 +173,8 @@ func (s *Service) GetGrades(ctx context.Context, userID int64, cookie *int64) (*
 	srows, err := s.DB.Pool.Query(ctx, `
 		select e.id, e."offeringId", e."studentId", st."studentCode",
 		       coalesce(u."firstName" || ' ' || u."lastName",''),
-		       st."entryYear", e."gradeValue", coalesce(e."gradeStatus",'PENDING'), e."samaGradeStatusCode"
+		       st."entryYear", e."gradeValue", coalesce(e."gradeStatus",'PENDING'), e."samaGradeStatusCode",
+		       e."midtermScore"::float8
 		  from enrollments e
 		  join students st on st.id = e."studentId"
 		  join users u on u.id = st."userId"
@@ -185,7 +187,7 @@ func (s *Service) GetGrades(ctx context.Context, userID int64, cookie *int64) (*
 	for srows.Next() {
 		var gs GradeStudent
 		if err := srows.Scan(&gs.EnrollmentID, &gs.OfferingID, &gs.StudentID, &gs.StudentCode,
-			&gs.FullName, &gs.EntryYear, &gs.GradeValue, &gs.GradeStatus, &gs.SamaCode); err == nil {
+			&gs.FullName, &gs.EntryYear, &gs.GradeValue, &gs.GradeStatus, &gs.SamaCode, &gs.MidtermScore); err == nil {
 			gs.FullName = strings.TrimSpace(gs.FullName)
 			studentsByOffering[gs.OfferingID] = append(studentsByOffering[gs.OfferingID], gs)
 		}
@@ -655,3 +657,72 @@ func (s *Service) GetUnfinalizeRequests(ctx context.Context, userID int64) ([]Un
 }
 
 var _ = jalali.FaDigits
+
+// AssertMidtermGradeWindow ports assertMidtermGradeWindow (0158):
+// offering custom deadline overrides the term window; unconfigured = open.
+func (s *Service) AssertMidtermGradeWindow(ctx context.Context, offeringID int64) error {
+	var offCustom, termStart, termDeadline *time.Time
+	err := s.DB.Pool.QueryRow(ctx, `
+		select o."customMidtermGradeDeadline", t."midtermGradeEntryStart", t."midtermGradeEntryDeadline"
+		  from course_offerings o join academic_terms t on t.id = o."termId"
+		 where o.id = $1 limit 1`, offeringID).Scan(&offCustom, &termStart, &termDeadline)
+	if err != nil {
+		return errors.New("ارائهٔ درس یافت نشد.")
+	}
+	deadline := offCustom
+	if deadline == nil {
+		deadline = termDeadline
+	}
+	var start *time.Time
+	if offCustom == nil {
+		start = termStart
+	}
+	if offCustom == nil && termStart == nil && termDeadline == nil {
+		return nil
+	}
+	now := time.Now()
+	if start != nil && now.Before(*start) {
+		return errors.New("بازهٔ ثبت نمرهٔ میان‌ترم هنوز شروع نشده است.")
+	}
+	if deadline != nil && now.After(*deadline) {
+		return errors.New("مهلت ثبت نمرهٔ میان‌ترم به پایان رسیده است؛ برای تمدید با آموزش تماس بگیرید.")
+	}
+	return nil
+}
+
+// SaveMidtermScore stores the midterm component with window enforcement.
+func (s *Service) SaveMidtermScore(ctx context.Context, userID, offeringID, studentID int64, value *float64) error {
+	st, err := s.ResolveStaff(ctx, userID)
+	if err != nil || st == nil {
+		return errNoStaff
+	}
+	owned, err := s.ownsOffering(ctx, st.ID, offeringID)
+	if err != nil || !owned {
+		return err
+	}
+	if err := s.AssertMidtermGradeWindow(ctx, offeringID); err != nil {
+		return err
+	}
+	var finalizedAt *time.Time
+	_ = s.DB.Pool.QueryRow(ctx, `select "gradesFinalizedAt" from course_offerings where id = $1`, offeringID).Scan(&finalizedAt)
+	if finalizedAt != nil {
+		return errors.New("نمرات این ارائه نهایی شده است؛ تغییر فقط با بازگشایی توسط مدیر.")
+	}
+	if value != nil && (*value < 0 || *value > 20) {
+		return errors.New("نمره باید بین ۰ تا ۲۰ باشد.")
+	}
+	var enrollmentID int64
+	var gradeStatus *string
+	err = s.DB.Pool.QueryRow(ctx, `
+		select id, "gradeStatus" from enrollments
+		 where "offeringId" = $1 and "studentId" = $2 limit 1`, offeringID, studentID).
+		Scan(&enrollmentID, &gradeStatus)
+	if err != nil {
+		return errors.New("دانشجو در این درس ثبت‌نام نشده است.")
+	}
+	if gradeStatus != nil && *gradeStatus == "FINALIZED" {
+		return errors.New("نمرهٔ این دانشجو قطعی شده است؛ برای تغییر آن درخواست بازگشایی ثبت کنید.")
+	}
+	_, err = s.DB.Pool.Exec(ctx, `update enrollments set "midtermScore" = $1 where id = $2`, value, enrollmentID)
+	return err
+}

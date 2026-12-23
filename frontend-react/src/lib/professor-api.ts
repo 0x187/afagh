@@ -328,6 +328,7 @@ export type GradeStudent = {
   enrollmentOfferingId: number;
   entryYear: number;
   gradeValue: number | null;
+  midtermScore: number | null;
   status: string;
   samaGradeStatusCode: string | null;
 };
@@ -375,6 +376,10 @@ export async function getGrades(): Promise<GradesData> {
 
 export async function saveGrade(offeringId: number, studentId: number, value: number | null): Promise<void> {
   await apiPost('/professor/grades/score', { offeringId, studentId, value });
+}
+
+export async function saveMidtermGrade(offeringId: number, studentId: number, value: number | null): Promise<void> {
+  await apiPost('/professor/grades/midterm-score', { offeringId, studentId, value });
 }
 
 export async function submitGradesTemporary(offeringId: number): Promise<void> {

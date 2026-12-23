@@ -72,6 +72,16 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	r.POST("/admin/documents/doc-template", a.eduDocTemplateDocxUpload)
 	r.GET("/admin/documents/print/:kind", a.eduDocPrint)
 	r.GET("/admin/documents/print/:kind/docx", a.eduDocPrintDocx)
+
+	// ── Wave E: evaluation sources/staff (0177) + term rates/profiles ──
+	r.GET("/admin/evaluation-staff", a.eduEvaluationStaff)
+	r.POST("/admin/evaluation-staff/submit", a.eduEvaluationStaffSubmit)
+	r.GET("/admin/payroll/term-rates", a.eduTermRates)
+	r.POST("/admin/payroll/term-rates", a.eduTermRateSave)
+	r.POST("/admin/payroll/term-rates/delete", a.eduTermRateDelete)
+	r.GET("/admin/payroll/term-profiles", a.eduTermProfiles)
+	r.POST("/admin/payroll/term-profiles", a.eduTermProfileSave)
+	r.POST("/admin/payroll/term-profiles/delete", a.eduTermProfileDelete)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -938,4 +948,154 @@ func (a *EduAPI) eduDocPrintDocx(c *gin.Context) {
 		fileName = fmt.Sprintf("%s-%d-sample.docx", kind, studentID)
 	}
 	eduDocxResponse(c, filled, fileName)
+}
+
+// ── Evaluation sources/staff (0177) ──
+
+var eduStaffEvalRoles = []string{"ADMIN", "VICE_EDU", "DEP_HEAD", "EDU_EXPERT"}
+
+func (a *EduAPI) eduEvaluationStaff(c *gin.Context) {
+	user := a.requireRoles(c, eduStaffEvalRoles)
+	if user == nil {
+		return
+	}
+	periodID, _ := strconv.ParseInt(c.Query("periodId"), 10, 64)
+	offeringID, _ := strconv.ParseInt(c.Query("offeringId"), 10, 64)
+	data, err := a.Svc.StaffEvaluationPage(c.Request.Context(), user, a.uniCookie(c), periodID, offeringID, c.Query("source"))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduEvaluationStaffSubmit(c *gin.Context) {
+	user := a.requireRoles(c, eduStaffEvalRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		PeriodID   int64          `json:"periodId"`
+		OfferingID int64          `json:"offeringId"`
+		Source     string         `json:"source"`
+		Payload    map[string]any `json:"payload"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "داده فرم نامعتبر است."})
+		return
+	}
+	if in.Payload == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "ساختار پاسخ نامعتبر است."})
+		return
+	}
+	if err := a.Svc.SubmitStaffEvaluation(c.Request.Context(), user, a.uniCookie(c), in.PeriodID, in.OfferingID, in.Source, in.Payload); err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "message": "ارزشیابی با موفقیت ثبت شد."})
+}
+
+// ── Professor term rates/profiles (0154/0155) ──
+
+var eduTermRateReadRoles = []string{"ADMIN", "EDU_EXPERT", "VICE_EDU", "FINANCE_EXPERT", "FINANCE"}
+var eduTermRateWriteRoles = []string{"ADMIN", "EDU_EXPERT", "FINANCE_EXPERT", "FINANCE"}
+
+func (a *EduAPI) eduTermRates(c *gin.Context) {
+	user := a.requireRoles(c, eduTermRateReadRoles)
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.TermRatesList(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduTermRateSave(c *gin.Context) {
+	user := a.requireRoles(c, eduTermRateWriteRoles)
+	if user == nil {
+		return
+	}
+	var in edu.TermRateInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	id, err := a.Svc.TermRateSave(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "id": id})
+}
+
+func (a *EduAPI) eduTermRateDelete(c *gin.Context) {
+	user := a.requireRoles(c, eduTermRateWriteRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		ID int64 `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	if err := a.Svc.TermRateDelete(c.Request.Context(), user, a.uniCookie(c), in.ID); err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+func (a *EduAPI) eduTermProfiles(c *gin.Context) {
+	user := a.requireRoles(c, eduTermRateReadRoles)
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.TermProfilesList(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduTermProfileSave(c *gin.Context) {
+	user := a.requireRoles(c, eduTermRateWriteRoles)
+	if user == nil {
+		return
+	}
+	var in edu.TermProfileInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	id, err := a.Svc.TermProfileSave(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "id": id})
+}
+
+func (a *EduAPI) eduTermProfileDelete(c *gin.Context) {
+	user := a.requireRoles(c, eduTermRateWriteRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		ID int64 `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	if err := a.Svc.TermProfileDelete(c.Request.Context(), user, a.uniCookie(c), in.ID); err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
