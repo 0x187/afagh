@@ -117,7 +117,6 @@ function StepWizard({ view }: { view: ApplicantSessionView }) {
     permitNo: view.form.permitNo, residenceCountry: view.form.residenceCountry,
   });
   const [checks, setChecks] = useState({ accepted: false, ackLock: false, dpiaAccepted: false, privacyAccepted: false });
-  useEffect(() => { setSupp({ ...view.form }); }, [view.form]);
 
   const saveMut = useMutation({
     mutationFn: ({ s, payload }: { s: string; payload: Record<string, unknown> }) => saveApplicantStep(s, payload),
@@ -433,17 +432,16 @@ export function ApplicantPrintFormsPage() {
     queryFn: () => generateApplicantPrintForm(kind, copy),
     retry: false,
   });
-  useEffect(() => { setMsg(null); }, [kind, copy]);
   return (
     <Shell>
       <div className="flex flex-wrap items-end gap-2 print:hidden">
         <Field label="نوع فرم">
-          <select value={kind} onChange={(e) => setKind(e.target.value)} className={selectCls}>
+          <select value={kind} onChange={(e) => { setKind(e.target.value); setMsg(null); }} className={selectCls}>
             {PRINT_KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
           </select>
         </Field>
         <Field label="نسخه">
-          <select value={copy} onChange={(e) => setCopy(e.target.value)} className={selectCls}>
+          <select value={copy} onChange={(e) => { setCopy(e.target.value); setMsg(null); }} className={selectCls}>
             <option value="OFFICIAL">نسخهٔ رسمی</option>
             <option value="UNOFFICIAL">نسخهٔ غیررسمی (ماسک‌شده)</option>
           </select>
