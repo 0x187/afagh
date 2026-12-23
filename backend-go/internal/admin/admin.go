@@ -22,15 +22,37 @@ type settingsStore interface {
 	Save(ctx context.Context, key, value string) error
 	Delete(ctx context.Context, key string) error
 	AllDefs() []SettingsDef
+	ResolveAll(ctx context.Context) []ResolvedSetting
+	SaveAudited(ctx context.Context, actorID int64, entries map[string]string) (int, error)
 	Invalidate()
 }
 
-// SettingsDef defines a setting (generic for the adapter).
+// SettingsOption is one allowed value of a select setting.
+type SettingsOption struct {
+	Value string
+	Label string
+}
+
+// SettingsDef defines a setting (generic for the adapter) — SettingDef parity.
 type SettingsDef struct {
 	Key     string
 	Env     string
+	Group   string
+	Label   string
+	Type    string
 	Default string
+	Help    string
 	EnvOnly bool
+	Hidden  bool
+	Options []SettingsOption
+}
+
+// ResolvedSetting is a def with effective value/source (adapter view).
+type ResolvedSetting struct {
+	SettingsDef
+	Value  string
+	Source string
+	HasEnv bool
 }
 
 // Service is the admin service.

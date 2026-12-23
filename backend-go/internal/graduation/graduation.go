@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"backend-go/internal/messaging"
+	"backend-go/internal/settings"
 	"backend-go/internal/student"
 )
 
@@ -644,20 +645,15 @@ func boolInt(v bool) int {
 
 // openDossier creates the dossier and refers it to the department head inbox.
 func (s *Service) openDossier(ctx context.Context, audit *student.AuditResult) (int64, error) {
-	thesisRequired := false
-	codes := "MSC,PHD"
+	// isThesisDegreeCode parity: MS/MSC/MA/MENG/PHD always require a thesis;
+	// GRAD_THESIS_DEGREE_CODES only adds codes, never removes the safe set.
+	codes := ""
 	if s.Settings != nil {
-		if v, err := s.Settings.Get(ctx, "GRAD_THESIS_DEGREE_CODES"); err == nil && strings.TrimSpace(v) != "" {
+		if v, err := s.Settings.Get(ctx, "GRAD_THESIS_DEGREE_CODES"); err == nil {
 			codes = v
 		}
 	}
-	if audit.DegreeCode != nil {
-		for _, c := range strings.Split(codes, ",") {
-			if strings.EqualFold(strings.TrimSpace(c), *audit.DegreeCode) {
-				thesisRequired = true
-			}
-		}
-	}
+	thesisRequired := audit.DegreeCode != nil && settings.IsThesisDegreeCode(*audit.DegreeCode, codes)
 	var termID *int64
 	var id int64
 	_ = s.Pool.QueryRow(ctx, `select id from academic_terms where "isCurrent" = 1 limit 1`).Scan(&id)
