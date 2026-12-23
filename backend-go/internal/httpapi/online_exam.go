@@ -145,9 +145,9 @@ func (a *OnlineExamAPI) Register(r gin.IRouter) {
 	r.POST("/exam/attempt/:id/upload", a.uploadAnswer)
 	r.GET("/exam/seb-config", a.sebConfig)
 
-	// ── Cron ──
-	r.GET("/cron/exam-webcam-purge", a.webcamPurgeStatus)
-	r.POST("/cron/exam-webcam-purge", a.webcamPurge)
+	// Cron exam-webcam-purge is registered by CronExtraAPI (cron engine,
+	// scheduler-driven); registering it here too would panic on duplicate
+	// routes. The service-level purge below remains for reuse/tests.
 
 	_ = allowed
 }
