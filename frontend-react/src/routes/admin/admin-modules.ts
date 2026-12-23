@@ -1345,6 +1345,50 @@ export const ADMIN_MODULES: AdminModule[] = [
     "inNav": true,
     "inGrid": true
   },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/attendance-list",
+    "title": "صدور لیست حضور و غیاب",
+    "desc": "چاپ لیست حضور یک درس در دو قالب — ماتریس جلسات یا همراه عکس دانشجویان",
+    "group": "plan",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "ATTENDANCE_CONTROLLER"
+    ],
+    "permissions": [
+      "edu:attendance_control"
+    ],
+    "accent": "from-teal-950 to-slate-950 border-teal-700/50",
+    "iconBg": "bg-teal-800/80 border-teal-500/50",
+    "emoji": "📋",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/search",
+    "title": "جستجوی پیشرفتهٔ یکپارچه",
+    "desc": "جستجوی ترکیبی دانشجو، درس و استاد در دامنهٔ دانشگاه فعال",
+    "group": "edu",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "ARCHIVE_EXPERT",
+      "MILITARY_OFFICER",
+      "VICE_EDU",
+      "DEP_HEAD",
+      "GRADUATEAFFAIRS"
+    ],
+    "permissions": [
+      "students:view_dossier"
+    ],
+    "accent": "from-indigo-950 to-sky-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🔎",
+    "inNav": true,
+    "inGrid": true
+  },
 ];
 
 /**

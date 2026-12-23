@@ -109,6 +109,13 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	r.POST("/admin/enrollment-integrity/apply-duplicates", a.eduIntegrityApplyDuplicates)
 	r.POST("/admin/enrollment-integrity/fix-drift", a.eduIntegrityFixDrift)
 	r.POST("/admin/enrollment-integrity/fix-term", a.eduIntegrityFixTerm)
+
+	// ── Wave E: attendance list ──
+	r.GET("/admin/attendance-list", a.eduAttendanceList)
+
+	// ── Wave E: advanced search ──
+	r.GET("/admin/search", a.eduAdvancedSearch)
+	r.POST("/admin/search/national-id", a.eduAdvancedSearchNationalID)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -1385,5 +1392,88 @@ func (a *EduAPI) eduIntegrityFixTerm(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
 		"termId": in.TermID, "updated": updated,
+	}})
+}
+
+// ── Attendance list ──
+
+func (a *EduAPI) eduAttendanceList(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT", "ATTENDANCE_CONTROLLER"})
+	if user == nil {
+		return
+	}
+	var termRaw, cidRaw *string
+	if v, ok := c.GetQuery("term"); ok {
+		termRaw = &v
+	}
+	if v, ok := c.GetQuery("cid"); ok {
+		cidRaw = &v
+	}
+	data, err := a.Svc.AttendanceList(c.Request.Context(), user, a.uniCookie(c),
+		termRaw, cidRaw, c.Query("photos"), c.Query("sort"))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+// ── Advanced search ──
+
+var eduSearchRoles = []string{
+	"ADMIN", "EDU_EXPERT", "ARCHIVE_EXPERT", "MILITARY_OFFICER",
+	"VICE_EDU", "DEP_HEAD", "GRADUATEAFFAIRS",
+}
+
+func (a *EduAPI) eduAdvancedSearch(c *gin.Context) {
+	user := a.requireRoles(c, eduSearchRoles)
+	if user == nil {
+		return
+	}
+	nationalID, _ := c.Cookie(edu.SearchNIDCookie)
+	if len([]rune(nationalID)) > 10 {
+		nationalID = string([]rune(nationalID)[:10])
+	}
+	data, err := a.Svc.AdvancedSearch(c.Request.Context(), user, a.uniCookie(c), edu.AdvancedSearchInput{
+		Entity: c.Query("entity"), Q: c.Query("q"), Name: c.Query("name"),
+		Code: c.Query("code"), Faculty: c.Query("faculty"), Major: c.Query("major"),
+		Degree: c.Query("degree"), Status: c.Query("status"), Term: c.Query("term"),
+		Page: c.Query("page"), NationalID: nationalID,
+	})
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduAdvancedSearchNationalID(c *gin.Context) {
+	user := a.requireRoles(c, eduSearchRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		NationalID string `json:"nationalId"`
+		Clear      bool   `json:"clear"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	clean := ""
+	if !in.Clear {
+		clean = edu.NormalizeNationalIDInput(in.NationalID)
+	}
+	secure := c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
+	maxAge := 15 * 60
+	if clean == "" {
+		maxAge = 0
+	}
+	// The SPA calls the API under /api/v2, so the cookie path is scoped there
+	// instead of the reference page path; the raw value still never enters a URL.
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(edu.SearchNIDCookie, clean, maxAge, "/api/v2/admin/search", "", secure, true)
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
+		"activeNidMasked": edu.MaskNationalCode(clean),
 	}})
 }

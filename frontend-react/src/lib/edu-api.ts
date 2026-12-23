@@ -900,3 +900,100 @@ export async function fixTermDrift(termId: number): Promise<{ termId: number; up
     '/admin/enrollment-integrity/fix-term', { termId });
   return res.data;
 }
+
+// ── Attendance list ──
+
+export type AttendanceListData = {
+  terms: Array<{ id: number; title: string; isCurrent: number | null }>;
+  offerings: Array<{
+    id: number; displayTitle: string; codes: string; groupNumber: number | null;
+    faculty: string; department: string; profs: string; profCodes: string; mergedCount: number;
+  }>;
+  selectedTerm: number | null;
+  selectedCid: number | null;
+  photos: boolean;
+  sortKey: string;
+  termTitle: string;
+  chosen: {
+    primaryId: number; merged: boolean; memberIds: number[]; title: string;
+    displayTitle: string; codes: string; groupNumber: number | null;
+    faculty: string; department: string; profs: string; profCodes: string;
+  } | null;
+  columns: Array<{ key: string; sessionNo: number | null; sessionDate: string; isMakeUp: boolean }>;
+  roster: Array<{
+    studentId: number; studentCode: string | null; userId: number;
+    firstName: string | null; lastName: string | null; hasPhoto: boolean;
+  }>;
+  universityTitle: string;
+  universityLogoUrl: string;
+  issuer: PrintIssuer | null;
+  todayJalali: string;
+};
+
+export async function getAttendanceList(params: URLSearchParams): Promise<AttendanceListData> {
+  const q = params.toString();
+  const res = await apiGet<{ ok: boolean; data: AttendanceListData }>(
+    `/admin/attendance-list${q ? `?${q}` : ''}`);
+  return res.data;
+}
+
+// ── Advanced search ──
+
+export type AdvancedSearchOption = {
+  id: number; name?: string; title?: string; termCode?: string;
+  facultyId?: number | null; degreeLevelId?: number | null;
+};
+export type AdvancedSearchData = {
+  noUniversity: boolean;
+  universityTitle: string;
+  entity: string;
+  q: string;
+  name: string;
+  code: string;
+  facultyId: number | null;
+  majorId: number | null;
+  degreeId: number | null;
+  termId: number | null;
+  status: string;
+  page: number;
+  maxPage: number;
+  hasMore: boolean;
+  invalidScopeFilter: boolean;
+  queryError: boolean;
+  activeNidMasked: string;
+  faculties: AdvancedSearchOption[];
+  majors: AdvancedSearchOption[];
+  degrees: AdvancedSearchOption[];
+  terms: AdvancedSearchOption[];
+  students: Array<{
+    id: number; studentCode: string; fullName: string; nationalCodeMasked: string;
+    majorName: string | null; facultyName: string | null; degreeTitle: string | null;
+    entryYear: number; status: string; statusLabel: string;
+  }>;
+  courses: Array<{
+    id: number; code: string; title: string; degreeTitle: string | null;
+    facultyName: string | null; departmentName: string | null;
+    units: string | null; isActive: number | null;
+  }>;
+  professors: Array<{
+    id: number; staffCode: string; personnelNo: string | null; fullName: string;
+    nationalCodeMasked: string; academicRank: string | null; degree: string | null;
+    fieldMain: string | null; facultyName: string | null;
+    departmentName: string | null; isActive: number | null;
+  }>;
+};
+
+export async function getAdvancedSearch(params: URLSearchParams): Promise<AdvancedSearchData> {
+  const q = params.toString();
+  const res = await apiGet<{ ok: boolean; data: AdvancedSearchData }>(
+    `/admin/search${q ? `?${q}` : ''}`);
+  return res.data;
+}
+
+export async function setSearchNationalIdFilter(
+  nationalId: string, clear = false,
+): Promise<{ activeNidMasked: string }> {
+  const res = await apiPost<{ ok: boolean; data: { activeNidMasked: string } }>(
+    '/admin/search/national-id', { nationalId, clear });
+  return res.data;
+}

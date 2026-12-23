@@ -181,6 +181,8 @@ const AdminReportDetailPage = lazyNamed(() => import('@/routes/admin/EduReportsP
 const AdminEnrollmentKpiPage = lazyNamed(() => import('@/routes/admin/EnrollmentKpiPage'), 'AdminEnrollmentKpiPage');
 const AdminExamDayPage = lazyNamed(() => import('@/routes/admin/ExamDayPage'), 'AdminExamDayPage');
 const AdminEnrollmentIntegrityPage = lazyNamed(() => import('@/routes/admin/EnrollmentIntegrityPage'), 'AdminEnrollmentIntegrityPage');
+const AdminAttendanceListPage = lazyNamed(() => import('@/routes/admin/AttendanceListPage'), 'AdminAttendanceListPage');
+const AdminAdvancedSearchPage = lazyNamed(() => import('@/routes/admin/AdvancedSearchPage'), 'AdminAdvancedSearchPage');
 
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
@@ -388,6 +390,8 @@ export function App() {
           <Route path="admin/reports/enrollment-kpi" element={<AdminEnrollmentKpiPage />} />
           <Route path="admin/exam-day" element={<AdminExamDayPage />} />
           <Route path="admin/enrollment-integrity" element={<AdminEnrollmentIntegrityPage />} />
+          <Route path="admin/attendance-list" element={<AdminAttendanceListPage />} />
+          <Route path="admin/search" element={<AdminAdvancedSearchPage />} />
           <Route path="admin/reports/:id" element={<AdminReportDetailPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
