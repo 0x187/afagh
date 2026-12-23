@@ -217,6 +217,7 @@ export function App() {
           <Route path="professor/schedule" element={<ProfessorSchedulePage />} />
           <Route path="professor/contract" element={<ProfessorContractPage />} />
           <Route path="professor/documents" element={<ProfessorDocumentsPage />} />
+          <Route path="professor/documents/:id" element={<ProfessorDocumentsPage />} />
           <Route path="professor/broadcast" element={<ProfessorBroadcastPage />} />
           <Route path="professor/availability" element={<ProfessorAvailabilityPage />} />
           <Route path="professor/attendance" element={<ProfessorAttendancePage />} />

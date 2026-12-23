@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, ShieldCheck, ShieldQuestion } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -90,7 +91,17 @@ function DocumentDetail({ id }: { id: number }) {
 }
 
 export function ProfessorDocumentsPage() {
-  const [selected, setSelected] = useState<number | null>(null);
+  // Deep link /professor/documents/:id (Next route) preselects the document;
+  // clicking a document updates the URL so links are shareable.
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const paramId = id && /^\d+$/.test(id) ? Number(id) : null;
+  const [picked, setPicked] = useState<number | null>(null);
+  const selected = picked ?? paramId;
+  const setSelected = (docId: number) => {
+    setPicked(docId);
+    navigate(`/professor/documents/${docId}`, { replace: true });
+  };
   const { data, isLoading, isError } = useQuery({ queryKey: ['professor-documents'], queryFn: getProfessorDocuments, staleTime: 30_000 });
 
   if (isLoading) {
