@@ -70,7 +70,7 @@ var messengerLinkConfigs = map[string]messengerLinkCfg{
 	"SOROUSH": {TokenKey: "SOROUSH_TOKEN", TokenEnv: "SOROUSH_BOT_TOKEN",
 		BaseKey: "SOROUSH_API_BASE", BaseEnv: "SOROUSH_API_BASE", DefaultBase: "https://api.splus.ir",
 		Style: "BOT", EnabledKey: "SOROUSH_BOT_ENABLED", EnabledEnv: "SOROUSH_BOT_ENABLED",
-		DeepLinkPrefix: "", UsernameKey: "SOROUSH_BOT_USERNAME", UsernameEnv: "SOROUSH_BOT_USERNAME", UsernameDefault: "afaghbot"},
+		DeepLinkPrefix: "https://splus.ir/", UsernameKey: "SOROUSH_BOT_USERNAME", UsernameEnv: "SOROUSH_BOT_USERNAME", UsernameDefault: "afaghbot"},
 	"EITAA": {TokenKey: "EITAA_TOKEN", TokenEnv: "EITAA_BOT_TOKEN",
 		BaseKey: "EITAA_API_BASE", BaseEnv: "EITAA_API_BASE", DefaultBase: "https://eitaayar.ir/api",
 		Style: "EITAA", EnabledKey: "EITAA_BOT_ENABLED", EnabledEnv: "EITAA_BOT_ENABLED",

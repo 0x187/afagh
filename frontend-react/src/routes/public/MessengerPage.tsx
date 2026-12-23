@@ -62,6 +62,7 @@ export function MessengerPage() {
 function MessengerConnectCard({ onConfirmed }: { onConfirmed?: () => void }) {
   const [channel, setChannel] = useState<MessengerChannelKey>('SOROUSH');
   const [code, setCode] = useState('');
+  const [deepLink, setDeepLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
   const [copied, setCopied] = useState(false);
@@ -161,6 +162,7 @@ function MessengerConnectCard({ onConfirmed }: { onConfirmed?: () => void }) {
         return;
       }
       setCode(res.code ?? '');
+      setDeepLink(res.deepLink ?? null);
       setMsg({
         kind: 'ok',
         text: `کد اتصال صادر شد (۱۰ دقیقه اعتبار). در پیام‌رسان به ${
@@ -205,6 +207,7 @@ function MessengerConnectCard({ onConfirmed }: { onConfirmed?: () => void }) {
           onChange={(e) => {
             setChannel(e.target.value as MessengerChannelKey);
             setCode('');
+            setDeepLink(null);
             setMsg(null);
             stopPolling();
           }}
@@ -245,6 +248,16 @@ function MessengerConnectCard({ onConfirmed }: { onConfirmed?: () => void }) {
               {copied ? 'کپی شد' : 'کپی'}
             </span>
           </button>
+          {deepLink && (
+            <a
+              href={deepLink}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-black text-white transition hover:bg-emerald-700 active:scale-[0.98]"
+            >
+              باز کردن ربات و اتصال خودکار
+            </a>
+          )}
           {waiting && (
             <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
               <Loader2 className="size-3 animate-spin" aria-hidden />

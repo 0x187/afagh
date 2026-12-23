@@ -19,6 +19,7 @@ const POLL_MAX_MS = 11 * 60 * 1000;
 export default function MessengerConnectClient() {
   const [channel, setChannel] = useState<string>('SOROUSH');
   const [code, setCode] = useState('');
+  const [deepLink, setDeepLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -73,6 +74,7 @@ export default function MessengerConnectClient() {
         return;
       }
       setCode(res.code);
+      setDeepLink(res.deepLink ?? null);
       setMsg({ kind: 'ok', text: `کد اتصال صادر شد (۱۰ دقیقه اعتبار). در پیام‌رسان به ${CHANNELS.find(c => c.key === channel)?.bot || 'بات'} پیام زیر را بفرستید — تأیید خودکار انجام می‌شود.` });
       startPolling(res.code);
     } catch {
@@ -163,6 +165,11 @@ export default function MessengerConnectClient() {
               {copied ? <><span aria-hidden="true">{"✅"}</span>{" کپی شد"}</> : <><span aria-hidden="true">{"📋"}</span>{" کپی"}</>}
             </span>
           </button>
+          {deepLink && (
+            <a href={deepLink} target="_blank" rel="noreferrer" className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-black text-white transition hover:bg-emerald-700 active:scale-[0.98]">
+              باز کردن ربات و اتصال خودکار
+            </a>
+          )}
           {waiting && (
             <div className="mt-2 flex items-center justify-center gap-1.5 text-2xs font-bold text-amber-700 dark:text-amber-300">
               <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
