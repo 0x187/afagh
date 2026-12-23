@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"backend-go/internal/objectionaudit"
 	"backend-go/internal/session"
 )
 
@@ -22,6 +23,18 @@ var ReviewStatusLabels = map[string]string{
 	"NO_CHANGE":          "بدون تغییر نمره",
 	"COUNCIL":            "در انتظار تصمیم شورا",
 	"RESOLVED":           "تصمیم نهایی شورا",
+}
+
+// objectionDetails builds the allowlisted OBJECTION_AUDIT details for a
+// review request from its visibility snapshot (Next: buildObjectionAuditDetails
+// with requestId/universityId/kind/source/status/previousStatus/oldTotal).
+func objectionDetails(id int64, vis map[string]any, status string) objectionaudit.Input {
+	return objectionaudit.Input{
+		RequestID: &id, UniversityID: vis["universityId"].(*int64),
+		Kind: vis["kind"].(string), Source: vis["source"].(string),
+		Status: status, PreviousStatus: vis["status"].(string),
+		OldTotal: vis["originalScore"].(*float64),
+	}
 }
 
 type ReviewRow struct {
@@ -115,7 +128,7 @@ type ReviewCase struct {
 
 func (s *Service) reviewVisibility(ctx context.Context, user *session.User, id int64) (map[string]any, error) {
 	row := s.Pool.QueryRow(ctx, `
-		select r.kind, r.status, r."attemptId", r."enrollmentId", en."offeringId", r."studentId",
+		select r.kind, r.status, coalesce(r.source,''), r."attemptId", r."enrollmentId", en."offeringId", r."studentId",
 		       r."professorStaffId", r."headStaffId", r."assignedStaffId",
 		       r."oldTotal"::float8, r."proposedTotal"::float8,
 		       (case when r.status='RESOLVED' and r."councilDecision"='APPLY_CHANGE' then r."proposedTotal"
@@ -128,13 +141,13 @@ func (s *Service) reviewVisibility(ctx context.Context, user *session.User, id i
 		  join enrollments en on en.id = r."enrollmentId"
 		  join course_offerings o on o.id = en."offeringId"
 		 where r.id=$1`, id)
-	var kind, status string
+	var kind, status, source string
 	var attemptID, enrollmentID, professorStaffID, headStaffID, assignedStaffID, uni *int64
 	var offeringID, studentID int64
 	var original, proposed, final *float64
 	var reply, regradeNote, councilNote, councilDecision, rejectNote *string
 	var replyAt *time.Time
-	err := row.Scan(&kind, &status, &attemptID, &enrollmentID, &offeringID, &studentID,
+	err := row.Scan(&kind, &status, &source, &attemptID, &enrollmentID, &offeringID, &studentID,
 		&professorStaffID, &headStaffID, &assignedStaffID, &original, &proposed, &final,
 		&reply, &replyAt, &regradeNote, &councilNote, &councilDecision, &rejectNote, &uni)
 	if err != nil {
@@ -152,7 +165,7 @@ func (s *Service) reviewVisibility(ctx context.Context, user *session.User, id i
 		return nil, errors.New("دسترسی به این درخواست مجاز نیست.")
 	}
 	return map[string]any{
-		"kind": kind, "status": status, "attemptId": attemptID, "enrollmentId": enrollmentID,
+		"kind": kind, "status": status, "source": source, "universityId": uni, "attemptId": attemptID, "enrollmentId": enrollmentID,
 		"offeringId": offeringID, "studentId": studentID,
 		"professorStaffId": professorStaffID, "headStaffId": headStaffID, "assignedStaffId": assignedStaffID,
 		"originalScore": original, "proposedScore": proposed, "finalScore": final,
@@ -344,7 +357,12 @@ func (s *Service) CreateReviewRequest(ctx context.Context, user *session.User, k
 	var id int64
 	var examUni *int64
 	_ = s.Pool.QueryRow(ctx, `select "universityId" from course_offerings where id=$1`, offeringID).Scan(&examUni)
-	err = s.Pool.QueryRow(ctx, `insert into online_exam_review_requests
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	err = tx.QueryRow(ctx, `insert into online_exam_review_requests
 		(kind, status, source, "onlineExamId", "attemptId", "enrollmentId", "studentId",
 		 "professorStaffId", "headStaffId", "reasonText", "oldTotal", "universityId")
 		values ($1,$2,'ONLINE',$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
@@ -352,8 +370,14 @@ func (s *Service) CreateReviewRequest(ctx context.Context, user *session.User, k
 	if err != nil {
 		return 0, err
 	}
-	s.audit(ctx, &user.ID, "ONLINE_EXAM_REVIEW_CREATE", "online_exam_review_requests", id,
-		map[string]any{"kind": kind, "attemptId": attemptID})
+	auditTx(ctx, tx, &user.ID, objectionaudit.Create, objectionaudit.EntityReviewRequest, id,
+		objectionaudit.BuildDetails(objectionaudit.Input{
+			RequestID: &id, UniversityID: examUni, Kind: kind, Source: "ONLINE",
+			Status: status, OldTotal: score,
+		}))
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 
@@ -418,7 +442,12 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 	var id int64
 	var offUni *int64
 	_ = s.Pool.QueryRow(ctx, `select "universityId" from course_offerings where id=$1`, offeringID).Scan(&offUni)
-	err = s.Pool.QueryRow(ctx, `insert into online_exam_review_requests
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	err = tx.QueryRow(ctx, `insert into online_exam_review_requests
 		(kind, status, source, "enrollmentId", "studentId",
 		 "professorStaffId", "headStaffId", "reasonText", "oldTotal", "universityId")
 		values ($1,$2,'OFFLINE',$3,$4,$5,$6,$7,$8,$9) returning id`,
@@ -426,8 +455,14 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 	if err != nil {
 		return 0, err
 	}
-	s.audit(ctx, &user.ID, "ONLINE_EXAM_REVIEW_CREATE", "online_exam_review_requests", id,
-		map[string]any{"kind": kind, "enrollmentId": enrollmentID})
+	auditTx(ctx, tx, &user.ID, objectionaudit.Create, objectionaudit.EntityReviewRequest, id,
+		objectionaudit.BuildDetails(objectionaudit.Input{
+			RequestID: &id, UniversityID: offUni, Kind: kind, Source: "OFFLINE",
+			Status: status, OldTotal: gradeValue,
+		}))
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 
@@ -470,7 +505,11 @@ func (s *Service) AnswerObjection(ctx context.Context, user *session.User, id in
 		where id=$1`, id, reply); err != nil {
 		return err
 	}
-	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_OBJECTION_ANSWER", "online_exam_review_requests", id, map[string]any{})
+	details := objectionDetails(id, vis, "OBJECTION_ANSWERED")
+	hasReply := true
+	details.HasReply = &hasReply
+	auditTx(ctx, tx, &user.ID, objectionaudit.Answer, objectionaudit.EntityReviewRequest, id,
+		objectionaudit.BuildDetails(details))
 	return tx.Commit(ctx)
 }
 
@@ -512,8 +551,11 @@ func (s *Service) AssignReview(ctx context.Context, user *session.User, id, staf
 		where id=$1`, id, staffID, payHours); err != nil {
 		return err
 	}
-	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_REVIEW_ASSIGN", "online_exam_review_requests", id,
-		map[string]any{"assignedStaffId": staffID, "payHours": payHours})
+	details := objectionDetails(id, vis, "ASSIGNED")
+	details.Decision = "ASSIGN_GRADER"
+	details.GraderPayHours = &payHours
+	auditTx(ctx, tx, &user.ID, objectionaudit.AssignGrader, objectionaudit.EntityReviewRequest, id,
+		objectionaudit.BuildDetails(details))
 	return tx.Commit(ctx)
 }
 
@@ -542,7 +584,10 @@ func (s *Service) RejectReview(ctx context.Context, user *session.User, id int64
 		set status='REJECTED', "councilNote"=$2, "resolvedAt"=now(), "updatedAt"=now() where id=$1`, id, note); err != nil {
 		return err
 	}
-	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_REVIEW_REJECT", "online_exam_review_requests", id, map[string]any{})
+	details := objectionDetails(id, vis, "REJECTED")
+	details.Decision = "REJECT"
+	auditTx(ctx, tx, &user.ID, objectionaudit.Reject, objectionaudit.EntityReviewRequest, id,
+		objectionaudit.BuildDetails(details))
 	return tx.Commit(ctx)
 }
 
@@ -584,8 +629,14 @@ func (s *Service) RegradeReview(ctx context.Context, user *session.User, id int6
 		id, newStatus, proposed, note); err != nil {
 		return err
 	}
-	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_REVIEW_REGRADE", "online_exam_review_requests", id,
-		map[string]any{"proposed": proposed, "status": newStatus})
+	details := objectionDetails(id, vis, newStatus)
+	details.ProposedTotal = &proposed
+	details.Decision = "NO_CHANGE"
+	if newStatus == "COUNCIL" {
+		details.Decision = "PROPOSE_CHANGE"
+	}
+	auditTx(ctx, tx, &user.ID, objectionaudit.Regrade, objectionaudit.EntityReviewRequest, id,
+		objectionaudit.BuildDetails(details))
 	return tx.Commit(ctx)
 }
 
@@ -644,8 +695,16 @@ func (s *Service) CouncilDecision(ctx context.Context, user *session.User, id in
 		id, decision, note); err != nil {
 		return err
 	}
-	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_REVIEW_COUNCIL", "online_exam_review_requests", id,
-		map[string]any{"decision": decision, "finalScore": final})
+	details := objectionDetails(id, vis, "RESOLVED")
+	details.ProposedTotal = proposed
+	details.Decision = decision
+	// Next: gradeChanged is set when the proposed grade is actually applied
+	// (online attempt or offline enrollment), regardless of equality.
+	gradeChanged := decision == "APPLY_CHANGE" && final != nil &&
+		(vis["attemptId"].(*int64) != nil || vis["enrollmentId"].(*int64) != nil)
+	details.GradeChanged = &gradeChanged
+	auditTx(ctx, tx, &user.ID, objectionaudit.CouncilDecision, objectionaudit.EntityReviewRequest, id,
+		objectionaudit.BuildDetails(details))
 	return tx.Commit(ctx)
 }
 

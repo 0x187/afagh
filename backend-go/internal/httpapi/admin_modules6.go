@@ -136,15 +136,16 @@ func (a *AdminAPI) gradeObjectionsReview(c *gin.Context) {
 		return
 	}
 	var body struct {
-		ID       int64  `json:"id"`
-		Decision string `json:"decision"`
-		Note     string `json:"note"`
+		ID       int64    `json:"id"`
+		Decision string   `json:"decision"`
+		Note     string   `json:"note"`
+		NewGrade *float64 `json:"newGrade"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.ID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
 		return
 	}
-	if err := a.Svc.ReviewGradeObjection(c.Request.Context(), user, a.uniCookie(c), body.ID, body.Decision, body.Note); err != nil {
+	if err := a.Svc.ReviewGradeObjection(c.Request.Context(), user, a.uniCookie(c), body.ID, body.Decision, body.Note, body.NewGrade); err != nil {
 		a.fail(c, err)
 		return
 	}
