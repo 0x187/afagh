@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"backend-go/internal/admin"
+	"backend-go/internal/integrations"
 )
 
 var admissionsRoles = []string{"ADMIN", "EDU_EXPERT"}
@@ -16,6 +17,8 @@ func (a *AdminAPI) admissionsBundle(c *gin.Context) {
 	if user == nil {
 		return
 	}
+	// Next admissions page: ensureDefaultIntegrations() (KYC/Shaparak/… registry).
+	_ = integrations.EnsureDefaults(c.Request.Context(), a.Pool, a.Svc.Store)
 	uniID := a.Svc.UniversityID(c.Request.Context(), user, a.uniCookie(c))
 	if uniID == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "دانشگاه فعال نامشخص است."})

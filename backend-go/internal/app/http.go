@@ -9,6 +9,7 @@ import (
 	"backend-go/internal/edge"
 	"backend-go/internal/edu"
 	"backend-go/internal/httpapi"
+	"backend-go/internal/lmsapi"
 	"backend-go/internal/logger"
 	"backend-go/internal/onlineexam"
 	"backend-go/internal/opencourses"
@@ -129,6 +130,9 @@ func (a *App) buildHTTP() {
 	// center, polls, org posts, term windows, supervisor reviews, welfare,
 	// document requests, request policies, notification prefs ──
 	(&httpapi.CommsAPI{AdminAPI: a.adminAPI, Limiter: a.limiter, Production: a.production}).RegisterComms(g)
+	// ── Wave 4 settings consumers: LMS/Moodle pull API + integration admin ──
+	(&httpapi.LmsAPI{Svc: &lmsapi.Service{Pool: a.DB.Pool, Settings: a.settings}}).Register(g)
+	a.adminAPI.RegisterIntegrationsCons2(g)
 }
 
 // buildServer wraps the gin engine in the strangler edge and creates the

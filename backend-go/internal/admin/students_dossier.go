@@ -2043,6 +2043,9 @@ func (s *Service) AdminSetGrade(ctx context.Context, user *session.User, cookie 
 	if s.DB.Pool.QueryRow(ctx, `select "courseId" from course_offerings where id = $1`, targetOffering).Scan(&courseID) == nil {
 		_, _, _ = s.SyncStudentCourseRegulations(ctx, in.StudentID, courseID, &user.ID, &role)
 	}
+	// 📢 Grade-change announcement (GRADE_EDIT_NOTIFY_MSG /
+	// GRADE_CHANGE_NOTIFY_PROF) — never breaks the grade write.
+	s.notifyGradeEdit(ctx, user, *uniID, targetOffering, in, gradeStr)
 	return &AdminSetGradeResult{Message: "نمره و کد وضعیت با موفقیت ثبت شد."}, nil
 }
 

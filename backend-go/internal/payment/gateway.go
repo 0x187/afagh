@@ -29,7 +29,11 @@ const (
 // GatewayConfig mirrors GatewayConfig; empty string = unset (fall through
 // to settings), pointers distinguish explicit sandbox=false.
 type GatewayConfig struct {
-	MerchantID  string
+	MerchantID string
+	// MerchantKey is PAY_MERCHANT_KEY (settings) / merchantKey (gateway row):
+	// the operator key for key-based gateways; never sent to the browser and
+	// always redacted from gateway error messages.
+	MerchantKey string
 	TerminalID  string
 	CallbackURL string
 	APIKey      string
@@ -191,6 +195,10 @@ func (a *zarinpalAdapter) effective(ctx context.Context) GatewayConfig {
 	cfg := a.cfg
 	merchant, _ := a.svc.Settings.Get(ctx, "PAY_MERCHANT_ID")
 	terminal, _ := a.svc.Settings.Get(ctx, "PAY_TERMINAL_ID")
+	if cfg.MerchantKey == "" {
+		key, _ := a.svc.Settings.Get(ctx, "PAY_MERCHANT_KEY")
+		cfg.MerchantKey = strings.TrimSpace(key)
+	}
 	if cfg.MerchantID == "" {
 		cfg.MerchantID = strings.TrimSpace(terminal)
 		if cfg.MerchantID == "" {
@@ -313,7 +321,7 @@ func (a *zarinpalAdapter) Start(ctx context.Context, req StartRequest) StartResu
 		return StartResult{OK: true, Authority: authority, RedirectURL: strings.TrimSpace(redirect)}
 	}
 	if msg := gatewayMessage(jsonBody); msg != "" {
-		return StartResult{Error: "درگاه پرداخت درخواست را نپذیرفت: " + redact(msg, merchantID, cfg.TerminalID, cfg.APIKey, cfg.Pin)}
+		return StartResult{Error: "درگاه پرداخت درخواست را نپذیرفت: " + redact(msg, merchantID, cfg.TerminalID, cfg.MerchantKey, cfg.APIKey, cfg.Pin)}
 	}
 	return StartResult{Error: "درگاه پرداخت درخواست را نپذیرفت. لطفاً کمی بعد دوباره تلاش کنید."}
 }
@@ -362,7 +370,7 @@ func (a *zarinpalAdapter) Verify(ctx context.Context, authority string, amount i
 		code = "FAILED"
 	}
 	if msg := gatewayMessage(jsonBody); msg != "" {
-		return VerifyResult{Status: code, Error: "تأیید پرداخت در درگاه انجام نشد: " + redact(msg, merchantID, cfg.TerminalID, cfg.APIKey, cfg.Pin)}
+		return VerifyResult{Status: code, Error: "تأیید پرداخت در درگاه انجام نشد: " + redact(msg, merchantID, cfg.TerminalID, cfg.MerchantKey, cfg.APIKey, cfg.Pin)}
 	}
 	return VerifyResult{Status: code, Error: "تأیید پرداخت در درگاه انجام نشد. اگر مبلغ از حساب شما کسر شده است، با امور مالی دانشگاه تماس بگیرید."}
 }
@@ -394,6 +402,7 @@ func parseGatewayConfig(raw []byte) GatewayConfig {
 	}
 	cfg := GatewayConfig{
 		MerchantID:  pick("merchantId", "merchant_id", "mid", "MID", "merchant"),
+		MerchantKey: pick("merchantKey", "merchant_key", "key"),
 		TerminalID:  pick("terminalId", "terminal_id", "tid", "TID", "terminal"),
 		CallbackURL: pick("callbackUrl", "callback_url", "callback", "returnUrl", "return_url"),
 		APIKey:      pick("apiKey", "api_key", "key", "secret"),
