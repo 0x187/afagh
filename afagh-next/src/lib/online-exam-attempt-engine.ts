@@ -4,11 +4,13 @@ import { randomUUID, createHash } from 'node:crypto';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
+  course_offerings, courses,
   online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
   online_exam_events, online_exam_pool_rules, online_exam_questions,
-  question_bank_items, question_bank_options, user_notification_prefs,
+  question_bank_items, question_bank_options, students, users, user_notification_prefs,
 } from '@/db/schema';
 import { getStudentByUser } from '@/lib/auth';
+import { getPublicBaseUrl } from '@/lib/settings';
 import { resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
 import { computeExamWindow, remainingMs, shuffleWithSeed } from '@/lib/online-exam-core';
 import { gradeAttempt } from '@/lib/online-exam-grading';
@@ -750,16 +752,41 @@ async function notifyExamSubmit(userId: number, a: SubmitAudit, reason: string):
       : reason === 'NETWORK'
         ? 'پاسخ‌های شما پس از قطعی شبکه ثبت شد.'
         : 'پاسخ‌های شما با موفقیت ثبت شد.';
+    // متن کامل اعلان: نام درس، نام/شمارهٔ دانشجو، عنوان آزمون و نشانی سامانه
+    const [courseRow] = await db.select({ title: courses.title })
+      .from(online_exam_defs)
+      .innerJoin(course_offerings, eq(course_offerings.id, online_exam_defs.offeringId))
+      .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .where(eq(online_exam_defs.id, a.examId)).limit(1);
+    const [stuRow] = await db.select({
+      name: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))`,
+      code: students.studentCode,
+    }).from(students).innerJoin(users, eq(users.id, students.userId))
+      .where(eq(students.userId, userId)).limit(1);
+    const base = await getPublicBaseUrl().catch(() => '');
+    const pageUrl = base ? `${base}/student/online-exams` : '';
+    const studentLabel = stuRow?.code ? `${stuRow.name} (${stuRow.code})` : (stuRow?.name ?? '');
+    const header = [
+      `آزمون «${a.examTitle}» — درس «${courseRow?.title ?? '—'}»`,
+      studentLabel ? `دانشجو: ${studentLabel}` : '',
+      `${how} کد تلاش: #${a.attemptId}`,
+      pageUrl ? `برای مشاهدهٔ آزمون به سامانهٔ آموزشی مراجعه کنید:\n${pageUrl}` : '',
+    ].filter(Boolean).join('\n');
     await notifyUserMultichannel({
       userId,
       eventCode: 'EXAM_SUBMITTED',
-      text: `آزمون «${a.examTitle}» — ${how} کد تلاش: #${a.attemptId}`,
+      text: header,
     });
     if (a.resultVisible && a.score != null && a.maxScore > 0) {
       await notifyUserMultichannel({
         userId,
         eventCode: 'EXAM_GRADE_PUBLISHED',
-        text: `نمرهٔ آزمون «${a.examTitle}» اعلام شد: ${a.score} از ${a.maxScore}.`,
+        text: [
+          `نمرهٔ آزمون «${a.examTitle}» اعلام شد: ${a.score} از ${a.maxScore}`,
+          `درس: «${courseRow?.title ?? '—'}»`,
+          studentLabel ? `دانشجو: ${studentLabel}` : '',
+          pageUrl ? `برای مشاهدهٔ نتیجه به سامانهٔ آموزشی مراجعه کنید:\n${pageUrl}` : '',
+        ].filter(Boolean).join('\n'),
       });
     }
   } catch (e) {
