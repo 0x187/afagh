@@ -124,10 +124,67 @@ type DeskManage struct {
 	EnhancedTuition *tuition.TermTuition `json:"enhancedTuition"`
 }
 
+// formulaTermPool ports the termCode window of finance-rules/formulas.ts
+// pickFormula: rules whose termFrom/termTo window contains the term code
+// (and that otherwise match the student) take precedence over base rules;
+// out-of-window ranged rules are excluded. Pure; unit-tested.
+func formulaTermPool(formulas []finance.FormulaLike, ranged map[int64][2]*string,
+	degreeID, majorID *int64, entryYear *int, termCode *string) []finance.FormulaLike {
+	code := math.NaN()
+	if termCode != nil {
+		if v, err := strconv.ParseFloat(strings.TrimSpace(*termCode), 64); err == nil {
+			code = v
+		}
+	}
+	matches := func(f finance.FormulaLike) bool {
+		if f.DegreeLevelID != nil && (degreeID == nil || *f.DegreeLevelID != *degreeID) {
+			return false
+		}
+		if f.MajorID != nil && (majorID == nil || *f.MajorID != *majorID) {
+			return false
+		}
+		if f.EntryYearFrom != nil && (entryYear == nil || *entryYear < *f.EntryYearFrom) {
+			return false
+		}
+		if f.EntryYearTo != nil && (entryYear == nil || *entryYear > *f.EntryYearTo) {
+			return false
+		}
+		r := ranged[f.ID]
+		if r[0] != nil && *r[0] != "" {
+			from, err := strconv.ParseFloat(strings.TrimSpace(*r[0]), 64)
+			if err != nil || math.IsNaN(code) || code < from {
+				return false
+			}
+		}
+		if r[1] != nil && *r[1] != "" {
+			to, err := strconv.ParseFloat(strings.TrimSpace(*r[1]), 64)
+			if err != nil || math.IsNaN(code) || code > to {
+				return false
+			}
+		}
+		return true
+	}
+	matched := []finance.FormulaLike{}
+	rangedMatched := []finance.FormulaLike{}
+	for _, f := range formulas {
+		if !matches(f) {
+			continue
+		}
+		matched = append(matched, f)
+		r := ranged[f.ID]
+		if (r[0] != nil && *r[0] != "") || (r[1] != nil && *r[1] != "") {
+			rangedMatched = append(rangedMatched, f)
+		}
+	}
+	if len(rangedMatched) > 0 {
+		return rangedMatched
+	}
+	return matched
+}
+
 // computeFormulaTuition ports finance-engine/formulas.ts computeFormulaTuition
-// using the existing Go finance.PickFormula/BucketCourseUnits ports.
-// Note: Go FormulaLike has no termFrom/termTo window (pre-existing port gap);
-// Next additionally filters by termCode window when set on the rule.
+// using the existing Go finance.PickFormula/BucketCourseUnits ports, with the
+// termFrom/termTo window applied via formulaTermPool.
 func (s *Service) computeFormulaTuition(ctx context.Context, studentID, termID int64) (*ManageFormula, int64) {
 	var degreeID, majorID *int64
 	var entryYear *int
@@ -137,32 +194,38 @@ func (s *Service) computeFormulaTuition(ctx context.Context, studentID, termID i
 		return nil, 0
 	}
 	out := &ManageFormula{TermID: &termID}
-	_ = s.DB.Pool.QueryRow(ctx, `select title from academic_terms where id = $1`, termID).Scan(&out.TermTitle)
+	var termCode *string
+	_ = s.DB.Pool.QueryRow(ctx, `select title, "termCode" from academic_terms where id = $1`, termID).
+		Scan(&out.TermTitle, &termCode)
 	rows, err := s.DB.Pool.Query(ctx, `
 		select id, code, title, "degreeLevelId", "majorId", "entryYearFrom", "entryYearTo",
 		       "fixedAmount"::float8, "perUnitTheory"::float8, "perUnitPractical"::float8,
-		       "perUnitGeneral"::float8, priority, "isActive"
+		       "perUnitGeneral"::float8, priority, "isActive", "termFrom", "termTo"
 		  from tuition_rules where "isActive" = 1`)
 	if err != nil {
 		return out, 0
 	}
 	formulas := []finance.FormulaLike{}
+	ranged := map[int64][2]*string{}
 	for rows.Next() {
 		var f finance.FormulaLike
 		var fixed, theory, practical, general float64
 		var priority *int
+		var termFrom, termTo *string
 		if rows.Scan(&f.ID, &f.Code, &f.Title, &f.DegreeLevelID, &f.MajorID,
 			&f.EntryYearFrom, &f.EntryYearTo, &fixed, &theory, &practical, &general,
-			&priority, &f.IsActive) == nil {
+			&priority, &f.IsActive, &termFrom, &termTo) == nil {
 			f.FixedAmount, f.PerUnitTheory, f.PerUnitPractical, f.PerUnitGeneral = fixed, theory, practical, general
 			if priority != nil {
 				f.Priority = *priority
 			}
 			formulas = append(formulas, f)
+			ranged[f.ID] = [2]*string{termFrom, termTo}
 		}
 	}
 	rows.Close()
-	picked := finance.PickFormula(formulas, finance.FormulaContext{
+	pool := formulaTermPool(formulas, ranged, degreeID, majorID, entryYear, termCode)
+	picked := finance.PickFormula(pool, finance.FormulaContext{
 		DegreeLevelID: degreeID, MajorID: majorID, EntryYear: entryYear,
 	})
 	if picked == nil {
