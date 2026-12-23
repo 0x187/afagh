@@ -351,3 +351,163 @@ export const updateBaseData = (entity: string, id: number, body: Record<string, 
     `/admin/finance/base-data?entity=${encodeURIComponent(entity)}&id=${id}`, body);
 export const deleteBaseData = (entity: string, id: number) =>
   apiDelete<{ ok: boolean }>(`/admin/finance/base-data?entity=${encodeURIComponent(entity)}&id=${id}`);
+
+// ── Payments / reconciliation / course-tuition ──
+
+export type PaymentRow = {
+  id: number; amount: string; status: string | null; gatewayStatus: string | null;
+  bankRefId: string | null; authority: string | null; description: string | null;
+  createdAt: string | null; payerName: string | null; studentId: number;
+  studentCode: string | null; studentName: string;
+};
+export type GatewayRow = {
+  id: number; code: string; title: string; isActive: boolean; isSandbox: boolean; config: string;
+};
+export type PaymentsPageData = {
+  locked: boolean; rows: PaymentRow[]; gateways: GatewayRow[];
+  policy: string; policyLabel: string; provider: string;
+};
+export const getPaymentsPage = () =>
+  apiGet<{ ok: boolean; data: PaymentsPageData }>('/admin/finance/payments').then((r) => r.data);
+export const verifyPayment = (paymentId: number) =>
+  apiPost<{ ok: boolean; already: boolean }>('/admin/finance/payments/verify', { paymentId });
+export const cancelPayment = (paymentId: number) =>
+  apiPost<{ ok: boolean }>('/admin/finance/payments/cancel', { paymentId });
+export const saveGateway = (body: GatewayRow) =>
+  apiPost<{ ok: boolean }>('/admin/finance/payments/gateways', body);
+
+export type ReconRow = {
+  studentId: number; student: string | null; code: string | null;
+  courseCode?: string | null; courseTitle?: string | null; termId?: number | null;
+  count?: number | null; amount?: string | null; date?: string | null; type?: string | null;
+};
+export type ReconSection = { key: string; title: string; hint: string; total: number; rows: ReconRow[] };
+export const getReconciliation = () =>
+  apiGet<{ ok: boolean; data: { sections: ReconSection[] } }>('/admin/finance/reconciliation')
+    .then((r) => r.data);
+
+export type CourseTuitionRow = {
+  id: number; studentCode: string | null; student: string; courseCode: string;
+  courseTitle: string; termId: number | null; termTitle: string | null;
+  perUnitAmount: string; reason: string | null;
+};
+export type CourseTuitionPageData = {
+  rows: CourseTuitionRow[]; terms: { id: number; title: string }[];
+};
+export const getCourseTuition = () =>
+  apiGet<{ ok: boolean; data: CourseTuitionPageData }>('/admin/finance/course-tuition').then((r) => r.data);
+export const saveCourseTuition = (body: {
+  studentCode: string; courseCode: string; termId: number | null;
+  perUnitAmount: string; reason: string;
+}) => apiPost<{ ok: boolean; id: number }>('/admin/finance/course-tuition', body);
+export const deactivateCourseTuition = (id: number) =>
+  apiPost<{ ok: boolean }>('/admin/finance/course-tuition/deactivate', { id });
+
+// ── Finance desk ──
+
+export type DeskCandidate = {
+  id: number; studentCode: string | null; fullName: string; nationalCode: string | null;
+  majorTitle: string | null; degreeTitle: string | null; entryYear: number | null;
+  status: string | null;
+};
+export const searchDeskStudents = (q: string) =>
+  apiGet<{ ok: boolean; results: DeskCandidate[] }>(
+    `/admin/finance/desk/search?q=${encodeURIComponent(q)}`).then((r) => r.results);
+
+export type DeskTerm = { id: number; termCode: string | null; termTitle: string; isCurrent: number | null };
+export type DeskLedgerRow = {
+  id: number; studentId: number; termId: number | null; transactionType: string;
+  createdAt: string | null; depositDate: string | null; depositType: string | null;
+  amount: number; description: string | null; receiptNo: string | null; bankName: string | null;
+};
+export type DeskExtra = {
+  terms: DeskTerm[]; clearedTermIds: Record<string, boolean>;
+  recentLedger: DeskLedgerRow[]; parvandehNo: string | null;
+  settlementDate: string | null; photoUrl: string | null;
+};
+export const getDeskExtra = (studentId: number) =>
+  apiGet<{ ok: boolean; data: DeskExtra }>(`/admin/finance/desk/extra?studentId=${studentId}`)
+    .then((r) => r.data);
+export const setTermClearance = (body: {
+  studentId: number; termId: number; cleared: boolean; note: string;
+}) => apiPost<{ ok: boolean }>('/admin/finance/desk/clearance', body);
+export const recordDeskLedger = (body: {
+  studentId: number; termId: number | null; transactionType: string; amount: string;
+  description: string;
+  deposit: {
+    type: string; date: string; receiptNo: string; voucherNo: string; payerName: string;
+    payerNationalCode: string; bankName: string; branchName: string; accountNo: string;
+    cardNo: string;
+  };
+}) => apiPost<{ ok: boolean; ledgerId: number }>('/admin/finance/desk/ledger', body);
+export const recordDeskReversal = (body: {
+  studentId: number; termId: number | null; originalLedgerId: number;
+  transactionType: string; amount: string; reason: string;
+}) => apiPost<{ ok: boolean; ledgerId: number }>('/admin/finance/desk/reversal', body);
+
+// ── Legacy faculty/semester financial reports ──
+
+export type LegacyTotals = {
+  students: number; variable: number; fixed: number; discVar: number;
+  discFixed: number; discAmount: number; paid: number; loan: number;
+  subject: number; debit: number; credit: number;
+  debtBalance: number; creditBalance: number;
+};
+export type LegacyReportMeta = {
+  termCodes: string[]; term: string; fromMoshgel: boolean;
+  universityTitle: string; universityLogoUrl: string;
+  issuerName: string; issuerRole: string;
+};
+export type FacultyFinancialData = LegacyReportMeta & {
+  faculties: { code: string; name: string }[];
+  facultyCode: string;
+  rows: (LegacyTotals & { facultyCode: string; faculty: string; entryCode: string })[];
+  subtotals: (LegacyTotals & { facultyCode: string; faculty: string })[];
+};
+export type SemesterFinancialData = LegacyReportMeta & {
+  rows: (LegacyTotals & { entryCode: string })[];
+  grand: LegacyTotals;
+};
+export const getFacultyFinancial = (term: string, facultyCode: string, run: boolean) =>
+  apiGet<{ ok: boolean; data: FacultyFinancialData }>(
+    `/admin/finance/reports/faculty-financial?term=${encodeURIComponent(term)}&facultyCode=${encodeURIComponent(facultyCode)}${run ? '&run=1' : ''}`,
+  ).then((r) => r.data);
+export const getSemesterFinancial = (term: string, run: boolean) =>
+  apiGet<{ ok: boolean; data: SemesterFinancialData }>(
+    `/admin/finance/reports/semester-financial?term=${encodeURIComponent(term)}${run ? '&run=1' : ''}`,
+  ).then((r) => r.data);
+
+// ── Ops-health report ──
+
+export type OpsHealthSection = 'all' | 'cheques' | 'payments' | 'formulas';
+export type OpsDetailRow = {
+  entity: string; id: number; status: string | null; amount: number | null;
+  occurredOn: string | null; reference: string | null; note: string | null;
+};
+export type OpsFinding = {
+  id: string; category: 'CHEQUE' | 'PAYMENT' | 'FORMULA'; code: string;
+  severity: 'high' | 'medium' | 'low'; title: string; criteria: string;
+  subject: string | null; studentId: number | null; studentCode: string | null;
+  studentName: string | null; amount: number | null; occurredOn: string | null;
+  entityIds: number[]; details: OpsDetailRow[];
+};
+export type OpsHealthReport = {
+  generatedAt: string;
+  scope: { universityId: number | null; studentId: number | null };
+  summary: {
+    total: number; cheque: number; payment: number; formula: number;
+    bySeverity: { high: number; medium: number; low: number };
+    scanned: {
+      cheques: number; paymentTransactions: number; ledgerPayments: number;
+      tuitionRules: number; activeTuitionRules: number;
+    };
+    scanLimited: boolean;
+  };
+  findings: OpsFinding[];
+};
+export const getOpsHealth = (section: OpsHealthSection, studentId: string) =>
+  apiGet<{ ok: boolean; data: OpsHealthReport }>(
+    `/admin/finance/reports/ops-health?section=${section}${studentId ? `&studentId=${encodeURIComponent(studentId)}` : ''}`,
+  ).then((r) => r.data);
+export const opsHealthCsvHref = (section: OpsHealthSection, studentId: string) =>
+  `/api/v2/admin/finance/reports/ops-health?section=${section}&format=csv${studentId ? `&studentId=${encodeURIComponent(studentId)}` : ''}`;

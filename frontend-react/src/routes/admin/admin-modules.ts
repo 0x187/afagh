@@ -1236,6 +1236,97 @@ export const ADMIN_MODULES: AdminModule[] = [
     "emoji": "🗂️",
     "inNav": true,
     "inGrid": true
+  },
+  {
+    "href": "/admin/finance/payments",
+    "title": "تراکنش‌های پرداخت آنلاین و درگاه‌ها",
+    "desc": "تأیید دستی و ابطال تراکنش‌های پرداخت و مدیریت درگاه‌های پرداخت",
+    "group": "fin",
+    "roles": ["ADMIN", "FINANCE_EXPERT", "FINANCE"],
+    "permissions": ["finance:view", "finance:settings"],
+    "accent": "from-emerald-900 to-slate-950 border-emerald-600/50",
+    "iconBg": "bg-emerald-700/80 border-emerald-500/50",
+    "emoji": "💳",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/finance/reconciliation",
+    "title": "گزارش مغایرت حساب",
+    "desc": "فهرست ناسازگاری‌های دادهٔ مالی — فقط‌خواندنی",
+    "group": "fin",
+    "roles": ["ADMIN", "FINANCE_EXPERT", "FINANCE"],
+    "permissions": [],
+    "accent": "from-rose-900 to-slate-950 border-rose-600/50",
+    "iconBg": "bg-rose-700/80 border-rose-500/50",
+    "emoji": "🧾",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/finance/course-tuition",
+    "title": "شهریهٔ ویژهٔ درس",
+    "desc": "نرخ هر واحد یک درس برای دانشجوی خاص",
+    "group": "fin",
+    "roles": ["ADMIN", "FINANCE_EXPERT", "FINANCE"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-600/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🎯",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/finance/desk",
+    "title": "میز کار مالی کارشناس",
+    "desc": "جستجوی دانشجو، پروندهٔ مالی کامل، ثبت فیش و تسویهٔ نیمسال",
+    "group": "fin",
+    "roles": ["ADMIN", "FINANCE_EXPERT", "FINANCE"],
+    "permissions": [],
+    "accent": "from-emerald-900 to-slate-950 border-emerald-600/50",
+    "iconBg": "bg-emerald-700/80 border-emerald-500/50",
+    "emoji": "🎯",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/finance/reports/faculty-financial",
+    "title": "گزارش مالی دانشکده ها",
+    "desc": "فرم رسمی سما (fqTrDaTe) — دانشکده × ترم ورود",
+    "group": "fin",
+    "roles": ["ADMIN", "EDU_EXPERT", "FINANCE_EXPERT", "FINANCE", "CASHIER"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-600/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🏛️",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/finance/reports/semester-financial",
+    "title": "گزارش مالی نیمسال",
+    "desc": "فرم رسمی سما (fqTr) — تجمیع به تفکیک نیمسال ورود",
+    "group": "fin",
+    "roles": ["ADMIN", "EDU_EXPERT", "FINANCE_EXPERT", "FINANCE", "CASHIER"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-600/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🗓️",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/finance/reports/ops-health",
+    "title": "سلامت مالی و موارد مشکوک",
+    "desc": "چک و پرداخت مشکوک و سلامت قواعد شهریه با خروجی CSV کنترل‌شده",
+    "group": "fin",
+    "roles": ["ADMIN", "FINANCE_EXPERT", "FINANCE", "CASHIER"],
+    "permissions": [],
+    "accent": "from-rose-900 to-slate-950 border-rose-600/50",
+    "iconBg": "bg-rose-700/80 border-rose-500/50",
+    "emoji": "🩺",
+    "inNav": true,
+    "inGrid": true
   }
 ];
 

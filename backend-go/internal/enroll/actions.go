@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"backend-go/internal/finance"
 )
 
 // ActionError is a displayable error.
@@ -300,6 +302,11 @@ func (s *Service) ReferCouncil(ctx context.Context, userID, studentID, offeringI
 	off, err := s.offeringInMyScope(ctx, studentUni, termID, offeringID)
 	if err != nil {
 		return err
+	}
+	// Financial gate: council referral does not forgive debt (Next).
+	if finErr := finance.NewPolicyEvaluator(s.DB.Pool, s.Settings).
+		AssertFinancialClearance(ctx, studentID, termID, studentUni); finErr != "" {
+		return actionErr(finErr)
 	}
 
 	var enrollmentID int64
