@@ -10,11 +10,14 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber, faRial } from '@/lib/fa';
 import { getFinance, type FinanceData } from '@/lib/student-api';
+import { getPaymentConfig, parseAmountInput, startPayment, type PaymentKind } from '@/lib/payment-api';
 import { toJalaliDisplay } from '@/lib/finance-transcript';
 
 // ═══ Student finance — port of student/finance + student/finance/transcript.
-// Payment policy/history surface here; online gateway start/callback is not
-// yet ported in Go, so amounts are shown without a dead pay action. ═══
+// Payment policy/history + online gateway start (Go internal/payment,
+// /api/v2/payment/start|config; callback returns ?pay=success|failed|cancelled).
+// When no gateway is configured the pay action is disabled with a clear
+// message — never a dead button. ═══
 
 const PAYMENT_STATUS_FA: Record<string, string> = {
   INITIATED: 'آغاز شده', REDIRECTED: 'ارسال به درگاه', VERIFIED: 'تأیید و ثبت شده',
@@ -23,11 +26,51 @@ const PAYMENT_STATUS_FA: Record<string, string> = {
 
 function PaymentPanel({ data, payResult }: { data: FinanceData; payResult: string | null }) {
   const state = data.paymentState;
-  const amounts = state ? [
-    { label: 'پرداخت شهریه ثابت ترم جاری', amount: Math.max(0, state.currentFixedTuition ? state.currentFixedTuition - state.fixedPaid : 0) },
-    { label: 'پرداخت علی‌الحساب شهریه', amount: Math.max(0, state.advanceRequired ? state.advanceRequired - state.advancePaid : 0) },
-    { label: 'پرداخت بخشی از بدهی معوقه قبلی', amount: Math.max(0, state.previousDebt) },
+  const [busy, setBusy] = useState<PaymentKind | null>(null);
+  const [amountInputs, setAmountInputs] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const config = useQuery({
+    queryKey: ['payment-config'],
+    queryFn: getPaymentConfig,
+    staleTime: 60_000,
+  });
+  const configured = config.data?.configured ?? false;
+  const amounts: { kind: PaymentKind; label: string; amount: number }[] = state ? [
+    { kind: 'FIXED' as const, label: 'پرداخت شهریه ثابت ترم جاری', amount: Math.max(0, state.currentFixedTuition ? state.currentFixedTuition - state.fixedPaid : 0) },
+    { kind: 'ADVANCE' as const, label: 'پرداخت علی‌الحساب شهریه', amount: Math.max(0, state.advanceRequired ? state.advanceRequired - state.advancePaid : 0) },
+    { kind: 'BALANCE' as const, label: 'پرداخت بخشی از بدهی معوقه قبلی', amount: Math.max(0, state.previousDebt) },
   ].filter((x) => x.amount > 0) : [];
+
+  async function start(kind: PaymentKind, max: number) {
+    setError(null);
+    if (!data.paymentTermId) {
+      setError('ترم فعال برای پرداخت مشخص نیست. صفحه را تازه‌سازی کنید یا با آموزش تماس بگیرید.');
+      return;
+    }
+    const raw = amountInputs[kind];
+    const amount = raw != null && raw.trim() !== '' ? parseAmountInput(raw) : max;
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('مبلغ واردشده معتبر نیست. یک مبلغ عددی بزرگ‌تر از صفر وارد کنید.');
+      return;
+    }
+    if (amount > max) {
+      setError(`مبلغ واردشده بیشتر از مبلغ قابل پرداخت است. حداکثر مبلغ قابل پرداخت ${faRial(max)} است.`);
+      return;
+    }
+    if (amount < max && !window.confirm(
+      `شما می‌خواهید ${faRial(amount)} از ${faRial(max)} را پرداخت کنید. مبلغ باقی‌مانده (${faRial(max - amount)}) همچنان بدهکار خواهد ماند. آیا ادامه می‌دهید؟`,
+    )) return;
+    setBusy(kind);
+    try {
+      const res = await startPayment({ kind, termId: data.paymentTermId, amount });
+      if (!res.redirectUrl) throw new Error('شروع پرداخت انجام نشد. لطفاً دوباره تلاش کنید.');
+      window.location.href = res.redirectUrl;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'ارتباط با سامانه پرداخت برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.');
+      setBusy(null);
+    }
+  }
+
   return (
     <section className="no-print space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs">
       <h2 className="text-sm font-bold">پرداخت آنلاین شهریه</h2>
@@ -47,16 +90,50 @@ function PaymentPanel({ data, payResult }: { data: FinanceData; payResult: strin
           <p className="mt-1">اگر این پیام را واضح نمی‌دانید، صفحه را تازه‌سازی کنید یا با امور مالی/آموزش تماس بگیرید.</p>
         </div>
       ) : null}
+      {error ? <p className="rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-800">{error}</p> : null}
+      {!config.isLoading && !configured ? (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">
+          {config.data?.message || 'درگاه پرداخت پیکربندی نشده است؛ پرداخت آنلاین در حال حاضر فعال نیست. لطفاً به مدیر سامانه یا امور مالی اطلاع دهید.'}
+        </p>
+      ) : null}
       {amounts.length === 0 ? (
         <p className="text-xs text-muted-foreground">در حال حاضر بدهی قابل پرداختی برای شما ثبت نشده است.</p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-3">
-          {amounts.map((x) => (
-            <div key={x.label} className="rounded-lg border border-border p-3">
-              <p className="text-xs font-bold">{x.label}</p>
-              <p className="mt-1 text-xs text-muted-foreground">مبلغ قابل پرداخت: <b className="text-foreground">{faRial(x.amount)}</b></p>
-            </div>
-          ))}
+          {amounts.map((x) => {
+            const raw = amountInputs[x.kind] ?? '';
+            const preview = raw.trim() === '' ? x.amount : parseAmountInput(raw);
+            const invalid = raw.trim() !== '' && (!Number.isFinite(preview) || preview <= 0 || preview > x.amount);
+            return (
+              <div key={x.kind} className="rounded-lg border border-border p-3">
+                <p className="text-xs font-bold">{x.label}</p>
+                <p className="mt-1 text-xs text-muted-foreground">مبلغ قابل پرداخت: <b className="text-foreground">{faRial(x.amount)}</b></p>
+                <label className="mt-2 block">
+                  <span className="mb-1 block text-[10px] font-bold text-muted-foreground">مبلغ دلخواه (ریال)</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    dir="ltr"
+                    value={raw}
+                    disabled={!configured}
+                    onChange={(e) => setAmountInputs((prev) => ({ ...prev, [x.kind]: e.target.value }))}
+                    placeholder={faNumber(x.amount)}
+                    aria-label={`مبلغ پرداخت ${x.label}`}
+                    className={`w-full rounded-lg border px-2 py-1.5 text-left font-mono text-xs outline-none transition focus:ring-2 disabled:opacity-50 ${invalid ? 'border-rose-400 focus:ring-rose-200' : 'border-border focus:ring-emerald-100'}`}
+                  />
+                </label>
+                {invalid ? <p className="mt-1 text-[10px] font-bold text-rose-700">مبلغ باید بزرگ‌تر از صفر و حداکثر {faRial(x.amount)} باشد.</p> : null}
+                <button
+                  type="button"
+                  disabled={!configured || config.isLoading || busy !== null || invalid || !data.paymentTermId}
+                  onClick={() => void start(x.kind, x.amount)}
+                  className="mt-2 w-full rounded-xl bg-emerald-700 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50"
+                >
+                  {config.isLoading ? 'در حال بررسی درگاه…' : !configured ? 'پرداخت آنلاین فعال نیست' : busy === x.kind ? 'در حال انتقال به درگاه…' : `پرداخت ${faRial(Number.isFinite(preview) && preview > 0 ? preview : x.amount)}`}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
       <p className="text-[11px] text-muted-foreground">پس از پرداخت، نتیجه از طریق درگاه بانک بررسی می‌شود و وضعیت مالی به‌روزرسانی خواهد شد.</p>
