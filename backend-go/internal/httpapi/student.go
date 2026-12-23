@@ -52,6 +52,7 @@ func (a *StudentAPI) Register(r gin.IRouter) {
 	r.POST("/student/thesis/proposal", a.thesisProposal)
 	r.POST("/student/thesis/defense", a.thesisDefense)
 	r.POST("/student/thesis/final", a.thesisFinal)
+	r.POST("/student/grade-objections", a.gradeObjectionCreate) // legacy اعتراض رسمی
 }
 
 func (a *StudentAPI) currentUser(c *gin.Context) *session.User {
@@ -720,4 +721,26 @@ func (a *StudentAPI) examCard(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": resp})
+}
+
+// gradeObjectionCreate is the legacy grade-objection CREATE
+// (submitGradeObjectionAction): grade_objections + GRADE_OBJECTION_CREATE.
+func (a *StudentAPI) gradeObjectionCreate(c *gin.Context) {
+	u := a.requireStudent(c)
+	if u == nil {
+		return
+	}
+	var body struct {
+		EnrollmentID int64  `json:"enrollmentId"`
+		RequestText  string `json:"requestText"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
+		return
+	}
+	if err := a.Svc.SubmitGradeObjection(c.Request.Context(), u.ID, body.EnrollmentID, body.RequestText); err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
