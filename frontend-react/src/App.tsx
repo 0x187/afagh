@@ -69,6 +69,8 @@ const GmCompensatoryPage = lazyNamed(() => import('@/routes/groupmanager/Compens
 const GmBypassPage = lazyNamed(() => import('@/routes/groupmanager/BypassPage'), 'GmBypassPage');
 const GmEquivalencePage = lazyNamed(() => import('@/routes/groupmanager/EquivalencePage'), 'GmEquivalencePage');
 const GmNoDeptPage = lazyNamed(() => import('@/routes/groupmanager/NoDeptPage'), 'GmNoDeptPage');
+// Wave A gaps: group-manager scheduling
+const GmSchedulingPage = lazyNamed(() => import('@/routes/groupmanager/SchedulingPage'), 'GmSchedulingPage');
 const AdminDashboardPage = lazyNamed(() => import('@/routes/admin/DashboardPage'), 'AdminDashboardPage');
 const AdminStudentsPage = lazyNamed(() => import('@/routes/admin/students/StudentsManagerPage'), 'StudentsManagerPage');
 const AdminDepartmentsPage = lazyNamed(() => import('@/routes/admin/DepartmentsPage'), 'AdminDepartmentsPage');
@@ -247,6 +249,8 @@ export function App() {
           <Route path="group-manager/bypass" element={<GmBypassPage />} />
           <Route path="group-manager/equivalence" element={<GmEquivalencePage />} />
           <Route path="group-manager/no-dept" element={<GmNoDeptPage />} />
+          {/* Wave A gaps: group-manager scheduling */}
+          <Route path="group-manager/scheduling" element={<GmSchedulingPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
           <Route path="admin/students" element={<AdminStudentsPage />} />
           <Route path="admin/departments" element={<AdminDepartmentsPage />} />
