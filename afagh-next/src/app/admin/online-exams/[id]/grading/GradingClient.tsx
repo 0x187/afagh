@@ -8,6 +8,8 @@ type QueueRow = {
   attemptId: number; studentName: string; studentCode: string; attemptNo: number;
   status: string; score: number | null; maxScore: number | null; percentage: number | null;
   submittedAt: string | null; pendingManual: number; level: string | null;
+  objectionId: number | null; objectionStatus: string | null;
+  objectionReason: string | null; objectionCreatedAt: string | null;
 };
 type FileRef = { id: string; name: string; url: string };
 type GQ = {
@@ -16,15 +18,30 @@ type GQ = {
   gradingStatus: string; graderComment: string | null; studentText: string | null;
   files: FileRef[]; selected: string | null; correctLabels: string[]; explanation: string | null;
 };
+type ObjectionView = {
+  id: number; status: string; reasonText: string; createdAt: string;
+  professorReply: string | null; professorReplyAt: string | null;
+};
 type Detail = {
   ok: true;
   attempt: Omit<QueueRow, 'pendingManual'> & { pendingManual: number };
   questions: GQ[];
+  objection: ObjectionView | null;
 };
 
 const STATUS_FA: Record<string, string> = {
   IN_PROGRESS: 'در حال اجرا', SUBMITTING: 'در حال ارسال', SUBMITTED: 'ثبت‌شده',
   GRADING: 'در حال تصحیح', GRADED: 'نمره‌داده‌شده', PUBLISHED: 'نتیجه منتشرشده', VOIDED: 'ابطال‌شده',
+};
+const OBJECTION_STATUS_FA: Record<string, string> = {
+  OBJECTION_PENDING: 'اعتراض باز — در انتظار پاسخ استاد',
+  OBJECTION_ANSWERED: 'اعتراض — پاسخ داده شد',
+  PENDING_HEAD: 'ارجاع به مدیرگروه',
+  ASSIGNED: 'مصحح دوم تعیین شد',
+  REJECTED: 'ردشده',
+  NO_CHANGE: 'بازبینی — بدون تغییر',
+  COUNCIL: 'ارجاع به شورای آموزشی',
+  RESOLVED: 'مختومه',
 };
 
 export default function GradingClient({ examId }: { examId: number }) {
@@ -56,10 +73,13 @@ export default function GradingClient({ examId }: { examId: number }) {
       if (d.ok) {
         setDetail(d);
         const g: Record<number, { score: string; comment: string }> = {};
+        // همهٔ سؤال‌ها قابل ویرایش‌اند (تصحیح مجدد آنلاین): نمرهٔ فعلی پیش‌پر
+        // می‌شود تا استاد هنگام اعتراض بتواند نمره را اصلاح/ثبت کند.
         for (const q of d.questions) {
-          if (q.finalScore == null) {
-            g[q.aqId] = { score: '', comment: q.graderComment ?? '' };
-          }
+          g[q.aqId] = {
+            score: q.finalScore != null ? String(q.finalScore) : (q.manualScore != null ? String(q.manualScore) : ''),
+            comment: q.graderComment ?? '',
+          };
         }
         setGrades(g);
       } else setErr(d.error);
@@ -110,6 +130,36 @@ export default function GradingClient({ examId }: { examId: number }) {
           </div>
         </div>
         {toastBox}
+
+        {/* اعتراض دانشجو به نمرهٔ همین تلاش — استاد همان‌جا می‌بیند و می‌تواند
+            نمرهٔ سؤال‌ها را بازبینی/اصلاح کند (تصحیح مجدد آنلاین). */}
+        {detail.objection && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded bg-amber-200 px-1.5 py-0.5 font-black text-amber-900">⚖️ اعتراض به نمره</span>
+              <span className="font-bold text-amber-900">
+                {OBJECTION_STATUS_FA[detail.objection.status] ?? detail.objection.status}
+              </span>
+              <span className="text-2xs text-amber-800">
+                ثبت: {formatJalaliDateTime(detail.objection.createdAt)} · پرونده #{detail.objection.id}
+              </span>
+            </div>
+            <p className="whitespace-pre-wrap rounded-lg bg-white/70 p-2 text-xs leading-5 text-slate-800">
+              {detail.objection.reasonText}
+            </p>
+            {detail.objection.professorReply && (
+              <p className="rounded-lg bg-emerald-50 p-2 text-2xs text-emerald-900">
+                پاسخ ثبت‌شدهٔ شما: {detail.objection.professorReply}
+              </p>
+            )}
+            <p className="text-2xs text-amber-900">
+              نمرهٔ سؤال‌ها را در همین صفحه می‌توانید اصلاح و «ثبت نمره» کنید. برای ثبت پاسخ رسمی اعتراض به{' '}
+              <Link prefetch={false} href="/admin/exam-reviews" className="font-bold underline">اعتراض و بازبینی</Link>{' '}
+              بروید.
+            </p>
+          </div>
+        )}
+
         <div className="space-y-3">
           {detail.questions.map(q => {
             const g = grades[q.aqId];
@@ -153,7 +203,7 @@ export default function GradingClient({ examId }: { examId: number }) {
                 {g && (
                   <div className="mt-2 flex flex-wrap items-end gap-2">
                     <label className="text-2xs font-bold text-slate-600">
-                      نمره (از {q.score})
+                      {q.finalScore != null ? `نمرهٔ فعلی (از ${q.score})` : `نمره (از ${q.score})`}
                       <input value={g.score} onChange={e => setGrades(gg => ({ ...gg, [q.aqId]: { ...gg[q.aqId]!, score: e.target.value } }))}
                         inputMode="decimal" className="mt-1 w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
                     </label>
@@ -195,13 +245,14 @@ export default function GradingClient({ examId }: { examId: number }) {
             <tr className="bg-slate-100 text-slate-600">
               <th scope="col" className="p-2.5">دانشجو</th><th scope="col" className="p-2.5">کد</th><th scope="col" className="p-2.5">تلاش</th>
               <th scope="col" className="p-2.5">وضعیت</th><th scope="col" className="p-2.5">نمره</th><th scope="col" className="p-2.5">سطح</th>
-              <th scope="col" className="p-2.5">در انتظار تصحیح</th><th scope="col" className="p-2.5 text-center">عملیات</th>
+              <th scope="col" className="p-2.5">در انتظار تصحیح</th><th scope="col" className="p-2.5">اعتراض</th>
+              <th scope="col" className="p-2.5 text-center">عملیات</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.attemptId} className="border-b border-slate-100 hover:bg-slate-50">
-                <td className="p-2.5 font-bold">{r.studentName}</td>
+                <th scope="row" className="p-2.5 font-bold">{r.studentName}</th>
                 <td className="p-2.5 text-2xs">{r.studentCode}</td>
                 <td className="p-2.5 text-2xs">#{r.attemptNo}</td>
                 <td className="p-2.5 text-2xs">{STATUS_FA[r.status] ?? r.status}</td>
@@ -212,14 +263,29 @@ export default function GradingClient({ examId }: { examId: number }) {
                     ? <span className="rounded bg-rose-100 px-1.5 py-0.5 text-2xs font-bold text-rose-800">{r.pendingManual}</span>
                     : <span className="text-2xs text-emerald-700">—</span>}
                 </td>
+                <td className="p-2.5 text-2xs">
+                  {r.objectionStatus
+                    ? (
+                      <span
+                        title={r.objectionReason ?? undefined}
+                        className={`rounded px-1.5 py-0.5 font-bold ${
+                          r.objectionStatus === 'OBJECTION_PENDING'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-slate-100 text-slate-700'
+                        }`}>
+                        {r.objectionStatus === 'OBJECTION_PENDING' ? 'اعتراض باز' : (OBJECTION_STATUS_FA[r.objectionStatus] ?? r.objectionStatus)}
+                      </span>
+                    )
+                    : <span className="text-slate-400">—</span>}
+                </td>
                 <td className="p-2.5 text-center">
                   <button onClick={() => open(r.attemptId)} className="font-bold text-sky-700 hover:underline">
-                    {r.pendingManual > 0 ? 'تصحیح' : 'مشاهده'}
+                    {r.pendingManual > 0 ? 'تصحیح' : r.objectionStatus ? 'تصحیح مجدد' : 'مشاهده'}
                   </button>
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-slate-400">تلاشی برای تصحیح نیست.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={9} className="p-8 text-center text-slate-400">تلاشی برای تصحیح نیست.</td></tr>}
           </tbody>
         </table>
       </div>

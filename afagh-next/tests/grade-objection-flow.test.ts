@@ -309,4 +309,20 @@ ok('دیگر از presignGet برای فایل‌های آزمون استفاد�
   !examsClient.includes('minio:9000') && !read('src/lib/online-exam-grading-engine.ts').includes('presignGet')
   && !read('src/lib/online-exam-proctor.ts').includes('presignGet'));
 
+// ── اعتراض در صفحهٔ تصحیح + تصحیح مجدد آنلاین + پیام در مرکز پیام ────────────
+const gradingEngine = read('src/lib/online-exam-grading-engine.ts');
+ok('صف تصحیح اعتراض هر تلاش را برمی‌گرداند',
+  gradingEngine.includes('objection_id') && gradingEngine.includes('objectionStatus')
+  && gradingEngine.includes('objection: GradingObjectionView | null'));
+ok('تصحیح مجدد وضعیت PUBLISHED را به GRADED برنمی‌گرداند',
+  gradingEngine.includes("attempt.status === 'PUBLISHED' ? 'PUBLISHED' : 'GRADED'"));
+const gradingClient = read('src/app/admin/online-exams/[id]/grading/GradingClient.tsx');
+ok('صفحهٔ تصحیح اعتراض را نشان میدهد و همهٔ سؤال‌ها را برای تصحیح مجدد قابل ویرایش می‌کند',
+  gradingClient.includes('detail.objection') && gradingClient.includes('OBJECTION_STATUS_FA')
+  && gradingClient.includes('q.finalScore != null ? String(q.finalScore)')
+  && gradingClient.includes('تصحیح مجدد'));
+ok('اعتراض به‌صورت پیام مستقیم در مرکز پیام استاد ارسال میشود',
+  reviewCore.includes('createMessageCenterMessage') && reviewCore.includes("audience: 'USER'")
+  && reviewCore.includes('sendObjectionInboxMessage') && reviewCore.includes('اعتراض به نمرهٔ آزمون'));
+
 console.log(`\n${n} assertions passed ✓`);

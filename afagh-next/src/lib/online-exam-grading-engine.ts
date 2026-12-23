@@ -61,6 +61,11 @@ export interface GradingQueueRow {
   pendingManual: number;
   /** برچسب سطح تعیین‌شده (اگر آزمون تعیین سطح باشد و تصحیح کامل شده باشد). */
   level: string | null;
+  /** آخرین اعتراض به نمرهٔ همین تلاش (در صفحهٔ تصحیح دیده میشود). */
+  objectionId: number | null;
+  objectionStatus: string | null;
+  objectionReason: string | null;
+  objectionCreatedAt: string | null;
 }
 
 export async function listGrading(
@@ -73,13 +78,24 @@ export async function listGrading(
       select a.id, a."attemptNo", a.status, a.score, a."maxScore", a."percentage", a."submittedAt", a."levelResult",
              trim(concat(u."firstName", ' ', u."lastName")) as "studentName", s."studentCode",
              (select count(*) from "online_exam_attempt_questions" q
-               where q."attemptId" = a.id and q."finalScore" is null)::int as pending
+               where q."attemptId" = a.id and q."finalScore" is null)::int as pending,
+             ob.id as objection_id, ob.status as objection_status,
+             ob."reasonText" as objection_reason, ob."createdAt" as objection_created_at
       from "online_exam_attempts" a
       join "students" s on s.id = a."studentId"
       join "users" u on u.id = s."userId"
+      /* آخرین اعتراض به نمرهٔ همین تلاش — تا استاد در صف تصحیح ببیند و
+         بتواند نمره را بازبینی/اصلاح کند. */
+      left join lateral (
+        select r.id, r.status, r."reasonText", r."createdAt"
+        from "online_exam_review_requests" r
+        where r."attemptId" = a.id and r.kind = 'OBJECTION'
+        order by r.id desc limit 1
+      ) ob on true
       where a."examId" = ${examId}
         and a.status in ('SUBMITTED','GRADING','GRADED','PUBLISHED')
-      order by case when a.status in ('SUBMITTED','GRADING') then 0 else 1 end,
+      order by case when a.status in ('SUBMITTED','GRADING') then 0
+                    when ob.status = 'OBJECTION_PENDING' then 1 else 2 end,
                a."submittedAt" desc nulls last
       limit 500
     `);
@@ -95,6 +111,11 @@ export async function listGrading(
       submittedAt: r.submittedAt ? new Date(r.submittedAt as string).toISOString() : null,
       pendingManual: Number(r.pending ?? 0),
       level: asLevelResult(r.levelResult)?.label ?? null,
+      objectionId: r.objection_id == null ? null : Number(r.objection_id),
+      objectionStatus: r.objection_status == null ? null : String(r.objection_status),
+      objectionReason: r.objection_reason == null ? null : String(r.objection_reason),
+      objectionCreatedAt: r.objection_created_at
+        ? new Date(r.objection_created_at as string).toISOString() : null,
     }));
     return { ok: true, rows };
   } catch (e) {
@@ -119,12 +140,26 @@ export interface GradingQuestionView {
   explanation: string | null;
 }
 
+export interface GradingObjectionView {
+  id: number;
+  status: string;
+  reasonText: string;
+  createdAt: string;
+  professorReply: string | null;
+  professorReplyAt: string | null;
+}
+
 export async function getAttemptForGrading(
   user: SessionUser,
   examId: number,
   attemptId: number,
 ): Promise<
-  | { ok: true; attempt: GradingQueueRow; questions: GradingQuestionView[] }
+  | {
+      ok: true;
+      attempt: GradingQueueRow;
+      questions: GradingQuestionView[];
+      objection: GradingObjectionView | null;
+    }
   | { ok: false; error: string }
 > {
   try {
@@ -187,6 +222,23 @@ export async function getAttemptForGrading(
       });
     }
 
+    // آخرین اعتراض به نمرهٔ همین تلاش (برای نمایش و تصحیح مجدد در صفحهٔ تصحیح)
+    const [obRow] = await db.execute(sql`
+      select r.id, r.status, r."reasonText", r."createdAt", r."professorReply", r."professorReplyAt"
+      from "online_exam_review_requests" r
+      where r."attemptId" = ${attemptId} and r.kind = 'OBJECTION'
+      order by r.id desc limit 1
+    `).then(res => res.rows as unknown as Record<string, unknown>[]);
+    const objection: GradingObjectionView | null = obRow ? {
+      id: Number(obRow.id),
+      status: String(obRow.status),
+      reasonText: String(obRow.reasonText ?? ''),
+      createdAt: new Date(obRow.createdAt as string).toISOString(),
+      professorReply: obRow.professorReply == null ? null : String(obRow.professorReply),
+      professorReplyAt: obRow.professorReplyAt
+        ? new Date(obRow.professorReplyAt as string).toISOString() : null,
+    } : null;
+
     return {
       ok: true,
       attempt: {
@@ -201,8 +253,13 @@ export async function getAttemptForGrading(
         submittedAt: attempt.submittedAt ? attempt.submittedAt.toISOString() : null,
         pendingManual: questions.filter(q => q.finalScore == null).length,
         level: asLevelResult(attempt.levelResult)?.label ?? null,
+        objectionId: objection?.id ?? null,
+        objectionStatus: objection?.status ?? null,
+        objectionReason: objection?.reasonText ?? null,
+        objectionCreatedAt: objection?.createdAt ?? null,
       },
       questions,
+      objection,
     };
   } catch (e) {
     return fail(e);
@@ -259,7 +316,9 @@ export async function saveManualGrade(
         : ((percentage / 100) * 20 >= Number(exam.passScore) ? 1 : 0);
       const level = pending > 0 ? null : resolveLevel(exam?.levelCuts, percentage);
 
-      const status = pending > 0 ? 'GRADING' : 'GRADED';
+      // تصحیح مجدد پس از انتشار نباید وضعیت PUBLISHED را به GRADED برگرداند
+      // (وگرنه نتیجه طبق resultPolicy از دید دانشجو پنهان میشود).
+      const status = pending > 0 ? 'GRADING' : (attempt.status === 'PUBLISHED' ? 'PUBLISHED' : 'GRADED');
       await tx.update(online_exam_attempts).set({
         status,
         score: String(Math.round((score + Number.EPSILON) * 100) / 100),
@@ -283,8 +342,9 @@ export async function saveManualGrade(
       };
     });
 
-    // P1-E3: وقتی آخرین سؤال دستی تصحیح شد (تصحیح کامل)، نمرهٔ نهایی به دانشجو اعلان میشود.
-    if (result.status === 'GRADED' && result.studentUserId != null) {
+    // P1-E3: وقتی تصحیح کامل شد (از جمله تصحیح مجدد پس از اعتراض)، نمرهٔ نهایی
+    // به دانشجو اعلان می‌شود.
+    if (result.pending === 0 && result.studentUserId != null) {
       void notifyGradePublished(result.studentUserId, result.examTitle, result.score, result.maxScore, attemptId);
     }
 
