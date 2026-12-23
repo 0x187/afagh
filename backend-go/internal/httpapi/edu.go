@@ -88,6 +88,10 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	r.GET("/admin/audit", a.eduAudit)
 	r.GET("/admin/graduation/degree-print/:id", a.eduDegreePrint)
 	r.GET("/admin/graduation/degree-print/:id/docx", a.eduDegreePrintDocx)
+
+	// ── Wave E: student access rules + rank ──
+	r.GET("/student/access", a.eduStudentAccess)
+	r.GET("/student/rank", a.eduStudentRank)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -1175,4 +1179,32 @@ func (a *EduAPI) eduDegreePrintDocx(c *gin.Context) {
 		return
 	}
 	eduDocxResponse(c, buf, fileName)
+}
+
+// ── Student access + rank ──
+
+func (a *EduAPI) eduStudentAccess(c *gin.Context) {
+	user := a.requireRoles(c, []string{"STUDENT"})
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.StudentAccess(c.Request.Context(), user)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduStudentRank(c *gin.Context) {
+	user := a.requireRoles(c, []string{"STUDENT"})
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.StudentRank(c.Request.Context(), user)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
 }

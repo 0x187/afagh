@@ -683,3 +683,38 @@ export async function getDegreePrint(id: string): Promise<DegreePrintData> {
 
 export const degreeDocxUrl = (id: number, sample = false) =>
   `/api/v2/admin/graduation/degree-print/${id}/docx${sample ? '?sample=1' : ''}`;
+
+// ── Student access rules + rank ──
+
+export type AccessRule = { key: string; label: string; status: string; reason: string };
+export type StudentAccessData = {
+  notFound: boolean;
+  allowedCount: number;
+  cards: Array<{
+    id: number; code: string; title: string; category: string;
+    evaluation: { allowed: boolean; summary: string; rules: AccessRule[] };
+  }>;
+};
+
+export async function getStudentAccess(): Promise<StudentAccessData> {
+  const res = await apiGet<{ ok: boolean; data: StudentAccessData }>('/student/access');
+  return res.data;
+}
+
+export type RankResult = {
+  gpa: number | null; rank: number | null; total: number;
+  percentile: number | null; band: string; bandLabel: string;
+  averageGpa: number | null; deltaFromAverage: number | null;
+  scope: string; label: string;
+};
+export type StudentRankData = {
+  student: { majorId: number | null; degreeLevelId: number | null; universityId: number | null };
+  my: { gpa: number | null; gradedUnits: number; countedCourses: number };
+  major: RankResult;
+  university: RankResult;
+};
+
+export async function getStudentRank(): Promise<StudentRankData> {
+  const res = await apiGet<{ ok: boolean; data: StudentRankData }>('/student/rank');
+  return res.data;
+}

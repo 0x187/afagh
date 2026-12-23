@@ -173,6 +173,8 @@ const AdminMinistryStatusPage = lazyNamed(() => import('@/routes/admin/Remaining
 const AdminAuditPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminAuditPage');
 const AdminDegreePrintPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminDegreePrintPage');
 const ProfessorFinanceDocumentsPage = lazyNamed(() => import('@/routes/professor/FinanceDocumentsPage'), 'ProfessorFinanceDocumentsPage');
+const StudentAccessPage = lazyNamed(() => import('@/routes/student/AccessRankPages'), 'StudentAccessPage');
+const StudentRankPage = lazyNamed(() => import('@/routes/student/AccessRankPages'), 'StudentRankPage');
 
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
@@ -372,6 +374,8 @@ export function App() {
           <Route path="admin/audit" element={<AdminAuditPage />} />
           <Route path="admin/graduation/degree-print/:id" element={<AdminDegreePrintPage />} />
           <Route path="professor/finance-documents" element={<ProfessorFinanceDocumentsPage />} />
+          <Route path="student/access" element={<StudentAccessPage />} />
+          <Route path="student/rank" element={<StudentRankPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
