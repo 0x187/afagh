@@ -324,5 +324,8 @@ ok('صفحهٔ تصحیح اعتراض را نشان میدهد و همهٔ سؤ
 ok('اعتراض به‌صورت پیام مستقیم در مرکز پیام استاد ارسال میشود',
   reviewCore.includes('createMessageCenterMessage') && reviewCore.includes("audience: 'USER'")
   && reviewCore.includes('sendObjectionInboxMessage') && reviewCore.includes('اعتراض به نمرهٔ آزمون'));
+ok('اعلان ثبت نمره/انتشار نتیجه به دانشجو چندکاناله است',
+  gradingEngine.includes('notifyUserMultichannel') && gradingEngine.includes("eventCode: 'EXAM_GRADE_PUBLISHED'")
+  && gradingEngine.includes('for (const r of out.recipients)'));
 
 console.log(`\n${n} assertions passed ✓`);
