@@ -300,13 +300,25 @@ func (s *Service) logGradeChange(ctx context.Context, enrollmentID, studentID, o
 	var oldStatus *string
 	_ = s.DB.Pool.QueryRow(ctx, `
 		select "gradeValue", "gradeStatus" from enrollments where id = $1`, enrollmentID).Scan(&oldValue, &oldStatus)
-	details, _ := json.Marshal(map[string]any{})
-	_ = details
+	if action == "" {
+		action = "DRAFT"
+	}
 	_, _ = s.DB.Pool.Exec(ctx, `
 		insert into grade_change_log ("enrollmentId","studentId","offeringId",action,
 		       "oldGradeValue","newGradeValue","oldGradeStatus","newGradeStatus","actorUserId","actorRole",reason)
-		values ($1,$2,$3,'DRAFT',$4,$5,$6,$7,$8,'PROFESSOR',$9)`,
-		enrollmentID, studentID, offeringID, oldValue, newValue, oldStatus, newStatus, userID, reason)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'PROFESSOR',$10)`,
+		enrollmentID, studentID, offeringID, action, oldValue, newValue, oldStatus, newStatus, userID, reason)
+}
+
+// logGradeChangeExplicit writes one grade_change_log row with caller-known
+// old/new values (appeal path: status preserved, action APPEAL).
+func (s *Service) logGradeChangeExplicit(ctx context.Context, enrollmentID, studentID, offeringID int64,
+	action string, oldValue, newValue *float64, oldStatus, newStatus *string, reason string, userID int64) {
+	_, _ = s.DB.Pool.Exec(ctx, `
+		insert into grade_change_log ("enrollmentId","studentId","offeringId",action,
+		       "oldGradeValue","newGradeValue","oldGradeStatus","newGradeStatus","actorUserId","actorRole",reason)
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'PROFESSOR',$10)`,
+		enrollmentID, studentID, offeringID, action, oldValue, newValue, oldStatus, newStatus, userID, reason)
 }
 
 // SaveScore stores one student's explicit final score (DRAFT).
@@ -318,32 +330,90 @@ func (s *Service) SaveScore(ctx context.Context, userID, offeringID, studentID i
 }
 
 // SubmitTemporary registers all course scores provisionally.
-func (s *Service) SubmitTemporary(ctx context.Context, userID, offeringID int64) error {
+// Port of submitTemporaryAction: grade-deadline gate, finalized-offering
+// lock, FINALIZED rows are never downgraded to TEMPORARY (counted as
+// skipped), bulk TEMPORARY grade-change log. Returns the success message.
+func (s *Service) SubmitTemporary(ctx context.Context, userID, offeringID int64) (string, error) {
 	st, err := s.ResolveStaff(ctx, userID)
 	if err != nil || st == nil {
-		return errNoStaff
+		return "", errNoStaff
 	}
 	owned, err := s.ownsOffering(ctx, st.ID, offeringID)
 	if err != nil || !owned {
-		return err
+		if err != nil {
+			return "", err
+		}
+		return "", errors.New("شما استاد مسئول این درس نیستید.")
+	}
+	if err := s.assertGradeDeadline(ctx, offeringID); err != nil {
+		return "", err
 	}
 	var finalizedAt *time.Time
 	_ = s.DB.Pool.QueryRow(ctx, `select "gradesFinalizedAt" from course_offerings where id = $1`, offeringID).Scan(&finalizedAt)
 	if finalizedAt != nil {
-		return errors.New("نمرات این ارائه نهایی شده است؛ ثبت موقت مجدد فقط با بازگشایی توسط مدیر امکان‌پذیر است.")
+		return "", errors.New("نمرات این ارائه نهایی شده است؛ ثبت موقت مجدد فقط با بازگشایی توسط مدیر (درخواست بازگشایی) امکان‌پذیر است.")
 	}
+	// Snapshot for the bulk log (old status per row).
+	type row struct {
+		id        int64
+		studentID int64
+		value     *float64
+		status    *string
+	}
+	rows, err := s.DB.Pool.Query(ctx, `
+		select id, "studentId", "gradeValue", "gradeStatus"
+		  from enrollments where "offeringId" = $1`, offeringID)
+	if err != nil {
+		return "", err
+	}
+	snapshot := []row{}
+	skipped := 0
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.studentID, &r.value, &r.status); err == nil {
+			snapshot = append(snapshot, r)
+			if r.status != nil && *r.status == "FINALIZED" {
+				skipped++
+			}
+		}
+	}
+	rows.Close()
 	tx, err := s.DB.Pool.Begin(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	if _, err := tx.Exec(ctx, `update course_offerings set "gradesTemporaryAt" = now() where id = $1`, offeringID); err != nil {
-		return err
+		return "", err
 	}
-	if _, err := tx.Exec(ctx, `update enrollments set "gradeStatus" = 'TEMPORARY' where "offeringId" = $1`, offeringID); err != nil {
-		return err
+	if _, err := tx.Exec(ctx, `
+		update enrollments set "gradeStatus" = 'TEMPORARY'
+		 where "offeringId" = $1 and "gradeStatus" <> 'FINALIZED'`, offeringID); err != nil {
+		return "", err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	for _, r := range snapshot {
+		newStatus := "TEMPORARY"
+		if r.status != nil && *r.status == "FINALIZED" {
+			newStatus = "FINALIZED" // skipped rows keep their status
+		}
+		s.logGradeChangeExplicit(ctx, r.id, r.studentID, offeringID, "TEMPORARY",
+			r.value, r.value, r.status, &newStatus, "ثبت موقت نمرات توسط استاد", userID)
+	}
+	msg := "ثبت موقت نمرات انجام شد"
+	if skipped > 0 {
+		msg += fmt.Sprintf("؛ %s ردیف قطعی‌شده بدون تغییر ماند", faInt(skipped))
+	}
+	return msg + ".", nil
+}
+
+// faInt Persian digits for small counts in messages.
+func faInt(n int) string {
+	r := strings.NewReplacer("0", "۰", "1", "۱", "2", "۲", "3", "۳", "4", "۴",
+		"5", "۵", "6", "۶", "7", "۷", "8", "۸", "9", "۹")
+	return r.Replace(fmt.Sprintf("%d", n))
 }
 
 // RequestFinalizeOTP issues the finalization code.
@@ -513,7 +583,22 @@ type AppealDecision struct {
 	Components *AppealComponents `json:"components"`
 }
 
-// ResolveAppealAction ports resolveAppealAction.
+// validateProfessorReply port of grade-objection-core validateProfessorReply:
+// trimmed length 5..4000 (runes; JS counts UTF-16 units — close enough for FA).
+func validateProfessorReply(reply string) (string, error) {
+	text := strings.TrimSpace(reply)
+	if len([]rune(text)) < 5 {
+		return "", errors.New("پاسخ استاد باید حداقل ۵ نویسه باشد.")
+	}
+	if len([]rune(text)) > 4000 {
+		return "", errors.New("پاسخ استاد بیش از حد طولانی است.")
+	}
+	return text, nil
+}
+
+// ResolveAppealAction ports resolveAppealAction, including the
+// GRADE_APPEAL_RESOLVE audit entry (OBJECTION_AUDIT_ACTIONS.
+// PROFESSOR_APPEAL_RESOLVE) with allowlisted, PII-free details.
 func (s *Service) ResolveAppealAction(ctx context.Context, userID int64, input AppealDecision) error {
 	st, err := s.ResolveStaff(ctx, userID)
 	if err != nil || st == nil {
@@ -525,22 +610,29 @@ func (s *Service) ResolveAppealAction(ctx context.Context, userID int64, input A
 	if input.Decision == "ACCEPTED" && (input.NewGrade == nil || *input.NewGrade < 0 || *input.NewGrade > 20) {
 		return errors.New("نمرهٔ جدید باید بین ۰ تا ۲۰ باشد.")
 	}
-	if len([]rune(input.Reply)) > 1000 {
-		return errors.New("متن پاسخ بیش از حد طولانی است.")
+	cleanReply, err := validateProfessorReply(input.Reply)
+	if err != nil {
+		return err
 	}
 	var (
 		enrollmentID int64
 		offeringID   int64
 		studentID    int64
 		status       string
+		oldGrade     *float64
+		universityID *int64
+		gradeValue   *float64
+		gradeStatus  *string
 	)
 	err = s.DB.Pool.QueryRow(ctx, `
-		select a."enrollmentId", e."offeringId", e."studentId", coalesce(a.status,'OPEN')
+		select a."enrollmentId", e."offeringId", e."studentId", coalesce(a.status,'OPEN'),
+		       a."oldGrade"::float8, a."universityId", e."gradeValue", e."gradeStatus"
 		  from grade_appeals a join enrollments e on e.id = a."enrollmentId"
 		 where a.id = $1`, input.AppealID).
-		Scan(&enrollmentID, &offeringID, &studentID, &status)
+		Scan(&enrollmentID, &offeringID, &studentID, &status,
+			&oldGrade, &universityID, &gradeValue, &gradeStatus)
 	if err != nil {
-		return errors.New("اعتراض یافت نشد.")
+		return errors.New("اعتراض یافت نشد یا قبلاً بسته شده است.")
 	}
 	if status != "OPEN" {
 		return errors.New("اعتراض یافت نشد یا قبلاً بسته شده است.")
@@ -550,8 +642,6 @@ func (s *Service) ResolveAppealAction(ctx context.Context, userID int64, input A
 		return errors.New("شما استاد مسئول این درس نیستید.")
 	}
 	if input.Decision == "ACCEPTED" {
-		var gradeStatus *string
-		_ = s.DB.Pool.QueryRow(ctx, `select "gradeStatus" from enrollments where id = $1`, enrollmentID).Scan(&gradeStatus)
 		if gradeStatus != nil && *gradeStatus == "FINALIZED" {
 			return errors.New("این نمره نهایی شده است؛ تغییر آن فقط با درخواست بازگشایی و تأیید مدیر امکان‌پذیر است.")
 		}
@@ -569,33 +659,69 @@ func (s *Service) ResolveAppealAction(ctx context.Context, userID int64, input A
 			input.NewGrade = &v
 		}
 	}
-	var reply *string
-	if strings.TrimSpace(input.Reply) != "" {
-		v := strings.TrimSpace(input.Reply)
-		reply = &v
-	}
 	tx, err := s.DB.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
-	if _, err := tx.Exec(ctx, `
-		update grade_appeals set status = $1, "professorReply" = $2, "newGrade" = $3 where id = $4`,
-		input.Decision, reply, input.NewGrade, input.AppealID); err != nil {
+	var newGradeArg *float64
+	if input.Decision == "ACCEPTED" {
+		newGradeArg = input.NewGrade
+	}
+	tag, err := tx.Exec(ctx, `
+		update grade_appeals set status = $1, "professorReply" = $2, "newGrade" = $3
+		 where id = $4 and coalesce(status,'OPEN') = 'OPEN'`,
+		input.Decision, cleanReply, newGradeArg, input.AppealID)
+	if err != nil {
 		return err
 	}
+	if tag.RowsAffected() == 0 {
+		return errors.New("اعتراض یافت نشد یا قبلاً بسته شده است.")
+	}
+	gradeChanged := false
 	if input.Decision == "ACCEPTED" && input.NewGrade != nil {
+		// Grade status is preserved (never downgraded), as in Next.
 		if _, err := tx.Exec(ctx, `
 			update enrollments set "gradeValue" = $1 where id = $2`,
 			input.NewGrade, enrollmentID); err != nil {
 			return err
 		}
+		gradeChanged = gradeValue == nil || math.Abs(*gradeValue-*input.NewGrade) > 0.0001
+	}
+	// OBJECTION_AUDIT parity: allowlisted details only, no PII/reply text.
+	oldTotal := oldGrade
+	if oldTotal == nil {
+		oldTotal = gradeValue
+	}
+	proposedTotal := gradeValue
+	if input.Decision == "ACCEPTED" {
+		proposedTotal = input.NewGrade
+	}
+	details, _ := json.Marshal(map[string]any{
+		"requestId": input.AppealID, "universityId": universityID,
+		"kind": "APPEAL", "source": "PROFESSOR_GRADE_APPEAL",
+		"status": input.Decision, "previousStatus": "OPEN",
+		"oldTotal": oldTotal, "proposedTotal": proposedTotal,
+		"decision": input.Decision, "gradeChanged": gradeChanged,
+		"hasReply": true,
+	})
+	iso := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+	h := sha256.Sum256([]byte("|GRADE_APPEAL_RESOLVE|" + fmt.Sprintf("%d", input.AppealID) + "|" + iso))
+	var prev string
+	_ = tx.QueryRow(ctx, `select coalesce(hash,'') from audit_logs order by id desc limit 1`).Scan(&prev)
+	if _, err := tx.Exec(ctx, `
+		insert into audit_logs ("actorUserId", action, "entityType", "entityId", details, "prevHash", hash)
+		values ($1,'GRADE_APPEAL_RESOLVE','grade_appeal',$2,$3,$4,$5)`,
+		userID, input.AppealID, string(details), prev, hex.EncodeToString(h[:])); err != nil {
+		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 	if input.Decision == "ACCEPTED" && input.NewGrade != nil {
-		s.logGradeChange(ctx, enrollmentID, studentID, offeringID, "APPEAL", input.NewGrade, "FINALIZED", "پذیرش اعتراض", userID)
+		s.logGradeChangeExplicit(ctx, enrollmentID, studentID, offeringID, "APPEAL",
+			gradeValue, input.NewGrade, gradeStatus, gradeStatus,
+			"پذیرش اعتراض: "+cleanReply, userID)
 	}
 	return nil
 }

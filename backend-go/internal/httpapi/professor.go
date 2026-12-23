@@ -523,11 +523,12 @@ func (a *ProfessorAPI) gradeTemporary(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درس نامعتبر است."})
 		return
 	}
-	if err := a.Svc.SubmitTemporary(c.Request.Context(), user.ID, body.OfferingID); err != nil {
+	msg, err := a.Svc.SubmitTemporary(c.Request.Context(), user.ID, body.OfferingID)
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "message": msg})
 }
 
 func (a *ProfessorAPI) gradeFinalizeOTP(c *gin.Context) {
