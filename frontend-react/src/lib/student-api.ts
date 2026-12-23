@@ -434,6 +434,13 @@ export async function uploadRequestAttachment(file: File): Promise<{ key: string
 
 // ───────────────────────── Financial affairs ─────────────────────────
 
+export type DiscountBreakdownItem = {
+  key: string;
+  label: string;
+  amount: number;
+  source: 'LEDGER' | 'TABLE';
+};
+
 export type FinanceEvent = {
   kind: string;
   label: string;
@@ -450,6 +457,8 @@ export type FinanceEvent = {
   accountNo?: string | null;
   cardNo?: string | null;
   bankName?: string | null;
+  branchName?: string | null;
+  recorderCode?: number | null;
   recorderName?: string | null;
   legacyRem?: string | null;
 };
@@ -466,6 +475,7 @@ export type FinanceTerm = {
   tuitionFixed: number;
   tuitionVariable: number;
   discounts: number;
+  discountBreakdown: DiscountBreakdownItem[];
   discountsFixed: number;
   discountsVariable: number;
   discountsAmount: number;
@@ -494,8 +504,16 @@ export type FinanceTerm = {
     offeringType?: string | null;
     theoreticalUnits?: number | null;
     practicalUnits?: number | null;
+    selectionType?: string | null;
+    gradeStatusCode?: string | null;
+    tuitionCoefficient?: number | null;
   }[];
   coursesBasis?: string;
+  tariffGroupCode: string | null;
+  fixedPriceCode: string | null;
+  initialFixedPriceCode: string | null;
+  variablePriceCode: string | null;
+  initialVariablePriceCode: string | null;
 };
 
 export type FinanceData = {
@@ -516,10 +534,16 @@ export type FinanceData = {
     facultyTitle?: string | null;
     quotaType?: string | null;
     quotaCode?: string | null;
+    parvandehNo?: string | null;
     courseType?: string | null;
     courseTypeCode?: string | null;
+    tuitionType?: string | null;
     admissionMethod?: string | null;
     entryDate?: string | null;
+    settlementDate?: string | null;
+    photoUrl?: string | null;
+    birthCertNo?: string | null;
+    birthDate?: string | null;
   };
   records: { id: number; studentCode: string; status: string; degreeTitle: string | null; entryYear: number }[];
   activeRecordId: number;
@@ -527,7 +551,10 @@ export type FinanceData = {
   totals: {
     charges: number;
     discounts: number;
+    discountBreakdown: DiscountBreakdownItem[];
     sponsorships: number;
+    sponsorshipsFromDeposits: number;
+    charityCoverage: number;
     payments: number;
     chequesCleared: number;
     chequesPending: number;
@@ -540,6 +567,29 @@ export type FinanceData = {
   notifications: { id: number; text: string; dateMs: number | null; event: string | null }[];
   dueSoon: { id: number; chequeNo: string | null; bankName: string | null; amount: number; daysLeft: number | null; overdue: boolean }[];
   selectedTermTitle: string | null;
+  paymentState: {
+    allowed: boolean;
+    error: string | null;
+    previousDebt: number;
+    currentFixedTuition: number;
+    advanceRequired: number;
+    advancePaid: number;
+    fixedPaid: number;
+    requiredAmount: number;
+  } | null;
+  paymentTermId: number | null;
+  paymentTermTitle: string;
+  paymentHistory: {
+    id: number;
+    createdAt: string;
+    amount: number;
+    status: string | null;
+    gatewayStatus: string | null;
+    bankRefId: string | null;
+    authority: string | null;
+    description: string | null;
+  }[];
+  approval: { requestId: number; trackingCode: string | null; approvedAt: string | null } | null;
   university: StudentScheduleData['university'];
   issuedAt: string;
   qr: { url: string; svg: string; expiresAt: string } | null;

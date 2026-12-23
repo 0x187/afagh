@@ -308,21 +308,7 @@ function StatementView({ studentId }: { studentId: number }) {
   if (isError || !data) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">دریافت صورت‌حساب ناموفق بود.</CardContent></Card>;
 
   const rows = data.rows;
-  const totals = rows.reduce(
-    (acc, d) => ({
-      charges: acc.charges + (d.charges ?? 0),
-      discounts: acc.discounts + (d.discounts ?? 0),
-      sponsorships: acc.sponsorships + (d.sponsorships ?? 0),
-      payments: acc.payments + (d.canonicalPayments ?? 0),
-      chequesCleared: acc.chequesCleared + (d.chequesCleared ?? 0),
-      chequesPending: acc.chequesPending + (d.chequesPending ?? 0),
-      chequesBounced: acc.chequesBounced + (d.chequesBounced ?? 0),
-      loans: acc.loans + (d.canonicalLoans ?? 0),
-      balance: acc.balance + (d.balance ?? 0),
-    }),
-    { charges: 0, discounts: 0, sponsorships: 0, payments: 0, chequesCleared: 0, chequesPending: 0, chequesBounced: 0, loans: 0, balance: 0 },
-  );
-  const paidTotal = totals.payments + totals.chequesCleared + totals.loans;
+  const totals = data.totals;
 
   return (
     <div className="space-y-4">
@@ -377,7 +363,7 @@ function StatementView({ studentId }: { studentId: number }) {
       <div className="grid grid-cols-2 gap-3 print:hidden md:grid-cols-5">
         <SumBox icon="💸" label="جمع شهریه (ریال)" value={fa(totals.charges)} tone="border-rose-200 from-rose-50 to-white text-rose-700 dark:border-rose-800 dark:from-rose-950/40 dark:to-card dark:text-rose-200" />
         <SumBox icon="🎁" label="تخفیف + پوشش بنیاد (ریال)" value={fa(totals.discounts + totals.sponsorships)} tone="border-violet-200 from-violet-50 to-white text-violet-700 dark:border-violet-800 dark:from-violet-950/40 dark:to-card dark:text-violet-200" />
-        <SumBox icon="💵" label="پرداخت + چک وصولی + وام (ریال)" value={fa(paidTotal)} tone="border-emerald-200 from-emerald-50 to-white text-emerald-700 dark:border-emerald-800 dark:from-emerald-950/40 dark:to-card dark:text-emerald-200" />
+        <SumBox icon="💵" label="پرداخت + چک وصولی + وام (ریال)" value={fa(totals.payments + totals.chequesCleared + totals.loans)} tone="border-emerald-200 from-emerald-50 to-white text-emerald-700 dark:border-emerald-800 dark:from-emerald-950/40 dark:to-card dark:text-emerald-200" />
         <SumBox icon="⏳" label="چک در انتظار وصول (ریال)" value={fa(totals.chequesPending)} tone="border-amber-200 from-amber-50 to-white text-amber-700 dark:border-amber-800 dark:from-amber-950/40 dark:to-card dark:text-amber-200" />
         <SumBox
           icon={totals.balance > 0 ? '🔴' : '🟢'}
@@ -396,14 +382,46 @@ function StatementView({ studentId }: { studentId: number }) {
 
       <div className="print-area">
         <FinancialTranscript
-          student={{ fullName: data.student.name, studentCode: data.student.code, status: null }}
+          student={{
+            fullName: data.student.finance?.fullName ?? data.student.name,
+            studentCode: data.student.finance?.studentCode ?? data.student.code,
+            parvandehNo: data.student.finance?.parvandehNo,
+            nationalCode: data.student.finance?.nationalCode,
+            majorTitle: data.student.finance?.majorTitle,
+            majorCode: data.student.finance?.majorCode,
+            degreeTitle: data.student.finance?.degreeTitle,
+            degreeCode: data.student.finance?.degreeCode,
+            entryYear: data.student.finance?.entryYear,
+            entryTerm: data.student.finance?.entryTerm,
+            status: data.student.finance?.status ?? null,
+            statusCode: data.student.finance?.statusCode,
+            facultyTitle: data.student.finance?.facultyTitle,
+            quotaType: data.student.finance?.quotaType,
+            quotaCode: data.student.finance?.quotaCode,
+            courseType: data.student.finance?.courseType,
+            courseTypeCode: data.student.finance?.courseTypeCode,
+            tuitionType: data.student.finance?.tuitionType,
+            admissionMethod: data.student.finance?.admissionMethod,
+            entryDate: data.student.finance?.entryDate,
+            settlementDate: data.student.finance?.settlementDate,
+            photoUrl: data.student.finance?.photoUrl,
+            birthCertNo: data.student.finance?.birthCertNo,
+            birthDate: data.student.finance?.birthDate,
+          }}
           terms={rows.map((d) => ({
             termId: d.termId,
             termTitle: d.termTitle,
             termCode: d.termCode || null,
+            statusTitle: d.statusTitle,
+            statusCode: d.statusCode,
             charges: d.charges ?? 0,
+            tuitionFixed: d.tuitionFixed,
+            tuitionVariable: d.tuitionVariable,
             discounts: d.discounts ?? 0,
+            discountBreakdown: d.discountBreakdown,
             sponsorships: d.sponsorships ?? 0,
+            sponsorshipsFromDeposits: d.sponsorshipsFromDeposits,
+            charityCoverage: d.charityCoverage,
             netPayable: d.netPayable ?? 0,
             payments: d.canonicalPayments ?? 0,
             chequesCleared: d.chequesCleared ?? 0,
@@ -411,11 +429,22 @@ function StatementView({ studentId }: { studentId: number }) {
             chequesBounced: d.chequesBounced ?? 0,
             loans: d.canonicalLoans ?? 0,
             balance: d.balance ?? 0,
-            events: [],
+            events: d.events ?? [],
             courses: d.courses ?? [],
             coursesBasis: d.coursesBasis,
+            tariffGroupCode: d.tariffGroupCode,
+            fixedPriceCode: d.fixedPriceCode,
+            initialFixedPriceCode: d.initialFixedPriceCode,
+            variablePriceCode: d.variablePriceCode,
+            initialVariablePriceCode: d.initialVariablePriceCode,
           }))}
           totals={totals}
+          universityTitle={data.university?.title}
+          logoUrl={data.university?.logoUrl}
+          issuedAt={data.issuedAt}
+          viewerRole="FINANCE"
+          cheques={data.cheques}
+          loans={data.loans}
           showEvents={false}
         />
       </div>

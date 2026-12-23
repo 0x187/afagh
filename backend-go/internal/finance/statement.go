@@ -83,6 +83,72 @@ type StatementEvent struct {
 	LegacyRem         *string
 }
 
+// DiscountBreakdownItem is one capped discount item in the transcript.
+// Amount is always non-negative; the sum of a term's items equals Discounts.
+type DiscountBreakdownItem struct {
+	Key    string  `json:"key"`
+	Label  string  `json:"label"`
+	Amount float64 `json:"amount"`
+	Source string  `json:"source"` // LEDGER | TABLE
+}
+
+var discountBreakdownOrder = []string{
+	"BATES", "BATES_FIXED", "BATES_VARIABLE", "BATES_AMOUNT",
+	"DISCOUNT_FIXED", "DISCOUNT_VARIABLE", "SUBJECT_DEDUCTIVE", "TUITION_ADJUST_INC",
+}
+
+var discountBreakdownLedger = map[string]DiscountBreakdownItem{
+	"TUITION_BATES":          {Key: "BATES", Label: "تخفیف (سما)", Source: "LEDGER"},
+	"TUITION_BATES_FIXED":    {Key: "BATES_FIXED", Label: "تخفیف ثابت (سما)", Source: "LEDGER"},
+	"TUITION_BATES_VARIABLE": {Key: "BATES_VARIABLE", Label: "تخفیف متغیر (سما)", Source: "LEDGER"},
+	"TUITION_BATES_AMOUNT":   {Key: "BATES_AMOUNT", Label: "تخفیف مبلغی (سما)", Source: "LEDGER"},
+	"DISCOUNT_FIXED":         {Key: "DISCOUNT_FIXED", Label: "تخفیف شهریهٔ ثابت (سما)", Source: "LEDGER"},
+	"DISCOUNT_VARIABLE":      {Key: "DISCOUNT_VARIABLE", Label: "تخفیف شهریهٔ متغیر (سما)", Source: "LEDGER"},
+	"SUBJECT_DEDUCTIVE":      {Key: "SUBJECT_DEDUCTIVE", Label: "کاهش مبلغ موضوعی (سما)", Source: "LEDGER"},
+	"TUITION_ADJUST_INC":     {Key: "TUITION_ADJUST_INC", Label: "تعدیل افزایشی شهریه (سما)", Source: "LEDGER"},
+}
+
+// MergeDiscountBreakdown merges same-key items and returns canonical order;
+// table items (TABLE:<title>) sort after ledger items, then by label.
+func MergeDiscountBreakdown(lists ...[]DiscountBreakdownItem) []DiscountBreakdownItem {
+	byKey := map[string]*DiscountBreakdownItem{}
+	order := []string{}
+	for _, list := range lists {
+		for _, item := range list {
+			if cur, ok := byKey[item.Key]; ok {
+				cur.Amount += ToNum(item.Amount)
+				continue
+			}
+			cp := item
+			cp.Amount = ToNum(item.Amount)
+			byKey[item.Key] = &cp
+			order = append(order, item.Key)
+		}
+	}
+	rank := func(key string) int {
+		for i, k := range discountBreakdownOrder {
+			if k == key {
+				return i
+			}
+		}
+		return len(discountBreakdownOrder)
+	}
+	out := []DiscountBreakdownItem{}
+	for _, key := range order {
+		if byKey[key].Amount != 0 {
+			out = append(out, *byKey[key])
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := rank(out[i].Key), rank(out[j].Key)
+		if ri != rj {
+			return ri < rj
+		}
+		return out[i].Label < out[j].Label
+	})
+	return out
+}
+
 // TermStatement transcript of one term.
 type TermStatement struct {
 	TermID      int64
@@ -94,6 +160,7 @@ type TermStatement struct {
 	TuitionFixed             float64 // display split — sum is part of Charges
 	TuitionVariable          float64
 	Discounts                float64
+	DiscountBreakdown        []DiscountBreakdownItem
 	Sponsorships             float64
 	SponsorshipsFromDeposits float64 // third-party deposits reclassified to sponsor
 	CharityCoverage          float64 // charity-fund deposits (separate row)
@@ -180,8 +247,10 @@ func BuildTranscript(input TranscriptInput) []TermStatement {
 		events := []StatementEvent{}
 		var charges, payments float64
 		var tuitionFixed, tuitionVariable float64
-		var ledgerDiscounts, ledgerSponsorships float64
+		var ledgerSponsorships float64
 		var depositSponsorships, depositCharity, depositLoans float64
+		// Raw discount items in allocation order: ledger first, then table.
+		rawDiscountItems := []DiscountBreakdownItem{}
 
 		for _, txn := range input.Ledger {
 			if termKey(txn.TermID) != termID {
@@ -218,7 +287,12 @@ func BuildTranscript(input TranscriptInput) []TermStatement {
 			// The official statement showed them as "student deposits",
 			// which misled users (e.g. the legacy tuition-bits rows).
 			if ledgerDiscountSet[creditType] {
-				ledgerDiscounts += amount
+				meta, ok := discountBreakdownLedger[creditType]
+				if !ok {
+					meta = DiscountBreakdownItem{Key: creditType, Label: ledgerCreditLabel(creditType, txn.Description, txn.LegacyRem), Source: "LEDGER"}
+				}
+				meta.Amount = amount
+				rawDiscountItems = append(rawDiscountItems, meta)
 				events = append(events, StatementEvent{Kind: "DISCOUNT",
 					Label:  ledgerCreditLabel(creditType, txn.Description, txn.LegacyRem),
 					Amount: amount, DateMs: dateMs, Sign: 1})
@@ -284,17 +358,22 @@ func BuildTranscript(input TranscriptInput) []TermStatement {
 			events = append(events, ev)
 		}
 
-		var discounts float64
 		for _, d := range input.Discounts {
 			if d.TermID != nil && *d.TermID != termID {
 				continue
 			}
 			amount := ToNum(d.Amount)
-			discounts += amount
 			label := "تخفیف شهریه"
 			if d.Title != nil && *d.Title != "" {
 				label = *d.Title
 			}
+			title := strings.TrimSpace(label)
+			if title == "" {
+				title = "تخفیف شهریه"
+			}
+			rawDiscountItems = append(rawDiscountItems, DiscountBreakdownItem{
+				Key: "TABLE:" + title, Label: title, Amount: amount, Source: "TABLE",
+			})
 			events = append(events, StatementEvent{Kind: "DISCOUNT", Label: label, Amount: amount, Sign: 1})
 		}
 
@@ -355,20 +434,43 @@ func BuildTranscript(input TranscriptInput) []TermStatement {
 			}
 			amount := ToNum(l.Amount)
 			loans += amount
-			label := "وام"
+			label := "مساعده"
 			if l.Lender != nil && *l.Lender != "" {
-				label = "وام — " + *l.Lender
+				label = "مساعده — " + *l.Lender
 			}
 			events = append(events, StatementEvent{Kind: "LOAN", Label: label, Amount: amount, DateMs: ToMs(l.CreatedAt), Sign: 1})
 		}
 
-		// 🔒 cap: total discount+sponsorship never exceeds the term tuition.
-		// Ledger-recorded discounts (e.g. SAMA tuition bits) and table discounts both
-		// reduce debt; a shared cap keeps the net from going negative.
-		cappedDiscounts := discounts + ledgerDiscounts
-		if cappedDiscounts > charges {
-			cappedDiscounts = charges
+		// 🔒 Sequential discount cap, exactly like Next: ledger items first,
+		// then table items; negative reversal rows are ignored for the capped
+		// discount total (they remain visible as events). The breakdown sum is
+		// therefore the capped discount total used in net/balance.
+		discountItems := []DiscountBreakdownItem{}
+		discountRoom := charges
+		for _, raw := range rawDiscountItems {
+			if discountRoom <= 0 {
+				break
+			}
+			wanted := raw.Amount
+			if wanted < 0 {
+				wanted = 0
+			}
+			if wanted == 0 {
+				continue
+			}
+			applied := wanted
+			if applied > discountRoom {
+				applied = discountRoom
+			}
+			discountRoom -= applied
+			raw.Amount = applied
+			discountItems = append(discountItems, raw)
 		}
+		cappedDiscounts := 0.0
+		for _, item := range discountItems {
+			cappedDiscounts += item.Amount
+		}
+		discountBreakdown := MergeDiscountBreakdown(discountItems)
 		remainingForSponsor := charges - cappedDiscounts
 		if remainingForSponsor < 0 {
 			remainingForSponsor = 0
@@ -427,7 +529,8 @@ func BuildTranscript(input TranscriptInput) []TermStatement {
 			TermID: termID, TermTitle: title, TermCode: codePtr,
 			StatusTitle: statusTitle,
 			Charges:     charges, TuitionFixed: tuitionFixed, TuitionVariable: tuitionVariable,
-			Discounts: cappedDiscounts, Sponsorships: cappedSponsorships,
+			Discounts: cappedDiscounts, DiscountBreakdown: discountBreakdown,
+			Sponsorships:             cappedSponsorships,
 			SponsorshipsFromDeposits: depositSponsorships, CharityCoverage: depositCharity,
 			Payments: payments, ChequesCleared: cleared, ChequesPending: pending,
 			ChequesBounced: bounced, Loans: loans,
@@ -450,15 +553,18 @@ func chequeLabel(c ChequeRow) string {
 
 // TranscriptTotals transcript totals.
 type TranscriptTotals struct {
-	Charges        float64
-	Discounts      float64
-	Sponsorships   float64
-	Payments       float64
-	ChequesCleared float64
-	ChequesPending float64
-	ChequesBounced float64
-	Loans          float64
-	Balance        float64
+	Charges                  float64
+	Discounts                float64
+	DiscountBreakdown        []DiscountBreakdownItem
+	Sponsorships             float64
+	SponsorshipsFromDeposits float64
+	CharityCoverage          float64
+	Payments                 float64
+	ChequesCleared           float64
+	ChequesPending           float64
+	ChequesBounced           float64
+	Loans                    float64
+	Balance                  float64
 }
 
 // TranscriptTotalsOf port of transcriptTotals.
@@ -468,6 +574,8 @@ func TranscriptTotalsOf(statements []TermStatement) TranscriptTotals {
 		t.Charges += ToNum(s.Charges)
 		t.Discounts += ToNum(s.Discounts)
 		t.Sponsorships += ToNum(s.Sponsorships)
+		t.SponsorshipsFromDeposits += ToNum(s.SponsorshipsFromDeposits)
+		t.CharityCoverage += ToNum(s.CharityCoverage)
 		t.Payments += ToNum(s.Payments)
 		t.ChequesCleared += ToNum(s.ChequesCleared)
 		t.ChequesPending += ToNum(s.ChequesPending)
@@ -475,6 +583,11 @@ func TranscriptTotalsOf(statements []TermStatement) TranscriptTotals {
 		t.Loans += ToNum(s.Loans)
 		t.Balance += ToNum(s.Balance)
 	}
+	lists := make([][]DiscountBreakdownItem, 0, len(statements))
+	for _, s := range statements {
+		lists = append(lists, s.DiscountBreakdown)
+	}
+	t.DiscountBreakdown = MergeDiscountBreakdown(lists...)
 	return t
 }
 
@@ -551,20 +664,25 @@ func StripDepositSuffix(label, depositType string) string {
 		return label
 	}
 	trimmed := strings.TrimSpace(label)
-	m := regexp.MustCompile(`\(([^)]+)\)\s*$`).FindStringSubmatch(trimmed)
+	m := regexp.MustCompile(`\(([^()]*)\)\s*$`).FindStringSubmatchIndex(trimmed)
 	if m == nil {
 		return label
 	}
-	if strings.TrimSpace(m[1]) != strings.TrimSpace(depositType) {
+	if strings.TrimSpace(trimmed[m[2]:m[3]]) != strings.TrimSpace(depositType) {
 		return label
 	}
-	return strings.TrimSpace(trimmed[:len(trimmed)-len(m[0])])
+	out := strings.TrimSpace(regexp.MustCompile(`[\s—–-]+$`).ReplaceAllString(trimmed[:m[0]], ""))
+	if out == "" {
+		return label
+	}
+	return out
 }
 
 // ledger discount types — the official statement showed them as student
 // deposits (the legacy tuition-bits rows confused users).
 var ledgerDiscountSet = toSet([]string{
-	"TUITION_BATES", "DISCOUNT_FIXED", "DISCOUNT_VARIABLE",
+	"TUITION_BATES", "TUITION_BATES_FIXED", "TUITION_BATES_VARIABLE",
+	"TUITION_BATES_AMOUNT", "DISCOUNT_FIXED", "DISCOUNT_VARIABLE",
 	"SUBJECT_DEDUCTIVE", "TUITION_ADJUST_INC",
 })
 
@@ -588,7 +706,13 @@ func ledgerCreditLabel(typ string, description, reason *string) string {
 	}
 	switch t {
 	case "TUITION_BATES":
-		return "تخفیف بیتس (سما)" + suffix
+		return "تخفیف (سما)" + suffix
+	case "TUITION_BATES_FIXED":
+		return "تخفیف ثابت (سما)" + suffix
+	case "TUITION_BATES_VARIABLE":
+		return "تخفیف متغیر (سما)" + suffix
+	case "TUITION_BATES_AMOUNT":
+		return "تخفیف مبلغی (سما)" + suffix
 	case "TUITION_ADJUST_INC":
 		return "تعدیل افزایشی شهریه (سما)" + suffix
 	case "DISCOUNT_FIXED":

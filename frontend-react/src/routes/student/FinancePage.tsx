@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Printer, ReceiptText, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { FinancialTranscript } from '@/components/FinancialTranscript';
 
@@ -9,11 +9,129 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber, faRial } from '@/lib/fa';
-import { getFinance } from '@/lib/student-api';
+import { getFinance, type FinanceData } from '@/lib/student-api';
+import { toJalaliDisplay } from '@/lib/finance-transcript';
 
-// ═══ Student finance — port of student/finance (the transcript itself is the
-// shared type-A FinancialTranscript component; the page keeps the records
-// selector, the QR verification block and the due-cheque reminders) ═══
+// ═══ Student finance — port of student/finance + student/finance/transcript.
+// Payment policy/history surface here; online gateway start/callback is not
+// yet ported in Go, so amounts are shown without a dead pay action. ═══
+
+const PAYMENT_STATUS_FA: Record<string, string> = {
+  INITIATED: 'آغاز شده', REDIRECTED: 'ارسال به درگاه', VERIFIED: 'تأیید و ثبت شده',
+  FAILED: 'ناموفق', CANCELLED: 'لغو شده', EXPIRED: 'منقضی شده',
+};
+
+function PaymentPanel({ data, payResult }: { data: FinanceData; payResult: string | null }) {
+  const state = data.paymentState;
+  const amounts = state ? [
+    { label: 'پرداخت شهریه ثابت ترم جاری', amount: Math.max(0, state.currentFixedTuition ? state.currentFixedTuition - state.fixedPaid : 0) },
+    { label: 'پرداخت علی‌الحساب شهریه', amount: Math.max(0, state.advanceRequired ? state.advanceRequired - state.advancePaid : 0) },
+    { label: 'پرداخت بخشی از بدهی معوقه قبلی', amount: Math.max(0, state.previousDebt) },
+  ].filter((x) => x.amount > 0) : [];
+  return (
+    <section className="no-print space-y-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+      <h2 className="text-sm font-bold">پرداخت آنلاین شهریه</h2>
+      <p className="text-xs text-muted-foreground">
+        ترم: {data.paymentTermTitle || '-'} — وضعیت قفل/مجاز بودن انتخاب واحد:{' '}
+        <b className={!state ? 'text-slate-500' : state.allowed ? 'text-emerald-700' : 'text-rose-700'}>
+          {!state ? 'نامشخص' : state.allowed ? 'مجاز' : 'نیاز به اقدام مالی'}
+        </b>
+      </p>
+      {payResult === 'success' ? <p className="rounded-lg bg-emerald-50 p-2 text-xs text-emerald-800">پرداخت با موفقیت ثبت شد. وضعیت مالی شما به‌روزرسانی شده است.</p> : null}
+      {payResult === 'failed' ? <p className="rounded-lg bg-rose-50 p-2 text-xs text-rose-800">پرداخت ناموفق بود. اگر مبلغی از حساب شما کسر شده، وضعیت را با آموزش یا امور مالی بررسی کنید.</p> : null}
+      {payResult === 'cancelled' ? <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">پرداخت لغو شد و مبلغی ثبت نشد.</p> : null}
+      {!data.paymentTermId ? <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">ترم فعال مشخص نیست. برای پرداخت، صفحه را تازه‌سازی کنید یا با آموزش تماس بگیرید.</p> : null}
+      {state?.error ? (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="font-bold">{state.error}</p>
+          <p className="mt-1">اگر این پیام را واضح نمی‌دانید، صفحه را تازه‌سازی کنید یا با امور مالی/آموزش تماس بگیرید.</p>
+        </div>
+      ) : null}
+      {amounts.length === 0 ? (
+        <p className="text-xs text-muted-foreground">در حال حاضر بدهی قابل پرداختی برای شما ثبت نشده است.</p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-3">
+          {amounts.map((x) => (
+            <div key={x.label} className="rounded-lg border border-border p-3">
+              <p className="text-xs font-bold">{x.label}</p>
+              <p className="mt-1 text-xs text-muted-foreground">مبلغ قابل پرداخت: <b className="text-foreground">{faRial(x.amount)}</b></p>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="text-[11px] text-muted-foreground">پس از پرداخت، نتیجه از طریق درگاه بانک بررسی می‌شود و وضعیت مالی به‌روزرسانی خواهد شد.</p>
+    </section>
+  );
+}
+
+function PaymentHistory({ rows }: { rows: FinanceData['paymentHistory'] }) {
+  return (
+    <section className="no-print rounded-xl border border-border bg-card p-4 shadow-xs">
+      <h2 className="text-sm font-bold">🧾 تراکنش‌های پرداخت آنلاین من</h2>
+      {rows.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">هنوز پرداخت آنلاینی ثبت نشده است.</p> : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead><tr className="border-b text-right text-muted-foreground"><th className="p-2">تاریخ</th><th className="p-2">توضیح</th><th className="p-2">مبلغ (ریال)</th><th className="p-2">وضعیت</th><th className="p-2">کد پیگیری</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-b last:border-0">
+                  <td className="p-2">{toJalaliDisplay(r.createdAt)}</td>
+                  <td className="p-2">{r.description || 'پرداخت آنلاین شهریه'}</td>
+                  <td className="p-2">{faNumber(Math.round(r.amount))}</td>
+                  <td className={`p-2 font-bold ${r.status === 'VERIFIED' ? 'text-emerald-700' : r.status === 'FAILED' || r.status === 'CANCELLED' ? 'text-rose-700' : 'text-amber-700'}`}>{PAYMENT_STATUS_FA[r.status ?? ''] ?? r.status ?? '—'}</td>
+                  <td className="max-w-40 truncate p-2 font-mono" dir="ltr" title={r.bankRefId || r.authority || undefined}>{r.bankRefId || r.authority || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function transcriptStudent(data: FinanceData) {
+  return {
+    fullName: data.student.fullName,
+    studentCode: data.student.studentCode,
+    parvandehNo: data.student.parvandehNo,
+    nationalCode: data.student.nationalCode,
+    majorTitle: data.student.majorTitle,
+    majorCode: data.student.majorCode,
+    degreeTitle: data.student.degreeTitle,
+    degreeCode: data.student.degreeCode,
+    entryYear: data.student.entryYear,
+    entryTerm: data.student.entryTerm,
+    status: data.student.status,
+    statusCode: data.student.statusCode,
+    facultyTitle: data.student.facultyTitle,
+    quotaType: data.student.quotaType,
+    quotaCode: data.student.quotaCode,
+    courseType: data.student.courseType,
+    courseTypeCode: data.student.courseTypeCode,
+    tuitionType: data.student.tuitionType,
+    admissionMethod: data.student.admissionMethod,
+    entryDate: data.student.entryDate,
+    settlementDate: data.student.settlementDate,
+    photoUrl: data.student.photoUrl,
+    birthCertNo: data.student.birthCertNo,
+    birthDate: data.student.birthDate,
+  };
+}
+
+function VerifyBlock({ data }: { data: FinanceData }) {
+  if (!data.qr) return undefined;
+  return (
+    <div className="flex items-center gap-3 rounded border border-slate-400 bg-slate-50 p-2">
+      <div className="size-20 shrink-0" dangerouslySetInnerHTML={{ __html: data.qr.svg }} />
+      <div className="text-[9px] leading-4">
+        <p className="font-black">رمز استعلام اصالت</p>
+        <p className="text-slate-600">اعتبار تا: {faDigits(data.qr.expiresAt)}</p>
+        <p className="text-slate-500" dir="ltr">{data.qr.url}</p>
+      </div>
+    </div>
+  );
+}
 
 export function StudentFinancePage() {
   const [params, setParams] = useSearchParams();
@@ -40,7 +158,6 @@ export function StudentFinancePage() {
     return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">دریافت اطلاعات مالی ناموفق بود.</CardContent></Card>;
   }
 
-  const t = data.totals;
 
   return (
     <div className="space-y-4">
@@ -81,6 +198,9 @@ export function StudentFinancePage() {
         </Button>
       </div>
 
+      <PaymentPanel data={data} payResult={params.get('pay')} />
+      <PaymentHistory rows={data.paymentHistory} />
+
       {data.dueSoon.length > 0 ? (
         <div className="no-print rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/50">
           <p className="flex items-center gap-2 text-sm font-bold text-amber-900 dark:text-amber-100">
@@ -120,45 +240,79 @@ export function StudentFinancePage() {
         </Card>
       ) : null}
 
+      <Card className="no-print">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <h2 className="text-sm font-bold">🧾 کارنامه مالی</h2>
+            <p className="text-xs text-muted-foreground">صورت وضعیت مالی ترم‌به‌ترم (قابل چاپ)</p>
+          </div>
+          <Button asChild size="sm"><Link to={`/student/finance/transcript${record ? `?record=${record}` : ''}`}>مشاهدهٔ کارنامه مالی</Link></Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+
+export function StudentFinanceTranscriptPage() {
+  const [params, setParams] = useSearchParams();
+  const record = params.get('record') ? Number(params.get('record')) : null;
+  const [printing, setPrinting] = useState(false);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['student-finance', record],
+    queryFn: () => getFinance({ record }),
+    staleTime: 30_000,
+  });
+  function doPrint() {
+    setPrinting(true);
+    window.setTimeout(() => { window.print(); setPrinting(false); }, 60);
+  }
+  if (isLoading) return <div className="space-y-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-[60vh] w-full" /></div>;
+  if (isError || !data) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">دریافت اطلاعات مالی ناموفق بود.</CardContent></Card>;
+  return (
+    <div className="space-y-4">
+      {data.records.length > 1 ? (
+        <div className="no-print flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-xs shadow-xs">
+          <span className="font-bold text-muted-foreground">پروندهٔ مالی (مقطع):</span>
+          {data.records.map((r) => (
+            <button key={r.id} type="button" onClick={() => { const next = new URLSearchParams(params); next.set('record', String(r.id)); setParams(next, { replace: true }); }}
+              className={`rounded-lg border px-2.5 py-1 font-bold transition ${r.id === data.activeRecordId ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'border-border text-muted-foreground hover:bg-muted'}`}>
+              {r.degreeTitle ?? 'مقطع نامشخص'} · <span className="font-mono" dir="ltr">{faDigits(r.studentCode)}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
+        <div>
+          <h1 className="text-sm font-bold">🧾 کارنامه مالی</h1>
+          <p className="text-[11px] text-muted-foreground">صورت وضعیت مالی ترم‌به‌ترم (قابل چاپ)</p>
+        </div>
+        <Button size="sm" onClick={doPrint} disabled={printing}><Printer className="size-4" aria-hidden /> چاپ کارنامهٔ مالی</Button>
+      </div>
+      {data.approval ? (
+        <p className="no-print rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900">
+          ✅ این کارنامه تأیید کارشناس امور مالی را دارد و نسخهٔ دارای رمز استعلام (QR) در چاپ شما درج می‌شود.
+          {data.approval.trackingCode ? ` کد رهگیری: ${faDigits(data.approval.trackingCode)}` : ''}
+        </p>
+      ) : (
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <p>⚠️ این نسخه غیرقابل استناد است. برای چاپ معتبر با رمز استعلام (QR)، درخواست تأیید کارنامهٔ مالی ثبت کنید تا کارشناس امور مالی آن را تأیید کند.</p>
+          <Button asChild size="sm" variant="outline"><Link to="/student/requests?process=FINANCE_STATEMENT">ثبت درخواست تأیید</Link></Button>
+        </div>
+      )}
       <div className="print-area">
         <FinancialTranscript
-          student={{
-            fullName: data.student.fullName,
-            studentCode: data.student.studentCode,
-            nationalCode: data.student.nationalCode,
-            majorTitle: data.student.majorTitle,
-            majorCode: data.student.majorCode,
-            degreeTitle: data.student.degreeTitle,
-            degreeCode: data.student.degreeCode,
-            entryYear: data.student.entryYear,
-            entryTerm: data.student.entryTerm,
-            status: data.student.status,
-            statusCode: data.student.statusCode,
-            facultyTitle: data.student.facultyTitle,
-            quotaType: data.student.quotaType,
-            quotaCode: data.student.quotaCode,
-            courseType: data.student.courseType,
-            courseTypeCode: data.student.courseTypeCode,
-            admissionMethod: data.student.admissionMethod,
-            entryDate: data.student.entryDate,
-          }}
+          student={transcriptStudent(data)}
           terms={data.terms}
-          totals={t}
+          totals={data.totals}
           universityTitle={data.university.title}
+          logoUrl={data.university.logoUrl}
           issuedAt={faDigits(data.issuedAt)}
-          official={!!data.qr}
+          scopeLabel={data.selectedTermTitle ? `جمع نیمسال ${data.selectedTermTitle}` : undefined}
+          official={!!data.approval}
           cheques={data.cheques}
           loans={data.loans}
-          verifyBlock={data.qr ? (
-            <div className="flex items-center gap-3 rounded border border-slate-400 bg-slate-50 p-2">
-              <div className="size-20 shrink-0" dangerouslySetInnerHTML={{ __html: data.qr.svg }} />
-              <div className="text-[9px] leading-4">
-                <p className="font-black">رمز استعلام اصالت</p>
-                <p className="text-slate-600">اعتبار تا: {faDigits(data.qr.expiresAt)}</p>
-                <p className="text-slate-500" dir="ltr">{data.qr.url}</p>
-              </div>
-            </div>
-          ) : undefined}
+          verifyBlock={<VerifyBlock data={data} />}
         />
       </div>
     </div>

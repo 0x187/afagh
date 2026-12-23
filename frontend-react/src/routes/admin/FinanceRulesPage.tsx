@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, Building2, Calculator, Landmark, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,7 +33,11 @@ const TABS: { key: Tab; label: string; icon: typeof Settings2 }[] = [
 
 export function AdminFinanceRulesPage() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<Tab>('discounts');
+  const { pathname } = useLocation();
+  const aliasTab: Tab = pathname.endsWith('/coefficients') || pathname.endsWith('/subject-fees') ? 'coefs' : 'discounts';
+  const [tabOverride, setTabOverride] = useState<{ pathname: string; tab: Tab } | null>(null);
+  const tab = tabOverride?.pathname === pathname ? tabOverride.tab : aliasTab;
+  const setTab = (next: Tab) => setTabOverride({ pathname, tab: next });
   const [msg, setMsg] = useState<string | null>(null);
   const { data, isLoading, isError } = useQuery({ queryKey: ['finance-rules'], queryFn: getFinanceRules, staleTime: 30_000 });
 

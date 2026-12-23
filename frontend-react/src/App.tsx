@@ -40,6 +40,7 @@ const StudentDocumentsPage = lazyNamed(() => import('@/routes/student/DocumentsP
 const StudentLessonPlanPage = lazyNamed(() => import('@/routes/student/LessonPlanPage'), 'StudentLessonPlanPage');
 const StudentRequestsPage = lazyNamed(() => import('@/routes/student/RequestsPage'), 'StudentRequestsPage');
 const StudentFinancePage = lazyNamed(() => import('@/routes/student/FinancePage'), 'StudentFinancePage');
+const StudentFinanceTranscriptPage = lazyNamed(() => import('@/routes/student/FinancePage'), 'StudentFinanceTranscriptPage'); // Wave C finance
 const StudentChartPage = lazyNamed(() => import('@/routes/student/ChartPage'), 'StudentChartPage');
 const StudentGraduationPage = lazyNamed(() => import('@/routes/student/GraduationPage'), 'StudentGraduationPage');
 const StudentThesisPage = lazyNamed(() => import('@/routes/student/ThesisPage'), 'StudentThesisPage');
@@ -220,6 +221,7 @@ export function App() {
           <Route path="student/lesson-plan/:offeringId" element={<StudentLessonPlanPage />} />
           <Route path="student/requests" element={<StudentRequestsPage />} />
           <Route path="student/finance" element={<StudentFinancePage />} />
+          <Route path="student/finance/transcript" element={<StudentFinanceTranscriptPage />} />
           <Route path="student/chart" element={<StudentChartPage />} />
           <Route path="student/graduation" element={<StudentGraduationPage />} />
           <Route path="student/thesis-proposal" element={<StudentThesisPage />} />

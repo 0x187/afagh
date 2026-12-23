@@ -280,17 +280,24 @@ export function FinanceStudentDetailPage() {
               facultyTitle: finance.student.facultyTitle,
               quotaType: finance.student.quotaType,
               quotaCode: finance.student.quotaCode,
+              parvandehNo: finance.student.parvandehNo,
               courseType: finance.student.courseType,
               courseTypeCode: finance.student.courseTypeCode,
+              tuitionType: finance.student.tuitionType,
               admissionMethod: finance.student.admissionMethod,
               entryDate: finance.student.entryDate,
+              settlementDate: finance.student.settlementDate,
+              photoUrl: finance.student.photoUrl,
+              birthCertNo: finance.student.birthCertNo,
+              birthDate: finance.student.birthDate,
             }}
             terms={finance.terms}
             totals={t}
             universityTitle={finance.university.title}
+            logoUrl={finance.university.logoUrl}
             issuedAt={jdate(finance.issuedAt)}
             viewerRole="FINANCE"
-            official={!!finance.qr}
+            official={!!finance.approval}
             cheques={finance.cheques}
             loans={finance.loans}
             verifyBlock={finance.qr ? (
