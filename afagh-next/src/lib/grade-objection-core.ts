@@ -87,6 +87,25 @@ export function validateNewObjectionGrade(value: unknown, min = 0, max = 20): Co
 
 /* ─────────────────────────── مجوزدهی ─────────────────────────── */
 
+/**
+ * آیا تصحیحِ این تلاش کامل شده است؟
+ * `submitCore` هنگام ارسال، نمرهٔ خودکار سؤال‌های عینی را حتی وقتی سؤال
+ * تشریحی در انتظار تصحیح است (`SUBMITTED` / `GRADING`) در ستون score می‌نویسد.
+ * بنابراین صرفِ «score ≠ null» به معنای تصحیح‌شده بودن نیست؛ تنها وضعیت‌های
+ * `GRADED` و `PUBLISHED` تضمین می‌کنند که تمام سؤال‌ها نمرهٔ نهایی دارند
+ * (saveManualGrade فقط وقتی pending=0 وضعیت را GRADED می‌کند).
+ */
+export const GRADED_ATTEMPT_STATUSES = ['GRADED', 'PUBLISHED'] as const;
+
+export function isGradedAttempt(
+  status: string | null | undefined,
+  score: number | string | null | undefined,
+): boolean {
+  if (status !== 'GRADED' && status !== 'PUBLISHED') return false;
+  if (score == null || score === '') return false;
+  return Number.isFinite(Number(score));
+}
+
 export function hasPrivilegedObjectionRole(roles: readonly string[] | null | undefined): boolean {
   if (!roles?.length) return false;
   return roles.some(r => (OBJECTION_PRIVILEGED_ROLES as readonly string[]).includes(r));

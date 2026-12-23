@@ -178,7 +178,7 @@ export default function LessonPlanEditor({
               </span>
               <span className="text-xs text-indigo-200">{initial.courseTitle || `ارائه ${faNum(offeringId)}`}</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight"><span aria-hidden="true">📋</span> تدوین طرح درس نیمسال</h1>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight"><span aria-hidden="true">📋</span> تدوین طرح درس نیمسال</h2>
           </div>
           <Link prefetch={false}
             href="/professor/schedule"

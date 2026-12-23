@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireRole } from '@/lib/auth';
 import { listMyVirtualRecordingsAction } from '@/lib/virtual-class-recording-actions';
 import VirtualRecordingsList from '@/components/VirtualRecordingsList';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,22 +11,21 @@ export default async function ProfVirtualClassRecordingsPage() {
   const res = await listMyVirtualRecordingsAction();
   return (
     <div className="max-w-5xl mx-auto space-y-4" dir="rtl">
-      <div className="card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-black text-base sm:text-lg"><span aria-hidden="true">🎬</span> ضبط‌های کلاس‌های آنلاین من</h1>
-          <p className="mt-1 text-xs leading-6 text-slate-500">
-            فقط ضبط‌های کلاس‌های آنلاین ارائه‌هایی نمایش داده می‌شوند که استاد آن‌ها هستید.
-            باز کردن هر ضبط در تاریخچهٔ ممیزی ثبت می‌شود.
-          </p>
-        </div>
+      <PanelHero
+        tone="indigo"
+        icon="🎬"
+        eyebrow="کارتابل استاد"
+        title="ضبط جلسات"
+        subtitle="فقط ضبط‌های کلاس‌های آنلاین ارائه‌هایی نمایش داده می‌شوند که استاد آن‌ها هستید. باز کردن هر ضبط در تاریخچهٔ ممیزی ثبت می‌شود."
+      >
         <Link
           href="/professor/virtual-classes"
           prefetch={false}
-          className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-2xs whitespace-nowrap"
+          className="inline-block whitespace-nowrap rounded-lg bg-slate-100 px-3 py-1.5 font-bold text-2xs text-slate-700 dark:bg-slate-800 dark:text-slate-200"
         >
-          بازگشت به کلاس‌های آنلاین
+          بازگشت به کلاس‌های مجازی
         </Link>
-      </div>
+      </PanelHero>
       {res.ok ? (
         <VirtualRecordingsList rows={res.rows} />
       ) : (

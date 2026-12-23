@@ -8,7 +8,8 @@ import {
 } from '@/db/schema';
 import { getSessionUser, getStudentByUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
-import { ensureBucket, presignGet, putArchiveObject } from '@/lib/objectStore';
+import { ensureBucket, putArchiveObject } from '@/lib/objectStore';
+import { examFileUrl } from '@/lib/exam-file-url';
 import { auditChain } from '@/lib/audit-chain';
 import { checkRunAccess } from '@/lib/online-exam-proctor';
 
@@ -109,7 +110,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     await ensureBucket();
     const key = `exam-answers/${attemptId}/${aq.id}/${randomUUID()}.${ext}`;
     await putArchiveObject(key, buf, mime);
-    const url = await presignGet(key, 600);
+    // لینک از طریق اپ سرو می‌شود (میزبان داخلی MinIO از مرورگر باز نمیشود).
+    const url = examFileUrl(key);
 
     // ممیزی آپلود پاسخ (بدون نام فایل/کلید/دادهٔ شخصی؛ فقط فرادادهٔ کمینه).
     // خطای ممیزی نباید آپلودِ موفق را باطل کند؛ فقط لاگ می‌شود.

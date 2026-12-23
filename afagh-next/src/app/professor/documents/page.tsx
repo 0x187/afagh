@@ -6,6 +6,7 @@ import { getStaffByUser, requireRole } from '@/lib/auth';
 import { formatJalaliDate } from '@/lib/calendar';
 import { professorTermFilter } from '@/lib/professor-term-filter';
 import ProfessorTermFilterBanner from '../term-filter-banner';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ const DOC_TYPE_LABEL: Record<string, string> = {
   SUMMONS: 'احضاریه',
 };
 
-export default async function DocumentsPage() {
+export default async function DocumentsPage({ embedded = false }: { embedded?: boolean }) {
   const user = await requireRole(['PROFESSOR']);
   const me = await getStaffByUser(user.id);
   const universityId = me?.universityId ?? user.universityId ?? null;
@@ -34,30 +35,41 @@ export default async function DocumentsPage() {
     : [];
 
   return (
-    <div className="card space-y-2">
-      <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
-      <h2 className="font-bold">اسناد الکترونیک (قرارداد / احضاریه)</h2>
-      {docs.length === 0 && (
-        <p className="text-sm text-slate-500">
-          {selectedTerm
-            ? `برای نیمسال «${selectedTerm.title}» سندی برای شما صادر نشده است.`
-            : 'هنوز داده‌ای ثبت نشده است؛ سندی برای شما صادر نشده است.'}
-        </p>
+    <>
+      {!embedded && (
+        <PanelHero
+          tone="indigo"
+          icon="📄"
+          eyebrow="کارتابل استاد"
+          title="اسناد و امضا"
+          subtitle="فهرست اسناد الکترونیک شما (قرارداد / احضاریه) و وضعیت امضای دیجیتال"
+        />
       )}
-      {docs.map(d => (
-        <Link prefetch={false} key={d.id} href={'/professor/documents/' + d.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm hover:bg-slate-100">
-          <div>
-            <p className="font-medium">{d.title}</p>
-            <p className="text-xs text-slate-500">
-              {(d.docType ? DOC_TYPE_LABEL[d.docType] ?? 'سند الکترونیک' : 'سند الکترونیک')}
-              {d.createdAt ? ` · ${formatJalaliDate(d.createdAt)}` : ''}
-            </p>
-          </div>
-          <span className={'badge ' + (d.signatureStatus === 'SIGNED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>
-            {d.signatureStatus === 'SIGNED' ? 'امضا شده' : 'در انتظار امضا'}
-          </span>
-        </Link>
-      ))}
-    </div>
+      <div className="card space-y-2">
+          <ProfessorTermFilterBanner selectedTerm={selectedTerm} universityId={universityId} />
+          <h2 className="font-bold">اسناد الکترونیک (قرارداد / احضاریه)</h2>
+        {docs.length === 0 && (
+          <p className="text-sm text-slate-500">
+            {selectedTerm
+              ? `برای نیمسال «${selectedTerm.title}» سندی برای شما صادر نشده است.`
+              : 'هنوز داده‌ای ثبت نشده است؛ سندی برای شما صادر نشده است.'}
+          </p>
+        )}
+        {docs.map(d => (
+          <Link prefetch={false} key={d.id} href={'/professor/documents/' + d.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm hover:bg-slate-100">
+            <div>
+              <p className="font-medium">{d.title}</p>
+              <p className="text-xs text-slate-500">
+                {(d.docType ? DOC_TYPE_LABEL[d.docType] ?? 'سند الکترونیک' : 'سند الکترونیک')}
+                {d.createdAt ? ` · ${formatJalaliDate(d.createdAt)}` : ''}
+              </p>
+            </div>
+            <span className={'badge ' + (d.signatureStatus === 'SIGNED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')}>
+              {d.signatureStatus === 'SIGNED' ? 'امضا شده' : 'در انتظار امضا'}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </>
   );
 }

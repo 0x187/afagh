@@ -279,4 +279,66 @@ const engine = read('src/lib/online-exam-attempt-engine.ts');
 ok('کوئری آزمون نوع آخرین درخواست را هم برمی‌گرداند',
   engine.includes('as "appeal_kind"') && engine.includes('appealKind:'));
 
+// ── قفل اعتراض به «پس از تصحیح استاد» (نه به‌محض ارسال) ──────────────────────
+import { isGradedAttempt } from '../src/lib/grade-objection-core';
+ok('تلاش SUBMITTED حتی با نمرهٔ خودکار، تصحیح‌شده محسوب نمیشود',
+  isGradedAttempt('SUBMITTED', 1) === false);
+ok('تلاش GRADING تصحیح‌شده محسوب نمیشود',
+  isGradedAttempt('GRADING', 5) === false);
+ok('تلاش GRADED با نمره، تصحیح‌شده محسوب میشود',
+  isGradedAttempt('GRADED', 1) === true);
+ok('تلاش PUBLISHED با نمره، تصحیح‌شده محسوب میشود',
+  isGradedAttempt('PUBLISHED', '12.5') === true);
+ok('تلاش GRADED بدون نمره تصحیح‌شده محسوب نمیشود',
+  isGradedAttempt('GRADED', null) === false);
+
+const reviewCore = read('src/lib/online-exam-review.ts');
+ok('اعتراض آنلاین به تصحیح کامل استاد قفل شده است (نه پایان پنجرهٔ آزمون)',
+  reviewCore.includes('isGradedAttempt(att.status, att.score)')
+  && !reviewCore.includes('examWindowEnded'));
+ok('اعتراض به استاد اعلان میشود و پاسخ آن به دانشجو اعلان میگردد',
+  reviewCore.includes("'EXAM_OBJECTION_RECEIVED'") && reviewCore.includes("'EXAM_OBJECTION_ANSWERED'"));
+const examsRow = read('src/lib/online-exam-attempt-engine.ts');
+ok('فهرست آزمون فقط تلاش GRADED/PUBLISHED را مبنای نمره و اعتراض میگیرد',
+  examsRow.includes("a.status in ('GRADED','PUBLISHED')") && examsRow.includes('resultVisible:'));
+const fileRoute = read('src/app/api/exam/file/route.ts');
+ok('فایل پاسخ و وب‌کم از طریق مسیر امن اپ سرو میشود، نه لینک داخلی MinIO',
+  fileRoute.includes('S3.getObject(ARCHIVE_BUCKET, key)')
+  && fileRoute.includes('exam-answers') && fileRoute.includes('exam-webcam'));
+ok('دیگر از presignGet برای فایل‌های آزمون استفاده نمیشود',
+  !examsClient.includes('minio:9000') && !read('src/lib/online-exam-grading-engine.ts').includes('presignGet')
+  && !read('src/lib/online-exam-proctor.ts').includes('presignGet'));
+
+// ── اعتراض در صفحهٔ تصحیح + تصحیح مجدد آنلاین + پیام در مرکز پیام ────────────
+const gradingEngine = read('src/lib/online-exam-grading-engine.ts');
+ok('صف تصحیح اعتراض هر تلاش را برمی‌گرداند',
+  gradingEngine.includes('objection_id') && gradingEngine.includes('objectionStatus')
+  && gradingEngine.includes('objection: GradingObjectionView | null'));
+ok('تصحیح مجدد وضعیت PUBLISHED را به GRADED برنمی‌گرداند',
+  gradingEngine.includes("attempt.status === 'PUBLISHED' ? 'PUBLISHED' : 'GRADED'"));
+const gradingClient = read('src/app/admin/online-exams/[id]/grading/GradingClient.tsx');
+ok('صفحهٔ تصحیح اعتراض را نشان میدهد و همهٔ سؤال‌ها را برای تصحیح مجدد قابل ویرایش می‌کند',
+  gradingClient.includes('detail.objection') && gradingClient.includes('OBJECTION_STATUS_FA')
+  && gradingClient.includes('q.finalScore != null ? String(q.finalScore)')
+  && gradingClient.includes('تصحیح مجدد'));
+ok('اعتراض به‌صورت پیام مستقیم در مرکز پیام استاد ارسال میشود',
+  reviewCore.includes('createMessageCenterMessage') && reviewCore.includes("audience: 'USER'")
+  && reviewCore.includes('sendObjectionInboxMessage') && reviewCore.includes('اعتراض به نمرهٔ آزمون'));
+ok('اعلان ثبت نمره/انتشار نتیجه به دانشجو چندکاناله است',
+  gradingEngine.includes('notifyUserMultichannel') && gradingEngine.includes("eventCode: 'EXAM_GRADE_PUBLISHED'")
+  && gradingEngine.includes('for (const r of out.recipients)'));
+
+// ── قالب متمرکز متن اعلان‌ها (آنلاین + آفلاین) ──────────────────────────────
+const tpl = read('src/lib/exam-notification-templates.ts');
+ok('قالب متن اعلان‌های آزمون و اعتراض در یک فایل متمرکز است',
+  tpl.includes('objectionToProfessorText') && tpl.includes('objectionAnsweredText')
+  && tpl.includes('gradeFinalizedText') && tpl.includes('resultsPublishedText')
+  && tpl.includes('examSubmittedText') && tpl.includes('offlineObjectionDecisionText')
+  && tpl.includes('gradeAppealResolvedText') && tpl.includes('examSystemUrl'));
+ok('مسیرهای آفلاین هم از قالب کامل (درس/دانشجو/لینک سامانه) استفاده می‌کنند',
+  read('src/app/admin/grade-objections/page.tsx').includes('offlineObjectionDecisionText')
+  && read('src/app/professor/grades/actions.ts').includes('gradeAppealResolvedText')
+  && reviewCore.includes('objectionToProfessorText')
+  && gradingEngine.includes('gradeFinalizedText'));
+
 console.log(`\n${n} assertions passed ✓`);

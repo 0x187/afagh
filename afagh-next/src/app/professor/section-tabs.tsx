@@ -22,18 +22,22 @@ export default function SectionTabs({
   tabs,
   active,
 }: {
-  title: string;
+  /** تیترِ اختیاری — صفحاتی که بالای این نوار `PanelHero` دارند تیتر نمی‌دهند */
+  title?: string;
   subtitle?: string;
   tabs: SectionTab[];
   active: string;
 }) {
+  const hasHeader = Boolean(title || subtitle);
   return (
     <div className="card !p-0 overflow-hidden">
-      <div className="p-4 pb-3">
-        <h1 className="text-base font-extrabold text-slate-900">{title}</h1>
-        {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
-      </div>
-      <div className="flex gap-1 overflow-x-auto border-t border-slate-100 px-2 py-2">
+      {hasHeader ? (
+        <div className="p-4 pb-3">
+          {title ? <h2 className="text-base font-extrabold text-slate-900">{title}</h2> : null}
+          {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
+        </div>
+      ) : null}
+      <div className={`flex gap-1 overflow-x-auto px-2 py-2 ${hasHeader ? 'border-t border-slate-100' : ''}`}>
         {tabs.map((t) => {
           const on = t.key === active;
           return (

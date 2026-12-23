@@ -1,6 +1,7 @@
 import { requireRole } from '@/lib/auth';
 import { getMyPlan } from '@/app/professor/lesson-plan/actions';
 import LessonPlanEditor from './LessonPlanEditor';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +51,13 @@ export default async function LessonPlanPage({
   };
   return (
     <div className="space-y-4" dir="rtl">
+      <PanelHero
+        tone="indigo"
+        icon="📋"
+        eyebrow="کارتابل استاد"
+        title="طرح درس"
+        subtitle="تدوین طرح درس نیمسال، اهداف، منابع، جلسات و وزن‌بندی ارزیابی دروس شما"
+      />
       <LessonPlanEditor offeringId={id} initial={initial} />
     </div>
   );

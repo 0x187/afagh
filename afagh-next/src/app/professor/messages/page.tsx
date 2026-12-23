@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { listInboxForUser, type InboxPage } from '@/lib/message-center';
 import MessageCenterInbox from '@/components/MessageCenterInbox';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,5 +29,16 @@ export default async function ProfessorMessagesPage({
   }
   const sp = await searchParams;
   const data = await listInboxForUser(user.id, uni.id, sp.page).catch(() => EMPTY_INBOX);
-  return <MessageCenterInbox data={data} basePath="/professor/messages" title="صندوق پیام‌ها" />;
+  return (
+    <div className="space-y-4">
+      <PanelHero
+        tone="indigo"
+        icon="✉️"
+        eyebrow="کارتابل استاد"
+        title="صندوق پیام‌ها"
+        subtitle="خواندن و پاسخ به پیام‌های دریافتی از دانشجویان، همکاران و مدیریت"
+      />
+      <MessageCenterInbox data={data} basePath="/professor/messages" title="صندوق پیام‌ها" hideHeader />
+    </div>
+  );
 }

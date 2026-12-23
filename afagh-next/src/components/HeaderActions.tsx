@@ -36,28 +36,7 @@ export default function HeaderActions({
 
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      <details className="relative hidden sm:block">
-        <summary className={`${ghost} cursor-pointer list-none [&::-webkit-details-marker]:hidden select-none`}>
-          <Icon emoji="📖" className="h-3.5 w-3.5" />
-          <span>راهنما</span>
-          <span className="text-3xs opacity-70">▾</span>
-        </summary>
-        <div className={menuBox}>
-          <Link prefetch={false} href={helpHref} className={menuItem}>
-            <span aria-hidden>📚</span>
-            <span>راهنمای کارتابل</span>
-          </Link>
-          {pdfHref ? (
-            <a href={pdfHref} download className={menuItem}>
-              <span aria-hidden>📕</span>
-              <span>دانلود PDF</span>
-            </a>
-          ) : null}
-          {surface ? (
-            <TourMenuItem surface={surface} className={menuItem} />
-          ) : null}
-        </div>
-      </details>
+
       <ThemeToggle />
       <form action={logoutAction} className="shrink-0">
         <button

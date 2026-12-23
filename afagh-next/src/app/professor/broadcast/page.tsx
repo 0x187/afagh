@@ -1,6 +1,7 @@
 import { requireRole } from '@/lib/auth';
 import { getMyClasses } from './actions';
 import ProfBroadcastClient from './ProfBroadcastClient';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,13 +12,13 @@ export default async function ProfBroadcastPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-4" dir="rtl">
-      <div className="card">
-        <h1 className="font-black text-base sm:text-lg"><span aria-hidden="true">📣</span> پیام به دانشجویان کلاس</h1>
-        <p className="mt-1 text-xs leading-6 text-slate-500">
-          فقط به کلاس‌هایی که خودتان درس می‌دهید. پیام در صندوق پورتال همهٔ
-          ثبت‌نام‌شدگان می‌رود و اگر پیام‌رسان وصل کرده باشند، همان‌جا هم می‌گیرند.
-        </p>
-      </div>
+      <PanelHero
+        tone="indigo"
+        icon="📣"
+        eyebrow="کارتابل استاد"
+        title="پیام به دانشجویان"
+        subtitle="فقط به کلاس‌هایی که خودتان درس می‌دهید. پیام در صندوق پورتال همهٔ ثبت‌نام‌شدگان می‌رود و اگر پیام‌رسان وصل کرده باشند، همان‌جا هم می‌گیرند."
+      />
       <ProfBroadcastClient classes={classes} />
     </div>
   );

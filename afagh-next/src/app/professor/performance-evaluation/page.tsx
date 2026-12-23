@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/auth';
 import SectionTabs, { type SectionTab } from '../section-tabs';
 import ProfessorPerformancePage from '../performance/page';
 import ProfessorEvaluationPage from '../evaluation/page';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,13 +27,18 @@ export default async function ProfessorPerformanceEvaluationPage({
 
   return (
     <div className="space-y-4">
-      <SectionTabs
+      <PanelHero
+        tone="indigo"
+        icon="📈"
+        eyebrow="کارتابل استاد"
         title="عملکرد و ارزشیابی"
         subtitle="کارنامهٔ عملکرد تدریس، مقایسه با همکاران و نتیجهٔ ارزشیابی دانشجویان"
+      />
+      <SectionTabs
         tabs={TABS}
         active={tab}
       />
-      {tab === 'evaluation' ? <ProfessorEvaluationPage /> : <ProfessorPerformancePage embedded />}
+      {tab === 'evaluation' ? <ProfessorEvaluationPage embedded /> : <ProfessorPerformancePage embedded />}
     </div>
   );
 }

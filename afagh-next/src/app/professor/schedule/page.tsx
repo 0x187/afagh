@@ -24,8 +24,24 @@ import {
   DEMO_UNIVERSITY_TITLE,
 } from '@/lib/demo-professor-data';
 import ProfessorScheduleClient, { type ProfessorScheduleOffering } from './ProfessorScheduleClient';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
+
+function statsFromOfferings(offerings: Pick<ProfessorScheduleOffering, 'id' | 'units'>[], termTitle: string) {
+  const unique = new Map<number, number>();
+  for (const o of offerings) {
+    if (!unique.has(o.id)) unique.set(o.id, Number(o.units || 0));
+  }
+  const totalClasses = unique.size;
+  const totalUnits = [...unique.values()].reduce((s, u) => s + u, 0);
+  const fa = (n: number) => n.toLocaleString('fa-IR');
+  return [
+    { label: 'گروه درسی', value: fa(totalClasses), tone: 'text-indigo-700 dark:text-indigo-300' },
+    { label: 'واحد', value: fa(totalUnits), tone: 'text-emerald-700 dark:text-emerald-300' },
+    { label: 'نیمسال', value: termTitle || '—', tone: 'text-slate-700 dark:text-slate-200' },
+  ];
+}
 
 export default async function ProfessorSchedulePage() {
   const user = await requireRole(['PROFESSOR']);
@@ -46,16 +62,19 @@ export default async function ProfessorSchedulePage() {
   if (demo) {
     return (
       <div className="space-y-3">
-      {selectedTerm && (
-        <div className="space-y-2 print:hidden">
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
-            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
-          </p>
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600">
+        <PanelHero
+          tone="indigo"
+          icon="🗓️"
+          eyebrow="کارتابل استاد"
+          title="برنامهٔ هفتگی تدریس"
+          subtitle={`مشاهدهٔ برنامهٔ کلاس‌های هفتگی و جلسات شما${selectedTerm ? ` — ${selectedTerm.title}` : ''}`}
+          stats={statsFromOfferings(DEMO_SCHEDULE_OFFERINGS, DEMO_TERM_TITLE)}
+        />
+        {selectedTerm && (
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-600 print:hidden">
             {demoProfessorTermFilterNotice(selectedTerm.title)}
           </p>
-        </div>
-      )}
+        )}
         <ProfessorScheduleClient
           professor={{
             id: me.id,
@@ -154,13 +173,14 @@ export default async function ProfessorSchedulePage() {
 
   return (
     <div className="space-y-3">
-      {selectedTerm && (
-        <div className="space-y-2 print:hidden">
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
-            نمایش: <b className="font-bold text-slate-900">{selectedTerm.title}</b>
-          </p>
-        </div>
-      )}
+      <PanelHero
+        tone="indigo"
+        icon="🗓️"
+        eyebrow="کارتابل استاد"
+        title="برنامهٔ هفتگی تدریس"
+        subtitle={`مشاهدهٔ برنامهٔ کلاس‌های هفتگی و جلسات شما${selectedTerm ? ` — ${selectedTerm.title}` : ''}`}
+        stats={statsFromOfferings(offerings, term?.title ?? '')}
+      />
       <ProfessorScheduleClient
         professor={professorData}
         termTitle={term?.title ?? ''}

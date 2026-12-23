@@ -12,6 +12,7 @@ import { DEMO_RECORDINGS } from '@/lib/demo-student-data';
 import { db } from '@/db';
 import {
   electronic_documents,
+  online_exam_review_requests,
   professor_availabilities,
   professor_term_contracts, payroll_statements,
   universities,
@@ -65,7 +66,7 @@ export default async function ProfessorHome() {
   const [uniRow] = uniRows;
   const needLogoFallback = !uniRow?.logoUrl;
 
-  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows, inboxPreview, onlineExamDashboardShow] = await Promise.all([
+  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows, inboxPreview, onlineExamDashboardShow, pendingObjectionRows] = await Promise.all([
     term ? getProfessorMergedClasses(me.id, term.id, universityId) : Promise.resolve(null),
     term
       ? db.select({ id: professor_term_contracts.id, contractType: professor_term_contracts.contractType, baseDutyUnits: professor_term_contracts.baseDutyUnits })
@@ -92,8 +93,18 @@ export default async function ProfessorHome() {
       ? listInboxForUser(user.id, universityId, 1, 1).catch(() => null)
       : Promise.resolve(null),
     getSetting('ONLINE_EXAM_DASHBOARD_SHOW').catch(() => '1'),
+    // تعداد اعتراض‌های بازِ آزمون که مستقیم به این استاد ارسال شده —
+    // تا «به دست استاد رسیدن» اعتراض در صفحهٔ اول هم دیده شود.
+    !demo
+      ? db.select({ n: count() }).from(online_exam_review_requests)
+          .where(and(
+            eq(online_exam_review_requests.professorStaffId, me.id),
+            eq(online_exam_review_requests.status, 'OBJECTION_PENDING'),
+          ))
+      : Promise.resolve([]),
   ]);
   const showOnlineExamCard = onlineExamDashboardShow !== '0';
+  const pendingObjectionCount = Number(pendingObjectionRows?.[0]?.n ?? 0);
   const availabilityCount = Number(availabilityRows?.[0]?.n ?? 0);
   const universityLogoUrl = uniRow?.logoUrl || logoFallback || null;
 
@@ -272,12 +283,14 @@ export default async function ProfessorHome() {
           ترم. جلسهٔ غیرِزنده عمداً در اولویت نیست چون ساعتِ برگشتیِ
           `getTodayLiveClasses` ممکن است جلسهٔ گذشتهٔ امروز یا روزِ دیگری
           باشد و ادعای «کلاسِ بعدی» با آن درست از آب درنمی‌آید. */}
-      {(runningSession || unreadCount > 0 || (!demo && signatureStatus === 'PENDING') || (!demo && term && availabilityCount === 0)) && (
+      {(runningSession || pendingObjectionCount > 0 || unreadCount > 0 || (!demo && signatureStatus === 'PENDING') || (!demo && term && availabilityCount === 0)) && (
         <div className="order-4 card flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3 sm:p-4">
           <p className="min-w-0 max-w-[70ch] text-sm font-bold text-indigo-950">
             <span aria-hidden="true">📌 </span>وظیفهٔ بعدی:{' '}
             {runningSession ? (
               <>کلاس <span dir="auto" className="font-black">«{runningSession.courseTitle}»</span> هم‌اکنون در حال برگزاری است.</>
+            ) : pendingObjectionCount > 0 ? (
+              <>{pendingObjectionCount.toLocaleString('fa-IR')} اعتراض به نمرهٔ آزمون در انتظار پاسخ شماست.</>
             ) : unreadCount > 0 ? (
               <>{unreadCount.toLocaleString('fa-IR')} پیام خوانده‌نشده در صندوق پیام‌های شما هست.</>
             ) : signatureStatus === 'PENDING' ? (
@@ -287,10 +300,10 @@ export default async function ProfessorHome() {
             )}
           </p>
           <Link prefetch={false}
-            href={runningSession ? '/professor/virtual-classes' : unreadCount > 0 ? '/professor/messages' : signatureStatus === 'PENDING' ? '/professor/finance-documents' : '/professor/availability'}
+            href={runningSession ? '/professor/virtual-classes' : pendingObjectionCount > 0 ? '/admin/exam-reviews' : unreadCount > 0 ? '/professor/messages' : signatureStatus === 'PENDING' ? '/professor/finance-documents' : '/professor/availability'}
             className="inline-flex min-h-[44px] items-center rounded-xl bg-indigo-700 px-4 py-2 text-xs font-black text-white transition hover:bg-indigo-800"
           >
-            {runningSession ? 'ورود به کلاس' : unreadCount > 0 ? 'مشاهدهٔ پیام‌ها' : signatureStatus === 'PENDING' ? 'مشاهده و امضای اسناد' : 'ثبت ساعات حضور'}
+            {runningSession ? 'ورود به کلاس' : pendingObjectionCount > 0 ? 'پاسخ به اعتراض‌ها' : unreadCount > 0 ? 'مشاهدهٔ پیام‌ها' : signatureStatus === 'PENDING' ? 'مشاهده و امضای اسناد' : 'ثبت ساعات حضور'}
           </Link>
         </div>
       )}
@@ -313,7 +326,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">برنامه هفتگی</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده برنامه هفتگی و جزئیات کلاس‌ها</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده برنامه هفتگی و جزئیات کلاس‌ها</p>
           </div>
         </Link>
 
@@ -326,7 +339,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">کلاس آنلاین</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مدیریت و ورود به کلاس‌های برخط</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مدیریت و ورود به کلاس‌های برخط</p>
           </div>
         </Link>
 
@@ -338,7 +351,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">حضور و غیاب</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت حضور و غیاب و پیگیری جلسات</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت حضور و غیاب و پیگیری جلسات</p>
           </div>
         </Link>
 
@@ -351,7 +364,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ثبت نمرات</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت و نهایی‌سازی نمرات دانشجویان</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ثبت و نهایی‌سازی نمرات دانشجویان</p>
           </div>
         </Link>
 
@@ -364,7 +377,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پایان‌نامه‌های من</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">بررسی و پیگیری پرونده‌های پایان‌نامه</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">بررسی و پیگیری پرونده‌های پایان‌نامه</p>
           </div>
         </Link>
 
@@ -377,7 +390,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">قرارداد، مالی و اسناد</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده احکام، فیش‌ها و اسناد مالی</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده احکام، فیش‌ها و اسناد مالی</p>
           </div>
         </Link>
 
@@ -390,7 +403,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">ساعات حضور</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">اعلام زمان‌های در دسترس برای برنامه‌ریزی</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">اعلام زمان‌های در دسترس برای برنامه‌ریزی</p>
           </div>
         </Link>
 
@@ -403,7 +416,7 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">عملکرد و ارزشیابی</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده نتایج ارزیابی و بازخوردها</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">مشاهده نتایج ارزیابی و بازخوردها</p>
           </div>
         </Link>
 
@@ -416,22 +429,10 @@ export default async function ProfessorHome() {
             </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
           <div>
             <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">پیام به کلاس</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ارسال پیام گروهی به دانشجویان کلاس</p>
+            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">ارسال پیام گروهی به دانشجویان کلاس</p>
           </div>
         </Link>
 
-        <Link prefetch={false}
-          href="/help/professor"
-          className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-400 hover:shadow-md transition space-y-1.5 sm:space-y-2 group"
-        >
-          <div className="flex items-start justify-between gap-2"><div className="shrink-0"><div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold group-hover:scale-110 transition">
-              <Icon emoji="📖" className="h-5 w-5" />
-            </div></div><span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm" aria-hidden="true">←</span></div>
-          <div>
-            <h3 className="font-extrabold text-3xs sm:text-sm text-slate-900 leading-tight">راهنما</h3>
-            <p className="hidden sm:block text-2xs text-slate-500 mt-0.5 leading-4">راهنمای استفاده از پنل استاد</p>
-          </div>
-        </Link>
       </div>
       </section>
 

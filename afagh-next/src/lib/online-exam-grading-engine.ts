@@ -3,7 +3,8 @@ import 'server-only';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  notifications, online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
+  course_offerings, courses, enrollments,
+  online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
   online_exam_grade_syncs, online_exam_result_publications, students, users,
   user_notification_prefs,
 } from '@/db/schema';
@@ -11,8 +12,11 @@ import { examContentLockedForPrivileged, isPrivileged, loadExamForUser } from '@
 import type { SessionUser } from '@/lib/auth';
 import { auditChain } from '@/lib/audit-chain';
 import { notifyUserMultichannel } from '@/lib/messaging';
+import {
+  examStudentLabel, examSystemUrl, gradeFinalizedText, resultsPublishedText,
+} from '@/lib/exam-notification-templates';
 import { createLogger } from '@/lib/logger';
-import { presignGet } from '@/lib/objectStore';
+import { examFileUrl } from '@/lib/exam-file-url';
 import { gradeQuestion } from '@/lib/online-exam-grading';
 import { analyzeItems, examSummaryOf, scoreDistribution, type AnalysisRow } from '@/lib/online-exam-analysis';
 import { asLevelResult, levelDistribution, resolveLevel } from '@/lib/online-exam-levels';
@@ -26,20 +30,27 @@ const fail = (e: unknown): { ok: false; error: string } => ({
 
 const log = createLogger({ mod: 'online-exam-grading' });
 
-/** P1-E3: اعلان «نمره نهایی شد» برای دانشجو — با احترام به ترجیح examEvents. */
-async function notifyGradePublished(
-  userId: number, examTitle: string, score: number, max: number, attemptId: number,
-): Promise<void> {
+/** P1-E3: اعلان «نمره نهایی شد» برای دانشجو — با احترام به ترجیح examEvents.
+ *  متن کامل: نام درس، نام/شمارهٔ دانشجو، عنوان آزمون، نمره و نشانی سامانه. */
+async function notifyGradePublished(args: {
+  userId: number; examTitle: string; courseTitle: string; studentName: string;
+  score: number; max: number; attemptId: number;
+}): Promise<void> {
   try {
     const [pref] = await db.select({ examEvents: user_notification_prefs.examEvents })
       .from(user_notification_prefs)
-      .where(eq(user_notification_prefs.userId, userId))
+      .where(eq(user_notification_prefs.userId, args.userId))
       .limit(1);
     if (pref && pref.examEvents === 0) return;
+    const pageUrl = await examSystemUrl('/student/online-exams');
+    const text = gradeFinalizedText({
+      course: args.courseTitle, exam: args.examTitle, student: args.studentName,
+      score: args.score, max: args.max, attemptId: args.attemptId, pageUrl,
+    });
     await notifyUserMultichannel({
-      userId,
+      userId: args.userId,
       eventCode: 'EXAM_GRADE_PUBLISHED',
-      text: `نمرهٔ آزمون «${examTitle}» نهایی شد: ${score} از ${max}. کد تلاش: #${attemptId}`,
+      text,
     });
   } catch (e) {
     log.warn('exam_grade_notify_failed', { err: e instanceof Error ? e.message : String(e) });
@@ -61,6 +72,11 @@ export interface GradingQueueRow {
   pendingManual: number;
   /** برچسب سطح تعیین‌شده (اگر آزمون تعیین سطح باشد و تصحیح کامل شده باشد). */
   level: string | null;
+  /** آخرین اعتراض به نمرهٔ همین تلاش (در صفحهٔ تصحیح دیده میشود). */
+  objectionId: number | null;
+  objectionStatus: string | null;
+  objectionReason: string | null;
+  objectionCreatedAt: string | null;
 }
 
 export async function listGrading(
@@ -73,13 +89,24 @@ export async function listGrading(
       select a.id, a."attemptNo", a.status, a.score, a."maxScore", a."percentage", a."submittedAt", a."levelResult",
              trim(concat(u."firstName", ' ', u."lastName")) as "studentName", s."studentCode",
              (select count(*) from "online_exam_attempt_questions" q
-               where q."attemptId" = a.id and q."finalScore" is null)::int as pending
+               where q."attemptId" = a.id and q."finalScore" is null)::int as pending,
+             ob.id as objection_id, ob.status as objection_status,
+             ob."reasonText" as objection_reason, ob."createdAt" as objection_created_at
       from "online_exam_attempts" a
       join "students" s on s.id = a."studentId"
       join "users" u on u.id = s."userId"
+      /* آخرین اعتراض به نمرهٔ همین تلاش — تا استاد در صف تصحیح ببیند و
+         بتواند نمره را بازبینی/اصلاح کند. */
+      left join lateral (
+        select r.id, r.status, r."reasonText", r."createdAt"
+        from "online_exam_review_requests" r
+        where r."attemptId" = a.id and r.kind = 'OBJECTION'
+        order by r.id desc limit 1
+      ) ob on true
       where a."examId" = ${examId}
         and a.status in ('SUBMITTED','GRADING','GRADED','PUBLISHED')
-      order by case when a.status in ('SUBMITTED','GRADING') then 0 else 1 end,
+      order by case when a.status in ('SUBMITTED','GRADING') then 0
+                    when ob.status = 'OBJECTION_PENDING' then 1 else 2 end,
                a."submittedAt" desc nulls last
       limit 500
     `);
@@ -95,6 +122,11 @@ export async function listGrading(
       submittedAt: r.submittedAt ? new Date(r.submittedAt as string).toISOString() : null,
       pendingManual: Number(r.pending ?? 0),
       level: asLevelResult(r.levelResult)?.label ?? null,
+      objectionId: r.objection_id == null ? null : Number(r.objection_id),
+      objectionStatus: r.objection_status == null ? null : String(r.objection_status),
+      objectionReason: r.objection_reason == null ? null : String(r.objection_reason),
+      objectionCreatedAt: r.objection_created_at
+        ? new Date(r.objection_created_at as string).toISOString() : null,
     }));
     return { ok: true, rows };
   } catch (e) {
@@ -119,12 +151,26 @@ export interface GradingQuestionView {
   explanation: string | null;
 }
 
+export interface GradingObjectionView {
+  id: number;
+  status: string;
+  reasonText: string;
+  createdAt: string;
+  professorReply: string | null;
+  professorReplyAt: string | null;
+}
+
 export async function getAttemptForGrading(
   user: SessionUser,
   examId: number,
   attemptId: number,
 ): Promise<
-  | { ok: true; attempt: GradingQueueRow; questions: GradingQuestionView[] }
+  | {
+      ok: true;
+      attempt: GradingQueueRow;
+      questions: GradingQuestionView[];
+      objection: GradingObjectionView | null;
+    }
   | { ok: false; error: string }
 > {
   try {
@@ -159,8 +205,8 @@ export async function getAttemptForGrading(
       if (resolved?.kind === 'FILE') {
         const list = resolved.files ?? (resolved.fileId ? [{ id: resolved.fileId, name: 'فایل' }] : []);
         for (const f of list) {
-          try { files.push({ id: f.id, name: f.name, url: await presignGet(f.id, 3600) }); }
-          catch { files.push({ id: f.id, name: f.name, url: '' }); }
+          // لینک امن از طریق اپ (نه presign با میزبان داخلی minio:9000)
+          files.push({ id: f.id, name: f.name, url: examFileUrl(f.id) });
         }
       }
 
@@ -187,6 +233,23 @@ export async function getAttemptForGrading(
       });
     }
 
+    // آخرین اعتراض به نمرهٔ همین تلاش (برای نمایش و تصحیح مجدد در صفحهٔ تصحیح)
+    const [obRow] = await db.execute(sql`
+      select r.id, r.status, r."reasonText", r."createdAt", r."professorReply", r."professorReplyAt"
+      from "online_exam_review_requests" r
+      where r."attemptId" = ${attemptId} and r.kind = 'OBJECTION'
+      order by r.id desc limit 1
+    `).then(res => res.rows as unknown as Record<string, unknown>[]);
+    const objection: GradingObjectionView | null = obRow ? {
+      id: Number(obRow.id),
+      status: String(obRow.status),
+      reasonText: String(obRow.reasonText ?? ''),
+      createdAt: new Date(obRow.createdAt as string).toISOString(),
+      professorReply: obRow.professorReply == null ? null : String(obRow.professorReply),
+      professorReplyAt: obRow.professorReplyAt
+        ? new Date(obRow.professorReplyAt as string).toISOString() : null,
+    } : null;
+
     return {
       ok: true,
       attempt: {
@@ -201,8 +264,13 @@ export async function getAttemptForGrading(
         submittedAt: attempt.submittedAt ? attempt.submittedAt.toISOString() : null,
         pendingManual: questions.filter(q => q.finalScore == null).length,
         level: asLevelResult(attempt.levelResult)?.label ?? null,
+        objectionId: objection?.id ?? null,
+        objectionStatus: objection?.status ?? null,
+        objectionReason: objection?.reasonText ?? null,
+        objectionCreatedAt: objection?.createdAt ?? null,
       },
       questions,
+      objection,
     };
   } catch (e) {
     return fail(e);
@@ -259,7 +327,9 @@ export async function saveManualGrade(
         : ((percentage / 100) * 20 >= Number(exam.passScore) ? 1 : 0);
       const level = pending > 0 ? null : resolveLevel(exam?.levelCuts, percentage);
 
-      const status = pending > 0 ? 'GRADING' : 'GRADED';
+      // تصحیح مجدد پس از انتشار نباید وضعیت PUBLISHED را به GRADED برگرداند
+      // (وگرنه نتیجه طبق resultPolicy از دید دانشجو پنهان میشود).
+      const status = pending > 0 ? 'GRADING' : (attempt.status === 'PUBLISHED' ? 'PUBLISHED' : 'GRADED');
       await tx.update(online_exam_attempts).set({
         status,
         score: String(Math.round((score + Number.EPSILON) * 100) / 100),
@@ -273,19 +343,38 @@ export async function saveManualGrade(
         attemptId, score: manualScore, pending, level: level?.label ?? null,
       });
 
-      // P1-E3: شناسهٔ کاربر دانشجو برای اعلان پس از commit
-      const [stu] = await tx.select({ userId: students.userId })
-        .from(students).where(eq(students.id, attempt.studentId)).limit(1);
+      // P1-E3: شناسهٔ کاربر دانشجو + نام/شمارهٔ دانشجو و نام درس برای اعلان پس از commit
+      const [stu] = await tx.select({
+        userId: students.userId, studentCode: students.studentCode,
+        name: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))`,
+      }).from(students).innerJoin(users, eq(users.id, students.userId))
+        .where(eq(students.id, attempt.studentId)).limit(1);
+      const [courseRow] = await tx.select({ title: courses.title })
+        .from(enrollments)
+        .innerJoin(course_offerings, eq(course_offerings.id, enrollments.offeringId))
+        .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+        .where(eq(enrollments.id, attempt.enrollmentId)).limit(1);
 
       return {
         status, score, maxScore: max, pending, level: level?.label ?? null,
         studentUserId: stu?.userId ?? null, examTitle: exam?.title ?? '',
+        courseTitle: courseRow?.title ?? '—',
+        studentName: stu?.name ? examStudentLabel(stu.name, stu.studentCode) : '—',
       };
     });
 
-    // P1-E3: وقتی آخرین سؤال دستی تصحیح شد (تصحیح کامل)، نمرهٔ نهایی به دانشجو اعلان میشود.
-    if (result.status === 'GRADED' && result.studentUserId != null) {
-      void notifyGradePublished(result.studentUserId, result.examTitle, result.score, result.maxScore, attemptId);
+    // P1-E3: وقتی تصحیح کامل شد (از جمله تصحیح مجدد پس از اعتراض)، نمرهٔ نهایی
+    // به دانشجو اعلان می‌شود.
+    if (result.pending === 0 && result.studentUserId != null && (result.status === 'GRADED' || result.status === 'PUBLISHED')) {
+      void notifyGradePublished({
+        userId: result.studentUserId,
+        examTitle: result.examTitle,
+        courseTitle: result.courseTitle,
+        studentName: result.studentName,
+        score: result.score,
+        max: result.maxScore,
+        attemptId,
+      });
     }
 
     return { ok: true, ...result };
@@ -305,6 +394,10 @@ export async function publishResults(
     if (exam.status !== 'PUBLISHED' && exam.status !== 'CLOSED') {
       return { ok: false, error: 'آزمون باید منتشر یا بسته باشد.' };
     }
+    const [courseRow] = await db.select({ title: courses.title })
+      .from(course_offerings).innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .where(eq(course_offerings.id, exam.offeringId)).limit(1);
+    const courseTitle = courseRow?.title ?? '—';
     const out = await db.transaction(async (tx) => {
       const rows = await tx.update(online_exam_attempts)
         .set({ status: 'PUBLISHED' })
@@ -358,33 +451,36 @@ export async function publishResults(
         });
       }
 
-      // P1-E3: اعلان «نمرات منتشر شد» برای همهٔ تلاشهای منتشرشده — فقط
-      // درون‌سامانه‌ای (ارسال گروهی بیرونی عمداً انجام نمیشود تا SMS انبوه
-      // نفرستیم) و با فیلتر ترجیح examEvents هر کاربر.
+      // P1-E3: اعلان «نمرات منتشر شد» برای همهٔ تلاش‌های منتشرشده — با فیلتر
+      // ترجیح examEvents هر کاربر؛ ارسال چندکاناله (پیام درون‌سامانه + پیامک/
+      // پیام‌رسان‌های فعال) پس از commit انجام می‌شود تا تراکنش پشت شبکه نماند.
+      const recipients: { userId: number; studentName: string; percentage: number | null }[] = [];
       if (rows.length) {
         const notified = await tx
-          .select({ userId: students.userId, percentage: online_exam_attempts.percentage })
+          .select({
+            userId: students.userId,
+            studentCode: students.studentCode,
+            studentName: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))`,
+            percentage: online_exam_attempts.percentage,
+          })
           .from(online_exam_attempts)
           .innerJoin(students, eq(students.id, online_exam_attempts.studentId))
+          .innerJoin(users, eq(users.id, students.userId))
           .where(inArray(online_exam_attempts.id, rows.map(r => r.id)));
         const prefs = await tx
           .select({ userId: user_notification_prefs.userId, examEvents: user_notification_prefs.examEvents })
           .from(user_notification_prefs)
           .where(inArray(user_notification_prefs.userId, notified.map(n => n.userId)));
         const optedOut = new Set(prefs.filter(p => p.examEvents === 0).map(p => p.userId));
-        const payloads = new Map<number, string>();
+        const seen = new Set<number>();
         for (const n of notified) {
-          if (optedOut.has(n.userId) || payloads.has(n.userId)) continue;
-          payloads.set(n.userId, JSON.stringify({
-            text: `نمرات آزمون «${exam.title}» منتشر شد${n.percentage != null ? `: ${Number(n.percentage)}٪` : ''}.`,
-          }));
-        }
-        if (payloads.size) {
-          await tx.insert(notifications).values(
-            [...payloads.entries()].map(([uid, payload]) => ({
-              userId: uid, eventCode: 'EXAM_GRADE_PUBLISHED', payload,
-            })),
-          );
+          if (optedOut.has(n.userId) || seen.has(n.userId)) continue;
+          seen.add(n.userId);
+          recipients.push({
+            userId: n.userId,
+            studentName: examStudentLabel(n.studentName, n.studentCode),
+            percentage: n.percentage == null ? null : Number(n.percentage),
+          });
         }
       }
 
@@ -393,9 +489,25 @@ export async function publishResults(
         publicationId: publication?.id ?? null,
         gradeSyncMode: exam.gradeSyncMode,
       });
-      return { published: rows.length, publicationId: publication?.id ?? 0, synced: rows.length };
+      return {
+        published: rows.length, publicationId: publication?.id ?? 0, synced: rows.length, recipients,
+      };
     });
-    return { ok: true, ...out };
+    // اعلان چندکاناله پس از commit (fire-and-forget؛ شکست اعلان انتشار را باطل نمی‌کند).
+    // متن کامل: نام درس، نام/شمارهٔ دانشجو، عنوان آزمون، درصد و نشانی سامانه.
+    const pageUrl = await examSystemUrl('/student/online-exams');
+    for (const r of out.recipients) {
+      const text = resultsPublishedText({
+        course: courseTitle, exam: exam.title, student: r.studentName,
+        percentage: r.percentage, pageUrl,
+      });
+      void notifyUserMultichannel({
+        userId: r.userId,
+        eventCode: 'EXAM_GRADE_PUBLISHED',
+        text,
+      }).catch((e) => log.warn('exam_publish_notify_failed', { err: e instanceof Error ? e.message : String(e) }));
+    }
+    return { ok: true, published: out.published, publicationId: out.publicationId, synced: out.synced };
   } catch (e) {
     return fail(e);
   }

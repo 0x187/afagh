@@ -17,7 +17,7 @@ import { revalidatePath } from 'next/cache';
 import { createHash } from 'node:crypto';
 import { db } from '@/db';
 import {
-  course_offerings,
+  course_offerings, courses,
   enrollments,
   grade_appeals,
   grade_submission_otps,
@@ -32,6 +32,9 @@ import { assertGradeDeadline, assertMidtermGradeWindow } from '@/lib/grades/fina
 import { legacyOtpDigest, newOtpCode, otpDigest, otpEqual } from '@/lib/otp';
 import { rateLimit } from '@/lib/rateLimit';
 import { notifyUserMultichannel, sendSms } from '@/lib/messaging';
+import {
+  examStudentLabel, examSystemUrl, gradeAppealResolvedText,
+} from '@/lib/exam-notification-templates';
 import { ensureGradePersistence, resolveStudentRow } from '@/lib/demo-grades-seed';
 import { logGradeChange, logBulkGradeChange } from '@/lib/grade-change-log';
 import { writeAuditEntry } from '@/lib/audit-writer';
@@ -1012,6 +1015,36 @@ export async function resolveAppealAction(
 
     revalidatePath('/professor/grades');
     revalidatePath('/student');
+
+    // اعلان چندکاناله به دانشجو دربارهٔ نتیجهٔ اعتراض به نمرهٔ موقت (آفلاین) —
+    // همان قالب کامل: نام درس، نام/شمارهٔ دانشجو، نمرهٔ جدید، پاسخ و لینک سامانه.
+    try {
+      const stuUserId = appealStudent.student.userId;
+      if (stuUserId) {
+        const [stuUser] = await db.select({
+          name: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))`,
+        }).from(users).where(eq(users.id, stuUserId)).limit(1);
+        const [courseRow] = await db.select({ title: courses.title })
+          .from(course_offerings).innerJoin(courses, eq(courses.id, course_offerings.courseId))
+          .where(eq(course_offerings.id, payload.offeringId)).limit(1);
+        const pageUrl = await examSystemUrl('/student/transcript');
+        await notifyUserMultichannel({
+          userId: stuUserId,
+          eventCode: payload.decision === 'ACCEPTED' ? 'GRADE_APPEAL_ACCEPTED' : 'GRADE_APPEAL_REJECTED',
+          text: gradeAppealResolvedText({
+            course: courseRow?.title ?? '—',
+            student: stuUser?.name
+              ? examStudentLabel(stuUser.name, appealStudent.student.studentCode)
+              : '—',
+            decision: payload.decision,
+            newGrade: payload.decision === 'ACCEPTED' ? serverNewGrade : null,
+            reply: cleanReply,
+            pageUrl,
+          }),
+        }).catch(() => null);
+      }
+    } catch { /* شکست اعلان، نتیجهٔ ثبت‌شدهٔ اعتراض را باطل نمی‌کند */ }
+
     return { ok: true, persisted: true };
   } catch (err) {
     return fail(err);

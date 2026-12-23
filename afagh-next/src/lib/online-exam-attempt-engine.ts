@@ -4,11 +4,15 @@ import { randomUUID, createHash } from 'node:crypto';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
+  course_offerings, courses,
   online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
   online_exam_events, online_exam_pool_rules, online_exam_questions,
-  question_bank_items, question_bank_options, user_notification_prefs,
+  question_bank_items, question_bank_options, students, users, user_notification_prefs,
 } from '@/db/schema';
 import { getStudentByUser } from '@/lib/auth';
+import {
+  examStudentLabel, examSubmittedText, examSystemUrl, gradeFinalizedText,
+} from '@/lib/exam-notification-templates';
 import { resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
 import { computeExamWindow, remainingMs, shuffleWithSeed } from '@/lib/online-exam-core';
 import { gradeAttempt } from '@/lib/online-exam-grading';
@@ -750,16 +754,36 @@ async function notifyExamSubmit(userId: number, a: SubmitAudit, reason: string):
       : reason === 'NETWORK'
         ? 'پاسخ‌های شما پس از قطعی شبکه ثبت شد.'
         : 'پاسخ‌های شما با موفقیت ثبت شد.';
+    // متن کامل اعلان: نام درس، نام/شمارهٔ دانشجو، عنوان آزمون و نشانی سامانه
+    const [courseRow] = await db.select({ title: courses.title })
+      .from(online_exam_defs)
+      .innerJoin(course_offerings, eq(course_offerings.id, online_exam_defs.offeringId))
+      .innerJoin(courses, eq(courses.id, course_offerings.courseId))
+      .where(eq(online_exam_defs.id, a.examId)).limit(1);
+    const [stuRow] = await db.select({
+      name: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))`,
+      code: students.studentCode,
+    }).from(students).innerJoin(users, eq(users.id, students.userId))
+      .where(eq(students.userId, userId)).limit(1);
+    const pageUrl = await examSystemUrl('/student/online-exams');
+    const studentLabel = stuRow?.name ? examStudentLabel(stuRow.name, stuRow.code) : '';
+    const courseTitle = courseRow?.title ?? '—';
     await notifyUserMultichannel({
       userId,
       eventCode: 'EXAM_SUBMITTED',
-      text: `آزمون «${a.examTitle}» — ${how} کد تلاش: #${a.attemptId}`,
+      text: examSubmittedText({
+        course: courseTitle, exam: a.examTitle, student: studentLabel,
+        how, attemptId: a.attemptId, pageUrl,
+      }),
     });
     if (a.resultVisible && a.score != null && a.maxScore > 0) {
       await notifyUserMultichannel({
         userId,
         eventCode: 'EXAM_GRADE_PUBLISHED',
-        text: `نمرهٔ آزمون «${a.examTitle}» اعلام شد: ${a.score} از ${a.maxScore}.`,
+        text: gradeFinalizedText({
+          course: courseTitle, exam: a.examTitle, student: studentLabel,
+          score: a.score, max: a.maxScore, attemptId: a.attemptId, pageUrl,
+        }),
       });
     }
   } catch (e) {
@@ -883,8 +907,15 @@ export interface StudentExamRow {
   /** وضعیت درخواست باز/اعتراض ثبتشدهٔ دانشجو روی آخرین تلاش (NULL = هیچ) */
   appealStatus: string | null;
   appealKind: string | null;
-  /** آخرین تلاشِ نمره‌دار (برای فرم اعتراض/بازبینی) */
+  /**
+   * آخرین تلاشی که تصحیح آن کامل شده (status GRADED/PUBLISHED و score معتبر)
+   * و نتیجه‌اش طبق resultPolicy برای دانشجو قابل نمایش است.
+   * اعتراض/بازبینی فقط روی چنین تلاشی فعال میشود — نه به‌محض ارسال، چون
+   * submitCore نمرهٔ خودکار سؤال‌های عینی را پیش از تصحیح تشریحی هم می‌نویسد.
+   */
   gradedAttemptId: number | null;
+  /** آیا نمره و دکمهٔ اعتراض برای دانشجو نمایش داده شود؟ (resultPolicy) */
+  resultVisible: boolean;
 }
 
 export async function listStudentExams(userId: number): Promise<StudentExamRow[]> {
@@ -896,7 +927,7 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
        خوانده شود، نه ارائهٔ اصلی آزمون؛ وگرنه دانشجوی گروه دوم نام درس دیگری
        می‌بیند. اگر ثبت‌نامی نبود، به ارائهٔ اصلی برمی‌گردیم. */
     select e.id, e.title, e."examType", e.status, e."startAt", e."endAt", e."durationMinutes",
-           e."attemptsAllowed", e."lockdownLevel", e."webcamRequired",
+           e."attemptsAllowed", e."lockdownLevel", e."webcamRequired", e."resultPolicy",
            coalesce(so.course, c.title) as course,
            (coalesce(so."gradesFinalizedAt", o."gradesFinalizedAt") is not null) as "grades_finalized",
            (select count(*) from "online_exam_attempts" a
@@ -907,12 +938,11 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
            (select a.id from "online_exam_attempts" a
              where a."examId" = e.id and a."studentId" = ${student.id}
              order by a.id desc limit 1) as last_attempt,
-           (select a.score from "online_exam_attempts" a
-             where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
-             order by a.id desc limit 1) as last_score,
-           (select a.percentage from "online_exam_attempts" a
-             where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
-             order by a.id desc limit 1) as last_percentage,
+           ga.score as last_score,
+           ga.percentage as last_percentage,
+           ga.id as "graded_attempt",
+           ga.status as "graded_status",
+           ga."submittedAt" as "graded_submitted_at",
            (select r.status from "online_exam_review_requests" r
              join "online_exam_attempts" a2 on a2.id = r."attemptId"
              where a2."examId" = e.id and a2."studentId" = ${student.id}
@@ -920,13 +950,19 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
            (select r.kind from "online_exam_review_requests" r
              join "online_exam_attempts" a2 on a2.id = r."attemptId"
              where a2."examId" = e.id and a2."studentId" = ${student.id}
-             order by r.id desc limit 1) as "appeal_kind",
-           (select a.id from "online_exam_attempts" a
-             where a."examId" = e.id and a."studentId" = ${student.id} and a.score is not null
-             order by a.id desc limit 1) as "graded_attempt"
+             order by r.id desc limit 1) as "appeal_kind"
     from "online_exam_defs" e
     join "course_offerings" o on o.id = e."offeringId"
     join "courses" c on c.id = o."courseId"
+    /* فقط تلاشی که تصحیحش کامل شده (GRADED/PUBLISHED) — نمرهٔ خودکارِ
+       تلاشِ SUBMITTED نباید به‌عنوان «نمرهٔ ثبت‌شده» یا مبنای اعتراض دیده شود. */
+    left join lateral (
+      select a.id, a.score, a.percentage, a.status, a."submittedAt"
+      from "online_exam_attempts" a
+      where a."examId" = e.id and a."studentId" = ${student.id}
+        and a.status in ('GRADED','PUBLISHED') and a.score is not null
+      order by a.id desc limit 1
+    ) ga on true
     left join lateral (
       select en3."offeringId", o3."gradesFinalizedAt", c2.title as course
       from "enrollments" en3
@@ -969,5 +1005,11 @@ export async function listStudentExams(userId: number): Promise<StudentExamRow[]
     appealStatus: r.appeal_status == null ? null : String(r.appeal_status),
     appealKind: r.appeal_kind == null ? null : String(r.appeal_kind),
     gradedAttemptId: r.graded_attempt == null ? null : Number(r.graded_attempt),
+    resultVisible: r.graded_attempt != null && isResultVisible(
+      String(r.resultPolicy ?? ''),
+      String(r.status),
+      String(r.graded_status ?? ''),
+      r.graded_submitted_at ? new Date(r.graded_submitted_at as string) : null,
+    ),
   }));
 }

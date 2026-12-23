@@ -10,11 +10,12 @@ import { professorTermFilter, demoProfessorTermFilterNotice } from '@/lib/profes
 import { isDemoProfessorUser } from '@/lib/demo-accounts';
 import { DEMO_UNIVERSITY_TITLE, demoContractView } from '@/lib/demo-professor-data';
 import ProfessorContractClient, { type ContractView } from './ProfessorContractClient';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
 /** قرارداد تدریس — همهٔ ارقام از درس‌های واقعی استاد و تنظیمات سامانه محاسبه می‌شود */
-export default async function ProfessorContractPage() {
+export default async function ProfessorContractPage({ embedded = false }: { embedded?: boolean }) {
   const user = await requireRole(['PROFESSOR']);
   const me = await getStaffByUser(user.id);
 
@@ -34,6 +35,9 @@ export default async function ProfessorContractPage() {
   if (demo) {
     return (
       <div className="space-y-3">
+      {!embedded && (
+        <PanelHero tone="indigo" icon="📑" eyebrow="کارتابل استاد" title="قرارداد و مالی" subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی و امضای دیجیتال شما" />
+      )}
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
@@ -128,6 +132,9 @@ export default async function ProfessorContractPage() {
 
   return (
     <div className="space-y-3">
+      {!embedded && (
+        <PanelHero tone="indigo" icon="📑" eyebrow="کارتابل استاد" title="قرارداد و مالی" subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی و امضای دیجیتال شما" />
+      )}
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">

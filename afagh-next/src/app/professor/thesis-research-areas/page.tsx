@@ -5,6 +5,7 @@ import { listQuotas } from '@/lib/thesis/quota-engine';
 import { listResearchAreas } from '@/lib/thesis/research-areas';
 import ResearchAreasClient from './ResearchAreasClient';
 import { createAreaAction, deactivateAreaAction, updateAreaAction } from './actions';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,10 +23,13 @@ export default async function ProfessorResearchAreasPage() {
 
   return (
     <div className="space-y-4">
-      <div className="card !p-4 bg-white border-slate-300 shadow-sm">
-        <h1 className="text-base font-extrabold text-slate-900"><span aria-hidden="true">🧭</span> حوزه‌های پژوهشی من</h1>
-        <p className="text-xs text-slate-500 mt-0.5">پس از تأیید سهمیه، حوزه‌های پژوهشی را ثبت کنید. انتخاب حوزه توسط دانشجو اختیاری است.</p>
-      </div>
+      <PanelHero
+        tone="indigo"
+        icon="🧭"
+        eyebrow="کارتابل استاد"
+        title="حوزه‌های پژوهشی"
+        subtitle="پس از تأیید سهمیه، حوزه‌های پژوهشی خود را ثبت کنید. انتخاب حوزه توسط دانشجو اختیاری است."
+      />
       <ResearchAreasClient
         quotas={quotas.map((q) => ({ id: q.id, majorName: q.majorName, academicYear: q.academicYear, status: q.status }))}
         areas={areas}
