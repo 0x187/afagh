@@ -20,6 +20,8 @@
 #  زیرساخت dev در afagh-next/docker-compose.yml را تغذیه می‌کند.
 #
 #      app       → Next.js            روی ${APP_BIND:-127.0.0.1}:${APP_PORT:-8080} (پشت پروکسی/Caddy)
+#      backend-go→ لبهٔ Go (strangler) روی ${BACKEND_GO_BIND:-127.0.0.1}:${BACKEND_GO_PORT:-8090}
+#      frontend-react → SPA استاتیک (nginx) فقط برای backend-go؛ انتشار محلی جهت smoke
 #      postgres  → PostgreSQL 16      فقط روی 127.0.0.1
 #      redis     → Redis 7            فقط روی 127.0.0.1
 #      minio     → Object Storage     فقط روی 127.0.0.1
@@ -88,6 +90,10 @@ x-common-env: &common-env
   EITAA_CHANNEL_ID: ${EITAA_CHANNEL_ID:-}
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   TELEGRAM_CHANNEL_ID: ${TELEGRAM_CHANNEL_ID:-}
+  IGAP_BOT_TOKEN: ${IGAP_BOT_TOKEN:-}
+  IGAP_CHANNEL_ID: ${IGAP_CHANNEL_ID:-}
+  SOROUSH_BOT_TOKEN: ${SOROUSH_BOT_TOKEN:-}
+  SOROUSH_CHANNEL_ID: ${SOROUSH_CHANNEL_ID:-}
   # درگاه پرداخت
   PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-}
   PAYMENT_TERMINAL_ID: ${PAYMENT_TERMINAL_ID:-}
@@ -307,6 +313,92 @@ services:
       - dbnet
       - default
 
+
+  # ── لبهٔ Go + SPA React (cutover — strangler) ──────────────────────────
+  # پیش‌فرض: Next دست‌نخورده می‌ماند؛ backend-go فقط پیشوندهای مالک‌شده
+  # (/api/v2 و /app) را خودش جواب می‌دهد و بقیه را به app پروکسی می‌کند.
+  # برای اینکه ترافیک عمومی از لبهٔ Go رد شود، Caddy را با
+  # AFAGH_EDGE_UPSTREAM=backend-go:8090 بالا بیاورید (docker-compose.https.yml).
+  #
+  # سوییچ فقط-Go (پس از اثبات پارتی — پیش‌فرض هنوز نیست):
+  #   AFAGH_NEXT_UPSTREAM=            (خالیِ صریح؛ بدون «:» در compose زیر)
+  #   AFAGH_OWNED_PREFIXES=/api/v2,/app,/login,/student,/professor,/admin,…
+  #   AFAGH_EDGE_UPSTREAM=backend-go:8090
+  # سپس سرویس app را متوقف کنید. مسیرهای غیرمالک در حالت فقط-Go به SPA
+  # fallback می‌شوند (صفحات عمومی ریشه). جزئیات: docs/CUTOVER-GO-REACT.md
+  frontend-react:
+    build:
+      context: ./frontend-react
+    image: afagh-frontend-react:latest
+    container_name: afagh_frontend_react
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 256
+    mem_limit: 256m
+    ports: ['127.0.0.1:${FRONTEND_REACT_PORT:-8082}:8080']
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8080/app/']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [default]
+
+  backend-go:
+    build:
+      context: ./backend-go
+    image: afagh-backend-go:latest
+    container_name: afagh_backend_go
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      <<: *common-env
+      NODE_ENV: production
+      PORT: "8090"
+      AFAGH_VERSION: ${AFAGH_VERSION:-dev}
+      # بدون «:» عمداً: AFAGH_NEXT_UPSTREAM= (خالی) یعنی حالت فقط-Go و نباید
+      # با پیش‌فرض جایگزین شود؛ نبودِ متغیر یعنی پروکسی به Next.
+      AFAGH_NEXT_UPSTREAM: ${AFAGH_NEXT_UPSTREAM-http://app:8080}
+      AFAGH_SPA_UPSTREAM: http://frontend-react:8080
+      AFAGH_OWNED_PREFIXES: ${AFAGH_OWNED_PREFIXES:-/api/v2,/app}
+      # فایل‌های آپلود دوران Next در /uploads سرو می‌شوند (فقط‌خواندنی).
+      AFAGH_UPLOADS_DIST: /uploads
+      # ورود دولتی — خالی = دکمه پنهان و endpointها inert (fail-closed).
+      AFAGH_GOV_SSO_AUTH_URL: ${AFAGH_GOV_SSO_AUTH_URL:-}
+      AFAGH_GOV_SSO_TOKEN_URL: ${AFAGH_GOV_SSO_TOKEN_URL:-}
+      AFAGH_GOV_SSO_CLIENT_ID: ${AFAGH_GOV_SSO_CLIENT_ID:-}
+      AFAGH_GOV_SSO_CLIENT_SECRET: ${AFAGH_GOV_SSO_CLIENT_SECRET:-}
+      AFAGH_GOV_SSO_REDIRECT_URI: ${AFAGH_GOV_SSO_REDIRECT_URI:-}
+      AFAGH_GOV_SSO_SCOPE: ${AFAGH_GOV_SSO_SCOPE:-openid}
+      # نگاشت کد پرسنلی/ملی: 0 = فقط دیتابیس (پس از import و راستی‌آزمایی)؛
+      # پیش‌فرض 1 = fallback موقت نقشهٔ قدیمی تا داده منتقل شود.
+      AFAGH_STAFF_NC_LEGACY_FALLBACK: ${AFAGH_STAFF_NC_LEGACY_FALLBACK:-1}
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 512
+    mem_limit: 512m
+    volumes:
+      - afagh_uploads:/uploads:ro
+    ports: ['${BACKEND_GO_BIND:-127.0.0.1}:${BACKEND_GO_PORT:-8090}:8090']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+      frontend-react:
+        condition: service_started
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8090/api/v2/health']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - dbnet
+      - default
+
   # پویش‌های زمان‌بندی‌شده را صدا می‌زند (یادآوری چک، فارغ‌التحصیلی، BI، گردش کار).
   # بدون این سرویس endpoint‌های /api/cron/* هرگز خودکار اجرا نمی‌شوند.
   scheduler:
@@ -326,7 +418,8 @@ services:
     cap_drop: [ALL]
     pids_limit: 256
     environment:
-      APP_URL: http://app:8080
+      # cutover: پویش‌ها به Go می‌روند (/api/v2/cron/*)؛ کلیدها همان cron.env
+      GO_URL: http://backend-go:8090
       # فاصلهٔ پویش‌ها به دقیقه — همه از ENV، هیچ‌کدام در کد سخت‌کد نیست
       SCHEDULER_TICK_SECONDS: ${SCHEDULER_TICK_SECONDS:-60}
       CHEQUE_REMIND_INTERVAL_MIN: ${CHEQUE_REMIND_INTERVAL_MIN:-60}
@@ -339,7 +432,7 @@ services:
       # پاک‌سازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز)
       EXAM_WEBCAM_PURGE_INTERVAL_MIN: ${EXAM_WEBCAM_PURGE_INTERVAL_MIN:-1440}
     depends_on:
-      app:
+      backend-go:
         condition: service_started
 
 volumes:

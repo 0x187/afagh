@@ -1,7 +1,8 @@
 # HTTPS خودکار با Let's Encrypt — دامنه از متغیر DOMAIN خوانده می‌شود
 {$DOMAIN} {
 	encode zstd gzip
-	reverse_proxy app:8080
+	# پیش‌فرض Next؛ برای لبهٔ Go: AFAGH_EDGE_UPSTREAM=backend-go:8090
+	reverse_proxy {$AFAGH_EDGE_UPSTREAM:app:8080}
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"

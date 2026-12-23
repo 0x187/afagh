@@ -1,18 +1,96 @@
 {
+  "id": "/app/",
   "name": "سامانه جامع آفاق",
   "short_name": "آفاق",
-  "description": "کارتابل استاد و دانشجو — سامانهٔ جامع آفاق (نسخهٔ جدید)",
+  "description": "کارتابل استاد و دانشجو — سامانهٔ جامع آفاق",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#4f46e5",
+  "categories": [
+    "education",
+    "productivity"
+  ],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "کارتابل دانشجو",
+      "short_name": "کارتابل",
+      "description": "داشبورد دانشجو",
+      "url": "/app/student",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "برنامهٔ هفتگی",
+      "short_name": "برنامه",
+      "description": "برنامهٔ کلاس‌ها و آزمون‌های نیمسال",
+      "url": "/app/student/schedule",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "نمرات و کارنامه",
+      "short_name": "کارنامه",
+      "description": "مشاهدهٔ نمرات و کارنامهٔ تحصیلی",
+      "url": "/app/student/transcript",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "امور مالی",
+      "short_name": "مالی",
+      "description": "وضعیت شهریه و پرداخت‌ها",
+      "url": "/app/student/finance",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

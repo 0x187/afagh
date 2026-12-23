@@ -97,17 +97,36 @@ func (s *Service) personNCs(ctx context.Context, userID int64) (map[string]bool,
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	var codes []string
 	for rows.Next() {
 		var code string
 		if err := rows.Scan(&code); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		if mapped, ok := staffNCMap[strings.TrimSpace(code)]; ok {
-			out[mapped] = true
+		codes = append(codes, strings.TrimSpace(code))
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// DB mapping first; legacy generated map only for codes the DB does
+	// not know yet and only while the fallback flag is on (staffnc.go).
+	dbNCs, known := s.staffNationalCodes(ctx, codes)
+	for nc := range dbNCs {
+		out[nc] = true
+	}
+	if staffNCLegacyFallbackEnabled() {
+		for _, code := range codes {
+			if known[code] {
+				continue
+			}
+			if mapped, ok := staffNCMap[code]; ok {
+				out[mapped] = true
+			}
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // describeUser is a port of describeUser — code, account type, and university title.
@@ -186,10 +205,15 @@ func (s *Service) GetSiblingAccounts(ctx context.Context, currentUserID int64) (
 	}
 	rows.Close()
 
-	codes := map[string]bool{}
-	for nc := range ncs {
-		for _, c := range ncToCodes[nc] {
-			codes[c] = true
+	codes, knownNCs := s.codesForNationalCodes(ctx, ncList)
+	if staffNCLegacyFallbackEnabled() {
+		for nc := range ncs {
+			if knownNCs[nc] {
+				continue
+			}
+			for _, c := range ncToCodes[nc] {
+				codes[c] = true
+			}
 		}
 	}
 	if len(codes) > 0 {

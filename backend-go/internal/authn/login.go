@@ -211,16 +211,10 @@ func (s *Service) loginUserIDs(ctx context.Context, clean string) ([]*userRow, e
 	}
 
 	// ── Same-person expansion: linked codes of the same national ID also become candidates;
-	//    login to each account works only with that account's password. (STAFF_NC_MAP)
-	linked := map[string]bool{}
-	if nc, ok := staffNCMap[clean]; ok {
-		for _, c := range ncToCodes[nc] {
-			linked[c] = true
-		}
-	}
-	for _, c := range ncToCodes[clean] {
-		linked[c] = true
-	}
+	//    login to each account works only with that account's password.
+	//    Mapping source: staff_national_codes DB table (legacy generated map
+	//    only as pre-import fallback — see staffnc.go).
+	linked := s.linkedStaffCodes(ctx, clean)
 	if len(linked) > 0 {
 		codes := make([]string, 0, len(linked))
 		for c := range linked {

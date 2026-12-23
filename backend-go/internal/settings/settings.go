@@ -231,6 +231,24 @@ var PhaseOneDefs = []Def{
 	{Key: "CHEQUE_CRON_SECRET", Env: "CHEQUE_CRON_SECRET", Default: ""},
 	{Key: "WORKFLOW_CRON_SECRET", Env: "WORKFLOW_CRON_SECRET", Default: ""},
 	{Key: "SCHED_WARN_CRON_SECRET", Env: "SCHED_WARN_CRON_SECRET", Default: ""},
+	// Canonical cron secret names shared with Next seed-base/scheduler.sh.
+	// FINANCE/WORKFLOW_EVENTS are the names seed-base writes to DB+cron.env;
+	// CHEQUE/WORKFLOW above remain accepted aliases (see cron.Job).
+	{Key: "FINANCE_CRON_SECRET", Env: "FINANCE_CRON_SECRET", Default: ""},
+	{Key: "WORKFLOW_EVENTS_CRON_SECRET", Env: "WORKFLOW_EVENTS_CRON_SECRET", Default: ""},
+	{Key: "GREETINGS_CRON_SECRET", Env: "GREETINGS_CRON_SECRET", Default: ""},
+	{Key: "GRADUATION_SCAN_CRON_SECRET", Env: "GRADUATION_SCAN_CRON_SECRET", Default: ""},
+	{Key: "MSG_LINK_CRON_SECRET", Env: "MSG_LINK_CRON_SECRET", Default: ""},
+	{Key: "BI_CRON_SECRET", Env: "BI_CRON_SECRET", Default: ""},
+	{Key: "EXAM_WEBCAM_CRON_SECRET", Env: "EXAM_WEBCAM_CRON_SECRET", Default: ""},
+	// Payment gateway (cutover) — keys/env copied from settings.ts PAY_*.
+	{Key: "PAY_PROVIDER", Env: "PAYMENT_PROVIDER", Default: ""},
+	{Key: "PAY_TERMINAL_ID", Env: "PAYMENT_TERMINAL_ID", Default: ""},
+	{Key: "PAY_MERCHANT_ID", Env: "PAYMENT_MERCHANT_ID", Default: ""},
+	{Key: "PAY_MERCHANT_KEY", Env: "PAYMENT_MERCHANT_KEY", Default: ""},
+	{Key: "PAY_CALLBACK_URL", Env: "PAYMENT_CALLBACK_URL", Default: ""},
+	{Key: "PAY_SANDBOX", Env: "PAYMENT_SANDBOX", Default: "true"},
+	{Key: "PAY_WAGE_PERCENT", Env: "PAYMENT_WAGE_PERCENT", Default: "0"},
 	{Key: "SCHED_WARN_CHANNELS", Env: "SCHED_WARN_CHANNELS", Default: ""},
 	{Key: "PREVIOUS_TICKET_TOKEN_SECRET", Env: "PREVIOUS_TICKET_TOKEN_SECRET", Default: "", EnvOnly: true},
 	{Key: "SESSION_LOCK_MINUTES", Env: "SESSION_LOCK_MINUTES", Default: "15"},

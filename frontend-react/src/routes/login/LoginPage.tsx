@@ -5,7 +5,10 @@ import { Landmark } from 'lucide-react';
 
 import { BackgroundPaths } from '@/routes/login/BackgroundPaths';
 import { ShowcaseSlider } from '@/routes/login/ShowcaseSlider';
-import { ApiError, chooseAccount, getLoginShowcase, login, type LoginCandidate } from '@/lib/auth-api';
+import {
+  ApiError, chooseAccount, getGovSsoChoice, getGovSsoEnabled, getLoginShowcase, login,
+  type LoginCandidate,
+} from '@/lib/auth-api';
 import { toEnDigits } from '@/lib/fa';
 
 // ═══ Login screen — visual port of the reference login (app.afagh.ac.ir) ═══
@@ -47,12 +50,24 @@ export function LoginPage() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState<{ token: string; candidates: LoginCandidate[] } | null>(null);
+  // Gov SSO (cutover): button only when the provider is configured server-side.
+  const { data: govSsoEnabled } = useQuery({
+    queryKey: ['gov-sso-enabled'],
+    queryFn: getGovSsoEnabled,
+    staleTime: 60_000,
+    retry: 0,
+  });
 
   // Returned messages (e.g. user with no role) — identical to LoginCard
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('e') === 'norole') setErr('ورود موفق بود، اما برای این حساب هیچ نقشی تعریف نشده است. با مدیر سامانه تماس بگیرید.');
     if (params.get('e') === 'expired') setErr('نشست شما منقضی شده است. دوباره وارد شوید.');
+    if (params.get('e') === 'govsso') setErr('ورود با پنجرهٔ واحد خدمات دولت انجام نشد. دوباره تلاش کنید یا با کد و رمز وارد شوید.');
+    // Multi-account gov SSO: callback left a choice cookie; consume it once.
+    void getGovSsoChoice().then((govChoice) => {
+      if (govChoice) setChoice(govChoice);
+    });
   }, []);
 
   // Drop the stale anonymous session cache BEFORE navigating. Without this,
@@ -246,15 +261,18 @@ export function LoginPage() {
                   {busy ? 'در حال ورود…' : 'ورود'}
                 </button>
 
-                {/* Government (Dolat Man) sign-in — interface only; no provider
-                    is wired yet, so the button is inert rather than misleading. */}
-                <button
-                  type="button"
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] text-sm font-medium text-white/85 transition-colors hover:bg-white/10"
-                >
-                  <Landmark className="size-4" aria-hidden />
-                  ورود با دولت من
-                </button>
+                {/* Government (Dolat Man) sign-in — wired to the Go gov-SSO
+                    flow; rendered only when AFAGH_GOV_SSO_* is configured
+                    (same gating as Next LoginCard). */}
+                {govSsoEnabled && (
+                  <a
+                    href="/api/v2/auth/gov-sso/start"
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.06] text-sm font-medium text-white/85 transition-colors hover:bg-white/10"
+                  >
+                    <Landmark className="size-4" aria-hidden />
+                    ورود با دولت من
+                  </a>
+                )}
 
                 <p className="text-center text-xs leading-5 text-white/55">
                   ورود اول؟ گذرواژهٔ اولیهٔ شما برابر همان کد است.{' '}

@@ -33,7 +33,12 @@ func (a *CronAPI) authorize(c *gin.Context, job *cron.Job) bool {
 	}
 	secret := ""
 	if a.Engine.Settings != nil {
-		secret, _ = a.Engine.Settings.Get(c.Request.Context(), job.SecretKey)
+		for _, key := range append([]string{job.SecretKey}, job.SecretAliases...) {
+			secret, _ = a.Engine.Settings.Get(c.Request.Context(), key)
+			if strings.TrimSpace(secret) != "" {
+				break
+			}
+		}
 	}
 	if strings.TrimSpace(secret) == "" || !cron.SecretMatches(c.GetHeader("x-cron-secret"), secret) {
 		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "error": "دسترسی غیرمجاز است. کلید کرون معتبر نیست."})

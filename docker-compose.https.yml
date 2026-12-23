@@ -22,6 +22,8 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?متغیر DOMAIN را در .env تعریف کنید}
+      # app:8080 = Next (پیش‌فرض) | backend-go:8090 = لبهٔ Go (strangler/فقط-Go)
+      AFAGH_EDGE_UPSTREAM: ${AFAGH_EDGE_UPSTREAM:-app:8080}
     ports:
       - '80:80'
       - '443:443'
@@ -32,6 +34,7 @@ services:
       - caddy_config:/config
     depends_on:
       - app
+      - backend-go
 
 volumes:
   caddy_data:

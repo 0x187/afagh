@@ -1,21 +1,50 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits } from '@/lib/fa';
-import { getSamaSyncStatus } from '@/lib/admin-modules6-api';
+import { getSamaSyncStatus, runSamaSync, type SamaSyncRunResult } from '@/lib/admin-modules6-api';
 
 // ═══ همگام‌سازی سما → آفاق (وضعیت + سوابق) — port of admin/sama-sync ═══
 //
-// The weekly apply engine runs server-side (cron); this page shows the active
-// university, its terms and the recorded SAMA_SYNC_APPLY runs. The trigger
-// button stays disabled until the cron is ported to the Go backend.
+// Cutover: the engine is ported to Go — upload the Sama TSV exports,
+// preview the plan (markdown report), then apply. The plan is always
+// rebuilt server-side from the files; nothing is accepted from the browser.
 
 export function SamaSyncPage() {
   const q = useQuery({ queryKey: ['admin-sama-sync'], queryFn: getSamaSyncStatus, staleTime: 30_000 });
   const st = q.data?.data;
+  const queryClient = useQueryClient();
+  const [enrollFile, setEnrollFile] = useState<File | null>(null);
+  const [studentsFile, setStudentsFile] = useState<File | null>(null);
+  const [term, setTerm] = useState('');
+  const [enc, setEnc] = useState('utf-8');
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<SamaSyncRunResult | null>(null);
+
+  async function run(mode: 'preview' | 'apply') {
+    if (!enrollFile) {
+      setResult({ ok: false, error: 'فایل انتخاب واحد (TSV) انتخاب نشده است.' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await runSamaSync({
+        mode, enc, term: term || st?.currentTermCode || '', enrollFile, studentsFile,
+      });
+      setResult(res);
+      if (mode === 'apply' && res.ok) {
+        void queryClient.invalidateQueries({ queryKey: ['admin-sama-sync'] });
+      }
+    } catch (e) {
+      setResult({ ok: false, error: e instanceof Error ? e.message : 'اجرای همگام‌سازی ناموفق بود.' });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -41,14 +70,55 @@ export function SamaSyncPage() {
       ) : (
         <>
           <Card>
-            <CardContent className="flex flex-wrap items-center gap-3">
-              <Button disabled={!st.available} title={st.available ? undefined : 'موتور اجرا روی سرور (cron) فعال نیست'}>
-                ▶ اجرای همگام‌سازی
-              </Button>
-              {!st.available ? (
-                <span className="text-xs font-bold text-muted-foreground">
-                  موتور اجرای هفتگی سما روی نسخهٔ فعلی فعال نیست؛ اجرا باید از سرور انجام شود. این صفحه وضعیت و سوابق را نشان می‌دهد.
-                </span>
+            <CardContent className="space-y-3">
+              <h2 className="text-sm font-black">اجرای همگام‌سازی (آپلود خروجی سما)</h2>
+              <div className="flex flex-wrap items-end gap-3 text-xs">
+                <label className="space-y-1">
+                  <span className="block font-bold">فایل انتخاب واحد (TSV) *</span>
+                  <input type="file" accept=".txt,.tsv,.csv" onChange={(e) => setEnrollFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <label className="space-y-1">
+                  <span className="block font-bold">فایل دانشجویان (اختیاری)</span>
+                  <input type="file" accept=".txt,.tsv,.csv" onChange={(e) => setStudentsFile(e.target.files?.[0] ?? null)} />
+                </label>
+                <label className="space-y-1">
+                  <span className="block font-bold">ترم</span>
+                  <select value={term} onChange={(e) => setTerm(e.target.value)} className="rounded border px-2 py-1">
+                    <option value="">(از فایل / ترم جاری)</option>
+                    {st.terms.map((t) => (
+                      <option key={t.termCode} value={t.termCode}>{t.termCode} — {t.title}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="block font-bold">انکودینگ</span>
+                  <select value={enc} onChange={(e) => setEnc(e.target.value)} className="rounded border px-2 py-1">
+                    <option value="utf-8">UTF-8</option>
+                    <option value="windows-1256">Windows-1256</option>
+                  </select>
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button disabled={busy || !st.available} onClick={() => void run('preview')}>
+                  پیش‌نمایش (بدون نوشتن)
+                </Button>
+                <Button disabled={busy || !st.available} onClick={() => void run('apply')}>
+                  ▶ اجرا
+                </Button>
+                {busy ? <span className="text-xs text-muted-foreground">در حال اجرا…</span> : null}
+              </div>
+              {result ? (
+                <div className="space-y-2">
+                  {result.error ? (
+                    <p role="alert" className="text-xs font-bold text-red-600">{result.error}</p>
+                  ) : null}
+                  {result.summary ? <p className="text-xs font-bold">{result.summary}</p> : null}
+                  {result.markdown ? (
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted p-3 text-[11px] leading-5" dir="rtl">
+                      {result.markdown}
+                    </pre>
+                  ) : null}
+                </div>
               ) : null}
             </CardContent>
           </Card>
