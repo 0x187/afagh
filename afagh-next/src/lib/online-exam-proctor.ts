@@ -10,7 +10,8 @@ import {
 import { getStudentByUser, type SessionUser } from '@/lib/auth';
 import { loadExamForUser, resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
 import { auditChain } from '@/lib/audit-chain';
-import { ensureBucket, presignGet, putArchiveObject, removeArchiveObject } from '@/lib/objectStore';
+import { ensureBucket, putArchiveObject, removeArchiveObject } from '@/lib/objectStore';
+import { examFileUrl } from '@/lib/exam-file-url';
 import { forceSubmitAsProctor } from '@/lib/online-exam-attempt-engine';
 import {
   buildSebConfigXml, deriveExamKeys, generateQuitPassword, hashKey, quitPasswordHash,
@@ -650,11 +651,9 @@ export async function listWebcamShots(
       .orderBy(desc(online_exam_webcam_shots.at))
       .limit(Math.min(40, Math.max(1, limit)));
 
-    const shots: { id: number; at: string; url: string; trigger: string }[] = [];
-    for (const r of rows) {
-      const url = await presignGet(r.objectKey, 600).catch(() => null);
-      if (url) shots.push({ id: r.id, at: r.at.toISOString(), url, trigger: r.trigger });
-    }
+    const shots: { id: number; at: string; url: string; trigger: string }[] = rows.map(r => ({
+      id: r.id, at: r.at.toISOString(), url: examFileUrl(r.objectKey), trigger: r.trigger,
+    }));
     return { ok: true, shots };
   } catch (e) {
     return fail(e);

@@ -76,6 +76,9 @@ export default function ExamGuard({
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const aliveRef = useRef(true);
+  /** رد وب‌کم فقط یک‌بار در هر تلاش ثبت شود؛ در غیر این صورت چرخهٔ
+   *  off ↔ denied افکت را تکرار و صدها رخداد HIGH می‌ساخت. */
+  const webcamDeniedRef = useRef(false);
 
   const postEvents = useCallback(async (events: { type: string; payload?: Record<string, unknown> }[]) => {
     if (events.length === 0) return;
@@ -225,7 +228,10 @@ export default function ExamGuard({
         void capture('PERIODIC');
       } catch {
         setCamState('denied');
-        void emit('WEBCAM_DENIED', { throttle: false });
+        if (!webcamDeniedRef.current) {
+          webcamDeniedRef.current = true;
+          void emit('WEBCAM_DENIED', { throttle: false });
+        }
       }
     };
 
@@ -246,7 +252,8 @@ export default function ExamGuard({
       if (timerRef.current) window.clearTimeout(timerRef.current);
       streamRef.current?.getTracks().forEach(t => t.stop());
       streamRef.current = null;
-      setCamState('off');
+      // عمداً setCamState('off') در پاک‌سازی نیست: هر بار که افکت به‌خاطر
+      // تغییر emit دوباره اجرا میشد، off → denied چرخه و رخداد تکراری می‌ساخت.
     };
   }, [capture, consent, emit, policy.captureIntervalMs, policy.webcam]);
 
@@ -261,9 +268,9 @@ export default function ExamGuard({
       <video ref={videoRef} muted playsInline className="hidden" />
 
       {notice && (
-        <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between bg-amber-500/95 px-3 py-1.5 text-sm font-bold text-white">
+        <div className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-2 bg-amber-500/95 px-3 py-1.5 text-sm font-bold text-white">
           <span>رخداد ثبت شد: {notice} — این مورد در گزارش مراقب دیده می‌شود.</span>
-          <button onClick={() => setNotice(null)} className="px-3 py-1 text-base">×</button>
+          <button onClick={() => setNotice(null)} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-3 py-1 text-base" aria-label="بستن اعلان">×</button>
         </div>
       )}
 

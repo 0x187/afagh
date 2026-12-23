@@ -75,6 +75,9 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
   const [quitPassword, setQuitPassword] = useState<{ attemptId: number; value: string } | null>(null);
   const [shots, setShots] = useState<{ attemptId: number; name: string; items: { id: number; at: string; url: string; trigger: string }[] } | null>(null);
   const [selected, setSelected] = useState<Row | null>(null);
+  const [incidentFor, setIncidentFor] = useState<Row | null>(null);
+  const [incidentType, setIncidentType] = useState('IDENTITY_DOUBT');
+  const [incidentDesc, setIncidentDesc] = useState('');
   const [onlyIssues, setOnlyIssues] = useState(false);
   const [filter, setFilter] = useState<'ALL' | 'IN_PROGRESS' | 'NOT_STARTED' | 'DONE'>('ALL');
   const offsetRef = useRef(0);
@@ -202,22 +205,30 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     void act({ action: 'FORCE_SUBMIT', attemptId: row.attemptId }, 'ارسال اجباری انجام شد.');
   };
 
-  const onIncident = async (row: Row) => {
+  // نوع تخلف با نام فارسی از فهرست انتخاب می‌شود؛ کد انگلیسی فقط به‌عنوان
+  // مقدار داخلی ذخیره می‌شود و هرگز در رابط کاربری نمایش داده نمی‌شود.
+  const onIncident = (row: Row) => {
     if (row.attemptId == null) return;
-    const type = window.prompt(
-      'نوع تخلف را وارد کنید:\nSEB_MISMATCH | DEVICE_CHANGE | EXTENDED_DISPLAY | WEBCAM_DENIED | TAB_SWITCH | IDENTITY_DOUBT | MULTI_SESSION | OTHER',
-      'IDENTITY_DOUBT',
-    );
-    if (!type) return;
-    const description = window.prompt('توضیح کوتاه (اختیاری):') ?? '';
+    setIncidentType('IDENTITY_DOUBT');
+    setIncidentDesc('');
+    setIncidentFor(row);
+  };
+
+  const submitIncident = async () => {
+    const row = incidentFor;
+    if (!row?.attemptId) return;
     const ok = await askConfirm({
       title: 'ثبت تخلف',
-      body: `ثبت گزارش تخلف «${type.trim()}» برای «${row.studentName}»؟`,
+      body: `ثبت «${INCIDENT_LABELS[incidentType] ?? incidentType}» برای «${row.studentName}»؟`,
       confirmText: 'ثبت',
       danger: true,
     });
     if (!ok) return;
-    void act({ action: 'INCIDENT', attemptId: row.attemptId, type: type.trim(), description }, 'گزارش تخلف ثبت شد.');
+    setIncidentFor(null);
+    void act(
+      { action: 'INCIDENT', attemptId: row.attemptId, type: incidentType, description: incidentDesc.trim() },
+      'گزارش تخلف ثبت شد.',
+    );
   };
 
   const onRotate = async (row: Row) => {
@@ -531,6 +542,44 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
         <p className="text-2xs text-slate-500">
           انتخاب فعلی: {selected.studentName} (#{selected.attemptId})
         </p>
+      )}
+
+      {/* مودال ثبت تخلف — فهرست فارسی به‌جای کدهای انگلیسی window.prompt */}
+      {incidentFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" dir="rtl">
+          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-black text-slate-900">ثبت گزارش تخلف — {incidentFor.studentName}</h2>
+              <button type="button" onClick={() => setIncidentFor(null)} aria-label="بستن"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">×</button>
+            </div>
+            <label className="block text-xs font-bold text-slate-700">
+              نوع تخلف
+              <select value={incidentType} onChange={e => setIncidentType(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm">
+                {Object.entries(INCIDENT_LABELS).map(([code, label]) => (
+                  <option key={code} value={code}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs font-bold text-slate-700">
+              توضیح کوتاه (اختیاری)
+              <textarea value={incidentDesc} onChange={e => setIncidentDesc(e.target.value)} rows={3}
+                placeholder="جزئیاتی که مراقب ثبت کند…"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
+            </label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => void submitIncident()} disabled={busy}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                ثبت تخلف
+              </button>
+              <button type="button" onClick={() => setIncidentFor(null)}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">
+                انصراف
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

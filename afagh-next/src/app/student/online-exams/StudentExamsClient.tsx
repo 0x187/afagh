@@ -9,7 +9,7 @@ import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
 import { askConfirm } from '@/lib/ui-feedback';
 import { createObjectionAction, createReviewRequestAction } from './actions';
 import { reviewStatusLabel } from '@/lib/grade-objection-core';
-import NotificationsBell from './NotificationsBell';
+import NotificationBell from '@/components/notifications/NotificationBell';
 
 export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] }) {
   const router = useRouter();
@@ -96,7 +96,12 @@ const conditionBadges = (r: StudentExamRow) => (
       );
     }
     if (r.lastAttemptId) {
-      const hasGrade = r.lastScore != null;
+      // اعتراض فقط وقتی فعال است که استاد تصحیح را کامل کرده باشد — نه
+      // به‌محض ارسال پاسخ‌ها (submitCore نمرهٔ خودکار عینی‌ها را حتی در تلاش
+      // SUBMITTED می‌نویسد). نمایش عدد نمره تابع resultPolicy است، ولی
+      // امکان اعتراض به نمرهٔ تصحیح‌شده به انتشار نتیجه موکول نمیشود.
+      const graded = r.gradedAttemptId != null;
+      const hasVisibleGrade = graded && r.resultVisible && r.lastScore != null;
       const appealOpen = r.appealStatus != null && !['OBJECTION_ANSWERED', 'NO_CHANGE', 'RESOLVED', 'REJECTED'].includes(r.appealStatus);
       const appealClosed = r.appealStatus != null && !appealOpen;
       // اعتراض موقت پاسخ داده شده و اکنون نمرات نهایی شده: مسیر بازبینی جداگانه باز است.
@@ -107,9 +112,13 @@ const conditionBadges = (r: StudentExamRow) => (
       return (
         <span className="flex flex-col items-center gap-1">
           <span className="text-sm text-slate-500">
-            {hasGrade ? `نمرهٔ ثبت‌شده: ${r.lastScore}` : 'ثبت‌شده — در انتظار تصحیح'}
+            {hasVisibleGrade
+              ? `نمرهٔ ثبت‌شده: ${r.lastScore}`
+              : graded
+                ? 'تصحیح شد — در انتظار انتشار نتیجه'
+                : 'ارسال‌شده — در انتظار تصحیح استاد'}
           </span>
-          {hasGrade && r.gradedAttemptId != null && canSubmitNew && (
+          {graded && canSubmitNew && (
             <button
               onClick={() => { setAppealFor(r); setAppealKind(nextKind); }}
               className="text-xs font-bold text-amber-800 underline">
@@ -139,7 +148,7 @@ const conditionBadges = (r: StudentExamRow) => (
             <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
             <p className="text-xs text-slate-500">آزمون‌های درس‌هایی که ثبت‌نام کرده‌اید — با تایمردر سرور و ذخیرهٔ خودکار</p>
           </div>
-          <NotificationsBell />
+          <NotificationBell variant="panel" />
         </div>
       </div>
 
@@ -169,7 +178,7 @@ const conditionBadges = (r: StudentExamRow) => (
             <div className="mt-1 text-sm text-slate-600">
               {r.startAt ? formatJalaliDateTime(r.startAt) : '—'} تا {r.endAt ? formatJalaliDateTime(r.endAt) : '—'}
             </div>
-            {r.lastPercentage != null && <div className="mt-1 text-sm text-emerald-700">آخرین نمره: {r.lastPercentage}٪</div>}
+            {r.resultVisible && r.lastPercentage != null && <div className="mt-1 text-sm text-emerald-700">آخرین نمره: {r.lastPercentage}٪</div>}
             <div className="mt-3">{actionFor(r)}</div>
           </div>
         ))}
@@ -209,7 +218,7 @@ const conditionBadges = (r: StudentExamRow) => (
                 <td className="p-2.5 text-sm text-slate-600">{r.durationMinutes} دقیقه</td>
                 <td className="p-2.5 text-sm text-slate-600">
                   {r.attemptsUsed}/{r.attemptsAllowed}
-                  {r.lastPercentage != null && <span className="mr-2 text-emerald-700">· {r.lastPercentage}٪</span>}
+                  {r.resultVisible && r.lastPercentage != null && <span className="mr-2 text-emerald-700">· {r.lastPercentage}٪</span>}
                 </td>
                 <td className="p-2.5 text-center">{actionFor(r)}</td>
               </tr>

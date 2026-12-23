@@ -12,7 +12,7 @@ import type { SessionUser } from '@/lib/auth';
 import { auditChain } from '@/lib/audit-chain';
 import { notifyUserMultichannel } from '@/lib/messaging';
 import { createLogger } from '@/lib/logger';
-import { presignGet } from '@/lib/objectStore';
+import { examFileUrl } from '@/lib/exam-file-url';
 import { gradeQuestion } from '@/lib/online-exam-grading';
 import { analyzeItems, examSummaryOf, scoreDistribution, type AnalysisRow } from '@/lib/online-exam-analysis';
 import { asLevelResult, levelDistribution, resolveLevel } from '@/lib/online-exam-levels';
@@ -159,8 +159,8 @@ export async function getAttemptForGrading(
       if (resolved?.kind === 'FILE') {
         const list = resolved.files ?? (resolved.fileId ? [{ id: resolved.fileId, name: 'فایل' }] : []);
         for (const f of list) {
-          try { files.push({ id: f.id, name: f.name, url: await presignGet(f.id, 3600) }); }
-          catch { files.push({ id: f.id, name: f.name, url: '' }); }
+          // لینک امن از طریق اپ (نه presign با میزبان داخلی minio:9000)
+          files.push({ id: f.id, name: f.name, url: examFileUrl(f.id) });
         }
       }
 

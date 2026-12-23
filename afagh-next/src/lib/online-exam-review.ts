@@ -31,21 +31,23 @@ import { db } from '@/db';
 import {
   course_offerings, courses, departments, enrollments, online_exam_attempt_questions,
   online_exam_attempts, online_exam_defs, online_exam_review_requests, staff, students, users,
+  user_notification_prefs,
 } from '@/db/schema';
 import { getStaffByUser, getStudentByUser, type SessionUser } from '@/lib/auth';
 import { PRIVILEGED } from '@/lib/online-exam-access';
-import { examWindowEnded } from '@/lib/online-exam-content-lock';
 import { isOfferingFinalized } from '@/lib/grades/finalize-lock';
 import { logGradeChange } from '@/lib/grade-change-log';
 import { getSetting } from '@/lib/settings';
 import { isSheetReviewWindowOpen } from '@/lib/review-window';
 import { writeAuditEntry } from '@/lib/audit-writer';
+import { notifyUserMultichannel } from '@/lib/messaging';
 import {
   OBJECTION_AUDIT_ACTIONS,
   buildObjectionAuditDetails,
   canAnswerObjectionRule,
   canManageReviewRule,
   canSubmitRegradeRule,
+  isGradedAttempt,
   isUniversityCompatible,
   validateDecisionNote,
   validateObjectionReason,
@@ -96,6 +98,19 @@ async function offeringProfessorId(offeringId: number): Promise<number | null> {
   return prof?.professorId ?? null;
 }
 
+/** اعلان رویداد اعتراض/پاسخ — همیشه درون‌سامانه‌ای (مگر کاربر اعلان‌های آزمون را خاموش کرده)،
+ *  و بیرونی طبق کانال‌های فعال؛ شکست اعلان هرگز ثبت اعتراض/پاسخ را باطل نمیکند. */
+async function notifyReviewEvent(userId: number, eventCode: string, text: string): Promise<void> {
+  try {
+    const [pref] = await db.select({ examEvents: user_notification_prefs.examEvents })
+      .from(user_notification_prefs).where(eq(user_notification_prefs.userId, userId)).limit(1);
+    if (pref && pref.examEvents === 0) return;
+    await notifyUserMultichannel({ userId, eventCode, text });
+  } catch {
+    // fire-and-forget
+  }
+}
+
 /** نمرهٔ «نهایی» برای یک ثبت‌نام: یا ردیف نمره FINALIZED است یا ارائه مهر نهایی خورده */
 async function enrollmentRowFinalized(enrollmentId: number): Promise<boolean> {
   const [en] = await db.select({ gradeStatus: enrollments.gradeStatus })
@@ -138,11 +153,16 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
       .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
       .limit(1);
     if (!att) return fail('تلاش مربوط به شما پیدا نشد.');
-    if (att.score == null) return fail('این تلاش هنوز تصحیح نشده است.');
+    // دکمهٔ اعتراض پیش از تصحیح استاد فعال نیست؛ در سرور هم قفل میشود تا
+    // نمرهٔ خودکارِ تلاش SUBMITTED (پیش از نمره‌گذاری تشریحی) قابل اعتراض نباشد.
+    if (!isGradedAttempt(att.status, att.score)) {
+      return fail('این تلاش هنوز تصحیح نشده است؛ پس از تصحیح استاد، امکان اعتراض فعال میشود.');
+    }
 
     const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, att.examId)).limit(1);
     if (!exam) return fail('آزمون پیدا نشد.');
-    if (!examWindowEnded(exam)) return fail('اعتراض پس از پایان زمان امتحان فعال میشود.');
+    // پیش‌تر شرط «پایان پنجرهٔ آزمون» مانع اعتراض میشد حتی وقتی استاد تصحیح
+    // کرده بود؛ اکنون ملاک صرفاً کامل‌شدن تصحیح است (نه پایان پنجرهٔ آزمون).
 
     const offeringId = await offeringOfEnrollment(att.enrollmentId);
     const finalized = (await isOfferingFinalized(offeringId)) || (await enrollmentRowFinalized(att.enrollmentId));
@@ -156,6 +176,7 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
 
     const professorId = await offeringProfessorId(offeringId);
     if (professorId == null) return fail('استاد این درس یافت نشد؛ با کارشناس آموزش تماس بگیرید.');
+    const [profRow] = await db.select({ userId: staff.userId }).from(staff).where(eq(staff.id, professorId)).limit(1);
 
     const id = await db.transaction(async tx => {
       const [row] = await tx.insert(online_exam_review_requests).values({
@@ -187,6 +208,15 @@ export async function createObjectionOnline(user: SessionUser, attemptId: number
       });
       return row.id;
     });
+    // رساندن اعتراض به استاد: اعلان درون‌سامانه‌ای (زنگ تعلق به همان استادِ
+    // ارائهٔ دانشجو) + کانال‌های فعال، بدون آن‌که شکست اعلان، اعتراض را باطل کند.
+    if (profRow?.userId) {
+      void notifyReviewEvent(
+        profRow.userId,
+        'EXAM_OBJECTION_RECEIVED',
+        `اعتراض به نمرهٔ آزمون «${exam.title}» از ${user.name} ثبت شد (شمارهٔ پرونده: #${id}). برای پاسخ به «اعتراض و بازبینی» مراجعه کنید.`,
+      );
+    }
     return { ok: true, data: { id } };
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت اعتراض ناموفق بود.');
@@ -219,6 +249,7 @@ export async function createObjectionOffline(user: SessionUser, enrollmentId: nu
 
     const professorId = await offeringProfessorId(enrollment.offeringId);
     if (professorId == null) return fail('استاد این درس یافت نشد؛ با کارشناس آموزش تماس بگیرید.');
+    const [profRow] = await db.select({ userId: staff.userId }).from(staff).where(eq(staff.id, professorId)).limit(1);
 
     const id = await db.transaction(async tx => {
       const [row] = await tx.insert(online_exam_review_requests).values({
@@ -248,6 +279,16 @@ export async function createObjectionOffline(user: SessionUser, enrollmentId: nu
       });
       return row.id;
     });
+    if (profRow?.userId) {
+      const [courseRow] = await db.select({ title: courses.title })
+        .from(course_offerings).innerJoin(courses, eq(courses.id, course_offerings.courseId))
+        .where(eq(course_offerings.id, enrollment.offeringId)).limit(1);
+      void notifyReviewEvent(
+        profRow.userId,
+        'EXAM_OBJECTION_RECEIVED',
+        `اعتراض به نمرهٔ درس «${courseRow?.title ?? '—'}» از ${user.name} ثبت شد (شمارهٔ پرونده: #${id}). برای پاسخ به «اعتراض و بازبینی» مراجعه کنید.`,
+      );
+    }
     return { ok: true, data: { id } };
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت اعتراض ناموفق بود.');
@@ -266,7 +307,9 @@ export async function createReviewOnline(user: SessionUser, attemptId: number, r
       .where(and(eq(online_exam_attempts.id, attemptId), eq(online_exam_attempts.studentId, student.id)))
       .limit(1);
     if (!att) return fail('تلاش مربوط به شما پیدا نشد.');
-    if (att.score == null) return fail('این تلاش هنوز تصحیح نشده است.');
+    if (!isGradedAttempt(att.status, att.score)) {
+      return fail('این تلاش هنوز تصحیح نشده است؛ پس از تصحیح استاد، امکان درخواست بازبینی فعال میشود.');
+    }
 
     const [exam] = await db.select().from(online_exam_defs).where(eq(online_exam_defs.id, att.examId)).limit(1);
     if (!exam) return fail('آزمون پیدا نشد.');
@@ -397,7 +440,7 @@ export async function answerObjection(user: SessionUser, requestId: number, repl
     const replyText = replyCheck.value;
     const st = await getStaffByUser(user.id);
     if (!st) return fail('پروندهٔ شما استاد نیست.');
-    return await db.transaction(async tx => {
+    const res = await db.transaction(async tx => {
       const [req] = await tx.select().from(online_exam_review_requests)
         .where(eq(online_exam_review_requests.id, requestId))
         .limit(1);
@@ -442,8 +485,20 @@ export async function answerObjection(user: SessionUser, requestId: number, repl
           hasReply: true,
         }),
       });
-      return { ok: true as const, data: { id: requestId } };
+      return { ok: true as const, data: { id: requestId, studentId: req.studentId } };
     });
+    if (res.ok) {
+      const [stuRow] = await db.select({ userId: students.userId })
+        .from(students).where(eq(students.id, res.data.studentId)).limit(1);
+      if (stuRow?.userId) {
+        void notifyReviewEvent(
+          stuRow.userId,
+          'EXAM_OBJECTION_ANSWERED',
+          `استاد به اعتراض شما (پروندهٔ #${requestId}) پاسخ داد. برای مشاهدهٔ پاسخ به «اعتراض و بازبینی» مراجعه کنید.`,
+        );
+      }
+    }
+    return res.ok ? { ok: true as const, data: { id: res.data.id } } : res;
   } catch (e) {
     return fail(e instanceof Error ? e.message : 'ثبت پاسخ ناموفق بود.');
   }

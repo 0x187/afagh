@@ -279,4 +279,34 @@ const engine = read('src/lib/online-exam-attempt-engine.ts');
 ok('کوئری آزمون نوع آخرین درخواست را هم برمی‌گرداند',
   engine.includes('as "appeal_kind"') && engine.includes('appealKind:'));
 
+// ── قفل اعتراض به «پس از تصحیح استاد» (نه به‌محض ارسال) ──────────────────────
+import { isGradedAttempt } from '../src/lib/grade-objection-core';
+ok('تلاش SUBMITTED حتی با نمرهٔ خودکار، تصحیح‌شده محسوب نمیشود',
+  isGradedAttempt('SUBMITTED', 1) === false);
+ok('تلاش GRADING تصحیح‌شده محسوب نمیشود',
+  isGradedAttempt('GRADING', 5) === false);
+ok('تلاش GRADED با نمره، تصحیح‌شده محسوب میشود',
+  isGradedAttempt('GRADED', 1) === true);
+ok('تلاش PUBLISHED با نمره، تصحیح‌شده محسوب میشود',
+  isGradedAttempt('PUBLISHED', '12.5') === true);
+ok('تلاش GRADED بدون نمره تصحیح‌شده محسوب نمیشود',
+  isGradedAttempt('GRADED', null) === false);
+
+const reviewCore = read('src/lib/online-exam-review.ts');
+ok('اعتراض آنلاین به تصحیح کامل استاد قفل شده است (نه پایان پنجرهٔ آزمون)',
+  reviewCore.includes('isGradedAttempt(att.status, att.score)')
+  && !reviewCore.includes('examWindowEnded'));
+ok('اعتراض به استاد اعلان میشود و پاسخ آن به دانشجو اعلان میگردد',
+  reviewCore.includes("'EXAM_OBJECTION_RECEIVED'") && reviewCore.includes("'EXAM_OBJECTION_ANSWERED'"));
+const examsRow = read('src/lib/online-exam-attempt-engine.ts');
+ok('فهرست آزمون فقط تلاش GRADED/PUBLISHED را مبنای نمره و اعتراض میگیرد',
+  examsRow.includes("a.status in ('GRADED','PUBLISHED')") && examsRow.includes('resultVisible:'));
+const fileRoute = read('src/app/api/exam/file/route.ts');
+ok('فایل پاسخ و وب‌کم از طریق مسیر امن اپ سرو میشود، نه لینک داخلی MinIO',
+  fileRoute.includes('S3.getObject(ARCHIVE_BUCKET, key)')
+  && fileRoute.includes('exam-answers') && fileRoute.includes('exam-webcam'));
+ok('دیگر از presignGet برای فایل‌های آزمون استفاده نمیشود',
+  !examsClient.includes('minio:9000') && !read('src/lib/online-exam-grading-engine.ts').includes('presignGet')
+  && !read('src/lib/online-exam-proctor.ts').includes('presignGet'));
+
 console.log(`\n${n} assertions passed ✓`);
