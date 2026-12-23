@@ -718,3 +718,38 @@ export async function getStudentRank(): Promise<StudentRankData> {
   const res = await apiGet<{ ok: boolean; data: StudentRankData }>('/student/rank');
   return res.data;
 }
+
+// ── Student print forms ──
+
+export type PrintFormKindMeta = {
+  code: string; title: string; hint: string; intro: string;
+  clauses: string[]; signatureLabels: string[];
+};
+export type PrintFormData = {
+  meta: {
+    kind: string; title: string; copy: string; copyLabel: string;
+    version: string; generatedAtIso: string; generatedAtJalali: string;
+    generatedDateJalali: string; watermarkText: string; universityTitle: string;
+    signatureLabels: string[]; filename: string; intro: string; hint: string;
+    clauses: string[];
+  };
+  rows: Array<{ key: string; label: string; value: string; sensitive: boolean }>;
+  history: {
+    total: number;
+    recent: Array<{
+      id: number; kind: string; copy: string; version: string;
+      generatedAtIso: string; generatedAtJalali: string;
+    }>;
+  } | null;
+  kinds: PrintFormKindMeta[];
+};
+
+export async function getStudentPrintForm(
+  studentId: string, kind: string, copy: string,
+): Promise<PrintFormData> {
+  const q = new URLSearchParams({ studentId, kind });
+  if (copy) q.set('copy', copy);
+  const res = await apiGet<{ ok: boolean; data: PrintFormData }>(
+    `/admin/students/print-forms?${q.toString()}`);
+  return res.data;
+}

@@ -175,6 +175,9 @@ const AdminDegreePrintPage = lazyNamed(() => import('@/routes/admin/RemainingAdm
 const ProfessorFinanceDocumentsPage = lazyNamed(() => import('@/routes/professor/FinanceDocumentsPage'), 'ProfessorFinanceDocumentsPage');
 const StudentAccessPage = lazyNamed(() => import('@/routes/student/AccessRankPages'), 'StudentAccessPage');
 const StudentRankPage = lazyNamed(() => import('@/routes/student/AccessRankPages'), 'StudentRankPage');
+const AdminStudentPrintFormsPage = lazyNamed(() => import('@/routes/admin/PrintFormsPage'), 'AdminStudentPrintFormsPage');
+const StudentTermTranscriptPage = lazyNamed(() => import('@/routes/student/TermTranscriptPage'), 'StudentTermTranscriptPage');
+const AdminReportDetailPage = lazyNamed(() => import('@/routes/admin/EduReportsPage'), 'AdminReportDetailPage');
 
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
@@ -376,6 +379,10 @@ export function App() {
           <Route path="professor/finance-documents" element={<ProfessorFinanceDocumentsPage />} />
           <Route path="student/access" element={<StudentAccessPage />} />
           <Route path="student/rank" element={<StudentRankPage />} />
+          <Route path="admin/students/print-forms" element={<AdminStudentPrintFormsPage />} />
+          <Route path="student/transcript/term" element={<StudentTermTranscriptPage />} />
+          <Route path="student/finance/transcript" element={<StudentFinancePage />} />
+          <Route path="admin/reports/:id" element={<AdminReportDetailPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

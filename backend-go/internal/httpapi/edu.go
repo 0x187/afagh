@@ -92,6 +92,9 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	// ── Wave E: student access rules + rank ──
 	r.GET("/student/access", a.eduStudentAccess)
 	r.GET("/student/rank", a.eduStudentRank)
+
+	// ── Wave E: student print forms ──
+	r.GET("/admin/students/print-forms", a.eduStudentPrintForm)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -1202,6 +1205,26 @@ func (a *EduAPI) eduStudentRank(c *gin.Context) {
 		return
 	}
 	data, err := a.Svc.StudentRank(c.Request.Context(), user)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+// ── Student print forms ──
+
+func (a *EduAPI) eduStudentPrintForm(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT", "GRADUATEAFFAIRS"})
+	if user == nil {
+		return
+	}
+	studentID, _ := strconv.ParseInt(c.Query("studentId"), 10, 64)
+	kind := c.Query("kind")
+	if kind == "" {
+		kind = "REGISTRATION"
+	}
+	data, err := a.Svc.GenerateStudentPrintForm(c.Request.Context(), user, a.uniCookie(c), studentID, kind, c.Query("copy"))
 	if err != nil {
 		a.fail(c, err)
 		return
