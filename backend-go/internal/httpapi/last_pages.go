@@ -384,7 +384,7 @@ func (a *LastPagesAPI) lpHandoverFinalize(c *gin.Context) {
 // ─────────────────────────── Offering editor ───────────────────────────
 
 func (a *LastPagesAPI) lpEditorTerms(c *gin.Context) {
-	user := a.require(c, lpEditorRoles)
+	user := a.Admin.requireRolesOrPermission(c, lpEditorRoles, permManageChart)
 	if user == nil {
 		return
 	}
@@ -397,7 +397,7 @@ func (a *LastPagesAPI) lpEditorTerms(c *gin.Context) {
 }
 
 func (a *LastPagesAPI) lpEditorOfferings(c *gin.Context) {
-	user := a.require(c, lpEditorRoles)
+	user := a.Admin.requireRolesOrPermission(c, lpEditorRoles, permManageChart)
 	if user == nil {
 		return
 	}
@@ -411,7 +411,7 @@ func (a *LastPagesAPI) lpEditorOfferings(c *gin.Context) {
 }
 
 func (a *LastPagesAPI) lpEditorMeta(c *gin.Context) {
-	user := a.require(c, lpEditorRoles)
+	user := a.Admin.requireRolesOrPermission(c, lpEditorRoles, permManageChart)
 	if user == nil {
 		return
 	}
@@ -429,7 +429,7 @@ func (a *LastPagesAPI) lpEditorMeta(c *gin.Context) {
 }
 
 func (a *LastPagesAPI) lpEditorSave(c *gin.Context) {
-	user := a.require(c, lpEditorRoles)
+	user := a.Admin.requireRolesOrPermission(c, lpEditorRoles, permManageChart)
 	if user == nil {
 		return
 	}
@@ -446,7 +446,7 @@ func (a *LastPagesAPI) lpEditorSave(c *gin.Context) {
 }
 
 func (a *LastPagesAPI) lpEditorExpertAdd(c *gin.Context) {
-	user := a.require(c, lpEditorRoles)
+	user := a.Admin.requireRolesOrPermission(c, lpEditorRoles, permManageChart)
 	if user == nil {
 		return
 	}
@@ -466,7 +466,7 @@ func (a *LastPagesAPI) lpEditorExpertAdd(c *gin.Context) {
 }
 
 func (a *LastPagesAPI) lpEditorExpertRemove(c *gin.Context) {
-	user := a.require(c, lpEditorRoles)
+	user := a.Admin.requireRolesOrPermission(c, lpEditorRoles, permManageChart)
 	if user == nil {
 		return
 	}

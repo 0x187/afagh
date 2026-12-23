@@ -94,7 +94,7 @@ func (a *AdminAPI) studentCardRevoke(c *gin.Context) {
 }
 
 func (a *AdminAPI) studentCardPrint(c *gin.Context) {
-	user := a.requireRoles(c, cardPrintRoles)
+	user := a.requireRolesOrPermission(c, cardPrintRoles, permViewDossier)
 	if user == nil {
 		return
 	}

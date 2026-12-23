@@ -24,8 +24,7 @@ import (
 // Role sets — the viewer roles of the students page + the admin-only sets.
 var (
 	// dossierViewerRoles is the requireRoleOrPermission set of page.tsx
-	// (roles OR the students:view_dossier permission; permission checks are
-	// handled by the RBAC layer, here the role set is enforced).
+	// (roles OR the students:view_dossier permission — permissions.go).
 	dossierViewerRoles = []string{"ADMIN", "EDU_EXPERT", "ARCHIVE_EXPERT", "MILITARY_OFFICER", "GRADUATEAFFAIRS"}
 	dossierAdminRoles  = []string{"ADMIN"}
 	dossierGradeRoles  = []string{"ADMIN", "GRADUATEAFFAIRS"}
@@ -101,7 +100,7 @@ func (a *AdminAPI) dossierOK(c *gin.Context, payload gin.H) {
 // ── list / meta / dossier ──
 
 func (a *AdminAPI) dossierList(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -127,7 +126,7 @@ func (a *AdminAPI) dossierList(c *gin.Context) {
 }
 
 func (a *AdminAPI) dossierMeta(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -140,7 +139,7 @@ func (a *AdminAPI) dossierMeta(c *gin.Context) {
 }
 
 func (a *AdminAPI) dossierStudent(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -159,7 +158,7 @@ func (a *AdminAPI) dossierStudent(c *gin.Context) {
 // ── transcript ──
 
 func (a *AdminAPI) dossierTranscript(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -176,7 +175,7 @@ func (a *AdminAPI) dossierTranscript(c *gin.Context) {
 }
 
 func (a *AdminAPI) dossierTranscriptRegulation(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -193,7 +192,7 @@ func (a *AdminAPI) dossierTranscriptRegulation(c *gin.Context) {
 }
 
 func (a *AdminAPI) dossierCohortStats(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -216,7 +215,7 @@ func (a *AdminAPI) dossierCohortStats(c *gin.Context) {
 // dossierTranscriptQR ports /api/admin/students/transcript-qr — the verify QR
 // block of the official transcript (a missing key must not break the transcript).
 func (a *AdminAPI) dossierTranscriptQR(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -289,7 +288,7 @@ func (e *dossierError) Error() string { return e.msg }
 // ── staff bundle ──
 
 func (a *AdminAPI) dossierStaffList(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -379,7 +378,7 @@ func (a *AdminAPI) dossierSetGrade(c *gin.Context) {
 // ── regulation ──
 
 func (a *AdminAPI) dossierSetRegulation(c *gin.Context) {
-	user := a.requireRoles(c, dossierViewerRoles)
+	user := a.requireRolesOrPermission(c, dossierViewerRoles, permViewDossier)
 	if user == nil {
 		return
 	}
