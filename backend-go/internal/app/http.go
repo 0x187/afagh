@@ -97,6 +97,10 @@ func (a *App) buildHTTP() {
 		Settings: a.settings,
 		Limiter:  a.limiter,
 	}).Register(g)
+	// ── Wave D communications: applicant portal, announcements, message
+	// center, polls, org posts, term windows, supervisor reviews, welfare,
+	// document requests, request policies, notification prefs ──
+	(&httpapi.CommsAPI{AdminAPI: a.adminAPI, Limiter: a.limiter, Production: a.production}).RegisterComms(g)
 }
 
 // buildServer wraps the gin engine in the strangler edge and creates the

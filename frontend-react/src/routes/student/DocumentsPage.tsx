@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits } from '@/lib/fa';
 import { getStudentDocuments } from '@/lib/student-api';
+import { StudentDocRequestsSection } from '@/routes/comms/UserCommsPages';
 
 // ═══ My documents — port of student/documents ═══
 const STATUS_FA: Record<string, string> = {
@@ -89,6 +90,8 @@ export function StudentDocumentsPage() {
           ))}
         </div>
       )}
+      {/* Wave D: document requests */}
+      <StudentDocRequestsSection />
     </div>
   );
 }

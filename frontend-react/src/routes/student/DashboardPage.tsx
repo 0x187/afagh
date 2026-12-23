@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber, faRial } from '@/lib/fa';
 import { getStudentDashboard } from '@/lib/student-api';
 import { studentExams } from '@/lib/online-exam-api'; // online exams (wave B)
+import { AnnouncementsBanner, NotificationsCard } from '@/routes/comms/UserCommsPages';
 
 // ═══ Student dashboard — port of student/page.tsx ═══
 
@@ -43,6 +44,10 @@ const QUICK_LINKS: QuickLink[] = [
   { to: '/student/requests', label: 'میز خدمات', hint: 'درخواست مرخصی، حذف ترم و کمیسیون', icon: ClipboardList, tone: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300' },
   { to: '/student/chart', label: 'چارت درسی', hint: 'دروس پایه، اصلی، تخصصی و عمومی', icon: Map, tone: 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300' },
   { to: '/student/documents', label: 'مدارک', hint: 'مدرک دیپلم، کارت ملی و تعهدنامه', icon: FolderOpen, tone: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
+  // Wave D communications
+  { to: '/student/messages', label: 'پیام‌های من', hint: 'صندوق پیام مرکز پیام دانشگاه', icon: ClipboardList, tone: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
+  { to: '/student/polls', label: 'نظرسنجی و انتخابات', hint: 'رأی‌گیری ناشناس', icon: ClipboardList, tone: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
+  { to: '/student/welfare', label: 'درخواست رفاهی', hint: 'وام، خوابگاه و کمک‌هزینه', icon: UserRound, tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
 ];
 
 function faDate(value: string | null): string {
@@ -148,6 +153,9 @@ export function StudentDashboardPage() {
       ) : null}
 
       <OnlineExamDashboardCard />
+      {/* Wave D: announcements + notifications */}
+      <AnnouncementsBanner audience="STUDENT" />
+      <NotificationsCard />
 
       {/* Quick links */}
       <section className="space-y-3">

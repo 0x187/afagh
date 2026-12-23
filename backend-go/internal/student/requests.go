@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"backend-go/internal/comms"
 	"backend-go/internal/jalali"
 	"backend-go/internal/safeinput"
 )
@@ -261,6 +262,12 @@ func (s *Service) SubmitRequest(ctx context.Context, userID, studentID int64, pr
 		select id, title, coalesce("feeAmount",0) from process_definitions where code = $1 and "isActive" = 1 limit 1`,
 		processCode).Scan(&procID, &procTitle, &fee); err != nil {
 		return SubmitRequestResult{Error: "فرآیند مورد نظر یافت نشد."}
+	}
+	// Wave D (0169): request-policy enforcement, as in Next submitStudentRequest.
+	var studentUni *int64
+	_ = s.Pool.QueryRow(ctx, `select "universityId" from students where id = $1`, studentID).Scan(&studentUni)
+	if msg := comms.AssertRequestPolicy(ctx, s.Pool, studentUni, procID, studentID, clean.Data, time.Now()); msg != "" {
+		return SubmitRequestResult{Error: msg}
 	}
 	var firstStepID *int64
 	var firstStepTitle, firstStepRole string

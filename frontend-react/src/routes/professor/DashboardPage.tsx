@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber } from '@/lib/fa';
 import { getProfessorDashboard, type ProfScheduleRow } from '@/lib/professor-api';
 import { listExams } from '@/lib/online-exam-api'; // online exams (wave B)
+import { AnnouncementsBanner, NotificationsCard } from '@/routes/comms/UserCommsPages';
 
 // ═══ Professor dashboard — port of professor/page.tsx ═══
 
@@ -50,6 +51,9 @@ const QUICK = [
   { to: '/professor/availability', label: 'ساعات حضور', icon: CalendarDays, tone: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300' },
   { to: '/professor/contract', label: 'قرارداد تدریس', icon: FileSignature, tone: 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300' },
   { to: '/professor/broadcast', label: 'پیام به کلاس', icon: Wallet, tone: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
+  // Wave D communications
+  { to: '/professor/messages', label: 'صندوق پیام‌ها', icon: ClipboardList, tone: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
+  { to: '/professor/polls', label: 'نظرسنجی و انتخابات', icon: BookOpenCheck, tone: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
 ];
 
 
@@ -90,6 +94,9 @@ export function ProfessorDashboardPage() {
 
   return (
     <div className="space-y-5">
+      {/* Wave D: announcements + notifications */}
+      <AnnouncementsBanner audience="PROFESSOR" />
+      <NotificationsCard />
       <Card className="overflow-hidden border-0 bg-gradient-to-l from-indigo-700 via-indigo-600 to-sky-600 text-white shadow-lg">
         <CardContent className="flex flex-wrap items-center gap-4 p-5">
           <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">

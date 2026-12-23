@@ -20,6 +20,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"backend-go/internal/comms"
 )
 
 // Settings is the minimal settings dependency.
@@ -613,6 +615,7 @@ type AdvanceResult struct {
 	NextStepTitle     string `json:"nextStepTitle,omitempty"`
 	CertificateNumber string `json:"certificateNumber,omitempty"`
 	TargetRole        string `json:"targetRole,omitempty"`
+	RequiredPostID    *int64 `json:"requiredPostId,omitempty"` // Wave D org-post gate (0178)
 }
 
 // ActionResult is the action response.
@@ -671,6 +674,21 @@ func (e *Engine) AdvanceWorkflowStep(ctx context.Context, requestID int64, actor
 	}
 	if terminalStatuses[status] {
 		return &ActionResult{Result: &AdvanceResult{Status: "ALREADY_FINAL"}}, nil
+	}
+
+	// Wave D (0178): org-post gate — if the current step requires a post,
+	// the actor must actively hold it in their university (Next
+	// advanceWorkflowStep POST_REQUIRED; fail-open without actor/step).
+	if currentStepID != nil && actor.UserID > 0 {
+		var requiredPostID *int64
+		_ = tx.QueryRow(ctx, `select "requiredPostId" from process_steps where id = $1`, *currentStepID).Scan(&requiredPostID)
+		if requiredPostID != nil && *requiredPostID > 0 {
+			var actorUni *int64
+			_ = tx.QueryRow(ctx, `select "universityId" from users where id = $1`, actor.UserID).Scan(&actorUni)
+			if actorUni == nil || !comms.HasActivePost(ctx, e.Pool, actor.UserID, *actorUni, *requiredPostID, now) {
+				return &ActionResult{Result: &AdvanceResult{Status: "POST_REQUIRED", RequiredPostID: requiredPostID}}, nil
+			}
+		}
 	}
 
 	var stepTitle, stepTimeoutRole *string
