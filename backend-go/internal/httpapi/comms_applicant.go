@@ -550,6 +550,35 @@ func (a *CommsAPI) applicantSaveStep(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	expected := a.expectedFields(ctx, *sub)
+	// Locked fields are built server-side (Next saveApplicantStepAction):
+	// the client never supplies national code / education ids / versions.
+	switch step {
+	case "IDENTITY":
+		mobile := snapFormStr(in.Payload, "mobile")
+		if strings.TrimSpace(mobile) == "" {
+			mobile = expected.Mobile
+		}
+		in.Payload = map[string]any{
+			"nationalCode": comms.NormalizeNationalCode(expected.NationalCode),
+			"fullName":     expected.FullName,
+			"mobile":       mobile,
+		}
+	case "EDUCATION":
+		deref := func(p *int64) int64 {
+			if p == nil {
+				return 0
+			}
+			return *p
+		}
+		in.Payload = map[string]any{
+			"majorId": deref(expected.MajorID), "entryYear": deref(expected.EntryYear),
+			"degreeLevelId": deref(expected.DegreeLevelID),
+		}
+	case "CONFIRM":
+		in.Payload["consentVersion"] = comms.ApplicantConsentVersion
+		in.Payload["dpiaVersion"] = comms.ApplicantDpiaVersion
+		in.Payload["privacyVersion"] = comms.ApplicantPrivacyVersion
+	}
 	if step == "FOREIGN" && !comms.IsForeignSnapshot(sub.Form) {
 		commsFail(c, http.StatusBadRequest, "مرحلهٔ اطلاعات اتباع خارجی برای این پرونده کاربرد ندارد.")
 		return
