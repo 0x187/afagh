@@ -34,9 +34,11 @@ func (a *CutoverAPI) Register(r gin.IRouter) {
 	r.GET("/api/auth/gov-sso/start", a.govStart)
 	r.GET("/api/auth/gov-sso/callback", a.govCallback)
 	// Payment
+	r.GET("/payment/config", a.paymentConfig)
 	r.POST("/payment/start", a.paymentStart)
 	r.GET("/payment/callback", a.paymentCallback)
 	r.GET("/payment/status", a.paymentStatus)
+	r.GET("/api/payment/config", a.paymentConfig)
 	r.POST("/api/payment/start", a.paymentStart)
 	r.GET("/api/payment/callback", a.paymentCallback)
 	r.GET("/api/payment/status", a.paymentStatus)
@@ -251,4 +253,21 @@ func truncateRunes(s string, n int) string {
 		return string(r[:n])
 	}
 	return s
+}
+
+// paymentConfig tells the student finance page whether online payment is
+// usable, so it can disable the pay action with a clear message when no
+// gateway is configured. No gateway secrets are exposed.
+func (a *CutoverAPI) paymentConfig(c *gin.Context) {
+	user := a.guardStudent(c)
+	if user == nil {
+		if a.currentUser(c) != nil {
+			paymentFail(c, http.StatusForbidden, "این بخش فقط برای دانشجویان در دسترس است.")
+		} else {
+			paymentFail(c, http.StatusUnauthorized, "برای پرداخت آنلاین باید وارد سامانه شوید.")
+		}
+		return
+	}
+	configured, msg := a.Payment.GatewayConfigured(c.Request.Context(), user.ID)
+	c.JSON(http.StatusOK, gin.H{"ok": true, "configured": configured, "message": msg})
 }

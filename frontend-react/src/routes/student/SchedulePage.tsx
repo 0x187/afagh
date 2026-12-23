@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { collapseCalendarEntries, filterByWeek, type CalendarWeekFilter } from '@/lib/calendar-layout';
 import { faDigits } from '@/lib/fa';
 import { getStudentSchedule, type StudentScheduleCourse } from '@/lib/student-api';
+import { DropCourseButtons } from './DropCourseButtons';
 
 // ═══ Student weekly schedule — port of student/schedule (server + ScheduleClient) ═══
 // Data from /api/v2/student/schedule; layout via the calendar-layout core.
@@ -150,6 +151,9 @@ export function StudentSchedulePage() {
                   <Badge variant={c.status === 'WAITLISTED' ? 'warning' : 'success'}>
                     {STATUS_LABELS[c.status] ?? c.status}
                   </Badge>
+                </div>
+                <div className="mt-2">
+                  <DropCourseButtons enrollmentId={c.enrollmentId} title={c.title} status={c.status} />
                 </div>
                 {c.classes.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] text-muted-foreground">

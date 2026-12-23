@@ -54,6 +54,8 @@ func (a *AdminAPI) registerFinanceWaveC(r gin.IRouter) {
 	r.POST("/admin/finance/desk/clearance", a.deskClearance)
 	r.POST("/admin/finance/desk/ledger", a.deskRecordLedger)
 	r.POST("/admin/finance/desk/reversal", a.deskReversal)
+	// Wave 2 leftovers: desk embedded editing (FinanceStudentClient)
+	a.registerFinanceDeskManage(r)
 	// ── Legacy faculty/semester financial reports ──
 	r.GET("/admin/finance/reports/faculty-financial", a.facultyFinancial)
 	r.GET("/admin/finance/reports/semester-financial", a.semesterFinancial)

@@ -409,8 +409,10 @@ export async function saveMidtermGrade(offeringId: number, studentId: number, va
   await apiPost('/professor/grades/midterm-score', { offeringId, studentId, value });
 }
 
-export async function submitGradesTemporary(offeringId: number): Promise<void> {
-  await apiPost('/professor/grades/temporary', { offeringId });
+export async function submitGradesTemporary(offeringId: number): Promise<string> {
+  const res = await apiPost<{ ok: boolean; message?: string }>(
+    '/professor/grades/temporary', { offeringId });
+  return res.message ?? 'ثبت موقت نمرات انجام شد.';
 }
 
 export async function requestGradeFinalizeOTP(offeringId: number): Promise<{ devOtp?: string; expiresInSeconds: number }> {
@@ -421,7 +423,21 @@ export async function finalizeGrades(offeringId: number, otp: string): Promise<v
   await apiPost('/professor/grades/finalize', { offeringId, otp });
 }
 
-export async function resolveAppeal(input: { appealId: number; decision: 'ACCEPTED' | 'REJECTED'; newGrade: number | null; reply: string }): Promise<void> {
+export interface AppealComponents {
+  midtermScore: number | null;
+  homeworkScore: number | null;
+  participationScore: number | null;
+  practicalScore: number | null;
+  finalExamScore: number | null;
+}
+
+export async function resolveAppeal(input: {
+  appealId: number;
+  decision: 'ACCEPTED' | 'REJECTED';
+  newGrade: number | null;
+  reply: string;
+  components?: AppealComponents | null;
+}): Promise<void> {
   await apiPost('/professor/grades/appeal', input);
 }
 

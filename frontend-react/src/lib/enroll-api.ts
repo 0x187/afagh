@@ -61,12 +61,14 @@ export type EnrollPageData = {
     termCode: string;
     open: boolean;
     isSummer: boolean;
+    addDropStartDate: string | null;
     addDropEndDate: string | null;
     enrollmentFlag: boolean;
   };
   offerings: EnrollOffering[];
   cart: EnrollCartItem[];
   enrolledOfferingIds: number[];
+  registeredEnrollments: RegisteredEnrollment[];
   cartStartedAt: number | null;
   regulationStatus: {
     effectiveMaxUnits: number;
@@ -168,4 +170,28 @@ export type LiveCapacity = Record<string, { cap: number; enrolled: number; remai
 export async function getLiveCapacity(ids: number[]): Promise<LiveCapacity> {
   if (!ids.length) return {};
   return apiGet(`/student/enroll/live-capacity?ids=${ids.join(',')}`);
+}
+
+export type RegisteredEnrollment = {
+  enrollmentId: number;
+  offeringId: number;
+  code: string;
+  title: string;
+  units: number;
+  group: number;
+  status: string;
+  waitlistPosition: number | null;
+  emergencyWithdrawal: boolean;
+};
+
+export async function dropCourse(
+  enrollmentId: number,
+): Promise<{ ok: boolean; promotedTo: string | null }> {
+  return apiPost('/student/enroll/drop', { enrollmentId });
+}
+
+export async function emergencyDropCourse(
+  enrollmentId: number,
+): Promise<{ ok: boolean; promotedTo: string | null }> {
+  return apiPost('/student/enroll/emergency-drop', { enrollmentId });
 }
