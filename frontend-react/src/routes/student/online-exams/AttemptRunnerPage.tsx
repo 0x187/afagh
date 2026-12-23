@@ -56,14 +56,16 @@ export function AttemptRunnerPage() {
   const inProgress = state?.attempt.status === 'IN_PROGRESS' && !result;
   const policy = state?.lockdown.policy;
 
-  // seed answers + timer from server state
-  useEffect(() => {
-    if (!state) return;
+  // seed answers + timer from server state (adjust-state-during-render
+  // pattern; an effect here was the repo's sole lint error)
+  const [seededFor, setSeededFor] = useState<number | null>(null);
+  if (state && seededFor !== state.attempt.id) {
+    setSeededFor(state.attempt.id);
     const seeded: Record<number, StudentAnswer> = {};
     for (const [k, v] of Object.entries(state.answers)) seeded[Number(k)] = v;
     setAnswers((prev) => (Object.keys(prev).length ? prev : seeded));
     setRemaining(state.remainingMs);
-  }, [state?.attempt.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   const queueEvent = useCallback((type: string, payload?: unknown) => {
     eventQueue.current.push({ type, payload: { ...(payload as object ?? {}), deviceHash: deviceHash() } });
@@ -99,8 +101,8 @@ export function AttemptRunnerPage() {
   useEffect(() => {
     if (!inProgress || remaining == null) return;
     if (remaining <= 0) {
-      void doSubmit('TIMEOUT');
-      return;
+      const t = setTimeout(() => void doSubmit('TIMEOUT'), 0);
+      return () => clearTimeout(t);
     }
     const t = setTimeout(() => setRemaining((r) => (r == null ? r : r - 1000)), 1000);
     return () => clearTimeout(t);
