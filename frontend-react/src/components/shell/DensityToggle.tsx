@@ -33,34 +33,36 @@ function applyDensity(density: Density) {
   }
 }
 
+function readStoredDensity(): Density {
+  try {
+    let stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored === null) {
+      // مهاجرت از نسخهٔ قدیمی: ترجیح کاربر حفظ می‌شود، کلید و ویژگی قدیمی پاک.
+      const legacy = window.localStorage.getItem(LEGACY_KEY);
+      if (legacy === 'compact' || legacy === 'comfortable') {
+        stored = legacy;
+        window.localStorage.setItem(STORAGE_KEY, legacy);
+      }
+      window.localStorage.removeItem(LEGACY_KEY);
+    }
+    document.documentElement.removeAttribute('data-density');
+    return stored === 'compact' ? 'compact' : 'comfortable';
+  } catch {
+    return 'comfortable';
+  }
+}
+
 export function DensityToggle({ variant = 'panel' }: { variant?: 'panel' | 'header' } = {}) {
-  const [mounted, setMounted] = useState(false);
-  const [density, setDensity] = useState<Density>('comfortable');
+  // SPA بدون SSR است؛ خواندن تنبل از localStorage همان نتیجهٔ mounted را
+  // بدون setState در افکت می‌دهد.
+  const [density, setDensity] = useState<Density>(readStoredDensity);
+  const mounted = true;
   const compact = density === 'compact';
   const header = variant === 'header';
 
   useEffect(() => {
-    let stored: string | null = null;
-    try {
-      stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored === null) {
-        // مهاجرت از نسخهٔ قدیمی: ترجیح کاربر حفظ می‌شود، کلید و ویژگی قدیمی پاک.
-        const legacy = window.localStorage.getItem(LEGACY_KEY);
-        if (legacy === 'compact' || legacy === 'comfortable') {
-          stored = legacy;
-          window.localStorage.setItem(STORAGE_KEY, legacy);
-        }
-        window.localStorage.removeItem(LEGACY_KEY);
-      }
-      document.documentElement.removeAttribute('data-density');
-    } catch {
-      stored = null;
-    }
-    const initial: Density = stored === 'compact' ? 'compact' : 'comfortable';
-    setDensity(initial);
-    applyDensity(initial);
-    setMounted(true);
-  }, []);
+    applyDensity(density);
+  }, [density]);
 
   const toggle = () => {
     const next: Density = compact ? 'comfortable' : 'compact';
