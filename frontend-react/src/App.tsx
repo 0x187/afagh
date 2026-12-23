@@ -164,6 +164,8 @@ const ProfessorThesisPage = lazyNamed(() => import('@/routes/professor/ThesisPag
 const ProfessorThesisRequestsPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisRequestsPage');
 const ProfessorThesisResearchAreasPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisResearchAreasPage');
 const AdminCurriculumCoveragePage = lazyNamed(() => import('@/routes/admin/CurriculumCoveragePage'), 'AdminCurriculumCoveragePage');
+const AdminDocTemplatesPage = lazyNamed(() => import('@/routes/admin/DocTemplatesPage'), 'AdminDocTemplatesPage');
+const AdminDocPrintPage = lazyNamed(() => import('@/routes/admin/DocTemplatesPage'), 'AdminDocPrintPage');
 
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
@@ -352,6 +354,9 @@ export function App() {
           <Route path="professor/thesis-requests" element={<ProfessorThesisRequestsPage />} />
           <Route path="professor/thesis-research-areas" element={<ProfessorThesisResearchAreasPage />} />
           <Route path="admin/curriculum/coverage" element={<AdminCurriculumCoveragePage />} />
+          {/* Wave E (edu): document templates + docx print (0151) */}
+          <Route path="admin/documents/templates" element={<AdminDocTemplatesPage />} />
+          <Route path="admin/documents/print/:kind" element={<AdminDocPrintPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

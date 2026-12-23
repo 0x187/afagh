@@ -433,3 +433,95 @@ export async function saveCourseMode(input: Partial<CourseMode>): Promise<void> 
 export async function deleteCourseMode(id: number): Promise<void> {
   await apiPost('/admin/course-modes/delete', { id });
 }
+
+// ── Document templates + docx print (0151) ──
+
+export type DocTemplateRow = {
+  id: number; code: string; title: string; templateKind: 'HTML' | 'DOCX';
+  hasDocx: boolean; docxFileName: string | null; docxSize: number | null;
+  docxUpdatedAt: string | null; templateHtml: string;
+  orientation: 'portrait' | 'landscape'; paperSize: string;
+  requiresMinistryCode: boolean; qrSource: 'AUTO' | 'CUSTOM' | 'NONE';
+  qrUrlTemplate: string | null; isActive: boolean; sortOrder: number;
+  universityId: number | null; updatedAt: string | null;
+};
+
+export type DocTemplateView = {
+  kind: string; label: string; hint: string; dataSource: 'STUDENT' | 'DEGREE';
+  def: DocTemplateRow | null; effectiveTemplate: string;
+  effectiveKind: 'HTML' | 'DOCX'; hasDocx: boolean;
+  effectiveOrientation: 'portrait' | 'landscape';
+  requiresMinistryCode: boolean; qrSource: 'AUTO' | 'CUSTOM' | 'NONE';
+  qrUrlTemplate: string; isDefault: boolean;
+};
+
+export type DocTemplatesData = {
+  views: DocTemplateView[]; universityId: number | null; universityName: string;
+};
+
+export async function getDocTemplates(): Promise<DocTemplatesData> {
+  const res = await apiGet<{ ok: boolean; data: DocTemplatesData }>('/admin/documents/templates');
+  return res.data;
+}
+
+export type SaveDocTemplateInput = {
+  kind: string; title: string; templateHtml: string; templateKind: string;
+  qrSource: string; qrUrlTemplate: string; orientation: string;
+  requiresMinistryCode: boolean; isActive: boolean;
+};
+
+export async function saveDocTemplate(input: SaveDocTemplateInput): Promise<DocTemplatesData> {
+  const res = await apiPost<{ ok: boolean; data: DocTemplatesData }>(
+    '/admin/documents/templates/save', input);
+  return res.data;
+}
+
+export async function resetDocTemplate(kind: string): Promise<DocTemplatesData> {
+  const res = await apiPost<{ ok: boolean; data: DocTemplatesData }>(
+    '/admin/documents/templates/reset', { kind });
+  return res.data;
+}
+
+export async function toggleDocTemplate(kind: string, isActive: boolean): Promise<DocTemplatesData> {
+  const res = await apiPost<{ ok: boolean; data: DocTemplatesData }>(
+    '/admin/documents/templates/toggle', { kind, isActive });
+  return res.data;
+}
+
+export const docTemplateDocxUrl = (kind: string, mode: 'sample' | 'current') =>
+  `/api/v2/admin/documents/doc-template?kind=${encodeURIComponent(kind)}&mode=${mode}`;
+
+export async function uploadDocxTemplate(
+  kind: string, file: File,
+): Promise<{ placeholders: string[]; fileName: string; size: number }> {
+  const fd = new FormData();
+  fd.append('kind', kind);
+  fd.append('file', file);
+  const res = await fetch('/api/v2/admin/documents/doc-template', {
+    method: 'POST', body: fd, credentials: 'same-origin',
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: 'پاسخ سرور قابل خواندن نبود.' }));
+  if (!res.ok || !data.ok) throw new Error(data.error || 'بارگذاری فایل ورد ناموفق بود.');
+  return data;
+}
+
+export type StudentDocPrint = {
+  kind: string; title: string; hint: string; dataSource: string;
+  studentId: number; notFound: boolean; html: string; isDocx: boolean;
+  orientation: string; source: string; qrUrl: string;
+  vars: Record<string, string> | null;
+};
+
+export async function getStudentDocPrint(
+  kind: string, studentId?: string | null, studentCode?: string | null,
+): Promise<StudentDocPrint> {
+  const q = new URLSearchParams();
+  if (studentId) q.set('studentId', studentId);
+  if (studentCode) q.set('studentCode', studentCode);
+  const res = await apiGet<{ ok: boolean; data: StudentDocPrint }>(
+    `/admin/documents/print/${encodeURIComponent(kind)}?${q.toString()}`);
+  return res.data;
+}
+
+export const studentDocDocxUrl = (kind: string, studentId: number, sample = false) =>
+  `/api/v2/admin/documents/print/${encodeURIComponent(kind)}/docx?studentId=${studentId}${sample ? '&sample=1' : ''}`;

@@ -4,9 +4,12 @@
 package httpapi
 
 import (
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -59,6 +62,16 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	r.GET("/admin/course-modes", a.eduCourseModes)
 	r.POST("/admin/course-modes", a.eduCourseModeSave)
 	r.POST("/admin/course-modes/delete", a.eduCourseModeDelete)
+
+	// ── Wave E: document templates + docx print (0151) ──
+	r.GET("/admin/documents/templates", a.eduDocTemplates)
+	r.POST("/admin/documents/templates/save", a.eduDocTemplateSave)
+	r.POST("/admin/documents/templates/reset", a.eduDocTemplateReset)
+	r.POST("/admin/documents/templates/toggle", a.eduDocTemplateToggle)
+	r.GET("/admin/documents/doc-template", a.eduDocTemplateDocxGet)
+	r.POST("/admin/documents/doc-template", a.eduDocTemplateDocxUpload)
+	r.GET("/admin/documents/print/:kind", a.eduDocPrint)
+	r.GET("/admin/documents/print/:kind/docx", a.eduDocPrintDocx)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -677,4 +690,252 @@ func (a *EduAPI) eduCourseModeDelete(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// ── Document templates + docx print (0151) ──
+
+var eduDocTemplateRoles = []string{"ADMIN", "GRADUATEAFFAIRS"}
+
+const eduDocxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+func eduDocxResponse(c *gin.Context, buf []byte, fileName string) {
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename*=UTF-8''%s", url.PathEscape(fileName)))
+	c.Header("Cache-Control", "no-store")
+	c.Data(http.StatusOK, eduDocxMime, buf)
+}
+
+func (a *EduAPI) eduDocTemplates(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.DocTemplateViews(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduDocTemplateSave(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	var in edu.SaveDocTemplateInput
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	data, err := a.Svc.SaveDocTemplate(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduDocTemplateReset(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		Kind string `json:"kind"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	data, err := a.Svc.ResetDocTemplate(c.Request.Context(), user, a.uniCookie(c), in.Kind)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduDocTemplateToggle(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		Kind     string `json:"kind"`
+		IsActive bool   `json:"isActive"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	data, err := a.Svc.ToggleDocTemplate(c.Request.Context(), user, a.uniCookie(c), in.Kind, in.IsActive)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduDocTemplateDocxGet(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	kind := c.Query("kind")
+	mode := "sample"
+	if c.Query("mode") == "current" {
+		mode = "current"
+	}
+	if !edu.IsDocKind(kind) {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "نوع سند نامعتبر است."})
+		return
+	}
+	if mode == "sample" {
+		buf, err := edu.BuildSampleDocx(kind)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": "خطای نامشخص"})
+			return
+		}
+		eduDocxResponse(c, buf, "sample-"+kind+".docx")
+		return
+	}
+	current, err := a.Svc.LoadDocxTemplate(c.Request.Context(), user, a.uniCookie(c), kind)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	if current == nil {
+		c.JSON(http.StatusNotFound, gin.H{"ok": false, "error": "برای این نوع سند قالب وردی آپلود نشده است."})
+		return
+	}
+	eduDocxResponse(c, current.Buffer, current.FileName)
+}
+
+func (a *EduAPI) eduDocTemplateDocxUpload(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	kind := c.PostForm("kind")
+	if !edu.IsDocKind(kind) {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "نوع سند نامعتبر است."})
+		return
+	}
+	file, err := c.FormFile("file")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "فایلی ارسال نشده است."})
+		return
+	}
+	if !strings.HasSuffix(strings.ToLower(file.Filename), ".docx") {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "فقط فایل .docx پذیرفته می‌شود (فایل .doc قدیمی را در Word با «Save As» تبدیل کنید)."})
+		return
+	}
+	const maxDocx = 5 * 1024 * 1024
+	if file.Size <= 0 || file.Size > maxDocx {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "حجم فایل باید بین ۱ بایت و ۵ مگابایت باشد."})
+		return
+	}
+	f, err := file.Open()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "فایلی ارسال نشده است."})
+		return
+	}
+	defer f.Close()
+	buf, err := io.ReadAll(io.LimitReader(f, maxDocx+1))
+	if err != nil || len(buf) > maxDocx {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "حجم فایل باید بین ۱ بایت و ۵ مگابایت باشد."})
+		return
+	}
+	if len(buf) < 2 || buf[0] != 0x50 || buf[1] != 0x4b {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "فایل، یک بستهٔ ورد معتبر نیست."})
+		return
+	}
+	placeholders, err := edu.ScanDocxPlaceholders(buf)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "فایل ورد باز نشد؛ احتمالاً خراب یا رمزدار است."})
+		return
+	}
+	if len(placeholders) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "در فایل هیچ فیلدی پیدا نشد. فیلد‌ها را {{fullName}} بنویسید یا از Insert → Field → MergeField استفاده کنید."})
+		return
+	}
+	if err := a.Svc.SaveDocxTemplate(c.Request.Context(), user, a.uniCookie(c), kind, buf, file.Filename); err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "placeholders": placeholders, "fileName": file.Filename, "size": len(buf)})
+}
+
+func (a *EduAPI) eduDocPrint(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	kind := c.Param("kind")
+	if !edu.IsDocKind(kind) {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "نوع سند نامعتبر است."})
+		return
+	}
+	studentID, _ := strconv.ParseInt(c.Query("studentId"), 10, 64)
+	data, err := a.Svc.StudentDocPrintData(c.Request.Context(), user, a.uniCookie(c), kind, studentID, c.Query("studentCode"))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduDocPrintDocx(c *gin.Context) {
+	user := a.requireRoles(c, eduDocTemplateRoles)
+	if user == nil {
+		return
+	}
+	kind := c.Param("kind")
+	if !edu.IsDocKind(kind) {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "نوع سند نامعتبر است."})
+		return
+	}
+	meta := edu.DocKindByCode(kind)
+	if meta.DataSource != "STUDENT" {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "این نوع سند از مسیر مدرک چاپ می‌شود."})
+		return
+	}
+	studentID, _ := strconv.ParseInt(c.Query("studentId"), 10, 64)
+	if studentID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسهٔ دانشجو نامعتبر است."})
+		return
+	}
+	docx, err := a.Svc.LoadDocxTemplate(c.Request.Context(), user, a.uniCookie(c), kind)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	if docx == nil {
+		c.JSON(http.StatusNotFound, gin.H{"ok": false, "error": "برای این نوع سند قالب وردی تعریف نشده است؛ از صفحهٔ «قالب اسناد» آپلود کنید."})
+		return
+	}
+	useSample := c.Query("sample") == "1"
+	var vars map[string]string
+	var qrURL string
+	if useSample {
+		vars = edu.SampleDocVars(kind)
+		qrURL = vars["qrUrl"]
+	} else {
+		built, err := a.Svc.BuildDocVarsForStudent(c.Request.Context(), user, a.uniCookie(c), kind, studentID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": err.Error()})
+			return
+		}
+		vars, qrURL = built.Vars, built.QrURL
+	}
+	filled, err := edu.RenderDocxTemplate(docx.Buffer, vars, edu.QrPNG(qrURL))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	fileName := fmt.Sprintf("%s-%d.docx", kind, studentID)
+	if useSample {
+		fileName = fmt.Sprintf("%s-%d-sample.docx", kind, studentID)
+	}
+	eduDocxResponse(c, filled, fileName)
 }

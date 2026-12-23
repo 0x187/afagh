@@ -1240,6 +1240,25 @@ export const ADMIN_MODULES: AdminModule[] = [
     "inNav": false,
     "inGrid": true
   },
+  // Wave E (edu): document templates
+  {
+    "href": "/admin/documents/templates",
+    "title": "قالب اسناد و چاپ مدارک",
+    "desc": "تعریف قالب HTML/Word گواهی اشتغال، دانشنامه و ریزنمرات + چاپ سند",
+    "group": "research",
+    "roles": [
+      "ADMIN",
+      "GRADUATEAFFAIRS"
+    ],
+    "permissions": [
+      "graduation:review_dossier"
+    ],
+    "accent": "from-slate-900 to-indigo-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-600/80 border-indigo-400/50",
+    "emoji": "🧾",
+    "inNav": true,
+    "inGrid": true
+  },
 ];
 
 /**
