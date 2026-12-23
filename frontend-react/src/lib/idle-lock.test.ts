@@ -7,6 +7,7 @@ import {
   DEFAULT_IDLE_TIMEOUT_MIN,
   IDLE_ACTIVITY_EVENTS,
   IDLE_HEARTBEAT_MS,
+  idleLockDisabled,
   initialUnlockUiState,
   onEmptyPassword,
   onUnlockFailure,
@@ -125,5 +126,19 @@ describe('شمارندهٔ خطای بازگشایی رمز', () => {
 
   it('پیام گیت همان قالب سمت سرور است (۵ خطا / ۱۵ دقیقه)', () => {
     expect(unlockFailLimitMessage()).toBe('تلاش‌های تأیید رمز بیش از حد مجاز شد. 15 دقیقهٔ دیگر دوباره تلاش کنید.');
+  });
+});
+
+describe('idleLockDisabled — دستگاه به‌خاطرسپرده (0166)', () => {
+  it('نشست rememberDevice از قفل بیکاری معاف است', () => {
+    expect(idleLockDisabled({ id: 1, rememberDevice: true }, 15)).toBe(true);
+  });
+  it('نشست عادی با سقف مثبت قفل‌پذیر است', () => {
+    expect(idleLockDisabled({ id: 1 }, 15)).toBe(false);
+    expect(idleLockDisabled({ id: 1, rememberDevice: false }, 15)).toBe(false);
+  });
+  it('بدون کاربر یا سقف صفر غیرفعال است', () => {
+    expect(idleLockDisabled(null, 15)).toBe(true);
+    expect(idleLockDisabled({ id: 1 }, 0)).toBe(true);
   });
 });

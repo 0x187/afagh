@@ -66,10 +66,21 @@ func (a *SessionLockAPI) ping(c *gin.Context) {
 	}
 
 	timeoutMin := a.Locks.ResolveIdleTimeoutMinutes(c.Request.Context(), user.Roles)
+	reauthMin := a.Locks.ResolveReauthMinutes(c.Request.Context(), timeoutMin)
 
 	// An explicit lock flag (e.g. manual/step-up lock) takes precedence over everything.
 	if a.Locks.IsLocked(c.Request.Context(), user.ID) {
-		c.JSON(http.StatusOK, gin.H{"ok": true, "locked": true, "timeoutMin": timeoutMin, "reauthMin": a.Locks.ResolveReauthMinutes(c.Request.Context(), timeoutMin)})
+		c.JSON(http.StatusOK, gin.H{"ok": true, "locked": true, "timeoutMin": timeoutMin, "reauthMin": reauthMin})
+		return
+	}
+
+	// 🏠 Remembered device (0166): idle-lock and long-absence rules do not
+	// apply; only refresh activity so the absence clock never accumulates.
+	// timeoutMin/reauthMin 0 disables the SPA idle timer (Next layouts pass
+	// timeoutMin=0 to SessionLock for remembered sessions).
+	if user.RememberDevice {
+		a.Locks.TouchActivity(c.Request.Context(), user.ID)
+		c.JSON(http.StatusOK, gin.H{"ok": true, "locked": false, "timeoutMin": 0, "reauthMin": 0})
 		return
 	}
 
@@ -78,19 +89,43 @@ func (a *SessionLockAPI) ping(c *gin.Context) {
 		_ = c.ShouldBindJSON(&body) // Empty body = status query
 	}
 
+	if !body.Active {
+		// Long absence (Next layouts): heal a fresh session first — a stale
+		// per-user activity value from before this login must not expire a
+		// just-issued session (healFreshSessionActivity).
+		if age, err := a.Store.AgeMinutes(c.Request.Context(), token); err == nil && age != nil {
+			threshold := reauthMin
+			if timeoutMin > threshold {
+				threshold = timeoutMin
+			}
+			if threshold > 0 && *age < threshold {
+				_ = a.Locks.ClearLock(c.Request.Context(), user.ID)
+			}
+		}
+		away := a.Locks.IdleMinutes(c.Request.Context(), user.ID)
+		if sessionlock.ReauthExpired(user.RememberDevice, timeoutMin, reauthMin, away) {
+			// End only this device's session and send the SPA to login
+			// (endCurrentSession + redirect('/login?expired=1') in Next).
+			_ = a.Store.DeleteByToken(c.Request.Context(), token)
+			_ = a.Locks.ClearLock(c.Request.Context(), user.ID)
+			c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "locked": false, "reason": "reauth-expired"})
+			return
+		}
+	}
+
 	if body.Active {
 		a.Locks.TouchActivity(c.Request.Context(), user.ID)
-		c.JSON(http.StatusOK, gin.H{"ok": true, "locked": false, "timeoutMin": timeoutMin, "reauthMin": a.Locks.ResolveReauthMinutes(c.Request.Context(), timeoutMin)})
+		c.JSON(http.StatusOK, gin.H{"ok": true, "locked": false, "timeoutMin": timeoutMin, "reauthMin": reauthMin})
 		return
 	}
 
 	if a.Locks.IsIdle(c.Request.Context(), user.ID, timeoutMin) {
 		// The server itself records the lock (not just reports it) — a refresh/new tab stays locked.
 		_ = a.Locks.SetLock(c.Request.Context(), user.ID)
-		c.JSON(http.StatusOK, gin.H{"ok": true, "locked": true, "timeoutMin": timeoutMin, "reauthMin": a.Locks.ResolveReauthMinutes(c.Request.Context(), timeoutMin)})
+		c.JSON(http.StatusOK, gin.H{"ok": true, "locked": true, "timeoutMin": timeoutMin, "reauthMin": reauthMin})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "locked": false, "timeoutMin": timeoutMin, "reauthMin": a.Locks.ResolveReauthMinutes(c.Request.Context(), timeoutMin)})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "locked": false, "timeoutMin": timeoutMin, "reauthMin": reauthMin})
 }
 
 type unlockBody struct {

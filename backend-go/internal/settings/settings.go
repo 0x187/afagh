@@ -254,6 +254,7 @@ var PhaseOneDefs = []Def{
 	{Key: "SESSION_LOCK_MINUTES", Env: "SESSION_LOCK_MINUTES", Default: "15"},
 	{Key: "SESSION_LOCK_MINUTES_ROLES", Env: "SESSION_LOCK_MINUTES_ROLES", Default: ""},
 	{Key: "SESSION_REAUTH_MINUTES", Env: "SESSION_REAUTH_MINUTES", Default: "30"},
+	{Key: "SESSION_REMEMBER_DAYS", Env: "SESSION_REMEMBER_DAYS", Default: "30"},
 	{Key: "UNIVERSITY_NAME", Env: "AFAGH_UNIVERSITY_NAME", Default: "دانشگاه آفاق"},
 	{Key: "UNIVERSITY_LOGO", Env: "AFAGH_UNIVERSITY_LOGO", Default: ""},
 

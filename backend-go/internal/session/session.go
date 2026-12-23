@@ -55,7 +55,10 @@ type User struct {
 	Name               string   `json:"name"`
 	Roles              []string `json:"roles"`
 	MustChangePassword bool     `json:"mustChangePassword"`
-	UniversityID       *int64   `json:"universityId"`
+	// RememberDevice is sessions.rememberDevice (0166): long-lived personal
+	// device session, exempt from idle lock / long-absence expiry.
+	RememberDevice bool   `json:"rememberDevice"`
+	UniversityID   *int64 `json:"universityId"`
 }
 
 // Store session lookup on the owner pool — same db path as getSessionUser.
@@ -78,7 +81,7 @@ func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordCh
 	rows, err := s.pool.Query(ctx, `
 		select u.id, u."firstName", u."lastName", r.code,
 		       u."mustChangePassword", u."isActive", u."universityId",
-		       ur."validFrom", ur."validUntil"
+		       ur."validFrom", ur."validUntil", coalesce(s."rememberDevice",0)
 		from sessions s
 		join users u on u.id = s."userId"
 		left join user_roles ur on ur."userId" = u.id
@@ -99,13 +102,14 @@ func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordCh
 		universityID        *int64
 		validFrom           *time.Time
 		validUntil          *time.Time
+		rememberDevice      int
 	}
 	var rowsData []rowT
 	for rows.Next() {
 		var r rowT
 		if err := rows.Scan(&r.id, &r.firstName, &r.lastName, &r.role,
 			&r.mustChangePassword, &r.isActive, &r.universityID,
-			&r.validFrom, &r.validUntil); err != nil {
+			&r.validFrom, &r.validUntil, &r.rememberDevice); err != nil {
 			return nil, err
 		}
 		rowsData = append(rowsData, r)
@@ -154,8 +158,32 @@ func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordCh
 		Name:               strings.TrimSpace(first.firstName + " " + first.lastName),
 		Roles:              roles,
 		MustChangePassword: first.mustChangePassword == 1,
+		RememberDevice:     first.rememberDevice == 1,
 		UniversityID:       first.universityID,
 	}, nil
+}
+
+// DeleteByToken ends only this device's session — port of endCurrentSession
+// (long-absence expiry; other devices' sessions stay untouched).
+func (s *Store) DeleteByToken(ctx context.Context, rawToken string) error {
+	_, err := s.pool.Exec(ctx, `delete from sessions where token = $1`, Sha256Hex(rawToken))
+	return err
+}
+
+// AgeMinutes is the current session's age in minutes from sessions.createdAt —
+// port of currentSessionAgeMinutes. nil when the row/createdAt is missing.
+func (s *Store) AgeMinutes(ctx context.Context, rawToken string) (*float64, error) {
+	var createdAt *time.Time
+	err := s.pool.QueryRow(ctx,
+		`select "createdAt" from sessions where token = $1`, Sha256Hex(rawToken)).Scan(&createdAt)
+	if err != nil || createdAt == nil {
+		return nil, err
+	}
+	age := time.Since(*createdAt).Minutes()
+	if age < 0 {
+		age = 0
+	}
+	return &age, nil
 }
 
 // PurgeExpired periodic cleanup of expired sessions — internal helper; Next does this

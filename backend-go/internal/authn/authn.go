@@ -143,6 +143,8 @@ type Service struct {
 	Rate   RateLimiter
 	Signer TokenSigner
 	Locks  LockClearer
+	// Settings reads SESSION_REMEMBER_DAYS (remember.go); nil ⇒ Next default.
+	Settings SettingsReader
 }
 
 // NewService creates the service; the phase 0 shared session Store is built from the same pool

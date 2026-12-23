@@ -39,7 +39,18 @@ export function armDelayMs(timeoutMin: number): number {
 // ── Pure state machine (testable without DOM) ──────────────────────────────────────
 
 /** Interpreted result of a ping request; `null` means network/session error (unknown). */
-export type PingResult = { locked: boolean; timeoutMin: number | null } | null;
+export type PingResult = { locked: boolean; timeoutMin: number | null; expired?: boolean } | null;
+
+/**
+ * Idle lock disabled? Unknown user, a remembered device (0166 — Next layouts
+ * pass timeoutMin=0 to SessionLock), or timeoutMin <= 0 all disable it.
+ */
+export function idleLockDisabled(
+  user: { id: number; rememberDevice?: boolean } | null | undefined,
+  timeoutMin: number,
+): boolean {
+  return !user || user.rememberDevice === true || !(timeoutMin > 0);
+}
 
 /**
  * What decision does the activity heartbeat ({active:true}) make?
@@ -111,7 +122,12 @@ async function ping(active: boolean): Promise<PingResult> {
     const j = await apiPost<{ ok: boolean; locked?: unknown; timeoutMin?: unknown }>('/session/ping', { active });
     const timeoutMin = typeof j.timeoutMin === 'number' && Number.isFinite(j.timeoutMin) ? j.timeoutMin : null;
     return { locked: j.locked === true, timeoutMin };
-  } catch {
+  } catch (e) {
+    // Long-absence expiry: the server ended this session (reauth-expired) —
+    // Next redirects to /login?expired=1 instead of showing the lock.
+    if (e instanceof ApiError && e.reason === 'reauth-expired') {
+      return { locked: false, timeoutMin: null, expired: true };
+    }
     return null;
   }
 }
@@ -134,7 +150,7 @@ export type IdleLock = {
  *    replacing the SSR version's `initialLocked`: a refresh/new tab stays locked too).
  * Unknown user (null) = lock disabled; `timeoutMin <= 0` also disabled (same as the original).
  */
-export function useIdleLock(user: { id: number } | null | undefined): IdleLock {
+export function useIdleLock(user: { id: number; rememberDevice?: boolean } | null | undefined): IdleLock {
   const loggedIn = !!user;
   const [locked, setLocked] = useState(false);
   const [pending, setPending] = useState(false);
@@ -150,7 +166,7 @@ export function useIdleLock(user: { id: number } | null | undefined): IdleLock {
     lockedRef.current = locked;
   }, [locked]);
 
-  const disabled = !loggedIn || !(timeoutMin > 0);
+  const disabled = idleLockDisabled(user, timeoutMin);
 
   const lock = useCallback(() => {
     setUi(initialUnlockUiState());
@@ -161,6 +177,10 @@ export function useIdleLock(user: { id: number } | null | undefined): IdleLock {
   const applyServerState = useCallback(
     (r: PingResult) => {
       if (!r) return;
+      if (r.expired) {
+        window.location.assign('/login?e=expired');
+        return;
+      }
       if (typeof r.timeoutMin === 'number' && r.timeoutMin !== timeoutMinRef.current) {
         timeoutMinRef.current = r.timeoutMin;
         setTimeoutMin(r.timeoutMin);

@@ -44,6 +44,9 @@ func (a *AuthAPI) Register(r gin.IRouter) {
 type loginBody struct {
 	Identifier string `json:"identifier"`
 	Password   string `json:"password"`
+	// Remember is «این دستگاه را به خاطر بسپار» (0166); honored only when
+	// SESSION_REMEMBER_DAYS > 0, exactly like login(..., remember) in Next.
+	Remember bool `json:"remember"`
 }
 
 func (a *AuthAPI) login(c *gin.Context) {
@@ -52,7 +55,7 @@ func (a *AuthAPI) login(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
 		return
 	}
-	res, err := a.Svc.Login(c.Request.Context(), c.Writer, body.Identifier, body.Password, a.clientIP(c))
+	res, err := a.Svc.Login(c.Request.Context(), c.Writer, body.Identifier, body.Password, a.clientIP(c), body.Remember)
 	if err != nil {
 		var rl *authn.LoginRateLimitError
 		if asLoginRateLimit(err, &rl) {
@@ -81,8 +84,9 @@ func (a *AuthAPI) login(c *gin.Context) {
 }
 
 type chooseBody struct {
-	Token  string `json:"token"`
-	UserID int64  `json:"userId"`
+	Token    string `json:"token"`
+	UserID   int64  `json:"userId"`
+	Remember bool   `json:"remember"`
 }
 
 func (a *AuthAPI) chooseAccount(c *gin.Context) {
@@ -91,7 +95,7 @@ func (a *AuthAPI) chooseAccount(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
 		return
 	}
-	res, err := a.Svc.ChooseLoginAccount(c.Request.Context(), c.Writer, body.Token, body.UserID, a.clientIP(c))
+	res, err := a.Svc.ChooseLoginAccount(c.Request.Context(), c.Writer, body.Token, body.UserID, a.clientIP(c), body.Remember)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": "خطای داخلی سرور."})
 		return

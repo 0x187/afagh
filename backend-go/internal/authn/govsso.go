@@ -279,7 +279,7 @@ func (s *Service) FinishGovSso(ctx context.Context, w http.ResponseWriter, code,
 		return &GovSsoOutcome{Status: "no_account"}, nil
 	case len(active) == 1:
 		s.auditGovSso(ctx, &active[0], "GOV_SSO_LOGIN", "accounts=1")
-		mustChange, err := s.IssueSessionFor(ctx, w, active[0])
+		mustChange, err := s.IssueSessionFor(ctx, w, active[0], false)
 		if err != nil {
 			return nil, err
 		}

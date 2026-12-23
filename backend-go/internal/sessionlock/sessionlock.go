@@ -253,6 +253,28 @@ func (s *Service) LastActivityAt(ctx context.Context, userID int64) *int64 {
 	return nil
 }
 
+// IdleMinutes is minutes since last activity — port of idleMinutes;
+// nil means no activity recorded yet (no basis for expiry).
+func (s *Service) IdleMinutes(ctx context.Context, userID int64) *float64 {
+	at := s.LastActivityAt(ctx, userID)
+	if at == nil {
+		return nil
+	}
+	mins := time.Since(time.UnixMilli(*at)).Minutes()
+	return &mins
+}
+
+// ReauthExpired is the long-absence decision from the Next layouts:
+// only ordinary sessions (never a remembered device), only when both the
+// idle-lock and reauth caps are on, and only with a recorded absence at or
+// beyond the reauth cap.
+func ReauthExpired(rememberDevice bool, lockMin, reauthMin float64, awayMin *float64) bool {
+	if rememberDevice || !(lockMin > 0) || !(reauthMin > 0) || awayMin == nil {
+		return false
+	}
+	return *awayMin >= reauthMin
+}
+
 // IsIdle has more than timeoutMin minutes passed since the last activity? (no update)
 func (s *Service) IsIdle(ctx context.Context, userID int64, timeoutMin float64) bool {
 	if !(timeoutMin > 0) {

@@ -17,13 +17,13 @@ export type LoginResponse =
 export type SimpleAuthResponse = { ok: boolean; error?: string; mustChange?: boolean };
 
 /** Login — digits are normalized by the input field and the backend. */
-export function login(identifier: string, password: string): Promise<LoginResponse> {
-  return apiPost<LoginResponse>('/auth/login', { identifier, password });
+export function login(identifier: string, password: string, remember = false): Promise<LoginResponse> {
+  return apiPost<LoginResponse>('/auth/login', { identifier, password, remember });
 }
 
 /** Account selection when one identity has multiple accounts sharing a password. */
-export function chooseAccount(token: string, userId: number): Promise<SimpleAuthResponse> {
-  return apiPost<SimpleAuthResponse>('/auth/choose-account', { token, userId });
+export function chooseAccount(token: string, userId: number, remember = false): Promise<SimpleAuthResponse> {
+  return apiPost<SimpleAuthResponse>('/auth/choose-account', { token, userId, remember });
 }
 
 // ── Gov SSO (cutover): config-gated; button renders only when enabled ──
@@ -81,6 +81,8 @@ export type LoginShowcase = {
   university: ShowcaseUniversity;
   notices: ShowcaseNotice[];
   slides: ShowcaseSlide[];
+  /** SESSION_REMEMBER_DAYS; 0 hides the remember-device checkbox. */
+  rememberDays?: number;
 };
 
 export async function getLoginShowcase(u?: string): Promise<LoginShowcase> {
