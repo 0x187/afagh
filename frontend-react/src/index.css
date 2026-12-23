@@ -553,3 +553,456 @@
     animation: none !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Wave-2 FINAL UX delta — port of afagh-next globals.css FINAL-era layers
+   that the React shell was missing (audit: mobile navigation / responsive
+   tables / caption-scope a11y / focus-aria / PWA / display settings).
+   Checked and already present, not re-ported: MobileTabBar (safe-area,
+   aria), AdminNav (aria-expanded/dialog), PanelSwitcher, ThemeToggle +
+   pre-paint theme script, PwaRegister/PwaOfflineSync + manifest/sw,
+   ONLINE_EXAM_DASHBOARD_SHOW dashboard card (wave B), dark surface remaps.
+   Missing and ported below: text-2xs/3xs tokens (used 135×, undefined ⇒
+   silently inherited size), Vazirmatn 900 (font-black used 839×, rendered
+   as 700), mobile-tables layer (rt/mc/tabstrip/action-bar — verbatim from
+   afagh-next/src/styles/mobile-tables.css), global :focus-visible ring,
+   skip-link, prefers-reduced-motion, tabular numerals, table density,
+   dt-head sticky headers, animate-in contract, mobile form overflow guard.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@theme {
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1.5;
+  --text-3xs: 0.6875rem;
+  --text-3xs--line-height: 1.45;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 900;
+  src: url("/fonts/vazirmatn-900.woff2") format("woff2");
+}
+
+:root { --app-header-h: 0px; }
+
+/* Desktop typography floor (globals.css P1-2): 2xs⇒13px, 3xs⇒12px in lg+. */
+@media screen and (min-width: 1024px) {
+  .app-page .text-2xs { font-size: 0.8125rem; }
+  .app-page .text-3xs { font-size: 0.75rem; }
+}
+
+/* Visible keyboard focus everywhere (was: 7 focus-visible uses total). */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  border-radius: inherit;
+}
+.dark :where(a, button, input, select, textarea, summary, [tabindex], [role="button"]):focus-visible {
+  outline-color: #a5b4fc;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: -48px;
+  z-index: 90;
+  background: #0f172a;
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: top 0.15s ease;
+}
+.skip-link:focus { top: 8px; }
+
+/* Tabular numerals in tables (P2-2). */
+table th, table td { font-variant-numeric: tabular-nums; }
+
+/* Sticky desktop table head contract (.dt-head) + compact density. */
+@media screen and (min-width: 769px) {
+  .dt-head thead th {
+    position: sticky;
+    top: var(--app-header-h);
+    z-index: 30;
+    background-color: inherit;
+    box-shadow: inset 0 -2px 0 var(--b-300, #cbd5e1);
+  }
+  html[data-table-density="compact"] body table th,
+  html[data-table-density="compact"] body table td {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    transition: none;
+  }
+}
+
+/* Mobile form overflow guard (screen only — print must not clip). */
+@media screen and (max-width: 768px) {
+  input, select, textarea { max-width: 100%; }
+}
+
+/* animate-in contract (tailwindcss-animate substitute, globals.css). */
+@layer utilities {
+  .animate-in { animation: ui-enter 0.2s ease-out both; }
+  .animate-in.duration-150 { animation-duration: 0.15s; }
+  .animate-in.duration-200 { animation-duration: 0.2s; }
+  .animate-in.duration-300 { animation-duration: 0.3s; }
+  .fade-in { --enter-opacity: 0; }
+  .zoom-in-95 { --enter-scale: 0.95; }
+  .zoom-in-90 { --enter-scale: 0.9; }
+  .slide-in-from-top-4 { --enter-y: -1rem; }
+  .slide-in-from-bottom-4 { --enter-y: 1rem; }
+  @keyframes ui-enter {
+    from { opacity: var(--enter-opacity, 1); transform: translate3d(0, var(--enter-y, 0), 0) scale(var(--enter-scale, 1)); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* ── mobile-tables.css (verbatim port; screen-only, print-safe) ── */
+/* ─────────────────────────────────────────────────────────────────────────
+   afagh — لایهٔ موبایل (طرح چهارلایه)
+   جداولِ دارای کلاس `rt` روی صفحه‌های کوچک (≤۷۶۸px) به «کارت به ازای هر سطر»
+   تبدیل می‌شوند (مدل ۱). رنگ‌ها از متغیرهای تمِ موجود استفاده می‌کنند
+   (--bg-secondary و …) تا دارک‌مود و برندینگِ هر دانشگاه دست‌نخورده بمانند.
+   تزریقِ برچسبِ هر ستون (data-label) توسط مؤلفهٔ MobileTableEnhancer انجام
+   می‌شود، پس هیچ بازنویسی در صفحه‌ها لازم نیست.
+
+   ⚠️ همهٔ بلوک‌های این فایل با `@media screen and (…)` محدود شده‌اند و نه
+   `@media (max-width: …)`. دلیل: عرضِ کاغذِ A4 عمودی پس از کسر حاشیه‌ها
+   ۱۹۶mm ≈ ۷۴۱px است؛ با شرطِ بدونِ `screen`، این قاعده هنگامِ **چاپ** هم
+   فعال می‌شد و هر جدولِ `rt` (از جمله جدولِ سندِ کارنامهٔ مالی) را به
+   «کارتِ عمودی» تبدیل می‌کرد — یعنی ستون‌ها روی کاغذ زیرِ هم می‌ریختند و
+   سند چند برابر بلندتر و بریده‌بریده چاپ می‌شد. با `screen`، چاپ همیشه
+   چیدمانِ جدولیِ دسکتاپ را می‌گیرد.
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* مدل ۱ (پیش‌فرض `rt`): کارت به ازای هر سطر — فقط روی موبایل */
+@media screen and (max-width: 768px) {
+  table.rt:not(.rt--scroll) {
+    display: block;
+  }
+  table.rt:not(.rt--scroll) thead,
+  table.rt:not(.rt--scroll) colgroup {
+    display: none;
+  }
+  table.rt:not(.rt--scroll) tbody {
+    display: block;
+  }
+  table.rt:not(.rt--scroll) tr {
+    display: block;
+    background: var(--bg-secondary);
+    border: 1px solid var(--b-200);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    padding: 2px 0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  table.rt:not(.rt--scroll) td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--b-100);
+    font-size: 13px;
+    /* `start` نه `left`: در RTL مقدارِ فارسی باید از راست تراز شود؛
+       با left، نام/عنوان فارسی از سمت چپ می‌چسبید و در کنار برچسبِ
+       راست‌چین، ردیفِ کارت نامتقارن و ناخوانا می‌شد. */
+    text-align: start;
+  }
+  table.rt:not(.rt--scroll) tbody tr td:last-child {
+    border-bottom: 0;
+  }
+  table.rt:not(.rt--scroll) td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: var(--t-500);
+    font-size: 12px;
+    margin-inline-start: 8px;
+  }
+  table.rt:not(.rt--scroll) td > * {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: start;
+  }
+}
+
+/* کفِ هدف لمسی در کارت‌های موبایلِ جداول و کارت‌های MobileCardList (P0-2):
+   دکمه/پیوند/ورودیِ داخل جدول روی صفحهٔ کوچک دست‌کم ۴۴px بلندا می‌گیرد تا
+   لمسِ اشتباه رخ ندهد. فقط صفحه و فقط موبایل — چاپ و دسکتاپ دست‌نخورده می‌مانند.
+   چک‌باکس و رادیو مستثنا‌اند چون بلندا روی خودِ کنترل اثر بد می‌گذارد. */
+@media screen and (max-width: 768px) {
+  table.rt button,
+  table.rt a,
+  table.rt select,
+  table.rt textarea,
+  table.rt input:not([type="checkbox"]):not([type="radio"]),
+  .mc-card button,
+  .mc-card a,
+  .mc-card select,
+  .mc-card textarea,
+  .mc-card input:not([type="checkbox"]):not([type="radio"]) {
+    min-height: 44px;
+  }
+}
+
+/* مدل ۲ (اختیاری `rt rt--scroll`): اسکرول افقی + ستون اول چسبان.
+   جدول باید داخل `.rt-wrap` باشد (یا کانتینرِ اسکرولِ موجود).
+   ⚠ فقط برای جدول‌های دارای سرستون چسبان (`dt-head`) در دسکتاپ باز می‌شود:
+   هر `overflow-x: auto` یک «ظرف اسکرول» می‌سازد و `position: sticky` به نزدیک‌ترین
+   ظرف اسکرول می‌چسبد؛ چون این ظرف ارتفاع مقید ندارد، سرستون در عمل نمی‌چسبد
+   (نقشهٔ دسکتاپ P0-3). جدول‌های معمولی در عرض ≥۷۶۹px همان اسکرول افقی را
+   نگه می‌دارند تا ستون‌های پهن بریده نشوند. */
+.rt-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media screen and (min-width: 769px) {
+  .rt-wrap:has(> .dt-head) {
+    overflow: visible;
+  }
+}
+@media screen and (max-width: 768px) {
+  table.rt--scroll {
+    min-width: 640px;
+  }
+  table.rt--scroll thead th:first-child,
+  table.rt--scroll tbody td:first-child {
+    position: sticky;
+    right: 0;
+    background: var(--bg-tertiary);
+    /* ستون اولِ چسبان هم پس‌زمینهٔ روشن می‌گیرد؛ متن باید با آن هم‌خوان باشد
+       وگرنه در حالت روشن نامرئی می‌شود. */
+    color: var(--t-800) !important;
+    z-index: 1;
+  }
+}
+
+/* `.mc-desktop`: جدول/بلوکِ دسکتاپ که در موبایل (≤۷۶۸px صفحه‌نمایش) پنهان
+   می‌شود و جای آن کارت‌های `.mc-list` می‌نشیند. برخلاف `hidden md:block`،
+   این کلاس فقط روی «صفحه‌نمایش» اعمال می‌شود؛ پس در چاپ (از جمله چاپ
+   مستقیم از گوشی) جدولِ رسمی همیشه دیده می‌شود. */
+@media screen and (max-width: 768px) {
+  .mc-desktop {
+    display: none !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   لایهٔ ب/د — کامپوننتِ کارتِ واقعی (MobileCardList)
+   روی دسکتاپ مخفی است و فقط در عرض‌های ≤۷۶۸px نمایش داده می‌شود.
+   ───────────────────────────────────────────────────────────────────────── */
+.mc-list {
+  display: none;
+}
+@media screen and (max-width: 768px) {
+  .mc-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 10px 0;
+  }
+  .mc-list--block {
+    display: block;
+  }
+  .mc-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--b-200);
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  }
+  .mc-card__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--b-100);
+    margin-bottom: 8px;
+  }
+  .mc-card__head-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .mc-card__title {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--t-900);
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .mc-card__subtitle {
+    font-size: 12px;
+    color: var(--t-500);
+    margin-top: 2px;
+  }
+  .mc-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mc-field {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    text-align: start;
+  }
+  .mc-field__label {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: var(--t-500);
+    font-size: 12px;
+    margin-inline-start: 8px;
+  }
+  .mc-field__value {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: start;
+    color: var(--t-900);
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .mc-card__foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--b-100);
+  }
+  .mc-card__foot > * {
+    flex: 1 1 auto;
+  }
+  /* وقتی دکمه‌ها زیر سربرگ (عنوان) می‌آیند: خط جداکننده پایین‌شان باشد نه بالا */
+  .mc-card__foot--first {
+    margin-top: 0;
+    margin-bottom: 10px;
+    padding-top: 0;
+    padding-bottom: 8px;
+    border-top: 0;
+    border-bottom: 1px solid var(--b-100);
+  }
+  .mc-empty {
+    padding: 24px;
+    text-align: center;
+    color: var(--t-500);
+    font-size: 13px;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   سرستونِ چسبانِ جدول‌ها (فقط دسکتاپ)
+   در ۱۹۶ جدولِ سامانه، ستون‌های بلند هنگام اسکرول بی‌سرستون می‌شدند و کاربر
+   «کدام ستون» را گم می‌کرد. فقط برای جدول‌های استانداردِ `rt` و فقط روی
+   صفحه اعمال می‌شود؛ در چاپ همان قاعدهٔ `table-header-group` تکرار سرستون
+   را انجام می‌دهد.
+   ───────────────────────────────────────────────────────────── */
+@media screen and (min-width: 769px) {
+  table.rt > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg-tertiary);
+    /* رنگِ متنِ سرستون باید با پس‌زمینهٔ تم هم‌خوان باشد. پیش‌تر فقط
+       background ست می‌شد؛ در نتیجه متنِ سفیدِ `<tr className="bg-slate-900 text-white">`
+       روی زمینهٔ روشنِ `--bg-tertiary` در حالت روشن نامرئی می‌شد
+       (دارک خوب بود، روشن خراب). حالا با متغیرِ تم، هم روشن و هم تیره خواناست. */
+    color: var(--t-800) !important;
+    box-shadow: inset 0 -1px 0 var(--b-200);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   پالایشِ ظاهریِ جدول‌ها (حالت صفحه، دسکتاپ) — ظاهر حرفه‌ای‌تر
+   هدف: کاهشِ سنگینیِ خطوطِ شبکه، تأکیدِ بیشتر روی سرستون و بازخوردِ
+   hover روی ردیف. فقط روی صفحه اعمال می‌شود؛ چاپ دست‌نخورده می‌ماند.
+   ───────────────────────────────────────────────────────────── */
+@media screen and (min-width: 769px) {
+  /* خطوطِ شبکه: خاکستریِ بسیار روشنِ هم‌خوان با تم، به‌جای خطوطِ تیره/سنگین */
+  table.rt th,
+  table.rt td {
+    border-color: var(--b-100) !important;
+  }
+  /* سرستون: متنِ پررنگ و کمی کوچک‌تر با فاصلهٔ حروف، خطِ زیرینِ ملایم */
+  table.rt > thead > tr > th {
+    background: var(--bg-tertiary) !important;
+    color: var(--t-800) !important;
+    font-weight: 800 !important;
+    font-size: 11px;
+    letter-spacing: 0.015em;
+    border-color: var(--b-200) !important;
+  }
+  /* بازخوردِ hover روی ردیف (بدون برهم‌زدنِ رنگِ سلول‌های وضعیت) */
+  table.rt > tbody > tr:hover > td {
+    background-color: rgba(79, 70, 229, 0.05);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   لایهٔ ج — قابِ پنل (drawer همبرگری + تب‌های افقی + نوارِ عملیاتِ پایین)
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* نوارِ تب‌ها روی موبایل افقی اسکرول می‌شود (بدون شکستن به چند ردیف) */
+.tabstrip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tabstrip::-webkit-scrollbar {
+  display: none;
+}
+@media screen and (max-width: 768px) {
+  .tabstrip {
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+  }
+  .tabstrip > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* نوارِ عملیاتِ پایین — دکمهٔ اصلیِ هر صفحه اینجا می‌نشیند */
+.action-bar {
+  display: none;
+}
+@media screen and (max-width: 768px) {
+  .action-bar {
+    display: flex;
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    gap: 10px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--b-200);
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.08);
+    z-index: 50;
+  }
+  .action-bar > * {
+    flex: 1 1 auto;
+  }
+  /* فضای پایین برای محتوا تا زیرِ نوارِ عملیات کوتاه نشود */
+  .has-action-bar {
+    padding-bottom: 72px;
+  }
+}

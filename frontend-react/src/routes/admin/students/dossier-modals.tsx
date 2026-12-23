@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 // ═══ Modals of the students dossier manager ═══
 //
 // Port of the modal blocks of StudentsManagerClient.tsx + a promise-based
@@ -489,7 +490,7 @@ export function RolesModal({
       <form onSubmit={onSubmit} className="p-5 space-y-3 text-xs overflow-y-auto">
         <p className="text-[10.5px] text-slate-500 leading-relaxed">
           نقش‌های تعریف‌شده را تیک بزنید/بردارید (کارشناس مالی، کارشناس آموزش، مدیر گروه، …). برای تعریف نقش جدید به صفحهٔ{' '}
-          <a href="/admin/permissions" className="font-bold text-indigo-700 underline">مدیریت سطوح دسترسی و نقش‌ها</a> بروید.
+          <Link to="/admin/permissions" className="font-bold text-indigo-700 underline">مدیریت سطوح دسترسی و نقش‌ها</Link> بروید.
         </p>
         {rolesAll.length > 0 ? (
           <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
@@ -509,7 +510,7 @@ export function RolesModal({
         ) : (
           <div className="rounded-lg bg-amber-50 border border-amber-300 p-3 text-amber-800 leading-relaxed">
             هنوز نقشی تعریف نشده است. ابتدا در{' '}
-            <a href="/admin/permissions" className="font-bold underline">مدیریت سطوح دسترسی و نقش‌ها</a> نقش‌های موردنیاز مثل «کارشناس مالی» و «کارشناس آموزش» را بسازید، بعد همین‌جا تخصیص دهید.
+            <Link to="/admin/permissions" className="font-bold underline">مدیریت سطوح دسترسی و نقش‌ها</Link> نقش‌های موردنیاز مثل «کارشناس مالی» و «کارشناس آموزش» را بسازید، بعد همین‌جا تخصیص دهید.
           </div>
         )}
         {msg && <p className="text-xs font-bold break-words">{msg}</p>}
