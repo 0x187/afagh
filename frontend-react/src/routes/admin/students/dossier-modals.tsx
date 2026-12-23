@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Modal } from '@/components/ui/dialog';
 // ═══ Modals of the students dossier manager ═══
 //
 // Port of the modal blocks of StudentsManagerClient.tsx + a promise-based
@@ -42,7 +43,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmCtx.Provider value={value}>
       {children}
       {pending && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <Modal label={pending.opts.title} onClose={() => answer(false)} className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full border border-slate-300 overflow-hidden">
             <div className={`px-5 py-3.5 text-white font-extrabold text-sm ${pending.opts.danger ? 'bg-rose-700' : 'bg-slate-800'}`}>
               {pending.opts.title}
@@ -64,7 +65,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               </div>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </ConfirmCtx.Provider>
   );
@@ -90,7 +91,7 @@ function ModalChrome({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
+    <Modal label={title} onClose={onClose} className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
       <div className={`bg-white rounded-xl shadow-2xl ${maxW} w-full border border-slate-300 overflow-hidden max-h-[90vh] flex flex-col`}>
         <div className={`${accent} text-white px-5 py-3.5 flex items-center justify-between`}>
           <h3 className="font-extrabold text-sm">{title}</h3>
@@ -98,7 +99,7 @@ function ModalChrome({
         </div>
         {children}
       </div>
-    </div>
+    </Modal>
   );
 }
 

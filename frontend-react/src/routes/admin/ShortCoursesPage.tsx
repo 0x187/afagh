@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { Award, BadgePercent, BookOpen, Plus, RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
 
@@ -206,7 +207,7 @@ function CourseForm({ onClose, onSaved }: { onClose: () => void; onSaved: (text:
     }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose} dir="rtl">
+    <Modal label="دورهٔ آزاد جدید" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="max-h-[90vh] w-full max-w-lg space-y-2 overflow-y-auto rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between"><h2 className="font-bold">دورهٔ آزاد جدید</h2><button type="button" onClick={onClose}><X className="size-5" aria-hidden /></button></div>
         {err ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</div> : null}
@@ -217,7 +218,7 @@ function CourseForm({ onClose, onSaved }: { onClose: () => void; onSaved: (text:
         </div>
         <div className="flex justify-end gap-2 pt-2"><Button size="sm" variant="outline" onClick={onClose}>انصراف</Button><Button size="sm" disabled={busy} onClick={() => void save()}>ذخیره</Button></div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -238,7 +239,7 @@ function LearnerForm({ course, onClose, onSaved }: { course: ShortTermCourse; on
     }
   }
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose} dir="rtl">
+    <Modal label="ثبت شرکت‌کننده" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-md space-y-2 rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between"><h2 className="font-bold">ثبت شرکت‌کننده — {course.title}</h2><button type="button" onClick={onClose}><X className="size-5" aria-hidden /></button></div>
         {err ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{err}</div> : null}
@@ -247,7 +248,7 @@ function LearnerForm({ course, onClose, onSaved }: { course: ShortTermCourse; on
         ))}
         <div className="flex justify-end gap-2 pt-1"><Button size="sm" variant="outline" onClick={onClose}>انصراف</Button><Button size="sm" disabled={busy || !form.fullName.trim() || !form.mobile.trim()} onClick={() => void save()}>ثبت</Button></div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

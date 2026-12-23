@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Modal } from '@/components/ui/dialog';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useIdleLock } from '@/lib/idle-lock';
@@ -36,10 +37,7 @@ export function SessionLockOverlay() {
   };
 
   return (
-    <div
-      dir="rtl"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm print:hidden"
-    >
+    <Modal label="قفل نشست" dir="rtl" className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm print:hidden">
       <form
         onSubmit={onSubmit}
         className="bg-card border-border max-w-sm w-full overflow-hidden rounded-2xl border shadow-2xl"
@@ -71,6 +69,6 @@ export function SessionLockOverlay() {
           </Button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

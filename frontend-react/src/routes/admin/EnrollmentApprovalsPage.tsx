@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { ClipboardList, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -211,7 +212,7 @@ function ApprovalForm({ onClose, onSaved }: { onClose: () => void; onSaved: (tex
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose} dir="rtl">
+    <Modal label="درخواست تأیید انتخاب واحد" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="font-bold">درخواست تأیید انتخاب واحد</h2>
@@ -258,6 +259,6 @@ function ApprovalForm({ onClose, onSaved }: { onClose: () => void; onSaved: (tex
           <Button size="sm" disabled={busy} onClick={() => void save()}>{busy ? 'در حال ثبت…' : 'ثبت درخواست'}</Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

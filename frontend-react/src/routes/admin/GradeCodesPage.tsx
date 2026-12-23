@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { BookOpen, CalendarRange, GraduationCap, Pencil, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -547,7 +548,7 @@ function CourseModal({ course, codes, departments, degreeLevels, clusters, onClo
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose} dir="rtl">
+    <Modal label="تعریف درس" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="max-h-[92vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-black">{course ? `ویرایش درس: ${course.code}` : 'تعریف درس جدید'}</h2>
@@ -602,6 +603,6 @@ function CourseModal({ course, codes, departments, degreeLevels, clusters, onClo
           <Button size="sm" disabled={busy} onClick={() => void save()}>{busy ? 'در حال ذخیره…' : course ? 'ذخیرهٔ تغییرات' : 'ذخیرهٔ درس'}</Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

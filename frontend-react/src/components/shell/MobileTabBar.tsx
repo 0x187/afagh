@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Modal } from '@/components/ui/dialog';
 import { Link, useLocation } from 'react-router-dom';
 import {
   BookOpenCheck,
@@ -215,7 +216,7 @@ export function MobileTabBar() {
       </nav>
 
       {open ? (
-        <div className="fixed inset-0 z-[60] md:hidden" role="dialog" aria-modal="true" aria-label={data.title}>
+        <Modal label={data.title} onClose={() => setOpen(false)} className="fixed inset-0 z-[60] md:hidden">
           <div className="absolute inset-0 bg-foreground/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-x-0 bottom-0 flex max-h-[82vh] flex-col overflow-y-auto rounded-t-2xl border-t border-border bg-card shadow-2xl">
             <div className="sticky top-0 flex items-center justify-between border-b border-border bg-card p-4">
@@ -247,7 +248,7 @@ export function MobileTabBar() {
               })}
             </div>
           </aside>
-        </div>
+        </Modal>
       ) : null}
     </>
   );

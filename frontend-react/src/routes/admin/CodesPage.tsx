@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Modal } from '@/components/ui/dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -488,10 +489,7 @@ export function AdminCodesPage() {
 
         {/* Add / edit form — modal */}
         {adding && (cur?.creatable || editingId != null) && (
-          <div
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-[1px]"
-            onClick={closeForm}
-          >
+          <Modal label="فرم کد" onClose={closeForm} className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-[1px]">
             <div
               className="my-6 w-full max-w-4xl rounded-2xl border border-border bg-card p-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
@@ -567,7 +565,7 @@ export function AdminCodesPage() {
                 </span>
               </div>
             </div>
-          </div>
+          </Modal>
         )}
 
         <div className="overflow-x-auto">

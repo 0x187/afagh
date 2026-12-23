@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { BookOpen, CalendarDays, CheckCircle2, Clock, GraduationCap, UserRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -99,7 +100,7 @@ function RegisterDialog({ course, onClose }: { course: OpenCourse; onClose: () =
   }, [preview, course.tuitionPrice]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" dir="rtl">
+    <Modal label="ثبت‌نام دورهٔ آزاد" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
       <Card className="max-h-[90vh] w-full max-w-lg overflow-y-auto">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center justify-between text-sm">
@@ -156,6 +157,6 @@ function RegisterDialog({ course, onClose }: { course: OpenCourse; onClose: () =
           )}
         </CardContent>
       </Card>
-    </div>
+    </Modal>
   );
 }

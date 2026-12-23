@@ -101,7 +101,7 @@ export function OnlineExamReportsPage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.examId} className="border-t">
-                  <td className="p-2 font-bold">{r.title}<div className="text-[11px] font-normal text-muted-foreground">{r.termTitle}{r.professorName ? ` · ${r.professorName}` : } · گروه {faDigits(r.groupNumber)}</div></td>
+                  <td className="p-2 font-bold">{r.title}<div className="text-[11px] font-normal text-muted-foreground">{r.termTitle}{r.professorName ? ` · ${r.professorName}` : '' } · گروه {faDigits(r.groupNumber)}</div></td>
                   <td className="p-2 text-center">{r.course}</td>
                   <td className="p-2 text-center">{EXAM_STATUS_FA[r.status] ?? r.status}</td>
                   <td className="p-2 text-center text-xs">{faDateTime(r.startAt)} تا {faDateTime(r.endAt)}</td>
