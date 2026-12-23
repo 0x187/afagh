@@ -443,7 +443,7 @@ export function HelpPrintPage() {
   const { role } = useParams();
   if (!isTabKey(role)) return <NotFoundBox />;
   const tab = getHelpTab(role);
-  let date = '';
+  let date: string;
   try {
     date = new Intl.DateTimeFormat('fa-IR', { calendar: 'persian', dateStyle: 'long' }).format(new Date());
   } catch {
