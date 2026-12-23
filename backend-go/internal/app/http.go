@@ -84,6 +84,9 @@ func (a *App) buildHTTP() {
 		Open:    &opencourses.Service{Pool: a.DB.Pool},
 		Limiter: a.limiter,
 	}).Register(g)
+	// ── cutover module: staff national-code import (ADMIN) ──
+	a.adminAPI.RegisterCutoverAdmin(g)
+
 	(&httpapi.PublicExtraAPI{
 		Pool: a.DB.Pool, Store: a.store,
 		Settings: a.settings, Limiter: a.limiter, Signer: a.signer,
