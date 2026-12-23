@@ -1,3 +1,4 @@
+import { DropCourseButtons } from './DropCourseButtons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -357,6 +358,55 @@ export function StudentEnrollPage() {
             </Badge>
           </div>
         </div>
+      ) : null}
+
+      {/* Registered courses — drop / emergency drop (Next student enroll) */}
+      {(data.registeredEnrollments ?? []).length > 0 ? (
+        <Card>
+          <CardContent className="space-y-2 p-4">
+            <p className="text-sm font-extrabold">📚 دروس ثبت‌شدهٔ این نیمسال</p>
+            <p className="text-[11px] text-muted-foreground">
+              حذف در مهلت حذف و اضافه انجام می‌شود؛ صندلی آزادشده بلافاصله به نفر اول واجد شرایط لیست انتظار می‌رسد.
+              {data.emergencyWithdrawOpen
+                ? ' حذف اضطراری برای دروس مجاز، پس از پایان مهلت حذف و اضافه فعال است.'
+                : ''}
+            </p>
+            <div className="space-y-2">
+              {(data.registeredEnrollments ?? []).map((r) => {
+                const now = Date.now();
+                const start = data.term.addDropStartDate ? Date.parse(data.term.addDropStartDate) : null;
+                const end = data.term.addDropEndDate ? Date.parse(data.term.addDropEndDate) : null;
+                const dropWindowOpen = (start == null || now >= start) && (end == null || now <= end);
+                return (
+                  <div key={r.enrollmentId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <b>{r.code} — {r.title}</b>
+                      <span className="text-muted-foreground">
+                        گروه {faDigits(r.group)} · {faNumber(r.units)} واحد
+                      </span>
+                      <Badge variant={r.status === 'WAITLISTED' ? 'warning' : 'success'}>
+                        {r.status === 'REGISTERED' ? 'ثبت نهایی'
+                          : r.status === 'WAITLISTED'
+                            ? `لیست انتظار${r.waitlistPosition ? ` (نفر ${faDigits(r.waitlistPosition)})` : ''}`
+                            : 'در انتظار شورا'}
+                      </Badge>
+                      {r.emergencyWithdrawal && data.emergencyWithdrawOpen ? (
+                        <Badge variant="outline">مجاز حذف اضطراری</Badge>
+                      ) : null}
+                    </div>
+                    <DropCourseButtons
+                      enrollmentId={r.enrollmentId} title={r.title} status={r.status}
+                      emergencyEligible={r.emergencyWithdrawal}
+                      emergencyOpen={data.emergencyWithdrawOpen}
+                      afterAddDrop={end != null && now > end}
+                      dropWindowOpen={dropWindowOpen} />
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
       ) : null}
 
       {/* Open requests */}

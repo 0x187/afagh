@@ -77,6 +77,7 @@ type TermInfo struct {
 	TermCode       string  `json:"termCode"`
 	Open           bool    `json:"open"`
 	IsSummer       bool    `json:"isSummer"`
+	AddDropStart   *string `json:"addDropStartDate"`
 	AddDropEnd     *string `json:"addDropEndDate"`
 	EnrollmentOpen bool    `json:"enrollmentFlag"`
 }
@@ -96,23 +97,24 @@ type RegulationStatus struct {
 
 // EnrollPageResponse is the full page response.
 type EnrollPageResponse struct {
-	Student             StudentLite         `json:"student"`
-	Term                TermInfo            `json:"term"`
-	Offerings           []OfferingOfferable `json:"offerings"`
-	Cart                []CartItem          `json:"cart"`
-	EnrolledOfferingIDs []int64             `json:"enrolledOfferingIds"`
-	CartStartedAt       *int64              `json:"cartStartedAt"`
-	Regulation          *RegulationStatus   `json:"regulationStatus"`
-	BypassRequests      []BypassRequest     `json:"bypassRequests"`
-	EnrollmentOpen      bool                `json:"enrollmentOpen"`
-	EmergencyWithdraw   bool                `json:"emergencyWithdrawOpen"`
-	DegreeTitle         string              `json:"degreeLevelTitle"`
-	CurriculumScoped    bool                `json:"curriculumScoped"`
-	CurriculumRequired  bool                `json:"curriculumRequired"`
-	CurriculumReason    string              `json:"curriculumReason"`
-	CurriculumVersion   *string             `json:"curriculumVersionLabel"`
-	StudentTermOrdinal  *int                `json:"studentTermOrdinal"`
-	SajjadPortalURL     string              `json:"sajjadPortalUrl"`
+	Student               StudentLite            `json:"student"`
+	Term                  TermInfo               `json:"term"`
+	Offerings             []OfferingOfferable    `json:"offerings"`
+	Cart                  []CartItem             `json:"cart"`
+	EnrolledOfferingIDs   []int64                `json:"enrolledOfferingIds"`
+	RegisteredEnrollments []RegisteredEnrollment `json:"registeredEnrollments"`
+	CartStartedAt         *int64                 `json:"cartStartedAt"`
+	Regulation            *RegulationStatus      `json:"regulationStatus"`
+	BypassRequests        []BypassRequest        `json:"bypassRequests"`
+	EnrollmentOpen        bool                   `json:"enrollmentOpen"`
+	EmergencyWithdraw     bool                   `json:"emergencyWithdrawOpen"`
+	DegreeTitle           string                 `json:"degreeLevelTitle"`
+	CurriculumScoped      bool                   `json:"curriculumScoped"`
+	CurriculumRequired    bool                   `json:"curriculumRequired"`
+	CurriculumReason      string                 `json:"curriculumReason"`
+	CurriculumVersion     *string                `json:"curriculumVersionLabel"`
+	StudentTermOrdinal    *int                   `json:"studentTermOrdinal"`
+	SajjadPortalURL       string                 `json:"sajjadPortalUrl"`
 }
 
 // StudentLite is minimal student info.
@@ -173,11 +175,12 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 
 	// term.
 	resp := &EnrollPageResponse{
-		Student:             StudentLite{ID: me.ID, Name: userName, Status: me.Status},
-		Offerings:           []OfferingOfferable{},
-		Cart:                []CartItem{},
-		EnrolledOfferingIDs: []int64{},
-		BypassRequests:      []BypassRequest{},
+		Student:               StudentLite{ID: me.ID, Name: userName, Status: me.Status},
+		Offerings:             []OfferingOfferable{},
+		Cart:                  []CartItem{},
+		EnrolledOfferingIDs:   []int64{},
+		RegisteredEnrollments: []RegisteredEnrollment{},
+		BypassRequests:        []BypassRequest{},
 	}
 	var (
 		termTitle        string
@@ -185,6 +188,7 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 		termType         *string
 		termIsOpen       int
 		termIsSummer     int
+		addDropStart     *string
 		addDropEnd       *string
 		termUniversityID *int64
 	)
@@ -198,7 +202,7 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 	_ = termUniversityID
 	resp.Term = TermInfo{
 		ID: termID, Title: termTitle, TermCode: termCode,
-		IsSummer: termIsSummer != 0, AddDropEnd: addDropEnd, EnrollmentOpen: termIsOpen != 0,
+		IsSummer: termIsSummer != 0, AddDropStart: addDropStart, AddDropEnd: addDropEnd, EnrollmentOpen: termIsOpen != 0,
 	}
 
 	windowFlag := s.Settings.GetBool(ctx, "ENROLLMENT_WINDOW_OPEN")
@@ -404,6 +408,7 @@ func (s *Service) GetEnrollPage(ctx context.Context, userID int64, userName stri
 	resp.Cart = s.loadCart(ctx, me.ID, classMap, examMap)
 	resp.CartStartedAt = s.cartStartedAt(ctx, me.ID)
 	resp.EnrolledOfferingIDs = s.enrolledOfferingIDs(ctx, me.ID, *termID)
+	resp.RegisteredEnrollments = s.loadRegisteredEnrollments(ctx, me.ID, *termID)
 	resp.BypassRequests = s.loadBypassRequests(ctx, me.ID)
 
 	return resp, nil

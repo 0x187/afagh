@@ -26,6 +26,49 @@ func (a *StudentAPI) RegisterEnrollRoutes(r gin.IRouter, svc *enroll.Service) {
 	r.POST("/student/enroll/refer-council", a.enrollReferCouncil)
 	r.POST("/student/enroll/bypass", a.enrollBypass)
 	r.POST("/student/enroll/bypass/cancel", a.enrollBypassCancel)
+	// Wave 2 leftovers: drop / emergency drop (+ waitlist promotion)
+	r.POST("/student/enroll/drop", a.enrollDrop)
+	r.POST("/student/enroll/emergency-drop", a.enrollEmergencyDrop)
+}
+
+type enrollmentBody struct {
+	EnrollmentID int64 `json:"enrollmentId"`
+}
+
+func (a *StudentAPI) enrollDrop(c *gin.Context) {
+	userID, studentID, ok := a.enrollRec(c)
+	if !ok {
+		return
+	}
+	var body enrollmentBody
+	if err := c.ShouldBindJSON(&body); err != nil || body.EnrollmentID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسهٔ ثبت‌نام نامعتبر است."})
+		return
+	}
+	res, err := a.Enroll.DropCourse(c.Request.Context(), userID, studentID, body.EnrollmentID)
+	if err != nil {
+		a.enrollFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "promotedTo": res.PromotedTo})
+}
+
+func (a *StudentAPI) enrollEmergencyDrop(c *gin.Context) {
+	userID, studentID, ok := a.enrollRec(c)
+	if !ok {
+		return
+	}
+	var body enrollmentBody
+	if err := c.ShouldBindJSON(&body); err != nil || body.EnrollmentID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسهٔ ثبت‌نام نامعتبر است."})
+		return
+	}
+	res, err := a.Enroll.EmergencyDrop(c.Request.Context(), userID, studentID, body.EnrollmentID)
+	if err != nil {
+		a.enrollFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "promotedTo": res.PromotedTo})
 }
 
 func (a *StudentAPI) enrollRec(c *gin.Context) (userID, studentID int64, ok bool) {
