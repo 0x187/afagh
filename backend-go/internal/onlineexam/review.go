@@ -44,13 +44,14 @@ type ReviewRow struct {
 const reviewRowCols = `
 	r.id, r.kind, r.status, r."attemptId", r."enrollmentId",
 	coalesce(st."studentCode",''), coalesce(u.name,''),
-	coalesce(c.title,''), coalesce(pu.name,''), r.reason, r."createdAt"`
+	coalesce(c.title,''), coalesce(pu.name,''), r."reasonText", r."createdAt"`
 
 const reviewRowJoins = `
 	from online_exam_review_requests r
 	join students st on st.id = r."studentId"
 	join users u on u.id = st."userId"
-	join course_offerings o on o.id = r."offeringId"
+	join enrollments en on en.id = r."enrollmentId"
+	join course_offerings o on o.id = en."offeringId"
 	join courses c on c.id = o."courseId"
 	left join staff ps on ps.id = r."professorStaffId"
 	left join users pu on pu.id = ps."userId"`
@@ -116,13 +117,18 @@ type ReviewCase struct {
 
 func (s *Service) reviewVisibility(ctx context.Context, user *session.User, id int64) (map[string]any, error) {
 	row := s.Pool.QueryRow(ctx, `
-		select r.kind, r.status, r."attemptId", r."enrollmentId", r."offeringId", r."studentId",
+		select r.kind, r.status, r."attemptId", r."enrollmentId", en."offeringId", r."studentId",
 		       r."professorStaffId", r."headStaffId", r."assignedStaffId",
-		       r."originalScore"::float8, r."proposedScore"::float8, r."finalScore"::float8,
+		       r."oldTotal"::float8, r."proposedTotal"::float8,
+		       (case when r.status='RESOLVED' and r."councilDecision"='APPLY_CHANGE' then r."proposedTotal"
+		             when r.status='RESOLVED' then r."oldTotal" end)::float8,
 		       r."professorReply", r."professorReplyAt", r."regradeNote", r."councilNote",
-		       r."councilDecision", r."rejectNote", o."universityId"
+		       r."councilDecision",
+		       (case when r.status='REJECTED' then r."councilNote" end),
+		       coalesce(r."universityId", o."universityId")
 		  from online_exam_review_requests r
-		  join course_offerings o on o.id = r."offeringId"
+		  join enrollments en on en.id = r."enrollmentId"
+		  join course_offerings o on o.id = en."offeringId"
 		 where r.id=$1`, id)
 	var kind, status string
 	var attemptID, enrollmentID, professorStaffID, headStaffID, assignedStaffID, uni *int64
@@ -338,11 +344,13 @@ func (s *Service) CreateReviewRequest(ctx context.Context, user *session.User, k
 		headID = head
 	}
 	var id int64
+	var examUni *int64
+	_ = s.Pool.QueryRow(ctx, `select "universityId" from course_offerings where id=$1`, offeringID).Scan(&examUni)
 	err = s.Pool.QueryRow(ctx, `insert into online_exam_review_requests
-		(kind, status, "attemptId", "enrollmentId", "offeringId", "studentId",
-		 "professorStaffId", "headStaffId", reason, "originalScore")
-		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-		kind, status, attemptID, enrollmentID, offeringID, student.ID, professor, headID, reason, score).Scan(&id)
+		(kind, status, source, "onlineExamId", "attemptId", "enrollmentId", "studentId",
+		 "professorStaffId", "headStaffId", "reasonText", "oldTotal", "universityId")
+		values ($1,$2,'ONLINE',$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+		kind, status, examID, attemptID, enrollmentID, student.ID, professor, headID, reason, score, examUni).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -383,7 +391,7 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 	}
 	var dup bool
 	_ = s.Pool.QueryRow(ctx, `select exists(select 1 from online_exam_review_requests
-		where "enrollmentId"=$1 and kind=$2 and "attemptId" is null)`, enrollmentID, kind).Scan(&dup)
+		where "enrollmentId"=$1 and kind=$2 and source='OFFLINE')`, enrollmentID, kind).Scan(&dup)
 	if dup {
 		return 0, errors.New("برای این درس قبلاً درخواست ثبت شده است.")
 	}
@@ -407,11 +415,13 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 		headID = head
 	}
 	var id int64
+	var offUni *int64
+	_ = s.Pool.QueryRow(ctx, `select "universityId" from course_offerings where id=$1`, offeringID).Scan(&offUni)
 	err = s.Pool.QueryRow(ctx, `insert into online_exam_review_requests
-		(kind, status, "enrollmentId", "offeringId", "studentId",
-		 "professorStaffId", "headStaffId", reason, "originalScore")
-		values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-		kind, status, enrollmentID, offeringID, student.ID, professor, headID, reason, gradeValue).Scan(&id)
+		(kind, status, source, "enrollmentId", "studentId",
+		 "professorStaffId", "headStaffId", "reasonText", "oldTotal", "universityId")
+		values ($1,$2,'OFFLINE',$3,$4,$5,$6,$7,$8,$9) returning id`,
+		kind, status, enrollmentID, student.ID, professor, headID, reason, gradeValue, offUni).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -547,7 +557,7 @@ func (s *Service) RejectReview(ctx context.Context, user *session.User, id int64
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `update online_exam_review_requests
-		set status='REJECTED', "rejectNote"=$2, "updatedAt"=now() where id=$1`, id, note); err != nil {
+		set status='REJECTED', "councilNote"=$2, "resolvedAt"=now(), "updatedAt"=now() where id=$1`, id, note); err != nil {
 		return err
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_REVIEW_REJECT", "online_exam_review_requests", id, map[string]any{})
@@ -588,7 +598,7 @@ func (s *Service) RegradeReview(ctx context.Context, user *session.User, id int6
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `update online_exam_review_requests
-		set status=$2, "proposedScore"=$3, "regradeNote"=$4, "updatedAt"=now() where id=$1`,
+		set status=$2, "proposedTotal"=$3, "regradeNote"=$4, "regradedAt"=now(), "updatedAt"=now() where id=$1`,
 		id, newStatus, proposed, note); err != nil {
 		return err
 	}
@@ -650,9 +660,9 @@ func (s *Service) CouncilDecision(ctx context.Context, user *session.User, id in
 		}
 	}
 	if _, err := tx.Exec(ctx, `update online_exam_review_requests
-		set status='RESOLVED', "councilDecision"=$2, "councilNote"=$3, "finalScore"=$4,
-		    "councilAt"=now(), "updatedAt"=now() where id=$1`,
-		id, decision, note, final); err != nil {
+		set status='RESOLVED', "councilDecision"=$2, "councilNote"=$3,
+		    "councilDecidedAt"=now(), "resolvedAt"=now(), "updatedAt"=now() where id=$1`,
+		id, decision, note); err != nil {
 		return err
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_REVIEW_COUNCIL", "online_exam_review_requests", id,

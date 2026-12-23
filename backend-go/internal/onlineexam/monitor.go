@@ -100,7 +100,7 @@ func (s *Service) MonitorData(ctx context.Context, user *session.User, examID in
 		       a.score::float8, a.percentage::float8, a."startedAt", a."expiresAt", a."lastHeartbeatAt",
 		       (select ev.type from online_exam_events ev
 		         where ev."attemptId" = a.id order by ev.id desc limit 1),
-		       (select ev."createdAt" from online_exam_events ev
+		       (select ev.at from online_exam_events ev
 		         where ev."attemptId" = a.id order by ev.id desc limit 1)
 		  from enrollments en
 		  join online_exam_offerings eo on eo."offeringId" = en."offeringId" and eo."examId" = $1

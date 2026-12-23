@@ -126,7 +126,7 @@ func (s *Service) GradingAttemptView(ctx context.Context, user *session.User, ex
 	}
 	rows, err := s.Pool.Query(ctx, `
 		select q.id, q."order", q.score::float8, q."autoScore"::float8, q."finalScore"::float8,
-		       q."gradingStatus", q."graderNote", q."snapshotJson", q."renderOptionsJson", q."answerJson"
+		       q."gradingStatus", q."graderComment", q."snapshotJson", q."renderOptionsJson", q."answerJson"
 		  from online_exam_attempt_questions q
 		 where q."attemptId"=$1 order by q."order"`, attemptID)
 	if err != nil {
@@ -235,7 +235,7 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `update online_exam_attempt_questions
-		set "finalScore"=$3, "graderNote"=$4, "gradedByUserId"=$5, "gradingStatus"='MANUAL_GRADED'
+		set "finalScore"=$3, "manualScore"=$3, "graderComment"=$4, "graderUserId"=$5, "gradingStatus"='MANUAL_GRADED'
 		where id=$1 and "attemptId"=$2`, attemptQuestionID, attemptID, score, note, user.ID); err != nil {
 		return nil, err
 	}
@@ -340,27 +340,27 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 	if len(attempts) > 0 {
 		var pubID int64
 		err = tx.QueryRow(ctx, `insert into online_exam_result_publications
-			("examId", scope, "publishedByUserId") values ($1,'ALL_GRADED',$2) returning id`,
-			examID, user.ID).Scan(&pubID)
+			("examId", scope, "publishedByUserId", "publishedCount") values ($1,'ALL_GRADED',$2,$3) returning id`,
+			examID, user.ID, len(attempts)).Scan(&pubID)
 		if err != nil {
 			return nil, err
 		}
 		for _, a := range attempts {
 			if _, err := tx.Exec(ctx, `update online_exam_attempts
-				set status='PUBLISHED', "publishedAt"=now() where id=$1`, a.id); err != nil {
+				set status='PUBLISHED' where id=$1`, a.id); err != nil {
 				return nil, err
 			}
 			res.Published++
-			if a.percentage != nil {
+			if a.percentage != nil && a.enrollmentID != nil {
 				score20 := round2(*a.percentage / 5)
 				note := fmt.Sprintf("از آزمون آنلاین «%s» — گزارشی (بدون انتقال خودکار به کارنامه)", e.Title)
 				if _, err := tx.Exec(ctx, `
 					insert into online_exam_grade_syncs
-					  ("attemptId","enrollmentId","examId",component,mode,score,note,"createdByUserId")
-					values ($1,$2,$3,$4,'REPORT_ONLY',$5,$6,$7)
-					on conflict ("attemptId", component) do update
-					  set score=excluded.score, mode=excluded.mode, note=excluded.note, "createdAt"=now()`,
-					a.id, a.enrollmentID, examID, e.GradeComponent, score20, note, user.ID); err != nil {
+					  ("attemptId","enrollmentId","examId",component,status,score,note)
+					values ($1,$2,$3,$4,'REPORT_ONLY',$5,$6)
+					on conflict ("examId", "enrollmentId", component) do update
+					  set score=excluded.score, status=excluded.status, note=excluded.note, "attemptId"=excluded."attemptId"`,
+					a.id, a.enrollmentID, examID, e.GradeComponent, score20, note); err != nil {
 					return nil, err
 				}
 				res.Synced++
@@ -376,7 +376,7 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 					"attemptId": a.id, "examId": examID, "title": e.Title,
 				})
 				if _, err := tx.Exec(ctx, `insert into notifications ("userId","eventCode",payload)
-					values ($1,'ONLINE_EXAM_RESULT',$2::jsonb)`, a.userID, string(payload)); err == nil {
+					values ($1,'ONLINE_EXAM_RESULT',$2)`, a.userID, string(payload)); err == nil {
 					res.Notifications++
 				}
 			}

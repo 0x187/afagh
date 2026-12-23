@@ -8,6 +8,20 @@ function lazyNamed(load: () => Promise<Record<string, unknown>>, name: string) {
 }
 
 const StudentSchedulePage = lazyNamed(() => import('@/routes/student/SchedulePage'), 'StudentSchedulePage');
+// ── Online exams / proctoring (wave B port) ──
+const OnlineExamsListPage = lazyNamed(() => import('@/routes/admin/online-exams/ExamsListPage'), 'OnlineExamsListPage');
+const OnlineExamBuilderPage = lazyNamed(() => import('@/routes/admin/online-exams/ExamBuilderPage'), 'OnlineExamBuilderPage');
+const OnlineExamGradingPage = lazyNamed(() => import('@/routes/admin/online-exams/GradingPage'), 'OnlineExamGradingPage');
+const OnlineExamMonitorPage = lazyNamed(() => import('@/routes/admin/online-exams/MonitorPage'), 'OnlineExamMonitorPage');
+const OnlineExamReportsPage = lazyNamed(() => import('@/routes/admin/online-exams/ReportPages'), 'OnlineExamReportsPage');
+const OnlineExamReportPage = lazyNamed(() => import('@/routes/admin/online-exams/ReportPages'), 'OnlineExamReportPage');
+const QuestionBankPage = lazyNamed(() => import('@/routes/admin/online-exams/QuestionBankPage'), 'QuestionBankPage');
+const ExamReviewsPage = lazyNamed(() => import('@/routes/admin/online-exams/ExamReviewsPages'), 'ExamReviewsPage');
+const ExamReviewDetailPage = lazyNamed(() => import('@/routes/admin/online-exams/ExamReviewsPages'), 'ExamReviewDetailPage');
+const StudentOnlineExamsPage = lazyNamed(() => import('@/routes/student/online-exams/StudentExamsPage'), 'StudentOnlineExamsPage');
+const ExamCheckPage = lazyNamed(() => import('@/routes/student/online-exams/ExamCheckPage'), 'ExamCheckPage');
+const AttemptRunnerPage = lazyNamed(() => import('@/routes/student/online-exams/AttemptRunnerPage'), 'AttemptRunnerPage');
+
 const VirtualClassesAdminPage = lazyNamed(() => import('@/routes/admin/VirtualClassesAdminPage'), 'VirtualClassesAdminPage');
 const GradeObjectionsPage = lazyNamed(() => import('@/routes/admin/GradeObjectionsPage'), 'GradeObjectionsPage');
 const ExpertScopesPage = lazyNamed(() => import('@/routes/admin/ExpertScopesPage'), 'ExpertScopesPage');
@@ -337,6 +351,19 @@ export function App() {
           <Route path="admin/c/:group" element={<AdminCategoryPage />} />
           <Route path="admin/curriculum" element={<AdminCurriculumPage />} />
           <Route path="admin/templates" element={<AdminTemplatesPage />} />
+          {/* ── Online exams / proctoring (wave B port) ── */}
+          <Route path="admin/question-bank" element={<QuestionBankPage />} />
+          <Route path="admin/online-exams" element={<OnlineExamsListPage />} />
+          <Route path="admin/online-exams/reports" element={<OnlineExamReportsPage />} />
+          <Route path="admin/online-exams/:id" element={<OnlineExamBuilderPage />} />
+          <Route path="admin/online-exams/:id/grading" element={<OnlineExamGradingPage />} />
+          <Route path="admin/online-exams/:id/monitor" element={<OnlineExamMonitorPage />} />
+          <Route path="admin/online-exams/:id/report" element={<OnlineExamReportPage />} />
+          <Route path="admin/exam-reviews" element={<ExamReviewsPage />} />
+          <Route path="admin/exam-reviews/:id" element={<ExamReviewDetailPage />} />
+          <Route path="student/online-exams" element={<StudentOnlineExamsPage />} />
+          <Route path="student/online-exams/:id/check" element={<ExamCheckPage />} />
+          <Route path="student/online-exams/attempt/:attemptId" element={<AttemptRunnerPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

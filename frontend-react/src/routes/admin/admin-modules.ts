@@ -1199,6 +1199,59 @@ export const ADMIN_MODULES: AdminModule[] = [
     "emoji": "⚙️",
     "inNav": true,
     "inGrid": true
+  },
+  // ── Online exams / proctoring (wave B port) ──
+  {
+    "href": "/admin/online-exams",
+    "title": "آزمون‌های آنلاین",
+    "desc": "ساخت، برگزاری، نظارت و تصحیح آزمون‌های آنلاین",
+    "group": "exam",
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU", "PROFESSOR"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-indigo-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🧪",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/question-bank",
+    "title": "بانک سؤال",
+    "desc": "سؤال‌های آزمون‌های آنلاین و واردسازی گروهی",
+    "group": "exam",
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU"],
+    "permissions": [],
+    "accent": "from-emerald-900 to-emerald-950 border-emerald-700/50",
+    "iconBg": "bg-emerald-700/80 border-emerald-500/50",
+    "emoji": "🗂️",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/online-exams/reports",
+    "title": "گزارش نظارت آزمون آنلاین",
+    "desc": "حضور، غیبت و گزارش‌های تخلف آزمون‌های آنلاین",
+    "group": "exam",
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU", "PROFESSOR"],
+    "permissions": [],
+    "accent": "from-slate-800 to-slate-950 border-slate-600/50",
+    "iconBg": "bg-slate-700/80 border-slate-500/50",
+    "emoji": "📑",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/exam-reviews",
+    "title": "اعتراض و بازبینی برگه",
+    "desc": "اعتراض به نمره و بازبینی رسمی برگهٔ امتحان",
+    "group": "exam",
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU", "PROFESSOR"],
+    "permissions": [],
+    "accent": "from-amber-900 to-amber-950 border-amber-700/50",
+    "iconBg": "bg-amber-700/80 border-amber-500/50",
+    "emoji": "📨",
+    "inNav": true,
+    "inGrid": true
   }
 ];
 
