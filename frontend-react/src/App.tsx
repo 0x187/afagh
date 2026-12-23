@@ -102,6 +102,7 @@ const AdminFinanceRulesPage = lazyNamed(() => import('@/routes/admin/FinanceRule
 const AdminPosPage = lazyNamed(() => import('@/routes/admin/PosPage'), 'AdminPosPage');
 // ── Wave C finance/accounting pages ──
 const AdminAccountingPage = lazyNamed(() => import('@/routes/admin/AccountingPage'), 'AdminAccountingPage');
+const AdminFinanceBaseDataPage = lazyNamed(() => import('@/routes/admin/FinanceBaseDataPage'), 'AdminFinanceBaseDataPage');
 const AdminWorkflowsPage = lazyNamed(() => import('@/routes/admin/WorkflowsPage'), 'AdminWorkflowsPage');
 const AdminArchivePage = lazyNamed(() => import('@/routes/admin/ArchivePage'), 'AdminArchivePage');
 const PayrollCoveragePage = lazyNamed(() => import('@/routes/admin/PayrollExtraPages'), 'PayrollCoveragePage');
@@ -291,6 +292,7 @@ export function App() {
           <Route path="admin/finance/pos" element={<AdminPosPage />} />
           {/* Wave C finance/accounting */}
           <Route path="admin/accounting" element={<AdminAccountingPage />} />
+          <Route path="admin/finance/base-data" element={<AdminFinanceBaseDataPage />} />
           <Route path="admin/workflows" element={<AdminWorkflowsPage />} />
           <Route path="admin/archive" element={<AdminArchivePage />} />
           <Route path="admin/discipline" element={<AdminDisciplinePage />} />

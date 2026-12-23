@@ -1217,6 +1217,25 @@ export const ADMIN_MODULES: AdminModule[] = [
     "emoji": "📒",
     "inNav": true,
     "inGrid": true
+  },
+  {
+    "href": "/admin/finance/base-data",
+    "title": "دادهٔ پایهٔ مالی",
+    "desc": "بودجه، پیمانکار و قرارداد، هزینه، مالیات ارزش افزوده، انبار و پروندهٔ حقوقی",
+    "group": "fin",
+    "roles": [
+      "ADMIN",
+      "FINANCE_EXPERT",
+      "FINANCE"
+    ],
+    "permissions": [
+      "finance:view_ledger"
+    ],
+    "accent": "from-fuchsia-900 to-purple-950 border-fuchsia-600/50",
+    "iconBg": "bg-fuchsia-700/80 border-fuchsia-500/50",
+    "emoji": "🗂️",
+    "inNav": true,
+    "inGrid": true
   }
 ];
 
