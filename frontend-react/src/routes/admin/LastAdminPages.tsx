@@ -66,7 +66,7 @@ function jalaliToGregorian(jyIn: number, jm: number, jd: number): [number, numbe
   }
   const gd = days + 1;
   const monthDays = [0, 31, (gy % 4 === 0 && gy % 100 !== 0) || gy % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  let gm = 0;
+  let gm: number;
   let rem = gd;
   for (gm = 1; gm <= 12; gm++) {
     if (rem <= monthDays[gm]) break;

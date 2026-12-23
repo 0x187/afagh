@@ -322,7 +322,7 @@ export function g2j(gy: number, gm: number, gd: number): [number, number, number
   void breaks;
   const g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
   let jy = gy <= 1600 ? 0 : 979;
-  let g = gy - (gy <= 1600 ? 621 : 1600);
+  const g = gy - (gy <= 1600 ? 621 : 1600);
   const gy2 = gm > 2 ? g + 1 : g;
   let days = 365 * g + ~~((gy2 + 3) / 4) - ~~((gy2 + 99) / 100) + ~~((gy2 + 399) / 400) - 80 + gd + g_d_m[gm - 1];
   jy += 33 * ~~(days / 12053);

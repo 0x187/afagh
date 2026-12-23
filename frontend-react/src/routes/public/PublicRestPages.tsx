@@ -54,6 +54,7 @@ import { useSession } from '@/lib/session';
 /** Safe href link — port of isSafeLinkUrl (relative path or https:// only). */
 function isSafeLinkUrl(s: string): boolean {
   if (typeof s !== 'string') return false;
+  // eslint-disable-next-line no-control-regex -- intentional: reject control chars in hrefs
   if (/[\u0000-\u001f\u007f\\]/.test(s)) return false;
   return /^\/(?!\/)/.test(s) || /^https:\/\/[^\s/?#]/i.test(s);
 }

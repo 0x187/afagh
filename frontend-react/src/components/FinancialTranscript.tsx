@@ -41,7 +41,7 @@ const rateBasisLabel = (t: TranscriptTermView): string =>
  */
 function jdate(d: string | Date | null | undefined): string {
   if (!d) return '—';
-  if (typeof d === 'string' && /^1[34]\d{2}[\/-]/.test(d.trim())) {
+  if (typeof d === 'string' && /^1[34]\d{2}[/-]/.test(d.trim())) {
     return faDigits(d.trim().replace(/-/g, '/'));
   }
   const date = d instanceof Date ? d : new Date(d);

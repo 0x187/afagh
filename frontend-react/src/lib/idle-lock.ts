@@ -179,6 +179,7 @@ export function useIdleLock(user: { id: number } | null | undefined): IdleLock {
     void ping(true).then((r) => applyServerState(r));
   }, [disabled, applyServerState]);
 
+  const armRef = useRef<() => void>(() => {});
   const arm = useCallback(() => {
     if (disabled) return;
     if (timer.current) clearTimeout(timer.current);
@@ -187,13 +188,16 @@ export function useIdleLock(user: { id: number } | null | undefined): IdleLock {
         // The final decision is the server's; if it does not yet know about the idle, re-arm
         if (decideOnIdlePing(r) === 'rearm') {
           applyServerState(r);
-          arm();
+          armRef.current();
           return;
         }
         lock();
       });
     }, armDelayMs(timeoutMinRef.current));
   }, [disabled, applyServerState, lock]);
+  useEffect(() => {
+    armRef.current = arm;
+  }, [arm]);
 
   useEffect(() => {
     const onAct = () => {

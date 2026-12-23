@@ -51,7 +51,7 @@ function gregorianToJalali(gy: number, gm: number, gd: number): [number, number,
   const gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
   const div = (a: number, b: number) => Math.trunc(a / b);
   let jy = gy <= 1600 ? 0 : 979;
-  let y = gy - (gy <= 1600 ? 621 : 1600);
+  const y = gy - (gy <= 1600 ? 621 : 1600);
   const gy2 = gm > 2 ? y + 1 : y;
   let days = 365 * y + div(gy2 + 3, 4) - div(gy2 + 99, 100) + div(gy2 + 399, 400) - 80 + gd + gdm[gm - 1];
   jy += 33 * div(days, 12053);

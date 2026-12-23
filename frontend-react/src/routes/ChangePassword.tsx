@@ -28,7 +28,7 @@ export function ChangePassword() {
       return;
     }
     setBusy(true);
-    let res: { ok: boolean; error?: string } | null = null;
+    let res: { ok: boolean; error?: string } | null;
     try {
       res = await changePassword(current, next);
     } catch {
