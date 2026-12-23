@@ -7,6 +7,9 @@ import { endCurrentSession, getSessionUser, healFreshSessionActivity, homeFor } 
 import HeaderActions from '@/components/HeaderActions';
 import { logoutAction } from '../login/actions';
 import AdminNav from './AdminNav';
+import PortalNav from '@/components/portal/PortalNav';
+import ProfessorNav from '../professor/ProfessorNav';
+import { PROFESSOR_GROUPS } from '@/lib/portal-nav';
 import SessionLock from '@/components/SessionLock';
 import PanelSwitcher from '@/components/PanelSwitcher';
 import { getSiblingAccounts } from '@/lib/account-switch';
@@ -149,9 +152,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  const primaryRole = user.roles.find((r) => ROLE_LABELS[r]) ?? user.roles[0] ?? 'USER';
  const primaryRoleLabel = ROLE_LABELS[primaryRole] ?? primaryRole;
  const isAdminLike = user.roles.includes('ADMIN') || user.roles.includes('EDU_EXPERT');
+ // استادِ صرف (بدون نقشِ شاخهٔ مدیریت) در دو مسیرِ مشترکِ `/admin/online-exams` و
+ // `/admin/exam-reviews` از پوستهٔ کارتابل استاد استفاده می‌کند تا به‌جای «منوی مدیریت»
+ // همان سایدبار/شیت/نوار پایین استاد را ببیند.
+ const isProfessorArea = !isAdminLike
+   && user.roles.includes('PROFESSOR')
+   && !user.roles.some(r => AREA_ROLES.includes(r));
  const shellTitleMobile = isAdminLike ? 'داشبورد مدیریت' : `کارپوشه ${primaryRoleLabel}`;
- const shellTitleDesktop = isAdminLike ? `داشبورد مدیریت جامع ${curUni.title}` : `کارپوشه ${primaryRoleLabel} — ${curUni.title}`;
+ const shellTitleDesktop = isAdminLike ? `پنل مدیریت ${curUni.title}` : `کارپوشه ${primaryRoleLabel} — ${curUni.title}`;
  const navLabel = `منوی ${primaryRoleLabel}`;
+ const homeHref = isAdminLike ? '/admin' : homeFor(user.roles);
 
  // سوییچر‌های سراسری (نقش/نیمسال) — در هدر دسکتاپ؛ در موبایل داخل شیتِ منو
  // (الگوی یکسان هر سه کارتابل: هدر موبایل فقط هویت، ابزارها در شیت).
@@ -227,10 +237,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  )}
  <UserAvatar userId={user.id} hasPhoto={!!photoRow?.photoKey} name={user.name} className="w-9 h-9 shrink-0" fallbackClass="bg-indigo-600" />
  <div className="min-w-0">
- <Link href="/admin" prefetch={false} title="بازگشت به صفحه اول (داشبورد)" className="block hover:opacity-90 transition-opacity">
+ <Link href={homeHref} prefetch={false} title={`بازگشت به ${shellTitleMobile}`} className="block hover:opacity-90 transition-opacity">
  <p className="truncate font-extrabold text-sm tracking-wide">
- <span className="sm:hidden">داشبورد مدیریت</span>
- <span className="hidden sm:inline">پنل مدیریت {curUni.title}</span>
+ <span className="sm:hidden">{shellTitleMobile}</span>
+ <span className="hidden sm:inline">{shellTitleDesktop}</span>
  </p>
  </Link>
  <p className="truncate text-2xs sm:text-xs opacity-80">
@@ -262,18 +272,37 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  تبدیل می‌شود) + محتوا. در موبایل سایدبار وجود ندارد و فقط دکمهٔ
  شناور «منو» با کشو کار می‌کند. */}
  <div className="mx-auto flex w-full max-w-[var(--portal-shell-max)] items-start gap-4 p-3 pb-24 sm:p-5 lg:gap-6 lg:pb-10">
- <AdminNav roles={user.roles} permissions={permissionCodes} theme={th} mobileTools={headerSwitchers} />
+ {isProfessorArea ? (
+ <>
+ <PortalNav
+ groups={PROFESSOR_GROUPS}
+ surface="professor"
+ help={{ href: '/help/professor', label: 'راهنمای استاد' }}
+ />
+ <ProfessorNav
+ terms={termScope.terms}
+ selectedId={termScope.selectedId}
+ roles={user.roles}
+ permissionCount={customPermissionCount}
+ siblings={siblings}
+ />
+ </>
+ ) : (
+ <AdminNav roles={user.roles} permissions={permissionCodes} theme={th} mobileTools={headerSwitchers} navLabel={navLabel} />
+ )}
  <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-4 scroll-mt-[calc(var(--app-header-h)_-_0.5rem)]">
  {/* نوارِ بازگشت — **دوسطحی**: اگر زیرصفحهٔ یک کارتابل باشیم (مثل
  `/admin/finance/pos`) به همان کارتابل (`/admin/finance`) برمی‌گردد،
  نه به داشبورد کل؛ و میان‌بر داشبورد هم کنارش می‌ماند.
  فهرست مقصد‌ها از رجیستری ماژول‌ها می‌آید و به مجوز‌های همین کاربر
  محدود است تا لینکِ بازگشت هرگز به صفحهٔ «دسترسی ندارید» نرسد. */}
+ {!isProfessorArea && (
  <AdminBackBar
  modules={ADMIN_MODULES
  .filter(m => canSeeModule(user.roles, m, permissionCodes))
  .map(m => ({ href: m.href, title: m.title }))}
  />
+ )}
  {children}
  </main>
  </div>

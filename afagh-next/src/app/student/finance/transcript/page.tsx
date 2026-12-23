@@ -1,7 +1,7 @@
 import { toJalaliDisplay } from '@/lib/shamsi';
 import { desc, eq, and } from 'drizzle-orm';
 import { db } from '@/db';
-import { degree_level_configs, notifications, payment_transactions, students, universities } from '@/db/schema';
+import { degree_level_configs, notifications, students, universities } from '@/db/schema';
 import FinancialTranscript from '@/components/FinancialTranscript';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getStudentFinance } from '@/lib/finance-engine';
@@ -19,7 +19,6 @@ import { faDigits } from '@/lib/calendar';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
 import { DemoFinance } from '../../demo-sections';
-import { evaluateEnrollmentPaymentPolicy, resolveCurrentTermId } from '@/lib/enrollment-payment-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,34 +104,6 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
   const selectedTerm = scope.selectedId
     ? scope.terms.find(t => t.id === scope.selectedId) ?? null
     : null;
-
-  // ── پرداخت آنلاین: وضعیت قفلِ انتخاب واحد + تراکنش‌های خودِ دانشجو ──
-  // خطا‌ها نباید کل صفحهٔ مالی را بشکنند (پرداخت قابلیتِ تازه‌ای است).
-  const paymentTermId = selectedTerm?.id ?? await resolveCurrentTermId(me.universityId).catch(() => null);
-  const paymentTermTitle = selectedTerm?.title
-    ?? scope.terms.find(t => t.id === paymentTermId)?.title
-    ?? '';
-  const [paymentState, paymentRows] = await Promise.all([
-    paymentTermId
-      ? evaluateEnrollmentPaymentPolicy({ studentId: me.id, termId: paymentTermId, universityId: me.universityId }).catch(() => null)
-      : Promise.resolve(null),
-    db
-      .select({
-        id: payment_transactions.id,
-        createdAt: payment_transactions.createdAt,
-        amount: payment_transactions.amount,
-        status: payment_transactions.status,
-        gatewayStatus: payment_transactions.gatewayStatus,
-        bankRefId: payment_transactions.bankRefId,
-        authority: payment_transactions.authority,
-        description: payment_transactions.description,
-      })
-      .from(payment_transactions)
-      .where(eq(payment_transactions.studentId, me.id))
-      .orderBy(desc(payment_transactions.id))
-      .limit(20)
-      .catch(() => []),
-  ]);
 
   const transcript = selectedTerm
     ? fin.transcript.filter(t => t.termId === selectedTerm.id)
@@ -232,7 +203,7 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
           {myRecords.map(r => (
             <a
               key={r.id}
-              href={`/student/finance?record=${r.id}`}
+              href={`/student/finance/transcript?record=${r.id}`}
               className={`rounded-lg border px-2.5 py-1 font-bold ${r.id === me.id
                 ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
                 : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}

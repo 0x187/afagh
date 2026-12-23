@@ -17,6 +17,7 @@ export default function JalaliDateTimeInput({
   placeholder,
   className,
   showPicker = true,
+  disabled = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -25,6 +26,7 @@ export default function JalaliDateTimeInput({
   className?: string;
   /** تقویم بومی مرورگر (میلادی) را نشان بده؟ برای فرم‌هایی که فقط ورودی شمسی می‌خواهند خاموش کنید. */
   showPicker?: boolean;
+  disabled?: boolean;
 }) {
   // متن در حال ویرایش کاربر (اجازه می‌دهد کاربر ناقص تایپ کند)
   const [text, setText] = useState<string | null>(null);
@@ -76,14 +78,15 @@ export default function JalaliDateTimeInput({
         inputMode="numeric"
         placeholder={placeholder ?? (withTime ? '1404/01/15 08:30' : '1404/01/15')}
         value={shown}
+        disabled={disabled}
         onChange={e => setText(e.target.value)}
         onBlur={e => commit(e.target.value)}
         onKeyDown={e => {
           if (e.key === 'Enter') commit((e.target as HTMLInputElement).value);
         }}
-        className="w-full rounded-lg border border-slate-300 bg-white p-1.5 text-center font-mono text-xs"
+        className="w-full rounded-lg border border-slate-300 bg-white p-1.5 text-center font-mono text-xs disabled:cursor-not-allowed disabled:bg-slate-100"
       />
-      {showPicker && (
+      {showPicker && !disabled && (
         <input
           type="date"
           aria-hidden

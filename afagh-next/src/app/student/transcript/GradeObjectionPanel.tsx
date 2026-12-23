@@ -5,6 +5,17 @@ import { submitProvisionalObjectionAction, submitSheetReviewAction } from './obj
 import ErrorNotice from '@/components/ui/ErrorNotice';
 import { formatJalaliDate } from '@/lib/calendar';
 
+/** کد نیمسال اگر در عنوان ترم تکرار شده باشد، دوباره نمایش داده نمی‌شود. */
+function termCodeRepeats(title: string, code: string): boolean {
+  if (!code) return true;
+  const digits = (s: string) =>
+    s.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/\D/g, '');
+  const codeDigits = digits(code);
+  return !!codeDigits && digits(title).includes(codeDigits);
+}
+
 export type ObjectionRequestState = {
   id: number;
   kind: 'OBJECTION' | 'REVIEW';
@@ -158,7 +169,9 @@ export default function GradeObjectionPanel({
           <div key={t.termCode} className="rounded-xl border border-slate-200 overflow-hidden">
             <div className="bg-slate-100 px-3 py-1.5 font-bold text-slate-800 text-[12px] flex items-center justify-between">
               <span><span aria-hidden="true">📚 </span>{t.termTitle}{t.isCurrent ? ' · جاری' : ''}</span>
-              <span className="font-mono text-slate-500 text-3xs" dir="ltr">{t.termCode}</span>
+              {t.termCode && !termCodeRepeats(t.termTitle, t.termCode) && (
+                <span className="font-mono text-slate-500 text-3xs" dir="ltr">{t.termCode}</span>
+              )}
             </div>
             <div className="overflow-x-auto">
             <table className="w-full text-right text-2xs border-collapse rt">

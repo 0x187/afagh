@@ -400,7 +400,7 @@ export default function TermsClient({
  onClick={() => run('single', async () => activateTermAction(t.id))}
  className="border border-indigo-300 text-indigo-700 px-2 py-0.5 rounded text-3xs hover:bg-indigo-50 disabled:opacity-50"
  >
- فعال‌سازی برای {u.nameFa ?? u.name ?? u.code}
+ فعال‌سازی برای {u.title ?? u.code}
  </button>
  </td>
  </tr>

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { ExamSettingsInput } from '@/lib/online-exam-builder';
 import { splitJalaliDateTime } from '@/lib/online-exam-builder';
+import { toGregorian, toJalali } from '@/lib/calendar';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 import type { BankQuestionInput } from '@/lib/question-bank-core';
 import type { AnswerKey, ExamType, LevelCut, LockdownLevel, ReviewMatrix } from '@/lib/online-exam-types';
 import {
@@ -45,6 +47,36 @@ type BankProp = {
 };
 
 const n = (s: string) => s.toLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
+
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const normalizeDigits = (s: string) =>
+  s.replace(/[۰-۹]/g, d => String(FA_DIGITS.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String(AR_DIGITS.indexOf(d)));
+
+/** «1405/10/20» + «09:00» → ISO میلادی برای `JalaliDateTimeInput` */
+function jalaliFieldToIso(date: string, time: string): string {
+  const d = normalizeDigits(date.trim());
+  const m = /^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/.exec(d);
+  if (!m) return '';
+  const g = toGregorian(Number(m[1]), Number(m[2]), Number(m[3]));
+  if (!g) return '';
+  const t = /^(\d{1,2}):(\d{2})/.exec(normalizeDigits(time.trim()));
+  const hh = t ? Math.min(23, Number(t[1])) : 0;
+  const mm = t ? Math.min(59, Number(t[2])) : 0;
+  return `${g.gy}-${String(g.gm).padStart(2, '0')}-${String(g.gd).padStart(2, '0')}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+/** ISO میلادی خروجی `JalaliDateTimeInput` → جفتِ تاریخ/ساعت شمسی */
+function isoToJalaliField(iso: string): { date: string; time: string } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  if (!m) return { date: '', time: '' };
+  const j = toJalali(Number(m[1]), Number(m[2]), Number(m[3]));
+  return {
+    date: `${j.jy}/${String(j.jm).padStart(2, '0')}/${String(j.jd).padStart(2, '0')}`,
+    time: `${m[4]}:${m[5]}`,
+  };
+}
 
 export default function ExamBuilderClient({
   exam, sections, questions, pools, bank, canApprove, contentLocked, canPreview = true,
@@ -404,28 +436,36 @@ export default function ExamBuilderClient({
               {Object.entries(BEHAVIOUR_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <label className="block text-2xs font-bold text-slate-600">
-            تاریخ شروع (شمسی)
-            <input value={startDate} onChange={e => setStartDate(e.target.value)} disabled={!editable}
-              placeholder="1405/10/20" dir="ltr"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
-          </label>
-          <label className="block text-2xs font-bold text-slate-600">
-            ساعت شروع
-            <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} disabled={!editable}
-              dir="ltr" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
-          </label>
-          <label className="block text-2xs font-bold text-slate-600">
-            تاریخ پایان (شمسی)
-            <input value={endDate} onChange={e => setEndDate(e.target.value)} disabled={!editable}
-              placeholder="1405/10/20" dir="ltr"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
-          </label>
-          <label className="block text-2xs font-bold text-slate-600">
-            ساعت پایان
-            <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} disabled={!editable}
-              dir="ltr" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-left disabled:bg-slate-100" />
-          </label>
+          <div className="block text-2xs font-bold text-slate-600">
+            شروع آزمون (شمسی)
+            <JalaliDateTimeInput
+              value={jalaliFieldToIso(startDate, startTime)}
+              onChange={v => {
+                const p = isoToJalaliField(v);
+                setStartDate(p.date);
+                setStartTime(p.time);
+              }}
+              disabled={!editable}
+              showPicker={false}
+              placeholder="1405/10/20 09:00"
+              className="mt-1"
+            />
+          </div>
+          <div className="block text-2xs font-bold text-slate-600">
+            پایان آزمون (شمسی)
+            <JalaliDateTimeInput
+              value={jalaliFieldToIso(endDate, endTime)}
+              onChange={v => {
+                const p = isoToJalaliField(v);
+                setEndDate(p.date);
+                setEndTime(p.time);
+              }}
+              disabled={!editable}
+              showPicker={false}
+              placeholder="1405/10/20 11:00"
+              className="mt-1"
+            />
+          </div>
           <label className="block text-2xs font-bold text-slate-600">
             مدت (دقیقه)
             <input value={f.durationMinutes} onChange={e => setF({ ...f, durationMinutes: e.target.value })} disabled={!editable} inputMode="numeric"
