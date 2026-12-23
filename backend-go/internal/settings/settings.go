@@ -330,4 +330,8 @@ var PhaseOneDefs = []Def{
 	{Key: "EXAM_WEBCAM_CRON_SECRET", Env: "EXAM_WEBCAM_CRON_SECRET", Default: ""},
 	{Key: "EXAM_REVIEW_GRADER_PAY_HOURS", Env: "AFAGH_EXAM_REVIEW_GRADER_PAY_HOURS", Default: "2"},
 	{Key: "REVIEW_SHEET_WINDOW_TERMS", Env: "AFAGH_REVIEW_SHEET_WINDOW_TERMS", Default: "1"},
+
+	// ── Login security (settings.ts verbatim key/env/default) ──
+	{Key: "STUDENT_FORCE_PASSWORD_CHANGE", Env: "STUDENT_FORCE_PASSWORD_CHANGE", Default: "true"},
+	{Key: "LOGIN_OTP_ENABLED", Env: "LOGIN_OTP_ENABLED", Default: "true"},
 }
