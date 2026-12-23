@@ -580,12 +580,28 @@ func (a *OnlineExamAPI) monitorReports(c *gin.Context) {
 	if user == nil {
 		return
 	}
-	rows, err := a.Svc.ListMonitorReportExams(c.Request.Context(), user, a.uniCookie(c))
+	// Term/course/professor filters (listMonitorReportExams): invalid or
+	// non-positive ids normalize to "no filter" (parsePositiveFilterId).
+	parseFilter := func(name string) *int64 {
+		n, err := strconv.ParseInt(c.Query(name), 10, 64)
+		if err != nil || n <= 0 {
+			return nil
+		}
+		return &n
+	}
+	res, err := a.Svc.ListMonitorReportExamsFiltered(c.Request.Context(), user, a.uniCookie(c),
+		onlineexam.MonitorExamFilter{
+			TermID: parseFilter("termId"), CourseID: parseFilter("courseId"),
+			ProfessorID: parseFilter("professorId"),
+		})
 	if err != nil {
 		examFail(c, err)
 		return
 	}
-	examOK(c, gin.H{"rows": rows})
+	examOK(c, gin.H{
+		"rows": res.Rows, "filterOptions": res.FilterOptions,
+		"university": res.University, "filters": res.Filters,
+	})
 }
 
 func (a *OnlineExamAPI) monitor(c *gin.Context) {

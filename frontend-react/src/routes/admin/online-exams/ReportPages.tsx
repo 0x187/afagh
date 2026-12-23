@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -10,9 +10,31 @@ import {
 
 // ═══ گزارش نظارت — port of admin/online-exams/reports + [id]/report ═══
 
+const parseFilterId = (v: string | null): number | null => {
+  const n = Number(v);
+  return v != null && v !== '' && Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
+};
+
 export function OnlineExamReportsPage() {
-  const q = useQuery({ queryKey: ['oe-reports'], queryFn: monitorReports });
+  // Term/course/professor filters in the URL, like the Next GET form.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = {
+    termId: parseFilterId(searchParams.get('termId')),
+    courseId: parseFilterId(searchParams.get('courseId')),
+    professorId: parseFilterId(searchParams.get('professorId')),
+  };
+  const q = useQuery({
+    queryKey: ['oe-reports', filters.termId, filters.courseId, filters.professorId],
+    queryFn: () => monitorReports(filters),
+  });
   const rows = q.data?.rows ?? [];
+  const options = q.data?.filterOptions;
+  const setFilter = (name: string, value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(name, value); else next.delete(name);
+    setSearchParams(next);
+  };
+  const selectCls = 'mt-1 w-full rounded-lg border border-border bg-background px-2 py-1.5 text-xs';
   return (
     <div className="space-y-4">
       <Card className="border-0 bg-gradient-to-l from-slate-800 to-slate-900 text-white">
@@ -21,7 +43,47 @@ export function OnlineExamReportsPage() {
           <p className="mt-1 text-xs opacity-80">حضور، غیبت و گزارش‌های تخلف هر آزمون</p>
         </CardContent>
       </Card>
-      {q.isLoading ? (
+      <Card>
+        <CardContent className="grid grid-cols-1 items-end gap-3 p-4 md:grid-cols-4">
+          <div className="text-xs text-muted-foreground md:col-span-4">
+            دامنهٔ دانشگاه: <span className="font-bold text-foreground">{q.data?.university.title ?? '—'}</span>
+            <span className="mr-2">— فقط آزمون‌ها و دادهٔ همین دانشگاه نمایش داده می‌شود.</span>
+          </div>
+          <label className="block text-xs font-bold">
+            ترم
+            <select aria-label="ترم" className={selectCls} value={filters.termId ?? ''}
+              onChange={(e) => setFilter('termId', e.target.value)}>
+              <option value="">همهٔ ترم‌ها</option>
+              {(options?.terms ?? []).map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            </select>
+          </label>
+          <label className="block text-xs font-bold">
+            درس
+            <select aria-label="درس" className={selectCls} value={filters.courseId ?? ''}
+              onChange={(e) => setFilter('courseId', e.target.value)}>
+              <option value="">همهٔ درس‌ها</option>
+              {(options?.courses ?? []).map((c) => (
+                <option key={c.id} value={c.id}>{c.title}{c.code ? ` (${c.code})` : ''}</option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-xs font-bold">
+            استاد
+            <select aria-label="استاد" className={selectCls} value={filters.professorId ?? ''}
+              onChange={(e) => setFilter('professorId', e.target.value)}>
+              <option value="">همهٔ استادها</option>
+              {(options?.professors ?? []).map((pr) => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="rounded-lg border border-border px-4 py-2 text-xs font-bold hover:bg-muted"
+            onClick={() => setSearchParams(new URLSearchParams())}>
+            پاک‌کردن فیلترها
+          </button>
+        </CardContent>
+      </Card>
+      {q.isError ? (
+        <p className="rounded-md bg-rose-50 p-4 text-sm font-bold text-rose-800">{(q.error as Error)?.message ?? 'خواندن گزارش ناموفق بود.'}</p>
+      ) : q.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : rows.length === 0 ? (
         <p className="rounded-md bg-muted p-4 text-sm">آزمونی پیدا نشد.</p>
@@ -39,7 +101,7 @@ export function OnlineExamReportsPage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.examId} className="border-t">
-                  <td className="p-2 font-bold">{r.title}</td>
+                  <td className="p-2 font-bold">{r.title}<div className="text-[11px] font-normal text-muted-foreground">{r.termTitle}{r.professorName ? ` · ${r.professorName}` : } · گروه {faDigits(r.groupNumber)}</div></td>
                   <td className="p-2 text-center">{r.course}</td>
                   <td className="p-2 text-center">{EXAM_STATUS_FA[r.status] ?? r.status}</td>
                   <td className="p-2 text-center text-xs">{faDateTime(r.startAt)} تا {faDateTime(r.endAt)}</td>

@@ -142,9 +142,32 @@ export type ExamAnalysis = {
 };
 
 export type MonitorReportExam = {
-  examId: number; title: string; course: string; status: string;
+  id: number; examId: number; title: string; course: string; status: string;
+  examType: string; termId: number; termTitle: string;
+  courseId: number; courseTitle: string; courseCode: string | null;
+  groupNumber: number; universityId: number | null;
+  professorId: number | null; professorIds: number[];
+  professorNames: string[]; professorName: string | null;
   startAt: string | null; endAt: string | null;
-  enrolled: number; attempted: number; absent: number; incidents: number;
+  questionCount: number; enrolled: number; attempts: number;
+  attempted: number; inProgress: number; absent: number; incidents: number;
+};
+
+export type MonitorReportFilters = {
+  termId: number | null; courseId: number | null; professorId: number | null;
+};
+
+export type MonitorReportFilterOptions = {
+  terms: { id: number; title: string }[];
+  courses: { id: number; title: string; code: string | null }[];
+  professors: { id: number; name: string }[];
+};
+
+export type MonitorReportList = {
+  rows: MonitorReportExam[];
+  filterOptions: MonitorReportFilterOptions;
+  university: { id: number; title: string };
+  filters: MonitorReportFilters;
 };
 
 export type MonitorIssue = { code: string; label: string; severity: string; detail?: string };
@@ -335,8 +358,14 @@ export const examAnalysis = (id: number) =>
   unwrap(apiGet<Envelope<ExamAnalysis>>(`/admin/online-exams/${id}/analysis`));
 export const examReport = (id: number) =>
   unwrap(apiGet<Envelope<ExamReport>>(`/admin/online-exams/${id}/report`));
-export const monitorReports = () =>
-  unwrap(apiGet<Envelope<{ rows: MonitorReportExam[] }>>('/admin/online-exam-reports'));
+export const monitorReports = (filters?: MonitorReportFilters) => {
+  const params = new URLSearchParams();
+  if (filters?.termId != null) params.set('termId', String(filters.termId));
+  if (filters?.courseId != null) params.set('courseId', String(filters.courseId));
+  if (filters?.professorId != null) params.set('professorId', String(filters.professorId));
+  const qs = params.toString();
+  return unwrap(apiGet<Envelope<MonitorReportList>>(`/admin/online-exam-reports${qs ? `?${qs}` : ''}`));
+};
 export const monitorData = (id: number) =>
   unwrap(apiGet<Envelope<MonitorPayload>>(`/admin/online-exams/${id}/monitor`));
 export const proctorAction = (id: number, body: Record<string, unknown>) =>
