@@ -303,4 +303,10 @@ var PhaseOneDefs = []Def{
 	{Key: "NOTIFY_SIGNATURE", Env: "NOTIFY_SIGNATURE", Default: ""},
 	{Key: "EXAM_GRADE_DEADLINE_DAYS", Env: "EXAM_GRADE_DEADLINE_DAYS", Default: "5"},
 	{Key: "GRADE_EDIT_NOTIFY_BOARD", Env: "GRADE_EDIT_NOTIFY_BOARD", Default: "true"},
+
+	// ── Online exams (migrations 0160–0165, wave B port) ──
+	{Key: "ONLINE_EXAM_DASHBOARD_SHOW", Env: "AFAGH_ONLINE_EXAM_DASHBOARD_SHOW", Default: "1"},
+	{Key: "EXAM_WEBCAM_CRON_SECRET", Env: "EXAM_WEBCAM_CRON_SECRET", Default: ""},
+	{Key: "EXAM_REVIEW_GRADER_PAY_HOURS", Env: "AFAGH_EXAM_REVIEW_GRADER_PAY_HOURS", Default: "2"},
+	{Key: "REVIEW_SHEET_WINDOW_TERMS", Env: "AFAGH_REVIEW_SHEET_WINDOW_TERMS", Default: "1"},
 }
