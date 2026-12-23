@@ -169,6 +169,7 @@ type WorkflowsData struct {
 
 // LoadAdminWorkflows is a port of the admin/workflows page.
 func (e *Engine) LoadAdminWorkflows(ctx context.Context, universityID *int64) (*WorkflowsData, error) {
+	EnsureDefaultProcesses(ctx, e.Pool) // Next admin/workflows page trigger
 	out := &WorkflowsData{Processes: []ProcessDefinition{}, Inbox: []InboxItem{}}
 
 	// Processes

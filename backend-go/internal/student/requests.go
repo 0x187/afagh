@@ -20,6 +20,7 @@ import (
 	"backend-go/internal/comms"
 	"backend-go/internal/jalali"
 	"backend-go/internal/safeinput"
+	"backend-go/internal/workflow"
 )
 
 // ProcessStep is a process step.
@@ -105,6 +106,7 @@ type RequestsResponse struct {
 
 // ListRequests ports student/requests/page.tsx.
 func (s *Service) ListRequests(ctx context.Context, userID int64, userName string) (*RequestsResponse, error) {
+	workflow.EnsureDefaultProcesses(ctx, s.Pool) // Next student/requests trigger
 	me, err := s.Resolve(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -242,6 +244,7 @@ type SubmitRequestResult struct {
 
 // SubmitRequest ports submitStudentRequest (general, certificate, and clearance paths).
 func (s *Service) SubmitRequest(ctx context.Context, userID, studentID int64, processCode string, formData map[string]any) SubmitRequestResult {
+	workflow.EnsureDefaultProcesses(ctx, s.Pool) // Next submitStudentRequest trigger
 	inputRaw, err := json.Marshal(formData)
 	if err != nil || len(inputRaw) > 100*1024 {
 		return SubmitRequestResult{Error: "اطلاعات فرم بیش از حد بزرگ است."}
