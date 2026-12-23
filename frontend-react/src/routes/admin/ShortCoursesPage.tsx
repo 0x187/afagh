@@ -165,6 +165,11 @@ function CourseCard({ c, onMsg, onRefresh, onAddLearner }: {
                     <td className="p-2 font-mono text-[10px]" dir="ltr">{l.certificateNumber ?? '—'}</td>
                     <td className="whitespace-nowrap p-2">
                       <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" disabled={busy} onClick={() => void saveRow(l)}>ذخیره</Button>
+                      {l.certificateIssued && l.certificateNumber ? (
+                        <Button size="sm" variant="outline" className="ms-1 h-6 px-2 text-[10px]" onClick={() => {
+                          window.open(`/api/v2/admin/short-courses/certificate/print?code=${encodeURIComponent(l.certificateNumber as string)}`, '_blank');
+                        }}>چاپ گواهینامه</Button>
+                      ) : null}
                       {l.certificateIssued ? (
                         <Button size="sm" variant="destructive" className="ms-1 h-6 px-2 text-[10px]" disabled={busy} onClick={() => {
                           const why = window.prompt('دلیل ابطال:') ?? '';

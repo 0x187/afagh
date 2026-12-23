@@ -745,6 +745,10 @@ export async function saveChannel(channel: string, address: string): Promise<voi
 }
 
 export type ThesisData = {
+  requestFlowEnabled: boolean;
+  supervisionRequest: {
+    id: number; status: string; supervisorStaffId: number; supervisorName: string | null;
+  } | null;
   open: boolean;
   thesisDegree: boolean;
   inTrack: boolean;
@@ -817,4 +821,10 @@ export async function uploadThesisFile(kind: 'proposal' | 'final', auditId: numb
 
 export async function requestThesisDefense(auditId: number): Promise<void> {
   await apiPost('/student/thesis/defense', { auditId });
+}
+
+// Legacy official grade objection (grade_objections) — port of
+// submitGradeObjectionAction; separate from the review-request panel paths.
+export async function submitGradeObjection(enrollmentId: number, requestText: string): Promise<void> {
+  await apiPost('/student/grade-objections', { enrollmentId, requestText });
 }

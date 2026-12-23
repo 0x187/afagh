@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,6 +31,7 @@ import (
 
 	"backend-go/internal/scheduling"
 	"backend-go/internal/session"
+	"backend-go/internal/timeslots"
 )
 
 // ─────────────────────────── helpers ───────────────────────────
@@ -286,6 +288,9 @@ type SchedulingWorkspace struct {
 	HardConflictCount  int                                   `json:"hardConflictCount"`
 	ApprovedOfferings  []SchedApprovedOffering               `json:"approvedOfferings"`
 	MakeupSessions     []SchedMakeupSession                  `json:"makeupSessions"`
+	// TimeSlots are the SCHEDULE_*-generated teaching slots (incl. break
+	// row) — the same grid the professor sees in «اعلام حضور».
+	TimeSlots []timeslots.Slot `json:"timeSlots"`
 }
 
 var schedDayNames = []string{"شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"}
@@ -904,6 +909,7 @@ func (s *Service) GetSchedulingWorkspace(ctx context.Context, user *session.User
 		Phases: map[int64]string{}, SessionsByOffering: map[int64]SchedOfferingSessionSummary{},
 		ApprovedOfferings: []SchedApprovedOffering{}, MakeupSessions: []SchedMakeupSession{},
 	}
+	w.TimeSlots = s.schedTimeSlots(ctx)
 	w.Terms = s.schedListTerms(ctx, uniID)
 	w.Programs = s.schedListPrograms(ctx, uniID)
 	w.Classrooms = s.schedListClassrooms(ctx, uniID)
@@ -2693,4 +2699,123 @@ func (s *Service) GetSchedulingDashboard(ctx context.Context, user *session.User
 		}
 	}
 	return out, nil
+}
+
+// schedTimeSlots reads the SCHEDULE_* settings (default grid when the
+// settings store is not wired).
+func (s *Service) schedTimeSlots(ctx context.Context) []timeslots.Slot {
+	if s.Store == nil {
+		return timeslots.Build(timeslots.DefaultConfig)
+	}
+	return timeslots.Load(ctx, s.Store)
+}
+
+// ManagerAvailabilityCell is one cell of the manager-edited matrix
+// (ManagerAvailabilityCell in availability-actions.ts).
+type ManagerAvailabilityCell struct {
+	DayIndex  int    `json:"dayIndex"`
+	SlotIndex int    `json:"slotIndex"`
+	Status    string `json:"status"`
+	StartTime string `json:"startTime,omitempty"`
+	EndTime   string `json:"endTime,omitempty"`
+}
+
+var schedAvailTimeRe = regexp.MustCompile(`^([01]\d|2[0-3]):([0-5]\d)$`)
+
+// SaveProfessorAvailabilityForStaff ports
+// saveProfessorAvailabilityForStaffAction: a manager/expert writes the
+// professor's declared availability on their behalf. DEP_HEAD actors may
+// only edit professors of the departments they head; the professor must
+// belong to the active university. Cell times come from the UI or fall
+// back to the SCHEDULE_* slot with that id.
+func (s *Service) SaveProfessorAvailabilityForStaff(ctx context.Context, user *session.User, cookie string, staffID, termID int64, cells []ManagerAvailabilityCell, notes *string) error {
+	if staffID <= 0 {
+		return errors.New("استاد نامعتبر است.")
+	}
+	if termID <= 0 {
+		return errors.New("ترم نامعتبر است.")
+	}
+	uniID := s.UniversityID(ctx, user, cookie)
+	if uniID == nil {
+		return errors.New("دانشگاه شما شناسایی نشد.")
+	}
+	var profDept, profUni *int64
+	if err := s.DB.Pool.QueryRow(ctx, `
+		select "departmentId", "universityId" from staff where id = $1 limit 1`, staffID).
+		Scan(&profDept, &profUni); err != nil {
+		return errors.New("پروندهٔ استاد یافت نشد.")
+	}
+	if profUni != nil && *profUni != *uniID {
+		return errors.New("این استاد متعلق به دانشگاه دیگری است.")
+	}
+	isEditor := false
+	for _, r := range user.Roles {
+		if r == "ADMIN" || r == "EDU_EXPERT" || r == "VICE_EDU" {
+			isEditor = true
+		}
+	}
+	if !isEditor {
+		// DEP_HEAD: only professors of headed departments.
+		_, deptIDs := s.DeptHeadScope(ctx, user)
+		allowed := deptSet(deptIDs)
+		if profDept == nil || !allowed[*profDept] {
+			return errors.New("فقط می‌توانید برنامهٔ حضور اساتید گروه‌های تحت مدیریت خود را ویرایش کنید.")
+		}
+	}
+	teaching := timeslots.Teaching(s.schedTimeSlots(ctx))
+	timeOf := func(c ManagerAvailabilityCell) (string, string, bool) {
+		if schedAvailTimeRe.MatchString(c.StartTime) && schedAvailTimeRe.MatchString(c.EndTime) {
+			return c.StartTime, c.EndTime, true
+		}
+		for _, t := range teaching {
+			if t.ID == c.SlotIndex {
+				return t.StartTime, t.EndTime, true
+			}
+		}
+		return "", "", false
+	}
+	for _, c := range cells {
+		if c.DayIndex < 0 || c.DayIndex > 6 || c.SlotIndex < 1 ||
+			(c.Status != "PREF" && c.Status != "AVAIL" && c.Status != "UNAVAIL") {
+			return errors.New("سلول‌های نامعتبر در ماتریس.")
+		}
+		if c.Status != "UNAVAIL" {
+			if _, _, ok := timeOf(c); !ok {
+				return errors.New("سلول‌های نامعتبر در ماتریس.")
+			}
+		}
+	}
+	tx, err := s.DB.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if _, err := tx.Exec(ctx, `delete from professor_availabilities where "staffId" = $1 and "termId" = $2`, staffID, termID); err != nil {
+		return err
+	}
+	for _, c := range cells {
+		if c.Status == "UNAVAIL" {
+			continue
+		}
+		start, end, _ := timeOf(c)
+		if _, err := tx.Exec(ctx, `
+			insert into professor_availabilities ("staffId","termId","dayOfWeek","startTime","endTime",status,"universityId")
+			values ($1,$2,$3,$4,$5,$6,$7)`, staffID, termID, c.DayIndex, start, end, c.Status, *uniID); err != nil {
+			return err
+		}
+	}
+	if notes != nil {
+		note := *notes
+		if r := []rune(note); len(r) > 2000 {
+			note = string(r[:2000])
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into professor_availability_notes ("staffId","termId",note,"updatedAt")
+			values ($1,$2,$3,now())
+			on conflict ("staffId","termId") do update set note = excluded.note, "updatedAt" = now()`,
+			staffID, termID, note); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }

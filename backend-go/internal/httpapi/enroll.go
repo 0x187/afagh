@@ -26,6 +26,7 @@ func (a *StudentAPI) RegisterEnrollRoutes(r gin.IRouter, svc *enroll.Service) {
 	r.POST("/student/enroll/refer-council", a.enrollReferCouncil)
 	r.POST("/student/enroll/bypass", a.enrollBypass)
 	r.POST("/student/enroll/bypass/cancel", a.enrollBypassCancel)
+	r.POST("/student/enroll/higher-term", a.enrollHigherTerm)
 	// Wave 2 leftovers: drop / emergency drop (+ waitlist promotion)
 	r.POST("/student/enroll/drop", a.enrollDrop)
 	r.POST("/student/enroll/emergency-drop", a.enrollEmergencyDrop)
@@ -286,4 +287,24 @@ func fmtSscanInt(v string, out *int64) (int, error) {
 	}
 	*out = n
 	return 1, nil
+}
+
+// enrollHigherTerm ports requestHigherTermAction (اخذ درس از ترم بالاتر).
+func (a *StudentAPI) enrollHigherTerm(c *gin.Context) {
+	_, studentID, ok := a.enrollRec(c)
+	if !ok {
+		return
+	}
+	var body struct {
+		OfferingID int64 `json:"offeringId"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.OfferingID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسهٔ ارائه نامعتبر است."})
+		return
+	}
+	if err := a.Enroll.RequestHigherTerm(c.Request.Context(), studentID, body.OfferingID); err != nil {
+		a.enrollFail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

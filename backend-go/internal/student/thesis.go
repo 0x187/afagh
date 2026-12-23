@@ -65,19 +65,31 @@ type ThesisStudent struct {
 	StudentCode string `json:"studentCode"`
 }
 
+// SupervisionRequestInfo is the latest supervision request (request flow).
+type SupervisionRequestInfo struct {
+	ID                int64   `json:"id"`
+	Status            string  `json:"status"`
+	SupervisorStaffID int64   `json:"supervisorStaffId"`
+	SupervisorName    *string `json:"supervisorName"`
+}
+
 // ThesisResponse is the thesis page response.
 type ThesisResponse struct {
-	Open           bool                `json:"open"`
-	ThesisDegree   bool                `json:"thesisDegree"`
-	InTrack        bool                `json:"inTrack"`
-	Student        ThesisStudent       `json:"student"`
-	DegreeTitle    *string             `json:"degreeTitle"`
-	AuditID        *int64              `json:"auditId"`
-	WorkflowStatus *string             `json:"workflowStatus"`
-	Progress       *ThesisProgressData `json:"progress"`
-	Logs           []IRandocLog        `json:"logs"`
-	StaffList      []StaffOption       `json:"staffList"`
-	Audit          *AuditResult        `json:"audit"`
+	// THESIS_REQUEST_ENABLED: title registration requires a CONFIRMED
+	// supervision request («انتخاب استاد راهنما») first.
+	RequestFlowEnabled bool                    `json:"requestFlowEnabled"`
+	SupervisionRequest *SupervisionRequestInfo `json:"supervisionRequest"`
+	Open               bool                    `json:"open"`
+	ThesisDegree       bool                    `json:"thesisDegree"`
+	InTrack            bool                    `json:"inTrack"`
+	Student            ThesisStudent           `json:"student"`
+	DegreeTitle        *string                 `json:"degreeTitle"`
+	AuditID            *int64                  `json:"auditId"`
+	WorkflowStatus     *string                 `json:"workflowStatus"`
+	Progress           *ThesisProgressData     `json:"progress"`
+	Logs               []IRandocLog            `json:"logs"`
+	StaffList          []StaffOption           `json:"staffList"`
+	Audit              *AuditResult            `json:"audit"`
 }
 
 var maghtaPrefix = regexp.MustCompile(`^[A-Za-z]+-`)
@@ -207,7 +219,43 @@ func (s *Service) GetThesis(ctx context.Context, userID int64, userName string) 
 		}
 		srows.Close()
 	}
+	resp.RequestFlowEnabled = s.thesisRequestFlowEnabled(ctx)
+	if resp.RequestFlowEnabled {
+		resp.SupervisionRequest = s.latestSupervisionRequest(ctx, me.ID)
+	}
 	return resp, nil
+}
+
+// thesisRequestFlowEnabled reads THESIS_REQUEST_ENABLED exactly as Next
+// (string 'true'); settings normalization stores booleans as true/false.
+func (s *Service) thesisRequestFlowEnabled(ctx context.Context) bool {
+	if s.Settings == nil {
+		return false
+	}
+	v, err := s.Settings.Get(ctx, "THESIS_REQUEST_ENABLED")
+	return err == nil && strings.TrimSpace(v) == "true"
+}
+
+func (s *Service) latestSupervisionRequest(ctx context.Context, studentID int64) *SupervisionRequestInfo {
+	var info SupervisionRequestInfo
+	var name string
+	err := s.Pool.QueryRow(ctx, `
+		select r.id, r.status, r."requestedSupervisorStaffId",
+		       trim(coalesce(u."firstName",'') || ' ' || coalesce(u."lastName",''))
+		  from thesis_supervision_requests r
+		  join staff st on st.id = r."requestedSupervisorStaffId"
+		  join users u on u.id = st."userId"
+		 where r."studentId" = $1
+		   and r.status in ('CONFIRMED','SUPERVISOR_APPROVED','SUBMITTED')
+		 order by r.id desc limit 1`, studentID).
+		Scan(&info.ID, &info.Status, &info.SupervisorStaffID, &name)
+	if err != nil {
+		return nil
+	}
+	if name != "" {
+		info.SupervisorName = &name
+	}
+	return &info
 }
 
 // getOrCreateThesisProgress helper.
@@ -270,6 +318,21 @@ func (s *Service) SubmitThesisTitle(ctx context.Context, userID, studentID, audi
 	titleFa = strings.TrimSpace(titleFa)
 	if len([]rune(titleFa)) < 3 {
 		return errors.New("عنوان فارسی پایان‌نامه را کامل وارد کنید.")
+	}
+	// THESIS_REQUEST_ENABLED: a CONFIRMED supervision request must exist
+	// and the chosen supervisor must match it.
+	if s.thesisRequestFlowEnabled(ctx) {
+		var confirmedSupervisor int64
+		err := s.Pool.QueryRow(ctx, `
+			select "requestedSupervisorStaffId" from thesis_supervision_requests
+			 where "studentId" = $1 and status = 'CONFIRMED'
+			 order by id desc limit 1`, studentID).Scan(&confirmedSupervisor)
+		if err != nil {
+			return errors.New("ابتدا باید درخواست استاد راهنما در بخش «انتخاب استاد راهنما» ثبت و نهایی شود.")
+		}
+		if confirmedSupervisor != supervisorID {
+			return errors.New("استاد راهنمای انتخاب‌شده با درخواست تأییدشدهٔ شما همخوانی ندارد.")
+		}
 	}
 	var one int
 	if err := s.Pool.QueryRow(ctx, `select 1 from staff where id = $1`, supervisorID).Scan(&one); err != nil {

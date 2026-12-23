@@ -29,6 +29,7 @@ func (a *SchedulingSuiteAPI) Register(r gin.IRouter) {
 	r.POST("/admin/scheduling/generate-sessions", a.schedGenerateSessions)
 	r.POST("/admin/scheduling/check-conflicts", a.schedCheckConflicts)
 	r.GET("/admin/scheduling/hard-conflicts", a.schedHardConflicts)
+	r.POST("/admin/scheduling/professor-availability", a.schedSaveProfessorAvailability)
 }
 
 func (a *SchedulingSuiteAPI) require(c *gin.Context) *session.User {
@@ -341,4 +342,28 @@ func (a *SchedulingSuiteAPI) schedHardConflicts(c *gin.Context) {
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"report": res, "count": n}})
+}
+
+// schedSaveProfessorAvailability ports saveProfessorAvailabilityForStaffAction
+// (manager edits a professor's declared availability matrix).
+func (a *SchedulingSuiteAPI) schedSaveProfessorAvailability(c *gin.Context) {
+	user := a.require(c)
+	if user == nil {
+		return
+	}
+	var body struct {
+		StaffID int64                           `json:"staffId"`
+		TermID  int64                           `json:"termId"`
+		Cells   []admin.ManagerAvailabilityCell `json:"cells"`
+		Notes   *string                         `json:"notes"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
+		return
+	}
+	if err := a.Admin.Svc.SaveProfessorAvailabilityForStaff(c.Request.Context(), user, a.Admin.uniCookie(c), body.StaffID, body.TermID, body.Cells, body.Notes); err != nil {
+		a.Admin.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

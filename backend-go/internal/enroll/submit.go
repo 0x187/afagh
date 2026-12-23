@@ -25,20 +25,31 @@ type DroppedCart struct {
 	Reason     string `json:"reason"`
 }
 
+// PolicyAdmission is an admission granted by PREREQ_FAIL_POLICY
+// (informational, for traceability).
+type PolicyAdmission struct {
+	OfferingID int64  `json:"offeringId"`
+	Title      string `json:"title"`
+	Code       string `json:"code"`
+	Policy     string `json:"policy"`
+}
+
 // SubmitResult submission result.
 type SubmitResult struct {
-	OK          bool          `json:"ok"`
-	Registered  []string      `json:"registered"`
-	Waitlisted  []string      `json:"waitlisted"`
-	HardErrors  []string      `json:"hardErrors"`
-	SoftErrors  []SoftError   `json:"softErrors"`
-	DroppedCart []DroppedCart `json:"droppedCart"`
+	OK               bool              `json:"ok"`
+	Registered       []string          `json:"registered"`
+	Waitlisted       []string          `json:"waitlisted"`
+	HardErrors       []string          `json:"hardErrors"`
+	SoftErrors       []SoftError       `json:"softErrors"`
+	DroppedCart      []DroppedCart     `json:"droppedCart"`
+	PolicyAdmissions []PolicyAdmission `json:"policyAdmissions"`
 }
 
 func newSubmitResult() SubmitResult {
 	return SubmitResult{
 		OK: true, Registered: []string{}, Waitlisted: []string{},
 		HardErrors: []string{}, SoftErrors: []SoftError{}, DroppedCart: []DroppedCart{},
+		PolicyAdmissions: []PolicyAdmission{},
 	}
 }
 
@@ -60,6 +71,8 @@ type submitOffering struct {
 	TargetMajorID       *int64
 	EntryYearStart      *int
 	EntryYearEnd        *int
+	EntryTermStart      *int
+	EntryTermEnd        *int
 	OfferingType        string
 }
 
@@ -90,12 +103,13 @@ func (s *Service) ProcessQueuedSubmit(ctx context.Context, userID, studentID int
 		degreeLevelID *int64
 		majorID       *int64
 		entryYear     int
+		entryTerm     *int
 		stuStatus     string
 	)
 	err := pool.QueryRow(ctx, `
-		select "universityId", "degreeLevelId", "majorId", "entryYear", status
+		select "universityId", "degreeLevelId", "majorId", "entryYear", "entryTerm", status
 		  from students where id = $1`, studentID).
-		Scan(&stuUniversity, &degreeLevelID, &majorID, &entryYear, &stuStatus)
+		Scan(&stuUniversity, &degreeLevelID, &majorID, &entryYear, &entryTerm, &stuStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		out.hard("پروندهٔ دانشجویی یافت نشد.")
 		return out
@@ -259,13 +273,14 @@ func (s *Service) ProcessQueuedSubmit(ctx context.Context, userID, studentID int
 	}
 
 	// ── Filter 0b: targeting ──
-	scope := StudentScope{DegreeLevelID: degreeLevelID, MajorID: majorID, EntryYear: entryYear}
+	scope := StudentScope{DegreeLevelID: degreeLevelID, MajorID: majorID, EntryYear: entryYear, EntryTerm: entryTerm}
 	visible := []submitOffering{}
 	offTarget := []submitOffering{}
 	for _, o := range offs {
 		if OfferingVisible(Targeting{
 			TargetDegreeLevelID: o.TargetDegreeLevelID, TargetMajorID: o.TargetMajorID,
 			EntryYearStart: o.EntryYearStart, EntryYearEnd: o.EntryYearEnd,
+			EntryTermStart: o.EntryTermStart, EntryTermEnd: o.EntryTermEnd,
 		}, scope) {
 			visible = append(visible, o)
 		} else {
@@ -292,11 +307,12 @@ func (s *Service) ProcessQueuedSubmit(ctx context.Context, userID, studentID int
 	type currentRow struct {
 		OfferingID int64
 		CourseID   int64
+		Code       string
 		Units      float64
 	}
 	current := []currentRow{}
 	rows, err := pool.Query(ctx, `
-		select e."offeringId", o."courseId", c.units
+		select e."offeringId", o."courseId", c.code, c.units
 		  from enrollments e
 		  join course_offerings o on o.id = e."offeringId"
 		  join courses c on c.id = o."courseId"
@@ -308,7 +324,7 @@ func (s *Service) ProcessQueuedSubmit(ctx context.Context, userID, studentID int
 	}
 	for rows.Next() {
 		var c currentRow
-		if err := rows.Scan(&c.OfferingID, &c.CourseID, &c.Units); err == nil {
+		if err := rows.Scan(&c.OfferingID, &c.CourseID, &c.Code, &c.Units); err == nil {
 			current = append(current, c)
 		}
 	}
@@ -455,32 +471,108 @@ func (s *Service) ProcessQueuedSubmit(ctx context.Context, userID, studentID int
 		}
 	}
 
-	// ── Filter 4: prerequisite ──
+	// ── Filter 4: prerequisite/corequisite (§1012) ──
+	// Prereq: soft error (manager bypass possible). PREREQ_FAIL_POLICY
+	// (STRICT | COREQ_REQUIRED | WAIVED; unknown = STRICT, fail-safe):
+	//   WAIVED         → a failed-attempt prereq counts as passed
+	//   COREQ_REQUIRED → a failed-attempt prereq is allowed only as a
+	//                    corequisite in the same term
+	// Coreq (COREQ tree): hard error — a prereq bypass does not cover it.
 	prereq, err := BuildPrereqContext(ctx, pool, studentID)
 	if err == nil {
+		policy := "STRICT"
+		if raw, gerr := s.Settings.Get(ctx, "PREREQ_FAIL_POLICY"); gerr == nil {
+			switch strings.TrimSpace(raw) {
+			case "COREQ_REQUIRED", "WAIVED":
+				policy = strings.TrimSpace(raw)
+			}
+		}
+		// Codes present this term: currently registered + this cart batch.
+		codesThisTerm := map[string]bool{}
+		for _, c := range current {
+			codesThisTerm[c.Code] = true
+		}
+		for _, o := range activeOffs {
+			codesThisTerm[o.Code] = true
+		}
+		nameOf := func(code string) string {
+			if t, ok := prereq.Titles[code]; ok && t != "" {
+				return t
+			}
+			return code
+		}
 		for _, o := range activeOffs {
 			if already[o.ID] {
 				continue
+			}
+			if coreqRule := prereq.CoreqRuleByCourse[o.CourseID]; coreqRule != nil {
+				if ok, missingGroups := EvaluateCoreqTree(coreqRule, codesThisTerm); !ok {
+					groupNames := []string{}
+					for _, g := range missingGroups {
+						seen := map[string]bool{}
+						names := []string{}
+						for _, code := range g {
+							if n := "«" + nameOf(code) + "»"; !seen[n] {
+								seen[n] = true
+								names = append(names, n)
+							}
+						}
+						groupNames = append(groupNames, strings.Join(names, " یا "))
+					}
+					switch {
+					case len(groupNames) == 1 && strings.Contains(groupNames[0], " یا "):
+						out.hard("برای اخذ «" + o.Title + "» یکی از درس‌های هم‌نیاز " + groupNames[0] + " باید در همین ترم اخذ شود.")
+					case len(groupNames) == 1:
+						out.hard("برای اخذ «" + o.Title + "» باید درس هم‌نیاز " + groupNames[0] + " را نیز در همین ترم بگیرید.")
+					default:
+						out.hard("برای اخذ «" + o.Title + "» باید درس‌های هم‌نیاز " + strings.Join(groupNames, "، ") + " را نیز در همین ترم بگیرید.")
+					}
+				}
 			}
 			rule := prereq.RuleByCourse[o.CourseID]
 			if rule == nil {
 				continue
 			}
-			ok, missingCodes := EvaluateLogicTree(rule, prereq.Passed)
-			if !ok {
-				names := []string{}
+			ok, missingCodes := EvaluateLogicTreeCtx(rule, prereq.Passed, prereq.EvalCtx())
+			if ok {
+				continue
+			}
+			names := []string{}
+			for _, c := range missingCodes {
+				names = append(names, nameOf(c))
+			}
+			allAttempted := len(missingCodes) > 0
+			for _, c := range missingCodes {
+				if !prereq.Attempted[c] {
+					allAttempted = false
+				}
+			}
+			if policy == "WAIVED" && allAttempted {
+				out.PolicyAdmissions = append(out.PolicyAdmissions, PolicyAdmission{
+					OfferingID: o.ID, Title: o.Title, Code: o.Code, Policy: "WAIVED",
+				})
+				continue
+			}
+			if policy == "COREQ_REQUIRED" && allAttempted {
+				notThisTerm := []string{}
 				for _, c := range missingCodes {
-					if t, ok := prereq.Titles[c]; ok && t != "" {
-						names = append(names, t)
-					} else {
-						names = append(names, c)
+					if !codesThisTerm[c] {
+						notThisTerm = append(notThisTerm, "«"+nameOf(c)+"»")
 					}
 				}
-				out.SoftErrors = append(out.SoftErrors, SoftError{
-					OfferingID: o.ID,
-					Msg:        "عدم پیش‌نیاز: «" + o.Title + "» نیازمند گذرانده‌شدن «" + strings.Join(names, "، ") + "» است.",
-				})
+				if len(notThisTerm) == 0 {
+					out.PolicyAdmissions = append(out.PolicyAdmissions, PolicyAdmission{
+						OfferingID: o.ID, Title: o.Title, Code: o.Code, Policy: "COREQ_REQUIRED",
+					})
+					continue
+				}
+				out.hard("پیش‌نیاز " + strings.Join(notThisTerm, "، ") + " پاس نشده است؛ با توجه به سیاست سازمان، اخذ «" + o.Title + "» فقط به‌صورت هم‌نیاز (همراه همان درس در همین ترم) مجاز است.")
+				continue
 			}
+			out.SoftErrors = append(out.SoftErrors, SoftError{
+				OfferingID: o.ID,
+				Msg:        "عدم پیش‌نیاز: «" + o.Title + "» نیازمند گذرانده‌شدن «" + strings.Join(names, "، ") + "» است.",
+			})
 		}
 	}
 

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
+import { ThesisSlaBadge } from '@/components/thesis-sla-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -279,7 +280,7 @@ export function AdminThesisQuotasPage() {
                   <td className="p-2">{r.majorName ?? '—'}</td>
                   <td className="p-2">{r.supervisorName ?? '—'}</td>
                   <td className="p-2">{r.titleFa ?? '—'}</td>
-                  <td className="p-2"><Badge variant="secondary">{REQUEST_STATUS_FA[r.status] ?? r.status}</Badge></td>
+                  <td className="p-2"><div className="flex flex-wrap gap-1"><Badge variant="secondary">{REQUEST_STATUS_FA[r.status] ?? r.status}</Badge><ThesisSlaBadge sla={r} /></div></td>
                   <td className="p-2">{r.createdAt ? faDigits(r.createdAt.slice(0, 10)) : '—'}</td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">

@@ -86,7 +86,7 @@ func (a *AdminAPI) weeklyBoard(c *gin.Context) {
 	if user == nil {
 		return
 	}
-	resp, err := a.Svc.GetWeeklyBoard(c.Request.Context(), user, a.uniCookie(c))
+	resp, err := a.Svc.GetWeeklyBoard(c.Request.Context(), user, a.uniCookie(c), c.Query("from"), c.Query("to"))
 	if err != nil {
 		a.fail(c, err)
 		return

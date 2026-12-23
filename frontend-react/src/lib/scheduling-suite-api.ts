@@ -67,6 +67,11 @@ export type SchedMakeupRow = {
   sessionDate: string; sessionTime: string; replacedSessionId: number | null;
 };
 export type SchedSessionSummary = { total: number; makeup: number; firstDate: string };
+export type SchedTimeSlot = { id: number; label: string; startTime: string; endTime: string; isBreak: boolean };
+export type ManagerAvailabilityCell = {
+  dayIndex: number; slotIndex: number; status: 'PREF' | 'AVAIL' | 'UNAVAIL';
+  startTime?: string; endTime?: string;
+};
 export type SchedWorkspaceData = {
   terms: SchedTerm[]; selectedTermId: number | null;
   classrooms: SchedClassroomRow[]; allocatedRoomIds: number[];
@@ -76,6 +81,7 @@ export type SchedWorkspaceData = {
   sessionsTotal: number; sessionsByOffering: Record<string, SchedSessionSummary>;
   hardConflictCount: number; approvedOfferings: SchedApprovedRow[]; makeupSessions: SchedMakeupRow[];
   termCalendar: { id: number; startJalali: string; endJalali: string; startDate: string } | null;
+  timeSlots: SchedTimeSlot[];
   cohorts: { entryYear: number; expectedStudents: number }[];
   phases: Record<string, string>;
 };
@@ -141,3 +147,7 @@ export const checkSchedConflicts = (termId: number) =>
   apiPost<{ ok: boolean; data: Record<string, unknown> }>('/admin/scheduling/check-conflicts', { termId }).then((r) => r.data);
 export const getSchedHardConflicts = (termId: number) =>
   apiGet<{ ok: boolean; data: SchedHardConflictsData }>(`/admin/scheduling/hard-conflicts?termId=${termId}`).then((r) => r.data);
+
+export const saveProfessorAvailability = (input: {
+  staffId: number; termId: number; cells: ManagerAvailabilityCell[]; notes?: string;
+}) => apiPost<{ ok: boolean }>('/admin/scheduling/professor-availability', input);

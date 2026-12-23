@@ -3,7 +3,7 @@ import { Modal } from '@/components/ui/dialog';
 
 import { faDigits, faNumber } from '@/lib/fa';
 import { createReviewRequest } from '@/lib/online-exam-api';
-import type { ObjectionRequestState, ObjectionTerm } from '@/lib/student-api';
+import { submitGradeObjection, type ObjectionRequestState, type ObjectionTerm } from '@/lib/student-api';
 
 // ═══ Grade objection / sheet-review panel — port of
 // student/transcript/GradeObjectionPanel.tsx (two separate paths). ═══
@@ -54,12 +54,12 @@ export function GradeObjectionPanel({ terms, existing }: {
   existing: ExistingRequests;
 }) {
   const [local, setLocal] = useState<ExistingRequests>(existing);
-  const [open, setOpen] = useState<{ enrollmentId: number; mode: 'OBJECTION' | 'REVIEW' } | null>(null);
+  const [open, setOpen] = useState<{ enrollmentId: number; mode: 'OBJECTION' | 'REVIEW' | 'LEGACY' } | null>(null);
   const [text, setText] = useState('');
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; nextStep?: string } | null>(null);
-  const [done, setDone] = useState<{ enrollmentId: number; mode: 'OBJECTION' | 'REVIEW' } | null>(null);
+  const [done, setDone] = useState<{ enrollmentId: number; mode: 'OBJECTION' | 'REVIEW' | 'LEGACY' } | null>(null);
 
   const openRow = open ? terms.flatMap((t) => t.rows).find((r) => r.enrollmentId === open.enrollmentId) ?? null : null;
   const mode = open?.mode ?? 'OBJECTION';
@@ -69,6 +69,13 @@ export function GradeObjectionPanel({ terms, existing }: {
     setBusy(true);
     setError(null);
     try {
+      if (open.mode === 'LEGACY') {
+        // Legacy official objection on a finalized grade (grade_objections).
+        await submitGradeObjection(open.enrollmentId, text);
+        setDone({ enrollmentId: open.enrollmentId, mode: 'LEGACY' });
+        setOpen(null); setText(''); setAck(false);
+        return;
+      }
       await createReviewRequest({ kind: open.mode, enrollmentId: open.enrollmentId, reason: text });
       const optimistic: ObjectionRequestState = {
         id: 0,
@@ -228,6 +235,15 @@ export function GradeObjectionPanel({ terms, existing }: {
                               درخواست بازبینی برگه
                             </button>
                           ) : null}
+                          {r.hasGrade && r.isFinalized && !r.isEquivRow ? (
+                            <button
+                              type="button"
+                              onClick={() => { setOpen({ enrollmentId: r.enrollmentId, mode: 'LEGACY' }); setDone(null); setError(null); setText(''); setAck(false); }}
+                              className="ms-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-extrabold text-white shadow hover:bg-rose-700"
+                            >
+                              اعتراض رسمی به نمرهٔ قطعی
+                            </button>
+                          ) : null}
                           {r.isEquivRow && r.hasGrade ? (
                             <p className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold leading-4 text-teal-800">
                               📎 معادل‌سازی/میهمانی — برگه در دانشگاه میزبان است و بازبینی با همان دانشگاه انجام می‌شود.
@@ -262,13 +278,18 @@ export function GradeObjectionPanel({ terms, existing }: {
         <Modal label="اعتراض به نمره" onClose={() => setOpen(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
             <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-              {mode === 'OBJECTION' ? 'اعتراض به نمرهٔ موقت' : 'درخواست بازبینی برگه'} — {openRow.title}{' '}
+              {mode === 'OBJECTION' ? 'اعتراض به نمرهٔ موقت' : mode === 'LEGACY' ? 'اعتراض رسمی به نمرهٔ قطعی' : 'درخواست بازبینی برگه'} — {openRow.title}{' '}
               <span className="font-mono text-[11px] text-slate-500" dir="ltr">({openRow.code})</span>
             </h4>
             {openRow.grade != null ? (
               <p className="text-xs text-slate-600 dark:text-slate-300">نمرهٔ فعلی: <b className="font-mono">{faDigits(openRow.grade.toFixed(2))}</b></p>
             ) : null}
-            {mode === 'OBJECTION' ? (
+            {mode === 'LEGACY' ? (
+              <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] leading-5 text-rose-900">
+                اعتراض رسمی به نمرهٔ <b>قطعی</b> در مهلت قانونی (مادهٔ ۸: ۱۰ روز کاردانی/کارشناسی، ۲۰ روز ارشد/دکتری از اعلام نمره)
+                ثبت و توسط آموزش بررسی می‌شود.
+              </p>
+            ) : mode === 'OBJECTION' ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] leading-5 text-amber-900">
                 این اعتراض مستقیم برای <b>استاد درس</b> ارسال می‌شود؛ خود استاد آن را بررسی می‌کند و پاسخ/نتیجه را ثبت می‌کند.
                 این مسیر فقط برای نمرهٔ <b>موقت</b> (پیش از نهایی‌شدن) است.
@@ -306,12 +327,12 @@ export function GradeObjectionPanel({ terms, existing }: {
               <button
                 type="button"
                 onClick={() => void submit()}
-                disabled={busy || text.trim().length < 10 || (mode === 'REVIEW' && !ack)}
+                disabled={busy || text.trim().length < (mode === 'LEGACY' ? 5 : 10) || (mode === 'REVIEW' && !ack)}
                 className={`rounded-xl px-4 py-1.5 text-xs font-extrabold text-white shadow disabled:opacity-50 ${
-                  mode === 'OBJECTION' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-600 hover:bg-indigo-700'
+                  mode === 'OBJECTION' ? 'bg-amber-600 hover:bg-amber-700' : mode === 'LEGACY' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
               >
-                {busy ? 'در حال ثبت...' : mode === 'OBJECTION' ? 'ثبت اعتراض موقت' : 'ثبت درخواست بازبینی'}
+                {busy ? 'در حال ثبت...' : mode === 'OBJECTION' ? 'ثبت اعتراض موقت' : mode === 'LEGACY' ? 'ثبت اعتراض رسمی' : 'ثبت درخواست بازبینی'}
               </button>
             </div>
           </div>
@@ -322,7 +343,9 @@ export function GradeObjectionPanel({ terms, existing }: {
         <div className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px] font-bold text-emerald-900">
           {done.mode === 'OBJECTION'
             ? '✅ اعتراض شما ثبت شد و برای بررسی به استاد درس ارسال شد.'
-            : '✅ درخواست بازبینی برگه ثبت شد و برای بررسی به مدیرگروه ارسال شد.'}
+            : done.mode === 'LEGACY'
+              ? '✅ اعتراض رسمی شما به نمرهٔ قطعی ثبت شد و توسط آموزش بررسی می‌شود.'
+              : '✅ درخواست بازبینی برگه ثبت شد و برای بررسی به مدیرگروه ارسال شد.'}
         </div>
       ) : null}
     </div>

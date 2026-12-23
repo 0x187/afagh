@@ -51,6 +51,8 @@ type scopedOffering struct {
 	TargetMajorID       *int64
 	EntryYearStart      *int
 	EntryYearEnd        *int
+	EntryTermStart      *int
+	EntryTermEnd        *int
 	Units               float64
 	Title               string
 	OfferingType        string
@@ -64,13 +66,15 @@ func (s *Service) offeringInMyScope(ctx context.Context, universityID *int64, te
 	var o scopedOffering
 	err := s.DB.Pool.QueryRow(ctx, `
 		select o.id, o."courseId", o."termId", o."universityId", o."targetDegreeLevelId",
-		       o."targetMajorId", o."entryYearStart", o."entryYearEnd", c.units, c.title,
+		       o."targetMajorId", o."entryYearStart", o."entryYearEnd",
+		       o."entryTermStart", o."entryTermEnd", c.units, c.title,
 		       coalesce(o."offeringType",'NORMAL')
 		  from course_offerings o join courses c on c.id = o."courseId"
 		 where o.id = $1 and o."termId" = $2 and o."isActive" = 1 and o."universityId" = $3`,
 		offeringID, termID, *universityID).
 		Scan(&o.ID, &o.CourseID, &o.TermID, &o.UniversityID, &o.TargetDegreeLevelID,
-			&o.TargetMajorID, &o.EntryYearStart, &o.EntryYearEnd, &o.Units, &o.Title, &o.OfferingType)
+			&o.TargetMajorID, &o.EntryYearStart, &o.EntryYearEnd, &o.EntryTermStart, &o.EntryTermEnd,
+			&o.Units, &o.Title, &o.OfferingType)
 	if err != nil {
 		return nil, actionErr("این ارائه برای دانشگاه/نیمسال شما در دسترس نیست")
 	}
@@ -81,13 +85,14 @@ func (s *Service) studentScope(ctx context.Context, studentID int64) (StudentSco
 	var (
 		degreeLevelID, majorID *int64
 		entryYear              int
+		entryTerm              *int
 	)
-	err := s.DB.Pool.QueryRow(ctx, `select "degreeLevelId", "majorId", "entryYear" from students where id = $1`, studentID).
-		Scan(&degreeLevelID, &majorID, &entryYear)
+	err := s.DB.Pool.QueryRow(ctx, `select "degreeLevelId", "majorId", "entryYear", "entryTerm" from students where id = $1`, studentID).
+		Scan(&degreeLevelID, &majorID, &entryYear, &entryTerm)
 	if err != nil {
 		return StudentScope{}, err
 	}
-	return StudentScope{DegreeLevelID: degreeLevelID, MajorID: majorID, EntryYear: entryYear}, nil
+	return StudentScope{DegreeLevelID: degreeLevelID, MajorID: majorID, EntryYear: entryYear, EntryTerm: entryTerm}, nil
 }
 
 // AddToCart ports addToCartAction.
@@ -124,6 +129,7 @@ func (s *Service) AddToCart(ctx context.Context, studentID, offeringID int64) er
 	if !OfferingVisible(Targeting{
 		TargetDegreeLevelID: off.TargetDegreeLevelID, TargetMajorID: off.TargetMajorID,
 		EntryYearStart: off.EntryYearStart, EntryYearEnd: off.EntryYearEnd,
+		EntryTermStart: off.EntryTermStart, EntryTermEnd: off.EntryTermEnd,
 	}, scope) {
 		return actionErr("این ارائه به مقطع/رشته/سال ورودی شما اختصاص ندارد.")
 	}
@@ -386,6 +392,7 @@ func (s *Service) RequestBypass(ctx context.Context, studentID, offeringID int64
 	if !OfferingVisible(Targeting{
 		TargetDegreeLevelID: off.TargetDegreeLevelID, TargetMajorID: off.TargetMajorID,
 		EntryYearStart: off.EntryYearStart, EntryYearEnd: off.EntryYearEnd,
+		EntryTermStart: off.EntryTermStart, EntryTermEnd: off.EntryTermEnd,
 	}, scope) {
 		return actionErr("این ارائه به مقطع/رشته/سال ورودی شما اختصاص ندارد.")
 	}
@@ -394,7 +401,7 @@ func (s *Service) RequestBypass(ctx context.Context, studentID, offeringID int64
 		prereq, err := BuildPrereqContext(ctx, s.DB.Pool, studentID)
 		if err == nil {
 			if rule := prereq.RuleByCourse[off.CourseID]; rule != nil {
-				if ok, _ := EvaluateLogicTree(rule, prereq.Passed); ok {
+				if ok, _ := EvaluateLogicTreeCtx(rule, prereq.Passed, prereq.EvalCtx()); ok {
 					return actionErr("پیش‌نیاز این درس را پاس کرده‌اید؛ نیازی به درخواست نیست.")
 				}
 			}
@@ -442,6 +449,24 @@ func (s *Service) RequestBypass(ctx context.Context, studentID, offeringID int64
 		}
 	}
 
+	return s.createBypassRequest(ctx, studentID, offeringID, kind)
+}
+
+// createBypassRequest is the shared tail of createBypassRequest (Next):
+// duplicate open request, unit cap, seat reservation, insert. The
+// HIGHER_TERM kind reaches it only through RequestHigherTerm's full
+// validation; RequestBypass still rejects it from clients.
+func (s *Service) createBypassRequest(ctx context.Context, studentID, offeringID int64, kind string) error {
+	termID, _, err := s.currentTermForStudent(ctx, studentID)
+	if err != nil {
+		return err
+	}
+	var studentUni *int64
+	_ = s.DB.Pool.QueryRow(ctx, `select "universityId" from students where id = $1`, studentID).Scan(&studentUni)
+	off, err := s.offeringInMyScope(ctx, studentUni, termID, offeringID)
+	if err != nil {
+		return err
+	}
 	// duplicate.
 	var dup int64
 	if err := s.DB.Pool.QueryRow(ctx, `

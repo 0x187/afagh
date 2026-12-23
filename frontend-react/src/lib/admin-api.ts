@@ -150,10 +150,16 @@ export type WeeklyBoardData = {
   rooms: { id: number; title: string }[];
   departments: { id: number; title: string }[];
   professors: { id: number; title: string }[];
+  hourFrom: number;
+  hourTo: number;
 };
 
-export async function getWeeklyBoard(): Promise<WeeklyBoardData> {
-  const res = await apiGet<{ ok: boolean; data: WeeklyBoardData }>('/admin/weekly-board');
+export async function getWeeklyBoard(from?: number | null, to?: number | null): Promise<WeeklyBoardData> {
+  const qs = new URLSearchParams();
+  if (from != null) qs.set('from', String(from));
+  if (to != null) qs.set('to', String(to));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await apiGet<{ ok: boolean; data: WeeklyBoardData }>(`/admin/weekly-board${suffix}`);
   return res.data;
 }
 
@@ -461,6 +467,16 @@ export type FinanceRulesData = {
   coefficients: { id: number; termId: number | null; variableCoefficient: number; fixedCoefficient: number; note: string | null; termTitle: string | null; termCode: string | null }[];
   subjectFeeTypes: { id: number; code: string; title: string; kind: string; fixedAmount: number; variablePercent: number; appliesTo: string | null; isActive: boolean; note: string | null }[];
   terms: { id: number; termCode: string; termTitle: string }[];
+  leaveRule: LeaveRule;
+  withdrawalRules: WithdrawalRule[];
+};
+
+export type LeaveRule = { fixedCoefficient: number; variableUnits: number };
+export type WithdrawalRule = {
+  degreeLevelId: number;
+  fixedCoefficient: number;
+  unitsByType: { theory: number; practical: number; general: number };
+  note?: string | null;
 };
 
 export async function getFinanceRules(): Promise<FinanceRulesData> {
@@ -491,6 +507,9 @@ export async function saveLoanProduct(input: Record<string, unknown>): Promise<v
 }
 export async function deleteLoanProduct(id: number): Promise<void> {
   await apiPost<{ ok: boolean }>('/admin/finance/rules/loan-product/delete', { id });
+}
+export async function saveLeaveWithdrawalRules(input: { leave: LeaveRule; withdrawal: WithdrawalRule[] }): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/finance/rules/leave-withdrawal', input);
 }
 
 // ─────────────────── POS ───────────────────

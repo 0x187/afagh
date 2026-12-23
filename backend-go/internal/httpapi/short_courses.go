@@ -266,3 +266,18 @@ func (a *AdminAPI) shortCoursePayment(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
+
+// shortCourseCertificatePrint renders the printable certificate HTML
+// (buildCertificateHtml port; UNIVERSITY_NAME_EN in the header).
+func (a *AdminAPI) shortCourseCertificatePrint(c *gin.Context) {
+	user := a.requireRoles(c, shortCourseRoles)
+	if user == nil {
+		return
+	}
+	doc, err := a.Svc.ShortTermCertificateHTML(c.Request.Context(), user, a.uniCookie(c), c.Query("code"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(doc))
+}

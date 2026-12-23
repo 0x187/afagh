@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileUp, GraduationCap, Send, Timer } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,14 @@ import {
 } from '@/lib/student-api';
 
 // ═══ Student thesis and proposal — port of student/thesis-proposal ═══
+
+const REQ_STATUS_FA: Record<string, string> = {
+  SUBMITTED: 'در انتظار پاسخ استاد',
+  SUPERVISOR_APPROVED: 'تأیید استاد — در انتظار نهایی‌سازی کارشناس',
+  CONFIRMED: 'قطعی‌شده',
+  SUPERVISOR_REJECTED: 'ردشده توسط استاد',
+  CANCELLED: 'لغوشده',
+};
 
 const PROPOSAL_FA: Record<string, string> = {
   NOT_STARTED: 'شروع نشده',
@@ -80,7 +89,9 @@ export function StudentThesisPage() {
     mutationFn: () =>
       submitThesisTitle({
         auditId: data!.auditId!,
-        supervisorId: Number(supervisorID),
+        supervisorId: data!.requestFlowEnabled && data!.supervisionRequest?.status === 'CONFIRMED'
+          ? data!.supervisionRequest.supervisorStaffId
+          : Number(supervisorID),
         titleFa,
         titleEn,
         keywords,
@@ -208,13 +219,42 @@ export function StudentThesisPage() {
         <Card>
           <CardContent className="space-y-3 p-4">
             <h2 className="text-sm font-black">فاز ۱ — ثبت عنوان و استاد راهنما</h2>
+            {data.requestFlowEnabled ? (
+              <div className="space-y-3">
+                <p className="text-xs leading-6">
+                  در حالت جدید، ابتدا باید از بخش «انتخاب استاد راهنما» درخواست خود را ثبت و تأیید نهایی بگیرید؛ سپس عنوان پایان‌نامه را اینجا ثبت کنید.
+                </p>
+                {data.supervisionRequest ? (
+                  <div className={`rounded-xl border p-3 text-xs ${data.supervisionRequest.status === 'CONFIRMED' ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100' : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100'}`}>
+                    <div className="font-bold">وضعیت درخواست راهنمایی: {REQ_STATUS_FA[data.supervisionRequest.status] ?? data.supervisionRequest.status}</div>
+                    <div className="mt-1">استاد راهنما: <b>{data.supervisionRequest.supervisorName ?? '—'}</b></div>
+                    {data.supervisionRequest.status !== 'CONFIRMED' ? (
+                      <div className="mt-2">
+                        <Link to="/student/thesis-supervisor" className="inline-block rounded-lg bg-emerald-700 px-3 py-1.5 font-bold text-white">پیگیری درخواست استاد راهنما</Link>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                    <div className="font-bold">هنوز درخواست تأییدشدهٔ استاد راهنما ندارید.</div>
+                    <p className="mt-1 leading-6">ابتدا از صفحهٔ انتخاب استاد راهنما، استاد و (اختیاری) حوزهٔ پژوهشی را انتخاب و درخواست ثبت کنید.</p>
+                    <Link to="/student/thesis-supervisor" className="mt-2 inline-block rounded-lg bg-emerald-700 px-3 py-1.5 font-bold text-white">رفتن به انتخاب استاد راهنما</Link>
+                  </div>
+                )}
+              </div>
+            ) : null}
             {p?.proposalStatus === 'PRIOR_REJECTED' ? (
               <p className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-800 dark:bg-rose-950 dark:text-rose-200">
                 پیشینهٔ ایرانداک رد شده است؛ عنوان را اصلاح و دوباره ثبت کنید.
               </p>
             ) : null}
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
+              {data.requestFlowEnabled && data.supervisionRequest?.status === 'CONFIRMED' ? (
+                <div className="rounded-xl border border-emerald-200 bg-card p-3 text-xs dark:border-emerald-800">
+                  <b>استاد راهنمای تأییدشده:</b> {data.supervisionRequest.supervisorName ?? '—'}
+                </div>
+              ) : null}
+              <div className={data.requestFlowEnabled ? 'hidden' : undefined}>
                 <Label htmlFor="supervisor">استاد راهنما</Label>
                 <select
                   id="supervisor"
@@ -246,7 +286,14 @@ export function StudentThesisPage() {
               </div>
             </div>
             <div className="flex justify-end">
-              <Button size="sm" disabled={titleMut.isPending || !supervisorID || titleFa.trim().length < 3} onClick={() => titleMut.mutate()}>
+              <Button
+                size="sm"
+                disabled={titleMut.isPending || titleFa.trim().length < 3
+                  || (data.requestFlowEnabled
+                    ? data.supervisionRequest?.status !== 'CONFIRMED'
+                    : !supervisorID)}
+                onClick={() => titleMut.mutate()}
+              >
                 <Send className="size-4" aria-hidden /> ثبت عنوان
               </Button>
             </div>

@@ -15,6 +15,7 @@ func (s *Service) loadSubmitOfferings(ctx context.Context, ids []int64, termID, 
 		select o.id, o."courseId", c.code, c.title, c.units, o.capacity,
 		       o."enrolledCount", coalesce(o."waitlistCapacity",0),
 		       o."targetDegreeLevelId", o."targetMajorId", o."entryYearStart", o."entryYearEnd",
+		       o."entryTermStart", o."entryTermEnd",
 		       coalesce(o."offeringType",'')
 		  from course_offerings o
 		  join courses c on c.id = o."courseId"
@@ -29,7 +30,7 @@ func (s *Service) loadSubmitOfferings(ctx context.Context, ids []int64, termID, 
 		var o submitOffering
 		if err := rows.Scan(&o.ID, &o.CourseID, &o.Code, &o.Title, &o.Units, &o.Capacity,
 			&o.Enrolled, &o.WaitCap, &o.TargetDegreeLevelID, &o.TargetMajorID,
-			&o.EntryYearStart, &o.EntryYearEnd, &o.OfferingType); err != nil {
+			&o.EntryYearStart, &o.EntryYearEnd, &o.EntryTermStart, &o.EntryTermEnd, &o.OfferingType); err != nil {
 			return nil, err
 		}
 		out = append(out, o)

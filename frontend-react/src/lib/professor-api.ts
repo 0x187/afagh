@@ -205,7 +205,13 @@ export async function sendBroadcast(offeringId: number, channels: string[], text
   return res.report;
 }
 
-export type AvailabilityCell = { dayIndex: number; slotIndex: number; status: 'PREF' | 'AVAIL' | 'UNAVAIL' };
+export type AvailabilityCell = {
+  dayIndex: number; slotIndex: number; status: 'PREF' | 'AVAIL' | 'UNAVAIL';
+  startTime?: string; endTime?: string;
+};
+
+/** Teaching slot from the SCHEDULE_* settings (incl. the break row). */
+export type TimeSlot = { id: number; label: string; startTime: string; endTime: string; isBreak: boolean };
 
 export type AvailabilityData = {
   professor: ProfessorInfo;
@@ -213,6 +219,9 @@ export type AvailabilityData = {
   cells: AvailabilityCell[];
   notes: string;
   maxWeeklyUnits: number;
+  timeSlots: TimeSlot[];
+  prefilled: boolean;
+  scheduledBlocks: number;
 };
 
 export async function getAvailability(): Promise<AvailabilityData> {
@@ -484,7 +493,7 @@ export type PerformanceData = {
   grades: { entered: number; pending: number; total: number; completionPercent: number | null; deadline: string | null; appealsOpen: number };
   evaluation: { score: number | null; respondents: number; deptAvg: number | null; evalTarget: number };
   peers: { count: number; evalRank: number | null; avgEvalScore: number | null };
-  desk: { resolvedThisMonth: number; openQueue: number; mttrHours: number | null; slaOnTimePercent: number | null; slaBreached: number };
+  desk: { resolvedThisMonth: number; openQueue: number; mttrHours: number | null; slaOnTimePercent: number | null; slaBreached: number; slaTarget: number };
   badge: { title: string; level: string };
   incentive: { eligible: boolean; percent: number; reasons: string[] };
 };

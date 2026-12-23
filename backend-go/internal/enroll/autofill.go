@@ -47,7 +47,7 @@ func (s *Service) AutoFillCart(ctx context.Context, studentID int64) AutoFillRes
 		if rule == nil {
 			return true
 		}
-		ok, _ := EvaluateLogicTree(rule, prereq.Passed)
+		ok, _ := EvaluateLogicTreeCtx(rule, prereq.Passed, prereq.EvalCtx())
 		return ok
 	}
 
@@ -123,7 +123,7 @@ func (s *Service) AutoFillCart(ctx context.Context, studentID int64) AutoFillRes
 	rows, err := s.DB.Pool.Query(ctx, `
 		select o.id, o."courseId", c.code, c.title, c.units, coalesce(o."groupNumber",0),
 		       o.capacity, o."enrolledCount", o."targetDegreeLevelId", o."targetMajorId",
-		       o."entryYearStart", o."entryYearEnd"
+		       o."entryYearStart", o."entryYearEnd", o."entryTermStart", o."entryTermEnd"
 		  from course_offerings o join courses c on c.id = o."courseId"
 		 where o."termId" = $1 and o."isActive" = 1 and o."universityId" = $2`,
 		termID, uniID)
@@ -138,18 +138,20 @@ func (s *Service) AutoFillCart(ctx context.Context, studentID int64) AutoFillRes
 		TargetDegreeLevelID          *int64
 		TargetMajorID                *int64
 		EntryYearStart, EntryYearEnd *int
+		EntryTermStart, EntryTermEnd *int
 	}
 	visible := []offer{}
-	scope := StudentScope{DegreeLevelID: degreeLevelID, MajorID: majorID, EntryYear: entryYear}
+	scope := StudentScope{DegreeLevelID: degreeLevelID, MajorID: majorID, EntryYear: entryYear, EntryTerm: entryTerm}
 	for rows.Next() {
 		var o offer
 		if err := rows.Scan(&o.ID, &o.CourseID, &o.Code, &o.Title, &o.Units, &o.Group, &o.Capacity,
-			&o.Enrolled, &o.TargetDegreeLevelID, &o.TargetMajorID, &o.EntryYearStart, &o.EntryYearEnd); err != nil {
+			&o.Enrolled, &o.TargetDegreeLevelID, &o.TargetMajorID, &o.EntryYearStart, &o.EntryYearEnd, &o.EntryTermStart, &o.EntryTermEnd); err != nil {
 			continue
 		}
 		if OfferingVisible(Targeting{
 			TargetDegreeLevelID: o.TargetDegreeLevelID, TargetMajorID: o.TargetMajorID,
 			EntryYearStart: o.EntryYearStart, EntryYearEnd: o.EntryYearEnd,
+			EntryTermStart: o.EntryTermStart, EntryTermEnd: o.EntryTermEnd,
 		}, scope) {
 			visible = append(visible, o)
 		}

@@ -4,6 +4,7 @@ import {
   CALENDAR_DAY_COUNT,
   hourLabels,
   layoutCalendarWeek,
+  type CalendarRange,
   type CalendarSchedulable,
 } from '@/lib/calendar-layout';
 import { cn } from '@/lib/utils';
@@ -40,9 +41,9 @@ function weekBadge(weekType: string): string {
   return 'هر هفته';
 }
 
-export function WeekGrid({ entries }: { entries: WeekGridEntry[] }) {
-  const placements = useMemo(() => layoutCalendarWeek(entries), [entries]);
-  const labels = useMemo(() => hourLabels(), []);
+export function WeekGrid({ entries, range }: { entries: WeekGridEntry[]; range?: Partial<CalendarRange> | null }) {
+  const placements = useMemo(() => layoutCalendarWeek(entries, range), [entries, range]);
+  const labels = useMemo(() => hourLabels(range), [range]);
   const hours = labels.map((l) => Number(l.slice(0, 2)));
 
   return (

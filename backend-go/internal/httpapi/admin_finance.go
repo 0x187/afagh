@@ -321,3 +321,22 @@ func (a *AdminAPI) posVoid(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
+
+// saveLeaveWithdrawalRules ports saveLeaveWithdrawalRulesAction
+// (شهریهٔ مرخصی و انصراف).
+func (a *AdminAPI) saveLeaveWithdrawalRules(c *gin.Context) {
+	user := a.requireAdmin(c)
+	if user == nil {
+		return
+	}
+	var body admin.LeaveWithdrawalInput
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
+		return
+	}
+	if err := a.Svc.SaveLeaveWithdrawalRules(c.Request.Context(), user, body); err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
