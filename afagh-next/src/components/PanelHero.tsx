@@ -19,24 +19,37 @@ import type { ReactNode } from 'react';
 
 export type HeroTone = 'indigo' | 'emerald' | 'teal' | 'slate';
 
-const TONES: Record<HeroTone, { glow: string; badge: string; dot: string }> = {
+/**
+ * هالهٔ سربرگ در دو حالتِ تم.
+ *
+ * `glow` برای سطحِ روشن (پس‌زمینهٔ سفید) و `glowDark` برای سطحِ تیره (سربرگ
+ * دارک‌مود به `#1e293b` نگاشت می‌شود) طراحی شده‌اند: همان شفافیتِ روی سیاه
+ * «کدر» و ناپدید می‌شود؛ پس در دارک‌مود شدت و شفافیتِ هاله بالاتر است تا
+ * اثرِ رنگیِ برند در هر دو حالت خوانا بماند. هر کدام فقط در حالتِ خودش
+ * رندر می‌شود (`dark:hidden` / `hidden dark:block`).
+ */
+const TONES: Record<HeroTone, { glow: string; glowDark: string; badge: string; dot: string }> = {
   indigo: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(99,102,241,.30), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(139,92,246,.16), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(129,140,248,.34), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(167,139,250,.20), transparent 70%)',
     badge: 'bg-gradient-to-br from-indigo-50 to-indigo-100 text-indigo-700 ring-indigo-200/70 dark:from-indigo-950/60 dark:to-indigo-900/50 dark:text-indigo-200 dark:ring-indigo-800/60',
     dot: 'bg-indigo-500',
   },
   emerald: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(16,185,129,.28), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(20,184,166,.16), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(52,211,153,.32), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(45,212,191,.18), transparent 70%)',
     badge: 'bg-gradient-to-br from-emerald-50 to-emerald-100 text-emerald-700 ring-emerald-200/70 dark:from-emerald-950/60 dark:to-emerald-900/50 dark:text-emerald-200 dark:ring-emerald-800/60',
     dot: 'bg-emerald-500',
   },
   teal: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(13,148,136,.28), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(56,189,248,.14), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(45,212,191,.32), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(103,232,249,.18), transparent 70%)',
     badge: 'bg-gradient-to-br from-teal-50 to-teal-100 text-teal-700 ring-teal-200/70 dark:from-teal-950/60 dark:to-teal-900/50 dark:text-teal-200 dark:ring-teal-800/60',
     dot: 'bg-teal-500',
   },
   slate: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(100,116,139,.22), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(99,102,241,.12), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(148,163,184,.26), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(129,140,248,.16), transparent 70%)',
     badge: 'bg-gradient-to-br from-slate-50 to-slate-100 text-slate-700 ring-slate-200/70 dark:from-slate-800 dark:to-slate-800/80 dark:text-slate-200 dark:ring-slate-700',
     dot: 'bg-slate-400',
   },
@@ -87,9 +100,10 @@ export default function PanelHero({
   const t = TONES[tone] ?? TONES.indigo;
 
   return (
-    <section className="relative hidden overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-e2 [--enter-opacity:0] [animation:ui-enter_140ms_ease-out_both] sm:block sm:p-5 print:hidden">
-      {/* هالهٔ نرمِ برند — تزئینی و بدون تأثیر بر چیدمان */}
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: t.glow }} />
+    <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-e2 [--enter-opacity:0] [animation:ui-enter_140ms_ease-out_both] sm:p-5 print:hidden">
+      {/* هالهٔ نرمِ برند — تزئینی و بدون تأثیر بر چیدمان؛ هر حالت هالهٔ خودش */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 dark:hidden" style={{ background: t.glow }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 hidden dark:block" style={{ background: t.glowDark }} />
 
       <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         {/* هویت و عنوان */}
@@ -142,7 +156,7 @@ export function HeroStatsRow({ stats }: { stats: HeroStat[] }) {
         <div
           key={s.label}
           title={s.title}
-          className="rounded-xl bg-slate-50/80 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.7)] ring-1 ring-inset ring-slate-200/60 sm:rounded-none sm:bg-transparent sm:px-4 sm:shadow-none sm:ring-0"
+          className="rounded-xl bg-slate-50/80 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.7)] ring-1 ring-inset ring-slate-200/60 dark:shadow-none dark:ring-slate-700/70 sm:rounded-none sm:bg-transparent sm:px-4 sm:shadow-none sm:ring-0"
         >
           <p className={`truncate text-base font-black tabular-nums leading-tight sm:text-lg ${s.tone ?? 'text-slate-900'}`}>
             {s.value}

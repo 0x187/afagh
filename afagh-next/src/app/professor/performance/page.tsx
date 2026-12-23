@@ -2,6 +2,7 @@ import { getStaffByUser, requireRole } from '@/lib/auth';
 import { formatJalaliDate } from '@/lib/calendar';
 import { getProfessorPerformance } from '@/lib/professor-performance';
 import Link from 'next/link';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,36 +67,43 @@ export default async function ProfessorPerformancePage({ embedded = false }: { e
 
   return (
     <div className="space-y-4" dir="rtl">
-      {/* سربرگ */}
+      {/* سربرگ — همان تمِ ویترینِ داشبورد استاد (روشن/تیره) */}
       {!embedded && (
-      <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl sm:flex-row sm:items-center sm:p-8">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">کارنامهٔ عملکرد و شفافیت تدریس</span>
-            <span className={`rounded-full px-3 py-1 text-xs font-bold ${badgeTone}`}>{perf.badge.title}</span>
+        <PanelHero
+          tone="indigo"
+          icon="📈"
+          eyebrow="کارتابل استاد"
+          title="کارنامهٔ عملکرد"
+          subtitle={
+            <>
+              {perf.fullName}
+              {perf.academicRank ? ` — ${perf.academicRank}` : ''}
+              {perf.departmentName ? ` · ${perf.departmentName}` : ''}
+              {' '}· کد پرسنلی <b className="font-mono">{perf.staffCode}</b>
+              {' '}· ترم {perf.term}{perf.period ? ` · دورهٔ ارزشیابی: ${perf.period}` : ''}
+            </>
+          }
+          chips={
+            <>
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-2xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                کارنامهٔ عملکرد و شفافیت تدریس
+              </span>
+              <span className={`rounded-full px-2.5 py-0.5 text-2xs font-bold ${badgeTone}`}>{perf.badge.title}</span>
+            </>
+          }
+        >
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-2 text-center ring-1 ring-inset ring-slate-200/60 dark:border-slate-700 dark:bg-slate-800/70 dark:ring-slate-700/70">
+            <span className="block text-3xs font-bold text-slate-500">رتبهٔ ارزشیابی در میان اساتید دارای کلاس</span>
+            <p className="mt-0.5 text-sm font-black text-amber-600 dark:text-amber-300">
+              {perf.peers.evalRank ? `مقام ${fa(perf.peers.evalRank)} از ${fa(perf.peers.count)}` : 'هنوز ارزشیابی نشده‌اید'}
+            </p>
+            <p className="text-3xs text-emerald-700 dark:text-emerald-300">
+              {perf.peers.responseRank
+                ? `سرعت پاسخگویی به پرونده‌ها: مقام ${fa(perf.peers.responseRank)} از ${fa(perf.peers.responders)}`
+                : 'پروندهٔ مختومه‌ای برای سنجش سرعت پاسخگویی ندارید'}
+            </p>
           </div>
-          <h1 className="mt-1 text-xl font-black sm:text-2xl">{perf.fullName}</h1>
-          <p className="text-xs text-indigo-200">
-            کد پرسنلی: <b className="font-mono text-white">{perf.staffCode}</b>
-            {perf.academicRank ? ` · مرتبهٔ علمی: ${perf.academicRank}` : ''}
-            {perf.departmentName ? ` · ${perf.departmentName}` : ''}
-          </p>
-          <p className="text-xs text-indigo-300">ترم {perf.term}{perf.period ? ` · دورهٔ ارزشیابی: ${perf.period}` : ''}</p>
-        </div>
-
-        <div className="space-y-1 rounded-2xl border border-white/20 bg-white/10 p-4 text-left backdrop-blur-md">
-          <span className="block text-2xs text-indigo-200">رتبهٔ ارزشیابی در میان اساتید دارای کلاس:</span>
-          <p className="text-2xl font-black text-amber-300">
-            {perf.peers.evalRank ? `مقام ${fa(perf.peers.evalRank)} از ${fa(perf.peers.count)}` : 'هنوز ارزشیابی نشده‌اید'}
-          </p>
-          <p className="text-3xs text-emerald-300">
-            {perf.peers.responseRank
-              ? `سرعت پاسخگویی به پرونده‌ها: مقام ${fa(perf.peers.responseRank)} از ${fa(perf.peers.responders)}`
-              : 'پروندهٔ مختومه‌ای برای سنجش سرعت پاسخگویی ندارید'}
-          </p>
-        </div>
-      </div>
-
+        </PanelHero>
       )}
       {/* KPIها */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { document_signatures, electronic_documents } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import ElectronicSignature from '@/components/ElectronicSignature';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,14 +24,22 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const [sig] = await db.select().from(document_signatures).where(eq(document_signatures.documentId, id));
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className="card">
-        <h2 className="font-bold">{doc.title}</h2>
-        <p className="mt-1 text-xs text-slate-500">{doc.docType ? DOC_TYPE_LABEL[doc.docType] ?? 'سند الکترونیک' : 'سند الکترونیک'}</p>
-        <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xs leading-6 text-slate-700">{doc.documentSnapshot}</pre>
-        <p className="mt-2 break-all font-mono text-3xs text-slate-400">اثر انگشت سند: <span dir="ltr">{doc.documentHash}</span></p>
+    <div className="space-y-4">
+      <PanelHero
+        tone="indigo"
+        icon="📄"
+        eyebrow="کارتابل استاد"
+        title="سند الکترونیک"
+        subtitle={doc.title}
+      />
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="card">
+          <p className="text-xs text-slate-500">{doc.docType ? DOC_TYPE_LABEL[doc.docType] ?? 'سند الکترونیک' : 'سند الکترونیک'}</p>
+          <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-xs leading-6 text-slate-700">{doc.documentSnapshot}</pre>
+          <p className="mt-2 break-all font-mono text-3xs text-slate-400">اثر انگشت سند: <span dir="ltr">{doc.documentHash}</span></p>
+        </div>
+        <ElectronicSignature documentId={doc.id} initialStatus={doc.signatureStatus ?? 'PENDING'} documentHash={doc.documentHash} signedAt={sig?.signedAt?.toISOString() ?? null} />
       </div>
-      <ElectronicSignature documentId={doc.id} initialStatus={doc.signatureStatus ?? 'PENDING'} documentHash={doc.documentHash} signedAt={sig?.signedAt?.toISOString() ?? null} />
     </div>
   );
 }

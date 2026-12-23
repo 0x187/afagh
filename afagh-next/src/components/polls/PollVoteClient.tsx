@@ -36,7 +36,19 @@ const PHASE_LABEL: Record<string, string> = {
 
 const AUDIENCE_LABEL = (a: string) => POLL_AUDIENCES.find(x => x.value === a)?.label ?? '—';
 
-export default function PollVoteClient({ items, surface }: { items: PollDto[]; surface: 'student' | 'professor' }) {
+export default function PollVoteClient({
+  items,
+  surface,
+  hideHeader = false,
+}: {
+  items: PollDto[];
+  surface: 'student' | 'professor';
+  /**
+   * حذفِ تیترِ درونی (`h1`) وقتی صفحهٔ والد سربرگِ ویترینی دارد
+   * (کارتابل استاد) — پورتال دانشجو بدون این prop دست‌نخورده می‌ماند.
+   */
+  hideHeader?: boolean;
+}) {
   const router = useRouter();
   const [selected, setSelected] = useState<Record<number, number[]>>({});
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +99,7 @@ export default function PollVoteClient({ items, surface }: { items: PollDto[]; s
   return (
     <div className="space-y-4">
       <div className="card p-4 sm:p-5">
-        <h1 className="text-lg font-extrabold text-slate-900">نظرسنجی‌ها و انتخابات</h1>
+        {hideHeader ? null : <h1 className="text-lg font-extrabold text-slate-900">نظرسنجی‌ها و انتخابات</h1>}
         <p className="mt-1 text-sm text-slate-600">
           در رأی‌گیری‌های باز شرکت کنید. رأی شما یک‌باره و ناشناس است و نتایج به‌صورت تجمیعی نمایش داده می‌شود.
         </p>

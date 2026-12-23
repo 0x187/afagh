@@ -12,7 +12,9 @@ import { examContentLockedForPrivileged, isPrivileged, loadExamForUser } from '@
 import type { SessionUser } from '@/lib/auth';
 import { auditChain } from '@/lib/audit-chain';
 import { notifyUserMultichannel } from '@/lib/messaging';
-import { getPublicBaseUrl } from '@/lib/settings';
+import {
+  examStudentLabel, examSystemUrl, gradeFinalizedText, resultsPublishedText,
+} from '@/lib/exam-notification-templates';
 import { createLogger } from '@/lib/logger';
 import { examFileUrl } from '@/lib/exam-file-url';
 import { gradeQuestion } from '@/lib/online-exam-grading';
@@ -369,7 +371,7 @@ export async function saveManualGrade(
 
     // P1-E3: وقتی تصحیح کامل شد (از جمله تصحیح مجدد پس از اعتراض)، نمرهٔ نهایی
     // به دانشجو اعلان می‌شود.
-    if (result.pending === 0 && result.studentUserId != null) {
+    if (result.pending === 0 && result.studentUserId != null && (result.status === 'GRADED' || result.status === 'PUBLISHED')) {
       void notifyGradePublished({
         userId: result.studentUserId,
         examTitle: result.examTitle,

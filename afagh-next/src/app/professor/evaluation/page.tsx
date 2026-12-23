@@ -1,6 +1,7 @@
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { professorPanel } from '@/lib/bi-engine';
 import { currentTermFor } from '@/lib/terms';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,7 @@ function Radar({ axes }: { axes: { label: string; mine: number | null; dept: num
 }
 
 /** پنل ارزشیابی استاد — دادهٔ زنده از موتور BI */
-export default async function ProfessorEvaluationPage() {
+export default async function ProfessorEvaluationPage({ embedded = false }: { embedded?: boolean } = {}) {
   const user = await requireRole(['PROFESSOR']);
   const me = await getStaffByUser(user.id);
   if (!me) {
@@ -98,32 +99,32 @@ export default async function ProfessorEvaluationPage() {
         </div>
       )}
 
-      <div className="rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl">
-        <h1 className="text-xl font-extrabold"><span aria-hidden="true">📈</span> کارنامهٔ ارزشیابی من</h1>
-        <p className="mt-1 text-sm text-indigo-200">
-          {panel.name}{panel.rank ? ` — ${panel.rank}` : ''}{panel.department ? ` · ${panel.department}` : ''} · ترم {panel.term}
-          {panel.period ? ` · دوره: ${panel.period}` : ''}
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: 'نمرهٔ من', value: panel.score ?? '—', tone: panel.flagged ? 'text-rose-300' : 'text-emerald-300' },
-            { label: 'میانگین گروه', value: panel.deptAvg ?? '—', tone: 'text-slate-200' },
-            { label: 'پاسخ‌دهنده', value: panel.respondents, tone: 'text-indigo-200' },
-            { label: 'آستانهٔ بحرانی', value: panel.threshold, tone: 'text-amber-300' },
-          ].map(c => (
-            <div key={c.label} className="rounded-2xl border border-white/10 bg-white/5 p-3">
-              <div className="text-2xs text-indigo-200/80">{c.label}</div>
-              <div className={`mt-1 text-2xl font-extrabold ${c.tone}`}>{c.value}</div>
-            </div>
-          ))}
-        </div>
-        {panel.flagged && (
-          <p className="mt-3 rounded-xl bg-rose-500/15 px-3 py-2 text-xs text-rose-200">
-            
-            <span aria-hidden="true">⚠</span> نمرهٔ شما زیر آستانهٔ {panel.threshold} است؛ کارگروه کیفیت تدریس برای دورهٔ بعد برنامهٔ پشتیبانی تعیین می‌کند.
-          </p>
-        )}
-      </div>
+      {!embedded && (
+        <PanelHero
+          tone="indigo"
+          icon="📈"
+          eyebrow="کارتابل استاد"
+          title="کارنامهٔ ارزشیابی"
+          subtitle={
+            <>
+              {panel.name}{panel.rank ? ` — ${panel.rank}` : ''}{panel.department ? ` · ${panel.department}` : ''}
+              {' '}· ترم {panel.term}{panel.period ? ` · دوره: ${panel.period}` : ''}
+            </>
+          }
+          stats={[
+            { label: 'نمرهٔ من', value: String(panel.score ?? '—'), tone: panel.flagged ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300' },
+            { label: 'میانگین گروه', value: String(panel.deptAvg ?? '—'), tone: 'text-slate-700 dark:text-slate-200' },
+            { label: 'پاسخ‌دهنده', value: String(panel.respondents), tone: 'text-indigo-700 dark:text-indigo-300' },
+            { label: 'آستانهٔ بحرانی', value: String(panel.threshold), tone: 'text-amber-600 dark:text-amber-300' },
+          ]}
+        >
+          {panel.flagged && (
+            <p className="max-w-[38ch] rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-2xs font-bold text-rose-700 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-200">
+              <span aria-hidden="true">⚠</span> نمرهٔ شما زیر آستانهٔ {panel.threshold} است؛ کارگروه کیفیت تدریس برای دورهٔ بعد برنامهٔ پشتیبانی تعیین می‌کند.
+            </p>
+          )}
+        </PanelHero>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-700 bg-slate-900 p-4">

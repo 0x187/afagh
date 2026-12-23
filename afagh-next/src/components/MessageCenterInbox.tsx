@@ -19,10 +19,17 @@ export default function MessageCenterInbox({
   data,
   basePath,
   title,
+  hideHeader = false,
 }: {
   data: InboxPage;
   basePath: string;
   title: string;
+  /**
+   * حذفِ تیترِ درونی (`h1`) وقتی صفحهٔ والد خودش سربرگِ ویترینی دارد
+   * (کارتابل استاد) — تا دو `h1` تکراری در سند نباشد. پرتال دانشجو
+   * بدون این prop دقیقاً مثل قبل رندر می‌شود.
+   */
+  hideHeader?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +54,7 @@ export default function MessageCenterInbox({
     <div className="max-w-3xl mx-auto space-y-4 p-4" dir="rtl">
       <div className="card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-extrabold text-slate-900">{title}</h1>
+          {hideHeader ? null : <h1 className="text-lg font-extrabold text-slate-900">{title}</h1>}
           <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-900">
             خوانده‌نشده: {data.unreadCount.toLocaleString('fa-IR')}
           </span>

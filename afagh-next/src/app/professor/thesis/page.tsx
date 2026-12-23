@@ -219,7 +219,7 @@ export default async function ProfessorThesisPage() {
       <PanelHero
         tone="indigo"
         icon="🔬"
-        eyebrow="پایان‌نامه‌ها"
+        eyebrow="کارتابل استاد"
         title="پایان‌نامه‌های من"
         subtitle="پرونده‌هایی که شما استاد راهنما یا مشاور آن‌ها هستید — از تأیید درخواست دفاع تا نتیجهٔ نهایی و نمرهٔ کیفی."
         stats={[

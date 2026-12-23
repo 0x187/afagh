@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/auth';
 import SectionTabs, { type SectionTab } from '../section-tabs';
 import ProfessorContractPage from '../contract/page';
 import DocumentsPage from '../documents/page';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,13 +28,18 @@ export default async function ProfessorFinanceDocumentsPage({
 
   return (
     <div className="space-y-4">
-      <SectionTabs
+      <PanelHero
+        tone="indigo"
+        icon="📑"
+        eyebrow="کارتابل استاد"
         title="قرارداد، مالی و اسناد"
         subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی، امضای دیجیتال و فهرست اسناد الکترونیک شما"
+      />
+      <SectionTabs
         tabs={TABS}
         active={tab}
       />
-      {tab === 'documents' ? <DocumentsPage /> : <ProfessorContractPage />}
+      {tab === 'documents' ? <DocumentsPage embedded /> : <ProfessorContractPage embedded />}
     </div>
   );
 }

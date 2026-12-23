@@ -25,6 +25,7 @@ import {
 import { DEFAULT_RUBRIC } from './grades-core';
 import ProfessorGradesClient, { type GradingCourseOffering } from './ProfessorGradesClient';
 import type { GradeAppealItem, StudentGradeItem } from './types';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,6 +80,7 @@ export default async function ProfessorGradesPage({
     const demoName = user.name || DEMO_PROFESSOR_FALLBACK_NAME;
     return (
       <div className="space-y-3">
+      <PanelHero tone="indigo" icon="📊" eyebrow="کارتابل استاد" title="نمرات و بارم‌بندی" subtitle="ثبت و مشاهدهٔ نمرات دانشجویان دروسِ نیمسال جاری" />
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
@@ -343,6 +345,7 @@ export default async function ProfessorGradesPage({
 
   return (
     <div className="space-y-3">
+      <PanelHero tone="indigo" icon="📊" eyebrow="کارتابل استاد" title="نمرات و بارم‌بندی" subtitle="ثبت و مشاهدهٔ نمرات دانشجویان دروسِ نیمسال جاری" />
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">

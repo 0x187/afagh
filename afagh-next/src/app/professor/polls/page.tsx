@@ -1,6 +1,7 @@
 import { requireRole } from '@/lib/auth';
 import { listPollsForViewer } from '@/lib/polls';
 import PollVoteClient from '@/components/polls/PollVoteClient';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,5 +17,16 @@ export default async function ProfessorPollsPage() {
     universityId: user.universityId,
     roles: user.roles,
   });
-  return <PollVoteClient items={items} surface="professor" />;
+  return (
+    <div className="space-y-4">
+      <PanelHero
+        tone="indigo"
+        icon="🗳️"
+        eyebrow="کارتابل استاد"
+        title="نظرسنجی‌ها و انتخابات"
+        subtitle="در رأی‌گیری‌های باز شرکت کنید. رأی شما یک‌باره و ناشناس است و نتایج به‌صورت تجمیعی نمایش داده می‌شود."
+      />
+      <PollVoteClient items={items} surface="professor" hideHeader />
+    </div>
+  );
 }
