@@ -19,6 +19,7 @@ import {
   type WfInboxItem,
   type WfProcess,
 } from '@/lib/workflow-api';
+import { RequestPoliciesSection } from '@/routes/admin/CommsAdminPages';
 
 // ═══ Workflow inbox — port of admin/workflows ═══
 
@@ -169,6 +170,8 @@ export function AdminWorkflowsPage() {
       </Card>
 
       <ProcessDesigner processes={data.processes} onMsg={setMsg} onDone={refresh} />
+      {/* Wave D: request policies */}
+      <RequestPoliciesSection />
     </div>
   );
 }

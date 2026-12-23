@@ -157,6 +157,24 @@ const AlumniPage = lazyNamed(() => import('@/routes/public/PublicRestPages'), 'A
 const ProctorPage = lazyNamed(() => import('@/routes/public/PublicRestPages'), 'ProctorPage');
 const PublicProfilePage = lazyNamed(() => import('@/routes/public/PublicRestPages'), 'PublicProfilePage');
 
+
+// ── Wave D communications (applicant portal + comms) ──
+const ApplicantPortalPage = lazyNamed(() => import('@/routes/applicant/ApplicantPages'), 'ApplicantPortalPage');
+const ApplicantReceiptPage = lazyNamed(() => import('@/routes/applicant/ApplicantPages'), 'ApplicantReceiptPage');
+const ApplicantPrintFormsPage = lazyNamed(() => import('@/routes/applicant/ApplicantPages'), 'ApplicantPrintFormsPage');
+const AdminAnnouncementsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminAnnouncementsPage');
+const AdminMessagesPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminMessagesPage');
+const AdminPollsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminPollsPage');
+const AdminOrgPostsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminOrgPostsPage');
+const AdminTermWindowsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminTermWindowsPage');
+const AdminSupervisorReviewsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminSupervisorReviewsPage');
+const AdminWelfareRequestsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminWelfareRequestsPage');
+const AdminApplicantsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPages'), 'AdminApplicantsPage');
+const StudentMessagesPage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'StudentMessagesPage');
+const ProfessorMessagesPage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'ProfessorMessagesPage');
+const PollsVotePage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'PollsVotePage');
+const StudentWelfarePage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'StudentWelfarePage');
+
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
 import { ChangePassword } from '@/routes/ChangePassword';
@@ -195,6 +213,10 @@ export function App() {
         <Route path="p/:code" element={<PublicProfilePage />} />
         <Route path="exam-handover/:token" element={<ExamHandoverPage />} />
         <Route path="change-password" element={<ChangePassword />} />
+        {/* Wave D: applicant portal (public, OTP auth, no shell) */}
+        <Route path="applicant" element={<ApplicantPortalPage />} />
+        <Route path="applicant/receipt" element={<ApplicantReceiptPage />} />
+        <Route path="applicant/receipt/print-forms" element={<ApplicantPrintFormsPage />} />
 
         {/* Protected shell — the session guard is inside AppShell */}
         <Route element={<AppShell />}>
@@ -337,6 +359,20 @@ export function App() {
           <Route path="admin/c/:group" element={<AdminCategoryPage />} />
           <Route path="admin/curriculum" element={<AdminCurriculumPage />} />
           <Route path="admin/templates" element={<AdminTemplatesPage />} />
+          {/* Wave D communications */}
+          <Route path="student/messages" element={<StudentMessagesPage />} />
+          <Route path="student/polls" element={<PollsVotePage />} />
+          <Route path="student/welfare" element={<StudentWelfarePage />} />
+          <Route path="professor/messages" element={<ProfessorMessagesPage />} />
+          <Route path="professor/polls" element={<PollsVotePage />} />
+          <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
+          <Route path="admin/messages" element={<AdminMessagesPage />} />
+          <Route path="admin/polls" element={<AdminPollsPage />} />
+          <Route path="admin/org-posts" element={<AdminOrgPostsPage />} />
+          <Route path="admin/term-windows" element={<AdminTermWindowsPage />} />
+          <Route path="admin/supervisor-reviews" element={<AdminSupervisorReviewsPage />} />
+          <Route path="admin/welfare-requests" element={<AdminWelfareRequestsPage />} />
+          <Route path="admin/admissions/applicants" element={<AdminApplicantsPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

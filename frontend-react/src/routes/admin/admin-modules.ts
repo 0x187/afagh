@@ -1199,6 +1199,111 @@ export const ADMIN_MODULES: AdminModule[] = [
     "emoji": "⚙️",
     "inNav": true,
     "inGrid": true
+  },
+  // ── Wave D communications ──
+  {
+    "href": "/admin/supervisor-reviews",
+    "title": "بازبینی انتخاب واحد",
+    "desc": "بازبینی ناظر بر ثبت‌نام‌های درسی",
+    "group": "edu",
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU", "DEP_HEAD"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🧾",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/welfare-requests",
+    "title": "درخواست‌های رفاهی",
+    "desc": "وام، کمک‌هزینه، خوابگاه و سبد غذا",
+    "group": "edu",
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🤝",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/org-posts",
+    "title": "پست سازمانی",
+    "desc": "پست‌ها و تخصیص آن‌ها به کاربران",
+    "group": "settings",
+    "roles": ["ADMIN", "EDU_EXPERT"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🏛️",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/term-windows",
+    "title": "پنجره‌های تقویم آموزشی",
+    "desc": "بازه‌های انتخاب واحد، حذف و اضافه و امتحانات",
+    "group": "plan",
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🕗",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/announcements",
+    "title": "اعلان‌های زمان‌بندی‌شده",
+    "desc": "اعلان روی داشبورد دانشجو و استاد",
+    "group": "settings",
+    "roles": ["ADMIN"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "📢",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/polls",
+    "title": "نظرسنجی و انتخابات",
+    "desc": "رأی‌گیری ناشناس دانشجویان و اساتید",
+    "group": "settings",
+    "roles": ["ADMIN"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🗳️",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/messages",
+    "title": "مرکز پیام یکپارچه",
+    "desc": "ارسال پیام به دانشجویان، اساتید یا کاربر مشخص",
+    "group": "settings",
+    "roles": ["ADMIN"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "✉️",
+    "inNav": true,
+    "inGrid": true
+  },
+  {
+    "href": "/admin/admissions/applicants",
+    "title": "پرونده‌های داوطلبان پذیرش",
+    "desc": "بازبینی پرونده‌های پرتال داوطلب",
+    "group": "edu",
+    "roles": ["ADMIN", "EDU_EXPERT"],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🎓",
+    "inNav": true,
+    "inGrid": true
   }
 ];
 

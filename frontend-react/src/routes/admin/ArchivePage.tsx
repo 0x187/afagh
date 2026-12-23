@@ -12,6 +12,7 @@ import { faDigits, faNumber } from '@/lib/fa';
 import {
   archiveFileUrl, getArchiveDocuments, uploadArchiveDocument, verifyArchiveDoc,
 } from '@/lib/admin-api';
+import { DocRequestsAdminSection } from '@/routes/admin/CommsAdminPages';
 
 // ═══ Electronic document archive — port of admin/archive ═══
 
@@ -135,6 +136,8 @@ export function AdminArchivePage() {
           </table>
         </CardContent>
       </Card>
+      {/* Wave D: document requests */}
+      <DocRequestsAdminSection />
     </div>
   );
 }
