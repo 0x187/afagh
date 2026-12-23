@@ -166,6 +166,37 @@ export function getSamaSyncStatus() {
   return apiGet<{ ok: boolean; data: SamaSyncStatus }>('/admin/sama-sync');
 }
 
-export function triggerSamaSync() {
-  return apiPost<{ ok: boolean; error?: string }>('/admin/sama-sync/trigger');
+export type SamaSyncRunResult = {
+  ok: boolean;
+  error?: string;
+  mode?: 'preview' | 'apply';
+  markdown?: string;
+  summary?: string;
+  inserted?: number;
+  gradesFilled?: number;
+};
+
+// Cutover: real engine run — TSV upload, plan rebuilt server-side.
+export async function runSamaSync(input: {
+  mode: 'preview' | 'apply';
+  enc: string;
+  term: string;
+  enrollFile: File;
+  studentsFile?: File | null;
+}): Promise<SamaSyncRunResult> {
+  const fd = new FormData();
+  fd.set('mode', input.mode);
+  fd.set('enc', input.enc);
+  fd.set('term', input.term);
+  fd.set('enrollFile', input.enrollFile);
+  if (input.studentsFile) fd.set('studentsFile', input.studentsFile);
+  const res = await fetch('/api/v2/admin/sama-sync/trigger', {
+    method: 'POST', body: fd, credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  });
+  const payload = (await res.json().catch(() => null)) as
+    | { ok: boolean; data?: SamaSyncRunResult; error?: string }
+    | null;
+  if (!res.ok || !payload) throw new Error(payload?.error || `خطای سرور (${res.status})`);
+  return payload.data ?? { ok: payload.ok, error: payload.error };
 }

@@ -4,11 +4,9 @@
 // side): the active university, its terms, and the latest SAMA_SYNC_APPLY
 // runs from the audit chain (listSyncRuns port).
 //
-// The write side (TSV upload → parse/plan/apply) is intentionally NOT ported
-// here: the reference marks the upload UI as temporary and the stable plan is
-// a server-side cron; the weekly engine must run on the server with real
-// files, so the Go trigger endpoint only reports availability. The frontend
-// uses `available` to keep the run button disabled until the cron lands.
+// The write side (TSV upload → parse/plan/apply) is ported in
+// sama_engine.go + sama_apply.go (cutover); the plan is always rebuilt
+// server-side from the uploaded files, never accepted from the browser.
 package admin
 
 import (
@@ -52,7 +50,7 @@ func (s *Service) SamaSyncStatus(ctx context.Context, user *session.User, cookie
 	if uniID == nil {
 		return nil, errors.New("دانشگاه فعال مشخص نیست.")
 	}
-	st := &SamaSyncStatus{Available: false, Terms: []SamaTerm{}, Runs: []SamaSyncRun{}}
+	st := &SamaSyncStatus{Available: true, Terms: []SamaTerm{}, Runs: []SamaSyncRun{}}
 
 	_ = s.DB.Pool.QueryRow(ctx, `select title from universities where id = $1`, *uniID).Scan(&st.UniversityTitle)
 	if st.UniversityTitle == "" {
@@ -151,14 +149,12 @@ func numAsInt64(v any) int64 {
 	return 0
 }
 
-// TriggerSamaSync — the manual run trigger. The weekly Sama→Afagh engine is a
-// server-side job by design (the browser never sends the plan; it is rebuilt
-// server-side from the real file). Until that cron is ported to Go this
-// endpoint stays a guarded stub and reports unavailability.
+// TriggerSamaSync is kept for contract compatibility: a run now needs the
+// Sama TSV files, so the trigger endpoint parses multipart and calls
+// RunSamaSync; calling this without files is an explicit error, not a stub.
 func (s *Service) TriggerSamaSync(ctx context.Context, user *session.User, cookie string) error {
-	uniID := s.UniversityID(ctx, user, cookie)
-	if uniID == nil {
+	if s.UniversityID(ctx, user, cookie) == nil {
 		return errors.New("دانشگاه فعال مشخص نیست.")
 	}
-	return errors.New("موتور اجرای همگام‌سازی سما روی نسخهٔ فعلی فعال نیست؛ اجرای هفتگی باید از سرور (cron) انجام شود. این صفحه فقط وضعیت و سوابق اجرا را نشان می‌دهد.")
+	return errors.New("فایل انتخاب واحد (TSV) انتخاب نشده است.")
 }

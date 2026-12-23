@@ -6,6 +6,7 @@
 package httpapi
 
 import (
+	"io"
 	"net/http"
 	"strconv"
 
@@ -339,14 +340,36 @@ func (a *AdminAPI) samaSync(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": st})
 }
 
+// samaSyncTrigger runs the ported Sama engine (cutover): multipart form
+// with mode=preview|apply, enc, term, enrollFile (required TSV) and
+// studentsFile (optional TSV). The plan is rebuilt server-side.
 func (a *AdminAPI) samaSyncTrigger(c *gin.Context) {
 	user := a.requireRoles(c, module6AdminRoles)
 	if user == nil {
 		return
 	}
-	if err := a.Svc.TriggerSamaSync(c.Request.Context(), user, a.uniCookie(c)); err != nil {
+	readFile := func(field string) []byte {
+		fh, err := c.FormFile(field)
+		if err != nil || fh == nil || fh.Size == 0 {
+			return nil
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+		data, err := io.ReadAll(io.LimitReader(f, 64<<20))
+		if err != nil {
+			return nil
+		}
+		return data
+	}
+	res, err := a.Svc.RunSamaSync(c.Request.Context(), user, a.uniCookie(c),
+		c.PostForm("mode"), c.PostForm("enc"), c.PostForm("term"),
+		readFile("enrollFile"), readFile("studentsFile"))
+	if err != nil {
 		a.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusOK, gin.H{"ok": res.OK, "data": res, "error": res.Error})
 }
