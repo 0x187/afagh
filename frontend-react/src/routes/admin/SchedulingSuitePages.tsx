@@ -43,6 +43,7 @@ import {
   type SchedSmartSlot,
   type SchedWorkspaceData,
 } from '@/lib/scheduling-suite-api';
+import { TermPlanTab } from '@/routes/admin/TermPlanTab';
 
 // Regulations + edu-expert assignment + scheduling suite.
 
@@ -380,7 +381,7 @@ const CONFLICT_FA: Record<string, string> = {
   CAPACITY_OVERFLOW: 'سرریز ظرفیت',
 };
 
-type SchedTab = 'DEMANDS' | 'APPROVED' | 'SESSIONS' | 'HEALTH' | 'CONFLICTS' | 'QUOTAS' | 'SUGGEST' | 'ACTIONS';
+type SchedTab = 'DEMANDS' | 'APPROVED' | 'SESSIONS' | 'HEALTH' | 'CONFLICTS' | 'QUOTAS' | 'SUGGEST' | 'ACTIONS' | 'TERMPLAN';
 
 /** Scheduling suite: term selection, phase workflow, demands, sessions, health,
  * conflicts, smart suggestions, professor quotas, and bulk actions. */
@@ -691,9 +692,12 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
                 {tabButton('QUOTAS', 'سقف واحدها و حضور', workspace?.professors.length)}
                 {tabButton('SUGGEST', 'پیشنهاد هوشمند')}
                 {isDept ? null : tabButton('ACTIONS', 'اقدامات')}
+                {tabButton('TERMPLAN', 'برنامه‌ریزی ترم')}
               </div>
 
               {ws.isLoading ? <Skeleton className="h-48 w-full" /> : null}
+
+              {tab === 'TERMPLAN' ? <TermPlanTab selectedTermId={termId} /> : null}
 
               {tab === 'DEMANDS' ? (
                 <div className="space-y-2">

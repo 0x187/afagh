@@ -117,6 +117,16 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	r.GET("/admin/search", a.eduAdvancedSearch)
 	r.POST("/admin/search/national-id", a.eduAdvancedSearchNationalID)
 
+	// ── Term-plan templates (0146) ──
+	r.GET("/admin/curriculum/term-plan/candidates", a.eduTermPlanCandidates)
+	r.GET("/admin/curriculum/term-plan/proposal", a.eduTermPlanProposal)
+	r.POST("/admin/curriculum/term-plan/templates", a.eduTermPlanTemplateSave)
+	r.GET("/admin/curriculum/term-plan/templates", a.eduTermPlanTemplates)
+	r.GET("/admin/curriculum/term-plan/equivalence-gaps", a.eduTermPlanEquivalenceGaps)
+	r.POST("/admin/curriculum/term-plan/offerings", a.eduTermPlanOfferingCreate)
+	r.POST("/admin/curriculum/term-plan/offerings/update", a.eduTermPlanOfferingUpdate)
+	r.GET("/admin/curriculum/term-plan/board", a.eduTermPlanBoard)
+
 	// ── Wave E: student-card designs ──
 	r.GET("/admin/student-cards/design", a.eduCardDesignPage)
 	r.POST("/admin/student-cards/design/save", a.eduCardDesignSave)

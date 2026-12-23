@@ -3,7 +3,7 @@ import { apiGet, apiPost } from './api';
 
 export type CurriculumVersion = {
   id: number; majorId: number; degreeLevelId: number; trackId: number | null;
-  versionCode: string; title: string; status: string;
+  versionCode: string; title: string; status: string; planningMode: 'TERM_MAPPED' | 'COURSE_LIST';
   entryYearFrom: number; entryYearTo: number | null;
   totalRequiredUnits: string; maxUnitsPerTerm: number | null; courseCount: number;
 };
