@@ -55,8 +55,8 @@ func TestBuildSamaPlanRules(t *testing.T) {
 		{ID: 13, TermCode: "14051", CourseCode: "600", GroupNumber: 1, IsActive: 1, EnrolledCount: 1},
 	}
 	afagh.Enrollments = []afaghEnrollRow{
-		{ID: 100, StudentID: 1, OfferingID: 10, Status: "REGISTERED"},                           // grade empty → fill
-		{ID: 101, StudentID: 3, OfferingID: 10, Status: "REGISTERED"},                           // group mismatch target
+		{ID: 100, StudentID: 1, OfferingID: 10, Status: "REGISTERED"},                               // grade empty → fill
+		{ID: 101, StudentID: 3, OfferingID: 10, Status: "REGISTERED"},                               // group mismatch target
 		{ID: 102, StudentID: 2, OfferingID: 13, Status: "REGISTERED", GradeValue: samaStrPtr("12")}, // extra (report)
 	}
 	plan := buildSamaPlan(sama, afagh)

@@ -26,6 +26,7 @@ type StudentAPI struct {
 
 func (a *StudentAPI) Register(r gin.IRouter) {
 	r.GET("/student/me", a.me)
+	r.GET("/student/offline-snapshot", a.offlineSnapshot) // cutover PWA
 	r.GET("/student/schedule", a.schedule)
 	r.GET("/student/dashboard", a.dashboard)
 	r.GET("/student/transcript", a.transcript)
