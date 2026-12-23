@@ -17,6 +17,8 @@ const SamaSyncPage = lazyNamed(() => import('@/routes/admin/SamaSyncPage'), 'Sam
 const AdminReportsBuilderPage = lazyNamed(() => import('@/routes/admin/ReportsBuilderPage'), 'AdminReportsBuilderPage');
 const AdminReportsSavedPage = lazyNamed(() => import('@/routes/admin/ReportsSavedPage'), 'AdminReportsSavedPage');
 const AdminBackupPage = lazyNamed(() => import('@/routes/admin/BackupPage'), 'AdminBackupPage');
+// Wave A gaps: sanjesh entry page
+const SanjeshFilesPage = lazyNamed(() => import('@/routes/admin/sanjesh/FilesPage'), 'SanjeshFilesPage');
 const SanjeshTemplatesPage = lazyNamed(() => import('@/routes/admin/sanjesh/TemplatesPage'), 'SanjeshTemplatesPage');
 const SanjeshTemplateDetailPage = lazyNamed(() => import('@/routes/admin/sanjesh/TemplateDetailPage'), 'SanjeshTemplateDetailPage');
 const SanjeshFieldsPage = lazyNamed(() => import('@/routes/admin/sanjesh/FieldsPage'), 'SanjeshFieldsPage');
@@ -326,6 +328,8 @@ export function App() {
           <Route path="admin/grades/audit" element={<AdminGradesAuditPage />} />
           <Route path="admin/saham/settings" element={<AdminSahamSettingsPage />} />
           <Route path="admin/compliance-policy" element={<AdminCompliancePolicyPage />} />
+          {/* Wave A gaps: sanjesh entry */}
+          <Route path="admin/sanjesh" element={<SanjeshFilesPage />} />
           <Route path="admin/sanjesh/templates" element={<SanjeshTemplatesPage />} />
           <Route path="admin/sanjesh/templates/:key" element={<SanjeshTemplateDetailPage />} />
           <Route path="admin/sanjesh/:id/fields" element={<SanjeshFieldsPage />} />

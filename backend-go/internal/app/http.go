@@ -56,6 +56,8 @@ func (a *App) buildHTTP() {
 	a.adminAPI.RegisterSmallPages(g)
 	a.adminAPI.RegisterStudentsDossier(g)
 	a.adminAPI.RegisterSanjeshDrilldown(g)
+	// Wave A gaps: sanjesh entry (list/upload/delete)
+	a.adminAPI.RegisterSanjeshEntry(g)
 	httpapi.NewReportsBuilderAPI(a.DB.Pool, a.store, a.scopeSvc).Register(g)
 	(&httpapi.CodesAPI{Svc: a.admin, Store: a.store}).Register(g)
 	(&httpapi.MigrationAdminAPI{Admin: a.adminAPI}).Register(g)
