@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ThesisSlaBadge } from '@/components/thesis-sla-badge';
 import {
   createResearchArea,
   deactivateResearchArea,
@@ -328,6 +329,7 @@ export function ProfessorThesisRequestsPage() {
                   <Badge variant="secondary">{REQUEST_STATUS_FA[r.status] ?? r.status}</Badge>
                   <span className="text-muted-foreground">سال {faDigits(String(r.academicYear))}</span>
                   <span className="text-muted-foreground">{faDateTime(r.createdAt)}</span>
+                  <ThesisSlaBadge sla={r} />
                 </div>
                 <p><span className="font-bold">عنوان/موضوع:</span> {r.titleFa ?? '—'}</p>
                 {r.attachments.length > 0 ? (

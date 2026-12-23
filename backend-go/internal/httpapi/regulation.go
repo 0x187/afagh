@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"backend-go/internal/enroll"
 )
 
 var regulationRoles = []string{"ADMIN"}
@@ -95,4 +97,36 @@ func (a *AdminAPI) regulationStatusScan(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"rows": rows, "total": len(rows)}})
+}
+
+// regulationCommission is the manual admin trigger for
+// checkAndTriggerCommissionEvents (COMMISSION_PROCESS_CODE consumer;
+// dead code in Next, deliberately not auto-wired into enrollment).
+func (a *AdminAPI) regulationCommission(c *gin.Context) {
+	user := a.requireRoles(c, regulationRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		StudentID   int64  `json:"studentId"`
+		StudentCode string `json:"studentCode"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || (in.StudentID <= 0 && in.StudentCode == "") {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسهٔ دانشجو نامعتبر است."})
+		return
+	}
+	studentID := in.StudentID
+	if studentID <= 0 {
+		if err := a.Svc.DB.Pool.QueryRow(c.Request.Context(),
+			`select id from students where "studentCode" = $1 order by id desc limit 1`, in.StudentCode).Scan(&studentID); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "دانشجو یافت نشد."})
+			return
+		}
+	}
+	var settings enroll.SettingGetter
+	if a.Svc.Store != nil {
+		settings = a.Svc.Store
+	}
+	res := enroll.CheckAndTriggerCommissionEvents(c.Request.Context(), a.Svc.DB.Pool, settings, studentID)
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": res})
 }

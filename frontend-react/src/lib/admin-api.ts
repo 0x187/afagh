@@ -466,6 +466,16 @@ export type FinanceRulesData = {
   coefficients: { id: number; termId: number | null; variableCoefficient: number; fixedCoefficient: number; note: string | null; termTitle: string | null; termCode: string | null }[];
   subjectFeeTypes: { id: number; code: string; title: string; kind: string; fixedAmount: number; variablePercent: number; appliesTo: string | null; isActive: boolean; note: string | null }[];
   terms: { id: number; termCode: string; termTitle: string }[];
+  leaveRule: LeaveRule;
+  withdrawalRules: WithdrawalRule[];
+};
+
+export type LeaveRule = { fixedCoefficient: number; variableUnits: number };
+export type WithdrawalRule = {
+  degreeLevelId: number;
+  fixedCoefficient: number;
+  unitsByType: { theory: number; practical: number; general: number };
+  note?: string | null;
 };
 
 export async function getFinanceRules(): Promise<FinanceRulesData> {
@@ -496,6 +506,9 @@ export async function saveLoanProduct(input: Record<string, unknown>): Promise<v
 }
 export async function deleteLoanProduct(id: number): Promise<void> {
   await apiPost<{ ok: boolean }>('/admin/finance/rules/loan-product/delete', { id });
+}
+export async function saveLeaveWithdrawalRules(input: { leave: LeaveRule; withdrawal: WithdrawalRule[] }): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/finance/rules/leave-withdrawal', input);
 }
 
 // ─────────────────── POS ───────────────────

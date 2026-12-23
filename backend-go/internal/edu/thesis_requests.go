@@ -616,6 +616,7 @@ type StudentRequestRow struct {
 	CreatedAt              *string             `json:"createdAt"`
 	SupervisorDecisionNote *string             `json:"supervisorDecisionNote"`
 	Attachments            []RequestAttachment `json:"attachments"`
+	ThesisSLA
 }
 
 func (s *Service) listStudentRequests(ctx context.Context, studentID int64, academicYear *int) ([]StudentRequestRow, error) {
@@ -633,6 +634,7 @@ func (s *Service) listStudentRequests(ctx context.Context, studentID int64, acad
 		return nil, err
 	}
 	defer rows.Close()
+	slaDays, escalationDays := s.thesisSLADays(ctx)
 	out := []StudentRequestRow{}
 	ids := []int64{}
 	for rows.Next() {
@@ -643,6 +645,7 @@ func (s *Service) listStudentRequests(ctx context.Context, studentID int64, acad
 			return nil, err
 		}
 		r.CreatedAt = timeISO(created)
+		r.ThesisSLA = thesisSLAFor(r.Status, created, time.Now(), slaDays, escalationDays)
 		r.Attachments = []RequestAttachment{}
 		out = append(out, r)
 		ids = append(ids, r.ID)
@@ -670,6 +673,7 @@ type SupervisorInboxRow struct {
 	CreatedAt              *string             `json:"createdAt"`
 	SupervisorDecisionNote *string             `json:"supervisorDecisionNote"`
 	Attachments            []RequestAttachment `json:"attachments"`
+	ThesisSLA
 }
 
 func (s *Service) listSupervisorInbox(ctx context.Context, supervisorStaffID int64, statuses []string) ([]SupervisorInboxRow, error) {
@@ -691,6 +695,7 @@ func (s *Service) listSupervisorInbox(ctx context.Context, supervisorStaffID int
 		return nil, err
 	}
 	defer rows.Close()
+	slaDays, escalationDays := s.thesisSLADays(ctx)
 	out := []SupervisorInboxRow{}
 	ids := []int64{}
 	for rows.Next() {
@@ -701,6 +706,7 @@ func (s *Service) listSupervisorInbox(ctx context.Context, supervisorStaffID int
 			return nil, err
 		}
 		r.CreatedAt = timeISO(created)
+		r.ThesisSLA = thesisSLAFor(r.Status, created, time.Now(), slaDays, escalationDays)
 		r.Attachments = []RequestAttachment{}
 		out = append(out, r)
 		ids = append(ids, r.ID)
@@ -728,6 +734,7 @@ type AdminRequestRow struct {
 	TitleFa        *string `json:"titleFa"`
 	AcademicYear   int     `json:"academicYear"`
 	CreatedAt      *string `json:"createdAt"`
+	ThesisSLA
 }
 
 func (s *Service) listAdminRequests(ctx context.Context, uniID int64, statuses []string, majorID *int64) ([]AdminRequestRow, error) {
@@ -751,6 +758,7 @@ func (s *Service) listAdminRequests(ctx context.Context, uniID int64, statuses [
 		return nil, err
 	}
 	defer rows.Close()
+	slaDays, escalationDays := s.thesisSLADays(ctx)
 	out := []AdminRequestRow{}
 	for rows.Next() {
 		var r AdminRequestRow
@@ -760,6 +768,7 @@ func (s *Service) listAdminRequests(ctx context.Context, uniID int64, statuses [
 			return nil, err
 		}
 		r.CreatedAt = timeISO(created)
+		r.ThesisSLA = thesisSLAFor(r.Status, created, time.Now(), slaDays, escalationDays)
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -785,6 +794,7 @@ type StudentSupervisorData struct {
 	Basis                string              `json:"basis"`
 	AllowOtherEntryYears bool                `json:"allowOtherEntryYears"`
 	DefaultBasisYear     int                 `json:"defaultBasisYear"`
+	RequiredDocuments    []RequiredDocument  `json:"requiredDocuments"`
 }
 
 func (s *Service) studentCtx(ctx context.Context, user *session.User, uniCookie, termCookie string) (*studentRow, int64, int64, error) {
@@ -841,6 +851,7 @@ func (s *Service) StudentThesisSupervisor(ctx context.Context, user *session.Use
 		StudentUserID: user.ID, QuotaEnabled: quotaEnabled, Eligibility: eligibility,
 		Supervisors: []SupervisorOption{}, Requests: requests, BasisYear: basisYear,
 		Basis: basis, AllowOtherEntryYears: allowOther, DefaultBasisYear: defaultBasisYear,
+		RequiredDocuments: s.requiredDocuments(ctx),
 	}
 	if quotaEnabled && eligibility.OK && me.MajorID != nil {
 		quotas, err := s.listQuotas(ctx, uniID, basisYear, me.MajorID, nil, []string{"APPROVED"})
@@ -873,6 +884,9 @@ func (s *Service) StudentThesisSubmit(ctx context.Context, user *session.User, u
 	if termID <= 0 {
 		return nil, errors.New("ترم انتخاب‌شده نامشخص است.")
 	}
+	if err := s.validateRequiredDocuments(ctx, in.Attachments); err != nil {
+		return nil, err
+	}
 	eligibility := s.evaluateThesisEligibility(ctx, me.ID, &termID)
 	requestID, err := s.createSupervisionRequest(ctx, me.ID, uniID, in, &termID, user.ID, eligibility)
 	if err != nil {
@@ -890,6 +904,15 @@ func (s *Service) StudentThesisSubmit(ctx context.Context, user *session.User, u
 func (s *Service) StudentThesisRevise(ctx context.Context, user *session.User, uniCookie, termCookie string, requestID int64, in SupervisionRequestInput) error {
 	me, uniID, _, err := s.studentCtx(ctx, user, uniCookie, termCookie)
 	if err != nil {
+		return err
+	}
+	// Required documents are checked against the final attachment set:
+	// the revised list when provided, otherwise the existing attachments.
+	finalAttachments := in.Attachments
+	if finalAttachments == nil {
+		finalAttachments = s.listRequestAttachments(ctx, []int64{requestID})[requestID]
+	}
+	if err := s.validateRequiredDocuments(ctx, finalAttachments); err != nil {
 		return err
 	}
 	if err := s.reviseReturnedRequest(ctx, requestID, uniID, me.ID, user.ID, in); err != nil {

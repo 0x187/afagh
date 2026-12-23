@@ -745,6 +745,10 @@ export async function saveChannel(channel: string, address: string): Promise<voi
 }
 
 export type ThesisData = {
+  requestFlowEnabled: boolean;
+  supervisionRequest: {
+    id: number; status: string; supervisorStaffId: number; supervisorName: string | null;
+  } | null;
   open: boolean;
   thesisDegree: boolean;
   inTrack: boolean;

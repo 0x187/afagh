@@ -493,7 +493,7 @@ export type PerformanceData = {
   grades: { entered: number; pending: number; total: number; completionPercent: number | null; deadline: string | null; appealsOpen: number };
   evaluation: { score: number | null; respondents: number; deptAvg: number | null; evalTarget: number };
   peers: { count: number; evalRank: number | null; avgEvalScore: number | null };
-  desk: { resolvedThisMonth: number; openQueue: number; mttrHours: number | null; slaOnTimePercent: number | null; slaBreached: number };
+  desk: { resolvedThisMonth: number; openQueue: number; mttrHours: number | null; slaOnTimePercent: number | null; slaBreached: number; slaTarget: number };
   badge: { title: string; level: string };
   incentive: { eligible: boolean; percent: number; reasons: string[] };
 };

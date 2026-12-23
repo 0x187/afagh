@@ -58,6 +58,10 @@ export type AdminThesisRequest = {
   titleFa: string | null;
   academicYear: number;
   createdAt: string | null;
+  waitingDays: number;
+  decisionSlaDays: number;
+  escalationDays: number;
+  slaStatus: 'WITHIN_SLA' | 'SLA_BREACHED' | 'ESCALATED' | 'NOT_WAITING';
 };
 
 export type CohortSummary = {
@@ -159,6 +163,13 @@ export async function setSupervisionTeam(studentId: number, items: TeamItem[]): 
 
 export type RequestAttachment = { documentId: number; label: string | null; fileName: string };
 
+export type ThesisSLA = {
+  waitingDays: number;
+  decisionSlaDays: number;
+  escalationDays: number;
+  slaStatus: 'WITHIN_SLA' | 'SLA_BREACHED' | 'ESCALATED' | 'NOT_WAITING';
+};
+
 export type StudentThesisRequest = {
   id: number;
   status: string;
@@ -169,7 +180,7 @@ export type StudentThesisRequest = {
   createdAt: string | null;
   supervisorDecisionNote: string | null;
   attachments: RequestAttachment[];
-};
+} & ThesisSLA;
 
 export type StudentSupervisorData = {
   studentUserId: number;
@@ -187,6 +198,7 @@ export type StudentSupervisorData = {
   basis: 'ACADEMIC_YEAR' | 'STUDENT_ENTRY_YEAR';
   allowOtherEntryYears: boolean;
   defaultBasisYear: number;
+  requiredDocuments: { code: string; label: string }[];
 };
 
 export async function getStudentThesisSupervisor(year?: number): Promise<StudentSupervisorData> {
@@ -293,7 +305,7 @@ export type SupervisorInboxRow = {
   createdAt: string | null;
   supervisorDecisionNote: string | null;
   attachments: RequestAttachment[];
-};
+} & ThesisSLA;
 
 export async function getProfessorThesisRequests(): Promise<{
   rows: SupervisorInboxRow[]; quotas: QuotaRow[]; academicYear: number | null;

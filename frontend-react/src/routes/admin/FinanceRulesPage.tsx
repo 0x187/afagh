@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, Building2, Calculator, Landmark, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { Award, Building2, Calculator, ClipboardList, Landmark, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
@@ -14,14 +14,14 @@ import {
   assignSubjectFee, deleteDiscountType, deleteFinanceCoefficient, deleteFinanceSubjectFeeType,
   deleteFormula, deleteLoanProduct, deleteSponsor, deleteSubjectFeeAssignment,
   getFinanceCoefficients, getFinanceRules, getFinanceSubjectFeeTypes, getSubjectFeeAssignments,
-  saveDiscountType, saveFinanceCoefficient, saveFinanceSubjectFeeType, saveFormula, saveLoanProduct, saveSponsor,
+  saveDiscountType, saveFinanceCoefficient, saveFinanceSubjectFeeType, saveFormula, saveLeaveWithdrawalRules, saveLoanProduct, saveSponsor,
   type FinanceCoefficient, type FinanceDiscountType, type FinanceFormula, type FinanceLoanProduct,
-  type FinanceSponsor, type FinanceSubjectFeeType, type SubjectFeeAssignment,
+  type FinanceSponsor, type FinanceSubjectFeeType, type LeaveRule, type SubjectFeeAssignment, type WithdrawalRule,
 } from '@/lib/admin-api';
 
 // ═══ Finance engine definitions — port of admin/finance/rules ═══
 
-type Tab = 'discounts' | 'sponsors' | 'formulas' | 'loans' | 'coefs';
+type Tab = 'discounts' | 'sponsors' | 'formulas' | 'loans' | 'coefs' | 'leave';
 
 const TABS: { key: Tab; label: string; icon: typeof Settings2 }[] = [
   { key: 'discounts', label: 'انواع تخفیف', icon: Award },
@@ -29,6 +29,7 @@ const TABS: { key: Tab; label: string; icon: typeof Settings2 }[] = [
   { key: 'formulas', label: 'فرمول‌های شهریه', icon: Calculator },
   { key: 'loans', label: 'نهادهای وام', icon: Landmark },
   { key: 'coefs', label: 'ضرایب و مبالغ موضوعی', icon: Settings2 },
+  { key: 'leave', label: 'مرخصی و انصراف', icon: ClipboardList },
 ];
 
 export function AdminFinanceRulesPage() {
@@ -77,6 +78,16 @@ export function AdminFinanceRulesPage() {
       {tab === 'formulas' ? <FormulasTab rows={data.formulas} degrees={data.degrees} majors={data.majors} onOk={onOk} onErr={onErr} /> : null}
       {tab === 'loans' ? <LoansTab rows={data.loanProducts} onOk={onOk} onErr={onErr} /> : null}
       {tab === 'coefs' ? <CoefsTab terms={data.terms} onOk={onOk} onErr={onErr} /> : null}
+      {tab === 'leave' ? (
+        <LeaveWithdrawalTab
+          key={JSON.stringify([data.leaveRule, data.withdrawalRules])}
+          leaveRule={data.leaveRule}
+          withdrawalRules={data.withdrawalRules}
+          degrees={data.degrees}
+          onOk={onOk}
+          onErr={onErr}
+        />
+      ) : null}
     </div>
   );
 }
@@ -565,5 +576,115 @@ function CoefsTab({ terms, onOk, onErr }: { terms: { id: number; termCode: strin
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+// ─────────────────── Leave / withdrawal tab (TUITION_LEAVE_RULE /
+// TUITION_WITHDRAWAL_RULES — port of RulesClient leave tab) ───────────────────
+
+function LeaveWithdrawalTab({ leaveRule, withdrawalRules, degrees, onOk, onErr }: {
+  leaveRule: LeaveRule;
+  withdrawalRules: WithdrawalRule[];
+  degrees: { id: number; title: string }[];
+  onOk: (m: string) => void;
+  onErr: (e: Error) => void;
+}) {
+  const [leave, setLeave] = useState<LeaveRule>(leaveRule ?? { fixedCoefficient: 1, variableUnits: 0 });
+  const [withdrawal, setWithdrawal] = useState<WithdrawalRule[]>(withdrawalRules ?? []);
+  const mut = useMutation({
+    mutationFn: () => saveLeaveWithdrawalRules({ leave, withdrawal }),
+    onSuccess: () => onOk('قواعد مرخصی و انصراف ذخیره شد'),
+    onError: onErr,
+  });
+  const numCls = 'h-8 w-full rounded-md border border-input bg-transparent px-2 text-center text-xs';
+  const setRow = (degreeId: number, patch: Partial<WithdrawalRule>) => {
+    setWithdrawal((prev) => {
+      const has = prev.some((r) => r.degreeLevelId === degreeId);
+      if (has) return prev.map((r) => (r.degreeLevelId === degreeId ? { ...r, ...patch } : r));
+      return [...prev, { degreeLevelId: degreeId, fixedCoefficient: 0, unitsByType: { theory: 0, practical: 0, general: 0 }, ...patch }];
+    });
+  };
+  const setUnits = (degreeId: number, key: 'theory' | 'practical' | 'general', v: number) => {
+    const row = withdrawal.find((r) => r.degreeLevelId === degreeId);
+    setRow(degreeId, { unitsByType: { theory: 0, practical: 0, general: 0, ...(row?.unitsByType ?? {}), [key]: v } });
+  };
+  return (
+    <Card>
+      <CardContent className="space-y-4 p-4">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+          <b>مرخصی:</b> معمولاً فقط شهریهٔ ثابت گرفته می‌شود (ضریب ۱ و صفر واحد متغیر).{' '}
+          <b>انصراف:</b> برای هر مقطع تعیین می‌شود چه ضریبی از شهریهٔ ثابت و چند واحد
+          شهریهٔ متغیر از دانشجو گرفته شود. ردیف «پیش‌فرض همهٔ مقاطع» وقتی اعمال می‌شود
+          که مقطع دانشجو قاعدهٔ اختصاصی نداشته باشد.
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <h4 className="mb-2 text-xs font-bold">📋 شهریهٔ نیمسال مرخصی</h4>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="space-y-1 text-[11px] font-bold">ضریب شهریهٔ ثابت (۰ تا ۵)
+              <input type="number" step="0.05" min={0} max={5} value={leave.fixedCoefficient}
+                onChange={(e) => setLeave({ ...leave, fixedCoefficient: Number(e.target.value) })} className={numCls} />
+            </label>
+            <label className="space-y-1 text-[11px] font-bold">تعداد واحد شهریهٔ متغیر (۰ تا ۴۰)
+              <input type="number" min={0} max={40} value={leave.variableUnits}
+                onChange={(e) => setLeave({ ...leave, variableUnits: Number(e.target.value) })} className={numCls} />
+            </label>
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground">فرمول: شهریهٔ ثابت × ضریب + تعداد واحد × شهریهٔ هر واحد.</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <h4 className="mb-2 text-xs font-bold">🚪 شهریهٔ انصراف (به تفکیک مقطع)</h4>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-[11px]">
+              <caption className="sr-only">شهریهٔ انصراف (به تفکیک مقطع)</caption>
+              <thead>
+                <tr className="bg-muted/50 text-muted-foreground">
+                  <th scope="col" className="border border-border p-1.5 text-right">مقطع</th>
+                  <th scope="col" className="border border-border p-1.5">ضریب شهریهٔ ثابت</th>
+                  <th scope="col" className="border border-border p-1.5">واحد نظری</th>
+                  <th scope="col" className="border border-border p-1.5">واحد عملی</th>
+                  <th scope="col" className="border border-border p-1.5">واحد عمومی</th>
+                  <th scope="col" className="border border-border p-1.5">عمل</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[{ id: 0, title: 'پیش‌فرض همهٔ مقاطع' }, ...degrees].map((d) => {
+                  const row = withdrawal.find((r) => r.degreeLevelId === d.id)
+                    ?? { degreeLevelId: d.id, fixedCoefficient: 0, unitsByType: { theory: 0, practical: 0, general: 0 } };
+                  const has = withdrawal.some((r) => r.degreeLevelId === d.id);
+                  return (
+                    <tr key={d.id}>
+                      <td className="border border-border p-1.5 text-right">{d.id === 0 ? <b>پیش‌فرض همهٔ مقاطع</b> : d.title}</td>
+                      <td className="border border-border p-1">
+                        <input type="number" step="0.05" min={0} max={5} value={row.fixedCoefficient}
+                          onChange={(e) => setRow(d.id, { fixedCoefficient: Number(e.target.value) })} className={numCls} />
+                      </td>
+                      {(['theory', 'practical', 'general'] as const).map((key) => (
+                        <td key={key} className="border border-border p-1">
+                          <input type="number" min={0} max={40} value={row.unitsByType[key]}
+                            onChange={(e) => setUnits(d.id, key, Number(e.target.value))} className={numCls} />
+                        </td>
+                      ))}
+                      <td className="border border-border p-1 text-center">
+                        {has && d.id !== 0 ? (
+                          <Button size="sm" variant="ghost" onClick={() => setWithdrawal((prev) => prev.filter((r) => r.degreeLevelId !== d.id))}>
+                            حذف قاعده
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            مقطعی که قاعده ندارد و «پیش‌فرض» هم نیست، هنگام محاسبه نتیجه‌ای نمی‌دهد (بدون برداشت خودکار).
+          </p>
+        </div>
+        <Button size="sm" disabled={mut.isPending} onClick={() => mut.mutate()}>
+          💾 ذخیرهٔ قواعد مرخصی و انصراف
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

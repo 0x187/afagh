@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ThesisSlaBadge } from '@/components/thesis-sla-badge';
 import {
   cancelSupervisorRequest,
   getStudentThesisSupervisor,
@@ -21,6 +22,19 @@ import { faDigits, faNumber } from '@/lib/fa';
 // ═══ Student thesis supervisor selection — port of student/thesis-supervisor ═══
 
 const MAX_FILES = 5;
+
+const DOC_LABEL_FA: Record<string, string> = {
+  PROPOSAL: 'پروپوزال',
+  SUPPORT_LETTER: 'نامهٔ حمایت سازمانی',
+  IP_ASSIGNMENT: 'فرم واگذاری حقوق',
+  SIMILARITY: 'گزارش همانندجویی',
+  FINAL_THESIS: 'فایل نهایی پایان‌نامه',
+};
+
+function docLabel(label: string | null): string {
+  if (!label) return '';
+  return DOC_LABEL_FA[label] ?? label;
+}
 
 function faDate(value: string | null): string {
   if (!value) return '—';
@@ -45,6 +59,7 @@ export function StudentThesisSupervisorPage() {
     quotaId: '', areaId: '', titleFa: '', titleEn: '', abstractText: '', keywords: '',
   });
   const [files, setFiles] = useState<File[]>([]);
+  const [docFiles, setDocFiles] = useState<Record<string, File | null>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const [revise, setRevise] = useState<{ requestId: number; titleFa: string; abstractText: string } | null>(null);
 
@@ -52,9 +67,15 @@ export function StudentThesisSupervisorPage() {
   const onErr = (e: Error) => setMsg(e.message);
 
   const uploadAll = async (): Promise<{ documentId: number; label: string }[]> => {
-    if (files.length === 0) return [];
+    const docs = Object.entries(docFiles).filter(([, f]) => f != null) as [string, File][];
+    if (files.length === 0 && docs.length === 0) return [];
     const categoryId = await thesisAttachmentCategory();
     const out: { documentId: number; label: string }[] = [];
+    // Required documents (THESIS_REQUIRED_DOCUMENTS) are tagged by code.
+    for (const [code, f] of docs) {
+      const docId = await uploadThesisAttachment(f, categoryId);
+      out.push({ documentId: docId, label: code });
+    }
     for (const f of files.slice(0, MAX_FILES)) {
       const docId = await uploadThesisAttachment(f, categoryId);
       out.push({ documentId: docId, label: f.name });
@@ -78,6 +99,7 @@ export function StudentThesisSupervisorPage() {
     onSuccess: async (res) => {
       setMsg(res.warning ? `درخواست ثبت شد؛ پیوست‌ها: ${res.warning}` : 'درخواست استاد راهنما ثبت شد.');
       setFiles([]);
+      setDocFiles({});
       await invalidate();
     },
     onError: onErr,
@@ -89,18 +111,21 @@ export function StudentThesisSupervisorPage() {
   });
   const reviseMut = useMutation({
     mutationFn: async () => {
-      const attachments = await uploadAll();
+      const uploaded = await uploadAll();
+      const existing = (data?.requests.find((r) => r.id === revise!.requestId)?.attachments ?? [])
+        .map((a) => ({ documentId: a.documentId, label: a.label }));
       await reviseSupervisorRequest({
         requestId: revise!.requestId,
         titleFa: revise!.titleFa || undefined,
         abstractText: revise!.abstractText || undefined,
-        attachments,
+        attachments: uploaded.length ? [...existing, ...uploaded] : undefined,
       });
     },
     onSuccess: async () => {
       setMsg('درخواست اصلاح و مجدداً به استاد ارسال شد.');
       setRevise(null);
       setFiles([]);
+      setDocFiles({});
       await invalidate();
     },
     onError: onErr,
@@ -205,7 +230,14 @@ export function StudentThesisSupervisorPage() {
                   <Input className="mt-1 h-8" value={form.keywords}
                     onChange={(e) => setForm({ ...form, keywords: e.target.value })} />
                 </div>
-                <div className="w-56"><Label>پیوست (حداکثر {faNumber(MAX_FILES)} فایل، هر فایل ۱۰ مگابایت)</Label>
+                {(data.requiredDocuments ?? []).map((doc) => (
+                  <div key={doc.code} className="w-56">
+                    <Label>مدرک الزامی: {doc.label} *</Label>
+                    <Input type="file" className="mt-1 h-8"
+                      onChange={(e) => setDocFiles({ ...docFiles, [doc.code]: e.target.files?.[0] ?? null })} />
+                  </div>
+                ))}
+                <div className="w-56"><Label>پیوست اضافی (حداکثر {faNumber(MAX_FILES)} فایل، هر فایل ۱۰ مگابایت)</Label>
                   <Input ref={fileRef} type="file" multiple className="mt-1 h-8"
                     onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, MAX_FILES))} />
                 </div>
@@ -242,7 +274,7 @@ export function StudentThesisSupervisorPage() {
                   <td className="p-2">{r.titleFa ?? '—'}
                     {r.attachments.length > 0 ? (
                       <div className="text-[10px] text-muted-foreground">
-                        پیوست‌ها: {r.attachments.map((a) => a.label || a.fileName).join('، ')}
+                        پیوست‌ها: {r.attachments.map((a) => docLabel(a.label) || a.fileName).join('، ')}
                       </div>
                     ) : null}
                     {r.supervisorDecisionNote ? (
@@ -250,7 +282,12 @@ export function StudentThesisSupervisorPage() {
                     ) : null}
                   </td>
                   <td className="p-2">{r.researchAreaTitle ?? '—'}</td>
-                  <td className="p-2"><Badge variant="secondary">{REQUEST_STATUS_FA[r.status] ?? r.status}</Badge></td>
+                  <td className="p-2">
+                    <div className="flex flex-wrap gap-1">
+                      <Badge variant="secondary">{REQUEST_STATUS_FA[r.status] ?? r.status}</Badge>
+                      <ThesisSlaBadge sla={r} />
+                    </div>
+                  </td>
                   <td className="p-2">{faDate(r.createdAt)}</td>
                   <td className="p-2">
                     <div className="flex flex-wrap gap-1">
@@ -285,6 +322,13 @@ export function StudentThesisSupervisorPage() {
               <Input className="mt-1 h-8" value={revise.abstractText}
                 onChange={(e) => setRevise({ ...revise, abstractText: e.target.value })} />
             </div>
+            {(data.requiredDocuments ?? []).map((doc) => (
+              <div key={doc.code} className="w-56">
+                <Label>مدرک الزامی: {doc.label}</Label>
+                <Input type="file" className="mt-1 h-8"
+                  onChange={(e) => setDocFiles({ ...docFiles, [doc.code]: e.target.files?.[0] ?? null })} />
+              </div>
+            ))}
             <div className="w-56"><Label>پیوست جدید (اختیاری)</Label>
               <Input type="file" multiple className="mt-1 h-8"
                 onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, MAX_FILES))} />

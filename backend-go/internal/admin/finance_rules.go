@@ -5,11 +5,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
 
 	"backend-go/internal/session"
+	"backend-go/internal/tuition"
 )
 
 // ─────────────────── Reading catalogs ───────────────────
@@ -121,6 +123,10 @@ type FinanceRulesResponse struct {
 	Coefficients  []TuitionCoefficient `json:"coefficients"`
 	SubjectFees   []SubjectFeeType     `json:"subjectFeeTypes"`
 	Terms         []TermOption         `json:"terms"`
+	// Leave/withdrawal tuition rules (TUITION_LEAVE_RULE /
+	// TUITION_WITHDRAWAL_RULES settings, parsed via leave-tuition port).
+	LeaveRule       tuition.LeaveRule        `json:"leaveRule"`
+	WithdrawalRules []tuition.WithdrawalRule `json:"withdrawalRules"`
 }
 
 // ListFinanceRules page admin/finance/rules port — all catalogs in one response.
@@ -130,6 +136,13 @@ func (s *Service) ListFinanceRules(ctx context.Context, user *session.User, uniC
 		DiscountTypes: []DiscountType{}, Sponsors: []Sponsor{}, Formulas: []TuitionFormula{},
 		Degrees: []OptionItem{}, Majors: []OptionItem{}, LoanProducts: []LoanProduct{},
 		Coefficients: []TuitionCoefficient{}, SubjectFees: []SubjectFeeType{}, Terms: []TermOption{},
+		LeaveRule: tuition.DefaultLeaveRule, WithdrawalRules: []tuition.WithdrawalRule{},
+	}
+	if s.Store != nil {
+		leaveRaw, _ := s.Store.Get(ctx, "TUITION_LEAVE_RULE")
+		resp.LeaveRule = tuition.ParseLeaveRule(leaveRaw)
+		withdrawalRaw, _ := s.Store.Get(ctx, "TUITION_WITHDRAWAL_RULES")
+		resp.WithdrawalRules = tuition.ParseWithdrawalRules(withdrawalRaw)
 	}
 	if uniID == nil {
 		return resp, nil
@@ -725,5 +738,47 @@ func (s *Service) writeAdminAudit(ctx context.Context, actorUserID int64, action
 		insert into audit_logs ("actorUserId", action, "entityType", "entityId", details, "prevHash", hash)
 		values ($1,$2,$3,$4,$5,$6,$7)`,
 		actorUserID, action, entityType, entityID, details, prev, hash)
+	return err
+}
+
+// LeaveWithdrawalInput is the saveLeaveWithdrawalRulesAction payload.
+type LeaveWithdrawalInput struct {
+	Leave      tuition.LeaveRule        `json:"leave"`
+	Withdrawal []tuition.WithdrawalRule `json:"withdrawal"`
+}
+
+// SaveLeaveWithdrawalRules ports saveLeaveWithdrawalRulesAction: values
+// are normalized through the same parsers the panel reads with, at most
+// 30 withdrawal rows, saved (audited) as the two TUITION_* settings.
+func (s *Service) SaveLeaveWithdrawalRules(ctx context.Context, user *session.User, in LeaveWithdrawalInput) error {
+	if s.Store == nil {
+		return errors.New("تنظیمات سامانه در دسترس نیست.")
+	}
+	leaveJSON, err := json.Marshal(in.Leave)
+	if err != nil {
+		return err
+	}
+	leave := tuition.ParseLeaveRule(string(leaveJSON))
+	withdrawal := in.Withdrawal
+	if len(withdrawal) > 30 {
+		withdrawal = withdrawal[:30]
+	}
+	withdrawalJSON, err := json.Marshal(withdrawal)
+	if err != nil {
+		return err
+	}
+	normalized := tuition.ParseWithdrawalRules(string(withdrawalJSON))
+	leaveOut, err := json.Marshal(leave)
+	if err != nil {
+		return err
+	}
+	withdrawalOut, err := json.Marshal(normalized)
+	if err != nil {
+		return err
+	}
+	_, err = s.Store.SaveAudited(ctx, user.ID, map[string]string{
+		"TUITION_LEAVE_RULE":       string(leaveOut),
+		"TUITION_WITHDRAWAL_RULES": string(withdrawalOut),
+	})
 	return err
 }

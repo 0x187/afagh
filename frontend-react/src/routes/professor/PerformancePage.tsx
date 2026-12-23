@@ -113,7 +113,7 @@ export function ProfessorPerformancePage() {
               ['پروندهٔ مختومهٔ این ماه', faNumber(data.desk.resolvedThisMonth)],
               ['پرونده‌های باز در کارتابل', faNumber(data.desk.openQueue)],
               ['میانگین زمان رسیدگی', data.desk.mttrHours == null ? '—' : `${faNumber(data.desk.mttrHours)} ساعت`],
-              ['پایبندی به مهلت (SLA)', data.desk.slaOnTimePercent == null ? '—' : `${faNumber(data.desk.slaOnTimePercent)}٪`],
+              ['پایبندی به مهلت (SLA)', data.desk.slaOnTimePercent == null ? '—' : `${faNumber(data.desk.slaOnTimePercent)}٪ (هدف ${faNumber(data.desk.slaTarget ?? 90)}٪)`],
               ['مهلت‌های نقض‌شده', faNumber(data.desk.slaBreached)],
             ].map(([k, v]) => (
               <div key={k} className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-2.5 py-1.5">

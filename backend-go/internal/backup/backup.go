@@ -94,6 +94,19 @@ const (
 // ExcludedSchemas never enter a dump (raw-PII temp backups).
 var ExcludedSchemas = []string{"pii_backups"}
 
+// RequiredEnvKeys ports REQUIRED_ENV_KEYS (backup-schema.ts): the env
+// NAMES a restore needs — including APP_PORT. Names only; values are
+// never written into a backup.
+var RequiredEnvKeys = []string{
+	"DATABASE_URL", "DATABASE_URL_APP", "DATABASE_URL_BACKUP",
+	"POSTGRES_PASSWORD", "AFAGH_APP_DB_PASSWORD", "AFAGH_BACKUP_DB_PASSWORD",
+	"AFAGH_PII_KEY", "AFAGH_BACKUP_SIGNING_KEY",
+	"REDIS_URL", "REDIS_PASSWORD",
+	"S3_ENDPOINT", "S3_PORT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY",
+	"MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD",
+	"APP_PORT", "APP_BIND",
+}
+
 // RestoreGuide is the Persian recovery checklist written into the dump header.
 var RestoreGuide = []string{
 	"راهنمای بازیابی کامل (Disaster Recovery):",
@@ -721,6 +734,8 @@ func (s *Service) runDump(job *Job) {
 			"format": Format, "generatedAt": now, "manifest": manifest,
 			"excludedSchemas": ExcludedSchemas,
 			"redacted":        !job.IncludeSecrets, "restoreCommand": RestoreCommand,
+			// Env NAMES only (incl. APP_PORT) — values never enter a backup.
+			"requiredEnv": RequiredEnvKeys,
 		}
 		metaJSON, _ := json.Marshal(meta)
 		lines := []string{

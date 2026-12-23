@@ -61,3 +61,17 @@ export async function getStepUpStatus(scope: string): Promise<boolean> {
   );
   return res.data.valid;
 }
+
+export type CommissionResult = {
+  blocked: boolean;
+  reason?: string;
+  requestId?: number;
+  error?: string;
+};
+
+export async function triggerCommissionCheck(studentCode: string): Promise<CommissionResult> {
+  const res = await apiPost<{ ok: boolean; data: CommissionResult }>(
+    '/admin/regulation-check/commission', { studentCode },
+  );
+  return res.data;
+}

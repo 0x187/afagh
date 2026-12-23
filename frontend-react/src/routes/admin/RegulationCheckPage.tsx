@@ -13,6 +13,7 @@ import {
   requestStepUp,
   scanGraduatedWithoutGrades,
   scanSamaMismatches,
+  triggerCommissionCheck,
   type SamaMismatchRow,
   type StatusMismatchRow,
 } from '@/lib/regulation-api';
@@ -29,6 +30,22 @@ export function AdminRegulationCheckPage() {
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [stepUpPassword, setStepUpPassword] = useState('');
   const [pendingIds, setPendingIds] = useState<number[]>([]);
+
+  const [commissionCode, setCommissionCode] = useState('');
+  const [commissionMsg, setCommissionMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const commissionMut = useMutation({
+    mutationFn: () => triggerCommissionCheck(commissionCode.trim()),
+    onSuccess: (res) => {
+      if (res.error) {
+        setCommissionMsg({ kind: 'err', text: `${res.reason ?? ''} ${res.error}`.trim() });
+      } else if (res.blocked) {
+        setCommissionMsg({ kind: 'ok', text: `دانشجو مسدود و پروندهٔ کمیسیون ساخته شد. ${res.reason ?? ''}` });
+      } else {
+        setCommissionMsg({ kind: 'ok', text: 'سقف مشروطی/سنوات این دانشجو رد نشده است؛ مسدودسازی انجام نشد.' });
+      }
+    },
+    onError: (e: Error) => setCommissionMsg({ kind: 'err', text: e.message }),
+  });
 
   const [statusRows, setStatusRows] = useState<StatusMismatchRow[]>([]);
   const [statusMsg, setStatusMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -125,6 +142,28 @@ export function AdminRegulationCheckPage() {
         <CardContent className="p-5">
           <h1 className="flex items-center gap-2 text-lg font-black"><ShieldCheck className="size-5" aria-hidden /> بررسی کدهای وضعیت نمرهٔ سما (آیین‌نامه)</h1>
           <p className="mt-1 text-xs text-indigo-200">همهٔ نمرات تثبیت‌شده با محاسبهٔ مجدد آیین‌نامه مقایسه می‌شود؛ کدهای قدیمی کپی‌شده از سما ممکن است نادرست باشند.</p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-2 p-4">
+          <h2 className="text-sm font-black">کمیسیون موارد خاص — بررسی سقف مشروطی و سنوات</h2>
+          <p className="text-[11px] text-muted-foreground">
+            با واردکردن کد دانشجویی، سقف مشروطی (مادهٔ ۱۶) و سنوات مجاز بررسی می‌شود؛ در صورت ردشدن سقف، پروندهٔ دانشجو مسدود و درخواست فرایند کمیسیون (تنظیم COMMISSION_PROCESS_CODE) ساخته می‌شود.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input value={commissionCode} onChange={(e) => setCommissionCode(e.target.value)}
+              placeholder="کد دانشجویی…" className="h-8 max-w-xs text-[11px]" dir="ltr" />
+            <Button size="sm" disabled={commissionMut.isPending || !commissionCode.trim()}
+              onClick={() => commissionMut.mutate()}>
+              بررسی و اعمال کمیسیون
+            </Button>
+          </div>
+          {commissionMsg ? (
+            <p className={`text-xs font-bold ${commissionMsg.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
+              {commissionMsg.text}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

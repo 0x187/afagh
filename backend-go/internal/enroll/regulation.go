@@ -41,30 +41,35 @@ type GraduatingRules struct {
 
 // RuleConfig effective regulations configuration.
 type RuleConfig struct {
-	Regular         TermRules
-	Summer          SummerRules
-	Graduating      GraduatingRules
-	ProbationGPA    float64
-	PassingGrade    float64
-	RetakeMinGrade  float64
-	Policy          string
-	DedupeRepeated  bool
-	RegulationLabel string
+	Regular      TermRules
+	Summer       SummerRules
+	Graduating   GraduatingRules
+	ProbationGPA float64
+	// probation_and_tenure caps (commission trigger).
+	MaxTotalProbations int
+	MaxStudySemesters  int
+	PassingGrade       float64
+	RetakeMinGrade     float64
+	Policy             string
+	DedupeRepeated     bool
+	RegulationLabel    string
 	// quota_overrides — only the summer cap for quotas is needed
 	QuotaSummerMax map[string]float64
 }
 
 func defaultBachelor() RuleConfig {
 	return RuleConfig{
-		Regular:         TermRules{MinUnits: 12, MaxUnits: 20, ProbationMaxUnits: 14, HonorsMinGPA: 17, HonorsMaxUnits: 24},
-		Summer:          SummerRules{DefaultMaxUnits: 6, GraduatingMaxUnits: 8},
-		Graduating:      GraduatingRules{CanTakeWithProbation: true, MaxUnits: 24},
-		ProbationGPA:    12,
-		PassingGrade:    10,
-		RetakeMinGrade:  10,
-		Policy:          "EXCLUDE_IF_PASSED",
-		RegulationLabel: "آیین‌نامه ۱۴۰۲",
-		QuotaSummerMax:  map[string]float64{"SHAHED_ISARGAR": 8, "ELITE": 8},
+		Regular:            TermRules{MinUnits: 12, MaxUnits: 20, ProbationMaxUnits: 14, HonorsMinGPA: 17, HonorsMaxUnits: 24},
+		Summer:             SummerRules{DefaultMaxUnits: 6, GraduatingMaxUnits: 8},
+		Graduating:         GraduatingRules{CanTakeWithProbation: true, MaxUnits: 24},
+		ProbationGPA:       12,
+		MaxTotalProbations: 3,
+		MaxStudySemesters:  8,
+		PassingGrade:       10,
+		RetakeMinGrade:     10,
+		Policy:             "EXCLUDE_IF_PASSED",
+		RegulationLabel:    "آیین‌نامه ۱۴۰۲",
+		QuotaSummerMax:     map[string]float64{"SHAHED_ISARGAR": 8, "ELITE": 8},
 	}
 }
 
@@ -172,6 +177,14 @@ func applyRulesConfig(cfg *RuleConfig, parsed map[string]any) {
 	if p, ok := mapAny(parsed["probation_and_tenure"]); ok {
 		if v, ok := num(p["probation_gpa_threshold"]); ok {
 			cfg.ProbationGPA = v
+		}
+		if v, ok := num(p["max_total_probations"]); ok {
+			cfg.MaxTotalProbations = int(v)
+		} else if v, ok := num(p["max_allowed_probations"]); ok {
+			cfg.MaxTotalProbations = int(v)
+		}
+		if v, ok := num(p["max_study_semesters"]); ok {
+			cfg.MaxStudySemesters = int(v)
 		}
 	} else if v, ok := num(parsed["probation_gpa_threshold"]); ok {
 		cfg.ProbationGPA = v

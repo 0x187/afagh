@@ -5,6 +5,7 @@ import (
 	"context"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -322,6 +323,7 @@ type PerformanceResponse struct {
 		MttrHours         *float64 `json:"mttrHours"`
 		SLAOnTimePercent  *float64 `json:"slaOnTimePercent"`
 		SLAbreached       int      `json:"slaBreached"`
+		SLATarget         float64  `json:"slaTarget"`
 	} `json:"desk"`
 	Badge struct {
 		Title string `json:"title"`
@@ -352,10 +354,15 @@ func (s *Service) GetPerformance(ctx context.Context, userID int64, cookie *int6
 			resp.Department = &dep
 		}
 	}
+	resp.Sessions.HoldTarget = 90
+	resp.Evaluation.EvalTarget = 4
+	resp.Incentive.Percent = 10
+	resp.Desk.SLATarget = 90
 	if s.Settings != nil {
 		resp.Sessions.HoldTarget = s.Settings.GetNumber(ctx, "PERF_SESSION_HOLD_TARGET", 90)
 		resp.Evaluation.EvalTarget = s.Settings.GetNumber(ctx, "PERF_EVAL_TARGET", 4)
 		resp.Incentive.Percent = s.Settings.GetNumber(ctx, "PERF_INCENTIVE_PERCENT", 10)
+		resp.Desk.SLATarget = s.Settings.GetNumber(ctx, "PERF_SLA_TARGET", 90)
 	}
 	resp.Incentive.Reasons = []string{}
 	if term.ID == nil {
@@ -523,32 +530,62 @@ func (s *Service) GetPerformance(ctx context.Context, userID int64, cookie *int6
 		resp.Desk.SLAOnTimePercent = &v
 	}
 
-	// medals and incentives.
+	// Badge + incentive (professor-performance.ts §6): configurable
+	// thresholds, not fixed numbers. PERF_SLA_TARGET gates both.
 	score := resp.Evaluation.Score
+	evalOk := score != nil && *score >= resp.Evaluation.EvalTarget
+	slaOk := resp.Desk.SLAOnTimePercent != nil && *resp.Desk.SLAOnTimePercent >= resp.Desk.SLATarget
+	holdOk := resp.Sessions.HeldRate == nil || *resp.Sessions.HeldRate >= resp.Sessions.HoldTarget
+	gradesOk := resp.Grades.Total == 0 || resp.Grades.Pending == 0
 	switch {
-	case score != nil && *score >= 4.5:
-		resp.Badge.Level, resp.Badge.Title = "DIAMOND", "الماس"
-	case score != nil && *score >= 4:
-		resp.Badge.Level, resp.Badge.Title = "GOLD", "طلایی"
-	case score != nil && *score >= 3.5:
-		resp.Badge.Level, resp.Badge.Title = "SILVER", "نقره‌ای"
+	case evalOk && slaOk:
+		resp.Badge.Level, resp.Badge.Title = "DIAMOND", "استاد ممتاز ترم"
+	case evalOk || slaOk:
+		resp.Badge.Level, resp.Badge.Title = "GOLD", "عملکرد قابل تقدیر"
+	case score != nil:
+		resp.Badge.Level, resp.Badge.Title = "SILVER", "در مسیر بهبود"
 	default:
-		resp.Badge.Level, resp.Badge.Title = "BRONZE", "برنزی"
+		resp.Badge.Level, resp.Badge.Title = "BRONZE", "در انتظار نخستین ارزشیابی"
 	}
-	eligible := score != nil && *score >= resp.Evaluation.EvalTarget &&
-		resp.Sessions.HeldRate != nil && *resp.Sessions.HeldRate >= resp.Sessions.HoldTarget &&
-		resp.Grades.CompletionPercent != nil && *resp.Grades.CompletionPercent >= 100
-	resp.Incentive.Eligible = eligible
-	if score == nil {
-		resp.Incentive.Reasons = append(resp.Incentive.Reasons, "ارزشیابی ثبت‌شده‌ای ندارید.")
-	} else if *score < resp.Evaluation.EvalTarget {
-		resp.Incentive.Reasons = append(resp.Incentive.Reasons, "نمرهٔ ارزشیابی کمتر از هدف است.")
+	resp.Incentive.Eligible = evalOk && slaOk && holdOk && gradesOk
+	if !evalOk {
+		if score == nil {
+			resp.Incentive.Reasons = append(resp.Incentive.Reasons, "نمرهٔ ارزشیابی ثبت نشده است")
+		} else {
+			resp.Incentive.Reasons = append(resp.Incentive.Reasons,
+				"نمرهٔ ارزشیابی "+faPerfNum(*score)+" زیر هدف "+faPerfNum(resp.Evaluation.EvalTarget)+" است")
+		}
 	}
-	if resp.Sessions.HeldRate != nil && *resp.Sessions.HeldRate < resp.Sessions.HoldTarget {
-		resp.Incentive.Reasons = append(resp.Incentive.Reasons, "درصد برگزاری جلسات کمتر از هدف است.")
+	if !slaOk {
+		if resp.Desk.SLAOnTimePercent == nil {
+			resp.Incentive.Reasons = append(resp.Incentive.Reasons, "پروندهٔ مختومه‌ای برای سنجش SLA ندارید")
+		} else {
+			resp.Incentive.Reasons = append(resp.Incentive.Reasons,
+				"پایبندی SLA برابر "+faPerfNum(*resp.Desk.SLAOnTimePercent)+"٪ زیر هدف "+faPerfNum(resp.Desk.SLATarget)+"٪ است")
+		}
 	}
-	if resp.Grades.CompletionPercent == nil || *resp.Grades.CompletionPercent < 100 {
-		resp.Incentive.Reasons = append(resp.Incentive.Reasons, "همهٔ نمرات وارد/نهایی نشده‌اند.")
+	if !holdOk {
+		resp.Incentive.Reasons = append(resp.Incentive.Reasons,
+			"نرخ برگزاری جلسات "+faPerfNum(*resp.Sessions.HeldRate)+"٪ زیر هدف "+faPerfNum(resp.Sessions.HoldTarget)+"٪ است")
+	}
+	if !gradesOk {
+		resp.Incentive.Reasons = append(resp.Incentive.Reasons,
+			faInt(resp.Grades.Pending)+" نمرهٔ ثبت‌نشده در کارنامه دارید")
 	}
 	return resp, nil
+}
+
+// faPerfNum formats a number with Persian digits (fa() in
+// professor-performance.ts), keeping up to two decimals.
+func faPerfNum(v float64) string {
+	s := strconv.FormatFloat(v, 'f', -1, 64)
+	return faDigitsStr(s)
+}
+
+func faDigitsStr(s string) string {
+	r := strings.NewReplacer(
+		"0", "۰", "1", "۱", "2", "۲", "3", "۳", "4", "۴",
+		"5", "۵", "6", "۶", "7", "۷", "8", "۸", "9", "۹", ".", "٫",
+	)
+	return r.Replace(s)
 }
