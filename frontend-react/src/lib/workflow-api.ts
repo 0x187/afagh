@@ -22,6 +22,7 @@ export type WfInboxItem = {
   slaHours: number; hoursElapsed: number; isBreached: boolean;
   formData: Record<string, unknown>; satisfactionScore: number | null;
   checkpoints: WfCheckpoint[];
+  targets?: { targetMajorId: number | null; targetDegreeLevel: string | null; targetField: string | null; targetGroup: string | null; targetAcademicStatus: string | null } | null;
 };
 
 export type WfAnalytics = {

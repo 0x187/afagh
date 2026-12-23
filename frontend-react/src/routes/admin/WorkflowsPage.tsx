@@ -20,6 +20,7 @@ import {
   type WfProcess,
 } from '@/lib/workflow-api';
 import { RequestPoliciesSection } from '@/routes/admin/CommsAdminPages';
+import { RequestTargetAssigner } from './RequestTargetAssigner';
 
 // ═══ Workflow inbox — port of admin/workflows ═══
 
@@ -226,6 +227,9 @@ function InboxRow({ item, onMsg, onDone }: { item: WfInboxItem; onMsg: (m: strin
               <Button size="sm" variant="outline" className="h-6 px-1.5 text-[10px]" disabled={act.isPending} onClick={() => act.mutate('ESCALATE')}><ArrowUpCircle className="size-3" aria-hidden /> ارجاع</Button>
             </div>
           ) : <span className="text-[10px] text-muted-foreground">مختومه</span>}
+          <div className="mt-1">
+            <RequestTargetAssigner requestId={item.id} currentTargets={item.targets} />
+          </div>
         </td>
       </tr>
       {open ? (
