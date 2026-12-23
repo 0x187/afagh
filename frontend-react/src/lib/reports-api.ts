@@ -1,5 +1,6 @@
 // ═══ Financial reports center + student account statement client ═══
 import { apiGet, apiPost } from './api';
+import type { DiscountBreakdownItem, FinanceData } from '@/lib/student-api';
 
 export type ReportColumn = {
   key: string;
@@ -107,6 +108,8 @@ export type StatementRow = {
   termId: number;
   termCode: string;
   termTitle: string;
+  statusTitle?: string | null;
+  statusCode?: string | null;
   tuitionFixed: number;
   tuitionVariable: number;
   discountFixed: number;
@@ -119,7 +122,10 @@ export type StatementRow = {
   loans: number;
   charges: number;
   discounts: number;
+  discountBreakdown: DiscountBreakdownItem[];
   sponsorships: number;
+  sponsorshipsFromDeposits: number;
+  charityCoverage: number;
   canonicalPayments: number;
   chequesCleared: number;
   chequesPending: number;
@@ -127,14 +133,29 @@ export type StatementRow = {
   canonicalLoans: number;
   netPayable: number;
   balance: number;
+  events: FinanceData['terms'][number]['events'];
   courses: {
-    courseCode: string | null;
-    courseTitle: string | null;
+    courseCode: string;
+    courseTitle: string;
     units: number;
     perUnit: number;
     amount: number;
+    grade?: number | null;
+    courseNature?: string | null;
+    maliType?: number | null;
+    offeringType?: string | null;
+    theoreticalUnits?: number | null;
+    practicalUnits?: number | null;
+    selectionType?: string | null;
+    gradeStatusCode?: string | null;
+    tuitionCoefficient?: number | null;
   }[];
-  coursesBasis: 'TARIFF' | 'LEDGER';
+  coursesBasis: 'TARIFF' | 'LEDGER' | string;
+  tariffGroupCode: string | null;
+  fixedPriceCode: string | null;
+  initialFixedPriceCode: string | null;
+  variablePriceCode: string | null;
+  initialVariablePriceCode: string | null;
 };
 
 export type StudentStatementData = {
@@ -142,7 +163,10 @@ export type StudentStatementData = {
   totals: {
     charges: number;
     discounts: number;
+    discountBreakdown: DiscountBreakdownItem[];
     sponsorships: number;
+    sponsorshipsFromDeposits: number;
+    charityCoverage: number;
     payments: number;
     chequesCleared: number;
     chequesPending: number;
@@ -151,7 +175,11 @@ export type StudentStatementData = {
     balance: number;
   };
   balance: number;
-  student: { name: string; code: string };
+  student: { name: string; code: string; finance: FinanceData['student'] };
+  university: FinanceData['university'];
+  issuedAt: string;
+  cheques: FinanceData['cheques'];
+  loans: FinanceData['loans'];
 };
 
 export async function getStudentStatement(studentId: number): Promise<StudentStatementData> {

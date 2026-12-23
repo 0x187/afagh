@@ -12,31 +12,40 @@ import (
 	"backend-go/internal/finance"
 	"backend-go/internal/jalali"
 	"backend-go/internal/qr"
+	"backend-go/internal/tuition"
 )
 
 // FinanceStudent is the student identity in the finance document — header
 // fields mirror the legacy Sama transcript (codes included).
 type FinanceStudent struct {
-	StudentID       int64   `json:"studentId"`
-	UserID          int64   `json:"userId"`
-	StudentCode     string  `json:"studentCode"`
-	FullName        string  `json:"fullName"`
-	NationalCode    *string `json:"nationalCode"`
-	MajorTitle      *string `json:"majorTitle"`
-	MajorCode       *string `json:"majorCode,omitempty"`
-	DegreeTitle     *string `json:"degreeTitle"`
-	DegreeCode      *string `json:"degreeCode,omitempty"`
-	EntryYear       int     `json:"entryYear"`
-	Status          string  `json:"status"`
-	StatusCode      *string `json:"statusCode,omitempty"`
-	EntryTerm       *int    `json:"entryTerm"`
-	FacultyTitle    *string `json:"facultyTitle,omitempty"`
-	QuotaType       *string `json:"quotaType,omitempty"`
-	QuotaCode       *string `json:"quotaCode,omitempty"`
+	StudentID    int64   `json:"studentId"`
+	UserID       int64   `json:"userId"`
+	StudentCode  string  `json:"studentCode"`
+	FullName     string  `json:"fullName"`
+	NationalCode *string `json:"nationalCode"`
+	MajorTitle   *string `json:"majorTitle"`
+	MajorCode    *string `json:"majorCode,omitempty"`
+	DegreeTitle  *string `json:"degreeTitle"`
+	DegreeCode   *string `json:"degreeCode,omitempty"`
+	EntryYear    int     `json:"entryYear"`
+	Status       string  `json:"status"`
+	StatusCode   *string `json:"statusCode,omitempty"`
+	EntryTerm    *int    `json:"entryTerm"`
+	FacultyTitle *string `json:"facultyTitle,omitempty"`
+	QuotaType    *string `json:"quotaType,omitempty"`
+	QuotaCode    *string `json:"quotaCode,omitempty"`
+	ParvandehNo  *string `json:"parvandehNo,omitempty"`
+	// CourseType/CourseTypeCode are students.studyingMode (Sama COURSTYPE),
+	// exactly like Next student-detail; TuitionType is kept separately.
 	CourseType      *string `json:"courseType,omitempty"`
 	CourseTypeCode  *string `json:"courseTypeCode,omitempty"`
+	TuitionType     *string `json:"tuitionType,omitempty"`
 	AdmissionMethod *string `json:"admissionMethod,omitempty"`
 	EntryDate       *string `json:"entryDate,omitempty"`
+	SettlementDate  *string `json:"settlementDate,omitempty"`
+	PhotoURL        *string `json:"photoUrl,omitempty"`
+	BirthCertNo     *string `json:"birthCertNo,omitempty"`
+	BirthDate       *string `json:"birthDate,omitempty"`
 }
 
 // FinanceEvent is a term financial event.
@@ -57,6 +66,8 @@ type FinanceEvent struct {
 	AccountNo         *string `json:"accountNo,omitempty"`
 	CardNo            *string `json:"cardNo,omitempty"`
 	BankName          *string `json:"bankName,omitempty"`
+	BranchName        *string `json:"branchName,omitempty"`
+	RecorderCode      *int64  `json:"recorderCode,omitempty"`
 	RecorderName      *string `json:"recorderName,omitempty"`
 	LegacyRem         *string `json:"legacyRem,omitempty"`
 }
@@ -65,50 +76,59 @@ type FinanceEvent struct {
 // columns (status code, term average, passed units, discount split by scope,
 // subject fees and assistance).
 type FinanceTerm struct {
-	TermID                   int64           `json:"termId"`
-	TermTitle                string          `json:"termTitle"`
-	TermCode                 *string         `json:"termCode"`
-	StatusTitle              *string         `json:"statusTitle"`
-	StatusCode               *string         `json:"statusCode,omitempty"`
-	TermAvg                  *float64        `json:"termAvg,omitempty"`
-	PassedUnits              *float64        `json:"passedUnits,omitempty"`
-	Charges                  float64         `json:"charges"`
-	TuitionFixed             float64         `json:"tuitionFixed"`
-	TuitionVariable          float64         `json:"tuitionVariable"`
-	Discounts                float64         `json:"discounts"`
-	DiscountsFixed           float64         `json:"discountsFixed"`
-	DiscountsVariable        float64         `json:"discountsVariable"`
-	DiscountsAmount          float64         `json:"discountsAmount"`
-	SubjectFees              float64         `json:"subjectFees"`
-	Assistance               float64         `json:"assistance"`
-	Sponsorships             float64         `json:"sponsorships"`
-	SponsorshipsFromDeposits float64         `json:"sponsorshipsFromDeposits"`
-	CharityCoverage          float64         `json:"charityCoverage"`
-	Payments                 float64         `json:"payments"`
-	ChequesCleared           float64         `json:"chequesCleared"`
-	ChequesPending           float64         `json:"chequesPending"`
-	ChequesBounced           float64         `json:"chequesBounced"`
-	Loans                    float64         `json:"loans"`
-	NetPayable               float64         `json:"netPayable"`
-	Balance                  float64         `json:"balance"`
-	Events                   []FinanceEvent  `json:"events"`
-	Courses                  []FinanceCourse `json:"courses,omitempty"`
-	CoursesBasis             string          `json:"coursesBasis,omitempty"`
+	TermID                   int64                           `json:"termId"`
+	TermTitle                string                          `json:"termTitle"`
+	TermCode                 *string                         `json:"termCode"`
+	StatusTitle              *string                         `json:"statusTitle"`
+	StatusCode               *string                         `json:"statusCode,omitempty"`
+	TermAvg                  *float64                        `json:"termAvg,omitempty"`
+	PassedUnits              *float64                        `json:"passedUnits,omitempty"`
+	Charges                  float64                         `json:"charges"`
+	TuitionFixed             float64                         `json:"tuitionFixed"`
+	TuitionVariable          float64                         `json:"tuitionVariable"`
+	Discounts                float64                         `json:"discounts"`
+	DiscountBreakdown        []finance.DiscountBreakdownItem `json:"discountBreakdown"`
+	DiscountsFixed           float64                         `json:"discountsFixed"`
+	DiscountsVariable        float64                         `json:"discountsVariable"`
+	DiscountsAmount          float64                         `json:"discountsAmount"`
+	SubjectFees              float64                         `json:"subjectFees"`
+	Assistance               float64                         `json:"assistance"`
+	Sponsorships             float64                         `json:"sponsorships"`
+	SponsorshipsFromDeposits float64                         `json:"sponsorshipsFromDeposits"`
+	CharityCoverage          float64                         `json:"charityCoverage"`
+	Payments                 float64                         `json:"payments"`
+	ChequesCleared           float64                         `json:"chequesCleared"`
+	ChequesPending           float64                         `json:"chequesPending"`
+	ChequesBounced           float64                         `json:"chequesBounced"`
+	Loans                    float64                         `json:"loans"`
+	NetPayable               float64                         `json:"netPayable"`
+	Balance                  float64                         `json:"balance"`
+	Events                   []FinanceEvent                  `json:"events"`
+	Courses                  []FinanceCourse                 `json:"courses,omitempty"`
+	CoursesBasis             string                          `json:"coursesBasis,omitempty"`
+	TariffGroupCode          *string                         `json:"tariffGroupCode"`
+	FixedPriceCode           *string                         `json:"fixedPriceCode"`
+	InitialFixedPriceCode    *string                         `json:"initialFixedPriceCode"`
+	VariablePriceCode        *string                         `json:"variablePriceCode"`
+	InitialVariablePriceCode *string                         `json:"initialVariablePriceCode"`
 }
 
 // FinanceCourse is one course row of the legacy transcript (ریز دروس).
 type FinanceCourse struct {
-	CourseCode       string   `json:"courseCode"`
-	CourseTitle      string   `json:"courseTitle"`
-	Units            float64  `json:"units"`
-	PerUnit          float64  `json:"perUnit"`
-	Amount           float64  `json:"amount"`
-	Grade            *float64 `json:"grade,omitempty"`
-	CourseNature     *string  `json:"courseNature,omitempty"`
-	MaliType         *int     `json:"maliType,omitempty"`
-	OfferingType     *string  `json:"offeringType,omitempty"`
-	TheoreticalUnits *float64 `json:"theoreticalUnits,omitempty"`
-	PracticalUnits   *float64 `json:"practicalUnits,omitempty"`
+	CourseCode         string   `json:"courseCode"`
+	CourseTitle        string   `json:"courseTitle"`
+	Units              float64  `json:"units"`
+	PerUnit            float64  `json:"perUnit"`
+	Amount             float64  `json:"amount"`
+	Grade              *float64 `json:"grade,omitempty"`
+	CourseNature       *string  `json:"courseNature,omitempty"`
+	MaliType           *int     `json:"maliType,omitempty"`
+	OfferingType       *string  `json:"offeringType,omitempty"`
+	TheoreticalUnits   *float64 `json:"theoreticalUnits,omitempty"`
+	PracticalUnits     *float64 `json:"practicalUnits,omitempty"`
+	SelectionType      *string  `json:"selectionType,omitempty"`
+	GradeStatusCode    *string  `json:"gradeStatusCode,omitempty"`
+	TuitionCoefficient *float64 `json:"tuitionCoefficient,omitempty"`
 }
 
 // FinanceCheque is a cheque.
@@ -153,15 +173,50 @@ type DueCheque struct {
 
 // FinanceTotals are the totals.
 type FinanceTotals struct {
-	Charges        float64 `json:"charges"`
-	Discounts      float64 `json:"discounts"`
-	Sponsorships   float64 `json:"sponsorships"`
-	Payments       float64 `json:"payments"`
-	ChequesCleared float64 `json:"chequesCleared"`
-	ChequesPending float64 `json:"chequesPending"`
-	ChequesBounced float64 `json:"chequesBounced"`
-	Loans          float64 `json:"loans"`
-	Balance        float64 `json:"balance"`
+	Charges                  float64                         `json:"charges"`
+	Discounts                float64                         `json:"discounts"`
+	DiscountBreakdown        []finance.DiscountBreakdownItem `json:"discountBreakdown"`
+	Sponsorships             float64                         `json:"sponsorships"`
+	SponsorshipsFromDeposits float64                         `json:"sponsorshipsFromDeposits"`
+	CharityCoverage          float64                         `json:"charityCoverage"`
+	Payments                 float64                         `json:"payments"`
+	ChequesCleared           float64                         `json:"chequesCleared"`
+	ChequesPending           float64                         `json:"chequesPending"`
+	ChequesBounced           float64                         `json:"chequesBounced"`
+	Loans                    float64                         `json:"loans"`
+	Balance                  float64                         `json:"balance"`
+}
+
+// FinancePaymentState is the student payment-panel policy state (Next
+// PaymentPanel state view). Amounts are integer rials.
+type FinancePaymentState struct {
+	Allowed             bool    `json:"allowed"`
+	Error               *string `json:"error"`
+	PreviousDebt        int64   `json:"previousDebt"`
+	CurrentFixedTuition int64   `json:"currentFixedTuition"`
+	AdvanceRequired     int64   `json:"advanceRequired"`
+	AdvancePaid         int64   `json:"advancePaid"`
+	FixedPaid           int64   `json:"fixedPaid"`
+	RequiredAmount      int64   `json:"requiredAmount"`
+}
+
+// FinancePaymentRow is one own online-payment transaction (PaymentHistory).
+type FinancePaymentRow struct {
+	ID            int64   `json:"id"`
+	CreatedAt     string  `json:"createdAt"`
+	Amount        float64 `json:"amount"`
+	Status        *string `json:"status"`
+	GatewayStatus *string `json:"gatewayStatus"`
+	BankRefID     *string `json:"bankRefId"`
+	Authority     *string `json:"authority"`
+	Description   *string `json:"description"`
+}
+
+// FinanceApproval is the approved FINANCE_STATEMENT request, if any.
+type FinanceApproval struct {
+	RequestID    int64   `json:"requestId"`
+	TrackingCode *string `json:"trackingCode"`
+	ApprovedAt   *string `json:"approvedAt"`
 }
 
 // FinanceQR is the verification block.
@@ -183,6 +238,11 @@ type FinanceResponse struct {
 	Notifications     []FinanceNotification `json:"notifications"`
 	DueSoon           []DueCheque           `json:"dueSoon"`
 	SelectedTermTitle *string               `json:"selectedTermTitle"`
+	PaymentState      *FinancePaymentState  `json:"paymentState"`
+	PaymentTermID     *int64                `json:"paymentTermId"`
+	PaymentTermTitle  string                `json:"paymentTermTitle"`
+	PaymentHistory    []FinancePaymentRow   `json:"paymentHistory"`
+	Approval          *FinanceApproval      `json:"approval"`
 	University        UniversityInfo        `json:"university"`
 	IssuedAt          string                `json:"issuedAt"`
 	QR                *FinanceQR            `json:"qr"`
@@ -228,14 +288,16 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 	var (
 		fullName, nationalCode, majorTitle, degreeTitle *string
 		majorCode, degreeCode, facultyTitle             *string
-		quotaType, courseType, courseTypeCode           *string
+		quotaType, tuitionType, studyingMode            *string
 		admissionMethod, entryDate                      *string
+		parvandehNo, birthCertNo, birthDate, photoKey   *string
 	)
 	_ = s.Pool.QueryRow(ctx, `
 		select (u."firstName" || ' ' || u."lastName"), u."nationalCode", m.name, d.title,
 		       m."majorCode", d."code", f.name,
 		       st."quotaType", st."tuitionType", st."studyingMode",
-		       st."admissionMethod", st."entryDate"
+		       st."admissionMethod", st."entryDate"::text,
+		       st."parvandehNo", u."birthCertNo", u."birthDate"::text, u."photoKey"
 		  from students st
 		  join users u on u.id = st."userId"
 		  left join majors m on m.id = st."majorId"
@@ -244,8 +306,9 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 		 where st.id = $1`, me.ID).
 		Scan(&fullName, &nationalCode, &majorTitle, &degreeTitle,
 			&majorCode, &degreeCode, &facultyTitle,
-			&quotaType, &courseType, &courseTypeCode,
-			&admissionMethod, &entryDate)
+			&quotaType, &tuitionType, &studyingMode,
+			&admissionMethod, &entryDate,
+			&parvandehNo, &birthCertNo, &birthDate, &photoKey)
 
 	// Legacy quota code — reverse lookup in legacy_code_maps (QUOTA domain).
 	var quotaCode *string
@@ -264,19 +327,42 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 			StudentID: me.ID, UserID: userID, StudentCode: me.StudentCode,
 			NationalCode: nationalCode, MajorTitle: majorTitle, DegreeTitle: degreeTitle,
 			MajorCode: majorCode, DegreeCode: degreeCode, FacultyTitle: facultyTitle,
-			QuotaType: quotaType, QuotaCode: quotaCode,
-			CourseType: courseType, CourseTypeCode: courseTypeCode,
+			QuotaType: quotaType, QuotaCode: quotaCode, ParvandehNo: parvandehNo,
+			CourseType: studyingMode, CourseTypeCode: studyingMode, TuitionType: tuitionType,
 			AdmissionMethod: admissionMethod, EntryDate: entryDate,
+			BirthCertNo: birthCertNo, BirthDate: birthDate,
 			EntryYear: me.EntryYear, Status: me.Status, EntryTerm: me.EntryTerm,
 		},
 		Records: records, ActiveRecordID: me.ID,
 		Terms: []FinanceTerm{}, Cheques: []FinanceCheque{}, Loans: []FinanceLoan{},
 		Notifications: []FinanceNotification{}, DueSoon: []DueCheque{},
-		University: s.universityInfo(ctx, me.UniversityID),
-		IssuedAt:   jalali.ToShamsi(time.Now().Format("2006-01-02")),
+		PaymentHistory: []FinancePaymentRow{},
+		University:     s.universityInfo(ctx, me.UniversityID),
+		IssuedAt:       jalali.ToShamsi(time.Now().Format("2006-01-02")),
 	}
 	if fullName != nil {
 		resp.Student.FullName = strings.TrimSpace(*fullName)
+	}
+	if photoKey != nil && strings.TrimSpace(*photoKey) != "" {
+		photoURL := "/api/photo/" + itoa64(userID)
+		resp.Student.PhotoURL = &photoURL
+	}
+	// Latest cleared financial term (student-detail settlementDate).
+	var settlementDate *string
+	_ = s.Pool.QueryRow(ctx, `
+		select "clearedAt"::text from financial_clearances
+		 where "studentId" = $1 and "isCleared" = 1
+		 order by "clearedAt" desc nulls last, id desc limit 1`, me.ID).Scan(&settlementDate)
+	resp.Student.SettlementDate = settlementDate
+	// Approved finance-statement request gates the official QR for students.
+	var approval FinanceApproval
+	if err := s.Pool.QueryRow(ctx, `
+		select r.id, r."trackingCode", r."updatedAt"::text
+		  from student_requests r
+		  join process_definitions p on p.id = r."processId"
+		 where r."studentId" = $1 and p.code = 'FINANCE_STATEMENT' and r.status = 'APPROVED'
+		 order by r.id desc limit 1`, me.ID).Scan(&approval.RequestID, &approval.TrackingCode, &approval.ApprovedAt); err == nil {
+		resp.Approval = &approval
 	}
 
 	// Term titles.
@@ -554,31 +640,50 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 		}
 	}
 
-	// Per-term course rows (ریز دروس) — the same path as buildTranscriptCourses:
-	// rate lines from the year tariff (or the unified engine), allocated against
-	// the term's ledger TUITION_VARIABLE total, enriched with the academic data
-	// (grade, course nature, legacy mali type, theory/practice units).
+	// Per-term course rows (ریز دروس) — buildTranscriptCourses parity:
+	// tariff weights when the term year is covered (even if the covered term
+	// has no course rows), otherwise unified-engine weights; amounts are
+	// allocated against ledger TUITION_VARIABLE. Price codes, tariff group,
+	// educational metadata and tuition coefficient come from the same bundle.
 	courseRows := map[int64][]FinanceCourse{}
 	courseBasis := map[int64]string{}
-	if s.Tuition != nil {
+	tariffGroupCodes := map[int64]*string{}
+	priceCodesByTerm := map[int64]tuition.TermPriceCodes{}
+	{
 		termIDs := make([]int64, 0, len(statements))
 		for _, st := range statements {
-			termIDs = append(termIDs, st.TermID)
+			if st.TermID > 0 {
+				termIDs = append(termIDs, st.TermID)
+			}
 		}
-		tariffMap := s.Tuition.ComputeTariffCourseLinesForTerms(ctx, me.ID, termIDs)
-		engineMap := s.Tuition.ComputeCourseTuitionForTerms(ctx, me.ID, termIDs)
+		engine := s.Tuition
+		if engine == nil {
+			engine = tuition.New(s.Pool, s.Settings)
+		}
+		tariffMap, groupCodes := engine.ComputeTariffCourseLinesForTermsWithMeta(ctx, me.ID, termIDs)
+		tariffGroupCodes = groupCodes
+		engineMap := engine.ComputeCourseTuitionForTerms(ctx, me.ID, termIDs)
+		resolved := engine.ResolveTuitionPriceCodes(ctx, me.ID, termIDs)
+		priceCodesByTerm = resolved.ByTerm
 
-		// Academic metadata per (termId|courseCode).
 		type eduMeta struct {
-			Grade        *float64
-			CourseNature *string
-			LegacyMali   *int
+			Grade              *float64
+			CourseNature       *string
+			LegacyMali         *int
+			TheoreticalUnits   *float64
+			PracticalUnits     *float64
+			GradeStatusCode    *string
+			OriginalSamaCode   *string
+			SourceUniversityID *int64
+			IsDirectedReading  *int
 		}
 		eduMap := map[string]eduMeta{}
 		if len(termIDs) > 0 {
 			erows, eerr := s.Pool.Query(ctx, `
 				select o."termId", c.code, e."gradeValue", c."courseNature", c."legacyMaliType",
-				       c."theoreticalUnits", c."practicalUnits"
+				       c."theoreticalUnits"::float8, c."practicalUnits"::float8,
+				       e."samaGradeStatusCode", e."originalSamaCode",
+				       e."sourceUniversityId", e."isDirectedReading"
 				  from enrollments e
 				  join course_offerings o on o.id = e."offeringId"
 				  join courses c on c.id = o."courseId"
@@ -587,19 +692,42 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 				for erows.Next() {
 					var termID int64
 					var code string
-					var g *float64
-					var nature *string
-					var legacyMali *int
-					var th, pr *float64
-					if err := erows.Scan(&termID, &code, &g, &nature, &legacyMali, &th, &pr); err == nil {
-						eduMap[itoa64(termID)+"|"+strings.TrimSpace(code)] = eduMeta{Grade: g, CourseNature: nature, LegacyMali: legacyMali}
+					var meta eduMeta
+					if err := erows.Scan(&termID, &code, &meta.Grade, &meta.CourseNature, &meta.LegacyMali,
+						&meta.TheoreticalUnits, &meta.PracticalUnits, &meta.GradeStatusCode,
+						&meta.OriginalSamaCode, &meta.SourceUniversityID, &meta.IsDirectedReading); err == nil {
+						// Later rows overwrite earlier ones, like Next's Map.set.
+						eduMap[itoa64(termID)+"|"+strings.TrimSpace(code)] = meta
 					}
 				}
 				erows.Close()
 			}
 		}
 
-		// Ledger TUITION_VARIABLE per term — the authoritative variable total.
+		coeffByTerm := map[int64]float64{}
+		if len(termIDs) > 0 {
+			// First row per term wins (Next); id order makes that deterministic.
+			crows, cerr := s.Pool.Query(ctx, `
+				select "termId", "variable_coefficient"::float8
+				  from tuition_coefficients where "termId" = any($1) order by id`, termIDs)
+			if cerr == nil {
+				for crows.Next() {
+					var termID int64
+					var coefficient *float64
+					if err := crows.Scan(&termID, &coefficient); err != nil {
+						continue
+					}
+					if _, exists := coeffByTerm[termID]; exists {
+						continue
+					}
+					if coefficient != nil && !math.IsNaN(*coefficient) && !math.IsInf(*coefficient, 0) && *coefficient > 0 {
+						coeffByTerm[termID] = *coefficient
+					}
+				}
+				crows.Close()
+			}
+		}
+
 		ledgerVar := map[int64]float64{}
 		for _, t := range ledger {
 			if t.TransactionType == nil || *t.TransactionType != "TUITION_VARIABLE" {
@@ -613,28 +741,27 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 		}
 
 		for _, st := range statements {
-			lines := tariffMap[st.TermID]
-			basis := "TARIFF"
-			if len(lines) == 0 {
-				basis = "LEDGER"
+			if st.TermID <= 0 {
+				continue
 			}
-			target := ledgerVar[st.TermID]
+			tariffLines, tariffCovered := tariffMap[st.TermID]
+			basis := "LEDGER"
+			if tariffCovered {
+				basis = "TARIFF"
+			}
 			type lineRef struct {
 				code, title   string
 				units, amount float64
 				mali          *int
 				offType       *string
-				th, pr        *float64
 			}
-			refs := make([]lineRef, 0, len(lines))
-			if len(lines) > 0 {
-				for _, l := range lines {
-					l := l
-					refs = append(refs, lineRef{code: l.CourseCode, title: l.CourseTitle, units: l.Units, amount: l.Amount, mali: l.MaliType, th: &l.TheoryUnits, pr: &l.PracticalUnits})
+			refs := []lineRef{}
+			if tariffCovered {
+				for _, l := range tariffLines {
+					refs = append(refs, lineRef{code: l.CourseCode, title: l.CourseTitle, units: l.Units, amount: l.Amount, mali: l.MaliType})
 				}
 			} else {
 				for _, l := range engineMap[st.TermID] {
-					l := l
 					ot := l.OfferingType
 					refs = append(refs, lineRef{code: l.CourseCode, title: l.CourseTitle, units: l.Units, amount: l.Amount, offType: &ot})
 				}
@@ -647,6 +774,7 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 					anyPos = true
 				}
 			}
+			target := ledgerVar[st.TermID]
 			var shares []float64
 			if target > 0 {
 				w := weights
@@ -663,41 +791,60 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 					shares[i] = math.Floor(r.amount + 0.5)
 				}
 			}
+			coefficient := coeffByTerm[st.TermID]
+			if coefficient <= 0 {
+				coefficient = 1
+			}
 			rows := make([]FinanceCourse, 0, len(refs))
 			for i, r := range refs {
-				row := FinanceCourse{
-					CourseCode: r.code, CourseTitle: r.title,
-					Units: r.units,
-					PerUnit: func() float64 {
-						if r.units > 0 {
-							return float64(int64(shares[i]/r.units + 0.5))
-						}
-						return 0
-					}(),
-					Amount:   shares[i],
-					MaliType: r.mali, OfferingType: r.offType,
+				perUnit := 0.0
+				if r.units > 0 {
+					perUnit = math.Floor(shares[i]/r.units + 0.5)
 				}
+				coeff := coefficient
+				row := FinanceCourse{
+					CourseCode: r.code, CourseTitle: r.title, Units: r.units,
+					PerUnit: perUnit, Amount: shares[i], MaliType: r.mali,
+					OfferingType: r.offType, TuitionCoefficient: &coeff,
+				}
+				selectionType := "انتخاب واحد"
 				if e, ok := eduMap[itoa64(st.TermID)+"|"+strings.TrimSpace(r.code)]; ok {
 					row.Grade = e.Grade
 					row.CourseNature = e.CourseNature
 					if r.mali == nil && e.LegacyMali != nil {
 						row.MaliType = e.LegacyMali
 					}
-				}
-				if basis == "TARIFF" {
-					if r.th != nil {
-						row.TheoreticalUnits = r.th
+					// Next uses edu units for both tariff and engine lines;
+					// missing edu leaves them undefined rather than tariff units.
+					if e.TheoreticalUnits != nil {
+						v := *e.TheoreticalUnits
+						row.TheoreticalUnits = &v
+					} else {
+						v := 0.0
+						row.TheoreticalUnits = &v
 					}
-					if r.pr != nil {
-						row.PracticalUnits = r.pr
+					if e.PracticalUnits != nil {
+						v := *e.PracticalUnits
+						row.PracticalUnits = &v
+					} else {
+						v := 0.0
+						row.PracticalUnits = &v
+					}
+					row.GradeStatusCode = e.GradeStatusCode
+					if row.GradeStatusCode == nil {
+						row.GradeStatusCode = e.OriginalSamaCode
+					}
+					if e.SourceUniversityID != nil {
+						selectionType = "درس انتقالی"
+					} else if e.IsDirectedReading != nil && *e.IsDirectedReading == 1 {
+						selectionType = "درس مستقل"
 					}
 				}
+				row.SelectionType = &selectionType
 				rows = append(rows, row)
 			}
-			if len(rows) > 0 {
-				courseRows[st.TermID] = rows
-				courseBasis[st.TermID] = basis
-			}
+			courseRows[st.TermID] = rows
+			courseBasis[st.TermID] = basis
 		}
 	}
 
@@ -719,7 +866,8 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 			TermID: st.TermID, TermTitle: st.TermTitle, TermCode: st.TermCode,
 			StatusTitle: st.StatusTitle,
 			Charges:     st.Charges, TuitionFixed: st.TuitionFixed, TuitionVariable: st.TuitionVariable,
-			Discounts: st.Discounts, Sponsorships: st.Sponsorships,
+			Discounts: st.Discounts, DiscountBreakdown: st.DiscountBreakdown,
+			Sponsorships:             st.Sponsorships,
 			SponsorshipsFromDeposits: st.SponsorshipsFromDeposits, CharityCoverage: st.CharityCoverage,
 			Payments: st.Payments, ChequesCleared: st.ChequesCleared,
 			ChequesPending: st.ChequesPending, ChequesBounced: st.ChequesBounced,
@@ -746,6 +894,16 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 			term.Courses = rows
 			term.CoursesBasis = courseBasis[st.TermID]
 		}
+		term.TariffGroupCode = tariffGroupCodes[st.TermID]
+		if pc, ok := priceCodesByTerm[st.TermID]; ok {
+			term.FixedPriceCode = pc.FixedPriceCode
+			term.InitialFixedPriceCode = pc.InitialFixedPriceCode
+			term.VariablePriceCode = pc.VariablePriceCode
+			term.InitialVariablePriceCode = pc.InitialVariablePriceCode
+		}
+		if term.VariablePriceCode == nil {
+			term.VariablePriceCode = term.TariffGroupCode
+		}
 		for _, e := range st.Events {
 			term.Events = append(term.Events, FinanceEvent{
 				Kind: e.Kind, Label: e.Label, Amount: e.Amount, DateMs: e.DateMs, Sign: e.Sign,
@@ -753,6 +911,7 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 				PayerName: e.PayerName, PayerNationalCode: e.PayerNationalCode,
 				ReceiptNo: e.ReceiptNo, VoucherNo: e.VoucherNo, PayTypeCode: e.PayTypeCode,
 				AccountNo: e.AccountNo, CardNo: e.CardNo, BankName: e.BankName,
+				BranchName: e.BranchName, RecorderCode: e.RecorderCode,
 				RecorderName: e.RecorderName, LegacyRem: e.LegacyRem,
 			})
 		}
@@ -769,8 +928,10 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 		}
 	}
 	resp.Totals = FinanceTotals{
-		Charges: totals.Charges, Discounts: totals.Discounts, Sponsorships: totals.Sponsorships,
-		Payments: totals.Payments, ChequesCleared: totals.ChequesCleared,
+		Charges: totals.Charges, Discounts: totals.Discounts, DiscountBreakdown: totals.DiscountBreakdown,
+		Sponsorships: totals.Sponsorships, SponsorshipsFromDeposits: totals.SponsorshipsFromDeposits,
+		CharityCoverage: totals.CharityCoverage,
+		Payments:        totals.Payments, ChequesCleared: totals.ChequesCleared,
 		ChequesPending: totals.ChequesPending, ChequesBounced: totals.ChequesBounced,
 		Loans: totals.Loans, Balance: totals.Balance,
 	}
@@ -842,8 +1003,55 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 		nrows.Close()
 	}
 
-	// QR for finance-statement verification.
-	resp.QR = s.issueFinanceQR(ctx, userID, me, publicBaseURL)
+	// Student payment panel/history (Next student/finance): selected term,
+	// else current term; policy evaluation and history fail soft.
+	{
+		evaluator := finance.NewPolicyEvaluator(s.Pool, s.Settings)
+		paymentTermID := selected
+		if paymentTermID == nil {
+			paymentTermID = evaluator.ResolveCurrentTermID(ctx, me.UniversityID)
+		}
+		resp.PaymentTermID = paymentTermID
+		if paymentTermID != nil {
+			if title, ok := termTitles[itoa64(*paymentTermID)]; ok {
+				resp.PaymentTermTitle = title
+			} else {
+				_ = s.Pool.QueryRow(ctx, `select title from academic_terms where id = $1`, *paymentTermID).Scan(&resp.PaymentTermTitle)
+			}
+			if state, err := evaluator.Evaluate(ctx, me.ID, *paymentTermID, me.UniversityID); err == nil {
+				resp.PaymentState = &FinancePaymentState{
+					Allowed: state.Allowed, Error: state.Error, PreviousDebt: state.PreviousDebt,
+					CurrentFixedTuition: state.CurrentFixedTuition, AdvanceRequired: state.AdvanceRequired,
+					AdvancePaid: state.AdvancePaid, FixedPaid: state.FixedPaid,
+					RequiredAmount: state.RequiredAmount,
+				}
+			}
+		}
+		prows, perr := s.Pool.Query(ctx, `
+			select id, "createdAt", amount::float8, status, gateway_status,
+			       bank_ref_id, authority, description
+			  from payment_transactions where "studentId" = $1
+			 order by id desc limit 20`, me.ID)
+		if perr == nil {
+			for prows.Next() {
+				var row FinancePaymentRow
+				var created time.Time
+				if err := prows.Scan(&row.ID, &created, &row.Amount, &row.Status,
+					&row.GatewayStatus, &row.BankRefID, &row.Authority, &row.Description); err == nil {
+					row.CreatedAt = created.Format(time.RFC3339)
+					resp.PaymentHistory = append(resp.PaymentHistory, row)
+				}
+			}
+			prows.Close()
+		}
+	}
+
+	// QR for finance-statement verification. For the student document it is
+	// official only after FINANCE_STATEMENT approval (Next); admin detail
+	// calls buildFinance with no public base URL and therefore gets no QR.
+	if resp.Approval != nil {
+		resp.QR = s.issueFinanceQR(ctx, userID, me, publicBaseURL)
+	}
 	return resp, nil
 }
 

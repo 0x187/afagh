@@ -330,6 +330,13 @@ export type GradeStudent = {
   gradeValue: number | null;
   status: string;
   samaGradeStatusCode: string | null;
+  midtermScore: number | null;
+  finalExamScore: number | null;
+  homeworkScore: number | null;
+  participationScore: number | null;
+  theoryProfScore: number | null;
+  labProfScore: number | null;
+  practicalScore: number | null;
 };
 
 export type GradeAppeal = {
@@ -375,6 +382,27 @@ export async function getGrades(): Promise<GradesData> {
 
 export async function saveGrade(offeringId: number, studentId: number, value: number | null): Promise<void> {
   await apiPost('/professor/grades/score', { offeringId, studentId, value });
+}
+
+export type GradeComponentField =
+  | 'midtermScore' | 'finalExamScore' | 'homeworkScore' | 'participationScore'
+  | 'theoryProfScore' | 'labProfScore' | 'practicalScore';
+
+/** Save one grade component (0143); server recomputes the final as DRAFT. */
+export async function saveGradeComponent(
+  offeringId: number, studentId: number, field: GradeComponentField,
+  value: number | null, isCoTaught: boolean, coTaughtRole: string | null,
+): Promise<{ gradeValue: number | null }> {
+  return apiPost('/professor/grades/score', {
+    offeringId, studentId, field, value, isCoTaught, coTaughtRole: coTaughtRole ?? '',
+  });
+}
+
+/** Explicit recompute of the final grade from stored components. */
+export async function computeGradeFromComponents(
+  offeringId: number, studentId: number,
+): Promise<{ gradeValue: number; message: string }> {
+  return apiPost('/professor/grades/compute', { offeringId, studentId });
 }
 
 export async function submitGradesTemporary(offeringId: number): Promise<void> {

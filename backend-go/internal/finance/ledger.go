@@ -12,12 +12,21 @@ var DebtLedgerTypes = []string{
 	"SUBJECT_ADDITIVE", "POS_REFUND", "TUITION_ADJUST_DEC",
 }
 
-// CreditLedgerTypes types that create credit.
-var CreditLedgerTypes = []string{
-	"PAYMENT", "POS_PAYMENT", "DISCOUNT_FIXED", "DISCOUNT_VARIABLE",
-	"SUBJECT_DEDUCTIVE", "SPONSORSHIP", "LOAN", "CREDIT",
-	"TUITION_BATES", "TUITION_ADJUST_INC",
+// PaidLedgerTypes types that are payments/receipts (reduce debt).
+var PaidLedgerTypes = []string{
+	"PAYMENT", "POS_PAYMENT", "SPONSORSHIP", "LOAN", "CREDIT",
 }
+
+// DiscountLedgerTypes types that are discounts/credits (reduce debt).
+var DiscountLedgerTypes = []string{
+	"DISCOUNT_FIXED", "DISCOUNT_VARIABLE", "SUBJECT_DEDUCTIVE",
+	"TUITION_BATES", "TUITION_BATES_FIXED", "TUITION_BATES_VARIABLE",
+	"TUITION_BATES_AMOUNT", "TUITION_ADJUST_INC",
+}
+
+// CreditLedgerTypes types that create credit = paid + discount (canonical 20
+// ledger types with DebtLedgerTypes; mirrors ledger-balance.ts).
+var CreditLedgerTypes = append(append([]string{}, PaidLedgerTypes...), DiscountLedgerTypes...)
 
 var debtSet = toSet(DebtLedgerTypes)
 var creditSet = toSet(CreditLedgerTypes)

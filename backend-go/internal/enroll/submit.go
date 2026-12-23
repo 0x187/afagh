@@ -169,10 +169,24 @@ func (s *Service) ProcessQueuedSubmit(ctx context.Context, userID, studentID int
 			debtThreshold = v
 		}
 	}
-	balance := s.ledgerBalance(ctx, studentID)
-	if !hasClearance || isCleared == 0 {
+	// Payment policy (0144): non-NONE replaces manual clearance; the total
+	// balance threshold is checked independently in both cases (Next).
+	policyEval := finance.NewPolicyEvaluator(pool, s.Settings)
+	payPolicy := policyEval.Policy(ctx)
+	if payPolicy != finance.PolicyNone {
+		state, err := policyEval.Evaluate(ctx, studentID, termID, stuUniversity)
+		if err != nil || !state.Allowed {
+			msg := "شرایط مالی انتخاب واحد برقرار نیست."
+			if err == nil && state.Error != nil {
+				msg = *state.Error
+			}
+			out.hard(msg)
+		}
+	} else if !hasClearance || isCleared == 0 {
 		out.hard("تسویه‌حساب مالی این ترم ثبت نشده است. برای انتخاب واحد باید بدهکاری‌تان تسویه شود.")
-	} else if balance > debtThreshold {
+	}
+	balance := s.ledgerBalance(ctx, studentID)
+	if balance > debtThreshold {
 		out.hard(fmt.Sprintf("مانده بدهکاری شما (%s ریال) بیش از حد مجاز (%s ریال) است. ابتدا بدهکاری را کاهش دهید.",
 			faGroup(balance), faGroup(debtThreshold)))
 	}
@@ -572,6 +586,17 @@ func (s *Service) ProcessQueuedSubmit(ctx context.Context, userID, studentID int
 		if balanceNow > debtThreshold {
 			return fmt.Errorf("مانده بدهکاری شما (%s ریال) بیش از حد مجاز (%s ریال) است. ابتدا بدهکاری را کاهش دهید.",
 				faGroup(balanceNow), faGroup(debtThreshold))
+		}
+		// Re-check the payment policy at execution time (race-safe, Next).
+		if payPolicy != finance.PolicyNone {
+			stateNow, err := policyEval.Evaluate(ctx, studentID, termID, stuUniversity)
+			if err != nil || !stateNow.Allowed {
+				msg := "شرایط مالی انتخاب واحد برقرار نیست."
+				if err == nil && stateNow.Error != nil {
+					msg = *stateNow.Error
+				}
+				return errors.New(msg)
+			}
 		}
 
 		var takenUnits float64

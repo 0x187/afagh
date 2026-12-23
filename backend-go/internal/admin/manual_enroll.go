@@ -13,6 +13,7 @@ import (
 
 	"backend-go/internal/enroll"
 	"backend-go/internal/fa"
+	"backend-go/internal/finance"
 	"backend-go/internal/session"
 )
 
@@ -46,6 +47,17 @@ func (s *Service) settingBool(ctx context.Context, key string, fallback bool) bo
 }
 
 // SearchManualStudents: search active students for manual enrollment.
+// policyEvaluator builds the payment-policy evaluator from admin settings.
+func (s *Service) policyEvaluator() *finance.PolicyEvaluator {
+	return finance.NewPolicyEvaluator(s.DB.Pool, settingsGetter{s: s})
+}
+
+type settingsGetter struct{ s *Service }
+
+func (g settingsGetter) Get(ctx context.Context, key string) (string, error) {
+	return g.s.settingValue(ctx, key), nil
+}
+
 func (s *Service) SearchManualStudents(ctx context.Context, user *session.User, cookie, q string) ([]WarningStudentHit, error) {
 	uniID := s.UniversityID(ctx, user, cookie)
 	out := []WarningStudentHit{}
@@ -379,6 +391,12 @@ func (s *Service) ManualEnroll(ctx context.Context, user *session.User, cookie s
 	if len(blocks) > 0 && !in.Override {
 		return 0, fmt.Errorf("اخطار آیین‌نامه: %s — برای صدور مجوز، نادیده‌گرفتن+دلیل را فعال کن.", strings.Join(blocks, "، "))
 	}
+	// Financial gate (0144 policy / manual clearance) — Next manualEnrollAction.
+	finErr := s.policyEvaluator().AssertFinancialClearance(ctx, in.StudentID, offTerm, stuUni)
+	financialBlocked := finErr != ""
+	if financialBlocked && !in.Override {
+		return 0, fmt.Errorf("%s — برای صدور مجوز، نادیده‌گرفتن+دلیل را فعال کن.", finErr)
+	}
 	var overridden any
 	if in.Override {
 		if len(conflicts) > 0 {
@@ -389,6 +407,9 @@ func (s *Service) ManualEnroll(ctx context.Context, user *session.User, cookie s
 		}
 		if allowedMax != nil && curUnits+newUnits > *allowedMax {
 			codes = append(codes, "max_units")
+		}
+		if financialBlocked {
+			codes = append(codes, "financial")
 		}
 		codes = uniqueStrings(codes)
 		b, _ := json.Marshal(codes)
@@ -585,12 +606,18 @@ func (s *Service) BulkEnroll(ctx context.Context, user *session.User, cookie str
 		return nil, errors.New("هیچ دانشجویی با این فیلتر پیدا نشد.")
 	}
 	res := &BulkEnrollResult{Total: len(sids)}
+	// Financial gate per offering term (Next bulkEnrollAction): without
+	// override, only cleared students are inserted; a null-term offering
+	// can never be gated and is refused for everyone.
+	policyEval := s.policyEvaluator()
+	clearedByTerm := map[int64]map[int64]bool{}
 	for _, oid := range offeringIDs {
 		var offUni *int64
+		var offTerm *int64
 		var cap, enrolled int
 		if err := s.DB.Pool.QueryRow(ctx, `
-			select "universityId", coalesce(capacity,0), coalesce("enrolledCount",0) from course_offerings where id = $1`, oid).
-			Scan(&offUni, &cap, &enrolled); err != nil {
+			select "universityId", "termId", coalesce(capacity,0), coalesce("enrolledCount",0) from course_offerings where id = $1`, oid).
+			Scan(&offUni, &offTerm, &cap, &enrolled); err != nil {
 			res.Skipped++
 			continue
 		}
@@ -598,9 +625,26 @@ func (s *Service) BulkEnroll(ctx context.Context, user *session.User, cookie str
 			res.Skipped++
 			continue
 		}
+		if !override && offTerm == nil {
+			res.Skipped += len(sids)
+			continue
+		}
+		var clearedForTerm map[int64]bool
+		if !override {
+			var ok bool
+			clearedForTerm, ok = clearedByTerm[*offTerm]
+			if !ok {
+				clearedForTerm = policyEval.ClearedStudentIDs(ctx, sids, *offTerm, uniID)
+				clearedByTerm[*offTerm] = clearedForTerm
+			}
+		}
 		for _, sid := range sids {
 			if res.Inserted+res.Skipped >= 3000 {
 				break
+			}
+			if !override && clearedForTerm != nil && !clearedForTerm[sid] {
+				res.Skipped++
+				continue
 			}
 			var dup int
 			if err := s.DB.Pool.QueryRow(ctx, `select 1 from enrollments where "studentId" = $1 and "offeringId" = $2 limit 1`, sid, oid).Scan(&dup); err == nil {

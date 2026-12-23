@@ -56,6 +56,7 @@ const StudentDocumentsPage = lazyNamed(() => import('@/routes/student/DocumentsP
 const StudentLessonPlanPage = lazyNamed(() => import('@/routes/student/LessonPlanPage'), 'StudentLessonPlanPage');
 const StudentRequestsPage = lazyNamed(() => import('@/routes/student/RequestsPage'), 'StudentRequestsPage');
 const StudentFinancePage = lazyNamed(() => import('@/routes/student/FinancePage'), 'StudentFinancePage');
+const StudentFinanceTranscriptPage = lazyNamed(() => import('@/routes/student/FinancePage'), 'StudentFinanceTranscriptPage'); // Wave C finance
 const StudentChartPage = lazyNamed(() => import('@/routes/student/ChartPage'), 'StudentChartPage');
 const StudentGraduationPage = lazyNamed(() => import('@/routes/student/GraduationPage'), 'StudentGraduationPage');
 const StudentThesisPage = lazyNamed(() => import('@/routes/student/ThesisPage'), 'StudentThesisPage');
@@ -122,6 +123,16 @@ const AdminStudentStatementPage = lazyNamed(() => import('@/routes/admin/Student
 const AdminPayrollPage = lazyNamed(() => import('@/routes/admin/PayrollPage'), 'AdminPayrollPage');
 const AdminFinanceRulesPage = lazyNamed(() => import('@/routes/admin/FinanceRulesPage'), 'AdminFinanceRulesPage');
 const AdminPosPage = lazyNamed(() => import('@/routes/admin/PosPage'), 'AdminPosPage');
+// ── Wave C finance/accounting pages ──
+const AdminAccountingPage = lazyNamed(() => import('@/routes/admin/AccountingPage'), 'AdminAccountingPage');
+const AdminFinanceBaseDataPage = lazyNamed(() => import('@/routes/admin/FinanceBaseDataPage'), 'AdminFinanceBaseDataPage');
+const AdminFinancePaymentsPage = lazyNamed(() => import('@/routes/admin/FinancePaymentsPages'), 'AdminFinancePaymentsPage');
+const AdminFinanceReconciliationPage = lazyNamed(() => import('@/routes/admin/FinancePaymentsPages'), 'AdminFinanceReconciliationPage');
+const AdminFinanceCourseTuitionPage = lazyNamed(() => import('@/routes/admin/FinancePaymentsPages'), 'AdminFinanceCourseTuitionPage');
+const AdminFinanceDeskPage = lazyNamed(() => import('@/routes/admin/FinanceDeskPage'), 'AdminFinanceDeskPage');
+const AdminFacultyFinancialPage = lazyNamed(() => import('@/routes/admin/FinanceReportsWaveCPages'), 'AdminFacultyFinancialPage');
+const AdminSemesterFinancialPage = lazyNamed(() => import('@/routes/admin/FinanceReportsWaveCPages'), 'AdminSemesterFinancialPage');
+const AdminFinanceOpsHealthPage = lazyNamed(() => import('@/routes/admin/FinanceReportsWaveCPages'), 'AdminFinanceOpsHealthPage');
 const AdminWorkflowsPage = lazyNamed(() => import('@/routes/admin/WorkflowsPage'), 'AdminWorkflowsPage');
 const AdminArchivePage = lazyNamed(() => import('@/routes/admin/ArchivePage'), 'AdminArchivePage');
 const PayrollCoveragePage = lazyNamed(() => import('@/routes/admin/PayrollExtraPages'), 'PayrollCoveragePage');
@@ -278,6 +289,7 @@ export function App() {
           <Route path="student/lesson-plan/:offeringId" element={<StudentLessonPlanPage />} />
           <Route path="student/requests" element={<StudentRequestsPage />} />
           <Route path="student/finance" element={<StudentFinancePage />} />
+          <Route path="student/finance/transcript" element={<StudentFinanceTranscriptPage />} />
           <Route path="student/chart" element={<StudentChartPage />} />
           <Route path="student/graduation" element={<StudentGraduationPage />} />
           <Route path="student/thesis-proposal" element={<StudentThesisPage />} />
@@ -360,6 +372,18 @@ export function App() {
           <Route path="admin/finance/time-control" element={<AdminFinanceAdvancedPage />} />
           <Route path="admin/finance/welfare" element={<AdminWelfarePage />} />
           <Route path="admin/finance/pos" element={<AdminPosPage />} />
+          {/* Wave C finance/accounting */}
+          <Route path="admin/accounting" element={<AdminAccountingPage />} />
+          <Route path="admin/finance/base-data" element={<AdminFinanceBaseDataPage />} />
+          <Route path="admin/finance/payments" element={<AdminFinancePaymentsPage />} />
+          <Route path="admin/finance/reconciliation" element={<AdminFinanceReconciliationPage />} />
+          <Route path="admin/finance/course-tuition" element={<AdminFinanceCourseTuitionPage />} />
+          <Route path="admin/finance/desk" element={<AdminFinanceDeskPage />} />
+          <Route path="admin/finance/coefficients" element={<AdminFinanceRulesPage />} />
+          <Route path="admin/finance/subject-fees" element={<AdminFinanceRulesPage />} />
+          <Route path="admin/finance/reports/faculty-financial" element={<AdminFacultyFinancialPage />} />
+          <Route path="admin/finance/reports/semester-financial" element={<AdminSemesterFinancialPage />} />
+          <Route path="admin/finance/reports/ops-health" element={<AdminFinanceOpsHealthPage />} />
           <Route path="admin/workflows" element={<AdminWorkflowsPage />} />
           <Route path="admin/archive" element={<AdminArchivePage />} />
           <Route path="admin/discipline" element={<AdminDisciplinePage />} />

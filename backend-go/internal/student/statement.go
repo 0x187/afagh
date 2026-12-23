@@ -3,26 +3,23 @@ package student
 
 import (
 	"context"
-	"math"
 	"strings"
 
 	"backend-go/internal/finance"
 )
 
 // StatementCourse is one course's variable-tuition detail in the official document.
-type StatementCourse struct {
-	CourseCode  *string `json:"courseCode"`
-	CourseTitle *string `json:"courseTitle"`
-	Units       float64 `json:"units"`
-	PerUnit     float64 `json:"perUnit"`
-	Amount      float64 `json:"amount"`
-}
+// StatementCourse is the canonical FinanceCourse row (same allocation and
+// educational metadata as the finance transcript).
+type StatementCourse = FinanceCourse
 
 // StatementRow is a term row in the statement: the SAMA display split + canonical numbers.
 type StatementRow struct {
-	TermID    int64  `json:"termId"`
-	TermCode  string `json:"termCode"`
-	TermTitle string `json:"termTitle"`
+	TermID      int64   `json:"termId"`
+	TermCode    string  `json:"termCode"`
+	TermTitle   string  `json:"termTitle"`
+	StatusTitle *string `json:"statusTitle"`
+	StatusCode  *string `json:"statusCode,omitempty"`
 
 	TuitionFixed     float64 `json:"tuitionFixed"`
 	TuitionVariable  float64 `json:"tuitionVariable"`
@@ -35,33 +32,48 @@ type StatementRow struct {
 	POSPayments      float64 `json:"posPayments"`
 	Loans            float64 `json:"loans"`
 
-	Charges           float64 `json:"charges"`
-	Discounts         float64 `json:"discounts"`
-	Sponsorships      float64 `json:"sponsorships"`
-	CanonicalPayments float64 `json:"canonicalPayments"`
-	ChequesCleared    float64 `json:"chequesCleared"`
-	ChequesPending    float64 `json:"chequesPending"`
-	ChequesBounced    float64 `json:"chequesBounced"`
-	CanonicalLoans    float64 `json:"canonicalLoans"`
-	NetPayable        float64 `json:"netPayable"`
-	Balance           float64 `json:"balance"`
+	Charges                  float64                         `json:"charges"`
+	Discounts                float64                         `json:"discounts"`
+	DiscountBreakdown        []finance.DiscountBreakdownItem `json:"discountBreakdown"`
+	Sponsorships             float64                         `json:"sponsorships"`
+	SponsorshipsFromDeposits float64                         `json:"sponsorshipsFromDeposits"`
+	CharityCoverage          float64                         `json:"charityCoverage"`
+	CanonicalPayments        float64                         `json:"canonicalPayments"`
+	ChequesCleared           float64                         `json:"chequesCleared"`
+	ChequesPending           float64                         `json:"chequesPending"`
+	ChequesBounced           float64                         `json:"chequesBounced"`
+	CanonicalLoans           float64                         `json:"canonicalLoans"`
+	NetPayable               float64                         `json:"netPayable"`
+	Balance                  float64                         `json:"balance"`
 
-	Courses      []StatementCourse `json:"courses"`
-	CoursesBasis string            `json:"coursesBasis"`
+	Events                   []FinanceEvent    `json:"events"`
+	Courses                  []StatementCourse `json:"courses"`
+	CoursesBasis             string            `json:"coursesBasis"`
+	TariffGroupCode          *string           `json:"tariffGroupCode"`
+	FixedPriceCode           *string           `json:"fixedPriceCode"`
+	InitialFixedPriceCode    *string           `json:"initialFixedPriceCode"`
+	VariablePriceCode        *string           `json:"variablePriceCode"`
+	InitialVariablePriceCode *string           `json:"initialVariablePriceCode"`
 }
 
-// StatementStudent is the document identity.
+// StatementStudent is the document identity. Name/Code are retained for the
+// existing picker/CSV UI; Finance carries the full transcript identity.
 type StatementStudent struct {
-	Name string `json:"name"`
-	Code string `json:"code"`
+	Name    string         `json:"name"`
+	Code    string         `json:"code"`
+	Finance FinanceStudent `json:"finance"`
 }
 
 // StudentStatement is the full statement response.
 type StudentStatement struct {
-	Rows    []StatementRow   `json:"rows"`
-	Totals  FinanceTotals    `json:"totals"`
-	Balance float64          `json:"balance"`
-	Student StatementStudent `json:"student"`
+	Rows       []StatementRow   `json:"rows"`
+	Totals     FinanceTotals    `json:"totals"`
+	Balance    float64          `json:"balance"`
+	Student    StatementStudent `json:"student"`
+	University UniversityInfo   `json:"university"`
+	IssuedAt   string           `json:"issuedAt"`
+	Cheques    []FinanceCheque  `json:"cheques"`
+	Loans      []FinanceLoan    `json:"loans"`
 }
 
 // GetStudentStatement builds the official statement from the canonical path:
@@ -118,35 +130,13 @@ func (s *Service) GetStudentStatement(ctx context.Context, studentID int64) (*St
 	}
 	balance := finance.LedgerBalance(balanceRows)
 
-	// Course details — the same path as buildTranscriptCourses.
-	termIDs := make([]int64, 0, len(fin.Terms))
-	for _, t := range fin.Terms {
-		termIDs = append(termIDs, t.TermID)
-	}
-	tariffMap := map[int64][]tuitionTariffLine{}
-	engineMap := map[int64][]tuitionCourseLine{}
-	if s.Tuition != nil {
-		for id, lines := range s.Tuition.ComputeTariffCourseLinesForTerms(ctx, studentID, termIDs) {
-			out := make([]tuitionTariffLine, 0, len(lines))
-			for _, l := range lines {
-				out = append(out, tuitionTariffLine{Code: l.CourseCode, Title: l.CourseTitle, Units: l.Units, Amount: l.Amount})
-			}
-			tariffMap[id] = out
-		}
-		for id, lines := range s.Tuition.ComputeCourseTuitionForTerms(ctx, studentID, termIDs) {
-			out := make([]tuitionCourseLine, 0, len(lines))
-			for _, l := range lines {
-				out = append(out, tuitionCourseLine{Code: l.CourseCode, Title: l.CourseTitle, Units: l.Units, Amount: l.Amount})
-			}
-			engineMap[id] = out
-		}
-	}
-
 	out := &StudentStatement{
-		Rows:    []StatementRow{},
-		Totals:  fin.Totals,
-		Balance: balance,
-		Student: StatementStudent{Name: fin.Student.FullName, Code: fin.Student.StudentCode},
+		Rows: []StatementRow{}, Totals: fin.Totals, Balance: balance,
+		Student: StatementStudent{
+			Name: fin.Student.FullName, Code: fin.Student.StudentCode, Finance: fin.Student,
+		},
+		University: fin.University, IssuedAt: fin.IssuedAt,
+		Cheques: fin.Cheques, Loans: fin.Loans,
 	}
 	for _, st := range fin.Terms {
 		byType := byTermType[st.TermID]
@@ -160,98 +150,34 @@ func (s *Service) GetStudentStatement(ctx context.Context, studentID int64) (*St
 		if st.TermCode != nil {
 			termCode = *st.TermCode
 		}
-		tariff, tariffOK := tariffMap[st.TermID]
-		var courses []StatementCourse
-		basis := "LEDGER"
-		if tariffOK {
-			courses = allocateStatementCourses(tariff, get("TUITION_VARIABLE"))
-			basis = "TARIFF"
-		} else {
-			courses = allocateStatementCourses(engineMap[st.TermID], get("TUITION_VARIABLE"))
+		courses := st.Courses
+		if courses == nil {
+			courses = []StatementCourse{}
+		}
+		basis := st.CoursesBasis
+		if basis == "" {
+			basis = "LEDGER"
 		}
 		out.Rows = append(out.Rows, StatementRow{
 			TermID: st.TermID, TermCode: termCode, TermTitle: st.TermTitle,
+			StatusTitle: st.StatusTitle, StatusCode: st.StatusCode,
 			TuitionFixed: get("TUITION_FIXED"), TuitionVariable: get("TUITION_VARIABLE"),
 			DiscountFixed: get("DISCOUNT_FIXED"), DiscountVariable: get("DISCOUNT_VARIABLE"),
 			SubjectAdditive: get("SUBJECT_ADDITIVE"), SubjectDeductive: get("SUBJECT_DEDUCTIVE"),
 			Sponsorship: get("SPONSORSHIP"), Payments: get("PAYMENT"), POSPayments: get("POS_PAYMENT"),
 			Loans:   get("LOAN"),
-			Charges: st.Charges, Discounts: st.Discounts, Sponsorships: st.Sponsorships,
+			Charges: st.Charges, Discounts: st.Discounts, DiscountBreakdown: st.DiscountBreakdown,
+			Sponsorships: st.Sponsorships, SponsorshipsFromDeposits: st.SponsorshipsFromDeposits,
+			CharityCoverage:   st.CharityCoverage,
 			CanonicalPayments: st.Payments, ChequesCleared: st.ChequesCleared,
 			ChequesPending: st.ChequesPending, ChequesBounced: st.ChequesBounced,
 			CanonicalLoans: st.Loans, NetPayable: st.NetPayable, Balance: st.Balance,
-			Courses: courses, CoursesBasis: basis,
+			Events: st.Events, Courses: courses, CoursesBasis: basis,
+			TariffGroupCode: st.TariffGroupCode, FixedPriceCode: st.FixedPriceCode,
+			InitialFixedPriceCode:    st.InitialFixedPriceCode,
+			VariablePriceCode:        st.VariablePriceCode,
+			InitialVariablePriceCode: st.InitialVariablePriceCode,
 		})
 	}
 	return out, nil
-}
-
-type tuitionTariffLine struct {
-	Code   string
-	Title  string
-	Units  float64
-	Amount float64
-}
-
-type tuitionCourseLine struct {
-	Code   string
-	Title  string
-	Units  float64
-	Amount float64
-}
-
-// allocateStatementCourses distributes the ledger's "variable tuition" amount across courses
-// proportionally to the weights (tariff/engine amount, or units when all are zero).
-func allocateStatementCourses[T interface {
-	courseFields() (string, string, float64, float64)
-}](lines []T, target float64) []StatementCourse {
-	if len(lines) == 0 {
-		return []StatementCourse{}
-	}
-	weights := make([]float64, len(lines))
-	units := make([]float64, len(lines))
-	codes := make([]string, len(lines))
-	titles := make([]string, len(lines))
-	anyWeight := false
-	for i, l := range lines {
-		c, t, u, a := l.courseFields()
-		codes[i], titles[i], units[i], weights[i] = c, t, u, a
-		if a > 0 {
-			anyWeight = true
-		}
-	}
-	var shares []float64
-	if target > 0 {
-		w := weights
-		if !anyWeight {
-			w = units
-		}
-		shares = finance.AllocateWeightedShares(w, target)
-	} else {
-		shares = make([]float64, len(lines))
-		for i, v := range weights {
-			shares[i] = math.Floor(v + 0.5)
-		}
-	}
-	out := make([]StatementCourse, len(lines))
-	for i := range lines {
-		perUnit := 0.0
-		if units[i] > 0 {
-			perUnit = math.Floor(shares[i]/units[i] + 0.5)
-		}
-		code, title := codes[i], titles[i]
-		out[i] = StatementCourse{
-			CourseCode: &code, CourseTitle: &title,
-			Units: units[i], PerUnit: perUnit, Amount: shares[i],
-		}
-	}
-	return out
-}
-
-func (l tuitionTariffLine) courseFields() (string, string, float64, float64) {
-	return l.Code, l.Title, l.Units, l.Amount
-}
-
-func (l tuitionCourseLine) courseFields() (string, string, float64, float64) {
-	return l.Code, l.Title, l.Units, l.Amount
 }

@@ -144,6 +144,60 @@ func (e *Engine) findActiveTuitionOverride(ctx context.Context, studentID, termI
 	return global, nil
 }
 
+// CourseModeRow is one course_modes row (migration 0150).
+type CourseModeRow struct {
+	Code           string
+	AppliesTuition *float64
+}
+
+// TuitionAppliesForMode ports finance-rules/course-modes.ts: blank/unknown
+// mode, empty table, or no matching code all mean tuition applies; only a
+// matching row with appliesTuition = 0 is exempt.
+func TuitionAppliesForMode(modeCode *string, rows []CourseModeRow) bool {
+	m := ""
+	if modeCode != nil {
+		m = strings.ToLower(strings.TrimSpace(*modeCode))
+	}
+	if m == "" || len(rows) == 0 {
+		return true
+	}
+	for _, r := range rows {
+		if strings.ToLower(strings.TrimSpace(r.Code)) == m {
+			return r.AppliesTuition == nil || *r.AppliesTuition != 0
+		}
+	}
+	return true
+}
+
+// loadPerCourseOverrides: active student_course_tuition_overrides for the
+// student, term-specific or all-terms; latest row wins per course. A missing
+// table must not break tuition calculation (Next try/catch).
+func (e *Engine) loadPerCourseOverrides(ctx context.Context, studentID, termID int64) map[int64]float64 {
+	out := map[int64]float64{}
+	rows, err := e.Pool.Query(ctx, `
+		select "courseId", "termId", "perUnitAmount"::float8
+		  from student_course_tuition_overrides
+		 where "studentId" = $1 and "isActive" = 1
+		 order by id`, studentID)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var courseID int64
+		var rowTerm *int64
+		var rate float64
+		if rows.Scan(&courseID, &rowTerm, &rate) != nil {
+			continue
+		}
+		if rowTerm != nil && *rowTerm != termID {
+			continue
+		}
+		out[courseID] = rate
+	}
+	return out
+}
+
 func (e *Engine) coefficientForTerm(ctx context.Context, termID int64) (fixed, variable float64) {
 	fixed, variable = 1, 1
 	var f, v *float64
@@ -242,6 +296,7 @@ func (e *Engine) ComputeTermTuition(ctx context.Context, studentID, termID int64
 		return nil, err
 	}
 	override, _ := e.findActiveTuitionOverride(ctx, studentID, termID)
+	perCourseOverrides := e.loadPerCourseOverrides(ctx, studentID, termID)
 	overrideRate := 0.0
 	if override != nil {
 		overrideRate = override.PerUnitAmount
@@ -266,7 +321,7 @@ func (e *Engine) ComputeTermTuition(ctx context.Context, studentID, termID int64
 
 	// The student's registered courses in this term (excluding the transferred course — its tuition is handled elsewhere).
 	rows, err := e.Pool.Query(ctx, `
-		select c.code, c.title, c.units::float8, c."theoreticalUnits"::float8, c."practicalUnits"::float8,
+		select c.id, c.code, c.title, c.units::float8, c."theoreticalUnits"::float8, c."practicalUnits"::float8,
 		       c."courseType", coalesce(o."offeringType",'NORMAL')
 		  from enrollments en
 		  join course_offerings o on o.id = en."offeringId"
@@ -278,13 +333,23 @@ func (e *Engine) ComputeTermTuition(ctx context.Context, studentID, termID int64
 	lines := []TuitionLine{}
 	variableTuition := 0.0
 	for rows.Next() {
+		var courseID int64
 		var code, title, offeringType string
 		var units float64
 		var theoreticalUnits, practicalUnits *float64
 		var courseType *string
-		if err := rows.Scan(&code, &title, &units, &theoreticalUnits, &practicalUnits, &courseType, &offeringType); err != nil {
+		if err := rows.Scan(&courseID, &code, &title, &units, &theoreticalUnits, &practicalUnits, &courseType, &offeringType); err != nil {
 			continue
 		}
+		// ① Per-course special tuition (highest priority).
+		if courseRate, ok := perCourseOverrides[courseID]; ok {
+			amount := mulberryRound(units * courseRate)
+			variableTuition += amount
+			lines = append(lines, TuitionLine{CourseCode: code, CourseTitle: title, OfferingType: offeringType,
+				Units: units, PerUnit: courseRate, Amount: amount})
+			continue
+		}
+		// ② Student special formula.
 		if override != nil {
 			amount := mulberryRound(units * overrideRate)
 			variableTuition += amount
@@ -376,7 +441,8 @@ func (e *Engine) ChargeTermTuition(ctx context.Context, studentID, termID int64,
 	defer tx.Rollback(ctx)
 
 	var uniID *int64
-	if err := tx.QueryRow(ctx, `select "universityId" from students where id = $1`, studentID).Scan(&uniID); err != nil {
+	var studyingMode *string
+	if err := tx.QueryRow(ctx, `select "universityId", "studyingMode" from students where id = $1`, studentID).Scan(&uniID, &studyingMode); err != nil {
 		return 0, 0, errors.New("دانشجو یافت نشد")
 	}
 	if uniID == nil {
@@ -387,6 +453,35 @@ func (e *Engine) ChargeTermTuition(ctx context.Context, studentID, termID int64,
 		select id from student_ledger
 		 where "studentId" = $1 and "termId" = $2 and "transactionType" = 'TUITION_CHARGE'
 		 for update`, studentID, termID).Scan(&existingID)
+
+	// Course-mode exemption gate (0150): exempt mode gets no TUITION_CHARGE;
+	// a previous charge is zeroed. Fail-soft if course_modes is absent.
+	if modeRows, merr := tx.Query(ctx, `
+		select code, "appliesTuition"::float8 from course_modes
+		 where "universityId" = $1 or "universityId" is null`, *uniID); merr == nil {
+		modes := []CourseModeRow{}
+		for modeRows.Next() {
+			var r CourseModeRow
+			if modeRows.Scan(&r.Code, &r.AppliesTuition) == nil {
+				modes = append(modes, r)
+			}
+		}
+		modeRows.Close()
+		if !TuitionAppliesForMode(studyingMode, modes) {
+			mode := "—"
+			if studyingMode != nil {
+				mode = *studyingMode
+			}
+			if err == nil {
+				if _, uerr := tx.Exec(ctx, `
+					update student_ledger set amount = 0, description = $2 where id = $1`,
+					existingID, fmt.Sprintf("معاف از سیستم شهریه — کد دوره «%s»", mode)); uerr != nil {
+					return 0, 0, uerr
+				}
+			}
+			return 0, 0, tx.Commit(ctx)
+		}
+	}
 
 	if amount == 0 && err != nil {
 		return 0, t.TotalTuition, tx.Commit(ctx)

@@ -9,13 +9,16 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber } from '@/lib/fa';
 import {
+  computeGradeFromComponents,
   finalizeGrades,
   getGrades,
   requestGradeFinalizeOTP,
   requestUnfinalize,
   resolveAppeal,
   saveGrade,
+  saveGradeComponent,
   submitGradesTemporary,
+  type GradeComponentField,
   type GradeOffering,
   type GradeStudent,
 } from '@/lib/professor-api';
@@ -30,60 +33,67 @@ const STATUS_FA: Record<string, string> = {
   APPEALED: 'اعتراض',
 };
 
-const FIELDS = [
-  { key: 'midterm', label: 'میان‌ترم', rubric: 'midterm' },
-  { key: 'homework', label: 'تکالیف', rubric: 'homework' },
-  { key: 'participation', label: 'فعالیت', rubric: 'participation' },
-  { key: 'practical', label: 'عملی', rubric: 'practical' },
-  { key: 'finalExam', label: 'پایان‌ترم', rubric: 'finalExam' },
-] as const;
+const FIELDS: { key: GradeComponentField; label: string; rubric: string }[] = [
+  { key: 'midtermScore', label: 'میان‌ترم', rubric: 'midterm' },
+  { key: 'homeworkScore', label: 'تکالیف', rubric: 'homework' },
+  { key: 'participationScore', label: 'فعالیت', rubric: 'participation' },
+  { key: 'practicalScore', label: 'عملی', rubric: 'practical' },
+  { key: 'finalExamScore', label: 'پایان‌ترم', rubric: 'finalExam' },
+];
 
-type Components = Record<string, number | undefined>;
-
-function storageKey(offeringId: number, studentId: number) {
-  return `afagh.grades.${offeringId}.${studentId}`;
-}
-
-function loadComponents(offeringId: number, studentId: number): Components {
-  try {
-    const raw = sessionStorage.getItem(storageKey(offeringId, studentId));
-    return raw ? (JSON.parse(raw) as Components) : {};
-  } catch {
-    return {};
-  }
-}
+const CO_FIELDS: { key: GradeComponentField; label: string }[] = [
+  { key: 'theoryProfScore', label: 'نمرهٔ استاد تئوری' },
+  { key: 'labProfScore', label: 'نمرهٔ استاد عملی' },
+];
 
 function StudentRow({
   offering,
   student,
   disabled,
   onSave,
+  onSaveComponent,
+  onCompute,
 }: {
   offering: GradeOffering;
   student: GradeStudent;
   disabled: boolean;
   onSave: (value: number | null) => void;
+  onSaveComponent: (field: GradeComponentField, value: number | null) => void;
+  onCompute: () => void;
 }) {
   const [value, setValue] = useState(student.gradeValue == null ? '' : String(student.gradeValue));
   const [open, setOpen] = useState(false);
-  const [components, setComponents] = useState<Components>(() => loadComponents(offering.id, student.studentId));
+  // Components are server-persisted (0143); local state only mirrors inputs.
+  const [components, setComponents] = useState<Partial<Record<GradeComponentField, string>>>({});
 
   useEffect(() => {
     setValue(student.gradeValue == null ? '' : String(student.gradeValue));
   }, [student.gradeValue]);
 
+  useEffect(() => {
+    const next: Partial<Record<GradeComponentField, string>> = {};
+    for (const f of [...FIELDS, ...CO_FIELDS]) {
+      const v = student[f.key];
+      next[f.key] = v == null ? '' : String(v);
+    }
+    setComponents(next);
+  }, [student]);
+
   const total = useMemo(() => {
+    if (offering.isCoTaught) return null;
     let sum = 0;
     let seen = false;
     for (const f of FIELDS) {
-      const v = components[f.key];
-      if (v === undefined || Number.isNaN(v)) continue;
+      const raw = components[f.key];
+      if (raw === undefined || raw === '') continue;
+      const v = Number(raw);
+      if (Number.isNaN(v)) continue;
       const cap = (offering.rubric as unknown as Record<string, number>)[f.rubric] ?? 20;
       sum += Math.min(Math.max(0, v), cap);
       seen = true;
     }
     return seen ? Math.min(20, Math.round(sum * 100) / 100) : null;
-  }, [components, offering.rubric]);
+  }, [components, offering.isCoTaught, offering.rubric]);
 
   function commit() {
     const raw = value.trim();
@@ -95,6 +105,20 @@ function StudentRow({
     if (!Number.isFinite(n) || n < 0 || n > 20) return;
     onSave(Math.round(n * 100) / 100);
   }
+
+  function commitComponent(field: GradeComponentField) {
+    const raw = (components[field] ?? '').trim();
+    if (raw === '') {
+      if (student[field] != null) onSaveComponent(field, null);
+      return;
+    }
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 20) return;
+    const rounded = Math.round(n * 100) / 100;
+    if (student[field] !== rounded) onSaveComponent(field, rounded);
+  }
+
+  const fields = offering.isCoTaught ? CO_FIELDS.map((f) => ({ ...f, rubric: '' })) : FIELDS;
 
   return (
     <>
@@ -132,27 +156,27 @@ function StudentRow({
         <tr className="border-b border-border/50 bg-muted/30">
           <td colSpan={5} className="p-2">
             <div className="flex flex-wrap items-end gap-2">
-              {FIELDS.map((f) => {
-                const cap = (offering.rubric as unknown as Record<string, number>)[f.rubric] ?? 0;
+              {fields.map((f) => {
+                const cap = offering.isCoTaught
+                  ? 20
+                  : ((offering.rubric as unknown as Record<string, number>)[f.rubric] ?? 0);
+                const partnerField = offering.isCoTaught && (
+                  (offering.coTaughtRole === 'THEORY' && f.key === 'labProfScore')
+                  || (offering.coTaughtRole === 'LAB' && f.key === 'theoryProfScore'));
                 return (
-                  <div key={f.key} className="w-20">
+                  <div key={f.key} className="w-24">
                     <label className="block text-[10px] font-bold text-muted-foreground">{f.label} (از {faNumber(cap)})</label>
                     <Input
                       type="number"
                       min={0}
-                      max={cap}
+                      max={20}
                       step="0.25"
+                      disabled={disabled || partnerField}
                       value={components[f.key] ?? ''}
-                      onChange={(e) => {
-                        const next = { ...components, [f.key]: e.target.value === '' ? undefined : Number(e.target.value) };
-                        setComponents(next);
-                        try {
-                          // Draft components are per-tab working data; sessionStorage
-                          // avoids leaving grade drafts on shared devices after logout.
-                          sessionStorage.setItem(storageKey(offering.id, student.studentId), JSON.stringify(next));
-                        } catch {
-                          /* storage is unavailable */
-                        }
+                      onChange={(e) => setComponents((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                      onBlur={() => commitComponent(f.key)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
                       }}
                       className="mt-1 h-7 text-center text-xs"
                     />
@@ -160,15 +184,13 @@ function StudentRow({
                 );
               })}
               <div className="ms-auto flex items-end gap-2">
-                <span className="rounded-lg bg-secondary px-2.5 py-1.5 font-mono text-xs font-black">
-                  جمع: {total == null ? '—' : faNumber(total)}
-                </span>
-                <Button size="sm" variant="outline" disabled={disabled || total == null} onClick={() => {
-                  if (total == null) return;
-                  setValue(String(total));
-                  onSave(total);
-                }}>
-                  اعمال به نمره
+                {!offering.isCoTaught ? (
+                  <span className="rounded-lg bg-secondary px-2.5 py-1.5 font-mono text-xs font-black">
+                    جمع: {total == null ? '—' : faNumber(total)}
+                  </span>
+                ) : null}
+                <Button size="sm" variant="outline" disabled={disabled} onClick={onCompute}>
+                  محاسبهٔ نمرهٔ نهایی از اجزا
                 </Button>
               </div>
             </div>
@@ -202,6 +224,23 @@ export function ProfessorGradesPage() {
     mutationFn: ({ studentId, value }: { studentId: number; value: number | null }) => saveGrade(offering!.id, studentId, value),
     onSuccess: async () => {
       setMsg('نمره ذخیره شد.');
+      await refresh();
+    },
+    onError: (e: Error) => setMsg(e.message),
+  });
+  const componentMut = useMutation({
+    mutationFn: ({ studentId, field, value }: { studentId: number; field: GradeComponentField; value: number | null }) =>
+      saveGradeComponent(offering!.id, studentId, field, value, offering!.isCoTaught, offering!.coTaughtRole),
+    onSuccess: async () => {
+      setMsg('جزء نمره ذخیره و نمرهٔ نهایی بازمحاسبه شد (پیش‌نویس).');
+      await refresh();
+    },
+    onError: (e: Error) => setMsg(e.message),
+  });
+  const computeMut = useMutation({
+    mutationFn: ({ studentId }: { studentId: number }) => computeGradeFromComponents(offering!.id, studentId),
+    onSuccess: async (r) => {
+      setMsg(r.message);
       await refresh();
     },
     onError: (e: Error) => setMsg(e.message),
@@ -395,8 +434,10 @@ export function ProfessorGradesPage() {
                       key={st.studentId}
                       offering={offering}
                       student={st}
-                      disabled={locked || saveMut.isPending}
+                      disabled={locked || saveMut.isPending || componentMut.isPending || computeMut.isPending}
                       onSave={(value) => saveMut.mutate({ studentId: st.studentId, value })}
+                      onSaveComponent={(field, value) => componentMut.mutate({ studentId: st.studentId, field, value })}
+                      onCompute={() => computeMut.mutate({ studentId: st.studentId })}
                     />
                   ))}
                 </tbody>

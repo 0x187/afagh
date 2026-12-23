@@ -12,7 +12,14 @@ import { ClassroomManager } from './ClassroomManager';
 
 // System settings, ported from admin/settings (keys registered in the Go service).
 
+const SETTING_META: Record<string, { group: string; label: string; help: string }> = {
+  PAY_PROVIDER: { group: 'درگاه پرداخت', label: 'درگاه پرداخت', help: 'مثال: BEHPARDAKHT_MELLAT / SAMAN / PARSIAN' },
+  ENROLLMENT_DEBT_THRESHOLD: { group: 'شهریه و امور مالی', label: 'آستانهٔ بدهی مجاز در انتخاب واحد (ریال)', help: 'حداکثر بدهی‌ای که با وجود آن دانشجو مجاز به ثبت‌نامی نهایی است؛ ۰ = تسویه‌کامل لازم است' },
+  ENROLLMENT_PAYMENT_POLICY: { group: 'شهریه و امور مالی', label: 'سیاست قفل مالی انتخاب واحد', help: 'NONE | FIXED_TUITION (شهریهٔ ثابت همان ترم) | ADVANCE_BY_DEGREE (علیالحسابِ مقطع) | PREVIOUS_DEBT_AND_NEW (بدهی قبلی + ثابت یا علیالحساب جدید) — مقدار ناشناخته = NONE' },
+};
+
 function groupOf(key: string): string {
+  if (SETTING_META[key]) return SETTING_META[key].group;
   if (key.startsWith('BBB_')) return 'کلاس مجازی';
   if (key.startsWith('CONTRACT_') || key.startsWith('HOURLY_')) return 'قرارداد و حق‌التدریس';
   if (key.startsWith('EVAL_') || key.startsWith('PERF_') || key.startsWith('BI_')) return 'ارزشیابی و عملکرد';
@@ -79,7 +86,9 @@ export function AdminSettingsPage() {
             {list.map((s) => (
               <div key={s.key} className="flex flex-wrap items-center gap-2">
                 <div className="min-w-52 flex-1">
-                  <p className="font-mono text-[11px] font-bold" dir="ltr">{s.key}</p>
+                  <p className="text-[11px] font-bold">{SETTING_META[s.key]?.label ?? <span className="font-mono" dir="ltr">{s.key}</span>}</p>
+                  {SETTING_META[s.key] ? <p className="font-mono text-[10px] text-muted-foreground" dir="ltr">{s.key}</p> : null}
+                  {SETTING_META[s.key]?.help ? <p className="text-[10px] text-muted-foreground">{SETTING_META[s.key].help}</p> : null}
                   <p className="text-[10px] text-muted-foreground">
                     پیش‌فرض: <span dir="ltr" className="font-mono">{s.default === '' ? '—' : s.default}</span>
                     {' · منبع: '}

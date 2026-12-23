@@ -78,10 +78,23 @@ func termYearOf(termYear *int, termCode string) int {
 // A term whose year's tariff is missing is absent from the result (missing key) so the caller
 // falls back to the unified engine — exactly like buildTranscriptCourses.
 func (e *Engine) ComputeTariffCourseLinesForTerms(ctx context.Context, studentID int64, termIDs []int64) map[int64][]TariffLine {
+	lines, _ := e.ComputeTariffCourseLinesForTermsWithMeta(ctx, studentID, termIDs)
+	return lines
+}
+
+// ComputeTariffCourseLinesForTermsWithMeta additionally returns each term's
+// tariff group code (most frequent tuition_term_tariff.uPriceCode for the
+// term year), mirroring computeTariffCourseLinesForTerms(..., meta) in Next.
+// Requested positive term IDs are present with nil when no group is known.
+func (e *Engine) ComputeTariffCourseLinesForTermsWithMeta(ctx context.Context, studentID int64, termIDs []int64) (map[int64][]TariffLine, map[int64]*string) {
 	out := map[int64][]TariffLine{}
+	groupCodes := map[int64]*string{}
 	ids := uniquePositive(termIDs)
+	for _, id := range ids {
+		groupCodes[id] = nil
+	}
 	if len(ids) == 0 {
-		return out
+		return out, groupCodes
 	}
 
 	var majorID, universityID *int64
@@ -89,10 +102,10 @@ func (e *Engine) ComputeTariffCourseLinesForTerms(ctx context.Context, studentID
 	if err := e.Pool.QueryRow(ctx, `
 		select "majorId", "entryYear", "universityId" from students where id = $1`, studentID).
 		Scan(&majorID, &entryYear, &universityID); err != nil {
-		return out
+		return out, groupCodes
 	}
 	if majorID == nil || entryYear == nil || universityID == nil {
-		return out
+		return out, groupCodes
 	}
 
 	type termRow struct {
@@ -102,7 +115,7 @@ func (e *Engine) ComputeTariffCourseLinesForTerms(ctx context.Context, studentID
 	codeByID := map[int64]string{}
 	trows, err := e.Pool.Query(ctx, `select id, coalesce("termCode",'') from academic_terms where id = any($1)`, ids)
 	if err != nil {
-		return out
+		return out, groupCodes
 	}
 	for trows.Next() {
 		var t termRow
@@ -114,25 +127,28 @@ func (e *Engine) ComputeTariffCourseLinesForTerms(ctx context.Context, studentID
 	}
 	trows.Close()
 	if len(codeByID) == 0 {
-		return out
+		return out, groupCodes
 	}
 
 	// Rates: the matching key is the "tariff year" (the Sama rate is annual, not per semester).
 	byYear := map[int]map[int]TariffRate{}
+	groupVotes := map[int]map[string]int{}
+	groupOrder := map[int][]string{}
 	rrows, err := e.Pool.Query(ctx, `
-		select "termYear", "termCode", "maliType", "thPrice"::float8, "opPrice"::float8
+		select "termYear", "termCode", "maliType", "thPrice"::float8, "opPrice"::float8, "uPriceCode"
 		  from tuition_term_tariff
 		 where "universityId" = $1 and "majorId" = $2 and "entryYear" = $3`,
 		*universityID, *majorID, *entryYear)
 	if err != nil {
-		return out
+		return out, groupCodes
 	}
 	for rrows.Next() {
 		var termYear *int
 		var termCode string
 		var maliType int
 		var th, op float64
-		if err := rrows.Scan(&termYear, &termCode, &maliType, &th, &op); err != nil {
+		var uPriceCode *string
+		if err := rrows.Scan(&termYear, &termCode, &maliType, &th, &op, &uPriceCode); err != nil {
 			continue
 		}
 		year := termYearOf(termYear, termCode)
@@ -145,10 +161,43 @@ func (e *Engine) ComputeTariffCourseLinesForTerms(ctx context.Context, studentID
 			byYear[year] = m
 		}
 		m[maliType] = TariffRate{TH: th, OP: op}
+		if uPriceCode != nil {
+			code := strings.TrimSpace(*uPriceCode)
+			if code != "" {
+				votes := groupVotes[year]
+				if votes == nil {
+					votes = map[string]int{}
+					groupVotes[year] = votes
+				}
+				if votes[code] == 0 {
+					groupOrder[year] = append(groupOrder[year], code)
+				}
+				votes[code]++
+			}
+		}
 	}
 	rrows.Close()
+	groupByYear := map[int]string{}
+	for year, votes := range groupVotes {
+		best, bestN := "", 0
+		for _, code := range groupOrder[year] {
+			if votes[code] > bestN {
+				best, bestN = code, votes[code]
+			}
+		}
+		if best != "" {
+			groupByYear[year] = best
+		}
+	}
+	for termID, code := range codeByID {
+		year, _ := strconv.Atoi(code[:minInt(4, len(code))])
+		if group, ok := groupByYear[year]; ok {
+			g := group
+			groupCodes[termID] = &g
+		}
+	}
 	if len(byYear) == 0 {
-		return out
+		return out, groupCodes
 	}
 
 	// Semesters whose year's tariff exists are "covered", even with no courses.
@@ -169,7 +218,7 @@ func (e *Engine) ComputeTariffCourseLinesForTerms(ctx context.Context, studentID
 		 where en."studentId" = $1 and o."termId" = any($2) and en."sourceUniversityId" is null`,
 		studentID, ids)
 	if err != nil {
-		return out
+		return out, groupCodes
 	}
 	defer erows.Close()
 	for erows.Next() {
@@ -205,7 +254,7 @@ func (e *Engine) ComputeTariffCourseLinesForTerms(ctx context.Context, studentID
 			PerUnit: perUnit, Amount: amount,
 		})
 	}
-	return out
+	return out, groupCodes
 }
 
 func uniquePositive(ids []int64) []int64 {

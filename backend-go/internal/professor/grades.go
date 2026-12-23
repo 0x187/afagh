@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +29,14 @@ type GradeStudent struct {
 	GradeValue   *float64 `json:"gradeValue"`
 	GradeStatus  string   `json:"status"`
 	SamaCode     *string  `json:"samaGradeStatusCode"`
+	// Grade components (migration 0143); nil = not recorded.
+	MidtermScore       *float64 `json:"midtermScore"`
+	FinalExamScore     *float64 `json:"finalExamScore"`
+	HomeworkScore      *float64 `json:"homeworkScore"`
+	ParticipationScore *float64 `json:"participationScore"`
+	TheoryProfScore    *float64 `json:"theoryProfScore"`
+	LabProfScore       *float64 `json:"labProfScore"`
+	PracticalScore     *float64 `json:"practicalScore"`
 }
 
 // GradeAppeal is a student appeal.
@@ -172,7 +181,9 @@ func (s *Service) GetGrades(ctx context.Context, userID int64, cookie *int64) (*
 	srows, err := s.DB.Pool.Query(ctx, `
 		select e.id, e."offeringId", e."studentId", st."studentCode",
 		       coalesce(u."firstName" || ' ' || u."lastName",''),
-		       st."entryYear", e."gradeValue", coalesce(e."gradeStatus",'PENDING'), e."samaGradeStatusCode"
+		       st."entryYear", e."gradeValue", coalesce(e."gradeStatus",'PENDING'), e."samaGradeStatusCode",
+		       e."midtermScore", e."finalExamScore", e."homeworkScore", e."participationScore",
+		       e."theoryProfScore", e."labProfScore", e."practicalScore"
 		  from enrollments e
 		  join students st on st.id = e."studentId"
 		  join users u on u.id = st."userId"
@@ -185,7 +196,9 @@ func (s *Service) GetGrades(ctx context.Context, userID int64, cookie *int64) (*
 	for srows.Next() {
 		var gs GradeStudent
 		if err := srows.Scan(&gs.EnrollmentID, &gs.OfferingID, &gs.StudentID, &gs.StudentCode,
-			&gs.FullName, &gs.EntryYear, &gs.GradeValue, &gs.GradeStatus, &gs.SamaCode); err == nil {
+			&gs.FullName, &gs.EntryYear, &gs.GradeValue, &gs.GradeStatus, &gs.SamaCode,
+			&gs.MidtermScore, &gs.FinalExamScore, &gs.HomeworkScore, &gs.ParticipationScore,
+			&gs.TheoryProfScore, &gs.LabProfScore, &gs.PracticalScore); err == nil {
 			gs.FullName = strings.TrimSpace(gs.FullName)
 			studentsByOffering[gs.OfferingID] = append(studentsByOffering[gs.OfferingID], gs)
 		}
@@ -296,36 +309,12 @@ func (s *Service) logGradeChange(ctx context.Context, enrollmentID, studentID, o
 		enrollmentID, studentID, offeringID, oldValue, newValue, oldStatus, newStatus, userID, reason)
 }
 
-// SaveScore stores one student's final score (DRAFT) with a final lock.
+// SaveScore stores one student's explicit final score (DRAFT).
+// Delegates to SaveGradeField so deadline/finalize-lock/status gates match
+// Next saveGradeAction.
 func (s *Service) SaveScore(ctx context.Context, userID, offeringID, studentID int64, value *float64) error {
-	st, err := s.ResolveStaff(ctx, userID)
-	if err != nil || st == nil {
-		return errNoStaff
-	}
-	owned, err := s.ownsOffering(ctx, st.ID, offeringID)
-	if err != nil || !owned {
-		return err
-	}
-	var finalizedAt *time.Time
-	_ = s.DB.Pool.QueryRow(ctx, `select "gradesFinalizedAt" from course_offerings where id = $1`, offeringID).Scan(&finalizedAt)
-	if finalizedAt != nil {
-		return errors.New("نمرات این ارائه نهایی شده است؛ تغییر فقط با بازگشایی توسط مدیر.")
-	}
-	if value != nil && (*value < 0 || *value > 20) {
-		return errors.New("نمره باید بین ۰ تا ۲۰ باشد.")
-	}
-	var enrollmentID int64
-	err = s.DB.Pool.QueryRow(ctx, `
-		select id from enrollments where "offeringId" = $1 and "studentId" = $2 limit 1`, offeringID, studentID).Scan(&enrollmentID)
-	if err != nil {
-		return errors.New("دانشجو در این درس ثبت‌نام نشده است.")
-	}
-	if _, err := s.DB.Pool.Exec(ctx, `
-		update enrollments set "gradeValue" = $1, "gradeStatus" = 'DRAFT' where id = $2`, value, enrollmentID); err != nil {
-		return err
-	}
-	s.logGradeChange(ctx, enrollmentID, studentID, offeringID, "DRAFT", value, "DRAFT", "ویرایش نمره توسط استاد", userID)
-	return nil
+	_, err := s.SaveGradeField(ctx, userID, offeringID, studentID, "calculatedFinalScore", value, false, "")
+	return err
 }
 
 // SubmitTemporary registers all course scores provisionally.
@@ -517,10 +506,11 @@ func (s *Service) Finalize(ctx context.Context, userID, offeringID int64, code s
 
 // ResolveAppeal handles the appeal.
 type AppealDecision struct {
-	AppealID int64    `json:"appealId"`
-	Decision string   `json:"decision"`
-	NewGrade *float64 `json:"newGrade"`
-	Reply    string   `json:"reply"`
+	AppealID   int64             `json:"appealId"`
+	Decision   string            `json:"decision"`
+	NewGrade   *float64          `json:"newGrade"`
+	Reply      string            `json:"reply"`
+	Components *AppealComponents `json:"components"`
 }
 
 // ResolveAppealAction ports resolveAppealAction.
@@ -559,6 +549,26 @@ func (s *Service) ResolveAppealAction(ctx context.Context, userID int64, input A
 	if err != nil || !owned {
 		return errors.New("شما استاد مسئول این درس نیستید.")
 	}
+	if input.Decision == "ACCEPTED" {
+		var gradeStatus *string
+		_ = s.DB.Pool.QueryRow(ctx, `select "gradeStatus" from enrollments where id = $1`, enrollmentID).Scan(&gradeStatus)
+		if gradeStatus != nil && *gradeStatus == "FINALIZED" {
+			return errors.New("این نمره نهایی شده است؛ تغییر آن فقط با درخواست بازگشایی و تأیید مدیر امکان‌پذیر است.")
+		}
+		if err := s.assertGradeWriteAllowed(ctx, offeringID); err != nil {
+			return err
+		}
+		// Server recompute from components (non-co-taught only), like Next.
+		if input.Components != nil && !s.serverCoTeach(ctx, offeringID, st.ID).isCoTaught {
+			if recomputed := RecomputeAppealGrade(input.Components); recomputed != nil {
+				input.NewGrade = recomputed
+			}
+		}
+		if input.NewGrade != nil {
+			v := math.Max(0, math.Min(20, round2(*input.NewGrade)))
+			input.NewGrade = &v
+		}
+	}
 	var reply *string
 	if strings.TrimSpace(input.Reply) != "" {
 		v := strings.TrimSpace(input.Reply)
@@ -576,7 +586,7 @@ func (s *Service) ResolveAppealAction(ctx context.Context, userID int64, input A
 	}
 	if input.Decision == "ACCEPTED" && input.NewGrade != nil {
 		if _, err := tx.Exec(ctx, `
-			update enrollments set "gradeValue" = $1, "gradeStatus" = 'FINALIZED' where id = $2`,
+			update enrollments set "gradeValue" = $1 where id = $2`,
 			input.NewGrade, enrollmentID); err != nil {
 			return err
 		}

@@ -39,6 +39,7 @@ func (a *ProfessorAPI) Register(r gin.IRouter) {
 	r.POST("/professor/attendance/makeup", a.attendanceMakeup)
 	r.GET("/professor/grades", a.grades)
 	r.POST("/professor/grades/score", a.gradeScore)
+	r.POST("/professor/grades/compute", a.gradeCompute)
 	r.POST("/professor/grades/temporary", a.gradeTemporary)
 	r.POST("/professor/grades/finalize/otp", a.gradeFinalizeOTP)
 	r.POST("/professor/grades/finalize", a.gradeFinalize)
@@ -442,19 +443,50 @@ func (a *ProfessorAPI) gradeScore(c *gin.Context) {
 		return
 	}
 	var body struct {
-		OfferingID int64    `json:"offeringId"`
-		StudentID  int64    `json:"studentId"`
-		Value      *float64 `json:"value"`
+		OfferingID   int64    `json:"offeringId"`
+		StudentID    int64    `json:"studentId"`
+		Value        *float64 `json:"value"`
+		Field        string   `json:"field"`
+		IsCoTaught   bool     `json:"isCoTaught"`
+		CoTaughtRole string   `json:"coTaughtRole"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.OfferingID <= 0 || body.StudentID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
 		return
 	}
-	if err := a.Svc.SaveScore(c.Request.Context(), user.ID, body.OfferingID, body.StudentID, body.Value); err != nil {
+	field := body.Field
+	if field == "" {
+		field = "calculatedFinalScore"
+	}
+	finalValue, err := a.Svc.SaveGradeField(c.Request.Context(), user.ID, body.OfferingID,
+		body.StudentID, field, body.Value, body.IsCoTaught, body.CoTaughtRole)
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true})
+	c.JSON(http.StatusOK, gin.H{"ok": true, "gradeValue": finalValue})
+}
+
+func (a *ProfessorAPI) gradeCompute(c *gin.Context) {
+	user := a.requireProfessor(c)
+	if user == nil {
+		return
+	}
+	var body struct {
+		OfferingID int64 `json:"offeringId"`
+		StudentID  int64 `json:"studentId"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.OfferingID <= 0 || body.StudentID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
+		return
+	}
+	finalValue, message, err := a.Svc.ComputeFinalFromComponents(
+		c.Request.Context(), user.ID, body.OfferingID, body.StudentID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "gradeValue": finalValue, "message": message})
 }
 
 func (a *ProfessorAPI) gradeTemporary(c *gin.Context) {

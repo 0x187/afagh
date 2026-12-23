@@ -279,3 +279,72 @@ func TestBucketsAndAllocation(t *testing.T) {
 		t.Fatalf("شهریهٔ فرمول: %+v", tb)
 	}
 }
+
+func TestBuildTranscriptDiscountBreakdownSequentialCap(t *testing.T) {
+	stmts := BuildTranscript(TranscriptInput{
+		Ledger: []LedgerTxn{
+			{ID: 1, TermID: i64p(1), TransactionType: sp("TUITION_FIXED"), Amount: 10000},
+			{ID: 2, TermID: i64p(1), TransactionType: sp("TUITION_BATES_FIXED"), Amount: 4000},
+			{ID: 3, TermID: i64p(1), TransactionType: sp("TUITION_BATES_VARIABLE"), Amount: 3000},
+			{ID: 4, TermID: i64p(1), TransactionType: sp("TUITION_BATES_AMOUNT"), Amount: -500},
+			{ID: 5, TermID: i64p(1), TransactionType: sp("PAYMENT"), Amount: 1000, DepositType: sp("سهم بنیاد")},
+			{ID: 6, TermID: i64p(1), TransactionType: sp("PAYMENT"), Amount: 500, DepositType: sp("صندوق خیریه")},
+		},
+		Discounts: []AppliedAmount{
+			{ID: 1, TermID: i64p(1), Amount: 5000, Title: sp("تخفیف جدولی")},
+		},
+		Loans: []LoanRow{{ID: 1, TermID: i64p(1), Amount: 700, Lender: sp("بانک"), Status: sp("ACTIVE")}},
+	})
+	if len(stmts) != 1 {
+		t.Fatalf("statements=%d", len(stmts))
+	}
+	st := stmts[0]
+	// Ledger 4000+3000 first; table gets only remaining 3000. Negative bates
+	// reversal is ignored by the sequential cap, exactly like Next.
+	if st.Discounts != 10000 || st.NetPayable != -1500 || st.Balance != -2200 {
+		t.Fatalf("capped statement: %+v", st)
+	}
+	want := []DiscountBreakdownItem{
+		{Key: "BATES_FIXED", Label: "تخفیف ثابت (سما)", Amount: 4000, Source: "LEDGER"},
+		{Key: "BATES_VARIABLE", Label: "تخفیف متغیر (سما)", Amount: 3000, Source: "LEDGER"},
+		{Key: "TABLE:تخفیف جدولی", Label: "تخفیف جدولی", Amount: 3000, Source: "TABLE"},
+	}
+	if len(st.DiscountBreakdown) != len(want) {
+		t.Fatalf("breakdown=%+v", st.DiscountBreakdown)
+	}
+	for i := range want {
+		if st.DiscountBreakdown[i] != want[i] {
+			t.Fatalf("breakdown[%d]=%+v want %+v", i, st.DiscountBreakdown[i], want[i])
+		}
+	}
+	tot := TranscriptTotalsOf(stmts)
+	if tot.SponsorshipsFromDeposits != 1000 || tot.CharityCoverage != 500 || len(tot.DiscountBreakdown) != 3 {
+		t.Fatalf("totals=%+v", tot)
+	}
+	foundLoanLabel := false
+	for _, ev := range st.Events {
+		if ev.Kind == "LOAN" && ev.Label == "مساعده — بانک" {
+			foundLoanLabel = true
+		}
+		if ev.Kind == "PAYMENT" {
+			t.Fatalf("bates/deposit rows must not be payments: %+v", ev)
+		}
+	}
+	if !foundLoanLabel {
+		t.Fatalf("loan label not ported: %+v", st.Events)
+	}
+}
+
+func TestMergeDiscountBreakdownOrder(t *testing.T) {
+	got := MergeDiscountBreakdown(
+		[]DiscountBreakdownItem{{Key: "TABLE:ب", Label: "ب", Amount: 2, Source: "TABLE"}},
+		[]DiscountBreakdownItem{
+			{Key: "BATES_AMOUNT", Label: "تخفیف مبلغی (سما)", Amount: 3, Source: "LEDGER"},
+			{Key: "BATES_FIXED", Label: "تخفیف ثابت (سما)", Amount: 4, Source: "LEDGER"},
+			{Key: "TABLE:ب", Label: "ب", Amount: 5, Source: "TABLE"},
+		},
+	)
+	if len(got) != 3 || got[0].Key != "BATES_FIXED" || got[1].Key != "BATES_AMOUNT" || got[2].Amount != 7 {
+		t.Fatalf("merge=%+v", got)
+	}
+}

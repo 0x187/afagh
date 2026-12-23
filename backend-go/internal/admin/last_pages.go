@@ -1177,6 +1177,11 @@ func (s *Service) BypassApprove(ctx context.Context, user *session.User, request
 	var uniID *int64
 	_ = s.DB.Pool.QueryRow(ctx, `select "universityId" from students where id = $1`, req.StudentID).Scan(&uniID)
 
+	// Financial gate: bypass approval does not bypass clearance (Next).
+	if finErr := s.policyEvaluator().AssertFinancialClearance(ctx, req.StudentID, req.TermID, uniID); finErr != "" {
+		return errors.New(finErr + " (درخواست بدون رعایت پیش‌نیاز/تداخل، گیت تسویهٔ مالی را دور نمی‌زند.)")
+	}
+
 	tx, err := s.DB.Pool.Begin(ctx)
 	if err != nil {
 		return err
