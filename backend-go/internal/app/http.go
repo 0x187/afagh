@@ -10,6 +10,7 @@ import (
 	"backend-go/internal/httpapi"
 	"backend-go/internal/logger"
 	"backend-go/internal/opencourses"
+	"backend-go/internal/payment"
 	"backend-go/internal/publicverify"
 )
 
@@ -86,6 +87,11 @@ func (a *App) buildHTTP() {
 	}).Register(g)
 	// ── cutover module: staff national-code import (ADMIN) ──
 	a.adminAPI.RegisterCutoverAdmin(g)
+	// ── cutover module: gov SSO + online payment ──
+	(&httpapi.CutoverAPI{
+		Auth: a.authSvc, Store: a.store,
+		Payment: payment.New(a.DB.Pool, a.settings, a.tuitionEngine),
+	}).Register(g)
 
 	(&httpapi.PublicExtraAPI{
 		Pool: a.DB.Pool, Store: a.store,

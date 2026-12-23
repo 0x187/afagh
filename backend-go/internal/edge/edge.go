@@ -102,8 +102,15 @@ func Root(owned []string, api http.Handler, spa http.Handler, spaDist string, ne
 			if !isExternalCallback(req) && !middleware.AssertSameOrigin(w, req, extraOrigins) {
 				return
 			}
-			// The API prefix is stripped so gin handlers are independent of the mount point
-			middleware.SecurityHeaders(http.StripPrefix(prefix, api)).ServeHTTP(w, req)
+			// Only /api/v2 is stripped (gin handlers mount there). Legacy
+			// owned API prefixes (/api/payment, /api/auth/gov-sso — URLs
+			// already registered with the gateway/provider) pass through
+			// unstripped; gin registers those full paths explicitly.
+			if prefix == "/api/v2" {
+				middleware.SecurityHeaders(http.StripPrefix(prefix, api)).ServeHTTP(w, req)
+			} else {
+				middleware.SecurityHeaders(api).ServeHTTP(w, req)
+			}
 			return
 		}
 		handler, hasSPA := spaByPrefix[prefix]

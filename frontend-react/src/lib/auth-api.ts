@@ -26,6 +26,27 @@ export function chooseAccount(token: string, userId: number): Promise<SimpleAuth
   return apiPost<SimpleAuthResponse>('/auth/choose-account', { token, userId });
 }
 
+// ── Gov SSO (cutover): config-gated; button renders only when enabled ──
+export async function getGovSsoEnabled(): Promise<boolean> {
+  try {
+    const res = await apiGet<{ ok: boolean; enabled: boolean }>('/auth/gov-sso/status');
+    return res.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function getGovSsoChoice(): Promise<{ token: string; candidates: LoginCandidate[] } | null> {
+  try {
+    const res = await apiGet<{ ok: boolean; choice: { token: string; candidates: LoginCandidate[] } | null }>(
+      '/auth/gov-sso/choice',
+    );
+    return res.choice;
+  } catch {
+    return null;
+  }
+}
+
 export function logout(): Promise<{ ok: boolean }> {
   return apiPost<{ ok: boolean }>('/auth/logout');
 }

@@ -160,8 +160,8 @@ func TestGoOnlyFullPrefixes(t *testing.T) {
 		{"/login", "INDEX"},
 		{"/student/finance", "INDEX"},
 		{"/sw.js", "SW"},
-		{"/api/payment/callback", "API:/callback"},
-		{"/api/auth/gov-sso/start", "API:/start"},
+		{"/api/payment/callback", "API:/api/payment/callback"},
+		{"/api/auth/gov-sso/start", "API:/api/auth/gov-sso/start"},
 		{"/api/v2/payment/start", "API:/payment/start"},
 	}
 	for _, tc := range cases {
