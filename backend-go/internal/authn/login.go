@@ -54,10 +54,12 @@ func sha256Hex(t string) string {
 // IssueSessionFor is the only place sessions are created — port of issueSessionFor:
 //  1. read mustChangePassword
 //  2. 32-byte random token (64 hex)
-//  3. delete expired sessions + all previous sessions of this user (anti-fixation)
-//  4. insert a fresh session with the token hash
-//  5. DUAL-WRITE the cookie + clear the idle lock
-func (s *Service) IssueSessionFor(ctx context.Context, w http.ResponseWriter, userID int64) (bool, error) {
+//  3. delete expired sessions + previous ordinary sessions of this user
+//     (anti-fixation; remembered sessions survive — see remember.go)
+//  4. insert a fresh session with the token hash; a remembered device gets
+//     the SESSION_REMEMBER_DAYS TTL + rememberDevice=1
+//  5. DUAL-WRITE the cookie (MaxAge = session TTL) + clear the idle lock
+func (s *Service) IssueSessionFor(ctx context.Context, w http.ResponseWriter, userID int64, remember bool) (bool, error) {
 	u, err := scanUserRow(s.Pool.QueryRow(ctx, `select `+userSelectColumns+` from users where id = $1`, userID))
 	if err != nil {
 		return false, err
@@ -72,21 +74,33 @@ func (s *Service) IssueSessionFor(ctx context.Context, w http.ResponseWriter, us
 	}
 	token := hex.EncodeToString(raw)
 
+	// «این دستگاه را به خاطر بسپار» — only when the setting allows it
+	// (SESSION_REMEMBER_DAYS > 0) and the user asked for it.
+	rememberDays := 0
+	if remember {
+		rememberDays = s.RememberDeviceDays(ctx)
+	}
+	ttlSec, rememberEffective := sessionTTL(remember, rememberDays, s.Cfg.SessionMaxHours)
+
 	now := time.Now()
 	if _, err := s.Pool.Exec(ctx, `delete from sessions where "expiresAt" < $1`, now); err != nil {
 		return false, err
 	}
-	if _, err := s.Pool.Exec(ctx, `delete from sessions where "userId" = $1`, userID); err != nil {
+	if _, err := s.Pool.Exec(ctx, deleteOtherSessionsSQL, userID); err != nil {
 		return false, err
 	}
-	expiresAt := now.Add(time.Duration(s.Cfg.SessionMaxHours) * time.Hour)
+	rememberFlag := 0
+	if rememberEffective {
+		rememberFlag = 1
+	}
+	expiresAt := now.Add(time.Duration(ttlSec) * time.Second)
 	if _, err := s.Pool.Exec(ctx,
-		`insert into sessions (token, "userId", "expiresAt") values ($1, $2, $3)`,
-		sha256Hex(token), userID, expiresAt); err != nil {
+		`insert into sessions (token, "userId", "rememberDevice", "expiresAt") values ($1, $2, $3, $4)`,
+		sha256Hex(token), userID, rememberFlag, expiresAt); err != nil {
 		return false, err
 	}
 
-	s.writeSessionCookie(w, token)
+	s.writeSessionCookie(w, token, ttlSec)
 	s.clearLock(ctx, userID)
 	return u.MustChangePassword == 1, nil
 }
@@ -243,7 +257,7 @@ func userSelectColumnsSuffix() string {
 // Login is a port of login(): digit normalization, two-layer limiting (IP/account with reservation before
 // scrypt), exponential backoff, constant-time padding, a normalized password variant, and
 // a multi-account mode with a signed 5-minute token.
-func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, password, clientIP string) (*LoginResult, error) {
+func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, password, clientIP string, remember bool) (*LoginResult, error) {
 	clean := ToEnDigits(strings.TrimSpace(identifier))
 	if clientIP == "" {
 		clientIP = UNKNOWN_CLIENT_IP
@@ -327,7 +341,7 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 	s.releaseRate(ctx, ipKey, accKey)
 
 	if len(matched) == 1 {
-		mustChange, err := s.IssueSessionFor(ctx, w, matched[0].ID)
+		mustChange, err := s.IssueSessionFor(ctx, w, matched[0].ID, remember)
 		if err != nil {
 			return nil, err
 		}
@@ -356,7 +370,7 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 }
 
 // ChooseLoginAccount is a port of chooseLoginAccount — signed 5-minute token.
-func (s *Service) ChooseLoginAccount(ctx context.Context, w http.ResponseWriter, token string, userID int64, clientIP string) (*SimpleResult, error) {
+func (s *Service) ChooseLoginAccount(ctx context.Context, w http.ResponseWriter, token string, userID int64, clientIP string, remember bool) (*SimpleResult, error) {
 	if clientIP == "" {
 		clientIP = UNKNOWN_CLIENT_IP
 	}
@@ -393,7 +407,7 @@ func (s *Service) ChooseLoginAccount(ctx context.Context, w http.ResponseWriter,
 	if u == nil || u.IsActive != 1 {
 		return &SimpleResult{OK: false, Error: msgChooseInactive}, nil
 	}
-	mustChange, err := s.IssueSessionFor(ctx, w, userID)
+	mustChange, err := s.IssueSessionFor(ctx, w, userID, remember)
 	if err != nil {
 		return nil, err
 	}

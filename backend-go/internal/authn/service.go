@@ -334,7 +334,9 @@ func (s *Service) SwitchAccount(ctx context.Context, w http.ResponseWriter, kind
 	if !VerifyPasswordIgnoreErr(password, target.PasswordHash) {
 		return &SimpleResult{OK: false, Error: "رمز این حساب نادرست است."}, nil
 	}
-	mustChange, err := s.IssueSessionFor(ctx, w, target.ID)
+	// The target session on the same device stays long-lived when this
+	// device was remembered (account-switch.ts: remember: me.rememberDevice).
+	mustChange, err := s.IssueSessionFor(ctx, w, target.ID, me.RememberDevice)
 	if err != nil {
 		return nil, err
 	}

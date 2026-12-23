@@ -16,6 +16,7 @@ import (
 
 	"backend-go/internal/jalali"
 	"backend-go/internal/session"
+	"backend-go/internal/workflow"
 )
 
 // ── Persian normalization (lib/persian-search.ts normalizeFa/faIncludes) ──
@@ -314,11 +315,10 @@ type StudentAccessData struct {
 	AllowedCount int                 `json:"allowedCount"`
 }
 
-// StudentAccess mirrors student/access/page.tsx. Note: the reference calls
-// ensureDefaultProcesses() first; the Go student-requests module likewise
-// relies on seeded process_definitions (no Go seeder exists yet), so this
-// page reads the same definitions the requests page shows.
+// StudentAccess mirrors student/access/page.tsx, including its
+// ensureDefaultProcesses() call so the page works on an unseeded DB.
 func (s *Service) StudentAccess(ctx context.Context, user *session.User) (*StudentAccessData, error) {
+	workflow.EnsureDefaultProcesses(ctx, s.Pool)
 	var studentID int64
 	var universityID, degreeLevelID *int64
 	var currentTermNo *int

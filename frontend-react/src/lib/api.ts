@@ -65,6 +65,8 @@ export type SessionUser = {
   name: string;
   roles: string[];
   mustChangePassword: boolean;
+  /** «این دستگاه را به خاطر بسپار» (0166) — exempt from idle lock. */
+  rememberDevice?: boolean;
   universityId: number | null;
 };
 

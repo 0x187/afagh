@@ -1406,7 +1406,7 @@ func (a *EduAPI) eduIntegrityFixTerm(c *gin.Context) {
 // ── Attendance list ──
 
 func (a *EduAPI) eduAttendanceList(c *gin.Context) {
-	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT", "ATTENDANCE_CONTROLLER"})
+	user := a.requireRolesOrPermission(c, []string{"ADMIN", "EDU_EXPERT", "ATTENDANCE_CONTROLLER"}, permAttendanceControl)
 	if user == nil {
 		return
 	}
@@ -1434,7 +1434,7 @@ var eduSearchRoles = []string{
 }
 
 func (a *EduAPI) eduAdvancedSearch(c *gin.Context) {
-	user := a.requireRoles(c, eduSearchRoles)
+	user := a.requireRolesOrPermission(c, eduSearchRoles, permViewDossier)
 	if user == nil {
 		return
 	}
@@ -1456,7 +1456,7 @@ func (a *EduAPI) eduAdvancedSearch(c *gin.Context) {
 }
 
 func (a *EduAPI) eduAdvancedSearchNationalID(c *gin.Context) {
-	user := a.requireRoles(c, eduSearchRoles)
+	user := a.requireRolesOrPermission(c, eduSearchRoles, permViewDossier)
 	if user == nil {
 		return
 	}

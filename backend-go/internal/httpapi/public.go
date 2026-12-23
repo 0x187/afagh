@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"backend-go/internal/authn"
 	"backend-go/internal/opencourses"
 	"backend-go/internal/publicverify"
 	"backend-go/internal/ratelimit"
@@ -47,6 +48,9 @@ type LoginShowcase struct {
 	University   ShowcaseUniversity   `json:"university"`
 	Notices      []ShowcaseNotice     `json:"notices"`
 	Slides       []ShowcaseSlide      `json:"slides"`
+	// RememberDays is SESSION_REMEMBER_DAYS for the login checkbox (0166);
+	// 0 hides «این دستگاه را به خاطر بسپار» (rememberDeviceDays in Next).
+	RememberDays int `json:"rememberDays"`
 }
 
 // PublicAPI public sessionless endpoints.
@@ -181,7 +185,11 @@ var fallbackShowcaseUni = ShowcaseUniversity{ID: 0, Code: "AFAGH", Title: "دا�
 // loginShowcase port of getLoginShowcase with the ?u=CODE parameter.
 func (a *PublicAPI) loginShowcase(c *gin.Context) {
 	ctx := c.Request.Context()
-	empty := LoginShowcase{Universities: []ShowcaseUniversity{}, University: fallbackShowcaseUni, Notices: []ShowcaseNotice{}, Slides: []ShowcaseSlide{}}
+	rememberDays := authn.ClampRememberDays(30)
+	if a.Settings != nil {
+		rememberDays = authn.ClampRememberDays(a.Settings.GetNumber(ctx, "SESSION_REMEMBER_DAYS", 30))
+	}
+	empty := LoginShowcase{Universities: []ShowcaseUniversity{}, University: fallbackShowcaseUni, Notices: []ShowcaseNotice{}, Slides: []ShowcaseSlide{}, RememberDays: rememberDays}
 
 	unis, err := a.universities(ctx)
 	if err != nil || len(unis) == 0 {
@@ -234,6 +242,7 @@ func (a *PublicAPI) loginShowcase(c *gin.Context) {
 		University:   uni,
 		Notices:      notices,
 		Slides:       slides,
+		RememberDays: rememberDays,
 	}})
 }
 

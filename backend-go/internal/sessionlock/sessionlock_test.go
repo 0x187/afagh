@@ -119,3 +119,27 @@ func TestNoLockWhenTimeoutDisabled(t *testing.T) {
 		t.Fatal("سقف ۰ یعنی هرگز قفل نشود")
 	}
 }
+
+// Long-absence expiry: remembered devices are exempt (0166); ordinary
+// sessions expire at/after the reauth cap only with a recorded absence.
+func TestReauthExpiredRememberExempt(t *testing.T) {
+	away := 45.0
+	if ReauthExpired(true, 15, 30, &away) {
+		t.Fatal("نشست به‌خاطرسپرده نباید با غیبت طولانی منقضی شود")
+	}
+	if !ReauthExpired(false, 15, 30, &away) {
+		t.Fatal("غیبت ۴۵ دقیقه با سقف ۳۰ باید منقضی شود")
+	}
+	atCap := 30.0
+	if !ReauthExpired(false, 15, 30, &atCap) {
+		t.Fatal("دقیقاً روی سقف reauth هم منقضی است (>=)")
+	}
+	under := 29.0
+	if ReauthExpired(false, 15, 30, &under) {
+		t.Fatal("زیر سقف نباید منقضی شود")
+	}
+	if ReauthExpired(false, 0, 30, &away) || ReauthExpired(false, 15, 0, &away) ||
+		ReauthExpired(false, 15, 30, nil) {
+		t.Fatal("قفل/reauth خاموش یا نبود سابقه فعالیت ⇒ بدون انقضا")
+	}
+}

@@ -44,7 +44,9 @@ function StudentRow({ student }: { student: GmCompensatoryData['students'][numbe
     <Card>
       <CardContent className="space-y-2 p-3">
         <div className="flex flex-wrap items-center justify-between gap-1">
-          <p className="text-xs font-black">{student.fullName} <span className="font-mono text-[10px] text-muted-foreground" dir="ltr">{student.studentCode}</span></p>
+          <p className="text-xs font-black">{student.fullName} <span className="font-mono text-[10px] text-muted-foreground" dir="ltr">{student.studentCode}</span>
+            {student.needsCompensatory ? <span className="ms-2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">نیازمند جبرانی</span> : null}
+          </p>
           <p className="text-[10px] text-muted-foreground">{student.majorName}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2 text-[11px]">

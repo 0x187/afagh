@@ -203,8 +203,14 @@ func newSessionCookie(name, value string, opts cookieOpts) *http.Cookie {
 //     the browser rejects a __Host- cookie without Secure.
 //   - the old name (token) is always written so the edge/proxy and previous-generation
 //     readers do not break (proxy.ts reads only token).
-func (s *Service) writeSessionCookie(w http.ResponseWriter, token string) {
+//
+// maxAgeSec is the session TTL: the normal absolute cap, or
+// SESSION_REMEMBER_DAYS for a remembered device (sessionCookieOptions).
+func (s *Service) writeSessionCookie(w http.ResponseWriter, token string, maxAgeSec int) {
 	opts := s.Cfg.cookieOpts()
+	if maxAgeSec > 0 {
+		opts.MaxAge = maxAgeSec
+	}
 	if hostPrefixEnabled(s.Cfg) && opts.Secure {
 		// path='/' and the absence of domain come from newSessionCookie — the __Host- requirement
 		http.SetCookie(w, newSessionCookie(session.CookieNameHost, token, opts))

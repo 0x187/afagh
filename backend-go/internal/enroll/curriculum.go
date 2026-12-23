@@ -23,6 +23,9 @@ type ResolvableVersion struct {
 	EntryYearTo      *int
 	EntryTermID      *int64
 	TotalRequiredUID int
+	// CatalogKind is 'NORMAL' | 'COMPENSATORY' (0137); empty = NORMAL
+	// (pre-0137 rows / queries that do not select the column).
+	CatalogKind string
 }
 
 var resolutionStatuses = map[string]bool{"PUBLISHED": true, "ARCHIVED": true}
@@ -74,6 +77,10 @@ type CurriculumContext struct {
 	TrackID       *int64
 	EntryYear     int
 	EntryTerm     *int
+	// CatalogKind is the wanted catalog model; empty defaults to NORMAL.
+	// A compensatory student gets both models as separate versions; the
+	// two must never be mixed (0137).
+	CatalogKind string
 }
 
 // ResolutionOutcome resolution result.
@@ -126,9 +133,33 @@ func ResolveApplicableCurriculum(versions []ResolvableVersion, ctx CurriculumCon
 	if len(byMajor) == 0 {
 		return ResolutionOutcome{Reason: "NO_MAJOR_OR_DEGREE"}
 	}
+	// Catalog kind filter (0137): without it a COMPENSATORY catalog could
+	// take the normal catalog's place and a regular student would see other
+	// students' compensatory courses in their chart.
+	wantKind := ctx.CatalogKind
+	if wantKind == "" {
+		wantKind = CatalogNormal
+	}
+	byKind := []ResolvableVersion{}
+	for _, v := range byMajor {
+		kind := v.CatalogKind
+		if kind == "" {
+			kind = CatalogNormal
+		}
+		if kind == wantKind {
+			byKind = append(byKind, v)
+		}
+	}
+	if len(byKind) == 0 {
+		reason := "NO_MAJOR_OR_DEGREE"
+		if wantKind == CatalogCompensatory {
+			reason = "NO_COMPENSATORY_CATALOG"
+		}
+		return ResolutionOutcome{Reason: reason}
+	}
 	exactTrack := []ResolvableVersion{}
 	genericTrack := []ResolvableVersion{}
-	for _, v := range byMajor {
+	for _, v := range byKind {
 		if v.TrackID == nil {
 			genericTrack = append(genericTrack, v)
 		} else if ctx.TrackID != nil && *v.TrackID == *ctx.TrackID {
@@ -160,8 +191,9 @@ func ResolveApplicableCurriculum(versions []ResolvableVersion, ctx CurriculumCon
 	if len(byTerm) == 0 {
 		return ResolutionOutcome{Reason: "NO_ENTRY_WINDOW"}
 	}
-	sorted := make([]ResolvableVersion, len(inWindow))
-	copy(sorted, inWindow)
+	// Rank on the term-filtered set, not inWindow (curriculum-resolution.ts).
+	sorted := make([]ResolvableVersion, len(byTerm))
+	copy(sorted, byTerm)
 	sort.SliceStable(sorted, func(i, j int) bool { return RankVersions(sorted[i], sorted[j]) < 0 })
 	best := sorted[0]
 	candidates := make([]int64, len(sorted))
@@ -190,29 +222,13 @@ func ResolveStudentCurriculum(ctx context.Context, pool *pgxpool.Pool, studentID
 	if majorID == nil || degreeLevelID == nil {
 		return nil, nil
 	}
-	rows, err := pool.Query(ctx, `
-		select id, "majorId", "degreeLevelId", "trackId", "versionCode", status,
-		       "entryYearFrom", "entryYearTo", "entryTermId", coalesce("totalRequiredUnits",0)::int
-		  from curriculum_versions where "majorId" = $1`, *majorID)
+	versions, err := loadMajorVersions(ctx, pool, *majorID)
 	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	versions := []ResolvableVersion{}
-	for rows.Next() {
-		var v ResolvableVersion
-		if err := rows.Scan(&v.ID, &v.MajorID, &v.DegreeLevelID, &v.TrackID, &v.VersionCode,
-			&v.Status, &v.EntryYearFrom, &v.EntryYearTo, &v.EntryTermID, &v.TotalRequiredUID); err != nil {
-			return nil, err
-		}
-		versions = append(versions, v)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	outcome := ResolveApplicableCurriculum(versions, CurriculumContext{
 		MajorID: *majorID, DegreeLevelID: *degreeLevelID, TrackID: nil,
-		EntryYear: entryYear, EntryTerm: entryTerm,
+		EntryYear: entryYear, EntryTerm: entryTerm, CatalogKind: CatalogNormal,
 	})
 	return outcome.Version, nil
 }

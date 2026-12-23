@@ -347,7 +347,7 @@ func (a *AdminAPI) baseDataDelete(c *gin.Context) {
 // ── Payments / reconciliation / course-tuition handlers ──
 
 func (a *AdminAPI) paymentsPage(c *gin.Context) {
-	user := a.requireFinance(c)
+	user := a.requireFinanceOrPermission(c)
 	if user == nil {
 		return
 	}
@@ -360,7 +360,7 @@ func (a *AdminAPI) paymentsPage(c *gin.Context) {
 }
 
 func (a *AdminAPI) paymentVerify(c *gin.Context) {
-	user := a.requireFinance(c)
+	user := a.requireFinanceOrPermission(c)
 	if user == nil {
 		return
 	}
@@ -377,7 +377,7 @@ func (a *AdminAPI) paymentVerify(c *gin.Context) {
 }
 
 func (a *AdminAPI) paymentCancel(c *gin.Context) {
-	user := a.requireFinance(c)
+	user := a.requireFinanceOrPermission(c)
 	if user == nil {
 		return
 	}
@@ -393,7 +393,7 @@ func (a *AdminAPI) paymentCancel(c *gin.Context) {
 }
 
 func (a *AdminAPI) gatewaySave(c *gin.Context) {
-	user := a.requireFinance(c)
+	user := a.requireFinanceOrPermission(c)
 	if user == nil {
 		return
 	}

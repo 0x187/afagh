@@ -9,7 +9,7 @@ import {
   ApiError, chooseAccount, getGovSsoChoice, getGovSsoEnabled, getLoginShowcase, login,
   type LoginCandidate,
 } from '@/lib/auth-api';
-import { toEnDigits } from '@/lib/fa';
+import { faDigits, toEnDigits } from '@/lib/fa';
 
 // ═══ Login screen — visual port of the reference login (app.afagh.ac.ir) ═══
 //
@@ -47,6 +47,11 @@ export function LoginPage() {
 
   const [code, setCode] = useState('');
   const [pass, setPass] = useState('');
+  // «این دستگاه را به خاطر بسپار» (0166): on mobile (personal device) it
+  // defaults on, on desktop off — same default as Next's login page.
+  const [remember, setRemember] = useState(() =>
+    /android|iphone|ipad|ipod|mobile|samsungbrowser/i.test(navigator.userAgent),
+  );
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState<{ token: string; candidates: LoginCandidate[] } | null>(null);
@@ -95,7 +100,7 @@ export function LoginPage() {
     setErr('');
     setChoice(null);
     try {
-      const res = await login(code, pass);
+      const res = await login(code, pass, remember);
       if ('needChoice' in res && res.needChoice) {
         setChoice({ token: res.token, candidates: res.candidates });
         setBusy(false);
@@ -126,7 +131,7 @@ export function LoginPage() {
     setBusy(true);
     setErr('');
     try {
-      const res = await chooseAccount(choice.token, id);
+      const res = await chooseAccount(choice.token, id, remember);
       if (!res.ok) {
         setErr(res.error || 'خطا');
         setBusy(false);
@@ -244,6 +249,23 @@ export function LoginPage() {
                   spellCheck={false}
                   aria-label="رمز عبور"
                 />
+
+                {(showcase?.rememberDays ?? 0) > 0 && (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-right text-xs text-white/75">
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-500"
+                    />
+                    <span className="leading-5">
+                      <b className="text-white/90">این دستگاه را به خاطر بسپار</b>
+                      <span className="block text-[11px] text-white/45">
+                        تا {faDigits(showcase?.rememberDays ?? 0)} روز برای ورود مجدد روی این دستگاه نیاز به رمز ندارید. در دستگاه‌های عمومی این گزینه را فعال نکنید.
+                      </span>
+                    </span>
+                  </label>
+                )}
 
                 {err && (
                   <p role="alert" className="rounded-2xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-center text-xs leading-6 text-red-100">

@@ -1029,6 +1029,11 @@ func (s *Service) submitCore(ctx context.Context, attemptID int64, reason string
 	if visible {
 		res.Score, res.MaxScore, res.Percentage, res.Passed, res.Level = &total, &maxTotal, &percentage, passed, level
 	}
+	// P1-E3: exam-event notification only for the student's own submit
+	// (not proctor), after commit, respecting the examEvents pref (0184).
+	if studentID != nil {
+		s.notifyExamSubmit(ctx, actorUserID, attemptID, e.Title, reason, visible, total, maxTotal)
+	}
 	return res, nil
 }
 
