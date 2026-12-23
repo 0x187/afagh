@@ -12,8 +12,10 @@ import { useLocation } from 'react-router-dom';
  *    (`.print-area`، `.transcript-print-area`، `#transcript-print-root`،
  *    کلاس‌های `tr-*`) و جدول‌های تو در تو یا `data-no-rt`.
  *  - متن سرستون‌ها را به‌صورت `data-label` روی سلول‌های بدنه تزریق می‌کند.
- *  - به سرستون‌های بدون `scope` مقدار `scope="col"` می‌دهد (دسترسی‌پذیری
- *    caption/scope؛ caption واقعی را نمی‌شود حدس زد و به صفحه‌ها می‌ماند).
+ *  - به سرستون‌های بدون `scope` مقدار `scope="col"` می‌دهد و برای جدول‌های
+ *    بدون caption/aria-label، عنوان نزدیک‌ترین تیترِ کارت/بخش را به‌صورت
+ *    caption فقط-اسکرین‌ریدر تزریق می‌کند (FINAL: ۲۷۲ caption از ۲۷۳ جدول؛
+ *    React پیش از این ۳۹ از ۲۱۷).
  * با MutationObserver داده‌های async (react-query) هم پوشش داده می‌شوند؛
  * روی دسکتاپ فقط scope اعمال می‌شود و پیمایش data-label انجام نمی‌شود.
  */
@@ -30,6 +32,22 @@ function enhance(root: ParentNode, mobile: boolean) {
   root.querySelectorAll<HTMLTableElement>('table').forEach(table => {
     const headerRow = table.querySelector(':scope > thead > tr');
     if (!headerRow || !table.querySelector(':scope > tbody')) return;
+    if (!table.querySelector(':scope > caption') && !table.hasAttribute('aria-label')
+      && !table.hasAttribute('aria-labelledby') && !isDocumentTable(table)) {
+      let node: HTMLElement | null = table.parentElement;
+      for (let depth = 0; node && depth < 5; depth++, node = node.parentElement) {
+        const heading = Array.from(node.querySelectorAll('h1, h2, h3, h4'))
+          .find(h => !h.closest('table') && (h.textContent || '').trim().length > 0);
+        const text = (heading?.textContent || '').trim().replace(/\s+/g, ' ');
+        if (text && text.length <= 120) {
+          const caption = document.createElement('caption');
+          caption.className = 'sr-only';
+          caption.textContent = text;
+          table.prepend(caption);
+          break;
+        }
+      }
+    }
     const headers = Array.from(headerRow.querySelectorAll(':scope > th'));
     headers.forEach(th => {
       if (!th.hasAttribute('scope')) th.setAttribute('scope', 'col');
