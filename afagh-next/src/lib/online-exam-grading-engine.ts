@@ -3,7 +3,7 @@ import 'server-only';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  notifications, online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
+  online_exam_attempt_questions, online_exam_attempts, online_exam_defs,
   online_exam_grade_syncs, online_exam_result_publications, students, users,
   user_notification_prefs,
 } from '@/db/schema';
@@ -418,9 +418,10 @@ export async function publishResults(
         });
       }
 
-      // P1-E3: اعلان «نمرات منتشر شد» برای همهٔ تلاشهای منتشرشده — فقط
-      // درون‌سامانه‌ای (ارسال گروهی بیرونی عمداً انجام نمیشود تا SMS انبوه
-      // نفرستیم) و با فیلتر ترجیح examEvents هر کاربر.
+      // P1-E3: اعلان «نمرات منتشر شد» برای همهٔ تلاش‌های منتشرشده — با فیلتر
+      // ترجیح examEvents هر کاربر؛ ارسال چندکاناله (پیام درون‌سامانه + پیامک/
+      // پیام‌رسان‌های فعال) پس از commit انجام می‌شود تا تراکنش پشت شبکه نماند.
+      const recipients: { userId: number; text: string }[] = [];
       if (rows.length) {
         const notified = await tx
           .select({ userId: students.userId, percentage: online_exam_attempts.percentage })
@@ -432,19 +433,14 @@ export async function publishResults(
           .from(user_notification_prefs)
           .where(inArray(user_notification_prefs.userId, notified.map(n => n.userId)));
         const optedOut = new Set(prefs.filter(p => p.examEvents === 0).map(p => p.userId));
-        const payloads = new Map<number, string>();
+        const seen = new Set<number>();
         for (const n of notified) {
-          if (optedOut.has(n.userId) || payloads.has(n.userId)) continue;
-          payloads.set(n.userId, JSON.stringify({
+          if (optedOut.has(n.userId) || seen.has(n.userId)) continue;
+          seen.add(n.userId);
+          recipients.push({
+            userId: n.userId,
             text: `نمرات آزمون «${exam.title}» منتشر شد${n.percentage != null ? `: ${Number(n.percentage)}٪` : ''}.`,
-          }));
-        }
-        if (payloads.size) {
-          await tx.insert(notifications).values(
-            [...payloads.entries()].map(([uid, payload]) => ({
-              userId: uid, eventCode: 'EXAM_GRADE_PUBLISHED', payload,
-            })),
-          );
+          });
         }
       }
 
@@ -453,9 +449,19 @@ export async function publishResults(
         publicationId: publication?.id ?? null,
         gradeSyncMode: exam.gradeSyncMode,
       });
-      return { published: rows.length, publicationId: publication?.id ?? 0, synced: rows.length };
+      return {
+        published: rows.length, publicationId: publication?.id ?? 0, synced: rows.length, recipients,
+      };
     });
-    return { ok: true, ...out };
+    // اعلان چندکاناله پس از commit (fire-and-forget؛ شکست اعلان انتشار را باطل نمی‌کند).
+    for (const r of out.recipients) {
+      void notifyUserMultichannel({
+        userId: r.userId,
+        eventCode: 'EXAM_GRADE_PUBLISHED',
+        text: r.text,
+      }).catch((e) => log.warn('exam_publish_notify_failed', { err: e instanceof Error ? e.message : String(e) }));
+    }
+    return { ok: true, published: out.published, publicationId: out.publicationId, synced: out.synced };
   } catch (e) {
     return fail(e);
   }
