@@ -431,7 +431,10 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 	return id, nil
 }
 
-// reviewWindowOpen: grant OR offering term within the last N terms (default 1).
+// reviewWindowOpen: grant OR offering term within the reference window
+// (review-window.ts): current real semester + REVIEW_SHEET_WINDOW_TERMS
+// real semesters before it, ordered by term end date; summer/junk codes
+// do not count; unknown term / no real terms ⇒ fail-open.
 func (s *Service) reviewWindowOpen(ctx context.Context, studentID, termID int64) (bool, string) {
 	var granted bool
 	_ = s.Pool.QueryRow(ctx, `select exists(select 1 from review_window_grants
@@ -442,21 +445,33 @@ func (s *Service) reviewWindowOpen(ctx context.Context, studentID, termID int64)
 	windowTerms := 1
 	if s.Settings != nil {
 		windowTerms = int(s.Settings.GetNumber(ctx, "REVIEW_SHEET_WINDOW_TERMS", 1))
-		if windowTerms < 1 {
-			windowTerms = 1
+		if windowTerms < 0 {
+			windowTerms = 0
 		}
 	}
-	var isCurrent, recent bool
-	err := s.Pool.QueryRow(ctx, `
-		select t."isCurrent" = 1,
-		       t.id in (select id from academic_terms
-		                 where "universityId" is not distinct from t."universityId"
-		                 order by id desc limit $2)
-		  from academic_terms t where t.id=$1`, termID, windowTerms).Scan(&isCurrent, &recent)
-	if err != nil {
+	var uniID *int64
+	if err := s.Pool.QueryRow(ctx, `select "universityId" from academic_terms where id=$1`,
+		termID).Scan(&uniID); err != nil {
 		return true, "" // unknown term → fail-open (reference)
 	}
-	if isCurrent || recent {
+	rows, err := s.Pool.Query(ctx, `
+		select id, coalesce("termCode",''), coalesce("isCurrent",0) = 1,
+		       "startDate", "endDate"
+		  from academic_terms
+		 where ($1::bigint is null or "universityId" = $1)`, uniID)
+	if err != nil {
+		return true, "" // cannot determine terms → fail-open (reference)
+	}
+	defer rows.Close()
+	terms := []ReviewTermLite{}
+	for rows.Next() {
+		var t ReviewTermLite
+		if rows.Scan(&t.ID, &t.TermCode, &t.IsCurrent, &t.StartDate, &t.EndDate) == nil {
+			terms = append(terms, t)
+		}
+	}
+	allowed := AllowedReviewTermIDs(terms, windowTerms, time.Now())
+	if len(allowed) == 0 || allowed[termID] {
 		return true, ""
 	}
 	return false, "طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است و برگهٔ دروسِ نیمسال‌های قبل از مهلت نگهداری دیگر در دسترس نیست. در موارد خاص، آموزش می‌تواند برای شما پنجرهٔ بازبینی برگه باز کند."

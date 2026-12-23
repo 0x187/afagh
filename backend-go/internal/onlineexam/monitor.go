@@ -486,14 +486,33 @@ type AttemptIssue struct {
 
 type ExamReport struct {
 	Exam struct {
-		ID      int64      `json:"id"`
-		Title   string     `json:"title"`
-		Course  string     `json:"course"`
-		Status  string     `json:"status"`
-		StartAt *time.Time `json:"startAt"`
-		EndAt   *time.Time `json:"endAt"`
+		ID            int64      `json:"id"`
+		Title         string     `json:"title"`
+		Course        string     `json:"course"`
+		Status        string     `json:"status"`
+		StartAt       *time.Time `json:"startAt"`
+		EndAt         *time.Time `json:"endAt"`
+		ExamType      string     `json:"examType"`
+		LockdownLevel string     `json:"lockdownLevel"`
+		GraceSeconds  int        `json:"graceSeconds"`
+		TermID        int64      `json:"termId"`
+		TermTitle     string     `json:"termTitle"`
+		CourseCode    *string    `json:"courseCode"`
+		GroupNumber   *int       `json:"groupNumber"`
+		ProfessorName *string    `json:"professorName"`
+		QuestionCount int        `json:"questionCount"`
+		PoolRuleCount int        `json:"poolRuleCount"`
+		Finished      bool       `json:"finished"`
+		WindowEnded   bool       `json:"windowEnded"`
+		UniversityID  *int64     `json:"universityId"`
 	} `json:"exam"`
-	Summary struct {
+	GeneratedAt     time.Time           `json:"generatedAt"`
+	MonitorSummary  MonitorSummary      `json:"monitorSummary"`
+	IssueCounts     []MonitorIssueCount `json:"issueCounts"`
+	TotalIssueCount int                 `json:"totalIssueCount"`
+	ExamIssues      []AttemptIssue      `json:"examIssues"`
+	Absentees       []MonitorAbsentee   `json:"absentees"`
+	Summary         struct {
 		Enrolled      int `json:"enrolled"`
 		Attempted     int `json:"attempted"`
 		Absent        int `json:"absent"`
@@ -507,16 +526,31 @@ type ExamReport struct {
 }
 
 type ReportRow struct {
-	StudentCode  string         `json:"studentCode"`
-	StudentName  string         `json:"studentName"`
-	AttemptID    *int64         `json:"attemptId"`
-	Status       string         `json:"status"`
-	Integrity    int            `json:"integrity"`
-	Score        *float64       `json:"score"`
-	Percentage   *float64       `json:"percentage"`
-	SubmittedAt  *time.Time     `json:"submittedAt"`
-	SubmitReason *string        `json:"submitReason"`
-	Issues       []AttemptIssue `json:"issues"`
+	StudentID     int64          `json:"studentId"`
+	StudentCode   string         `json:"studentCode"`
+	StudentName   string         `json:"studentName"`
+	AttemptID     *int64         `json:"attemptId"`
+	AttemptNo     *int           `json:"attemptNo"`
+	Status        string         `json:"status"`
+	Present       bool           `json:"present"`
+	AbsentReason  *string        `json:"absentReason"`
+	Integrity     int            `json:"integrity"`
+	Score         *float64       `json:"score"`
+	MaxScore      *float64       `json:"maxScore"`
+	Percentage    *float64       `json:"percentage"`
+	Passed        *bool          `json:"passed"`
+	LockdownLevel string         `json:"lockdownLevel"`
+	LockMismatch  bool           `json:"lockMismatch"`
+	Overdue       bool           `json:"overdue"`
+	StartedAt     *time.Time     `json:"startedAt"`
+	ExpiresAt     *time.Time     `json:"expiresAt"`
+	SubmittedAt   *time.Time     `json:"submittedAt"`
+	SubmitReason  *string        `json:"submitReason"`
+	VoidReason    *string        `json:"voidReason"`
+	QuestionCount int            `json:"questionCount"`
+	AnsweredCount int            `json:"answeredCount"`
+	Issues        []AttemptIssue `json:"issues"`
+	MonitorIssues []AttemptIssue `json:"monitorIssues"`
 }
 
 var issueLabels = map[string]string{
@@ -540,17 +574,40 @@ func (s *Service) ExamReport(ctx context.Context, user *session.User, examID int
 	if err != nil {
 		return nil, err
 	}
-	rep := &ExamReport{Rows: []ReportRow{}}
+	rep := &ExamReport{Rows: []ReportRow{}, GeneratedAt: time.Now(),
+		IssueCounts: []MonitorIssueCount{}, ExamIssues: []AttemptIssue{}, Absentees: []MonitorAbsentee{}}
 	rep.Exam.ID, rep.Exam.Title, rep.Exam.Status = e.ID, e.Title, e.Status
 	rep.Exam.StartAt, rep.Exam.EndAt = e.StartAt, e.EndAt
-	_ = s.Pool.QueryRow(ctx, `select c.title from course_offerings o join courses c on c.id=o."courseId"
-		where o.id=$1`, e.OfferingID).Scan(&rep.Exam.Course)
+	rep.Exam.ExamType, rep.Exam.LockdownLevel, rep.Exam.GraceSeconds = e.ExamType, e.LockdownLevel, e.GraceSeconds
+	rep.Exam.TermID = e.TermID
+	rep.Exam.UniversityID = s.resolveExamUniversityID(ctx, e)
+	_ = s.Pool.QueryRow(ctx, `select c.title, c.code, o."groupNumber", t.title,
+		       nullif(trim(concat(up."firstName", ' ', up."lastName")), '')
+		  from course_offerings o
+		  join courses c on c.id = o."courseId"
+		  join academic_terms t on t.id = o."termId"
+		  left join staff stf on stf.id = o."professorId"
+		  left join users up on up.id = stf."userId"
+		 where o.id=$1`, e.OfferingID).
+		Scan(&rep.Exam.Course, &rep.Exam.CourseCode, &rep.Exam.GroupNumber, &rep.Exam.TermTitle, &rep.Exam.ProfessorName)
+	_ = s.Pool.QueryRow(ctx, `
+		select (select count(*)::int from online_exam_questions where "examId"=$1),
+		       (select count(*)::int from online_exam_pool_rules where "examId"=$1)`, examID).
+		Scan(&rep.Exam.QuestionCount, &rep.Exam.PoolRuleCount)
 
 	rows, err := s.Pool.Query(ctx, `
 		select st.id, coalesce(st."studentCode",''), coalesce(u.name,''),
 		       a.id, coalesce(a.status,'NOT_STARTED'), coalesce(a."integrityScore",100),
 		       a.score::float8, a.percentage::float8, a."submittedAt", a."submitReason",
 		       coalesce(a."sebMismatchCount",0),
+		       st."universityId", a."attemptNo", coalesce(a."lockdownLevelAtStart",'NONE'),
+		       a."startedAt", a."expiresAt", a."maxScore"::float8, a.passed, a."voidReason",
+		       (select count(*)::int from online_exam_attempt_questions q where q."attemptId"=a.id),
+		       (select count(*)::int from online_exam_attempt_questions q where q."attemptId"=a.id
+		          and q."answerJson" is not null
+		          and coalesce(q."answerJson"->>'kind','NONE') <> 'NONE'),
+		       (select coalesce(sum(q.score),0)::float8 from online_exam_attempt_questions q where q."attemptId"=a.id),
+		       (select coalesce(sum(coalesce(q."finalScore",0)),0)::float8 from online_exam_attempt_questions q where q."attemptId"=a.id),
 		       (select count(*) from online_exam_webcam_shots w
 		         where w."attemptId"=a.id and w."deletedAt" is null)::int,
 		       (select count(*) from online_exam_incidents i
@@ -565,23 +622,37 @@ func (s *Service) ExamReport(ctx context.Context, user *session.User, examID int
 		  join users u on u.id=st."userId"
 		  left join lateral (
 		    select * from online_exam_attempts a2
-		     where a2."examId"=$1 and a2."studentId"=st.id order by a2.id desc limit 1
+		     where a2."examId"=$1 and a2."studentId"=st.id
+		     order by a2."attemptNo" desc, a2.id desc limit 1
 		  ) a on true
-		 order by st."studentCode", st.id limit 1000`, examID)
+		 order by st."studentCode", st.id limit 5000`, examID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	seen := map[int64]bool{}
+	monitorStudents := []MonitorStudentInput{}
+	rowIndexByStudent := map[int64]int{}
 	for rows.Next() {
 		var studentID int64
 		var r ReportRow
 		var sebMismatch, webcamShots, openIncidents int
 		var evRaw json.RawMessage
+		var studentUni *int64
+		var passedRaw *int
+		var questionMaxSum, questionFinalSum float64
 		if rows.Scan(&studentID, &r.StudentCode, &r.StudentName, &r.AttemptID, &r.Status,
 			&r.Integrity, &r.Score, &r.Percentage, &r.SubmittedAt, &r.SubmitReason,
-			&sebMismatch, &webcamShots, &openIncidents, &evRaw) != nil {
+			&sebMismatch, &studentUni, &r.AttemptNo, &r.LockdownLevel,
+			&r.StartedAt, &r.ExpiresAt, &r.MaxScore, &passedRaw, &r.VoidReason,
+			&r.QuestionCount, &r.AnsweredCount, &questionMaxSum, &questionFinalSum,
+			&webcamShots, &openIncidents, &evRaw) != nil {
 			continue
+		}
+		r.StudentID = studentID
+		if passedRaw != nil {
+			passed := *passedRaw == 1
+			r.Passed = &passed
 		}
 		if seen[studentID] {
 			continue
@@ -639,7 +710,57 @@ func (s *Service) ExamReport(ctx context.Context, user *session.User, examID int
 		if len(r.Issues) > 0 && !(len(r.Issues) == 1 && r.Issues[0].Code == "ABSENT") {
 			rep.Summary.WithIssues++
 		}
+		r.MonitorIssues = []AttemptIssue{}
+		rowIndexByStudent[studentID] = len(rep.Rows)
 		rep.Rows = append(rep.Rows, r)
+		ms := MonitorStudentInput{
+			StudentID: studentID, StudentCode: r.StudentCode,
+			StudentName: r.StudentName, UniversityID: studentUni,
+		}
+		if r.AttemptID != nil {
+			attemptNo := 1
+			if r.AttemptNo != nil {
+				attemptNo = *r.AttemptNo
+			}
+			ms.Attempt = &MonitorAttemptInput{
+				ID: *r.AttemptID, AttemptNo: attemptNo, Status: r.Status,
+				LockdownLevel: r.LockdownLevel, StartedAt: r.StartedAt,
+				ExpiresAt: r.ExpiresAt, SubmittedAt: r.SubmittedAt,
+				Score: r.Score, MaxScore: r.MaxScore, Percentage: r.Percentage,
+				Passed: r.Passed, VoidReason: r.VoidReason,
+				QuestionCount: r.QuestionCount, AnsweredCount: r.AnsweredCount,
+				QuestionMaxSum: questionMaxSum, QuestionFinalSum: questionFinalSum,
+			}
+		}
+		monitorStudents = append(monitorStudents, ms)
+	}
+	// Reference aggregations (online-exam-monitor-report.ts).
+	analysis := BuildMonitorAnalysis(MonitorExamInput{
+		Status: e.Status, LockdownLevel: e.LockdownLevel,
+		GraceSeconds: e.GraceSeconds, EndAt: e.EndAt,
+		QuestionCount: rep.Exam.QuestionCount, PoolRuleCount: rep.Exam.PoolRuleCount,
+		UniversityID: rep.Exam.UniversityID,
+	}, monitorStudents, rep.GeneratedAt)
+	rep.MonitorSummary = analysis.Summary
+	rep.IssueCounts = analysis.IssueCounts
+	rep.TotalIssueCount = analysis.TotalIssueCount
+	rep.ExamIssues = analysis.ExamIssues
+	rep.Absentees = analysis.Absentees
+	rep.Exam.Finished = analysis.ExamFinished
+	rep.Exam.WindowEnded = analysis.WindowEnded
+	for _, ar := range analysis.Rows {
+		idx, ok := rowIndexByStudent[ar.StudentID]
+		if !ok {
+			continue
+		}
+		rep.Rows[idx].Present = ar.Present
+		rep.Rows[idx].LockMismatch = ar.LockMismatch
+		rep.Rows[idx].Overdue = ar.Overdue
+		rep.Rows[idx].MonitorIssues = ar.Issues
+		if ar.AbsentReason != "" {
+			reason := ar.AbsentReason
+			rep.Rows[idx].AbsentReason = &reason
+		}
 	}
 	_ = s.Pool.QueryRow(ctx, `select count(*)::int from online_exam_incidents where "examId"=$1`, examID).
 		Scan(&rep.Summary.Incidents)

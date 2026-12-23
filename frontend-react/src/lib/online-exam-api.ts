@@ -147,17 +147,50 @@ export type MonitorReportExam = {
   enrolled: number; attempted: number; absent: number; incidents: number;
 };
 
+export type MonitorIssue = { code: string; label: string; severity: string; detail?: string };
+
 export type ExamReport = {
-  exam: { id: number; title: string; course: string; status: string; startAt: string | null; endAt: string | null };
+  exam: {
+    id: number; title: string; course: string; status: string;
+    startAt: string | null; endAt: string | null;
+    examType?: string; lockdownLevel?: string; graceSeconds?: number;
+    termId?: number; termTitle?: string; courseCode?: string | null;
+    groupNumber?: number | null; professorName?: string | null;
+    questionCount?: number; poolRuleCount?: number;
+    finished?: boolean; windowEnded?: boolean; universityId?: number | null;
+  };
+  generatedAt?: string;
   summary: {
     enrolled: number; attempted: number; absent: number; submitted: number;
     voided: number; incidents: number; openIncidents: number; withIssues: number;
   };
+  // Reference monitor-report aggregations (online-exam-monitor-report.ts).
+  monitorSummary?: {
+    enrolled: number; present: number; absent: number; notStarted: number;
+    voided: number; inProgress: number; submitted: number; graded: number;
+    published: number; finished: number; attendanceRate: number | null;
+    noQuestionsLoaded: number; noAnswers: number; scoreMismatch: number;
+    lockMismatch: number; overdueInProgress: number; studentsWithIssues: number;
+  };
+  issueCounts?: { code: string; label: string; severity: string; count: number }[];
+  totalIssueCount?: number;
+  examIssues?: MonitorIssue[];
+  absentees?: {
+    studentId: number; studentCode: string; studentName: string;
+    reason: string; reasonLabel: string; voidReason: string | null;
+  }[];
   rows: {
+    studentId?: number;
     studentCode: string; studentName: string; attemptId: number | null; status: string;
-    integrity: number; score: number | null; percentage: number | null;
-    submittedAt: string | null; submitReason: string | null;
-    issues: { code: string; label: string; severity: string; detail?: string }[];
+    attemptNo?: number | null; present?: boolean; absentReason?: string | null;
+    integrity: number; score: number | null; maxScore?: number | null;
+    percentage: number | null; passed?: boolean | null;
+    lockdownLevel?: string; lockMismatch?: boolean; overdue?: boolean;
+    startedAt?: string | null; expiresAt?: string | null;
+    submittedAt: string | null; submitReason: string | null; voidReason?: string | null;
+    questionCount?: number; answeredCount?: number;
+    issues: MonitorIssue[];
+    monitorIssues?: MonitorIssue[];
   }[];
 };
 
