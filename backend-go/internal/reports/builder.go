@@ -958,10 +958,10 @@ func (b *BuilderService) runCatalogReport(ctx context.Context, sourceKey string,
 func (b *BuilderService) CatalogOptions(ctx context.Context, universityID int64) (*BuilderCatalogOptions, error) {
 	opts := &BuilderCatalogOptions{
 		Terms: []BuilderOption{}, FinancialTerms: []BuilderOption{},
-		DepositTypes: append([]BuilderOption{}, builderDepositTypes...),
-		LedgerTypes:  append([]BuilderOption{}, builderLedgerTypes...),
+		DepositTypes:    append([]BuilderOption{}, builderDepositTypes...),
+		LedgerTypes:     append([]BuilderOption{}, builderLedgerTypes...),
 		PaymentStatuses: append([]BuilderOption{}, builderPaymentStatuses...),
-		Faculties:    []BuilderOption{}, Majors: []BuilderOption{},
+		Faculties:       []BuilderOption{}, Majors: []BuilderOption{},
 	}
 	if rows, err := b.Pool.Query(ctx, `select "termCode", title from academic_terms where "universityId" = $1 order by "termCode" desc limit 60`, universityID); err == nil {
 		for rows.Next() {

@@ -1,8 +1,10 @@
 // ═══ Sanjesh (سازمان سنجش) conversion drill-down — port of admin/sanjesh/[id]/* ═══
 //
 // Ports the six-step flow pages that hang off one uploaded file:
-//   fields (field mapping), values (decode tables), rows (paging + detail),
-//   matched (stage to admissions), enrolled (admissions_staging view)
+//
+//	fields (field mapping), values (decode tables), rows (paging + detail),
+//	matched (stage to admissions), enrolled (admissions_staging view)
+//
 // and the templates CRUD (sanjesh_templates live in the database, not in code).
 //
 // Multi-university: every query is scoped to the active university (fail-closed
@@ -27,22 +29,22 @@ import (
 
 // SanjeshFile is one uploaded exam file (sanjesh_files).
 type SanjeshFile struct {
-	ID            int64    `json:"id"`
-	UniversityID  *int64   `json:"universityId"`
-	TermID        *int64   `json:"termId"`
-	TemplateID    *int64   `json:"templateId"`
-	TemplateKey   *string  `json:"templateKey"`
-	Title         string   `json:"title"`
-	ExamKind      *string  `json:"examKind"`
-	ExamYear      *int     `json:"examYear"`
-	FileName      *string  `json:"fileName"`
-	FileSize      *int64   `json:"fileSize"`
-	Encoding      *string  `json:"encoding"`
-	ColumnCount   int      `json:"columnCount"`
-	RowCount      int      `json:"rowCount"`
-	Status        string   `json:"status"`
-	Warnings      []string `json:"warnings"`
-	CreatedAt     *string  `json:"createdAt"`
+	ID           int64    `json:"id"`
+	UniversityID *int64   `json:"universityId"`
+	TermID       *int64   `json:"termId"`
+	TemplateID   *int64   `json:"templateId"`
+	TemplateKey  *string  `json:"templateKey"`
+	Title        string   `json:"title"`
+	ExamKind     *string  `json:"examKind"`
+	ExamYear     *int     `json:"examYear"`
+	FileName     *string  `json:"fileName"`
+	FileSize     *int64   `json:"fileSize"`
+	Encoding     *string  `json:"encoding"`
+	ColumnCount  int      `json:"columnCount"`
+	RowCount     int      `json:"rowCount"`
+	Status       string   `json:"status"`
+	Warnings     []string `json:"warnings"`
+	CreatedAt    *string  `json:"createdAt"`
 }
 
 // SanjeshCounters is the per-file match counters (port of fileCounters).
@@ -155,14 +157,14 @@ type sanjeshBuiltinColumn struct {
 }
 
 type sanjeshBuiltinTemplate struct {
-	Key                 string
-	Title               string
-	ExamKind            string
-	ExamYear            int
-	PdfRowCount         int
-	ExpandedRows        []map[string]any
-	Columns             []sanjeshBuiltinColumn
-	DecodeTables        map[string][]SanjeshDecodeEntry
+	Key                  string
+	Title                string
+	ExamKind             string
+	ExamYear             int
+	PdfRowCount          int
+	ExpandedRows         []map[string]any
+	Columns              []sanjeshBuiltinColumn
+	DecodeTables         map[string][]SanjeshDecodeEntry
 	VerifiedWithRealFile bool
 }
 
@@ -497,20 +499,20 @@ func concat(groups ...[]sanjeshBuiltinColumn) []sanjeshBuiltinColumn {
 
 // SanjeshTemplate is a template as the UI sees it (database or builtin fallback).
 type SanjeshTemplate struct {
-	ID                  int64                            `json:"id"`
-	Key                 string                           `json:"key"`
-	Title               string                           `json:"title"`
-	ExamKind            string                           `json:"examKind"`
-	ExamYear            int                              `json:"examYear"`
-	ColumnCount         int                              `json:"columnCount"`
-	PdfRowCount         int                              `json:"pdfRowCount"`
-	Columns             []SanjeshTemplateColumn          `json:"columns"`
-	DecodeTables        map[string][]SanjeshDecodeEntry  `json:"decodeTables"`
-	ExpandedRows        []map[string]any                 `json:"expandedRows"`
-	Notes               *string                          `json:"notes"`
-	IsBuiltin           bool                             `json:"isBuiltin"`
+	ID                   int64                           `json:"id"`
+	Key                  string                          `json:"key"`
+	Title                string                          `json:"title"`
+	ExamKind             string                          `json:"examKind"`
+	ExamYear             int                             `json:"examYear"`
+	ColumnCount          int                             `json:"columnCount"`
+	PdfRowCount          int                             `json:"pdfRowCount"`
+	Columns              []SanjeshTemplateColumn         `json:"columns"`
+	DecodeTables         map[string][]SanjeshDecodeEntry `json:"decodeTables"`
+	ExpandedRows         []map[string]any                `json:"expandedRows"`
+	Notes                *string                         `json:"notes"`
+	IsBuiltin            bool                            `json:"isBuiltin"`
 	VerifiedWithRealFile bool                            `json:"verifiedWithRealFile"`
-	UniversityID        *int64                           `json:"universityId"`
+	UniversityID         *int64                          `json:"universityId"`
 }
 
 // SanjeshTemplateColumn one column of a template.
@@ -531,14 +533,14 @@ type SanjeshTemplateColumnInput struct {
 
 // SanjeshSaveTemplateInput is the payload of the template editor.
 type SanjeshSaveTemplateInput struct {
-	ID          int64                        `json:"id"` // 0 = create
-	Key         string                       `json:"key"`
-	Title       string                       `json:"title"`
-	ExamKind    string                       `json:"examKind"`
-	ExamYear    int                          `json:"examYear"`
-	Columns     []SanjeshTemplateColumnInput `json:"columns"`
+	ID           int64                           `json:"id"` // 0 = create
+	Key          string                          `json:"key"`
+	Title        string                          `json:"title"`
+	ExamKind     string                          `json:"examKind"`
+	ExamYear     int                             `json:"examYear"`
+	Columns      []SanjeshTemplateColumnInput    `json:"columns"`
 	DecodeTables map[string][]SanjeshDecodeEntry `json:"decodeTables"`
-	Notes       *string                      `json:"notes"`
+	Notes        *string                         `json:"notes"`
 }
 
 // pgxRows is the minimal scan target shared by pgx.Row and pgx.Rows.
@@ -1291,9 +1293,9 @@ type SanjeshRowDetail struct {
 	File *SanjeshFile    `json:"file"`
 	Row  *SanjeshListRow `json:"row"`
 	// DataJSON is dataJson verbatim ({fields, columns, meta}) for the UI.
-	DataJSON json.RawMessage `json:"dataJson"`
-	RawLine  string          `json:"rawLine"`
-	RowHash  *string         `json:"rowHash"`
+	DataJSON json.RawMessage   `json:"dataJson"`
+	RawLine  string            `json:"rawLine"`
+	RowHash  *string           `json:"rowHash"`
 	Fields   []SanjeshFieldRow `json:"fields"`
 }
 
@@ -1478,11 +1480,11 @@ type SanjeshReadyRow struct {
 
 // SanjeshMatchedView is the payload of the matched page.
 type SanjeshMatchedView struct {
-	File        *SanjeshFile     `json:"file"`
-	Counters    *SanjeshCounters `json:"counters"`
+	File        *SanjeshFile      `json:"file"`
+	Counters    *SanjeshCounters  `json:"counters"`
 	ReadyRows   []SanjeshReadyRow `json:"readyRows"`
-	StagedCount int              `json:"stagedCount"`
-	ReadyCount  int              `json:"readyCount"`
+	StagedCount int               `json:"stagedCount"`
+	ReadyCount  int               `json:"readyCount"`
 }
 
 // SanjeshMatchedView ports the [id]/matched page read — valid rows (PENDING +
@@ -1540,14 +1542,14 @@ func (s *Service) SanjeshStageMatched(ctx context.Context, user *session.User, u
 	}
 	fileUni, examKind := file.UniversityID, file.ExamKind
 	type stageRow struct {
-		id         int64
-		rowNo      int
+		id           int64
+		rowNo        int
 		nationalCode *string
-		ncEnc      *string
-		ncBlind    *string
-		studentID  *int64
-		fullName   *string
-		dataJSON   string
+		ncEnc        *string
+		ncBlind      *string
+		studentID    *int64
+		fullName     *string
+		dataJSON     string
 	}
 	rows, err := s.DB.Pool.Query(ctx, `
 		select "id", "rowNo", "nationalCode", "nationalCodeEnc", "nationalCodeBlindIndex",
@@ -1761,16 +1763,16 @@ func sanjeshParseFloat(v string) float64 {
 
 // SanjeshStagedRow one admissions_staging row of this file.
 type SanjeshStagedRow struct {
-	ID                   int64   `json:"id"`
-	RowNo                *int    `json:"rowNo"`
-	FullName             *string `json:"fullName"`
-	NationalCode         *string `json:"nationalCode"`
-	StudentID            *int64  `json:"studentId"`
-	Status               *string `json:"status"`
-	OnboardingStatus     *string `json:"onboardingStatus"`
-	AssignedStudentCode  *string `json:"assignedStudentCode"`
-	StudentCode          *string `json:"studentCode"`
-	MatchedAt            *string `json:"matchedAt"`
+	ID                  int64   `json:"id"`
+	RowNo               *int    `json:"rowNo"`
+	FullName            *string `json:"fullName"`
+	NationalCode        *string `json:"nationalCode"`
+	StudentID           *int64  `json:"studentId"`
+	Status              *string `json:"status"`
+	OnboardingStatus    *string `json:"onboardingStatus"`
+	AssignedStudentCode *string `json:"assignedStudentCode"`
+	StudentCode         *string `json:"studentCode"`
+	MatchedAt           *string `json:"matchedAt"`
 }
 
 // SanjeshEnrolledView is the payload of the enrolled page (cap 500 like ref).

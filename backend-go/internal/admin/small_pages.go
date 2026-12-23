@@ -1,11 +1,11 @@
 // ═══ Small admin pages — port of 4 missing reference pages ═══
 //
 // Sections (the other two pages of the batch already have backend engines):
-//   • /admin/terms            — admin/terms page.tsx + actions.ts (list all universities'
+//   - /admin/terms            — admin/terms page.tsx + actions.ts (list all universities'
 //     terms, single/bulk activate, sync-with-date)
-//   • /admin/grades/audit     — grades audit page.tsx + admin/grades actions reviewUnfinalizeAction
-//   • finance statement approval badge for /admin/finance/student/[id]
-//   • /admin/compliance-policy — compliance-policy lib (catalog + legal defaults + layered
+//   - /admin/grades/audit     — grades audit page.tsx + admin/grades actions reviewUnfinalizeAction
+//   - finance statement approval badge for /admin/finance/student/[id]
+//   - /admin/compliance-policy — compliance-policy lib (catalog + legal defaults + layered
 //     resolver) + compliance-policy-server (overrides CRUD + 1402 graduate seed)
 //
 // Saham settings and the student-card print page already have complete Go ports
@@ -92,13 +92,13 @@ func (s *Service) SmallTermsBundle(ctx context.Context) (*TermsAdminBundle, erro
 	uniByID := map[int64]*int64{}
 	for tr.Next() {
 		var (
-			id                       int64
-			uniID                    *int64
-			code, title              string
-			termType                 *string
-			academicYear             *int
-			startDate, endDate       *time.Time
-			isCurrent                int
+			id                 int64
+			uniID              *int64
+			code, title        string
+			termType           *string
+			academicYear       *int
+			startDate, endDate *time.Time
+			isCurrent          int
 		)
 		if err := tr.Scan(&id, &uniID, &code, &title, &termType, &academicYear, &startDate, &endDate, &isCurrent); err != nil {
 			continue
@@ -184,8 +184,8 @@ func (s *Service) SmallTermActivate(ctx context.Context, termID int64) (*smallTe
 		return res, nil
 	}
 	var (
-		uniID    *int64
-		code     string
+		uniID     *int64
+		code      string
 		isCurrent int
 	)
 	err := s.DB.Pool.QueryRow(ctx, `
@@ -229,7 +229,7 @@ func (s *Service) SmallTermsBulkActivate(ctx context.Context, picks [][2]int64) 
 	}
 
 	type termRef struct {
-		uni *int64
+		uni  *int64
 		code string
 	}
 	rows := map[int64]termRef{}
@@ -460,35 +460,35 @@ func (s *Service) SmallTermsSyncWithDate(ctx context.Context) (*TermsSyncResult,
 
 // GradesAuditPendingRow is one unfinalize request row.
 type GradesAuditPendingRow struct {
-	ID              int64   `json:"id"`
-	OfferingID      int64   `json:"offeringId"`
-	Reason          string  `json:"reason"`
-	Status          string  `json:"status"`
-	CreatedAt       *string `json:"createdAt"`
-	CourseCode      *string `json:"courseCode"`
-	CourseTitle     *string `json:"courseTitle"`
-	TermCode        *string `json:"termCode"`
-	RequesterFirst  *string `json:"requesterFirstName"`
-	RequesterLast   *string `json:"requesterLastName"`
+	ID             int64   `json:"id"`
+	OfferingID     int64   `json:"offeringId"`
+	Reason         string  `json:"reason"`
+	Status         string  `json:"status"`
+	CreatedAt      *string `json:"createdAt"`
+	CourseCode     *string `json:"courseCode"`
+	CourseTitle    *string `json:"courseTitle"`
+	TermCode       *string `json:"termCode"`
+	RequesterFirst *string `json:"requesterFirstName"`
+	RequesterLast  *string `json:"requesterLastName"`
 }
 
 // GradesAuditLogRow is one grade_change_log row.
 type GradesAuditLogRow struct {
-	ID           int64   `json:"id"`
-	StudentID    *int64  `json:"studentId"`
-	StudentCode  *string `json:"studentCode"`
-	Action       string  `json:"action"`
-	OldGrade     *string `json:"oldGradeValue"`
-	NewGrade     *string `json:"newGradeValue"`
-	Reason       *string `json:"reason"`
-	ActorUserID  *int64  `json:"actorUserId"`
-	ActorRole    *string `json:"actorRole"`
-	CreatedAt    *string `json:"createdAt"`
-	ActorFirst   *string `json:"actorFirstName"`
-	ActorLast    *string `json:"actorLastName"`
-	CourseCode   *string `json:"courseCode"`
-	CourseTitle  *string `json:"courseTitle"`
-	TermCode     *string `json:"termCode"`
+	ID          int64   `json:"id"`
+	StudentID   *int64  `json:"studentId"`
+	StudentCode *string `json:"studentCode"`
+	Action      string  `json:"action"`
+	OldGrade    *string `json:"oldGradeValue"`
+	NewGrade    *string `json:"newGradeValue"`
+	Reason      *string `json:"reason"`
+	ActorUserID *int64  `json:"actorUserId"`
+	ActorRole   *string `json:"actorRole"`
+	CreatedAt   *string `json:"createdAt"`
+	ActorFirst  *string `json:"actorFirstName"`
+	ActorLast   *string `json:"actorLastName"`
+	CourseCode  *string `json:"courseCode"`
+	CourseTitle *string `json:"courseTitle"`
+	TermCode    *string `json:"termCode"`
 }
 
 // GradesAuditBundle is the /admin/grades/audit page response.
@@ -608,10 +608,10 @@ func (s *Service) SmallGradesUnfinalizeReview(ctx context.Context, user *session
 	}
 
 	var (
-		offeringID    int64
-		reqUni        *int64
-		reqStatus     string
-		requestedBy   int64
+		offeringID  int64
+		reqUni      *int64
+		reqStatus   string
+		requestedBy int64
 	)
 	err := s.DB.Pool.QueryRow(ctx, `
 		select "offeringId", "universityId", status, "requestedByUserId"
@@ -741,9 +741,9 @@ func (s *Service) SmallGradesUnfinalizeReview(ctx context.Context, user *session
 	// Notify the requesting professor (fire-and-forget).
 	if msg != nil {
 		decisionFa := map[string]string{
-			"APPROVED":  "تأیید نهایی شد ✅",
-			"REVIEWED":  "مرحلهٔ اول تأیید شد و در انتظار معاون آموزشی است ⏳",
-			"REJECTED":  "رد شد ❌",
+			"APPROVED": "تأیید نهایی شد ✅",
+			"REVIEWED": "مرحلهٔ اول تأیید شد و در انتظار معاون آموزشی است ⏳",
+			"REJECTED": "رد شد ❌",
 		}[decision]
 		text := fmt.Sprintf("📬 نتیجهٔ درخواست بازگشایی نمرات (ارائهٔ %d): %s", offeringID, decisionFa)
 		if cleanNote != "" {
@@ -846,16 +846,16 @@ var complianceGroups = []string{complianceGroup1, complianceGroup2, complianceGr
 
 // CompliancePolicyDef is one entry of the policy catalog (PolicyDef of the TS).
 type CompliancePolicyDef struct {
-	Key      string    `json:"key"`
-	Label    string    `json:"label"`
-	Group    string    `json:"group"`
-	Kind     string    `json:"kind"` // number | boolean | enum | text | list | map
-	Guard    string    `json:"-"`    // BINDING | CONFIGURABLE | FUNC (failed_course_gpa_policy)
-	Options  *[]string `json:"options,omitempty"`
-	Min      *float64  `json:"min,omitempty"`
-	Max      *float64  `json:"max,omitempty"`
-	Reference string   `json:"reference"`
-	Help     string    `json:"help"`
+	Key       string    `json:"key"`
+	Label     string    `json:"label"`
+	Group     string    `json:"group"`
+	Kind      string    `json:"kind"` // number | boolean | enum | text | list | map
+	Guard     string    `json:"-"`    // BINDING | CONFIGURABLE | FUNC (failed_course_gpa_policy)
+	Options   *[]string `json:"options,omitempty"`
+	Min       *float64  `json:"min,omitempty"`
+	Max       *float64  `json:"max,omitempty"`
+	Reference string    `json:"reference"`
+	Help      string    `json:"help"`
 }
 
 func complianceNumDef(key, label, group, reference, help string, min, max float64, binding bool) CompliancePolicyDef {
@@ -887,9 +887,9 @@ func CompliancePolicyDefs() []CompliancePolicyDef {
 	return []CompliancePolicyDef{
 		// ── گام ۱ ──
 		{Key: "failed_course_gpa_policy", Label: "سیاست نمرهٔ مردودی در معدل کل", Group: complianceGroup1, Kind: "enum", Guard: "FUNC",
-			Options: &([]string{"EXCLUDE_ALWAYS", "EXCLUDE_IF_PASSED", "EXCLUDE_IF_PASSED_1391", "KEEP_ALWAYS"}),
+			Options:   &([]string{"EXCLUDE_ALWAYS", "EXCLUDE_IF_PASSED", "EXCLUDE_IF_PASSED_1391", "KEEP_ALWAYS"}),
 			Reference: "مادهٔ ۱۱ + بخشنامهٔ ۲/۲۱/۲۸۳۴۲۸ (۱۴۰۳/۱۰/۱۶) و دادنامهٔ ۲۱۵۶۰۳۱ هیئت عمومی دیوان عدالت اداری",
-			Help: "نمرهٔ مردودی در ریزنمرات و میانگین نیمسال میماند، ولی در معدل کل هیچ اثری ندارد. برای ورودیهای قدیمی (مادهٔ ۵۳) سیاست آییننامهٔ خودشان حفظ میشود."},
+			Help:      "نمرهٔ مردودی در ریزنمرات و میانگین نیمسال میماند، ولی در معدل کل هیچ اثری ندارد. برای ورودیهای قدیمی (مادهٔ ۵۳) سیاست آییننامهٔ خودشان حفظ میشود."},
 		complianceNumDef("grad_min_gpa", "حداقل معدل کل برای فراغت", complianceGroup1, "مواد ۲۴ (۱۲)، ۳۷ (۱۴) و ۴۹ (۱۶)", "کاردانی/کارشناسی ۱۲ · کارشناسی ارشد ۱۴ · دکتری تخصصی ۱۶. جایگزین تنظیم سراسری GRAD_MIN_GPA.", 0, 20, true),
 		complianceNumDef("max_total_probations", "سقف مشروطی متناوب", complianceGroup1, "مادهٔ ۱۶ (۲ برای کاردانی/ناپیوسته، ۳ برای کارشناسی پیوسته)", "پیشفرض کد قبلاً ۴ بود؛ اکنون بر اساس گروه مقطع ۲ یا ۳ است.", 1, 12, true),
 		complianceEnumDef("regulation_resolution", "روش تعیین آییننامه در پذیرش", complianceGroup1, "مادهٔ ۵۳", "SMART = سال ورود + مقطع + دانشگاه + بازهٔ اثر. FIRST_ROW = رفتار قدیمی (اولین ردیف جدول)، فقط برای عیبیابی.", []string{"SMART", "FIRST_ROW"}, true),
@@ -974,13 +974,13 @@ var complianceCatalog = CompliancePolicyDefs()
 
 // ComplianceContext is the resolution context (family/level/year + scopes).
 type ComplianceContext struct {
-	Family            string  `json:"family"` // REG_1402 | LEGACY
-	Level             string  `json:"level"`  // SHORT | LONG | MS | PHD
-	EntryYear         int     `json:"entryYear"`
+	Family             string  `json:"family"` // REG_1402 | LEGACY
+	Level              string  `json:"level"`  // SHORT | LONG | MS | PHD
+	EntryYear          int     `json:"entryYear"`
 	LegacyFailedPolicy *string `json:"-"`
-	UniversityID      *int64  `json:"-"`
-	RegulationID      *int64  `json:"-"`
-	DegreeLevelID     *int64  `json:"-"`
+	UniversityID       *int64  `json:"-"`
+	RegulationID       *int64  `json:"-"`
+	DegreeLevelID      *int64  `json:"-"`
 }
 
 // complianceIsBinding evaluates the guard — failed_course_gpa_policy is
@@ -993,11 +993,11 @@ func complianceIsBinding(def *CompliancePolicyDef, ctx *ComplianceContext) bool 
 }
 
 var complianceFormTemplates = map[string]string{
-	"LEAVE":       "فرم درخواست مرخصی تحصیلی",
-	"WITHDRAWAL":  "فرم انصراف از تحصیل",
+	"LEAVE":        "فرم درخواست مرخصی تحصیلی",
+	"WITHDRAWAL":   "فرم انصراف از تحصیل",
 	"MAJOR_CHANGE": "فرم تغییر رشته",
-	"TRANSFER":    "فرم انتقال / تغییر رشته توأم با انتقال",
-	"ADVISOR":     "فرم معرفی استاد مشاور",
+	"TRANSFER":     "فرم انتقال / تغییر رشته توأم با انتقال",
+	"ADVISOR":      "فرم معرفی استاد مشاور",
 }
 
 // complianceLegalDefaults ports legalDefaults — the legal values as a function
@@ -1064,34 +1064,54 @@ func complianceLegalDefaults(ctx *ComplianceContext) map[string]any {
 		"seed_1402_graduate_regulations": true,
 		"single_source_passing_grade":    true,
 
-		"count_summer_in_tenure":          false,
-		"absence_ratio_numerator":         float64(3),
-		"absence_ratio_denominator":       float64(16),
-		"absence_auto_zero":               true,
-		"absence_excused_policy":          "DROP_FROM_TERM",
-		"grade_objection_window_days":     func() float64 { if graduate { return 20 }; return 10 }(),
+		"count_summer_in_tenure":    false,
+		"absence_ratio_numerator":   float64(3),
+		"absence_ratio_denominator": float64(16),
+		"absence_auto_zero":         true,
+		"absence_excused_policy":    "DROP_FROM_TERM",
+		"grade_objection_window_days": func() float64 {
+			if graduate {
+				return 20
+			}
+			return 10
+		}(),
 		"grade_objection_explicit_deadline": "",
 
-		"comprehensive_exam_required":         true,
-		"comprehensive_exam_min_gpa":          float64(16),
-		"comprehensive_exam_pass_grade":       float64(16),
-		"comprehensive_exam_max_attempts":     float64(2),
+		"comprehensive_exam_required":          true,
+		"comprehensive_exam_min_gpa":           float64(16),
+		"comprehensive_exam_pass_grade":        float64(16),
+		"comprehensive_exam_max_attempts":      float64(2),
 		"comprehensive_exam_language_required": true,
 		"comprehensive_exam_alternatives":      alternatives,
 		"thesis_grade_mode":                    "QUALITATIVE",
 		"thesis_qualitative_labels":            labels,
-		"proposal_deadline_semester":           func() float64 { if phd { return 4 }; return 2 }(),
-		"supervisor_deadline_semester":         func() float64 { if phd { return 2 }; return 1 }(),
-		"graduation_date_source":               "DEFENSE_DATE",
+		"proposal_deadline_semester": func() float64 {
+			if phd {
+				return 4
+			}
+			return 2
+		}(),
+		"supervisor_deadline_semester": func() float64 {
+			if phd {
+				return 2
+			}
+			return 1
+		}(),
+		"graduation_date_source": "DEFENSE_DATE",
 
-		"equiv_min_grade":                 equivMin,
-		"equiv_term_units":                func() float64 { if graduate { return 13 }; return 20 }(),
-		"equiv_max_years":                 float64(5),
-		"equiv_clock_anchor":              "EXIT_DATE",
-		"equiv_notification_date":         "1402/06/27",
-		"equiv_transition_entry_years":    transitionYears,
-		"equiv_cap_percent":               float64(50),
-		"equiv_cap_statuses":              capStatuses,
+		"equiv_min_grade": equivMin,
+		"equiv_term_units": func() float64 {
+			if graduate {
+				return 13
+			}
+			return 20
+		}(),
+		"equiv_max_years":                                    float64(5),
+		"equiv_clock_anchor":                                 "EXIT_DATE",
+		"equiv_notification_date":                            "1402/06/27",
+		"equiv_transition_entry_years":                       transitionYears,
+		"equiv_cap_percent":                                  float64(50),
+		"equiv_cap_statuses":                                 capStatuses,
 		"equiv_allow_over_max_years_if_curriculum_unchanged": true,
 		"equiv_require_destination_confirmation":             true,
 		"equiv_quality_coefficient_required":                 true,
@@ -1521,7 +1541,7 @@ func complianceToRegulationFamily(title any, effectiveFromYear any, rulesConfig 
 		y = 0
 	}
 	return map[bool]string{
-		true: "REG_1402",
+		true:  "REG_1402",
 		false: "LEGACY",
 	}[(has1402 && y >= 1402) || (y == 0 && has1402)]
 }
@@ -1663,17 +1683,17 @@ func (s *Service) SmallComplianceBundle(ctx context.Context, universityID *int64
 			"legal-guard": "پیش‌فرض قانونی (محافظت‌شده)",
 		}[p.Source]
 		row := map[string]any{
-			"key":          def.Key,
-			"label":        def.Label,
-			"group":        def.Group,
-			"kind":         def.Kind,
-			"reference":    def.Reference,
-			"help":         def.Help,
-			"binding":      complianceIsBinding(def, cctx),
-			"value":        resolved.Values[def.Key],
-			"legal":        p.Legal,
-			"source":       p.Source,
-			"sourceLabel":  sourceLabel,
+			"key":           def.Key,
+			"label":         def.Label,
+			"group":         def.Group,
+			"kind":          def.Kind,
+			"reference":     def.Reference,
+			"help":          def.Help,
+			"binding":       complianceIsBinding(def, cctx),
+			"value":         resolved.Values[def.Key],
+			"legal":         p.Legal,
+			"source":        p.Source,
+			"sourceLabel":   sourceLabel,
 			"legalConflict": p.LegalConflict,
 		}
 		if def.Options != nil {

@@ -1256,7 +1256,7 @@ type RegConfig struct {
 		MinUnits *float64 `json:"min_units"`
 	} `json:"regular_term_rules"`
 	Levels struct {
-		LONG  struct {
+		LONG struct {
 			MinUnits *float64 `json:"min_units"`
 		} `json:"LONG"`
 		SHORT struct {
@@ -1553,7 +1553,7 @@ func (s *Service) SetStudentRegulation(ctx context.Context, user *session.User, 
 		}
 		_ = logGradeChange(ctx, s.DB.Pool, GradeChangeEntry{
 			EnrollmentID: e.id, StudentID: studentID, OfferingID: e.offeringID,
-			Action: "REGULATION_CASCADE",
+			Action:         "REGULATION_CASCADE",
 			OldGradeStatus: strp("FINALIZED"), NewGradeStatus: strp("FINALIZED"),
 			OldSamaStatusCode: cur, NewSamaStatusCode: correctPtr,
 			Reason: &reason, ActorUserID: &user.ID, ActorRole: actorRolePtr,
@@ -1738,7 +1738,7 @@ func (s *Service) SyncStudentCourseRegulations(ctx context.Context, studentID, c
 				reason := fmt.Sprintf("بازگردانی خودکار کد منجمد %s (کد %s به‌اشتباه با آیین‌نامه نشسته بود)", *origCode, orDash(oldCode))
 				_ = logGradeChange(ctx, s.DB.Pool, GradeChangeEntry{
 					EnrollmentID: cur.id, StudentID: studentID, OfferingID: cur.offeringID,
-					Action: "REGULATION_CASCADE",
+					Action:        "REGULATION_CASCADE",
 					OldGradeValue: cur.grade, NewGradeValue: cur.grade,
 					OldGradeStatus: &cur.status, NewGradeStatus: &cur.status,
 					OldSamaStatusCode: oldCode, NewSamaStatusCode: origCode,
@@ -1775,7 +1775,7 @@ func (s *Service) SyncStudentCourseRegulations(ctx context.Context, studentID, c
 				}
 				_ = logGradeChange(ctx, s.DB.Pool, GradeChangeEntry{
 					EnrollmentID: cur.id, StudentID: studentID, OfferingID: cur.offeringID,
-					Action: "REGULATION_CASCADE",
+					Action:        "REGULATION_CASCADE",
 					OldGradeValue: cur.grade, NewGradeValue: cur.grade,
 					OldGradeStatus: &cur.status, NewGradeStatus: &cur.status,
 					OldSamaStatusCode: oldCode, NewSamaStatusCode: strp(newCode),
@@ -2021,7 +2021,7 @@ func (s *Service) AdminSetGrade(ctx context.Context, user *session.User, cookie 
 	}
 	_ = logGradeChange(ctx, s.DB.Pool, GradeChangeEntry{
 		EnrollmentID: enrollmentID, StudentID: in.StudentID, OfferingID: targetOffering,
-		Action: "ADMIN_OVERRIDE",
+		Action:        "ADMIN_OVERRIDE",
 		OldGradeValue: existingGrade, NewGradeValue: gradeStr,
 		OldGradeStatus: existingStatus, NewGradeStatus: strp("FINALIZED"),
 		OldSamaStatusCode: existingCode, NewSamaStatusCode: newSama,

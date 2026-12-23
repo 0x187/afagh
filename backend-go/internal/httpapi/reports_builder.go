@@ -203,9 +203,9 @@ func (b *ReportsBuilderAPI) preview(c *gin.Context) {
 		return
 	}
 	var in struct {
-		SourceKey string                `json:"sourceKey"`
+		SourceKey string                    `json:"sourceKey"`
 		Config    reports.SavedReportConfig `json:"config"`
-		Page      int                   `json:"page"`
+		Page      int                       `json:"page"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})

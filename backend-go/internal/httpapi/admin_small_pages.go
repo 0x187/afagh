@@ -1,17 +1,18 @@
 // ═══ Small admin pages HTTP layer — self-contained registration ═══
 //
 // Routes (all under the /api/v2 group that calls RegisterSmallPages):
-//   GET  /admin/terms                       — list every term of every university
-//   POST /admin/terms/activate              — {termId}
-//   POST /admin/terms/activate-bulk         — {picks: [{universityId, termId}]}
-//   POST /admin/terms/sync-with-date        — activate the term containing today per university
-//   GET  /admin/grades/audit                — pending unfinalize requests + change log (paged)
-//   POST /admin/grades/audit/unfinalize-review — {requestId, decision, note, extendDeadlineTo} (step-up gated)
-//   GET  /admin/finance/student-approval    — ?studentId= APPROVED FINANCE_STATEMENT badge
-//   GET  /admin/compliance-policy           — policy catalog + resolved values + provenance
-//   POST /admin/compliance-policy/save      — {key, value, reason, ...scope}
-//   POST /admin/compliance-policy/reset     — {id}
-//   POST /admin/compliance-policy/seed-1402 — idempotent 1402 MS/PhD regulation rows
+//
+//	GET  /admin/terms                       — list every term of every university
+//	POST /admin/terms/activate              — {termId}
+//	POST /admin/terms/activate-bulk         — {picks: [{universityId, termId}]}
+//	POST /admin/terms/sync-with-date        — activate the term containing today per university
+//	GET  /admin/grades/audit                — pending unfinalize requests + change log (paged)
+//	POST /admin/grades/audit/unfinalize-review — {requestId, decision, note, extendDeadlineTo} (step-up gated)
+//	GET  /admin/finance/student-approval    — ?studentId= APPROVED FINANCE_STATEMENT badge
+//	GET  /admin/compliance-policy           — policy catalog + resolved values + provenance
+//	POST /admin/compliance-policy/save      — {key, value, reason, ...scope}
+//	POST /admin/compliance-policy/reset     — {id}
+//	POST /admin/compliance-policy/seed-1402 — idempotent 1402 MS/PhD regulation rows
 //
 // The saham settings page and the student-card print page reuse the existing
 // endpoints (GET/POST /admin/saham/settings, GET /admin/student-cards/print).
@@ -26,8 +27,8 @@ import (
 )
 
 var (
-	smallTermsRoles    = []string{"ADMIN"}
-	smallAuditRoles    = []string{"ADMIN", "GRADUATEAFFAIRS", "EDU_EXPERT", "VICE_EDU"}
+	smallTermsRoles      = []string{"ADMIN"}
+	smallAuditRoles      = []string{"ADMIN", "GRADUATEAFFAIRS", "EDU_EXPERT", "VICE_EDU"}
 	smallComplianceRoles = []string{"ADMIN", "EDU_EXPERT"}
 )
 
@@ -179,10 +180,10 @@ func (a *AdminAPI) smallGradesUnfinalizeReview(c *gin.Context) {
 		return
 	}
 	var body struct {
-		RequestID         int64  `json:"requestId"`
-		Decision          string `json:"decision"`
-		Note              string `json:"note"`
-		ExtendDeadlineTo  string `json:"extendDeadlineTo"`
+		RequestID        int64  `json:"requestId"`
+		Decision         string `json:"decision"`
+		Note             string `json:"note"`
+		ExtendDeadlineTo string `json:"extendDeadlineTo"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.RequestID <= 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
@@ -207,9 +208,9 @@ func (a *AdminAPI) smallGradesUnfinalizeReview(c *gin.Context) {
 		return
 	}
 	message := map[string]string{
-		"APPROVED":  "نمرات به «موقت» بازگشایی شد.",
-		"REVIEWED":  "مرحلهٔ اول ثبت شد؛ در انتظار معاون آموزشی.",
-		"REJECTED":  "درخواست رد شد.",
+		"APPROVED": "نمرات به «موقت» بازگشایی شد.",
+		"REVIEWED": "مرحلهٔ اول ثبت شد؛ در انتظار معاون آموزشی.",
+		"REJECTED": "درخواست رد شد.",
 	}[decision]
 	c.JSON(http.StatusOK, gin.H{"ok": true, "message": message})
 }
