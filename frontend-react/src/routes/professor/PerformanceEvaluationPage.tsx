@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
+import PanelHero from '@/components/PanelHero';
 
 import { ProfessorEvaluationPage } from '@/routes/professor/EvaluationPage';
 import { ProfessorPerformancePage } from '@/routes/professor/PerformancePage';
@@ -15,12 +16,13 @@ export function ProfessorPerformanceEvaluationPage() {
   ] as const;
   return (
     <div className="space-y-4">
+      <PanelHero
+        tone="indigo" icon="📈" eyebrow="کارتابل استاد"
+        title="عملکرد و ارزشیابی"
+        subtitle="کارنامهٔ عملکرد تدریس، مقایسه با همکاران و نتیجهٔ ارزشیابی دانشجویان"
+      />
       <div>
-        <h1 className="text-lg font-black">عملکرد و ارزشیابی</h1>
-        <p className="mt-1 text-xs text-muted-foreground">
-          کارنامهٔ عملکرد تدریس، مقایسه با همکاران و نتیجهٔ ارزشیابی دانشجویان
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {tabs.map((t) => (
             <Link key={t.key} to={t.href}
               className={`rounded-lg border px-3 py-1.5 text-xs font-black ${tab === t.key
@@ -31,7 +33,7 @@ export function ProfessorPerformanceEvaluationPage() {
           ))}
         </div>
       </div>
-      {tab === 'evaluation' ? <ProfessorEvaluationPage /> : <ProfessorPerformancePage />}
+      {tab === 'evaluation' ? <ProfessorEvaluationPage embedded /> : <ProfessorPerformancePage embedded />}
     </div>
   );
 }

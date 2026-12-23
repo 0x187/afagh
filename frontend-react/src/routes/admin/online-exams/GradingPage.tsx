@@ -8,8 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits } from '@/lib/fa';
 import {
-  ATTEMPT_STATUS_FA, QUESTION_TYPE_FA, examAnalysis, gradingAttempt,
-  gradingQueue, manualGrade, publishResults,
+  ATTEMPT_STATUS_FA, OBJECTION_STATUS_FA, QUESTION_TYPE_FA, examAnalysis,
+  faDateTime, gradingAttempt, gradingQueue, manualGrade, publishResults,
 } from '@/lib/online-exam-api';
 
 // ═══ تصحیح آزمون — port of admin/online-exams/[id]/grading (+ analysis) ═══
@@ -165,6 +165,17 @@ export function OnlineExamGradingPage() {
                       {faDigits(r.pendingManual)} سؤال منتظر تصحیح دستی
                     </span>
                   )}
+                  {r.objectionStatus && (
+                    <span title={r.objectionReason ?? undefined}
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                        r.objectionStatus === 'OBJECTION_PENDING'
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
+                      {r.objectionStatus === 'OBJECTION_PENDING'
+                        ? 'اعتراض باز'
+                        : (OBJECTION_STATUS_FA[r.objectionStatus] ?? r.objectionStatus)}
+                    </span>
+                  )}
                   <span className="text-xs">
                     {r.score != null ? `${faDigits(r.score)} از ${faDigits(r.maxScore ?? 0)} (${faDigits(r.percentage ?? 0)}٪)` : 'بدون نمره'}
                     {r.level ? ` · سطح ${r.level.label}` : ''}
@@ -173,7 +184,9 @@ export function OnlineExamGradingPage() {
                   </span>
                   <Button variant="outline" size="sm" className="mr-auto"
                     onClick={() => setOpenAttempt(openAttempt === r.attemptId ? null : r.attemptId)}>
-                    {openAttempt === r.attemptId ? 'بستن' : 'مشاهده و تصحیح'}
+                    {openAttempt === r.attemptId ? 'بستن'
+                      : r.pendingManual > 0 ? 'تصحیح'
+                        : r.objectionStatus ? 'تصحیح مجدد' : 'مشاهده و تصحیح'}
                   </Button>
                 </div>
                 {openAttempt === r.attemptId && (
@@ -183,6 +196,32 @@ export function OnlineExamGradingPage() {
                     <p className="text-sm font-bold text-rose-700">{(attemptQ.error as Error).message}</p>
                   ) : (
                     <div className="space-y-2">
+                      {attemptQ.data?.objection && (
+                        <div className="space-y-1.5 rounded-2xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="rounded bg-amber-200 px-1.5 py-0.5 font-black text-amber-900">⚖️ اعتراض به نمره</span>
+                            <span className="font-bold text-amber-900 dark:text-amber-200">
+                              {OBJECTION_STATUS_FA[attemptQ.data.objection.status] ?? attemptQ.data.objection.status}
+                            </span>
+                            <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                              ثبت: {faDateTime(attemptQ.data.objection.createdAt)} · پرونده #{faDigits(attemptQ.data.objection.id)}
+                            </span>
+                          </div>
+                          <p className="whitespace-pre-wrap rounded-lg bg-white/70 p-2 text-xs leading-5 text-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
+                            {attemptQ.data.objection.reasonText}
+                          </p>
+                          {attemptQ.data.objection.professorReply && (
+                            <p className="rounded-lg bg-emerald-50 p-2 text-[11px] text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
+                              پاسخ ثبت‌شدهٔ شما: {attemptQ.data.objection.professorReply}
+                            </p>
+                          )}
+                          <p className="text-[11px] text-amber-900 dark:text-amber-200">
+                            نمرهٔ سؤال‌ها را در همین صفحه می‌توانید اصلاح و «ثبت نمره» کنید. برای ثبت پاسخ رسمی اعتراض به{' '}
+                            <Link className="font-bold underline" to="/admin/exam-reviews">اعتراض و بازبینی</Link>{' '}
+                            بروید.
+                          </p>
+                        </div>
+                      )}
                       {(attemptQ.data?.questions ?? []).map((qq) => (
                         <div key={qq.id} className="rounded-md border p-3 text-sm">
                           <p className="font-bold">
@@ -208,7 +247,7 @@ export function OnlineExamGradingPage() {
                           {qq.explanation && <p className="mt-1 text-xs text-muted-foreground">توضیح: {qq.explanation}</p>}
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold">
-                              نمرهٔ فعلی: {qq.finalScore != null ? faDigits(qq.finalScore) : 'ثبت‌نشده'}
+                              {qq.finalScore != null ? `نمرهٔ فعلی (از ${faDigits(qq.score)}): ${faDigits(qq.finalScore)}` : `نمره (از ${faDigits(qq.score)}): ثبت‌نشده`}
                               {qq.autoScore != null && qq.finalScore !== qq.autoScore ? ` (خودکار: ${faDigits(qq.autoScore)})` : ''}
                             </span>
                             <Input className="w-24" inputMode="decimal" placeholder="نمره"

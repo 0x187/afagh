@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -144,6 +145,7 @@ func (a *OnlineExamAPI) Register(r gin.IRouter) {
 	r.POST("/exam/attempt/:id/webcam", a.webcamShot)
 	r.POST("/exam/attempt/:id/upload", a.uploadAnswer)
 	r.GET("/exam/seb-config", a.sebConfig)
+	r.GET("/exam/file", a.examFile)
 
 	// Cron exam-webcam-purge is registered by CronExtraAPI (cron engine,
 	// scheduler-driven); registering it here too would panic on duplicate
@@ -1266,6 +1268,37 @@ func (a *OnlineExamAPI) sebConfig(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Data(http.StatusOK, "application/octet-stream", []byte(xml))
+}
+
+// examFile streams an answer/webcam file through the app (api/exam/file):
+// session auth, key↔record validation and owner/professor/admin authz in
+// the service; errors keep the Next {error} shape and status codes.
+func (a *OnlineExamAPI) examFile(c *gin.Context) {
+	token := session.ReadToken(parseCookies(c.Request))
+	user, _ := a.Store.Get(c.Request.Context(), token, false)
+	if token == "" || user == nil {
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "برای دسترسی به این فایل باید وارد سامانه شوید."})
+		return
+	}
+	f, err := a.Svc.ExamFileByKey(c.Request.Context(), user, c.Query("key"))
+	if err != nil {
+		status := http.StatusServiceUnavailable
+		if fe, ok := err.(*onlineexam.ExamFileError); ok {
+			status = fe.Status
+		}
+		c.Header("Cache-Control", "no-store")
+		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	disposition := "attachment"
+	if f.Inline {
+		disposition = "inline"
+	}
+	c.Header("Content-Disposition", disposition+"; filename*=UTF-8''"+url.PathEscape(f.FileName))
+	c.Header("X-Content-Type-Options", "nosniff")
+	c.Header("Cache-Control", "private, max-age=300")
+	c.Data(http.StatusOK, f.ContentType, f.Data)
 }
 
 // ── Webcam purge cron ──

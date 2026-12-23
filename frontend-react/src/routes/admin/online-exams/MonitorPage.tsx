@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -14,10 +15,13 @@ import {
 
 // ═══ نظارت زنده — port of admin/online-exams/[id]/monitor ═══
 
-const INCIDENT_TYPES = [
-  'SEB_MISMATCH', 'DEVICE_CHANGE', 'EXTENDED_DISPLAY', 'WEBCAM_DENIED',
-  'TAB_SWITCH', 'IDENTITY_DOUBT', 'MULTI_SESSION', 'OTHER',
-];
+// نوع تخلف با نام فارسی از فهرست انتخاب می‌شود؛ کد انگلیسی فقط مقدار
+// داخلی است و هرگز در رابط کاربری نمایش داده نمی‌شود.
+const INCIDENT_LABELS: Record<string, string> = {
+  SEB_MISMATCH: 'ناهم‌خوانی SEB', DEVICE_CHANGE: 'تغییر دستگاه', EXTENDED_DISPLAY: 'نمایشگر دوم',
+  WEBCAM_DENIED: 'رد وب‌کم', TAB_SWITCH: 'جابه‌جایی تب', IDENTITY_DOUBT: 'تردید هویت',
+  MULTI_SESSION: 'نشست هم‌زمان', OTHER: 'سایر',
+};
 
 export function OnlineExamMonitorPage() {
   const { id } = useParams();
@@ -28,7 +32,7 @@ export function OnlineExamMonitorPage() {
   const [extendAll, setExtendAll] = useState('10');
   const [shotsFor, setShotsFor] = useState<number | null>(null);
   const [incidentFor, setIncidentFor] = useState<number | null>(null);
-  const [incidentType, setIncidentType] = useState('OTHER');
+  const [incidentType, setIncidentType] = useState('IDENTITY_DOUBT');
   const [incidentDesc, setIncidentDesc] = useState('');
   const [resolveText, setResolveText] = useState<Record<number, string>>({});
 
@@ -83,8 +87,8 @@ export function OnlineExamMonitorPage() {
             if (reason) void act({ action: 'VOID', attemptId, reason }, 'تلاش ابطال شد.');
           }}>ابطال</Button>
         )}
-        <Button variant="outline" size="sm" disabled={busy}
-          onClick={() => setIncidentFor(incidentFor === attemptId ? null : attemptId)}>گزارش تخلف</Button>
+        <Button variant="outline" size="sm" className="min-h-[44px] sm:min-h-0" disabled={busy}
+          onClick={() => { setIncidentType('IDENTITY_DOUBT'); setIncidentDesc(''); setIncidentFor(attemptId); }}>تخلف</Button>
         {r.webcamShots > 0 && (
           <Button variant="outline" size="sm" disabled={busy}
             onClick={() => setShotsFor(shotsFor === attemptId ? null : attemptId)}>
@@ -97,23 +101,30 @@ export function OnlineExamMonitorPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-rose-900 to-slate-900 text-white">
-        <CardContent className="p-5">
-          <h1 className="text-base font-black">👁️ نظارت زنده{data ? ` — ${data.exam.title}` : ''}</h1>
-          {data && (
-            <p className="mt-1 text-xs opacity-80">
-              ثبت‌نامی: {faDigits(data.summary.enrolled)} · شروع‌نشده: {faDigits(data.summary.notStarted)}
-              {' · '}در حال اجرا: {faDigits(data.summary.inProgress)} (آنلاین: {faDigits(data.summary.online)})
-              {' · '}ثبت‌شده: {faDigits(data.summary.submitted)} · ابطال: {faDigits(data.summary.voided)}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
-            <Link className="rounded-full bg-white/15 px-3 py-1" to={`/admin/online-exams/${examId}`}>تنظیمات آزمون</Link>
-            <Link className="rounded-full bg-white/15 px-3 py-1" to={`/admin/online-exams/${examId}/grading`}>تصحیح</Link>
-            <Link className="rounded-full bg-white/15 px-3 py-1" to={`/admin/online-exams/${examId}/report`}>گزارش</Link>
-          </div>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo"
+        icon="🛡️"
+        eyebrow="آزمون آنلاین"
+        title={`پایش زنده${data ? ` — ${data.exam.title}` : ''}`}
+        subtitle={data
+          ? `قفل: ${data.exam.lockdownLevel} · وضعیت: ${data.exam.status}${data.exam.webcamRequired ? ' · وب‌کم' : ''} · تازه‌سازی خودکار`
+          : 'در حال دریافت وضعیت آزمون…'}
+        chips={(
+          <>
+            <Link className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-200" to={`/admin/online-exams/${examId}`}>← سازندهٔ آزمون</Link>
+            <Link className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" to={`/admin/online-exams/${examId}/grading`}>تصحیح</Link>
+            <Link className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200" to={`/admin/online-exams/${examId}/report`}>گزارش</Link>
+          </>
+        )}
+        stats={data ? [
+          { label: 'ثبت‌نامی', value: data.summary.enrolled.toLocaleString('fa-IR'), tone: 'text-slate-900 dark:text-slate-100' },
+          { label: 'در حال اجرا', value: data.summary.inProgress.toLocaleString('fa-IR'), tone: 'text-sky-700 dark:text-sky-300' },
+          { label: 'آنلاین', value: data.summary.online.toLocaleString('fa-IR'), tone: 'text-emerald-700 dark:text-emerald-300' },
+          { label: 'ارسال‌شده', value: data.summary.submitted.toLocaleString('fa-IR'), tone: 'text-slate-700 dark:text-slate-200' },
+        ] : undefined}
+      >
+        <Button variant="outline" className="min-h-[44px]" disabled={busy} onClick={() => refresh()}>تازه‌سازی</Button>
+      </PanelHero>
 
       {msg && <p className="rounded-md bg-amber-50 p-3 text-sm font-bold text-amber-900">{msg}</p>}
 
@@ -127,16 +138,82 @@ export function OnlineExamMonitorPage() {
             { action: 'EXTEND_ALL', minutes: Number(extendAll) }, 'تمدید همگانی انجام شد.')}>
             اعمال
           </Button>
-          <Button variant="outline" disabled={busy} onClick={() => refresh()}>به‌روزرسانی</Button>
         </CardContent>
       </Card>
+
+      {data && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { k: 'شروع نکرده', v: data.summary.notStarted, c: data.summary.notStarted > 0 ? 'text-amber-800 dark:text-amber-300' : 'text-slate-700 dark:text-slate-200' },
+            { k: 'ابطال‌شده', v: data.summary.voided, c: 'text-rose-800 dark:text-rose-300' },
+            { k: 'رخداد سخت', v: data.rows.reduce((n, r) => n + r.hardEvents, 0), c: 'text-rose-800 dark:text-rose-300' },
+            { k: 'گزارش باز', v: data.incidents.filter((i) => i.status === 'OPEN' || i.status === 'REVIEWING').length, c: 'text-amber-800 dark:text-amber-300' },
+          ].map((c) => (
+            <div key={c.k} className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+              <div className="text-[11px] text-slate-500">{c.k}</div>
+              <div className={`text-xl font-black ${c.c}`}>{c.v.toLocaleString('fa-IR')}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {q.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : !data || data.rows.length === 0 ? (
         <p className="rounded-md bg-muted p-4 text-sm">دانشجویی در این آزمون ثبت‌نام نشده است.</p>
       ) : (
-        <div className="overflow-auto rounded-md border">
+        <>
+        {/* کارت‌های موبایل — جانشین جدول در عرض‌های باریک */}
+        <div className="mc-list">
+          {data.rows.map((r) => (
+            <div key={`m-${r.studentId}`} className="mc-card">
+              <div className="mc-card__head">
+                <div className="mc-card__head-main">
+                  <div className="mc-card__title">{r.studentName || '—'}</div>
+                  <div className="mc-card__subtitle">
+                    {faDigits(r.studentCode)}{r.attemptId ? ` · تلاش ${faDigits(r.attemptNo)}` : ''} · ضربان: {faDateTime(r.lastHeartbeatAt)}
+                  </div>
+                </div>
+                <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
+                  r.online ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
+                  <span className={`inline-block h-2 w-2 rounded-full ${r.online ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                  {ATTEMPT_STATUS_FA[r.status] ?? r.status}
+                </span>
+              </div>
+              <div className="mc-card__body">
+                <div className="mc-field">
+                  <span className="mc-field__label">پاسخ</span>
+                  <span className="mc-field__value">{faDigits(r.answered)}/{faDigits(r.total)}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">یکپارچگی</span>
+                  <span className="mc-field__value">
+                    {faDigits(r.integrity)}
+                    {r.hardEvents > 0 && <span className="mr-1 text-rose-700">· {faDigits(r.hardEvents)} رخداد سخت</span>}
+                  </span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">SEB</span>
+                  <span className="mc-field__value">{r.sebMismatches > 0 ? `${faDigits(r.sebMismatches)} ناهم‌خوانی` : '—'}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">وب‌کم</span>
+                  <span className="mc-field__value">
+                    {faDigits(r.webcamShots)} عکس{r.webcamConsent ? '' : ' · بدون رضایت'}
+                  </span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">نمره</span>
+                  <span className="mc-field__value">
+                    {r.score != null ? `${faDigits(r.score)} (${faDigits(r.percentage ?? 0)}٪)` : '—'}
+                  </span>
+                </div>
+              </div>
+              <div className="mc-card__foot">{rowActions(r)}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mc-desktop overflow-auto rounded-md border">
           <table className="w-full text-xs">
             <thead className="bg-muted">
               <tr>
@@ -182,27 +259,44 @@ export function OnlineExamMonitorPage() {
             </tbody>
           </table>
         </div>
+        </>
       )}
 
       {incidentFor != null && (
-        <Card>
-          <CardContent className="space-y-2 p-4">
-            <h2 className="text-sm font-black">ثبت گزارش تخلف</h2>
-            <div className="flex flex-wrap gap-2">
-              <select className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" dir="rtl">
+          <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-xl dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-black">ثبت گزارش تخلف</h2>
+              <button type="button" onClick={() => setIncidentFor(null)} aria-label="بستن"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">×</button>
+            </div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+              نوع تخلف
+              <select className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800"
                 value={incidentType} onChange={(e) => setIncidentType(e.target.value)}>
-                {INCIDENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                {Object.entries(INCIDENT_LABELS).map(([code, label]) => (
+                  <option key={code} value={code}>{label}</option>
+                ))}
               </select>
-              <Input className="min-w-64 flex-1" placeholder="توضیح" value={incidentDesc}
-                onChange={(e) => setIncidentDesc(e.target.value)} />
-              <Button disabled={busy} onClick={() => void act(
-                { action: 'INCIDENT', attemptId: incidentFor, type: incidentType, description: incidentDesc },
+            </label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+              توضیح کوتاه (اختیاری)
+              <textarea value={incidentDesc} onChange={(e) => setIncidentDesc(e.target.value)} rows={3}
+                placeholder="جزئیاتی که مراقب ثبت کند…"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-sm dark:border-slate-600 dark:bg-slate-800" />
+            </label>
+            <div className="flex gap-2">
+              <Button className="min-h-[44px] flex-1" disabled={busy} onClick={() => void act(
+                { action: 'INCIDENT', attemptId: incidentFor, type: incidentType, description: incidentDesc.trim() },
                 'گزارش تخلف ثبت شد.').then(() => { setIncidentFor(null); setIncidentDesc(''); })}>
-                ثبت گزارش
+                ثبت تخلف
+              </Button>
+              <Button variant="outline" className="min-h-[44px] flex-1" onClick={() => setIncidentFor(null)}>
+                انصراف
               </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       {shotsFor != null && (
@@ -210,7 +304,7 @@ export function OnlineExamMonitorPage() {
           <CardContent className="space-y-2 p-4">
             <h2 className="text-sm font-black">تصاویر وب‌کم (مدرک — نگهداری ۳۰ روز)</h2>
             {shotsQ.isLoading ? <Skeleton className="h-24 w-full" /> : (
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {(shotsQ.data?.shots ?? []).map((s) => (
                   <figure key={s.id} className="w-36">
                     {s.url
@@ -234,7 +328,7 @@ export function OnlineExamMonitorPage() {
             {data.incidents.map((inc) => (
               <div key={inc.id} className="rounded-md border p-3 text-sm">
                 <p className="font-bold">
-                  {inc.studentName} ({faDigits(inc.studentCode)}) — {inc.type}
+                  {inc.studentName} ({faDigits(inc.studentCode)}) — {INCIDENT_LABELS[inc.type] ?? inc.type}
                   <span className="mr-2 rounded-full bg-muted px-2 py-0.5 text-[10px] font-black">{inc.status}</span>
                 </p>
                 {inc.description && <p className="mt-1 text-xs">{inc.description}</p>}

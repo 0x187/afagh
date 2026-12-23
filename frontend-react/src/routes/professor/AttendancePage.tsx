@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, CheckCheck, ClipboardList, PlusCircle, RefreshCw, Save, Users } from 'lucide-react';
+import { CalendarPlus, CheckCheck, PlusCircle, RefreshCw, Save, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -28,11 +29,12 @@ const STATUS_LABEL: Record<AttendanceStatus, string> = {
   EXCUSED: 'موجه',
 };
 
+// برچسب/رنگ وضعیت فعلی هر دانشجو (نه «اقدام بعدی»).
 const STATUS_STYLE: Record<AttendanceStatus, string> = {
-  PRESENT: 'bg-emerald-600 text-white border-emerald-700',
-  LATE: 'bg-amber-500 text-white border-amber-600',
+  PRESENT: 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-300 border-emerald-300',
   ABSENT: 'bg-rose-600 text-white border-rose-700',
-  EXCUSED: 'bg-sky-600 text-white border-sky-700',
+  EXCUSED: 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300 border-amber-300',
+  LATE: 'bg-sky-100 text-sky-900 ring-1 ring-inset ring-sky-300 border-sky-300',
 };
 
 const MAKEUP_STATUS: Record<string, string> = {
@@ -147,20 +149,16 @@ export function ProfessorAttendancePage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-emerald-700 to-teal-700 text-white">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15">
-              <ClipboardList className="size-5" aria-hidden />
-            </span>
-            <div>
-              <h1 className="text-base font-black">حضور و غیاب کلاس</h1>
-              <p className="mt-0.5 text-xs text-white/85">{data.professor.name} · {data.termTitle} · امروز {data.todayJalali}</p>
-            </div>
-          </div>
-          <div className="text-xs text-white/85">{faNumber(data.offerings.length)} گروه درسی</div>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="📋" eyebrow="کارتابل استاد"
+        title="حضور و غیاب کلاسی"
+        subtitle="ثبت حضور و غیاب جلسات، جلسات جبرانی و مدیریت کلاس‌های نیمسال جاری"
+        chips={(
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            {data.professor.name} · {data.termTitle} · امروز {data.todayJalali} · {faNumber(data.offerings.length)} گروه درسی
+          </span>
+        )}
+      />
 
       {msg ? <div className="rounded-xl border border-border bg-card px-4 py-2 text-xs shadow-xs">{msg}</div> : null}
 
@@ -281,6 +279,8 @@ export function ProfessorAttendancePage() {
                                 <button
                                   key={option}
                                   type="button"
+                                  aria-pressed={status === option}
+                                  title={`ثبت «${STATUS_LABEL[option]}» برای ${st.fullName}`}
                                   onClick={() => setStatuses((prev) => ({ ...prev, [st.id]: option }))}
                                   className={`rounded-md border px-2 py-1 text-[10px] font-bold transition ${status === option ? STATUS_STYLE[option] : 'border-border bg-card text-muted-foreground hover:bg-muted'}`}
                                 >

@@ -3,6 +3,7 @@
 package onlineexam
 
 import (
+	"backend-go/internal/examnotify"
 	"context"
 	"encoding/json"
 	"errors"
@@ -205,10 +206,9 @@ func (s *Service) WebcamShots(ctx context.Context, user *session.User, examID, a
 		if rows.Scan(&v.ID, &v.At, &key, &v.Mime, &v.Bytes, &v.Trigger, &v.DeletedAt) != nil {
 			continue
 		}
-		if v.DeletedAt == nil && s.Archive != nil {
-			if url, err := s.Archive.PresignedGet(ctx, key, 600*time.Second); err == nil {
-				v.URL = url
-			}
+		if v.DeletedAt == nil {
+			// لینک امن از طریق اپ (نه presign با میزبان داخلی minio:9000)
+			v.URL = examnotify.FileURL(key)
 		}
 		out = append(out, v)
 	}

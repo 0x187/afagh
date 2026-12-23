@@ -3,6 +3,7 @@ import { FileSignature, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -12,7 +13,7 @@ import { getProfessorContract, sendContractOTP, signContract } from '@/lib/profe
 
 // ═══ Professor teaching contract — port of professor/contract ═══
 
-export function ProfessorContractPage() {
+export function ProfessorContractPage({ embedded = false }: { embedded?: boolean } = {}) {
   const qc = useQueryClient();
   const { data, isLoading, isError } = useQuery({ queryKey: ['professor-contract'], queryFn: getProfessorContract, staleTime: 30_000 });
   const [otp, setOtp] = useState('');
@@ -62,13 +63,16 @@ export function ProfessorContractPage() {
 
   return (
     <div className="space-y-4">
+      {!embedded && (
+        <PanelHero tone="indigo" icon="📑" eyebrow="کارتابل استاد" title="قرارداد و مالی" subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی و امضای دیجیتال شما" />
+      )}
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-xs">
         <div className="flex items-center gap-2">
           <span className="flex size-9 items-center justify-center rounded-xl bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
             <FileSignature className="size-4.5" aria-hidden />
           </span>
           <div>
-            <h1 className="text-sm font-bold">قرارداد حق‌التدریس — {c.termTitle}</h1>
+            <h2 className="text-sm font-bold">قرارداد حق‌التدریس — {c.termTitle}</h2>
             <p className="text-[11px] text-muted-foreground">شمارهٔ قرارداد: <b className="font-mono" dir="ltr">{c.contractNo}</b></p>
           </div>
         </div>

@@ -82,6 +82,13 @@ export type GradingRow = {
   score: number | null; maxScore: number | null; percentage: number | null;
   passed: boolean | null; level: { label: string; minPercent: number; percentage: number } | null;
   pendingManual: number; integrity: number; studentCode: string; studentName: string;
+  objectionId: number | null; objectionStatus: string | null;
+  objectionReason: string | null; objectionCreatedAt: string | null;
+};
+
+export type GradingObjectionView = {
+  id: number; status: string; reasonText: string; createdAt: string;
+  professorReply: string | null; professorReplyAt: string | null;
 };
 
 export type GradingQuestionView = {
@@ -95,6 +102,7 @@ export type GradingQuestionView = {
 export type GradingAttemptView = {
   attemptId: number; attemptNo: number; status: string;
   studentCode: string; studentName: string; questions: GradingQuestionView[];
+  objection: GradingObjectionView | null;
 };
 
 export type MonitorRow = {
@@ -245,6 +253,7 @@ export type StudentExamRow = {
   webcamRequired: boolean; activeAttemptId: number | null; lastAttemptId: number | null;
   lastScore: number | null; lastPercentage: number | null; gradesFinalized: boolean;
   appealStatus: string | null; appealKind: string | null; gradedAttemptId: number | null;
+  resultVisible: boolean;
 };
 
 export type RunPolicy = {
@@ -521,6 +530,17 @@ export const QUESTION_TYPE_FA: Record<string, string> = {
 export const ATTEMPT_STATUS_FA: Record<string, string> = {
   IN_PROGRESS: 'در حال اجرا', SUBMITTED: 'ثبت‌شده', GRADING: 'در حال تصحیح',
   GRADED: 'تصحیح‌شده', PUBLISHED: 'منتشرشده', VOIDED: 'ابطال‌شده', NOT_STARTED: 'شروع‌نشده',
+};
+
+export const OBJECTION_STATUS_FA: Record<string, string> = {
+  OBJECTION_PENDING: 'اعتراض باز — در انتظار پاسخ استاد',
+  OBJECTION_ANSWERED: 'اعتراض — پاسخ داده شد',
+  PENDING_HEAD: 'ارجاع به مدیرگروه',
+  ASSIGNED: 'مصحح دوم تعیین شد',
+  REJECTED: 'ردشده',
+  NO_CHANGE: 'بازبینی — بدون تغییر',
+  COUNCIL: 'ارجاع به شورای آموزشی',
+  RESOLVED: 'مختومه',
 };
 export const BANK_STATUS_FA: Record<string, string> = {
   DRAFT: 'پیش‌نویس', APPROVED: 'تأییدشده', RETIRED: 'بازنشسته',

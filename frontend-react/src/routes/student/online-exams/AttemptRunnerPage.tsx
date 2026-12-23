@@ -45,6 +45,7 @@ export function AttemptRunnerPage() {
   const eventQueue = useRef<{ type: string; payload?: unknown }[]>([]);
   const submittedRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
+  const webcamDeniedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const q = useQuery({
@@ -155,8 +156,13 @@ export function AttemptRunnerPage() {
         setTimeout(() => void capture(), 5000);
       })
       .catch(() => {
-        queueEvent('WEBCAM_DENIED');
-        void flushEvents();
+        // رد وب‌کم فقط یک‌بار در هر تلاش ثبت شود؛ وگرنه چرخهٔ off ↔ denied
+        // افکت صدها رخداد HIGH می‌ساخت.
+        if (!webcamDeniedRef.current) {
+          webcamDeniedRef.current = true;
+          queueEvent('WEBCAM_DENIED');
+          void flushEvents();
+        }
         setMsg('دسترسی به وب‌کم رد شد؛ این مورد ثبت شد. لطفاً اجازهٔ دوربین را فعال کنید.');
       });
     return () => {
@@ -280,7 +286,13 @@ export function AttemptRunnerPage() {
         </CardContent>
       </Card>
 
-      {msg && <p className="rounded-md bg-amber-50 p-3 text-sm font-bold text-amber-900">{msg}</p>}
+      {msg && (
+        <div className="flex items-center justify-between gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-900">
+          <span>{msg}</span>
+          <button type="button" onClick={() => setMsg(null)} aria-label="بستن اعلان"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-base">×</button>
+        </div>
+      )}
 
       {!finished && policy?.requireSeb && !state.lockdown.sebRequest && !sebBypass && (
         <div className="space-y-2 rounded-md bg-amber-50 p-3 text-sm font-bold text-amber-900">

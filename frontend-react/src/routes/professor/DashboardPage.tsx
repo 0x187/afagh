@@ -89,6 +89,18 @@ export function ProfessorDashboardPage() {
   }
 
   const p = data.professor;
+  // «وظیفهٔ بعدی» — فقط یک موردِ مهم نشان داده می‌شود تا صفحه شلوغ نشود.
+  // اولویت: جلسهٔ زنده ← اعتراض‌های باز ← امضای اسناد ← ساعات حضور.
+  const running = data.liveSessions.find((s) => s.isRunning);
+  const nextTask = running
+    ? { text: `کلاس «${running.courseTitle}» هم‌اکنون در حال برگزاری است.`, href: '/professor/virtual-classes', cta: 'ورود به کلاس' }
+    : data.stats.pendingObjections > 0
+      ? { text: `${faNumber(data.stats.pendingObjections)} اعتراض به نمرهٔ آزمون در انتظار پاسخ شماست.`, href: '/admin/exam-reviews', cta: 'پاسخ به اعتراض‌ها' }
+      : data.stats.contractStatus === 'PENDING'
+        ? { text: 'قرارداد/اسناد شما در انتظار امضای دیجیتال است.', href: '/professor/finance-documents', cta: 'مشاهده و امضای اسناد' }
+        : data.stats.availabilityCount === 0
+          ? { text: 'ساعات حضور خود را برای نیمسال جاری اعلام نکرده‌اید.', href: '/professor/availability', cta: 'ثبت ساعات حضور' }
+          : null;
   const contractLabel =
     data.stats.contractStatus === 'SIGNED' ? 'امضا شده' : data.stats.contractStatus === 'PENDING' ? 'در انتظار امضا' : 'ثبت نشده';
 
@@ -116,6 +128,18 @@ export function ProfessorDashboardPage() {
           </div>
         </CardContent>
       </Card>
+
+      {nextTask ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/40">
+          <p className="min-w-0 flex-1 text-xs font-bold text-amber-900 dark:text-amber-100">
+            <span aria-hidden="true">📌 </span>وظیفهٔ بعدی: {nextTask.text}
+          </p>
+          <Link to={nextTask.href}
+            className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-black text-white hover:bg-amber-700">
+            {nextTask.cta}
+          </Link>
+        </div>
+      ) : null}
 
       <OnlineExamDashboardCard />
 

@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { MessageSquareText, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -66,17 +67,11 @@ export function ProfessorBroadcastPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-700 to-sky-600 text-white">
-        <CardContent className="flex items-center gap-3 p-5">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15">
-            <MessageSquareText className="size-5" aria-hidden />
-          </span>
-          <div>
-            <h1 className="text-base font-black">پیام به دانشجویان کلاس</h1>
-            <p className="mt-0.5 text-xs text-white/85">ارسال پیام درون‌سامانه‌ای و کانال‌های پیام‌رسان به دانشجویان فعال کلاس</p>
-          </div>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="📣" eyebrow="کارتابل استاد"
+        title="پیام به دانشجویان"
+        subtitle="فقط به کلاس‌هایی که خودتان درس می‌دهید. پیام در صندوق پورتال همهٔ ثبت‌نام‌شدگان می‌رود و اگر پیام‌رسان وصل کرده باشند، همان‌جا هم می‌گیرند."
+      />
 
       <Card>
         <CardContent className="space-y-3 p-4">

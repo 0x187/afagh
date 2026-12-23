@@ -174,7 +174,7 @@ export function AppShell() {
             {/* Tools */}
             <div className="order-2 flex shrink-0 items-center gap-1.5 lg:order-3">
               <DensityToggle variant="header" />
-              <HeaderActions helpHref={chrome.help} pdfHref={chrome.pdf} />
+              <HeaderActions />
             </div>
           </div>
         </header>

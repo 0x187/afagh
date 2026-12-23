@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
 import { VirtualRecordingsList } from '@/components/VirtualRecordingsList';
+import PanelHero from '@/components/PanelHero';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getMyVirtualRecordings } from '@/lib/virtual-classes-api';
@@ -15,25 +16,18 @@ export function ProfessorVirtualRecordingsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <Card>
-        <CardContent className="flex flex-col justify-between gap-3 pt-4 sm:flex-row sm:items-center">
-          <div>
-            <h1 className="text-base font-black sm:text-lg">
-              <span aria-hidden="true">🎬</span> ضبط‌های کلاس‌های آنلاین من
-            </h1>
-            <p className="mt-1 text-xs leading-6 text-muted-foreground">
-              فقط ضبط‌های کلاس‌های آنلاین ارائه‌هایی نمایش داده می‌شوند که استاد آن‌ها هستید.
-              باز کردن هر ضبط در تاریخچهٔ ممیزی ثبت می‌شود.
-            </p>
-          </div>
-          <Link
-            to="/professor/virtual-classes"
-            className="whitespace-nowrap rounded-lg bg-muted px-3 py-1.5 text-[11px] font-bold"
-          >
-            بازگشت به کلاس‌های آنلاین
-          </Link>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="🎬" eyebrow="کارتابل استاد"
+        title="ضبط جلسات"
+        subtitle="فقط ضبط‌های کلاس‌های آنلاین ارائه‌هایی نمایش داده می‌شوند که استاد آن‌ها هستید. باز کردن هر ضبط در تاریخچهٔ ممیزی ثبت می‌شود."
+      >
+        <Link
+          to="/professor/virtual-classes"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-black text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+        >
+          بازگشت به کلاس‌های مجازی
+        </Link>
+      </PanelHero>
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
       ) : isError ? (

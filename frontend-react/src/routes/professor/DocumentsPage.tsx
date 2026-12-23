@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, ShieldCheck, ShieldQuestion } from 'lucide-react';
+import { ShieldCheck, ShieldQuestion } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -59,10 +60,12 @@ function DocumentDetail({ id }: { id: number }) {
   const entries = Object.entries(snapshot).filter(([, v]) => v == null || typeof v !== 'object');
 
   return (
-    <Card>
+    <div className="space-y-3">
+      <PanelHero tone="indigo" icon="📄" eyebrow="کارتابل استاد" title="سند الکترونیک" subtitle={d.title} />
+      <Card>
       <CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-black">{d.title}</h2>
+          <p className="text-xs text-muted-foreground">{d.docType ?? 'سند الکترونیک'}</p>
           <Badge className={d.signatureStatus === 'SIGNED' ? 'border-transparent bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'border-transparent bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100'}>
             {d.signatureStatus === 'SIGNED' ? 'امضا شده' : 'در انتظار امضا'}
           </Badge>
@@ -86,11 +89,12 @@ function DocumentDetail({ id }: { id: number }) {
         ) : null}
         {msg ? <p className="text-[11px] text-muted-foreground">{msg}</p> : null}
       </CardContent>
-    </Card>
+      </Card>
+    </div>
   );
 }
 
-export function ProfessorDocumentsPage() {
+export function ProfessorDocumentsPage({ embedded = false }: { embedded?: boolean } = {}) {
   // Deep link /professor/documents/:id (Next route) preselects the document;
   // clicking a document updates the URL so links are shareable.
   const { id } = useParams();
@@ -113,15 +117,14 @@ export function ProfessorDocumentsPage() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-4 shadow-xs">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-          <FileText className="size-4.5" aria-hidden />
-        </span>
-        <div>
-          <h1 className="text-sm font-bold">اسناد الکترونیک من</h1>
-          <p className="text-[11px] text-muted-foreground">قراردادها و احکام با امضای الکترونیک و هش دیجیتال</p>
-        </div>
-      </div>
+      {!embedded && (
+        <PanelHero
+          tone="indigo" icon="📄" eyebrow="کارتابل استاد"
+          title="اسناد و امضا"
+          subtitle="فهرست اسناد الکترونیک شما (قرارداد / احضاریه) و وضعیت امضای دیجیتال"
+        />
+      )}
+      <h2 className="text-sm font-bold">اسناد الکترونیک (قرارداد / احضاریه)</h2>
 
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="space-y-2">

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
 import { Card, CardContent } from '@/components/ui/card';
+import PanelHero from '@/components/PanelHero';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber } from '@/lib/fa';
 import {
@@ -108,24 +109,29 @@ export function ProfessorVirtualClassesPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <Card>
-        <CardContent className="pt-4">
-          <h1 className="text-base font-black sm:text-lg">
-            <span aria-hidden="true">📡</span> کلاس‌های آنلاین من (بیگ‌بلوباتن)
-          </h1>
-          <p className="mt-1 text-xs leading-6 text-muted-foreground">
-            فقط کلاس‌های <b>نیم‌سال انتخاب‌شده در سوئیچر بالا</b> نمایش داده می‌شوند. برای هر ارائه، یک کلاس آنلاین
-            تعریف کنید تا دانشجویان آن را در داشبورد خود ببینند و با یک کلیک وارد شوند. «شروع جلسه» اتاق مدیریت
-            جلسه را برای شما باز می‌کند.
-          </p>
-          <Link
-            to="/professor/virtual-classes/recordings"
-            className="mt-2 inline-block rounded-lg bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-200"
-          >
-            <span aria-hidden="true">🎬</span> آرشیو ضبط‌های کلاس‌های من
-          </Link>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="📡" eyebrow="کارتابل استاد"
+        title="کلاس‌های مجازی"
+        subtitle={(
+          <>
+            فقط کلاس‌های <b>نیم‌سال انتخاب‌شده در سوئیچر بالا</b> نمایش داده می‌شوند. برای هر ارائه یک کلاس آنلاین تعریف کنید؛
+            «شروع جلسه» اتاق مدیریت جلسه را برای شما باز می‌کند.
+          </>
+        )}
+        stats={[
+          { label: 'کل کلاس‌های این نیمسال', value: faNumber(rows.length), tone: 'text-slate-900 dark:text-slate-100' },
+          { label: 'تعریف‌شده', value: faNumber(definedCount), tone: 'text-emerald-700 dark:text-emerald-300' },
+          { label: 'در انتظار تعریف', value: faNumber(pendingCount), tone: 'text-amber-600 dark:text-amber-300' },
+          { label: 'در حال برگزاری', value: faNumber(runningCount), tone: 'text-rose-600 dark:text-rose-300' },
+        ]}
+      >
+        <Link
+          to="/professor/virtual-classes/recordings"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-black text-white shadow-sm transition hover:bg-indigo-700"
+        >
+          <span aria-hidden="true">🎬</span> آرشیو ضبط‌ها
+        </Link>
+      </PanelHero>
 
       {isLoading ? (
         <Skeleton className="h-64 w-full" />
@@ -142,20 +148,6 @@ export function ProfessorVirtualClassesPage() {
               <CardContent className="px-4 py-2.5 text-xs font-bold">{msg}</CardContent>
             </Card>
           ) : null}
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              { label: 'کل کلاس‌های این نیمسال', value: rows.length, cls: 'border-border bg-card' },
-              { label: 'کلاس آنلاین تعریف‌شده', value: definedCount, cls: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' },
-              { label: 'در انتظار تعریف', value: pendingCount, cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200' },
-              { label: 'در حال برگزاری', value: runningCount, cls: 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200' },
-            ].map((s) => (
-              <div key={s.label} className={`rounded-xl border p-3 text-center ${s.cls}`}>
-                <div className="text-lg font-black">{faNumber(s.value)}</div>
-                <div className="mt-0.5 text-[11px] font-bold opacity-80">{s.label}</div>
-              </div>
-            ))}
-          </div>
 
           <Card>
             <CardContent className="overflow-x-auto pt-4">

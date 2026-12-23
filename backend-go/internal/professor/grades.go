@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"backend-go/internal/examnotify"
 	"backend-go/internal/jalali"
 	"backend-go/internal/messaging"
 	"backend-go/internal/otp"
@@ -723,7 +724,58 @@ func (s *Service) ResolveAppealAction(ctx context.Context, userID int64, input A
 			gradeValue, input.NewGrade, gradeStatus, gradeStatus,
 			"پذیرش اعتراض: "+cleanReply, userID)
 	}
+	// اعلان چندکاناله به دانشجو دربارهٔ نتیجهٔ اعتراض به نمرهٔ موقت (آفلاین) —
+	// قالب کامل: نام درس، نام/شمارهٔ دانشجو، نمرهٔ جدید، پاسخ و لینک سامانه.
+	// شکست اعلان، نتیجهٔ ثبت‌شدهٔ اعتراض را باطل نمی‌کند.
+	s.notifyAppealResolved(ctx, studentID, offeringID, input, cleanReply)
 	return nil
+}
+
+// notifyAppealResolved mirrors the resolveAppealAction notification block.
+func (s *Service) notifyAppealResolved(ctx context.Context, studentID, offeringID int64, input AppealDecision, cleanReply string) {
+	var stuUserID int64
+	var stuName, stuCode string
+	if err := s.DB.Pool.QueryRow(ctx, `
+		select st."userId", coalesce(u.name,''), coalesce(st."studentCode",'')
+		  from students st join users u on u.id = st."userId"
+		 where st.id = $1`, studentID).Scan(&stuUserID, &stuName, &stuCode); err != nil || stuUserID <= 0 {
+		return
+	}
+	courseTitle := "—"
+	_ = s.DB.Pool.QueryRow(ctx, `
+		select c.title from course_offerings o
+		  join courses c on c.id = o."courseId"
+		 where o.id = $1`, offeringID).Scan(&courseTitle)
+	if courseTitle == "" {
+		courseTitle = "—"
+	}
+	studentLabel := "—"
+	if stuName != "" {
+		studentLabel = examnotify.StudentLabel(stuName, stuCode)
+	}
+	pageURL := ""
+	if s.Settings != nil {
+		pageURL = examnotify.SystemURL(ctx, s.Settings, "/student/transcript")
+	}
+	var newGrade *float64
+	if input.Decision == "ACCEPTED" {
+		newGrade = input.NewGrade
+	}
+	eventCode := "GRADE_APPEAL_REJECTED"
+	if input.Decision == "ACCEPTED" {
+		eventCode = "GRADE_APPEAL_ACCEPTED"
+	}
+	text := examnotify.GradeAppealResolvedText(examnotify.GradeAppealResolvedVars{
+		Course: courseTitle, Student: studentLabel, Decision: input.Decision,
+		NewGrade: newGrade, Reply: cleanReply, PageURL: pageURL,
+	})
+	payload, _ := json.Marshal(map[string]string{"text": text})
+	if _, err := s.DB.Pool.Exec(ctx,
+		`insert into notifications ("userId","eventCode",payload) values ($1,$2,$3)`,
+		stuUserID, eventCode, string(payload)); err != nil {
+		return
+	}
+	messaging.NotifyExternalDefault(ctx, stuUserID, eventCode, text)
 }
 
 // UnfinalizeRequest is a reopening request.

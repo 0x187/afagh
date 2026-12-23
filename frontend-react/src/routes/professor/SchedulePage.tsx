@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { WeekGrid, type WeekGridEntry } from '@/components/schedule/WeekGrid';
+import PanelHero from '@/components/PanelHero';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -54,33 +56,53 @@ export function ProfessorSchedulePage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-700 to-sky-600 text-white">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15">
-              <CalendarDays className="size-5" aria-hidden />
-            </span>
-            <div>
-              <h1 className="text-base font-black">برنامهٔ هفتگی استاد</h1>
-              <p className="mt-0.5 text-xs text-white/85">
-                {p.name} · کد پرسنلی {faDigits(p.staffCode)} · {data.term.title || '—'}
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-1.5">
-            {FILTERS.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => setFilter(f.key)}
-                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${filter === f.key ? 'bg-white text-indigo-900' : 'bg-white/10 text-white hover:bg-white/20'}`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="🗓️" eyebrow="کارتابل استاد"
+        title="برنامهٔ هفتگی تدریس"
+        subtitle={`مشاهدهٔ برنامهٔ کلاس‌های هفتگی و جلسات شما${data.term.title ? ` — ${data.term.title}` : ''}`}
+        chips={(
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            {p.name} · کد پرسنلی {faDigits(p.staffCode)}
+          </span>
+        )}
+        stats={[
+          { label: 'گروه درسی', value: faNumber(new Set(data.rows.map((r) => r.id)).size), tone: 'text-slate-900 dark:text-slate-100' },
+          { label: 'واحد', value: faNumber([...new Map(data.rows.map((r) => [r.id, r])).values()].reduce((n, r) => n + r.units, 0)), tone: 'text-indigo-700 dark:text-indigo-300' },
+          { label: 'نیمسال', value: data.term.title || '—', tone: 'text-slate-700 dark:text-slate-200' },
+        ]}
+      />
+
+      {/* میان‌بُرهای سریع؛ در موبایل برچسب کوتاه دارند. */}
+      <div className="no-print grid grid-cols-3 gap-2">
+        <button type="button" onClick={() => window.print()}
+          className="flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
+          <span aria-hidden="true">🖨️</span>
+          <span className="hidden sm:inline">چاپ برنامه هفتگی</span><span className="sm:hidden">چاپ</span>
+        </button>
+        <Link to="/professor/attendance"
+          className="flex items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+          <span aria-hidden="true">📋</span>
+          <span className="hidden sm:inline">ثبت حضور و غیاب</span><span className="sm:hidden">حضور و غیاب</span>
+        </Link>
+        <Link to="/professor/grades"
+          className="flex items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2 py-2 text-xs font-bold text-white hover:bg-indigo-700">
+          <span aria-hidden="true">📊</span>
+          <span className="hidden sm:inline">بارم‌بندی و ثبت نمرات</span><span className="sm:hidden">نمرات</span>
+        </Link>
+      </div>
+
+      <div className="no-print flex gap-1.5">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => setFilter(f.key)}
+            className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${filter === f.key ? 'bg-indigo-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'}`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
 
       <Card>
         <CardContent className="pt-4">

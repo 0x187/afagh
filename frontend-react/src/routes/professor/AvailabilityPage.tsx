@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck2, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import PanelHero from '@/components/PanelHero';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber } from '@/lib/fa';
@@ -93,25 +94,18 @@ export function ProfessorAvailabilityPage() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-purple-700 to-indigo-700 text-white">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15">
-              <CalendarCheck2 className="size-5" aria-hidden />
-            </span>
-            <div>
-              <h1 className="text-base font-black">اعلام ساعات حضور</h1>
-              <p className="mt-0.5 text-xs text-white/85">
-                {data.professor.name} · {data.term.title || '—'}
-                {data.maxWeeklyUnits > 0 ? ` · موظف هفتگی: ${faNumber(data.maxWeeklyUnits)} واحد` : ''}
-              </p>
-            </div>
-          </div>
-          <div className="text-xs text-white/85">
-            {faNumber(availCount)} بازهٔ آزاد · {faNumber(prefCount)} ترجیح
-          </div>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="indigo" icon="🗓️" eyebrow="کارتابل استاد"
+        title="اعلام ساعات حضور"
+        subtitle="فرم اعلام ساعات حضور و اولویت‌های تدریس شما برای نیمسال جاری"
+        chips={(
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            {data.professor.name} · {data.term.title || '—'}
+            {data.maxWeeklyUnits > 0 ? ` · موظف هفتگی: ${faNumber(data.maxWeeklyUnits)} واحد` : ''}
+            {` · ${faNumber(availCount)} بازهٔ آزاد · ${faNumber(prefCount)} ترجیح`}
+          </span>
+        )}
+      />
 
       <Card>
         <CardContent className="space-y-3 p-4">

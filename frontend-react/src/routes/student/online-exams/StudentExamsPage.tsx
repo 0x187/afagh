@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import PanelHero from '@/components/PanelHero';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -41,14 +42,23 @@ export function StudentOnlineExamsPage() {
     }
   };
 
+  const active = exams.filter((e) => e.status === 'PUBLISHED' || e.status === 'ACTIVE' || e.status === 'IN_PROGRESS').length;
+  const done = exams.filter((e) => e.status === 'SUBMITTED' || e.status === 'GRADED' || e.status === 'COMPLETED').length;
+  const fa = (n: number) => n.toLocaleString('fa-IR');
   return (
     <div className="space-y-4">
-      <Card className="border-0 bg-gradient-to-l from-indigo-900 to-slate-900 text-white">
-        <CardContent className="p-5">
-          <h1 className="text-base font-black">🧪 آزمون آنلاین</h1>
-          <p className="mt-1 text-xs opacity-80">آزمون‌های آنلاین درس‌های شما — ورود، نتیجه و اعتراض</p>
-        </CardContent>
-      </Card>
+      <PanelHero
+        tone="emerald"
+        icon="🧪"
+        eyebrow="کارتابل دانشجو"
+        title="آزمون‌های آنلاین"
+        subtitle="آزمون‌های درس‌هایی که ثبت‌نام کرده‌اید — با زمان‌سنج سرور و ذخیرهٔ خودکار"
+        stats={[
+          { label: 'همه آزمون‌ها', value: fa(exams.length), tone: 'text-slate-900 dark:text-slate-100' },
+          { label: 'فعال/در دسترس', value: fa(active), tone: 'text-emerald-700 dark:text-emerald-300' },
+          { label: 'پاسخ‌داده/پایان‌یافته', value: fa(done), tone: 'text-indigo-700 dark:text-indigo-300' },
+        ]}
+      />
 
       {msg && <p className="rounded-md bg-amber-50 p-3 text-sm font-bold text-amber-900">{msg}</p>}
 
@@ -81,9 +91,15 @@ export function StudentOnlineExamsPage() {
                     {faDateTime(e.startAt)} تا {faDateTime(e.endAt)} · {faDigits(e.durationMinutes)} دقیقه
                     {' · '}تلاش {faDigits(e.attemptsUsed)} از {faDigits(e.attemptsAllowed)}
                   </p>
-                  {e.lastScore != null && (
+                  {/* اعتراض فقط پس از تصحیح کامل استاد؛ نمایش عدد نمره تابع
+                      resultPolicy است و به انتشار نتیجه موکول نمی‌شود. */}
+                  {e.lastAttemptId != null && !e.activeAttemptId && (
                     <p className="text-sm font-bold">
-                      آخرین نمره: {faDigits(e.lastScore)} ({faDigits(e.lastPercentage ?? 0)}٪)
+                      {e.resultVisible && e.lastScore != null
+                        ? <>نمرهٔ ثبت‌شده: {faDigits(e.lastScore)} ({faDigits(e.lastPercentage ?? 0)}٪)</>
+                        : e.gradedAttemptId != null
+                          ? 'تصحیح شد — در انتظار انتشار نتیجه'
+                          : 'ارسال‌شده — در انتظار تصحیح استاد'}
                       {e.gradesFinalized ? ' · نمرات نهایی شده‌اند' : ''}
                     </p>
                   )}

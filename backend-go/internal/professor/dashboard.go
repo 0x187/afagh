@@ -61,6 +61,8 @@ type DashboardStats struct {
 	AvailabilityCount int     `json:"availabilityCount"`
 	ContractStatus    string  `json:"contractStatus"`
 	GradeDeadline     *string `json:"gradeDeadline"`
+	// اعتراض‌های بازِ آزمون که مستقیم به این استاد ارسال شده است.
+	PendingObjections int `json:"pendingObjections"`
 }
 
 // Dashboard the dashboard response.
@@ -266,6 +268,11 @@ func (s *Service) GetDashboard(ctx context.Context, userID int64, cookie *int64)
 	_ = s.DB.Pool.QueryRow(ctx, `
 		select count(*) from professor_availabilities where "staffId" = $1 and "termId" = $2`,
 		st.ID, *term.ID).Scan(&availabilityCount)
+	var pendingObjections int
+	_ = s.DB.Pool.QueryRow(ctx, `
+		select count(*) from online_exam_review_requests
+		 where "professorStaffId" = $1 and status = 'OBJECTION_PENDING'`,
+		st.ID).Scan(&pendingObjections)
 
 	dash := &Dashboard{
 		Professor:  s.professorInfo(ctx, st),
@@ -274,6 +281,7 @@ func (s *Service) GetDashboard(ctx context.Context, userID int64, cookie *int64)
 		Stats: DashboardStats{
 			ClassCount: len(cards), AvailabilityCount: availabilityCount,
 			ContractStatus: contractStatus, GradeDeadline: term.GradeDeadline,
+			PendingObjections: pendingObjections,
 		},
 		Cards:        cards,
 		WeekRows:     rows,
