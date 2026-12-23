@@ -341,4 +341,12 @@ ok('مسیرهای آفلاین هم از قالب کامل (درس/دانشجو
   && reviewCore.includes('objectionToProfessorText')
   && gradingEngine.includes('gradeFinalizedText'));
 
+// ── طراحی موبایل صفحهٔ پایش زندهٔ آزمون ────────────────────────────────────
+const monitorClient = read('src/app/admin/online-exams/[id]/monitor/MonitorClient.tsx');
+ok('صفحهٔ پایش آزمون در موبایل کارت‌محور است و جدول پهن فقط دسکتاپ است',
+  monitorClient.includes('className="mc-list"')
+  && monitorClient.includes('className="mc-desktop overflow-x-auto')
+  && monitorClient.includes('mc-card__head') && monitorClient.includes('mc-card__body')
+  && monitorClient.includes('actionsFor(r)') && monitorClient.includes('min-h-[44px]'));
+
 console.log(`\n${n} assertions passed ✓`);
