@@ -218,6 +218,33 @@ const StudentMessagesPage = lazyNamed(() => import('@/routes/comms/UserCommsPage
 const ProfessorMessagesPage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'ProfessorMessagesPage');
 const PollsVotePage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'PollsVotePage');
 const StudentWelfarePage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'StudentWelfarePage');
+// Wave E (edu): thesis quotas/supervision pages
+const AdminThesisQuotasPage = lazyNamed(() => import('@/routes/admin/ThesisQuotasPage'), 'AdminThesisQuotasPage');
+const StudentThesisSupervisorPage = lazyNamed(() => import('@/routes/student/ThesisSupervisorPage'), 'StudentThesisSupervisorPage');
+const ProfessorThesisPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisPage');
+const ProfessorThesisRequestsPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisRequestsPage');
+const ProfessorThesisResearchAreasPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisResearchAreasPage');
+const AdminCurriculumCoveragePage = lazyNamed(() => import('@/routes/admin/CurriculumCoveragePage'), 'AdminCurriculumCoveragePage');
+const AdminDocTemplatesPage = lazyNamed(() => import('@/routes/admin/DocTemplatesPage'), 'AdminDocTemplatesPage');
+const AdminDocPrintPage = lazyNamed(() => import('@/routes/admin/DocTemplatesPage'), 'AdminDocPrintPage');
+const AdminEvaluationStaffPage = lazyNamed(() => import('@/routes/admin/EvaluationStaffPage'), 'AdminEvaluationStaffPage');
+const ProfessorPerformanceEvaluationPage = lazyNamed(() => import('@/routes/professor/PerformanceEvaluationPage'), 'ProfessorPerformanceEvaluationPage');
+// Wave E (edu): remaining admin/professor pages
+const AdminMinistryStatusPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminMinistryStatusPage');
+const AdminAuditPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminAuditPage');
+const AdminDegreePrintPage = lazyNamed(() => import('@/routes/admin/RemainingAdminPages'), 'AdminDegreePrintPage');
+const ProfessorFinanceDocumentsPage = lazyNamed(() => import('@/routes/professor/FinanceDocumentsPage'), 'ProfessorFinanceDocumentsPage');
+const StudentAccessPage = lazyNamed(() => import('@/routes/student/AccessRankPages'), 'StudentAccessPage');
+const StudentRankPage = lazyNamed(() => import('@/routes/student/AccessRankPages'), 'StudentRankPage');
+const AdminStudentPrintFormsPage = lazyNamed(() => import('@/routes/admin/PrintFormsPage'), 'AdminStudentPrintFormsPage');
+const StudentTermTranscriptPage = lazyNamed(() => import('@/routes/student/TermTranscriptPage'), 'StudentTermTranscriptPage');
+const AdminReportDetailPage = lazyNamed(() => import('@/routes/admin/EduReportsPage'), 'AdminReportDetailPage');
+const AdminEnrollmentKpiPage = lazyNamed(() => import('@/routes/admin/EnrollmentKpiPage'), 'AdminEnrollmentKpiPage');
+const AdminExamDayPage = lazyNamed(() => import('@/routes/admin/ExamDayPage'), 'AdminExamDayPage');
+const AdminEnrollmentIntegrityPage = lazyNamed(() => import('@/routes/admin/EnrollmentIntegrityPage'), 'AdminEnrollmentIntegrityPage');
+const AdminAttendanceListPage = lazyNamed(() => import('@/routes/admin/AttendanceListPage'), 'AdminAttendanceListPage');
+const AdminAdvancedSearchPage = lazyNamed(() => import('@/routes/admin/AdvancedSearchPage'), 'AdminAdvancedSearchPage');
+const AdminStudentCardDesignPage = lazyNamed(() => import('@/routes/admin/StudentCardDesignPage'), 'AdminStudentCardDesignPage');
 
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
@@ -463,6 +490,35 @@ export function App() {
           <Route path="admin/supervisor-reviews" element={<AdminSupervisorReviewsPage />} />
           <Route path="admin/welfare-requests" element={<AdminWelfareRequestsPage />} />
           <Route path="admin/admissions/applicants" element={<AdminApplicantsPage />} />
+          {/* Wave E (edu): thesis quotas/supervision */}
+          <Route path="admin/thesis-quotas" element={<AdminThesisQuotasPage />} />
+          <Route path="student/thesis-supervisor" element={<StudentThesisSupervisorPage />} />
+          <Route path="professor/thesis" element={<ProfessorThesisPage />} />
+          <Route path="professor/thesis-requests" element={<ProfessorThesisRequestsPage />} />
+          <Route path="professor/thesis-research-areas" element={<ProfessorThesisResearchAreasPage />} />
+          <Route path="admin/curriculum/coverage" element={<AdminCurriculumCoveragePage />} />
+          {/* Wave E (edu): document templates + docx print (0151) */}
+          <Route path="admin/documents/templates" element={<AdminDocTemplatesPage />} />
+          <Route path="admin/documents/print/:kind" element={<AdminDocPrintPage />} />
+          {/* Wave E (edu): evaluation staff + performance-evaluation (0177) */}
+          <Route path="admin/evaluation-staff" element={<AdminEvaluationStaffPage />} />
+          <Route path="professor/performance-evaluation" element={<ProfessorPerformanceEvaluationPage />} />
+          {/* Wave E (edu): remaining admin/professor pages */}
+          <Route path="admin/ministry-status" element={<AdminMinistryStatusPage />} />
+          <Route path="admin/audit" element={<AdminAuditPage />} />
+          <Route path="admin/graduation/degree-print/:id" element={<AdminDegreePrintPage />} />
+          <Route path="professor/finance-documents" element={<ProfessorFinanceDocumentsPage />} />
+          <Route path="student/access" element={<StudentAccessPage />} />
+          <Route path="student/rank" element={<StudentRankPage />} />
+          <Route path="admin/students/print-forms" element={<AdminStudentPrintFormsPage />} />
+          <Route path="student/transcript/term" element={<StudentTermTranscriptPage />} />
+          <Route path="admin/reports/enrollment-kpi" element={<AdminEnrollmentKpiPage />} />
+          <Route path="admin/exam-day" element={<AdminExamDayPage />} />
+          <Route path="admin/enrollment-integrity" element={<AdminEnrollmentIntegrityPage />} />
+          <Route path="admin/attendance-list" element={<AdminAttendanceListPage />} />
+          <Route path="admin/search" element={<AdminAdvancedSearchPage />} />
+          <Route path="admin/student-cards/design" element={<AdminStudentCardDesignPage />} />
+          <Route path="admin/reports/:id" element={<AdminReportDetailPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

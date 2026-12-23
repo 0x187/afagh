@@ -1888,11 +1888,12 @@ func (s *Service) ExamHandoverFinalize(ctx context.Context, user *session.User, 
 
 // OfferingEditorClassRow one class schedule row.
 type OfferingEditorClassRow struct {
-	ID     int64   `json:"id"`
-	Day    *int    `json:"day"`
-	Start  *string `json:"start"`
-	End    *string `json:"end"`
-	RoomID *int64  `json:"roomId"`
+	ID          int64   `json:"id"`
+	Day         *int    `json:"day"`
+	Start       *string `json:"start"`
+	End         *string `json:"end"`
+	RoomID      *int64  `json:"roomId"`
+	WeekPattern *string `json:"weekPattern"`
 }
 
 // OfferingEditorExamRow exam row.
@@ -2021,25 +2022,27 @@ func (s *Service) ListOfferingsForEditor(ctx context.Context, user *session.User
 
 	// Weekly schedule + exam
 	type schedRow struct {
-		id         int64
-		offeringID int64
-		typ        string
-		day        *int
-		start      *string
-		end        *string
-		examDate   *string
-		roomID     *int64
+		id          int64
+		offeringID  int64
+		typ         string
+		day         *int
+		start       *string
+		end         *string
+		examDate    *string
+		roomID      *int64
+		weekPattern *string
 	}
 	scheds := []schedRow{}
 	roomIDs := []int64{}
 	roomSeen := map[int64]bool{}
 	if len(offIDs) > 0 {
 		if srows, err := s.DB.Pool.Query(ctx, `
-			select id, "offeringId", "scheduleType", "dayOfWeek", "startTime"::text, "endTime"::text, "examDate"::text, "roomId"
+			select id, "offeringId", "scheduleType", "dayOfWeek", "startTime"::text, "endTime"::text, "examDate"::text, "roomId",
+			       coalesce("weekPattern", 'EVERY')
 			  from schedules where "offeringId" = any($1::int[])`, offIDs); err == nil {
 			for srows.Next() {
 				var r schedRow
-				if srows.Scan(&r.id, &r.offeringID, &r.typ, &r.day, &r.start, &r.end, &r.examDate, &r.roomID) == nil {
+				if srows.Scan(&r.id, &r.offeringID, &r.typ, &r.day, &r.start, &r.end, &r.examDate, &r.roomID, &r.weekPattern) == nil {
 					scheds = append(scheds, r)
 					if r.typ != "EXAM" && r.roomID != nil && !roomSeen[*r.roomID] {
 						roomSeen[*r.roomID] = true
@@ -2134,7 +2137,7 @@ func (s *Service) ListOfferingsForEditor(ctx context.Context, user *session.User
 				continue
 			}
 			if srow.typ == "CLASS" {
-				classRows = append(classRows, OfferingEditorClassRow{ID: srow.id, Day: srow.day, Start: srow.start, End: srow.end, RoomID: srow.roomID})
+				classRows = append(classRows, OfferingEditorClassRow{ID: srow.id, Day: srow.day, Start: srow.start, End: srow.end, RoomID: srow.roomID, WeekPattern: srow.weekPattern})
 			} else if srow.typ == "EXAM" && exam == nil {
 				exam = &OfferingEditorExamRow{ID: srow.id, Date: srow.examDate, Start: srow.start, End: srow.end}
 			}
@@ -2427,10 +2430,15 @@ func (s *Service) SaveOfferingEditor(ctx context.Context, user *session.User, un
 		if c.End != nil && *c.End != "" {
 			end = *c.End
 		}
+		weekPattern := "EVERY"
+		if c.WeekPattern != nil && (*c.WeekPattern == "ODD" || *c.WeekPattern == "EVEN") {
+			weekPattern = *c.WeekPattern
+		}
 		if _, err := tx.Exec(ctx, `
-			update schedules set "dayOfWeek" = $3, "startTime" = $4, "endTime" = $5, "roomId" = $6
+			update schedules set "dayOfWeek" = $3, "startTime" = $4, "endTime" = $5, "roomId" = $6,
+			       "weekPattern" = $7
 			 where id = $1 and "offeringId" = $2`,
-			c.ID, in.OfferingID, day, start, end, c.RoomID); err != nil {
+			c.ID, in.OfferingID, day, start, end, c.RoomID, weekPattern); err != nil {
 			return err
 		}
 	}

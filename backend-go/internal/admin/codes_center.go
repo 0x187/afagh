@@ -1559,6 +1559,7 @@ func (s *Service) GetTermRow(ctx context.Context, user *session.User, uniCookie 
 		enrStart, enrEnd         *string
 		addDropStart, addDropEnd *string
 		gradeDeadline            *string
+		midtermStart, midtermEnd *string
 		appeal, sla              *int64
 		isCurrent, isEnrOpen     *int64
 		universityID             *int64
@@ -1572,6 +1573,8 @@ func (s *Service) GetTermRow(ctx context.Context, user *session.User, uniCookie 
 		       to_char("addDropStartDate", 'YYYY-MM-DD"T"HH24:MI'),
 		       to_char("addDropEndDate", 'YYYY-MM-DD"T"HH24:MI'),
 		       to_char("gradeEntryDeadline", 'YYYY-MM-DD"T"HH24:MI'),
+		       to_char("midtermGradeEntryStart", 'YYYY-MM-DD"T"HH24:MI'),
+		       to_char("midtermGradeEntryDeadline", 'YYYY-MM-DD"T"HH24:MI'),
 		       "appealWindowDays", "professorAppealSlaDays",
 		       "isCurrent", "isEnrollmentOpen", "universityId"
 		  from academic_terms where id = $1 limit 1`, id).
@@ -1599,24 +1602,26 @@ func (s *Service) GetTermRow(ctx context.Context, user *session.User, uniCookie 
 	}
 
 	res := map[string]string{
-		"title":                  title,
-		"termType":               termType,
-		"standardCode":           derefStr(std),
-		"ministryCode":           derefStr(min),
-		"academicYear":           "",
-		"startDate":              derefStr(start),
-		"endDate":                derefStr(end),
-		"enrollmentStartDate":    derefStr(enrStart),
-		"enrollmentEndDate":      derefStr(enrEnd),
-		"addDropStartDate":       derefStr(addDropStart),
-		"addDropEndDate":         derefStr(addDropEnd),
-		"gradeEntryDeadline":     derefStr(gradeDeadline),
-		"appealWindowDays":       "3",
-		"professorAppealSlaDays": "5",
-		"isCurrent":              "0",
-		"isEnrollmentOpen":       "0",
-		"examStartDate":          examStart,
-		"examEndDate":            examEnd,
+		"title":                     title,
+		"termType":                  termType,
+		"standardCode":              derefStr(std),
+		"ministryCode":              derefStr(min),
+		"academicYear":              "",
+		"startDate":                 derefStr(start),
+		"endDate":                   derefStr(end),
+		"enrollmentStartDate":       derefStr(enrStart),
+		"enrollmentEndDate":         derefStr(enrEnd),
+		"addDropStartDate":          derefStr(addDropStart),
+		"addDropEndDate":            derefStr(addDropEnd),
+		"gradeEntryDeadline":        derefStr(gradeDeadline),
+		"midtermGradeEntryStart":    derefStr(midtermStart),
+		"midtermGradeEntryDeadline": derefStr(midtermEnd),
+		"appealWindowDays":          "3",
+		"professorAppealSlaDays":    "5",
+		"isCurrent":                 "0",
+		"isEnrollmentOpen":          "0",
+		"examStartDate":             examStart,
+		"examEndDate":               examEnd,
 	}
 	if academicYear != nil {
 		res["academicYear"] = strconv.FormatInt(*academicYear, 10)
@@ -1671,7 +1676,8 @@ func (s *Service) UpdateTermRow(ctx context.Context, user *session.User, uniCook
 
 	// datetime-local times: empty = null
 	dtFields := []string{"startDate", "endDate", "enrollmentStartDate", "enrollmentEndDate",
-		"addDropStartDate", "addDropEndDate", "gradeEntryDeadline"}
+		"addDropStartDate", "addDropEndDate", "gradeEntryDeadline",
+		"midtermGradeEntryStart", "midtermGradeEntryDeadline"}
 	dtVals := map[string]*string{}
 	for _, f := range dtFields {
 		v := codeStrTrim(vals[f])
@@ -1694,6 +1700,10 @@ func (s *Service) UpdateTermRow(ctx context.Context, user *session.User, uniCook
 	if dtVals["addDropStartDate"] != nil && dtVals["addDropEndDate"] != nil &&
 		*dtVals["addDropEndDate"] < *dtVals["addDropStartDate"] {
 		return errors.New("پایان حذف و اضافه قبل از شروع آن است.")
+	}
+	if dtVals["midtermGradeEntryStart"] != nil && dtVals["midtermGradeEntryDeadline"] != nil &&
+		*dtVals["midtermGradeEntryDeadline"] < *dtVals["midtermGradeEntryStart"] {
+		return errors.New("مهلت ثبت نمره میان‌ترم قبل از شروع آن است.")
 	}
 
 	appeal := codeNum(vals["appealWindowDays"])
@@ -1738,14 +1748,16 @@ func (s *Service) UpdateTermRow(ctx context.Context, user *session.User, uniCook
 		  "enrollmentStartDate" = $8::timestamp, "enrollmentEndDate" = $9::timestamp,
 		  "addDropStartDate" = $10::timestamp, "addDropEndDate" = $11::timestamp,
 		  "gradeEntryDeadline" = $12::timestamp,
-		  "appealWindowDays" = $13, "professorAppealSlaDays" = $14,
-		  "isCurrent" = $15, "isEnrollmentOpen" = $16
-		 where id = $17`,
+		  "midtermGradeEntryStart" = $13::timestamp, "midtermGradeEntryDeadline" = $14::timestamp,
+		  "appealWindowDays" = $15, "professorAppealSlaDays" = $16,
+		  "isCurrent" = $17, "isEnrollmentOpen" = $18
+		 where id = $19`,
 		title, termType, optCode(vals["standardCode"]), optCode(vals["ministryCode"]),
 		year, dtVals["startDate"], dtVals["endDate"],
 		dtVals["enrollmentStartDate"], dtVals["enrollmentEndDate"],
 		dtVals["addDropStartDate"], dtVals["addDropEndDate"],
-		dtVals["gradeEntryDeadline"], int64(*appeal), int64(*sla), isCur, isEnr, id)
+		dtVals["gradeEntryDeadline"], dtVals["midtermGradeEntryStart"], dtVals["midtermGradeEntryDeadline"],
+		int64(*appeal), int64(*sla), isCur, isEnr, id)
 	if err != nil {
 		return err
 	}

@@ -1102,6 +1102,103 @@ func (e *Engine) LoadTermPayrollData(ctx context.Context, termID int64) (*termDa
 			data.RateSource[s.id] = "TABLE"
 		}
 	}
+	// ── Wave E (0155/0154): term profile rank/base beats contract snapshot
+	// and staff record; term hourly rate beats snapshot/table. Go rate
+	// semantics are per-unit, so the hourly term rate is converted ×16
+	// (1 unit = 16 hours, migration 0093) — same money as Next hourly.
+	{
+		var termUni *int64
+		_ = e.Pool.QueryRow(ctx, `select "universityId" from academic_terms where id = $1`, termID).Scan(&termUni)
+		if prows, err := e.Pool.Query(ctx, `
+			select "staffId", "academicRank", "academicBase" from professor_term_profiles
+			 where "termId" = $1 and ($2::bigint is null or "universityId" = $2 or "universityId" is null)`,
+			termID, termUni); err == nil {
+			for prows.Next() {
+				var staffID int64
+				var rank, base *string
+				if err := prows.Scan(&staffID, &rank, &base); err != nil {
+					continue
+				}
+				if info, ok := data.StaffInfo[staffID]; ok {
+					if rank != nil {
+						info.Info.Rank = rank
+					}
+					if base != nil {
+						info.Info.Base = base
+					}
+					data.StaffInfo[staffID] = info
+				}
+			}
+			prows.Close()
+		}
+		type termRateRow struct {
+			id     int64
+			staff  *int64
+			rank   *string
+			base   *string
+			hourly float64
+		}
+		var termRates []termRateRow
+		if trows, err := e.Pool.Query(ctx, `
+			select id, "staffId", "academicRank", "academicBase", "hourlyRate"::float8
+			  from teaching_term_rates
+			 where "termId" = $1 and ($2::bigint is null or "universityId" = $2 or "universityId" is null)
+			 order by id`, termID, termUni); err == nil {
+			for trows.Next() {
+				var r termRateRow
+				if err := trows.Scan(&r.id, &r.staff, &r.rank, &r.base, &r.hourly); err == nil {
+					termRates = append(termRates, r)
+				}
+			}
+			trows.Close()
+		}
+		if len(termRates) > 0 {
+			norm := func(v *string) string {
+				if v == nil {
+					return ""
+				}
+				s := strings.NewReplacer("ي", "ی", "ى", "ی", "ك", "ک", "أ", "ا", "إ", "ا", "آ", "ا", "ة", "ه", "ؤ", "و", "ئ", "ی").Replace(*v)
+				return strings.ToLower(strings.ReplaceAll(s, " ", ""))
+			}
+			for _, s := range staffRows {
+				info := data.StaffInfo[s.id]
+				rank, base := info.Info.Rank, info.Info.Base
+				var staffPick, exactPick, genericPick *termRateRow
+				for i := range termRates {
+					r := &termRates[i]
+					if r.staff != nil {
+						if *r.staff == s.id && (r.base == nil || (base != nil && *r.base == *base)) {
+							if staffPick == nil {
+								staffPick = r
+							}
+						}
+						continue
+					}
+					if norm(rank) == "" || norm(r.rank) != norm(rank) {
+						continue
+					}
+					if r.base != nil && base != nil && *r.base == *base && exactPick == nil {
+						exactPick = r
+					}
+					if r.base == nil && genericPick == nil {
+						genericPick = r
+					}
+				}
+				pick, source := staffPick, "TERM_STAFF"
+				if pick == nil {
+					pick, source = exactPick, "TERM_RANK"
+				}
+				if pick == nil {
+					pick, source = genericPick, "TERM_RANK"
+				}
+				if pick != nil {
+					data.RateByStaff[s.id] = pick.hourly * 16
+					data.RateSource[s.id] = source
+				}
+			}
+		}
+	}
+
 	// decree fraction-rate switch (1/N) — highest priority.
 	if data.RateFraction && data.RateDivisor > 0 {
 		for staffID, c := range data.Contracts {

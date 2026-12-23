@@ -405,6 +405,10 @@ export async function computeGradeFromComponents(
   return apiPost('/professor/grades/compute', { offeringId, studentId });
 }
 
+export async function saveMidtermGrade(offeringId: number, studentId: number, value: number | null): Promise<void> {
+  await apiPost('/professor/grades/midterm-score', { offeringId, studentId, value });
+}
+
 export async function submitGradesTemporary(offeringId: number): Promise<void> {
   await apiPost('/professor/grades/temporary', { offeringId });
 }

@@ -145,6 +145,7 @@ export const finalizeExamHandover = (sessionId: number) =>
 
 export type OfferingEditorClassRow = {
   id: number; day: number | null; start: string | null; end: string | null; roomId: number | null;
+  weekPattern?: string | null;
 };
 export type OfferingEditorRow = {
   offeringId: number; code: string; title: string; groupNumber: number; units: number | null;

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"backend-go/internal/edge"
+	"backend-go/internal/edu"
 	"backend-go/internal/httpapi"
 	"backend-go/internal/logger"
 	"backend-go/internal/onlineexam"
@@ -104,6 +105,9 @@ func (a *App) buildHTTP() {
 		Auth: a.authSvc, Store: a.store,
 		Payment: payment.New(a.DB.Pool, a.settings, a.tuitionEngine),
 	}).Register(g)
+
+	// ── Wave E: thesis/education + remaining pages (edu module) ──
+	(&httpapi.EduAPI{Svc: edu.New(a.DB.Pool, a.scopeSvc), Store: a.store, Admin: a.admin, Archive: a.archiveStore}).Register(g)
 
 	publicExtraAPI := &httpapi.PublicExtraAPI{
 		Pool: a.DB.Pool, Store: a.store,

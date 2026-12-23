@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faNumber } from '@/lib/fa';
+import { PlanningModeToggle } from '@/routes/admin/CurriculumCoveragePage';
 import {
   addCurriculumCourse, assignCurriculumSemester, createCurriculumVersion, curriculumAction,
   getCurriculumDetail, getCurriculumOverview, markCurriculumGrad, removeCurriculumCourse,
@@ -180,6 +181,7 @@ function VersionDetail({ d, onMsg, onRefresh, act }: {
           <Badge variant={STATUS_TONE[v.status] ?? 'secondary'} className="text-[9px]">{STATUS_FA[v.status] ?? v.status}</Badge>
           {canEdit ? <Badge variant="secondary" className="text-[9px]">قابل ویرایش</Badge> : null}
         </div>
+        <PlanningModeToggle versionId={v.id} canEdit={canEdit} />
 
         <div className="flex flex-wrap items-center gap-1.5">
           {v.status === 'DRAFT' ? (

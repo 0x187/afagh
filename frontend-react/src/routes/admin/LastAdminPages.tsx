@@ -1005,7 +1005,7 @@ export function AdminOfferingEditorPage() {
       await saveOfferingEditor({
         offeringId: draft.offeringId,
         capacity: draft.capacity,
-        classRows: draft.classRows.map((c) => ({ id: c.id, day: c.day ?? 0, start: c.start ?? '', end: c.end ?? '', roomId: c.roomId })),
+        classRows: draft.classRows.map((c) => ({ id: c.id, day: c.day ?? 0, start: c.start ?? '', end: c.end ?? '', roomId: c.roomId, weekPattern: c.weekPattern ?? 'EVERY' })),
         exam: draft.exam
           ? {
               id: draft.exam.id,
@@ -1142,6 +1142,11 @@ export function AdminOfferingEditorPage() {
                 <select value={c.roomId ?? ''} onChange={(e) => setDraft({ ...draft, classRows: draft.classRows.map((x, j) => (j === i ? { ...x, roomId: e.target.value ? Number(e.target.value) : null } : x)) })} className="rounded-lg border border-input bg-card px-1.5 py-1 text-xs">
                   <option value="">— سالن —</option>
                   {rooms.map((r2) => <option key={r2.id} value={r2.id}>{r2.name}</option>)}
+                </select>
+                <select value={c.weekPattern ?? 'EVERY'} onChange={(e) => setDraft({ ...draft, classRows: draft.classRows.map((x, j) => (j === i ? { ...x, weekPattern: e.target.value } : x)) })} className="rounded-lg border border-input bg-card px-1.5 py-1 text-xs">
+                  <option value="EVERY">هر هفته</option>
+                  <option value="ODD">هفته فرد</option>
+                  <option value="EVEN">هفته زوج</option>
                 </select>
               </div>
             ))}

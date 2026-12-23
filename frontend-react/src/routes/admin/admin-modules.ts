@@ -1485,6 +1485,195 @@ export const ADMIN_MODULES: AdminModule[] = [
     "emoji": "🩺",
     "inNav": true,
     "inGrid": true
+  },
+  // Wave E (edu): thesis quotas
+  {
+    "href": "/admin/thesis-quotas",
+    "title": "سهمیهٔ راهنمایی و درخواست‌های پایان‌نامه",
+    "desc": "پیشنهاد ظرفیت استادان، تأیید معاون آموزش و بررسی درخواست دانشجویان",
+    "group": "research",
+    "roles": [
+      "ADMIN",
+      "DEP_HEAD",
+      "VICE_EDU",
+      "EDU_EXPERT"
+    ],
+    "permissions": [
+      "thesis:quota_propose",
+      "thesis:quota_approve",
+      "thesis:request_review"
+    ],
+    "accent": "from-slate-900 to-teal-950 border-slate-600/60",
+    "iconBg": "bg-teal-700/80 border-teal-500/50",
+    "emoji": "📊",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): curriculum coverage
+  {
+    "href": "/admin/curriculum/coverage",
+    "title": "پوشش چارت رشته‌ها",
+    "desc": "کدام رشته/مقطع چارت منتشرشده ندارد و از کدام پیش‌نویس باید شروع کرد",
+    "group": "edu",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT"
+    ],
+    "permissions": [],
+    "accent": "from-indigo-950 to-slate-900 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🧭",
+    "inNav": false,
+    "inGrid": true
+  },
+  // Wave E (edu): document templates
+  {
+    "href": "/admin/documents/templates",
+    "title": "قالب اسناد و چاپ مدارک",
+    "desc": "تعریف قالب HTML/Word گواهی اشتغال، دانشنامه و ریزنمرات + چاپ سند",
+    "group": "research",
+    "roles": [
+      "ADMIN",
+      "GRADUATEAFFAIRS"
+    ],
+    "permissions": [
+      "graduation:review_dossier"
+    ],
+    "accent": "from-slate-900 to-indigo-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-600/80 border-indigo-400/50",
+    "emoji": "🧾",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): evaluation staff
+  {
+    "href": "/admin/evaluation-staff",
+    "title": "ارزشیابی همکاران",
+    "desc": "ورودی معاون آموزش و مدیر گروه با گزارش چندمنبعی",
+    "group": "plan",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "VICE_EDU",
+      "DEP_HEAD"
+    ],
+    "permissions": [],
+    "accent": "from-violet-900 to-indigo-950 border-violet-700/50",
+    "iconBg": "bg-violet-700/80 border-violet-500/50",
+    "emoji": "🧑‍🏫",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/ministry-status",
+    "title": "وضعیت استعلام وزارت",
+    "desc": "نمایش پیکربندی آداپتر بیرونی (غیرفعال بدون تنظیم)",
+    "group": "settings",
+    "roles": [
+      "ADMIN"
+    ],
+    "permissions": [],
+    "accent": "from-zinc-800 to-zinc-950 border-zinc-600/50",
+    "iconBg": "bg-zinc-600/80 border-zinc-400/50",
+    "emoji": "🔌",
+    "inNav": false,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/audit",
+    "title": "تاریخچهٔ ممیزی عملیات حساس",
+    "desc": "زنجیرهٔ audit آزمون آنلاین، قواعد درخواست و اعلان‌ها",
+    "group": "settings",
+    "roles": [
+      "ADMIN"
+    ],
+    "permissions": [],
+    "accent": "from-slate-950 to-slate-900 border-slate-700/50",
+    "iconBg": "bg-slate-700/80 border-slate-500/50",
+    "emoji": "🧾",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/exam-day",
+    "title": "تابلوی روز امتحان",
+    "desc": "امتحانهای روز با ساعت، بارگذاری سؤال اساتید، حاضر/غایب و حذف غایبین با مصوبهٔ شورا",
+    "group": "exam",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "VICE_EDU"
+    ],
+    "permissions": [],
+    "accent": "from-indigo-900 to-violet-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "📅",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/enrollment-integrity",
+    "title": "بازبینی و اصلاح ثبت‌نام‌ها",
+    "desc": "یکسان‌سازی شمارندهٔ صندلی و پاک‌سازی ردیف‌های تکراری — بدون حذف تاریخچه",
+    "group": "edu",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT"
+    ],
+    "permissions": [],
+    "accent": "from-amber-950 to-orange-950 border-amber-700/50",
+    "iconBg": "bg-amber-700/80 border-amber-500/50",
+    "emoji": "🧯",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/attendance-list",
+    "title": "صدور لیست حضور و غیاب",
+    "desc": "چاپ لیست حضور یک درس در دو قالب — ماتریس جلسات یا همراه عکس دانشجویان",
+    "group": "plan",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "ATTENDANCE_CONTROLLER"
+    ],
+    "permissions": [
+      "edu:attendance_control"
+    ],
+    "accent": "from-teal-950 to-slate-950 border-teal-700/50",
+    "iconBg": "bg-teal-800/80 border-teal-500/50",
+    "emoji": "📋",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/search",
+    "title": "جستجوی پیشرفتهٔ یکپارچه",
+    "desc": "جستجوی ترکیبی دانشجو، درس و استاد در دامنهٔ دانشگاه فعال",
+    "group": "edu",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "ARCHIVE_EXPERT",
+      "MILITARY_OFFICER",
+      "VICE_EDU",
+      "DEP_HEAD",
+      "GRADUATEAFFAIRS"
+    ],
+    "permissions": [
+      "students:view_dossier"
+    ],
+    "accent": "from-indigo-950 to-sky-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🔎",
+    "inNav": true,
+    "inGrid": true
   }
 ];
 

@@ -774,7 +774,7 @@ func (s *Service) schedLoadTermSchedules(ctx context.Context, q interface {
 		       to_char(s."endTime",'HH24:MI'), s."roomId",
 		       coalesce(c.code, '#' || s."offeringId"::text),
 		       o."groupNumber", o.capacity, coalesce(o."enrolledCount",0), o."professorId",
-		       coalesce(s."scheduleType",'ALL')
+		       coalesce(s."weekPattern", s."scheduleType", 'ALL')
 		  from schedules s
 		  join course_offerings o on o.id = s."offeringId"
 		  left join courses c on c.id = o."courseId"
@@ -792,7 +792,7 @@ func (s *Service) schedLoadTermSchedules(ctx context.Context, q interface {
 			&recurrence); err != nil {
 			continue
 		}
-		// same as Next: scheduleType 'CLASS' → mapped to 'ALL'
+		// same as Next: weekPattern 'EVERY' / scheduleType 'CLASS' → mapped to 'ALL'
 		if recurrence != "ALL" && recurrence != "EVEN" && recurrence != "ODD" {
 			recurrence = "ALL"
 		}

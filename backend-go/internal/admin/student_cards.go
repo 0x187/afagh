@@ -7,10 +7,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"backend-go/internal/edu"
 	"backend-go/internal/fa"
 	"backend-go/internal/jalali"
 	"backend-go/internal/qr"
@@ -47,19 +49,28 @@ type StudentCardRow struct {
 	MajorName    *string          `json:"majorName"`
 	DegreeLevel  *string          `json:"degreeLevel"`
 	Card         *StudentCardInfo `json:"card"`
+	DesignID     *string          `json:"designId"`
 	Debt         float64          `json:"debt"`
 }
 
 // StudentCardsResponse list response.
+// CardDesignOption is a named card design choice for issuance.
+type CardDesignOption struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
 type StudentCardsResponse struct {
-	Rows       []StudentCardRow `json:"rows"`
-	Total      int              `json:"total"`
-	Page       int              `json:"page"`
-	TotalPages int              `json:"totalPages"`
-	PerPage    int              `json:"perPage"`
-	Stats      StudentCardStats `json:"stats"`
-	ValidDays  int              `json:"validDays"`
-	SecretSet  bool             `json:"secretSet"`
+	Rows            []StudentCardRow   `json:"rows"`
+	Total           int                `json:"total"`
+	Page            int                `json:"page"`
+	TotalPages      int                `json:"totalPages"`
+	PerPage         int                `json:"perPage"`
+	Stats           StudentCardStats   `json:"stats"`
+	ValidDays       int                `json:"validDays"`
+	SecretSet       bool               `json:"secretSet"`
+	Designs         []CardDesignOption `json:"designs"`
+	DefaultDesignID string             `json:"defaultDesignId"`
 }
 
 const cardPerPage = 50
@@ -84,7 +95,15 @@ func (s *Service) ListStudentCards(ctx context.Context, user *session.User, cook
 	resp := &StudentCardsResponse{
 		Rows: []StudentCardRow{}, Page: 1, PerPage: cardPerPage,
 		ValidDays: int(s.settingNumber(ctx, "STUDENT_CARD_VALID_DAYS", 365)),
+		Designs:   []CardDesignOption{},
 	}
+	// Named card designs for the issuance selector (reference page loads them
+	// regardless of the active-university row scope).
+	designs, defaultDesignID := edu.New(s.DB.Pool, s.Scope).CardDesignsState(ctx)
+	for _, d := range designs {
+		resp.Designs = append(resp.Designs, CardDesignOption{ID: d.ID, Title: d.Title})
+	}
+	resp.DefaultDesignID = defaultDesignID
 	if s.Store != nil {
 		if v, err := s.Store.Get(ctx, "TICKET_TOKEN_SECRET"); err == nil {
 			resp.SecretSet = strings.TrimSpace(v) != ""
@@ -126,7 +145,7 @@ func (s *Service) ListStudentCards(ctx context.Context, user *session.User, cook
 		select st.id, coalesce(st."studentCode",''), (u."firstName" || ' ' || u."lastName"),
 		       u."nationalCode", st.status, st."entryYear", m.name, d.title,
 		       sc.id, sc."secureToken", sc."printStatus", sc."rfidSerialNumber",
-		       sc."issuedAt", sc."expiresAt",
+		       sc."issuedAt", sc."expiresAt", sc."designId",
 		       coalesce((select sum(case when sl."transactionType" in ('TUITION_CHARGE','CHARGE') then sl.amount else -sl.amount end)
 		                   from student_ledger sl where sl."studentId" = st.id), 0)::float8
 		  from students st
@@ -147,7 +166,7 @@ func (s *Service) ListStudentCards(ctx context.Context, user *session.User, cook
 		var issuedAt, expiresAt *time.Time
 		if err := rows.Scan(&r.StudentID, &r.StudentCode, &r.FullName, &r.NationalCode, &r.Status,
 			&r.EntryYear, &r.MajorName, &r.DegreeLevel, &cardID, &token, &printStatus, &rfid,
-			&issuedAt, &expiresAt, &r.Debt); err != nil {
+			&issuedAt, &expiresAt, &r.DesignID, &r.Debt); err != nil {
 			continue
 		}
 		if r.Debt < 0 {
@@ -204,7 +223,7 @@ func randomHex(n int) string {
 }
 
 // IssueStudentCard port of issueStudentCard (48-character token/QRFID).
-func (s *Service) IssueStudentCard(ctx context.Context, user *session.User, cookie string, studentID int64, force bool) (*IssueCardResult, error) {
+func (s *Service) IssueStudentCard(ctx context.Context, user *session.User, cookie string, studentID int64, force bool, designID *string) (*IssueCardResult, error) {
 	if err := s.studentInUniversity(ctx, user, cookie, studentID); err != nil {
 		return nil, err
 	}
@@ -214,14 +233,26 @@ func (s *Service) IssueStudentCard(ctx context.Context, user *session.User, cook
 	}
 	now := time.Now().UTC()
 	expires := now.Add(time.Duration(validDays) * 24 * time.Hour)
+	// Chosen design must exist; otherwise the default design is recorded
+	// (reference issueCardAction).
+	designs, defaultDesignID := edu.New(s.DB.Pool, s.Scope).CardDesignsState(ctx)
+	chosenDesignID := defaultDesignID
+	if designID != nil {
+		for _, d := range designs {
+			if d.ID == *designID {
+				chosenDesignID = d.ID
+				break
+			}
+		}
+	}
 
 	var cardID int64
 	var token string
 	err := s.DB.Pool.QueryRow(ctx, `select id, coalesce("secureToken",'') from student_cards where "studentId" = $1 limit 1`, studentID).Scan(&cardID, &token)
 	if err == nil && !force {
 		_, err := s.DB.Pool.Exec(ctx, `
-			update student_cards set "printStatus" = 'PRINTED', "issuedAt" = $2, "expiresAt" = $3 where id = $1`,
-			cardID, now, expires)
+			update student_cards set "printStatus" = 'PRINTED', "issuedAt" = $2, "expiresAt" = $3, "designId" = $4 where id = $1`,
+			cardID, now, expires, chosenDesignID)
 		if err != nil {
 			return nil, err
 		}
@@ -231,8 +262,8 @@ func (s *Service) IssueStudentCard(ctx context.Context, user *session.User, cook
 	if err == nil {
 		_, err := s.DB.Pool.Exec(ctx, `
 			update student_cards set "secureToken" = $2, "printStatus" = 'PRINTED',
-			       "issuedAt" = $3, "expiresAt" = $4 where id = $1`,
-			cardID, newToken, now, expires)
+			       "issuedAt" = $3, "expiresAt" = $4, "designId" = $5 where id = $1`,
+			cardID, newToken, now, expires, chosenDesignID)
 		if err != nil {
 			return nil, err
 		}
@@ -241,8 +272,8 @@ func (s *Service) IssueStudentCard(ctx context.Context, user *session.User, cook
 	rfid := fmt.Sprintf("E280-%s-%s-%s",
 		strings.ToUpper(randomHex(2)), strings.ToUpper(randomHex(2)), strings.ToUpper(randomHex(2)))
 	_, err = s.DB.Pool.Exec(ctx, `
-		insert into student_cards ("studentId","secureToken","printStatus","rfidSerialNumber","issuedAt","expiresAt")
-		values ($1,$2,'PRINTED',$3,$4,$5)`, studentID, newToken, rfid, now, expires)
+		insert into student_cards ("studentId","secureToken","printStatus","rfidSerialNumber","issuedAt","expiresAt","designId")
+		values ($1,$2,'PRINTED',$3,$4,$5,$6)`, studentID, newToken, rfid, now, expires, chosenDesignID)
 	if err != nil {
 		return nil, err
 	}
@@ -278,34 +309,42 @@ func (s *Service) studentInUniversity(ctx context.Context, user *session.User, c
 
 // StudentCardPrint card print page data.
 type StudentCardPrint struct {
-	StudentID    int64   `json:"studentId"`
-	UserID       int64   `json:"userId"`
-	StudentCode  string  `json:"studentCode"`
-	FullName     string  `json:"fullName"`
-	NationalCode *string `json:"nationalCode"`
-	EntryYear    int     `json:"entryYear"`
-	Status       string  `json:"status"`
-	MajorName    *string `json:"majorName"`
-	DegreeTitle  *string `json:"degreeTitle"`
-	University   string  `json:"universityTitle"`
-	LogoURL      *string `json:"logoUrl"`
-	HasPhoto     bool    `json:"hasPhoto"`
-	CardToken    *string `json:"cardToken"`
-	CardStatus   *string `json:"cardStatus"`
-	ValidUntil   *string `json:"validUntil"`
-	VerifyURL    string  `json:"verifyUrl"`
-	QRSVG        string  `json:"qrSvg"`
+	StudentID    int64                `json:"studentId"`
+	UserID       int64                `json:"userId"`
+	StudentCode  string               `json:"studentCode"`
+	FirstName    string               `json:"firstName"`
+	LastName     string               `json:"lastName"`
+	FullName     string               `json:"fullName"`
+	NationalCode *string              `json:"nationalCode"`
+	EntryYear    *int                 `json:"entryYear"`
+	Status       string               `json:"status"`
+	MajorName    *string              `json:"majorName"`
+	DegreeTitle  *string              `json:"degreeTitle"`
+	University   string               `json:"universityTitle"`
+	LogoURL      *string              `json:"logoUrl"`
+	HasPhoto     bool                 `json:"hasPhoto"`
+	CardToken    *string              `json:"cardToken"`
+	CardStatus   *string              `json:"cardStatus"`
+	DesignID     *string              `json:"designId"`
+	Design       *edu.SavedCardDesign `json:"design"`
+	Issuer       *edu.PrintIssuer     `json:"issuer"`
+	ValidUntil   *string              `json:"validUntil"`
+	VerifyURL    string               `json:"verifyUrl"`
+	VerifySuffix string               `json:"verifySuffix"`
+	QRSVG        string               `json:"qrSvg"`
 }
 
-// StudentCardPrintData port of the card print page with the security-gate QR.
-func (s *Service) StudentCardPrintData(ctx context.Context, studentID int64) (*StudentCardPrint, error) {
+// StudentCardPrintData port of the card print page with the security-gate QR
+// and the design recorded on the card at issuance (default when missing).
+func (s *Service) StudentCardPrintData(ctx context.Context, user *session.User, cookie string, studentID int64) (*StudentCardPrint, error) {
 	var out StudentCardPrint
 	var expires *time.Time
+	var firstName, lastName, status *string
 	err := s.DB.Pool.QueryRow(ctx, `
-		select st.id, st."userId", coalesce(st."studentCode",''), (u."firstName" || ' ' || u."lastName"),
+		select st.id, st."userId", coalesce(st."studentCode",''), u."firstName", u."lastName",
 		       u."nationalCode", st."entryYear", st.status, m.name, d.title,
 		       coalesce(uni.title,''), uni."logoUrl", (coalesce(to_jsonb(u)->>'photoKey','') <> ''),
-		       sc."secureToken", sc."printStatus", sc."expiresAt"
+		       sc."secureToken", sc."printStatus", sc."expiresAt", sc."designId"
 		  from students st
 		  join users u on u.id = st."userId"
 		  left join majors m on m.id = st."majorId"
@@ -313,12 +352,32 @@ func (s *Service) StudentCardPrintData(ctx context.Context, studentID int64) (*S
 		  left join universities uni on uni.id = st."universityId"
 		  left join student_cards sc on sc."studentId" = st.id
 		 where st.id = $1`, studentID).
-		Scan(&out.StudentID, &out.UserID, &out.StudentCode, &out.FullName, &out.NationalCode,
-			&out.EntryYear, &out.Status, &out.MajorName, &out.DegreeTitle,
+		Scan(&out.StudentID, &out.UserID, &out.StudentCode, &firstName, &lastName,
+			&out.NationalCode, &out.EntryYear, &status, &out.MajorName, &out.DegreeTitle,
 			&out.University, &out.LogoURL, &out.HasPhoto,
-			&out.CardToken, &out.CardStatus, &expires)
+			&out.CardToken, &out.CardStatus, &expires, &out.DesignID)
 	if err != nil {
 		return nil, errors.New("دانشجو یافت نشد.")
+	}
+	if firstName != nil {
+		out.FirstName = *firstName
+	}
+	if lastName != nil {
+		out.LastName = *lastName
+	}
+	out.FullName = strings.TrimSpace(out.FirstName + " " + out.LastName)
+	if status != nil {
+		out.Status = *status
+	}
+	// Reference: a student of another university than the active one is refused.
+	if uni, err := s.Scope.CurrentUniversity(ctx, user, cookie); err == nil &&
+		uni.ID > 0 && uni.Kind != "NONE" && out.University != "" && uni.Title != out.University {
+		return nil, errors.New("این دانشجو به دانشگاه فعال تعلق ندارد.")
+	}
+	if out.University == "" {
+		if uni, err := s.Scope.CurrentUniversity(ctx, user, cookie); err == nil && uni.ID > 0 && uni.Kind != "NONE" {
+			out.University = uni.Title
+		}
 	}
 	if expires != nil {
 		v := jalali.ToShamsi(expires.UTC().Format(time.RFC3339))
@@ -339,10 +398,14 @@ func (s *Service) StudentCardPrintData(ctx context.Context, studentID int64) (*S
 				base = strings.TrimRight(strings.TrimSpace(v), "/")
 			}
 		}
-		out.VerifyURL = base + "/id/" + *out.CardToken
+		out.VerifyURL = base + "/id/" + url.PathEscape(*out.CardToken)
+		out.VerifySuffix = edu.CardVerifySuffix(out.VerifyURL)
 		if svg, err := qr.SVG(out.VerifyURL, qr.Options{Level: "Q", Size: 128, Margin: 4}); err == nil {
 			out.QRSVG = svg
 		}
 	}
+	design, _, _ := edu.New(s.DB.Pool, s.Scope).CardDesignByID(ctx, out.DesignID)
+	out.Design = &design
+	out.Issuer = edu.PrintIssuerOf(user)
 	return &out, nil
 }

@@ -40,6 +40,7 @@ func (a *ProfessorAPI) Register(r gin.IRouter) {
 	r.GET("/professor/grades", a.grades)
 	r.POST("/professor/grades/score", a.gradeScore)
 	r.POST("/professor/grades/compute", a.gradeCompute)
+	r.POST("/professor/grades/midterm-score", a.gradeMidtermScore)
 	r.POST("/professor/grades/temporary", a.gradeTemporary)
 	r.POST("/professor/grades/finalize/otp", a.gradeFinalizeOTP)
 	r.POST("/professor/grades/finalize", a.gradeFinalize)
@@ -487,6 +488,27 @@ func (a *ProfessorAPI) gradeCompute(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "gradeValue": finalValue, "message": message})
+}
+
+func (a *ProfessorAPI) gradeMidtermScore(c *gin.Context) {
+	user := a.requireProfessor(c)
+	if user == nil {
+		return
+	}
+	var body struct {
+		OfferingID int64    `json:"offeringId"`
+		StudentID  int64    `json:"studentId"`
+		Value      *float64 `json:"value"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.OfferingID <= 0 || body.StudentID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "درخواست نامعتبر است."})
+		return
+	}
+	if err := a.Svc.SaveMidtermScore(c.Request.Context(), user.ID, body.OfferingID, body.StudentID, body.Value); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
 func (a *ProfessorAPI) gradeTemporary(c *gin.Context) {

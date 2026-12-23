@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { FileText } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -134,13 +135,22 @@ function fmtCell(value: unknown, format?: string): string {
   }
 }
 
-export function AdminEduReportsPage() {
+export type EduReportsPageProps = {
+  initialKind?: string;
+  initialTerm?: string;
+  initialCourseCode?: string;
+  initialAuto?: boolean;
+  singleReport?: boolean;
+  scope?: 'edu' | 'finance';
+};
+
+export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
   const { data: opts, isLoading } = useQuery({ queryKey: ['edu-report-options'], queryFn: getEduReportOptions, staleTime: 60_000 });
 
-  const [kind, setKind] = useState('active-term');
+  const [kind, setKind] = useState(props.initialKind ?? 'active-term');
   const [cat, setCat] = useState<ReportCat>('students');
   const [search, setSearch] = useState('');
-  const [term, setTerm] = useState('');
+  const [term, setTerm] = useState(props.initialTerm ?? '');
   const [degreeId, setDegreeId] = useState(0);
   const [facultyId, setFacultyId] = useState(0);
   const [departmentId, setDepartmentId] = useState(0);
@@ -149,7 +159,7 @@ export function AdminEduReportsPage() {
   const [q, setQ] = useState('');
   const [nationalCode, setNationalCode] = useState('');
   const [miss, setMiss] = useState('national');
-  const [extra, setExtra] = useState<Record<string, string>>({});
+  const [extra, setExtra] = useState<Record<string, string>>(props.initialCourseCode ? { courseCode: props.initialCourseCode } : {});
   const [res, setRes] = useState<ReportResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -217,6 +227,15 @@ export function AdminEduReportsPage() {
     setExtra({});
   }
 
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (props.initialAuto && opts && !autoRan.current) {
+      autoRan.current = true;
+      void run(1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.initialAuto, opts]);
+
   if (isLoading || !opts) return <Skeleton className="h-72 w-full" />;
 
   return (
@@ -224,8 +243,15 @@ export function AdminEduReportsPage() {
       <Card className="border-0 bg-gradient-to-l from-sky-800 via-indigo-900 to-slate-900 text-white">
         <CardContent className="flex flex-wrap items-start justify-between gap-3 p-5">
           <div>
-            <h1 className="flex items-center gap-2 text-lg font-black"><FileText className="size-5" aria-hidden /> مرکز گزارش‌های آموزشی</h1>
-            <p className="mt-1 text-xs text-sky-100/80">دانشجویان، وضعیت، نمرات، ورودی‌ها، فارغ‌التحصیلان و پژوهش — صفحه‌بندی‌شده با خروجی CSV</p>
+            <h1 className="flex items-center gap-2 text-lg font-black"><FileText className="size-5" aria-hidden /> {props.singleReport ? (card?.title ?? 'گزارش') : 'مرکز گزارش‌های آموزشی'}</h1>
+            <p className="mt-1 text-xs text-sky-100/80">{props.singleReport
+              ? 'فیلترها را تنظیم کنید و گزارش را اجرا کنید.'
+              : 'دانشجویان، وضعیت، نمرات، ورودی‌ها، فارغ‌التحصیلان و پژوهش — صفحه‌بندی‌شده با خروجی CSV'}</p>
+            {props.singleReport ? (
+              <Link to="/admin/reports" className="mt-1 inline-block text-[11px] font-bold text-sky-100 underline">
+                ← بازگشت به مرکز گزارش‌ها
+              </Link>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" className="bg-white text-slate-900 hover:bg-white/90" disabled={loading} onClick={() => void run(1)}>{loading ? 'در حال اجرا…' : '▶ اجرای گزارش'}</Button>
@@ -234,6 +260,7 @@ export function AdminEduReportsPage() {
         </CardContent>
       </Card>
 
+      {!props.singleReport && (
       <Card>
         <CardContent className="space-y-3 pt-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -252,6 +279,7 @@ export function AdminEduReportsPage() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardContent className="space-y-3 pt-4">
@@ -330,5 +358,32 @@ export function AdminEduReportsPage() {
         </Card>
       ) : null}
     </div>
+  );
+}
+
+
+// ── Single-report detail (admin/reports/:id) ──
+// Validates the kind against the ported catalog; query params term /
+// courseCode / scope / auto mirror the reference page.
+export function AdminReportDetailPage() {
+  const { id = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  if (!CARDS.some((c) => c.kind === id)) {
+    return (
+      <Card><CardContent className="py-8 text-center text-sm font-bold">
+        گزارش یافت نشد.
+      </CardContent></Card>
+    );
+  }
+  return (
+    <AdminEduReportsPage
+      key={id}
+      initialKind={id}
+      initialTerm={searchParams.get('term') ?? undefined}
+      initialCourseCode={searchParams.get('courseCode') ?? undefined}
+      initialAuto={searchParams.get('auto') === '1'}
+      scope={searchParams.get('scope') === 'finance' ? 'finance' : 'edu'}
+      singleReport
+    />
   );
 }
