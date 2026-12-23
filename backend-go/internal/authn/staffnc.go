@@ -2,7 +2,7 @@
 //
 // Historically this mapping lived in generated code (staffncmap_gen.go) —
 // personal data in the repository. It now lives in the
-// staff_national_codes table (migration 0186), populated only through the
+// staff_national_codes table (migration 0187), populated only through the
 // admin import endpoint (values are never committed).
 //
 // Resolution rule: the DB is authoritative for any staff code / national

@@ -2,7 +2,7 @@
 //
 // The staffCode ↔ nationalCode mapping used to live in generated Go code
 // (personal data in the repo). It now lives in staff_national_codes
-// (migration 0186). This is the only write path: an ADMIN posts rows from
+// (migration 0187). This is the only write path: an ADMIN posts rows from
 // an untracked source file; values are validated, upserted, and never
 // logged or echoed back (only counts). See authn/staffnc.go for reads.
 package admin
