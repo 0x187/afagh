@@ -27,15 +27,15 @@ import (
 )
 
 const (
-	loginOTPTargetType   = "LOGIN_OTP"
-	loginOTPEvent        = "LOGIN_OTP"
-	loginOTPTTLMinutes   = 5
-	loginOTPMaxAttempts  = 5
-	loginOTPPublicMsg    = "اگر این شناسه در سامانه فعال باشد و راه ارتباطی (پیام‌رسان) برای آن ثبت شده باشد، کد تأیید برای شما ارسال می‌شود."
-	loginOTPInvalidMsg   = "کد تأیید نادرست یا منقضی شده است."
-	loginOTPRateMsg      = "تعداد تلاش‌ها بیش از حد مجاز است. چند دقیقهٔ دیگر دوباره تلاش کنید."
-	loginOTPDisabledMsg  = "ورود با کد یکبارمصرف در حال حاضر فعال نیست."
-	loginOTPSignFailMsg  = "خطای داخلی در آماده‌سازی انتخاب حساب. لطفاً با رمز عبور وارد شوید."
+	loginOTPTargetType  = "LOGIN_OTP"
+	loginOTPEvent       = "LOGIN_OTP"
+	loginOTPTTLMinutes  = 5
+	loginOTPMaxAttempts = 5
+	loginOTPPublicMsg   = "اگر این شناسه در سامانه فعال باشد و راه ارتباطی (پیام‌رسان) برای آن ثبت شده باشد، کد تأیید برای شما ارسال می‌شود."
+	loginOTPInvalidMsg  = "کد تأیید نادرست یا منقضی شده است."
+	loginOTPRateMsg     = "تعداد تلاش‌ها بیش از حد مجاز است. چند دقیقهٔ دیگر دوباره تلاش کنید."
+	loginOTPDisabledMsg = "ورود با کد یکبارمصرف در حال حاضر فعال نیست."
+	loginOTPSignFailMsg = "خطای داخلی در آماده‌سازی انتخاب حساب. لطفاً با رمز عبور وارد شوید."
 )
 
 // loginOTPKey ports otpKey(): shared secret with a dedicated context suffix
