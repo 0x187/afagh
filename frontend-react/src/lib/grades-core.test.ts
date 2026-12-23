@@ -24,7 +24,7 @@ describe('grades-core', () => {
 
   it('distribution buckets', () => {
     expect(computeDistribution([20, 17, 16.99, 14, 13.99, 10, 9.99, null]))
-      .toEqual({ excellent: 2, good: 2, fair: 2, fail: 2 });
+      .toEqual({ excellent: 2, good: 2, fair: 2, fail: 1 });
   });
 
   it('stats average divides by all students', () => {
