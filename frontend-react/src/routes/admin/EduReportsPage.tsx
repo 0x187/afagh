@@ -183,12 +183,29 @@ function jalaliSmart(value: unknown, withTime = false): string {
   }
 }
 
+type PhysicalCol = { key: string; title: string; format?: string; bottom?: { key: string; title: string; format?: string } };
+
+// Sama forms: pair columns (top/bottom) share one physical column.
+function physicalCols(columns: { key: string; title: string; format?: string; pair?: string; line?: string }[]): PhysicalCol[] {
+  const out: PhysicalCol[] = [];
+  for (const c of columns) {
+    if (c.pair && c.line === 'bottom') {
+      const top = out[out.length - 1];
+      if (top) { top.bottom = c; continue; }
+    }
+    out.push({ key: c.key, title: c.title, format: c.format });
+  }
+  return out;
+}
+
 function fmtCell(value: unknown, format?: string): string {
   if (value === null || value === undefined || value === '') return '—';
   switch (format) {
     case 'DATE': return jalaliSmart(value);
     case 'DATETIME': return jalaliSmart(value, true);
     case 'MONEY': return `${faNum(Math.round(Number(value) || 0).toLocaleString('en-US'))} ریال`;
+    case 'AMOUNT': return faNum(Math.round(Number(value) || 0).toLocaleString('en-US'));
+    case 'YEAR': return faNum(value);
     case 'NUMBER': return faNum(Number(value).toLocaleString('en-US'));
     default: return String(value);
   }
@@ -424,14 +441,46 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
               <>
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-right text-[11px]">
-                    <thead className="bg-muted/60 text-muted-foreground"><tr>{res.columns.map((c) => <th key={c.key} className="whitespace-nowrap p-2 text-right font-black">{c.title}</th>)}</tr></thead>
+                    <thead className="bg-muted/60 text-muted-foreground"><tr>{physicalCols(res.columns).map((c) => (
+                      <th key={c.key} className="whitespace-nowrap p-2 text-right font-black">
+                        {c.bottom ? <span className="flex flex-col leading-4"><span>{c.title}</span><span className="border-t border-border/60">{c.bottom.title}</span></span> : c.title}
+                      </th>))}</tr></thead>
                     <tbody>
-                      {res.rows.map((row, i) => (
-                        <tr key={i} className="border-t border-border/50">
-                          {res.columns.map((c) => <td key={c.key} className="whitespace-nowrap p-2">{fmtCell(row[c.key], c.format)}</td>)}
+                      {res.rows.map((row, i) => row.__kind === 'band' ? (
+                        <tr key={i} className="border-t border-border/50 bg-indigo-50 font-black dark:bg-indigo-950/40">
+                          <td colSpan={physicalCols(res.columns).length} className="whitespace-pre-line p-2">{String(row.__label ?? '')}</td>
+                        </tr>
+                      ) : (
+                        <tr key={i} className={`border-t border-border/50 ${row.__kind === 'subtotal' ? 'bg-muted/60 font-black' : ''}`}>
+                          {physicalCols(res.columns).map((c) => (
+                            <td key={c.key} className="whitespace-nowrap p-2">
+                              {c.bottom ? (
+                                <span className="flex flex-col leading-4">
+                                  <span>{fmtCell(row[c.key], c.format)}</span>
+                                  <span className="border-t border-border/40">{fmtCell(row[c.bottom.key], c.bottom.format)}</span>
+                                </span>
+                              ) : fmtCell(row[c.key], c.format)}
+                            </td>
+                          ))}
                         </tr>
                       ))}
                     </tbody>
+                    {res.totals ? (
+                      <tfoot>
+                        <tr className="border-t-2 border-border bg-muted/70 font-black">
+                          {physicalCols(res.columns).map((c) => (
+                            <td key={c.key} className="whitespace-nowrap p-2">
+                              {c.bottom ? (
+                                <span className="flex flex-col leading-4">
+                                  <span>{fmtCell(res.totals?.[c.key], c.format)}</span>
+                                  <span className="border-t border-border/40">{fmtCell(res.totals?.[c.bottom.key], c.bottom.format)}</span>
+                                </span>
+                              ) : fmtCell(res.totals?.[c.key], c.format)}
+                            </td>
+                          ))}
+                        </tr>
+                      </tfoot>
+                    ) : null}
                   </table>
                 </div>
                 {opts.signers?.length ? (

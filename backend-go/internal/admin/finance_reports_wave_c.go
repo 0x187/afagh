@@ -303,3 +303,9 @@ func (s *Service) GetSemesterFinancial(ctx context.Context, user *session.User, 
 	report.Rows, report.Grand = finance.GroupSemesterFinancial(raw)
 	return report, nil
 }
+
+// LoadLegacyFinancial is the exported loader for the reports center
+// (semester-major-detail / semester-financial engines).
+func (s *Service) LoadLegacyFinancial(ctx context.Context, termCode string, universityID int64) ([]finance.LegacyCommonRow, bool, error) {
+	return s.loadLegacyFinancial(ctx, termCode, universityID, "")
+}

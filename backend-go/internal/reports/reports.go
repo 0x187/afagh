@@ -86,6 +86,10 @@ type Column struct {
 	Key    string `json:"key"`
 	Title  string `json:"title"`
 	Format string `json:"format,omitempty"`
+	// Pair/Line: two-line physical columns of the Sama forms (fqSumTa) —
+	// columns sharing a Pair render stacked (top/bottom) in one cell.
+	Pair string `json:"pair,omitempty"`
+	Line string `json:"line,omitempty"`
 }
 
 // Result is one report page result.
@@ -97,6 +101,9 @@ type Result struct {
 	Per        int              `json:"per"`
 	TotalPages int              `json:"totalPages"`
 	Summary    string           `json:"summary,omitempty"`
+	// Totals is the grand-total row (report-helpers totals) — not part of
+	// Rows, so pagination/CSV stay intact; CSV appends it as a last line.
+	Totals map[string]any `json:"totals,omitempty"`
 }
 
 // ExportResult is the client-ready CSV output (formatted headers and rows).
@@ -143,6 +150,9 @@ type Filters struct {
 	DateFrom      string  `json:"dateFrom"`
 	DateTo        string  `json:"dateTo"`
 	VoucherNo     string  `json:"voucherNo"`
+	StudentCodes  string  `json:"studentCodes"`
+	Scope         string  `json:"scope"`
+	ExtraCols     string  `json:"extraCols"`
 }
 
 // Service is the reports service.
@@ -310,6 +320,9 @@ func (s *Service) Run(ctx context.Context, user *session.User, uniCookie, kind s
 		return res, err
 	}
 	if res, err := s.runProfClass(ctx, user, kind, f); res != nil || err != nil {
+		return res, err
+	}
+	if res, err := s.runFinanceReports(ctx, kind, f); res != nil || err != nil {
 		return res, err
 	}
 	if IsReportKind(kind) {
@@ -881,8 +894,23 @@ func (s *Service) Export(ctx context.Context, user *session.User, uniCookie, kin
 	lines := make([][]string, 0, len(all))
 	for _, row := range all {
 		line := make([]string, len(first.Columns))
+		if row["__kind"] == "band" {
+			// Faculty band row of the Sama forms: label in the first cell.
+			if len(line) > 0 {
+				line[0] = csvGuard(strOf(row["__label"]))
+			}
+			lines = append(lines, line)
+			continue
+		}
 		for i, c := range first.Columns {
 			line[i] = csvGuard(FormatCell(row[c.Key], c.Format))
+		}
+		lines = append(lines, line)
+	}
+	if first.Totals != nil {
+		line := make([]string, len(first.Columns))
+		for i, c := range first.Columns {
+			line[i] = csvGuard(FormatCell(first.Totals[c.Key], c.Format))
 		}
 		lines = append(lines, line)
 	}
@@ -941,6 +969,11 @@ func FormatCell(value any, format string) string {
 		return jalaliSmart(value, true)
 	case "MONEY":
 		return faNumInt(int64(math.Round(numOf(value)))) + " ریال"
+	case "AMOUNT":
+		// Sama-form amounts: grouped Persian digits, no «ریال» suffix.
+		return faNumInt(int64(math.Round(numOf(value))))
+	case "YEAR":
+		return jalali.FaDigits(fmt.Sprint(value))
 	case "NUMBER":
 		return faNumInt(int64(math.Round(numOf(value))))
 	}

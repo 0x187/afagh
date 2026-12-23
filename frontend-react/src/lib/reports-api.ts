@@ -5,7 +5,10 @@ import type { DiscountBreakdownItem, FinanceData } from '@/lib/student-api';
 export type ReportColumn = {
   key: string;
   title: string;
-  format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER';
+  format?: 'DATE' | 'DATETIME' | 'MONEY' | 'NUMBER' | 'AMOUNT' | 'YEAR';
+  // Two-line physical columns of the Sama forms (fqSumTa).
+  pair?: string;
+  line?: 'top' | 'bottom';
 };
 
 export type ReportResult = {
@@ -16,6 +19,8 @@ export type ReportResult = {
   per: number;
   totalPages: number;
   summary?: string;
+  // Grand-total row (not part of rows).
+  totals?: Record<string, unknown>;
 };
 
 export type ReportOptions = {
@@ -66,6 +71,9 @@ export type ReportFilters = {
   dateFrom?: string;
   dateTo?: string;
   voucherNo?: string;
+  studentCodes?: string;
+  scope?: string;
+  extraCols?: string;
 };
 
 export async function getReportOptions(): Promise<ReportOptions> {
