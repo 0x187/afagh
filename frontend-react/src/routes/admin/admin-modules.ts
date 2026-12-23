@@ -1207,9 +1207,7 @@ export const ADMIN_MODULES: AdminModule[] = [
 // They stay in the registry (data parity) but are hidden from menus until the
 // port lands, so no tile leads to a dead page.
  */
-export const PORT_PENDING: ReadonlySet<string> = new Set([
-  '/admin/compliance-policy',
-]);
+export const PORT_PENDING: ReadonlySet<string> = new Set([]);
 
 export function canSeeModule(
   roles: string[],

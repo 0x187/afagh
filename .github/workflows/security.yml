@@ -12,7 +12,7 @@ name: Security
 
 on:
   push:
-    branches: [main, FINAL]
+    branches: [main, FINAL, dev]
   pull_request:
   schedule:
     # هر شنبه ۰۳:۳۰ UTC (~۰۷:۰۰ تهران) — پیش از شروع هفتهٔ کاری
