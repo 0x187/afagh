@@ -231,6 +231,16 @@ var PhaseOneDefs = []Def{
 	{Key: "CHEQUE_CRON_SECRET", Env: "CHEQUE_CRON_SECRET", Default: ""},
 	{Key: "WORKFLOW_CRON_SECRET", Env: "WORKFLOW_CRON_SECRET", Default: ""},
 	{Key: "SCHED_WARN_CRON_SECRET", Env: "SCHED_WARN_CRON_SECRET", Default: ""},
+	// Canonical cron secret names shared with Next seed-base/scheduler.sh.
+	// FINANCE/WORKFLOW_EVENTS are the names seed-base writes to DB+cron.env;
+	// CHEQUE/WORKFLOW above remain accepted aliases (see cron.Job).
+	{Key: "FINANCE_CRON_SECRET", Env: "FINANCE_CRON_SECRET", Default: ""},
+	{Key: "WORKFLOW_EVENTS_CRON_SECRET", Env: "WORKFLOW_EVENTS_CRON_SECRET", Default: ""},
+	{Key: "GREETINGS_CRON_SECRET", Env: "GREETINGS_CRON_SECRET", Default: ""},
+	{Key: "GRADUATION_SCAN_CRON_SECRET", Env: "GRADUATION_SCAN_CRON_SECRET", Default: ""},
+	{Key: "MSG_LINK_CRON_SECRET", Env: "MSG_LINK_CRON_SECRET", Default: ""},
+	{Key: "BI_CRON_SECRET", Env: "BI_CRON_SECRET", Default: ""},
+	{Key: "EXAM_WEBCAM_CRON_SECRET", Env: "EXAM_WEBCAM_CRON_SECRET", Default: ""},
 	{Key: "SCHED_WARN_CHANNELS", Env: "SCHED_WARN_CHANNELS", Default: ""},
 	{Key: "PREVIOUS_TICKET_TOKEN_SECRET", Env: "PREVIOUS_TICKET_TOKEN_SECRET", Default: "", EnvOnly: true},
 	{Key: "SESSION_LOCK_MINUTES", Env: "SESSION_LOCK_MINUTES", Default: "15"},

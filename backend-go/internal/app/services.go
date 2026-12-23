@@ -85,6 +85,7 @@ func (a *App) buildServices() {
 	a.workflowEngine.Notify = a.workflowNotify()
 
 	a.cronEngine = cron.New(a.DB.Pool, a.settings, a.workflowEngine)
+	a.cronEngine.Archive = a.archiveStore // cutover: exam-webcam-purge object deletion
 	cron.SetGraduationService(a.adminAPI.Graduation)
 }
 

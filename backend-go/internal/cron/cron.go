@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"backend-go/internal/archive"
 	"backend-go/internal/finance"
 	"backend-go/internal/jalali"
 	"backend-go/internal/messaging"
@@ -29,6 +30,10 @@ type Engine struct {
 	Pool     *pgxpool.Pool
 	Settings *settings.Store
 	Workflow *workflow.Engine
+	// Archive is the object store for jobs that delete stored objects
+	// (exam-webcam-purge); nil = that job fails closed per-row, like Next
+	// when MinIO is unreachable.
+	Archive *archive.Store
 }
 
 // New constructs the engine.
@@ -41,11 +46,15 @@ type JobFunc func(ctx context.Context) (map[string]any, error)
 
 // Job is a job definition.
 type Job struct {
-	Name        string // slug route
-	SecretKey   string // setting containing the secret
-	RateKey     string // rate limit prefix
-	Description string
-	Run         JobFunc
+	Name      string // slug route
+	SecretKey string // setting containing the secret (the Next/scheduler name)
+	// SecretAliases are legacy Go-only setting names accepted as a fallback
+	// so deployments that configured the Go names keep working after the
+	// scheduler cutover to the canonical Next names.
+	SecretAliases []string
+	RateKey       string // rate limit prefix
+	Description   string
+	Run           JobFunc
 }
 
 // Jobs lists the jobs.
@@ -54,10 +63,10 @@ func (e *Engine) Jobs() []Job {
 		{Name: "bypass-deadlines", SecretKey: "BYPASS_CRON_SECRET", RateKey: "cron:bypass",
 			Description: "پویش مهلت درخواست‌های بدون پیش‌نیاز (یادآوری/ارجاع/رد خودکار)",
 			Run:         e.runBypassDeadlines},
-		{Name: "cheque-reminders", SecretKey: "CHEQUE_CRON_SECRET", RateKey: "cron:cheque",
+		{Name: "cheque-reminders", SecretKey: "FINANCE_CRON_SECRET", SecretAliases: []string{"CHEQUE_CRON_SECRET"}, RateKey: "cron:cheque",
 			Description: "یادآوری چک‌های در شرف سررسید",
 			Run:         e.runChequeReminders},
-		{Name: "workflow-events", SecretKey: "WORKFLOW_CRON_SECRET", RateKey: "cron:workflow-events",
+		{Name: "workflow-events", SecretKey: "WORKFLOW_EVENTS_CRON_SECRET", SecretAliases: []string{"WORKFLOW_CRON_SECRET"}, RateKey: "cron:workflow-events",
 			Description: "اجرای دوبارهٔ رویدادهای ناموفق گردش کار",
 			Run:         e.runWorkflowEvents},
 		{Name: "scheduled-warnings", SecretKey: "SCHED_WARN_CRON_SECRET", RateKey: "cron:sched-warnings",

@@ -95,8 +95,11 @@ func Root(owned []string, api http.Handler, spa http.Handler, spaDist string, ne
 			return
 		}
 		if strings.HasPrefix(prefix, "/api/") {
-			// CSRF before any write response — port of assertCsrf
-			if !middleware.AssertSameOrigin(w, req, extraOrigins) {
+			// External callbacks (payment gateway / gov SSO) arrive as GET
+			// redirects from a foreign Referer and carry their own proof
+			// (gateway verify / signed state); Next exempts them from CSRF
+			// too. Everything else: CSRF before any write — port of assertCsrf.
+			if !isExternalCallback(req) && !middleware.AssertSameOrigin(w, req, extraOrigins) {
 				return
 			}
 			// The API prefix is stripped so gin handlers are independent of the mount point
@@ -132,6 +135,12 @@ func spaStaticHandler(prefix, dist string) http.Handler {
 	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rel := strings.TrimPrefix(strings.TrimPrefix(path.Clean(r.URL.Path), prefix), "/")
+		// A file-shaped owned prefix (/sw.js, /manifest.webmanifest,
+		// /offline.html in the Go-only set) serves that exact dist file.
+		if rel == "" && assetExts[strings.ToLower(path.Ext(prefix))] {
+			http.ServeFile(w, r, filepath.Join(dist, strings.TrimPrefix(prefix, "/")))
+			return
+		}
 		if rel == "" || strings.HasSuffix(r.URL.Path, "/") {
 			index.ServeHTTP(w, r)
 			return
@@ -147,4 +156,16 @@ func spaStaticHandler(prefix, dist string) http.Handler {
 		// Client routes that have a "dot" (such as the token T1.<b64>.<sig>) also get index
 		index.ServeHTTP(w, r)
 	})
+}
+
+// isExternalCallback reports whether the request is a third-party GET
+// redirect callback that must not be CSRF-blocked for its foreign Referer.
+// The handlers themselves verify authenticity (gateway verify call, signed
+// SSO state), so this is not an auth bypass.
+func isExternalCallback(req *http.Request) bool {
+	if req.Method != http.MethodGet {
+		return false
+	}
+	return strings.HasSuffix(req.URL.Path, "/payment/callback") ||
+		strings.HasSuffix(req.URL.Path, "/auth/gov-sso/callback")
 }

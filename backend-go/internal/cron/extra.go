@@ -298,3 +298,63 @@ func (e *Engine) RunBiRefreshCron(ctx context.Context, termID *int64) (map[strin
 func (e *Engine) BiCacheStatus(ctx context.Context) (any, error) {
 	return bi.New(e.Pool, e.Settings).CacheStatus(ctx)
 }
+
+// ─────────────────── exam-webcam-purge — retention cleanup ───────────────────
+
+// RunExamWebcamPurgeCron ports purgeExpiredWebcamShots (online-exam-proctor.ts):
+// expired webcam evidence objects are deleted from the archive bucket and the
+// row is kept with deletedAt set as audit proof. Limit is clamped to 1..500
+// exactly like Next; the scheduler route passes 200. A missing archive store
+// counts every scanned row as failed (never marks deletedAt without deleting
+// the object first), so the next run retries.
+func (e *Engine) RunExamWebcamPurgeCron(ctx context.Context, limit int) (map[string]any, error) {
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	rows, err := e.Pool.Query(ctx, `
+		select id, "objectKey" from online_exam_webcam_shots
+		 where "deletedAt" is null and "expiresAt" <= now()
+		 order by id limit $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	type shot struct {
+		id  int64
+		key string
+	}
+	var shots []shot
+	for rows.Next() {
+		var s shot
+		if err := rows.Scan(&s.id, &s.key); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		shots = append(shots, s)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	removed, failed := 0, 0
+	for _, s := range shots {
+		if e.Archive == nil {
+			failed++
+			continue
+		}
+		if err := e.Archive.Remove(ctx, s.key); err != nil {
+			failed++
+			continue
+		}
+		if _, err := e.Pool.Exec(ctx,
+			`update online_exam_webcam_shots set "deletedAt" = now() where id = $1`, s.id); err != nil {
+			failed++
+			continue
+		}
+		removed++
+	}
+	return map[string]any{"scanned": len(shots), "removed": removed, "failed": failed}, nil
+}

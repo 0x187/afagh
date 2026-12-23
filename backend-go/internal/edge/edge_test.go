@@ -140,3 +140,52 @@ func TestIsAPIPath(t *testing.T) {
 		t.Fatal("/app/student مالک‌شده است")
 	}
 }
+
+// Go-only with the full documented prefix set: public root pages and PWA
+// files fall back to the SPA dist, legacy payment/SSO API prefixes reach
+// the Go API (prefix stripped), and a foreign-Referer gateway callback GET
+// is not CSRF-blocked while a foreign-Referer POST still is.
+func TestGoOnlyFullPrefixes(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "index.html"), []byte("INDEX"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "sw.js"), []byte("SW"), 0o644)
+	owned := []string{"/api/v2", "/app", "/api/payment", "/api/auth/gov-sso", "/sw.js"}
+	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("API:" + r.URL.Path))
+	})
+	h := Root(owned, api, nil, dir, nil, nil)
+
+	cases := []struct{ path, want string }{
+		{"/", "INDEX"},
+		{"/login", "INDEX"},
+		{"/student/finance", "INDEX"},
+		{"/sw.js", "SW"},
+		{"/api/payment/callback", "API:/callback"},
+		{"/api/auth/gov-sso/start", "API:/start"},
+		{"/api/v2/payment/start", "API:/payment/start"},
+	}
+	for _, tc := range cases {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://x"+tc.path, nil))
+		if w.Body.String() != tc.want {
+			t.Fatalf("%s → %q, want %q", tc.path, w.Body.String(), tc.want)
+		}
+	}
+
+	// Gateway callback with foreign Referer: allowed through to the API.
+	req := httptest.NewRequest(http.MethodGet, "http://x/api/payment/callback?Authority=A&Status=OK", nil)
+	req.Header.Set("Referer", "https://www.zarinpal.com/")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("payment callback must not be CSRF-blocked, got %d", w.Code)
+	}
+	// Same foreign Referer on a mutating API call: still blocked.
+	req = httptest.NewRequest(http.MethodPost, "http://x/api/v2/payment/start", nil)
+	req.Header.Set("Referer", "https://evil.example/")
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("foreign-referer POST must stay CSRF-blocked, got %d", w.Code)
+	}
+}

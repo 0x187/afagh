@@ -51,6 +51,15 @@ func (s *Store) Put(ctx context.Context, key, mime string, data []byte) error {
 	return err
 }
 
+// Remove deletes an object (port of removeArchiveObject). S3/MinIO delete is
+// idempotent: removing a missing key succeeds, matching the Next behavior.
+func (s *Store) Remove(ctx context.Context, key string) error {
+	if s == nil || s.Client == nil {
+		return errors.New("آرشیو پیکربندی نشده است.")
+	}
+	return s.Client.RemoveObject(ctx, s.Bucket, key, minio.RemoveObjectOptions{})
+}
+
 // Get reads an object (key) from the bucket.
 func (s *Store) Get(ctx context.Context, key string) ([]byte, string, error) {
 	if s == nil || s.Client == nil {

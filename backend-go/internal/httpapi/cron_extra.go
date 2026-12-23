@@ -1,5 +1,5 @@
-// ═══ Four extra crons — port of api/cron/{greetings, graduation-scan, ═══
-// ═══ messenger-link-purge, bi-refresh} ═══
+// ═══ Extra crons — port of api/cron/{greetings, graduation-scan, ═══
+// ═══ messenger-link-purge, bi-refresh, exam-webcam-purge} ═══
 //
 //	Authentication is machine-to-machine only via the x-cron-secret header and each job's dedicated secret
 //	(priority: system_settings table → ENV — fail-closed without a secret). GET only
@@ -47,6 +47,11 @@ var cronExtraJobs = map[string]cronExtraJob{
 		SecretKey: "MSG_LINK_CRON_SECRET", EnvName: "MSG_LINK_CRON_SECRET", RateKey: "cron:msglinkpurge",
 		Audit: "CRON_LINK_PURGE", RunError: "پاکسازی لینک‌های پیام‌رسان ناموفق بود؛ دوباره تلاش کنید.",
 		StatusHint: "اجرای واقعی پاکسازی فقط با POST انجام می‌شود.",
+	},
+	"exam-webcam-purge": {
+		SecretKey: "EXAM_WEBCAM_CRON_SECRET", EnvName: "EXAM_WEBCAM_CRON_SECRET", RateKey: "cron:exam-webcam",
+		Audit: "CRON_EXAM_WEBCAM_PURGE", RunError: "پاک‌سازی تصاویر وب‌کم ناموفق بود؛ دوباره تلاش کنید.",
+		StatusHint: "اجرای واقعی پاک‌سازی فقط با POST انجام می‌شود.",
 	},
 	"bi-refresh": {
 		SecretKey: "BI_CRON_SECRET", EnvName: "BI_CRON_SECRET", RateKey: "cron:bi",
@@ -128,6 +133,8 @@ func (a *CronExtraAPI) run(c *gin.Context, name string) {
 		res, err = a.Engine.RunGraduationScanCron(ctx, c.Query("force") == "1")
 	case "messenger-link-purge":
 		res, err = a.Engine.RunLinkPurgeCron(ctx)
+	case "exam-webcam-purge":
+		res, err = a.Engine.RunExamWebcamPurgeCron(ctx, 200)
 	case "bi-refresh":
 		termID := new(int64)
 		if v, perr := strconv.ParseInt(c.Query("termId"), 10, 64); perr == nil && v > 0 {

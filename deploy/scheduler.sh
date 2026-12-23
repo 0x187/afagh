@@ -1,9 +1,11 @@
 #!/bin/sh
 # ══════════════════════════════════════════════════════════════════════
 #  زمان‌بند پویش‌های آفاق
+#  cutover: همهٔ پویش‌ها به Go می‌روند (POST /api/v2/cron/<job> با همان
+#  هدر x-cron-secret و همان کلیدهای cron.env که seed-base می‌سازد).
 #
 #  پیش از این هیچ cron‌ای در استقرار زمان‌بندی نشده بود، پس endpoint‌های
-#  /api/cron/* هرگز خودکار صدا زده نمی‌شدند — از جمله یادآوری چک که بدون
+#  /api/v2/cron/* هرگز خودکار صدا زده نمی‌شدند — از جمله یادآوری چک که بدون
 #  آن قابلیت «پیام پیش از سررسید» عملاً کار نمی‌کرد. این سرویس همان حلقهٔ
 #  گمشده است: هر SCHEDULER_TICK_SECONDS بیدار می‌شود و پویش‌هایی را که
 #  موعدشان رسیده فراخوانی می‌کند.
@@ -18,14 +20,16 @@
 #    MSG_LINK_PURGE_INTERVAL_MIN     پاکسازی لینک پیام‌رسان   پیش‌فرض ۱۴۴۰
 #    EXAM_WEBCAM_PURGE_INTERVAL_MIN  پاکسازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز) — پیش‌فرض ۱۴۴۰
 #
-#  ⚠️ روش فراخوانی: مسیرهای /api/cron/* کار واقعی را **فقط با POST** انجام می‌دهند؛
+#  ⚠️ روش فراخوانی: مسیرهای /api/v2/cron/* کار واقعی را **فقط با POST** انجام می‌دهند؛
 #  GET فقط وضعیت خواندنی می‌دهد و هیچ اثری ندارد. پس همهٔ فراخوانی‌های این حلقه
 #  POST هستند — با wget ساده (GET) هر پویشی بی‌صدا «انجام می‌شد» ولی در عمل
 #  هیچ کاری نمی‌کرد (ریشهٔ خرابی: یادآوری چک و پویش‌ها هرگز اجرا نشدند).
 # ══════════════════════════════════════════════════════════════════════
 set -u
 
-APP_URL="${APP_URL:-http://app:8080}"
+# cutover: مقصد پویش‌ها سرویس Go است؛ APP_URL فقط برای سازگاری دستی نگه داشته شده.
+GO_URL="${GO_URL:-${APP_URL:-http://backend-go:8090}}"
+APP_URL="$GO_URL"
 
 # M-2: کلیدهای محرمانه از volume مشترک (که seed-base هنگام نصب تولید می‌کند)
 # اگر ENV ست شده باشد، همان مقداری است که seed-base در DB ثبت کرده — همیشه هم‌ارزند.
@@ -91,7 +95,7 @@ call() {
     return 0
   fi
   _tmp=$(mktemp 2>/dev/null || echo /tmp/afagh-cron.$$)
-  # ⚠️ مسیرهای /api/cron/* کار واقعی را فقط با POST انجام می‌دهند؛ GET فقط
+  # ⚠️ مسیرهای /api/v2/cron/* کار واقعی را فقط با POST انجام می‌دهند؛ GET فقط
   #    وضعیت خواندنی می‌دهد. بدون --post-data همهٔ پویش‌ها بی‌صدا no-op بودند.
   # ⚠️ `-T`: بدون سقف زمانی، یک endpointِ گیرکرده کل حلقه را می‌خواباند و
   #    پویش‌های بعدی (مثل پاک‌سازی وب‌کم که آخر صف است) هرگز اجرا نمی‌شوند.
@@ -126,7 +130,7 @@ call() {
       eval "$_nextvar=$(( $(now_min) + RETRY_MIN ))"
       echo "[scheduler] $(date '+%Y-%m-%d %H:%M:%S') ⚠ $_label $_path -> خطای موقت (rc=$_rc ${_err:-بدون پیام}) — تلاش دوباره پس از ${RETRY_MIN} دقیقه"
       if [ "$_fails" -ge "$FAIL_ALERT_AT" ]; then
-        echo "[scheduler] $(date '+%Y-%m-%d %H:%M:%S') [ALERT] $_label $_fails بار پشت‌سرهم شکست خورد — لاگ اپ: docker logs afagh_app"
+        echo "[scheduler] $(date '+%Y-%m-%d %H:%M:%S') [ALERT] $_label $_fails بار پشت‌سرهم شکست خورد — لاگ اپ: docker logs afagh_backend_go"
       fi
       ;;
     permanent)
@@ -148,7 +152,7 @@ next_warn=$start
 next_msglink=$start
 next_webcam=$start
 
-echo "[scheduler] شروع — app=$APP_URL tick=${TICK}s retry=${RETRY_MIN}min alert_after=${FAIL_ALERT_AT}"
+echo "[scheduler] شروع — go=$GO_URL tick=${TICK}s retry=${RETRY_MIN}min alert_after=${FAIL_ALERT_AT}"
 echo "[scheduler] فاصله‌ها (دقیقه): cheque=$CHEQUE_MIN grad=$GRAD_MIN bi=$BI_MIN workflow=$WF_MIN"
 if [ -z "$FINANCE_SECRET" ]; then
   echo "[scheduler] هشدار: FINANCE_CRON_SECRET خالی است — یادآوری چک ارسال نمی‌شود"
@@ -179,35 +183,35 @@ while :; do
   now=$(now_min)
 
   if [ "$now" -ge "$next_cheque" ]; then
-    call cheque "/api/cron/cheque-reminders" "$FINANCE_SECRET" next_cheque "$CHEQUE_MIN"
+    call cheque "/api/v2/cron/cheque-reminders" "$FINANCE_SECRET" next_cheque "$CHEQUE_MIN"
   fi
 
   if [ "$now" -ge "$next_grad" ]; then
-    call grad "/api/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN" 600
+    call grad "/api/v2/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN" 600
   fi
 
   if [ "$now" -ge "$next_bi" ]; then
-    call bi "/api/cron/bi-refresh" "$BI_SECRET" next_bi "$BI_MIN"
+    call bi "/api/v2/cron/bi-refresh" "$BI_SECRET" next_bi "$BI_MIN"
   fi
 
   if [ "$now" -ge "$next_wf" ]; then
-    call workflow "/api/cron/workflow-events" "$WF_EVENTS_SECRET" next_wf "$WF_MIN"
+    call workflow "/api/v2/cron/workflow-events" "$WF_EVENTS_SECRET" next_wf "$WF_MIN"
   fi
 
   if [ "$now" -ge "$next_greet" ]; then
-    call greet "/api/cron/greetings" "$GREET_SECRET" next_greet "$GREET_MIN"
+    call greet "/api/v2/cron/greetings" "$GREET_SECRET" next_greet "$GREET_MIN"
   fi
 
   if [ "$now" -ge "$next_warn" ]; then
-    call schedwarn "/api/cron/scheduled-warnings" "$WARN_SECRET" next_warn "$WARN_MIN"
+    call schedwarn "/api/v2/cron/scheduled-warnings" "$WARN_SECRET" next_warn "$WARN_MIN"
   fi
 
   if [ "$now" -ge "$next_msglink" ]; then
-    call msglink "/api/cron/messenger-link-purge" "$MSGLINK_SECRET" next_msglink "$MSGLINK_MIN"
+    call msglink "/api/v2/cron/messenger-link-purge" "$MSGLINK_SECRET" next_msglink "$MSGLINK_MIN"
   fi
 
   if [ "$now" -ge "$next_webcam" ]; then
-    call webcam "/api/cron/exam-webcam-purge" "$WEBCAM_SECRET" next_webcam "$WEBCAM_MIN"
+    call webcam "/api/v2/cron/exam-webcam-purge" "$WEBCAM_SECRET" next_webcam "$WEBCAM_MIN"
   fi
 
   sleep "$TICK"
