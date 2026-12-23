@@ -282,6 +282,8 @@ func (a *AdminAPI) Register(r gin.IRouter) {
 	r.GET("/admin/pos/transactions", a.posTransactions)
 	r.POST("/admin/pos/sale", a.posSale)
 	r.POST("/admin/pos/void", a.posVoid)
+	// Wave C finance/accounting routes (admin_finance_wave_c.go).
+	a.registerFinanceWaveC(r)
 }
 
 var adminRoles = []string{

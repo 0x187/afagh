@@ -1199,6 +1199,24 @@ export const ADMIN_MODULES: AdminModule[] = [
     "emoji": "⚙️",
     "inNav": true,
     "inGrid": true
+  },
+  // ── Wave C finance/accounting ──
+  {
+    "href": "/admin/accounting",
+    "title": "حسابداری و دفتر کل",
+    "desc": "کدینگ حساب، قواعد نگاشت رویداد‌ها، دوره‌های مالی، اسناد و بازسازی دفتر کل",
+    "group": "fin",
+    "roles": [
+      "ADMIN",
+      "FINANCE_EXPERT",
+      "FINANCE"
+    ],
+    "permissions": [],
+    "accent": "from-indigo-900 to-slate-950 border-indigo-600/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "📒",
+    "inNav": true,
+    "inGrid": true
   }
 ];
 
