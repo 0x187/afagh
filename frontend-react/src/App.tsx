@@ -57,6 +57,10 @@ const ProfessorEvaluationPage = lazyNamed(() => import('@/routes/professor/Evalu
 const ProfessorPerformancePage = lazyNamed(() => import('@/routes/professor/PerformancePage'), 'ProfessorPerformancePage');
 const ProfessorLessonPlanPage = lazyNamed(() => import('@/routes/professor/LessonPlanPage'), 'ProfessorLessonPlanPage');
 const ProfessorPayrollPage = lazyNamed(() => import('@/routes/professor/PayrollPage'), 'ProfessorPayrollPage');
+// Wave A gaps: professor/student virtual classes + recordings
+const ProfessorVirtualClassesPage = lazyNamed(() => import('@/routes/professor/VirtualClassesPage'), 'ProfessorVirtualClassesPage');
+const ProfessorVirtualRecordingsPage = lazyNamed(() => import('@/routes/professor/VirtualRecordingsPage'), 'ProfessorVirtualRecordingsPage');
+const StudentVirtualRecordingsPage = lazyNamed(() => import('@/routes/student/VirtualRecordingsPage'), 'StudentVirtualRecordingsPage');
 const GmCoursesPage = lazyNamed(() => import('@/routes/groupmanager/CoursesPage'), 'GmCoursesPage');
 const GmOfferingsPage = lazyNamed(() => import('@/routes/groupmanager/OfferingsPage'), 'GmOfferingsPage');
 const GmClassroomsPage = lazyNamed(() => import('@/routes/groupmanager/ClassroomsPage'), 'GmClassroomsPage');
@@ -208,6 +212,8 @@ export function App() {
           <Route path="student/enroll" element={<StudentEnrollPage />} />
           <Route path="student/enroll-confirm" element={<StudentEnrollConfirmPage />} />
           <Route path="student/virtual-classes" element={<StudentVirtualClassesPage />} />
+          {/* Wave A gaps: virtual-class recordings */}
+          <Route path="student/virtual-classes/recordings" element={<StudentVirtualRecordingsPage />} />
           <Route path="student/documents" element={<StudentDocumentsPage />} />
           <Route path="student/lesson-plan/:offeringId" element={<StudentLessonPlanPage />} />
           <Route path="student/requests" element={<StudentRequestsPage />} />
@@ -227,6 +233,9 @@ export function App() {
           <Route path="professor/evaluation" element={<ProfessorEvaluationPage />} />
           <Route path="professor/performance" element={<ProfessorPerformancePage />} />
           <Route path="professor/payroll" element={<ProfessorPayrollPage />} />
+          {/* Wave A gaps: professor virtual classes */}
+          <Route path="professor/virtual-classes" element={<ProfessorVirtualClassesPage />} />
+          <Route path="professor/virtual-classes/recordings" element={<ProfessorVirtualRecordingsPage />} />
           <Route path="professor/lesson-plan" element={<ProfessorLessonPlanPage />} />
           <Route path="professor/lesson-plan/:offeringId" element={<ProfessorLessonPlanPage />} />
           <Route path="group-manager" element={<GmCoursesPage />} />

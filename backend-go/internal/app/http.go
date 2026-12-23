@@ -11,6 +11,7 @@ import (
 	"backend-go/internal/logger"
 	"backend-go/internal/opencourses"
 	"backend-go/internal/publicverify"
+	"backend-go/internal/virtualclass"
 )
 
 // buildHTTP registers every /api/v2 route on the gin engine.
@@ -58,6 +59,11 @@ func (a *App) buildHTTP() {
 	a.adminAPI.RegisterSanjeshDrilldown(g)
 	// Wave A gaps: sanjesh entry (list/upload/delete)
 	a.adminAPI.RegisterSanjeshEntry(g)
+	// Wave A gaps: professor/student virtual classes + recordings
+	(&httpapi.VirtualClassesAPI{
+		Prof: a.professorSvc, Store: a.store,
+		Recordings: &virtualclass.Service{Pool: a.DB.Pool},
+	}).Register(g)
 	httpapi.NewReportsBuilderAPI(a.DB.Pool, a.store, a.scopeSvc).Register(g)
 	(&httpapi.CodesAPI{Svc: a.admin, Store: a.store}).Register(g)
 	(&httpapi.MigrationAdminAPI{Admin: a.adminAPI}).Register(g)
