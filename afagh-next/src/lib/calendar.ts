@@ -93,6 +93,17 @@ function jalCal(jy: number): { leap: number; gy: number; march: number } {
 }
 
 /** روز جولیان از تاریخ جلالی */
+export function isJalaliLeapYear(jy: number): boolean {
+  return jalCal(jy).leap === 0;
+}
+
+export function jalaliMonthLength(jy: number, jm: number): number {
+  if (jm >= 1 && jm <= 6) return 31;
+  if (jm >= 7 && jm <= 11) return 30;
+  if (jm === 12) return isJalaliLeapYear(jy) ? 30 : 29;
+  return 0;
+}
+
 export function j2d(jy: number, jm: number, jd: number): number {
   const r = jalCal(jy);
   return g2d(r.gy, 3, r.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1;
@@ -123,15 +134,6 @@ export function d2j(jdn: number): { jy: number; jm: number; jd: number } {
   return { jy, jm: 7 + div(k, 30), jd: mod(k, 30) + 1 };
 }
 
-export function jalaliMonthLength(jy: number, jm: number): number {
-  if (jm <= 6) return 31;
-  if (jm <= 11) return 30;
-  return jalCal(jy).leap === 0 ? 30 : 29;
-}
-
-export function isLeapJalali(jy: number): boolean {
-  return jalCal(jy).leap === 0;
-}
 
 const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 

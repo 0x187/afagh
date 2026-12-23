@@ -77,10 +77,10 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  /* کشوی موبایل (`role="dialog"`): دام فوکوس + Escape + قفل اسکرول +
     بازگردانی فوکوس به دکمهٔ «منو» هنگام بسته‌شدن (P0-3). در دسکتاپ
     `open` همیشه false است و پنل سایدبارِ دائمی است، پس دام فعال نمی‌شود.
-    فوکوس اولیه روی جست‌وجوی ماژول است (همان `autoFocus` پیشین). */
+    فوکوس اولیه روی جست‌وجوی بخش است (همان `autoFocus` پیشین). */
  useFocusTrap(panelRef, open, () => setOpen(false), 'input');
 
- /* میانبرِ فوکوسِ جست‌وجوی ماژول: `/` یا Ctrl+K / Cmd+K از هر جای صفحه
+ /* میانبرِ فوکوسِ جست‌وجوی بخش: `/` یا Ctrl+K / Cmd+K از هر جای صفحه
     (به‌جز داخل ورودی/متن متمم/انتخاب) فوکوس را به ورودیِ جست‌وجو می‌برد.
     در دسکتاپ (`lg+`) سایدبار همیشه پیداست، پس این میانبر مستقل از وضعیتِ
     کشوی موبایل (`open`) کار می‌کند؛ وقتی کشو باز است و دامِ فوکوس فعال،
@@ -286,8 +286,8 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  ref={searchInputRef}
  value={q}
  onChange={e => setQ(e.target.value)}
- placeholder="جست‌وجوی ماژول…"
- aria-label="جست‌وجوی ماژول"
+ placeholder="جست‌وجوی بخش…"
+ aria-label="جست‌وجوی بخش"
  className={`w-full min-h-[44px] rounded-lg border py-2 ps-8 pe-2.5 text-xs focus:outline-none ${th.navInput}`}
  />
  </div>

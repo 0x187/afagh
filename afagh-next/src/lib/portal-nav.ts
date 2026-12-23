@@ -179,7 +179,10 @@ export const STUDENT_GROUPS: NavGroup[] = [
   {
     key: 'finance',
     title: 'مالی',
-    items: [{ href: '/student/finance', label: 'امور مالی و شهریه', icon: '💳' }],
+    items: [
+      { href: '/student/finance', label: 'امور مالی و شهریه', icon: '💳' },
+      { href: '/student/finance/transcript', label: 'کارنامه مالی', icon: '🧾' },
+    ],
   },
   {
     key: 'services',

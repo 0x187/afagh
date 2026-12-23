@@ -165,7 +165,7 @@ export default async function AdminHome({
  icon="🧭"
  eyebrow="کارتابل مدیریت"
  title="داشبورد مدیریت جامع"
- subtitle={`${moduleCount.toLocaleString('fa-IR')} ماژول در دسترسِ نقش شما — برای ورود به هر حوزه، دستهٔ مربوط را انتخاب کنید.`}
+ subtitle={`${moduleCount.toLocaleString('fa-IR')} بخش در دسترسِ نقش شما — برای ورود به هر حوزه، دستهٔ مربوط را انتخاب کنید.`}
  statsSlot={
  isEdu ? (
  <Suspense fallback={<HeroStatsSkeleton count={5} />}>
@@ -197,7 +197,7 @@ export default async function AdminHome({
  </span>
  <span>
  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-3xs font-bold text-slate-700 ring-1 ring-inset ring-slate-200/70">
- {g.modules.length.toLocaleString('fa-IR')} ماژول
+ {g.modules.length.toLocaleString('fa-IR')} بخش
  <span aria-hidden className="transition-transform group-hover:-translate-x-0.5">←</span>
  </span>
  </span>

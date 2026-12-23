@@ -156,7 +156,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-black text-lg sm:text-xl tracking-tight">
-                  دریافت کارت ورود به جلسه و گیت ارزشیابی هوشمند
+                  دریافت کارت ورود به جلسه و بررسی شرایط ارزشیابی
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-slate-950 shadow-xs">
                   {card?.termTitle ?? '—'}
@@ -207,10 +207,10 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
       <div className="card space-y-3.5 border-l-4 border-l-emerald-600 print:hidden">
         <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
           <h2 className="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
-            <span><span aria-hidden="true">🛡️</span> وضعیت گیت‌های کنترل دوگانه صدور کارت (Dual-Checkpoint)</span>
+            <span><span aria-hidden="true">🛡️</span> وضعیت مراحل کنترل دوگانهٔ صدور کارت</span>
           </h2>
           <span className="text-xs text-slate-500 font-bold">
-            {isCardUnlocked ? '۲ از ۲ گیت تایید شد' : 'نیازمند اقدام'}
+            {isCardUnlocked ? '۲ از ۲ مرحله تأیید شد' : 'نیازمند اقدام'}
           </span>
         </div>
 
@@ -226,7 +226,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <span className="text-lg">{isFinancialCleared ? <><span aria-hidden="true">{"🟢"}</span></> : <><span aria-hidden="true">{"🔴"}</span></>}</span>
-                <h3 className="font-black text-sm">۱. چک‌پوینت تسویه حساب مالی</h3>
+                <h3 className="font-black text-sm">۱. بررسی تسویهٔ حساب مالی</h3>
               </div>
               <span
                 className={`text-2xs px-2.5 py-0.5 rounded-full font-black ${
@@ -245,7 +245,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
 
             {!isFinancialCleared && (
               <div className="rounded-xl border border-rose-300 bg-rose-50 p-2.5 text-2xs font-bold leading-5 text-rose-900">
-                پرداخت از طریق امور مالی دانشگاه انجام و در دفتر کل ثبت می‌شود؛ پس از ثبت تراکنش، این گیت به‌صورت
+                پرداخت از طریق امور مالی دانشگاه انجام و در دفتر کل ثبت می‌شود؛ پس از ثبت تراکنش، این مرحله به‌صورت
                 خودکار سبز می‌شود. برای پیگیری، درخواست «تسویهٔ مالی» ثبت کنید.
                 <Link prefetch={false} href="/student/requests" className="mt-1 block text-rose-700 underline">ثبت درخواست تسویه ←</Link>
               </div>
@@ -263,7 +263,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <span className="text-lg">{isAllEvaluated ? <><span aria-hidden="true">{"🟢"}</span></> : <><span aria-hidden="true">{"🟡"}</span></>}</span>
-                <h3 className="font-black text-sm">۲. چک‌پوینت ارزشیابی هوشمند اساتید</h3>
+                <h3 className="font-black text-sm">۲. بررسی ارزشیابی اساتید</h3>
               </div>
               <span
                 className={`text-2xs px-2.5 py-0.5 rounded-full font-black ${

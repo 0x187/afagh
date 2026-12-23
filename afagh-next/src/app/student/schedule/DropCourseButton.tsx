@@ -34,6 +34,7 @@ export default function DropCourseButton({
   enrollmentId,
   courseTitle,
   status,
+  canDropWindow = true,
 }: {
   /** شناسهٔ ردیفِ ثبت‌نام (`enrollments.id`) — همان چیزی که `dropCourseAction` می‌گیرد. */
   enrollmentId: number;
@@ -41,12 +42,15 @@ export default function DropCourseButton({
   courseTitle: string;
   /** وضعیت ثبت‌نام؛ فقط `REGISTERED` قابل حذف است. */
   status: string;
+  /** آیا بازهٔ حذف‌و‌اضافه فعال است؟ (کنترل نمایش؛ گیت نهایی سمت سرور هم هست) */
+  canDropWindow?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const canDrop = String(status ?? '').toUpperCase() === 'REGISTERED';
+  if (!canDropWindow) return null;
 
   if (!canDrop) {
     /* `<span title>` دورِ دکمهٔ disabled: بعضی مرورگر‌ها tooltipِ خودِ عنصرِ

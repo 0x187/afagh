@@ -49,6 +49,7 @@ export default function ScheduleClient({
   term,
   university,
   courses,
+  canDropCourses = false,
 }: {
   student: {
     name: string;
@@ -67,6 +68,7 @@ export default function ScheduleClient({
     logoUrl: string | null;
   };
   courses: StudentScheduleCourse[];
+  canDropCourses?: boolean;
 }) {
   const totalUnits = useMemo(() => courses.reduce((sum, c) => sum + c.units, 0), [courses]);
   const entries = useMemo(() => buildStudentCalendarEntries(courses), [courses]);
@@ -135,20 +137,13 @@ export default function ScheduleClient({
           </div>
         </div>
         <div>
-          <span>نیمسال: <bdi>{term.title}</bdi> (کد نیمسال: {faNum(term.termCode)})</span>
+          <span>نیمسال: <bdi>{term.title}</bdi>{term.termCode && !String(term.title).includes(String(term.termCode)) ? <> (کد نیمسال: {faNum(term.termCode)})</> : null}</span>
           <span> · {weekFilterLabel} · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></span>
         </div>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between bg-white p-3 rounded-2xl border border-slate-200 shadow-sm print:hidden">
         <div className="flex flex-wrap items-center gap-2">
-          <Link prefetch={false}
-            href="/student/enroll"
-            className="min-h-11 inline-flex items-center text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-xl font-bold transition-colors gap-1"
-          >
-            <span>بازگشت به انتخاب واحد</span>
-          </Link>
-          <span className="hidden sm:inline text-xs text-slate-400">|</span>
           <span className="text-xs text-slate-600 font-bold">
             برنامه هفتگی — <bdi>{term.title}</bdi>
           </span>
@@ -232,7 +227,7 @@ export default function ScheduleClient({
                     {group.items.map(it => (
                       <li key={it.key} className="px-3 py-2.5">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 flex-1 text-sm font-bold text-slate-900" dir="auto">{it.title}</p>
+                          <p className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900" dir="rtl">{it.title}</p>
                           <span className="shrink-0 rounded-lg bg-indigo-50 px-2 py-1 text-xs font-black text-indigo-800" dir="ltr">
                             {faNum(it.start)}–{faNum(it.end)}
                           </span>
@@ -312,7 +307,7 @@ export default function ScheduleClient({
                     <td className="p-2 border-l border-slate-200 text-center font-mono whitespace-nowrap tabular-nums" dir="ltr">
                       {c.code}
                     </td>
-                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900" dir="auto">
+                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900 break-words" dir="rtl">
                       {c.title}
                       {/* خوشهٔ عملیاتِ ردیف — flex-wrap تا در ۳۶۰px دکمه زیرِ
                           لینک برود و ستون را به اسکرول افقی نکشد. */}
@@ -327,6 +322,7 @@ export default function ScheduleClient({
                           enrollmentId={c.enrollmentId}
                           courseTitle={c.title}
                           status={c.status}
+                          canDropWindow={canDropCourses}
                         />
                       </div>
                     </td>
@@ -337,7 +333,7 @@ export default function ScheduleClient({
                       {faNum(c.units)}
                     </td>
                     <td className="p-2 border-l border-slate-200 text-slate-600">{c.courseType}</td>
-                    <td className="p-2 border-l border-slate-200 font-medium" dir="auto">{c.professor}</td>
+                    <td className="p-2 border-l border-slate-200 font-medium break-words" dir="rtl">{c.professor}</td>
                     <td className="p-2 border-l border-slate-200 text-slate-700">
                       {c.classes.length === 0 ? (
                         <span className="text-2xs text-slate-400">زمان‌بندی ثبت نشده</span>
@@ -399,11 +395,11 @@ export default function ScheduleClient({
                     <td className="p-2 border-l border-slate-200 text-center font-bold text-slate-800 font-mono whitespace-nowrap tabular-nums">
                       {faNum(ex.startTime)} الی {faNum(ex.endTime)}
                     </td>
-                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900" dir="auto">{ex.title}</td>
+                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900 break-words" dir="rtl">{ex.title}</td>
                     <td className="p-2 border-l border-slate-200 text-center font-bold">
                       گروه {faNum(ex.group)}
                     </td>
-                    <td className="p-2 border-l border-slate-200" dir="auto">{ex.professor}</td>
+                    <td className="p-2 border-l border-slate-200 break-words" dir="rtl">{ex.professor}</td>
                     <td className="p-2 border-l border-slate-200 font-bold text-emerald-800">
                       {ex.room || '—'}
                     </td>

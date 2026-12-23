@@ -255,30 +255,6 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
         </div>
       </div>
 
-      {/* وضعیت اعتبار سند + مسیر تأیید کارشناس مالی */}
-      <div className={`print:hidden rounded-xl border p-3 text-xs ${approval ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
-        {approval ? (
-          <p className="font-bold leading-6">
-            
-            <span aria-hidden="true">✅</span> این کارنامه <b>تأیید کارشناس امور مالی</b> را دارد و نسخهٔ دارای رمز استعلام (QR) در چاپ شما درج می‌شود.
-            {approval.trackingCode ? <span className="font-mono text-2xs"> (کد رهگیری: {approval.trackingCode})</span> : null}
-          </p>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-bold leading-6">
-              
-              <span aria-hidden="true">⚠️</span> این نسخه <b>غیرقابل استناد</b> است. برای چاپ معتبر با رمز استعلام (QR)، درخواست تأیید کارنامهٔ مالی ثبت کنید تا کارشناس امور مالی آن را تأیید کند.
-            </p>
-            <a
-              href="/student/requests?process=FINANCE_STATEMENT"
-              className="shrink-0 rounded-lg bg-amber-700 px-3 py-1.5 text-2xs font-bold text-white transition hover:bg-amber-800"
-            >
-              ثبت درخواست تأیید
-            </a>
-          </div>
-        )}
-      </div>
-
       {/* ═══ پرداخت آنلاین شهریه + وضعیت قفل انتخاب واحد ═══ */}
       <PaymentPanel
         state={paymentState}
@@ -330,10 +306,13 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
         </div>
       )}
 
-      {/* ═══ بخش چاپ‌شدنی: کارنامهٔ مالی ═══ */}
-      <div className="print-area space-y-4">
-        <div className="overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0 print:overflow-visible print:mx-0 print:px-0">
-          <FinancialTranscript {...transcriptProps} />
+      <div className="card print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-slate-800">کارنامه مالی</h2>
+            <p className="mt-1 text-xs text-slate-500">مشاهده و چاپ کارنامهٔ مالی در صفحهٔ مخصوص.</p>
+          </div>
+          <a href="/student/finance/transcript" className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">مشاهدهٔ کارنامه مالی</a>
         </div>
       </div>
     </div>

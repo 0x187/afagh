@@ -230,7 +230,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  <Link href="/admin" prefetch={false} title="بازگشت به صفحه اول (داشبورد)" className="block hover:opacity-90 transition-opacity">
  <p className="truncate font-extrabold text-sm tracking-wide">
  <span className="sm:hidden">داشبورد مدیریت</span>
- <span className="hidden sm:inline">داشبورد مدیریت جامع {curUni.title}</span>
+ <span className="hidden sm:inline">پنل مدیریت {curUni.title}</span>
  </p>
  </Link>
  <p className="truncate text-2xs sm:text-xs opacity-80">

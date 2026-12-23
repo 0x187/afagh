@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { toJalali, toGregorian } from '@/lib/calendar';
+import { toJalali, toGregorian, jalaliMonthLength } from '@/lib/calendar';
 
 /**
  * ورودی تاریخ/ساعت شمسی — مقدار داخلی همیشه میلادی ISO (`YYYY-MM-DDTHH:mm`)
@@ -56,7 +56,9 @@ export default function JalaliDateTimeInput({
     const jy = Number(m[1]);
     const jm = Number(m[2]);
     const jd = Number(m[3]);
-    if (jm < 1 || jm > 12 || jd < 1 || jd > 31) return;
+    if (jm < 1 || jm > 12 || jd < 1) return;
+    const maxDay = jalaliMonthLength(jy, jm);
+    if (maxDay < 1 || jd > maxDay) return;
     const g = toGregorian(jy, jm, jd);
     if (!g) return;
     const hh = m[4] !== undefined ? String(Math.min(23, Number(m[4]))).padStart(2, '0') : '00';

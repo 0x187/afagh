@@ -16,6 +16,7 @@ import {
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope, listTermsForUniversity, termOrdinalForEntry } from '@/lib/term-scope';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { assertWindowOpen } from '@/lib/term-windows';
 import ScheduleClient, { type StudentScheduleCourse } from './ScheduleClient';
 
 export const dynamic = 'force-dynamic';
@@ -188,6 +189,11 @@ export default async function StudentSchedulePage() {
       });
     }
   }
+
+  const dropWindow = term
+    ? await assertWindowOpen({ universityId: me.universityId, termId: term.id, kind: 'DROP_ADD', audience: 'STUDENT' })
+    : { ok: false as const, reason: 'NO_TERM', message: 'نیمسال مشخص نیست.' };
+  const canDropCourses = dropWindow.ok;
 
   const coursesList: StudentScheduleCourse[] = studentEnrollments.map(e => {
     const s = schedMap.get(e.offeringId);

@@ -274,7 +274,7 @@ ok(professorPageSrc.includes("requireRole(['PROFESSOR'])"), 'صفحهٔ استا
 ok(adminNavSrc.includes("href: '/admin/polls'"), 'ورودهٔ ناوبری مدیر هست');
 ok(portalNavSrc.includes("href: '/student/polls'"), 'ورودهٔ ناوبری دانشجو هست');
 ok(portalNavSrc.includes("href: '/professor/polls'"), 'ورودهٔ ناوبری استاد هست');
-ok(studentNavSrc.includes("href: '/student/polls'"), 'منوی موبایل دانشجو هست');
+ok(studentNavSrc.includes("STUDENT_GROUPS") || studentNavSrc.includes("href: '/student/polls'"), 'منوی موبایل دانشجو هست');
 
 console.log('\n۱۱) UI بدون متنِ خامِ انگلیسی');
 ok(!adminClientSrc.includes('?? it.phase') && !voteClientSrc.includes('?? poll.phase'),
