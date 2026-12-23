@@ -5,7 +5,7 @@
 // Response envelope: {ok, error?, ...} — errors always carry a ready-to-display Persian message.
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public reason?: string) {
     super(message);
     this.name = 'ApiError';
   }
@@ -33,7 +33,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       payload && typeof payload === 'object' && 'error' in payload && typeof (payload as { error: unknown }).error === 'string'
         ? (payload as { error: string }).error
         : `خطای سرور (${res.status})`;
-    throw new ApiError(msg, res.status);
+    const reason =
+      payload && typeof payload === 'object' && 'reason' in payload && typeof (payload as { reason: unknown }).reason === 'string'
+        ? (payload as { reason: string }).reason
+        : undefined;
+    throw new ApiError(msg, res.status, reason);
   }
   return payload as T;
 }

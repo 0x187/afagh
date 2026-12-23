@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, CalendarRange, DoorOpen, GitBranch, GraduationCap, ListChecks, ShieldQuestion, UserCog } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api';
 import { getGmMe } from '@/lib/groupmanager-api';
 
 // ═══ Group manager panel shell ═══
@@ -23,6 +24,9 @@ export function GmLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   if (isLoading) return <Skeleton className="h-48 w-full" />;
+  if (error instanceof ApiError && (error.reason === 'no-staff' || error.reason === 'no-dept')) {
+    return <Navigate to={`/group-manager/no-dept?reason=${error.reason}`} replace />;
+  }
   if (isError || !data) {
     return (
       <Card className="border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40">
