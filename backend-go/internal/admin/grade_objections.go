@@ -11,12 +11,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"time"
 
+	"backend-go/internal/examnotify"
 	"backend-go/internal/objectionaudit"
 	"backend-go/internal/session"
 )
@@ -244,37 +244,45 @@ func (s *Service) ReviewGradeObjection(ctx context.Context, user *session.User, 
 		})
 	}
 
-	// Best-effort student notification — its failure never affects the review.
-	courseTitle := "درس"
+	// Best-effort student notification (offlineObjectionDecisionText —
+	// course, student, grade change, note, system link); failure never
+	// affects the review.
+	courseTitle := "—"
 	if objCourse != nil && strings.TrimSpace(*objCourse) != "" {
 		courseTitle = *objCourse
 	}
 	var studentUserID int64
-	if err := s.DB.Pool.QueryRow(ctx, `select "userId" from students where id = $1`, objStudentID).
-		Scan(&studentUserID); err == nil && studentUserID > 0 {
+	var stuName, stuCode string
+	if err := s.DB.Pool.QueryRow(ctx, `
+		select st."userId", coalesce(u.name,''), coalesce(st."studentCode",'')
+		  from students st join users u on u.id = st."userId"
+		 where st.id = $1`, objStudentID).
+		Scan(&studentUserID, &stuName, &stuCode); err == nil && studentUserID > 0 {
 		eventCode := "GRADE_OBJECTION_REJECTED"
-		text := "اعتراض شما به نمرهٔ " + courseTitle + " بررسی و رد شد. یادداشت کارشناس: " + note
 		if decision == "ACCEPTED" {
 			eventCode = "GRADE_OBJECTION_ACCEPTED"
-			changeFa := fmt.Sprintf(" نمره بدون تغییر ماند (%s).", gradeFa(proposed))
-			if gradeChanged {
-				changeFa = fmt.Sprintf(" نمره از %s به %s تغییر کرد.", gradeFa(oldGrade), gradeFa(newGrade))
-			}
-			text = "اعتراض شما به نمرهٔ " + courseTitle + " بررسی و پذیرفته شد." + changeFa + " یادداشت کارشناس: " + note
 		}
+		newShown := oldGrade
+		if decision == "ACCEPTED" {
+			newShown = newGrade
+			if newShown == nil {
+				newShown = oldGrade
+			}
+		}
+		studentLabel := "—"
+		if stuName != "" {
+			studentLabel = examnotify.StudentLabel(stuName, stuCode)
+		}
+		pageURL := ""
+		if s.Store != nil {
+			pageURL = examnotify.SystemURL(ctx, s.Store, "/student/transcript")
+		}
+		text := examnotify.OfflineObjectionDecisionText(examnotify.OfflineObjectionDecisionVars{
+			Course: courseTitle, Student: studentLabel, Decision: decision,
+			GradeChanged: gradeChanged, OldGrade: oldGrade, NewGrade: newShown,
+			Note: note, PageURL: pageURL,
+		})
 		s.lpBypassNotifyUser(ctx, studentUserID, eventCode, text)
 	}
 	return nil
-}
-
-// gradeFa renders a grade with Persian digits (faNum in the Next page).
-func gradeFa(v *float64) string {
-	if v == nil {
-		return "—"
-	}
-	s := strconv.FormatFloat(*v, 'f', -1, 64)
-	return strings.NewReplacer(
-		"0", "۰", "1", "۱", "2", "۲", "3", "۳", "4", "۴",
-		"5", "۵", "6", "۶", "7", "۷", "8", "۸", "9", "۹", ".", "٫",
-	).Replace(s)
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"backend-go/internal/examnotify"
 	"backend-go/internal/objectionaudit"
 	"backend-go/internal/session"
 )
@@ -309,28 +310,28 @@ func (s *Service) CreateReviewRequest(ctx context.Context, user *session.User, k
 	}
 	var examID, offeringID int64
 	var score *float64
-	var endAt *time.Time
-	var examStatus string
+	var attemptStatus, examTitle string
+	var examUniID *int64
 	err = s.Pool.QueryRow(ctx, `
-		select a."examId", coalesce(a."enrollmentId",0), a.score::float8, e."endAt", e.status,
+		select a."examId", a.score::float8, a.status, e.title, e."universityId",
 		       (select en."offeringId" from enrollments en where en.id = a."enrollmentId")
 		  from online_exam_attempts a
 		  join online_exam_defs e on e.id = a."examId"
 		 where a.id=$1 and a."studentId"=$2`, attemptID, student.ID).
-		Scan(&examID, new(int64), &score, &endAt, &examStatus, &offeringID)
+		Scan(&examID, &score, &attemptStatus, &examTitle, &examUniID, &offeringID)
 	if err != nil {
 		return 0, errors.New("تلاش پیدا نشد.")
 	}
 	if offeringID == 0 {
 		_ = s.Pool.QueryRow(ctx, `select "offeringId" from online_exam_defs where id=$1`, examID).Scan(&offeringID)
 	}
-	if kind == "OBJECTION" {
-		if score == nil {
-			return 0, errors.New("نمرهٔ این تلاش هنوز ثبت نشده است.")
+	// اعتراض/بازبینی فقط پس از تصحیح کامل استاد فعال است — نه به‌محض ارسال
+	// (نمرهٔ خودکار تلاش SUBMITTED) و نه مشروط به پایان پنجرهٔ آزمون.
+	if !examnotify.IsGradedAttempt(attemptStatus, score) {
+		if kind == "OBJECTION" {
+			return 0, errors.New("این تلاش هنوز تصحیح نشده است؛ پس از تصحیح استاد، امکان اعتراض فعال میشود.")
 		}
-		if examStatus != "CLOSED" && !ExamWindowEnded(endAt, time.Now()) {
-			return 0, errors.New("اعتراض پس از پایان پنجرهٔ آزمون ممکن است.")
-		}
+		return 0, errors.New("این تلاش هنوز تصحیح نشده است؛ پس از تصحیح استاد، امکان درخواست بازبینی فعال میشود.")
 	}
 	// duplicate check
 	var dup bool
@@ -348,6 +349,9 @@ func (s *Service) CreateReviewRequest(ctx context.Context, user *session.User, k
 		return 0, errors.New("بازبینی رسمی پس از نهایی‌شدن نمرات ممکن است.")
 	}
 	professor, head := s.offeringProfessorAndHead(ctx, offeringID)
+	if kind == "OBJECTION" && professor == nil {
+		return 0, errors.New("استاد این درس یافت نشد؛ با کارشناس آموزش تماس بگیرید.")
+	}
 	status := "OBJECTION_PENDING"
 	var headID *int64
 	if kind == "REVIEW" {
@@ -378,7 +382,48 @@ func (s *Service) CreateReviewRequest(ctx context.Context, user *session.User, k
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
+	if kind == "OBJECTION" && professor != nil {
+		s.deliverObjectionToProfessor(ctx, user, student, *professor, id, offeringID,
+			examTitle, &examID, firstNonNil(examUniID, examUni, user.UniversityID), reason)
+	}
 	return id, nil
+}
+
+// firstNonNil picks the first set university id (exam ?? professor ?? user).
+func firstNonNil(ids ...*int64) *int64 {
+	for _, id := range ids {
+		if id != nil {
+			return id
+		}
+	}
+	return nil
+}
+
+// deliverObjectionToProfessor: رساندن اعتراض به استاد — اعلان چندکاناله
+// (با ترجیح examEvents) + پیام مستقیم در مرکز پیام؛ شکست هیچ‌کدام ثبت
+// اعتراض را باطل نمی‌کند. examTitle/examID nil ⇒ آفلاین.
+func (s *Service) deliverObjectionToProfessor(ctx context.Context, user *session.User, student *Student, professorStaffID, caseID, offeringID int64, examTitle string, examID *int64, universityID *int64, reason string) {
+	var profUserID int64
+	var profUni *int64
+	if err := s.Pool.QueryRow(ctx, `select "userId", "universityId" from staff where id = $1`,
+		professorStaffID).Scan(&profUserID, &profUni); err != nil || profUserID <= 0 {
+		return
+	}
+	courseTitle := s.courseTitleOfOffering(ctx, offeringID)
+	vars := examnotify.ObjectionToProfessorVars{
+		Course: courseTitle, Exam: examTitle,
+		Student:    examnotify.StudentLabel(user.Name, student.StudentCode),
+		CaseID:     caseID,
+		ReviewsURL: s.examSystemURL(ctx, "/admin/exam-reviews"),
+	}
+	if examID != nil {
+		vars.GradingURL = s.examSystemURL(ctx, "/admin/online-exams/"+itoa64(*examID)+"/grading")
+	}
+	s.notifyExamEvent(ctx, profUserID, "EXAM_OBJECTION_RECEIVED", examnotify.ObjectionToProfessorText(vars))
+	s.sendObjectionInboxMessage(ctx, user.ID, profUserID,
+		firstNonNil(universityID, profUni, user.UniversityID),
+		"اعتراض به نمره — درس «"+courseTitle+"» — "+vars.Student,
+		examnotify.ObjectionToProfessorInboxBody(vars, reason))
 }
 
 // CreateOfflineReviewRequest handles both kinds for offline enrollments.
@@ -398,12 +443,13 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 	var gradeValue *float64
 	var samaCode *string
 	var enrollStatus string
+	var enrollUni *int64
 	err = s.Pool.QueryRow(ctx, `
 		select en."offeringId", o."termId", en."gradeValue"::float8, en."samaGradeStatusCode",
-		       coalesce(en.status,'')
+		       coalesce(en.status,''), en."universityId"
 		  from enrollments en join course_offerings o on o.id = en."offeringId"
 		 where en.id=$1 and en."studentId"=$2`, enrollmentID, student.ID).
-		Scan(&offeringID, &termID, &gradeValue, &samaCode, &enrollStatus)
+		Scan(&offeringID, &termID, &gradeValue, &samaCode, &enrollStatus, &enrollUni)
 	if err != nil {
 		return 0, errors.New("ثبت‌نام پیدا نشد.")
 	}
@@ -433,6 +479,9 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 		}
 	}
 	professor, head := s.offeringProfessorAndHead(ctx, offeringID)
+	if kind == "OBJECTION" && professor == nil {
+		return 0, errors.New("استاد این درس یافت نشد؛ با کارشناس آموزش تماس بگیرید.")
+	}
 	status := "OBJECTION_PENDING"
 	var headID *int64
 	if kind == "REVIEW" {
@@ -462,6 +511,10 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 		}))
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
+	}
+	if kind == "OBJECTION" && professor != nil {
+		s.deliverObjectionToProfessor(ctx, user, student, *professor, id, offeringID,
+			"", nil, firstNonNil(enrollUni, offUni, user.UniversityID), reason)
 	}
 	return id, nil
 }
@@ -510,7 +563,53 @@ func (s *Service) AnswerObjection(ctx context.Context, user *session.User, id in
 	details.HasReply = &hasReply
 	auditTx(ctx, tx, &user.ID, objectionaudit.Answer, objectionaudit.EntityReviewRequest, id,
 		objectionaudit.BuildDetails(details))
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	s.deliverObjectionAnswered(ctx, user, id, vis, reply)
+	return nil
+}
+
+// deliverObjectionAnswered: پاسخ استاد → دانشجو (اعلان چندکاناله با ترجیح
+// examEvents + پیام مرکز پیام)؛ شکست آن ثبت پاسخ را باطل نمی‌کند.
+func (s *Service) deliverObjectionAnswered(ctx context.Context, user *session.User, requestID int64, vis map[string]any, reply string) {
+	studentID := vis["studentId"].(int64)
+	var stuUserID int64
+	var stuName, stuCode string
+	if err := s.Pool.QueryRow(ctx, `
+		select st."userId", coalesce(u.name,''), coalesce(st."studentCode",'')
+		  from students st join users u on u.id = st."userId"
+		 where st.id = $1`, studentID).Scan(&stuUserID, &stuName, &stuCode); err != nil || stuUserID <= 0 {
+		return
+	}
+	offeringID := vis["offeringId"].(int64)
+	courseTitle := s.courseTitleOfOffering(ctx, offeringID)
+	examTitle := ""
+	if attemptID := vis["attemptId"].(*int64); attemptID != nil {
+		_ = s.Pool.QueryRow(ctx, `
+			select e.title from online_exam_attempts a
+			  join online_exam_defs e on e.id = a."examId"
+			 where a.id = $1`, *attemptID).Scan(&examTitle)
+	}
+	pagePath := "/student/transcript"
+	if vis["source"].(string) == "ONLINE" {
+		pagePath = "/student/online-exams"
+	}
+	name := stuName
+	if name == "" {
+		name = user.Name
+	}
+	vars := examnotify.ObjectionAnsweredVars{
+		Course: courseTitle, Exam: examTitle,
+		Student: examnotify.StudentLabel(name, stuCode),
+		CaseID:  requestID, Reply: reply,
+		PageURL: s.examSystemURL(ctx, pagePath),
+	}
+	s.notifyExamEvent(ctx, stuUserID, "EXAM_OBJECTION_ANSWERED", examnotify.ObjectionAnsweredText(vars))
+	s.sendObjectionInboxMessage(ctx, user.ID, stuUserID,
+		firstNonNil(vis["universityId"].(*int64), user.UniversityID),
+		"پاسخ استاد به اعتراض به نمره — درس «"+courseTitle+"» — "+vars.Student,
+		examnotify.ObjectionAnsweredInboxBody(vars))
 }
 
 func (s *Service) AssignReview(ctx context.Context, user *session.User, id, staffID int64) error {

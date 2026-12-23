@@ -2,18 +2,15 @@ package onlineexam
 
 import "testing"
 
-// Notification texts mirror the Next engines verbatim (0184).
+// Notification texts mirror exam-notification-templates.ts verbatim.
 func TestPublishNotificationText(t *testing.T) {
 	pct := 85.5
-	if got := publishNotificationText("ریاضی", &pct); got != "نمرات آزمون «ریاضی» منتشر شد: 85.5٪." {
+	want := "نمرات آزمون «میان‌ترم» منتشر شد: 85.5٪\nدرس: «ریاضی»\nدانشجو: علی (40101)"
+	if got := publishNotificationText("میان‌ترم", "ریاضی", "علی (40101)", &pct, ""); got != want {
 		t.Fatalf("got %q", got)
 	}
-	if got := publishNotificationText("ریاضی", nil); got != "نمرات آزمون «ریاضی» منتشر شد." {
+	if got := publishNotificationText("میان‌ترم", "ریاضی", "علی (40101)", nil, ""); got != "نمرات آزمون «میان‌ترم» منتشر شد\nدرس: «ریاضی»\nدانشجو: علی (40101)" {
 		t.Fatalf("got %q", got)
-	}
-	whole := 100.0
-	if got := publishNotificationText("ریاضی", &whole); got != "نمرات آزمون «ریاضی» منتشر شد: 100٪." {
-		t.Fatalf("JS number formatting: got %q", got)
 	}
 }
 

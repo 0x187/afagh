@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"backend-go/internal/examnotify"
 	"backend-go/internal/session"
 )
 
@@ -29,6 +30,11 @@ type GradingRow struct {
 	Integrity     int          `json:"integrity"`
 	StudentCode   string       `json:"studentCode"`
 	StudentName   string       `json:"studentName"`
+	// آخرین اعتراض به نمرهٔ همین تلاش (در صفحهٔ تصحیح دیده میشود).
+	ObjectionID        *int64     `json:"objectionId"`
+	ObjectionStatus    *string    `json:"objectionStatus"`
+	ObjectionReason    *string    `json:"objectionReason"`
+	ObjectionCreatedAt *time.Time `json:"objectionCreatedAt"`
 }
 
 func (s *Service) GradingQueue(ctx context.Context, user *session.User, examID int64) (*Exam, []GradingRow, error) {
@@ -41,14 +47,21 @@ func (s *Service) GradingQueue(ctx context.Context, user *session.User, examID i
 		       a.percentage::float8, a.passed, a."levelResult", coalesce(a."integrityScore",100),
 		       coalesce(st."studentCode",''), coalesce(u.name,''),
 		       (select count(*) from online_exam_attempt_questions q
-		         where q."attemptId" = a.id and q."finalScore" is null)::int
+		         where q."attemptId" = a.id and q."finalScore" is null)::int,
+		       ob.id, ob.status, ob."reasonText", ob."createdAt"
 		  from online_exam_attempts a
 		  join students st on st.id = a."studentId"
 		  join users u on u.id = st."userId"
+		  left join lateral (
+		    select r.id, r.status, r."reasonText", r."createdAt"
+		      from online_exam_review_requests r
+		     where r."attemptId" = a.id and r.kind = 'OBJECTION'
+		     order by r.id desc limit 1
+		  ) ob on true
 		 where a."examId" = $1 and a.status in ('SUBMITTED','GRADING','GRADED','PUBLISHED')
-		 order by ((select count(*) from online_exam_attempt_questions q
-		             where q."attemptId" = a.id and q."finalScore" is null) > 0) desc,
-		          st."studentCode", a.id
+		 order by case when a.status in ('SUBMITTED','GRADING') then 0
+		               when ob.status = 'OBJECTION_PENDING' then 1 else 2 end,
+		          a."submittedAt" desc nulls last, st."studentCode", a.id
 		 limit 500`, examID)
 	if err != nil {
 		return nil, nil, err
@@ -61,7 +74,8 @@ func (s *Service) GradingQueue(ctx context.Context, user *session.User, examID i
 		var levelRaw json.RawMessage
 		if rows.Scan(&r.AttemptID, &r.AttemptNo, &r.Status, &r.SubmittedAt, &r.Score,
 			&r.MaxScore, &r.Percentage, &passed, &levelRaw, &r.Integrity,
-			&r.StudentCode, &r.StudentName, &r.PendingManual) == nil {
+			&r.StudentCode, &r.StudentName, &r.PendingManual,
+			&r.ObjectionID, &r.ObjectionStatus, &r.ObjectionReason, &r.ObjectionCreatedAt) == nil {
 			if passed != nil {
 				p := *passed == 1
 				r.Passed = &p
@@ -96,6 +110,15 @@ type FileView struct {
 	URL  string `json:"url,omitempty"`
 }
 
+type GradingObjectionView struct {
+	ID               int64      `json:"id"`
+	Status           string     `json:"status"`
+	ReasonText       string     `json:"reasonText"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	ProfessorReply   *string    `json:"professorReply"`
+	ProfessorReplyAt *time.Time `json:"professorReplyAt"`
+}
+
 type GradingAttemptView struct {
 	AttemptID   int64                 `json:"attemptId"`
 	AttemptNo   int                   `json:"attemptNo"`
@@ -103,6 +126,7 @@ type GradingAttemptView struct {
 	StudentCode string                `json:"studentCode"`
 	StudentName string                `json:"studentName"`
 	Questions   []GradingQuestionView `json:"questions"`
+	Objection   *GradingObjectionView `json:"objection"`
 }
 
 func (s *Service) GradingAttemptView(ctx context.Context, user *session.User, examID, attemptID int64) (*GradingAttemptView, error) {
@@ -123,6 +147,16 @@ func (s *Service) GradingAttemptView(ctx context.Context, user *session.User, ex
 		Scan(&view.AttemptNo, &view.Status, &view.StudentCode, &view.StudentName)
 	if err != nil {
 		return nil, errors.New("تلاش پیدا نشد.")
+	}
+	// آخرین اعتراض به نمرهٔ همین تلاش (نمایش و تصحیح مجدد در صفحهٔ تصحیح)
+	var ob GradingObjectionView
+	if err := s.Pool.QueryRow(ctx, `
+		select r.id, r.status, r."reasonText", r."createdAt", r."professorReply", r."professorReplyAt"
+		  from online_exam_review_requests r
+		 where r."attemptId" = $1 and r.kind = 'OBJECTION'
+		 order by r.id desc limit 1`, attemptID).
+		Scan(&ob.ID, &ob.Status, &ob.ReasonText, &ob.CreatedAt, &ob.ProfessorReply, &ob.ProfessorReplyAt); err == nil {
+		view.Objection = &ob
 	}
 	rows, err := s.Pool.Query(ctx, `
 		select q.id, q."order", q.score::float8, q."autoScore"::float8, q."finalScore"::float8,
@@ -196,11 +230,10 @@ func (s *Service) GradingAttemptView(ctx context.Context, user *session.User, ex
 }
 
 func (s *Service) fileView(ctx context.Context, fileID, name string) FileView {
+	// لینک امن از طریق اپ (نه presign با میزبان داخلی minio:9000)
 	fv := FileView{ID: fileID, Name: name}
-	if s.Archive != nil && fileID != "" {
-		if url, err := s.Archive.PresignedGet(ctx, fileID, time.Hour); err == nil {
-			fv.URL = url
-		}
+	if fileID != "" {
+		fv.URL = examnotify.FileURL(fileID)
 	}
 	return fv
 }
@@ -263,7 +296,12 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 		p := percentage/100*20 >= *e.PassScore
 		passed = &p
 	}
+	// تصحیح مجدد پس از انتشار نباید وضعیت PUBLISHED را به GRADED برگرداند
+	// (وگرنه نتیجه طبق resultPolicy از دید دانشجو پنهان میشود).
 	newStatus := "GRADED"
+	if status == "PUBLISHED" {
+		newStatus = "PUBLISHED"
+	}
 	var level *LevelResult
 	if pending > 0 {
 		newStatus = "GRADING"
@@ -282,23 +320,39 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 	}
 	if _, err := tx.Exec(ctx, `update online_exam_attempts set score=$2, "maxScore"=$3,
 		percentage=$4, passed=$5, "levelResult"=$6::jsonb, status=$7
-		where id=$1 and status <> 'PUBLISHED'`,
+		where id=$1`,
 		attemptID, total, max, percentage, passedInt, levelJSON, newStatus); err != nil {
 		return nil, err
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_MANUAL_GRADE", "online_exam_attempts", attemptID,
 		map[string]any{"examId": examID, "attemptQuestionId": attemptQuestionID, "score": score})
-	// Student user id for the post-commit notification (0184).
+	// Student user id + name/code and course title for the post-commit
+	// notification (full template text).
 	var studentUserID *int64
-	_ = tx.QueryRow(ctx, `select st."userId" from online_exam_attempts a
-		join students st on st.id = a."studentId" where a.id = $1`, attemptID).Scan(&studentUserID)
+	var studentName, studentCode, courseTitle string
+	_ = tx.QueryRow(ctx, `select st."userId", coalesce(u.name,''), coalesce(st."studentCode",''),
+		       coalesce((select c.title from enrollments en
+		                   join course_offerings o on o.id = en."offeringId"
+		                   join courses c on c.id = o."courseId"
+		                  where en.id = a."enrollmentId"),'')
+		  from online_exam_attempts a
+		  join students st on st.id = a."studentId"
+		  join users u on u.id = st."userId"
+		 where a.id = $1`, attemptID).Scan(&studentUserID, &studentName, &studentCode, &courseTitle)
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	// P1-E3: last manual question graded ⇒ final grade notification,
-	// respecting the examEvents pref.
-	if newStatus == "GRADED" && studentUserID != nil {
-		s.notifyGradePublished(ctx, *studentUserID, attemptID, e.Title, total, max)
+	// P1-E3: grading complete (incl. online regrade after an objection) ⇒
+	// final grade notification, respecting the examEvents pref.
+	if pending == 0 && (newStatus == "GRADED" || newStatus == "PUBLISHED") && studentUserID != nil {
+		label := "—"
+		if studentName != "" {
+			label = examnotify.StudentLabel(studentName, studentCode)
+		}
+		if courseTitle == "" {
+			courseTitle = "—"
+		}
+		s.notifyGradePublished(ctx, *studentUserID, attemptID, e.Title, courseTitle, label, total, max)
 	}
 	return &SubmitResult{Status: newStatus, ResultVisible: true, Score: &total,
 		MaxScore: &max, Percentage: &percentage, Passed: passed, Level: level, NeedsManual: pending > 0}, nil
@@ -319,6 +373,7 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 	if e.Status != "PUBLISHED" && e.Status != "CLOSED" {
 		return nil, errors.New("ابتدا آزمون را منتشر یا ببندید.")
 	}
+	courseTitle := s.courseTitleOfOffering(ctx, e.OfferingID)
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -328,24 +383,30 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 		id, studentID, userID int64
 		enrollmentID          *int64
 		percentage            *float64
+		studentLabel          string
 	}
 	var attempts []attemptRow
 	rows, err := tx.Query(ctx, `
-		select a.id, a."studentId", st."userId", a."enrollmentId", a.percentage::float8
+		select a.id, a."studentId", st."userId", a."enrollmentId", a.percentage::float8,
+		       coalesce(u.name,''), coalesce(st."studentCode",'')
 		  from online_exam_attempts a
 		  join students st on st.id = a."studentId"
+		  join users u on u.id = st."userId"
 		 where a."examId"=$1 and a.status='GRADED'`, examID)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var a attemptRow
-		if rows.Scan(&a.id, &a.studentID, &a.userID, &a.enrollmentID, &a.percentage) == nil {
+		var name, code string
+		if rows.Scan(&a.id, &a.studentID, &a.userID, &a.enrollmentID, &a.percentage, &name, &code) == nil {
+			a.studentLabel = examnotify.StudentLabel(name, code)
 			attempts = append(attempts, a)
 		}
 	}
 	rows.Close()
 	res := &PublishResult{}
+	var recipients []attemptRow
 	if len(attempts) > 0 {
 		var pubID int64
 		err = tx.QueryRow(ctx, `insert into online_exam_result_publications
@@ -375,14 +436,13 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 				res.Synced++
 			}
 		}
-		// P1-E3: «نمرات منتشر شد» in-app notification for every published
-		// attempt — in-app only (no bulk external send), one per user,
-		// filtered by each user's examEvents pref (0184; only explicit 0
-		// opts out, same as comms.ExamEventsEnabled).
-		payloads := map[int64]string{}
-		order := []int64{}
+		// P1-E3: «نمرات منتشر شد» for every published attempt — one per user,
+		// filtered by each user's examEvents pref (only explicit 0 opts out).
+		// Multichannel delivery happens after commit (below) so the
+		// transaction never waits on the network.
+		seen := map[int64]bool{}
 		for _, a := range attempts {
-			if _, dup := payloads[a.userID]; dup {
+			if seen[a.userID] {
 				continue
 			}
 			var enabled int
@@ -390,22 +450,24 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 			if err == nil && enabled == 0 {
 				continue
 			}
-			payload, _ := json.Marshal(map[string]string{
-				"text": publishNotificationText(e.Title, a.percentage),
-			})
-			payloads[a.userID] = string(payload)
-			order = append(order, a.userID)
-		}
-		for _, uid := range order {
-			if _, err := tx.Exec(ctx, `insert into notifications ("userId","eventCode",payload)
-				values ($1,'EXAM_GRADE_PUBLISHED',$2)`, uid, payloads[uid]); err == nil {
-				res.Notifications++
-			}
+			seen[a.userID] = true
+			recipients = append(recipients, a)
 		}
 	}
+	res.Notifications = len(recipients)
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_PUBLISH_RESULTS", "online_exam_defs", examID,
 		map[string]any{"published": res.Published, "synced": res.Synced, "notifications": res.Notifications})
-	return res, tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	// اعلان چندکاناله پس از commit (شکست اعلان انتشار را باطل نمی‌کند) —
+	// متن کامل: نام درس، نام/شمارهٔ دانشجو، عنوان آزمون، درصد و نشانی سامانه.
+	pageURL := s.examSystemURL(ctx, "/student/online-exams")
+	for _, r := range recipients {
+		s.notifyExamEvent(ctx, r.userID, "EXAM_GRADE_PUBLISHED",
+			publishNotificationText(e.Title, courseTitle, r.studentLabel, r.percentage, pageURL))
+	}
+	return res, nil
 }
 
 // ── Analysis ──

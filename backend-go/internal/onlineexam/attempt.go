@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"backend-go/internal/examnotify"
 	"backend-go/internal/session"
 )
 
@@ -56,7 +57,10 @@ type StudentExamRow struct {
 	GradesFinalized bool       `json:"gradesFinalized"`
 	AppealStatus    *string    `json:"appealStatus"`
 	AppealKind      *string    `json:"appealKind"`
-	GradedAttemptID *int64     `json:"gradedAttemptId"`
+	// آخرین تلاشی که تصحیح آن کامل شده (GRADED/PUBLISHED + نمرهٔ معتبر).
+	GradedAttemptID *int64 `json:"gradedAttemptId"`
+	// آیا نمره و دکمهٔ اعتراض برای دانشجو نمایش داده شود؟ (resultPolicy)
+	ResultVisible bool `json:"resultVisible"`
 }
 
 func (s *Service) ListStudentExams(ctx context.Context, user *session.User) ([]StudentExamRow, error) {
@@ -66,7 +70,7 @@ func (s *Service) ListStudentExams(ctx context.Context, user *session.User) ([]S
 	}
 	rows, err := s.Pool.Query(ctx, `
 		select e.id, e.title, e."examType", e.status, e."startAt", e."endAt", e."durationMinutes",
-		       e."attemptsAllowed", e."lockdownLevel", e."webcamRequired",
+		       e."attemptsAllowed", e."lockdownLevel", e."webcamRequired", e."resultPolicy",
 		       coalesce(so.course, c.title) as course,
 		       (coalesce(so."gradesFinalizedAt", o."gradesFinalizedAt") is not null) as grades_finalized,
 		       (select count(*) from online_exam_attempts a
@@ -77,12 +81,11 @@ func (s *Service) ListStudentExams(ctx context.Context, user *session.User) ([]S
 		       (select a.id from online_exam_attempts a
 		         where a."examId" = e.id and a."studentId" = $1
 		         order by a.id desc limit 1) as last_attempt,
-		       (select a.score::float8 from online_exam_attempts a
-		         where a."examId" = e.id and a."studentId" = $1 and a.score is not null
-		         order by a.id desc limit 1) as last_score,
-		       (select a.percentage::float8 from online_exam_attempts a
-		         where a."examId" = e.id and a."studentId" = $1 and a.score is not null
-		         order by a.id desc limit 1) as last_percentage,
+		       ga.score::float8 as last_score,
+		       ga.percentage::float8 as last_percentage,
+		       ga.id as graded_attempt,
+		       ga.status as graded_status,
+		       ga."submittedAt" as graded_submitted_at,
 		       (select r.status from online_exam_review_requests r
 		         join online_exam_attempts a2 on a2.id = r."attemptId"
 		         where a2."examId" = e.id and a2."studentId" = $1
@@ -90,13 +93,19 @@ func (s *Service) ListStudentExams(ctx context.Context, user *session.User) ([]S
 		       (select r.kind from online_exam_review_requests r
 		         join online_exam_attempts a2 on a2.id = r."attemptId"
 		         where a2."examId" = e.id and a2."studentId" = $1
-		         order by r.id desc limit 1) as appeal_kind,
-		       (select a.id from online_exam_attempts a
-		         where a."examId" = e.id and a."studentId" = $1 and a.score is not null
-		         order by a.id desc limit 1) as graded_attempt
+		         order by r.id desc limit 1) as appeal_kind
 		  from online_exam_defs e
 		  join course_offerings o on o.id = e."offeringId"
 		  join courses c on c.id = o."courseId"
+		  /* فقط تلاشی که تصحیحش کامل شده (GRADED/PUBLISHED) — نمرهٔ خودکارِ
+		     تلاشِ SUBMITTED مبنای نمایش نمره یا اعتراض نیست. */
+		  left join lateral (
+		    select a.id, a.score, a.percentage, a.status, a."submittedAt"
+		      from online_exam_attempts a
+		     where a."examId" = e.id and a."studentId" = $1
+		       and a.status in ('GRADED','PUBLISHED') and a.score is not null
+		     order by a.id desc limit 1
+		  ) ga on true
 		  left join lateral (
 		    select en3."offeringId", o3."gradesFinalizedAt", c2.title as course
 		      from enrollments en3
@@ -121,12 +130,18 @@ func (s *Service) ListStudentExams(ctx context.Context, user *session.User) ([]S
 	for rows.Next() {
 		var r StudentExamRow
 		var webcam int16
+		var resultPolicy string
+		var gradedStatus *string
+		var gradedSubmittedAt *time.Time
 		if rows.Scan(&r.ExamID, &r.Title, &r.ExamType, &r.Status, &r.StartAt, &r.EndAt,
-			&r.DurationMinutes, &r.AttemptsAllowed, &r.LockdownLevel, &webcam,
+			&r.DurationMinutes, &r.AttemptsAllowed, &r.LockdownLevel, &webcam, &resultPolicy,
 			&r.Course, &r.GradesFinalized, &r.AttemptsUsed, &r.ActiveAttemptID,
-			&r.LastAttemptID, &r.LastScore, &r.LastPercentage, &r.AppealStatus,
-			&r.AppealKind, &r.GradedAttemptID) == nil {
+			&r.LastAttemptID, &r.LastScore, &r.LastPercentage, &r.GradedAttemptID,
+			&gradedStatus, &gradedSubmittedAt, &r.AppealStatus,
+			&r.AppealKind) == nil {
 			r.WebcamRequired = webcam == 1
+			r.ResultVisible = r.GradedAttemptID != nil && gradedStatus != nil &&
+				IsResultVisible(resultPolicy, r.Status, *gradedStatus, gradedSubmittedAt)
 			out = append(out, r)
 		}
 	}
@@ -1032,7 +1047,7 @@ func (s *Service) submitCore(ctx context.Context, attemptID int64, reason string
 	// P1-E3: exam-event notification only for the student's own submit
 	// (not proctor), after commit, respecting the examEvents pref (0184).
 	if studentID != nil {
-		s.notifyExamSubmit(ctx, actorUserID, attemptID, e.Title, reason, visible, total, maxTotal)
+		s.notifyExamSubmit(ctx, actorUserID, attemptID, examID, e.Title, reason, visible, total, maxTotal)
 	}
 	return res, nil
 }
@@ -1323,7 +1338,8 @@ func (s *Service) UploadAnswerFile(ctx context.Context, user *session.User, atte
 	if err := s.Archive.Put(ctx, key, mime, data); err != nil {
 		return "", "", err
 	}
-	url, _ = s.Archive.PresignedGet(ctx, key, 600*time.Second)
+	// لینک از طریق اپ سرو می‌شود (میزبان داخلی MinIO از مرورگر باز نمیشود).
+	url = examnotify.FileURL(key)
 	s.audit(ctx, &user.ID, "ONLINE_EXAM_ANSWER_UPLOAD", "online_exam_attempts", attemptID,
 		map[string]any{"examId": examID, "attemptQuestionId": attemptQuestionID, "size": len(data), "mime": mime})
 	return key, url, nil
