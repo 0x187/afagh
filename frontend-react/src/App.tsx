@@ -217,6 +217,7 @@ const AdminApplicantsPage = lazyNamed(() => import('@/routes/admin/CommsAdminPag
 const StudentMessagesPage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'StudentMessagesPage');
 const ProfessorMessagesPage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'ProfessorMessagesPage');
 const PollsVotePage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'PollsVotePage');
+const ProfessorPollsPage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'ProfessorPollsPage');
 const StudentWelfarePage = lazyNamed(() => import('@/routes/comms/UserCommsPages'), 'StudentWelfarePage');
 // Wave E (edu): thesis quotas/supervision pages
 const AdminThesisQuotasPage = lazyNamed(() => import('@/routes/admin/ThesisQuotasPage'), 'AdminThesisQuotasPage');
@@ -481,7 +482,7 @@ export function App() {
           <Route path="student/polls" element={<PollsVotePage />} />
           <Route path="student/welfare" element={<StudentWelfarePage />} />
           <Route path="professor/messages" element={<ProfessorMessagesPage />} />
-          <Route path="professor/polls" element={<PollsVotePage />} />
+          <Route path="professor/polls" element={<ProfessorPollsPage />} />
           <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
           <Route path="admin/messages" element={<AdminMessagesPage />} />
           <Route path="admin/polls" element={<AdminPollsPage />} />

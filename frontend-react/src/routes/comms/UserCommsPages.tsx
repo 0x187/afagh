@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import PanelHero from '@/components/PanelHero';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -81,7 +82,11 @@ export function NotificationsCard() {
 
 // ── Message inbox ────────────────────────────────────────────────────────────
 
-export function MessageInboxPage({ title }: { title: string }) {
+export function MessageInboxPage({ title, hideHeader = false }: {
+  title: string;
+  /** حذف تیتر درونی وقتی صفحهٔ والد سربرگ ویترینی دارد (کارتابل استاد). */
+  hideHeader?: boolean;
+}) {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState(0);
@@ -96,7 +101,13 @@ export function MessageInboxPage({ title }: { title: string }) {
   if (isError || !data) return <Msg text="دریافت صندوق پیام ناموفق بود." />;
   return (
     <div className="space-y-3">
-      <PageHead title={title} hint={data.unreadCount ? `${faNumber(data.unreadCount)} پیام خوانده‌نشده دارید.` : 'پیام خوانده‌نشده‌ای ندارید.'} />
+      {hideHeader ? (
+        <p className="text-xs font-bold text-muted-foreground">
+          {data.unreadCount ? `خوانده‌نشده: ${faNumber(data.unreadCount)}` : 'پیام خوانده‌نشده‌ای ندارید.'}
+        </p>
+      ) : (
+        <PageHead title={title} hint={data.unreadCount ? `${faNumber(data.unreadCount)} پیام خوانده‌نشده دارید.` : 'پیام خوانده‌نشده‌ای ندارید.'} />
+      )}
       <Card>
         <CardContent className="space-y-2 pt-4">
           {!data.items.length ? <Empty text="پیامی در صندوق شما نیست." /> : data.items.map((m) => (
@@ -125,7 +136,18 @@ export function MessageInboxPage({ title }: { title: string }) {
   );
 }
 export const StudentMessagesPage = () => <MessageInboxPage title="✉️ پیام‌های من" />;
-export const ProfessorMessagesPage = () => <MessageInboxPage title="✉️ صندوق پیام‌ها" />;
+export const ProfessorMessagesPage = () => (
+  <div className="space-y-4">
+    <PanelHero
+      tone="indigo"
+      icon="✉️"
+      eyebrow="کارتابل استاد"
+      title="صندوق پیام‌ها"
+      subtitle="خواندن و پاسخ به پیام‌های دریافتی از دانشجویان، همکاران و مدیریت"
+    />
+    <MessageInboxPage title="✉️ صندوق پیام‌ها" hideHeader />
+  </div>
+);
 
 // ── Polls voting ─────────────────────────────────────────────────────────────
 
@@ -192,19 +214,37 @@ function PollCard({ poll }: { poll: Poll }) {
   );
 }
 
-export function PollsVotePage() {
+export function PollsVotePage({ hideHeader = false }: {
+  /** حذف تیتر درونی وقتی صفحهٔ والد سربرگ ویترینی دارد (کارتابل استاد). */
+  hideHeader?: boolean;
+} = {}) {
   const { data, isLoading, isError } = useQuery({ queryKey: ['viewer-polls'], queryFn: getViewerPolls });
   if (isLoading) return <Skeleton className="h-72 w-full" />;
   if (isError) return <Msg text="دریافت نظرسنجی‌ها ناموفق بود." />;
   return (
     <div className="space-y-3">
-      <PageHead title="🗳️ نظرسنجی و انتخابات" hint="رأی شما ناشناس ثبت می‌شود و فقط شمارش تجمیعی نمایش داده می‌شود." />
+      {hideHeader ? null : (
+        <PageHead title="🗳️ نظرسنجی و انتخابات" hint="رأی شما ناشناس ثبت می‌شود و فقط شمارش تجمیعی نمایش داده می‌شود." />
+      )}
       {!data?.length ? (
         <Card><CardContent><Empty text="در حال حاضر نظرسنجی یا انتخاباتی برای شما منتشر نشده است." /></CardContent></Card>
       ) : data.map((p) => <PollCard key={p.id} poll={p} />)}
     </div>
   );
 }
+
+export const ProfessorPollsPage = () => (
+  <div className="space-y-4">
+    <PanelHero
+      tone="indigo"
+      icon="🗳️"
+      eyebrow="کارتابل استاد"
+      title="نظرسنجی‌ها و انتخابات"
+      subtitle="در رأی‌گیری‌های باز شرکت کنید. رأی شما یک‌باره و ناشناس است و نتایج به‌صورت تجمیعی نمایش داده می‌شود."
+    />
+    <PollsVotePage hideHeader />
+  </div>
+);
 
 // ── Student welfare ──────────────────────────────────────────────────────────
 

@@ -10,24 +10,34 @@ import type { ReactNode } from 'react';
 
 export type HeroTone = 'indigo' | 'emerald' | 'teal' | 'slate';
 
-const TONES: Record<HeroTone, { glow: string; badge: string; dot: string }> = {
+/**
+ * هالهٔ سربرگ در دو حالتِ تم: glow برای سطح روشن و glowDark برای سطح تیره
+ * (همان شفافیت روی سیاه «کدر» می‌شود؛ در دارک‌مود شدت بالاتر است تا اثر
+ * رنگی برند در هر دو حالت خوانا بماند). هر کدام فقط در حالت خودش رندر
+ * می‌شود (dark:hidden / hidden dark:block).
+ */
+const TONES: Record<HeroTone, { glow: string; glowDark: string; badge: string; dot: string }> = {
   indigo: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(99,102,241,.30), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(139,92,246,.16), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(129,140,248,.34), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(167,139,250,.20), transparent 70%)',
     badge: 'border-indigo-100 bg-indigo-50 text-indigo-700 dark:border-indigo-800/60 dark:bg-indigo-950/60 dark:text-indigo-200',
     dot: 'bg-indigo-500',
   },
   emerald: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(16,185,129,.28), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(20,184,166,.16), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(52,211,153,.32), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(45,212,191,.18), transparent 70%)',
     badge: 'border-emerald-100 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-200',
     dot: 'bg-emerald-500',
   },
   teal: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(13,148,136,.28), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(56,189,248,.14), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(45,212,191,.32), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(103,232,249,.18), transparent 70%)',
     badge: 'border-teal-100 bg-teal-50 text-teal-700 dark:border-teal-800/60 dark:bg-teal-950/60 dark:text-teal-200',
     dot: 'bg-teal-500',
   },
   slate: {
     glow: 'radial-gradient(720px 260px at 88% -30%, rgba(100,116,139,.22), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(99,102,241,.12), transparent 70%)',
+    glowDark: 'radial-gradient(720px 260px at 88% -30%, rgba(148,163,184,.26), transparent 68%), radial-gradient(420px 200px at 6% 120%, rgba(129,140,248,.16), transparent 70%)',
     badge: 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
     dot: 'bg-slate-400',
   },
@@ -49,7 +59,7 @@ export function HeroStatsRow({ stats }: { stats: HeroStat[] }) {
         <div
           key={s.label}
           title={s.title}
-          className="rounded-xl bg-slate-50/80 px-3 py-2 text-center dark:bg-slate-800/70 sm:rounded-none sm:bg-transparent sm:px-4 dark:sm:bg-transparent"
+          className="rounded-xl bg-slate-50/80 px-3 py-2 text-center ring-1 ring-inset ring-slate-200/60 dark:bg-slate-800/70 dark:ring-slate-700/70 sm:rounded-none sm:bg-transparent sm:px-4 sm:ring-0 dark:sm:bg-transparent"
         >
           <p className={`truncate text-base font-black leading-tight tabular-nums sm:text-lg ${s.tone ?? 'text-slate-900'}`}>
             {s.value}
@@ -89,8 +99,13 @@ export default function PanelHero({
       {/* Soft brand glow — decorative only; dialed down in dark so cards stay readable */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 dark:opacity-50"
+        className="pointer-events-none absolute inset-0 dark:hidden"
         style={{ background: t.glow }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 hidden dark:block"
+        style={{ background: t.glowDark }}
       />
 
       <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
