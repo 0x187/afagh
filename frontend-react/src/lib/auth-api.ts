@@ -22,6 +22,18 @@ export function login(identifier: string, password: string, remember = false): P
 }
 
 /** Account selection when one identity has multiple accounts sharing a password. */
+export type LoginOTPRequestResponse = { ok: boolean; error?: string; message?: string };
+
+/** OTP login step 1 — response is always generic (no account enumeration). */
+export function requestLoginOtp(identifier: string, mobile = ''): Promise<LoginOTPRequestResponse> {
+  return apiPost<LoginOTPRequestResponse>('/auth/login-otp/request', { identifier, mobile });
+}
+
+/** OTP login step 2 — same result shape as password login (incl. needChoice). */
+export function loginWithOtp(identifier: string, otp: string, remember = false): Promise<LoginResponse> {
+  return apiPost<LoginResponse>('/auth/login-otp', { identifier, otp, remember });
+}
+
 export function chooseAccount(token: string, userId: number, remember = false): Promise<SimpleAuthResponse> {
   return apiPost<SimpleAuthResponse>('/auth/choose-account', { token, userId, remember });
 }
@@ -83,6 +95,8 @@ export type LoginShowcase = {
   slides: ShowcaseSlide[];
   /** SESSION_REMEMBER_DAYS; 0 hides the remember-device checkbox. */
   rememberDays?: number;
+  /** LOGIN_OTP_ENABLED; gates the OTP login tab. */
+  otpEnabled?: boolean;
 };
 
 export async function getLoginShowcase(u?: string): Promise<LoginShowcase> {

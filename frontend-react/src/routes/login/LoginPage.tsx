@@ -7,6 +7,7 @@ import { BackgroundPaths } from '@/routes/login/BackgroundPaths';
 import { ShowcaseSlider } from '@/routes/login/ShowcaseSlider';
 import {
   ApiError, chooseAccount, getGovSsoChoice, getGovSsoEnabled, getLoginShowcase, login,
+  loginWithOtp, requestLoginOtp,
   type LoginCandidate,
 } from '@/lib/auth-api';
 import { faDigits, toEnDigits } from '@/lib/fa';
@@ -55,6 +56,13 @@ export function LoginPage() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState<{ token: string; candidates: LoginCandidate[] } | null>(null);
+  // OTP login (LOGIN_OTP_ENABLED): messenger-only code, same remember-device
+  // checkbox and account-choice flow as password login (Next LoginCard).
+  const [mode, setMode] = useState<'password' | 'otp'>('password');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpMobile, setOtpMobile] = useState('');
+  const [info, setInfo] = useState('');
   // Gov SSO (cutover): button only when the provider is configured server-side.
   const { data: govSsoEnabled } = useQuery({
     queryKey: ['gov-sso-enabled'],
@@ -90,8 +98,83 @@ export function LoginPage() {
     navigate('/', { replace: true });
   }
 
+  function switchMode(m: 'password' | 'otp') {
+    if (m === mode) return;
+    setMode(m);
+    setErr('');
+    setInfo('');
+    setOtp('');
+    setOtpSent(false);
+    setOtpMobile('');
+    setPass('');
+  }
+
+  async function sendOtp() {
+    if (!code.trim()) {
+      setErr('شناسه کاربری را وارد کنید.');
+      return;
+    }
+    setBusy(true);
+    setErr('');
+    setInfo('');
+    try {
+      const res = await requestLoginOtp(code, otpMobile);
+      if (!res.ok) {
+        setErr(res.error || 'ارسال کد انجام نشد.');
+        setBusy(false);
+        return;
+      }
+      setOtpSent(true);
+      setOtp('');
+      setInfo(res.message || 'کد تأیید برای شما ارسال شد. کد تا ۵ دقیقه معتبر است.');
+      setBusy(false);
+    } catch {
+      setErr('ارسال کد انجام نشد. دوباره تلاش کنید.');
+      setBusy(false);
+    }
+  }
+
+  async function submitOtp() {
+    if (!code.trim()) {
+      setErr('شناسه کاربری را وارد کنید.');
+      return;
+    }
+    if (!otpSent) {
+      setErr('کد تأیید هنوز ارسال نشده است. اول دکمهٔ «ارسال کد تأیید» را بزنید.');
+      return;
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      setErr('کد تأیید باید ۶ رقم باشد.');
+      return;
+    }
+    setBusy(true);
+    setErr('');
+    setChoice(null);
+    try {
+      const res = await loginWithOtp(code, otp, remember);
+      if ('needChoice' in res && res.needChoice) {
+        setChoice({ token: res.token, candidates: res.candidates });
+        setBusy(false);
+        return;
+      }
+      if (!res.ok) {
+        setErr(('error' in res && res.error) || 'خطا');
+        setBusy(false);
+        return;
+      }
+      await afterOk(res.mustChange);
+    } catch {
+      setErr('ورود انجام نشد. دوباره تلاش کنید.');
+      setBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === 'otp') {
+      await submitOtp();
+      return;
+    }
     if (!code.trim() || !pass) {
       setErr('کد (ملی یا پرسنلی) و رمز عبور را وارد کنید.');
       return;
@@ -217,6 +300,18 @@ export function LoginPage() {
                 className="lgn-enter space-y-3"
                 style={{ '--lgn-i': 1 } as React.CSSProperties}
               >
+                {showcase?.otpEnabled && (
+                  <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white/5 p-1" role="tablist" aria-label="روش ورود">
+                    <button type="button" role="tab" aria-selected={mode === 'password'} onClick={() => switchMode('password')}
+                      className={`rounded-xl px-2 py-2 text-xs transition ${mode === 'password' ? 'bg-[#f7f6f3] font-black text-[#0b0b0d]' : 'font-bold text-white/55 hover:text-white'}`}>
+                      ورود با رمز
+                    </button>
+                    <button type="button" role="tab" aria-selected={mode === 'otp'} onClick={() => switchMode('otp')}
+                      className={`rounded-xl px-2 py-2 text-xs transition ${mode === 'otp' ? 'bg-[#f7f6f3] font-black text-[#0b0b0d]' : 'font-bold text-white/55 hover:text-white'}`}>
+                      ورود با کد یکبارمصرف
+                    </button>
+                  </div>
+                )}
                 <input
                   id="username"
                   dir="ltr"
@@ -233,6 +328,7 @@ export function LoginPage() {
                   spellCheck={false}
                   aria-label="شماره دانشجویی یا کد استادی"
                 />
+                {mode === 'password' ? (
                 <input
                   id="password"
                   dir="ltr"
@@ -249,6 +345,38 @@ export function LoginPage() {
                   spellCheck={false}
                   aria-label="رمز عبور"
                 />
+                ) : (
+                  <>
+                    {!otpSent && (
+                      <input
+                        dir="ltr"
+                        className={FIELD}
+                        placeholder="شماره موبایل ثبت‌شده (اختیاری)"
+                        value={otpMobile}
+                        onChange={(e) => setOtpMobile(toEnDigits(e.target.value))}
+                        inputMode="numeric"
+                        autoComplete="tel"
+                        enterKeyHint="next"
+                        spellCheck={false}
+                        aria-label="شماره موبایل ثبت‌شده، اختیاری"
+                      />
+                    )}
+                    {otpSent && (
+                      <input
+                        dir="ltr"
+                        className={FIELD}
+                        placeholder="کد ۶ رقمی"
+                        value={otp}
+                        onChange={(e) => setOtp(toEnDigits(e.target.value).replace(/\D/g, '').slice(0, 6))}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        enterKeyHint="go"
+                        spellCheck={false}
+                        aria-label="کد تأیید ۶ رقمی"
+                      />
+                    )}
+                  </>
+                )}
 
                 {(showcase?.rememberDays ?? 0) > 0 && (
                   <label className="flex cursor-pointer items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-right text-xs text-white/75">
@@ -272,7 +400,22 @@ export function LoginPage() {
                     {err}
                   </p>
                 )}
+                {info && !err && (
+                  <p className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-center text-xs leading-6 text-emerald-100">
+                    {info}
+                  </p>
+                )}
 
+                {mode === 'otp' && !otpSent ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={sendOtp}
+                  className="h-12 w-full rounded-full bg-[#f7f6f3] text-base font-semibold text-[#0b0b0d] shadow-lg shadow-black/30 transition-transform hover:bg-[#ffffff] active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50"
+                >
+                  {busy ? 'در حال ارسال…' : 'ارسال کد تأیید'}
+                </button>
+                ) : (
                 <button
                   type="submit"
                   disabled={busy}
@@ -280,8 +423,17 @@ export function LoginPage() {
                   // `.bg-white` in dark mode, and this screen is dark in both themes.
                   className="h-12 w-full rounded-full bg-[#f7f6f3] text-base font-semibold text-[#0b0b0d] shadow-lg shadow-black/30 transition-transform hover:bg-[#ffffff] active:scale-[0.99] disabled:pointer-events-none disabled:opacity-50"
                 >
-                  {busy ? 'در حال ورود…' : 'ورود'}
+                  {busy ? 'در حال ورود…' : mode === 'otp' ? 'ورود با کد' : 'ورود'}
                 </button>
+                )}
+                {mode === 'otp' && otpSent && (
+                  <p className="text-center text-xs">
+                    <button type="button" disabled={busy} onClick={sendOtp}
+                      className="font-bold text-white/80 underline underline-offset-4 hover:text-white disabled:opacity-60">
+                      ارسال مجدد کد
+                    </button>
+                  </p>
+                )}
 
                 {/* Government (Dolat Man) sign-in — wired to the Go gov-SSO
                     flow; rendered only when AFAGH_GOV_SSO_* is configured
