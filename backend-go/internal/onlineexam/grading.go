@@ -288,8 +288,17 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_MANUAL_GRADE", "online_exam_attempts", attemptID,
 		map[string]any{"examId": examID, "attemptQuestionId": attemptQuestionID, "score": score})
+	// Student user id for the post-commit notification (0184).
+	var studentUserID *int64
+	_ = tx.QueryRow(ctx, `select st."userId" from online_exam_attempts a
+		join students st on st.id = a."studentId" where a.id = $1`, attemptID).Scan(&studentUserID)
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
+	}
+	// P1-E3: last manual question graded ⇒ final grade notification,
+	// respecting the examEvents pref.
+	if newStatus == "GRADED" && studentUserID != nil {
+		s.notifyGradePublished(ctx, *studentUserID, attemptID, e.Title, total, max)
 	}
 	return &SubmitResult{Status: newStatus, ResultVisible: true, Score: &total,
 		MaxScore: &max, Percentage: &percentage, Passed: passed, Level: level, NeedsManual: pending > 0}, nil
@@ -365,20 +374,32 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 				}
 				res.Synced++
 			}
-			// notification (respect examEvents pref when present)
-			var enabled int
-			err := tx.QueryRow(ctx, `select coalesce("examEvents",1) from user_notification_prefs where "userId"=$1`, a.userID).Scan(&enabled)
-			if err != nil {
-				enabled = 1
+		}
+		// P1-E3: «نمرات منتشر شد» in-app notification for every published
+		// attempt — in-app only (no bulk external send), one per user,
+		// filtered by each user's examEvents pref (0184; only explicit 0
+		// opts out, same as comms.ExamEventsEnabled).
+		payloads := map[int64]string{}
+		order := []int64{}
+		for _, a := range attempts {
+			if _, dup := payloads[a.userID]; dup {
+				continue
 			}
-			if enabled == 1 {
-				payload, _ := json.Marshal(map[string]any{
-					"attemptId": a.id, "examId": examID, "title": e.Title,
-				})
-				if _, err := tx.Exec(ctx, `insert into notifications ("userId","eventCode",payload)
-					values ($1,'ONLINE_EXAM_RESULT',$2)`, a.userID, string(payload)); err == nil {
-					res.Notifications++
-				}
+			var enabled int
+			err := tx.QueryRow(ctx, `select "examEvents" from user_notification_prefs where "userId"=$1`, a.userID).Scan(&enabled)
+			if err == nil && enabled == 0 {
+				continue
+			}
+			payload, _ := json.Marshal(map[string]string{
+				"text": publishNotificationText(e.Title, a.percentage),
+			})
+			payloads[a.userID] = string(payload)
+			order = append(order, a.userID)
+		}
+		for _, uid := range order {
+			if _, err := tx.Exec(ctx, `insert into notifications ("userId","eventCode",payload)
+				values ($1,'EXAM_GRADE_PUBLISHED',$2)`, uid, payloads[uid]); err == nil {
+				res.Notifications++
 			}
 		}
 	}
