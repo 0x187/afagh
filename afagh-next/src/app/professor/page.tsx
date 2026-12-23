@@ -65,7 +65,7 @@ export default async function ProfessorHome() {
   const [uniRow] = uniRows;
   const needLogoFallback = !uniRow?.logoUrl;
 
-  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows, inboxPreview] = await Promise.all([
+  const [mergedClasses, contractRows, pays, logoFallback, availabilityRows, inboxPreview, onlineExamDashboardShow] = await Promise.all([
     term ? getProfessorMergedClasses(me.id, term.id, universityId) : Promise.resolve(null),
     term
       ? db.select({ id: professor_term_contracts.id, contractType: professor_term_contracts.contractType, baseDutyUnits: professor_term_contracts.baseDutyUnits })
@@ -91,7 +91,9 @@ export default async function ProfessorHome() {
     !demo && universityId
       ? listInboxForUser(user.id, universityId, 1, 1).catch(() => null)
       : Promise.resolve(null),
+    getSetting('ONLINE_EXAM_DASHBOARD_SHOW').catch(() => '1'),
   ]);
+  const showOnlineExamCard = onlineExamDashboardShow !== '0';
   const availabilityCount = Number(availabilityRows?.[0]?.n ?? 0);
   const universityLogoUrl = uniRow?.logoUrl || logoFallback || null;
 
@@ -251,6 +253,18 @@ export default async function ProfessorHome() {
           stats={stats.map(s => ({ label: s.label, value: s.value, tone: s.tone, title: s.title }))}
         />
       </div>
+
+      {showOnlineExamCard && (
+        <div className="order-4">
+          <Link prefetch={false} href="/admin/online-exams" className="card flex items-center justify-between gap-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-3 transition hover:border-violet-300 hover:bg-violet-50 sm:p-4">
+            <div className="min-w-0">
+              <p className="text-sm font-black text-violet-950"><span aria-hidden="true">🧪 </span>آزمون آنلاین</p>
+              <p className="mt-0.5 text-xs text-violet-800">ساخت، برگزاری و بررسی آزمون‌های آنلاین درس‌های شما</p>
+            </div>
+            <span className="shrink-0 text-sm font-bold text-violet-700" aria-hidden="true">ورود ←</span>
+          </Link>
+        </div>
+      )}
 
       {/* وظیفهٔ بعدی (نقشهٔ موبایل P1-2 — همتای کارتابل دانشجو؛ مجاز در سند
           تصمیم §۴): مهم‌ترین کارِ بازِ استاد در یک نوار — کلاسِ زندهٔ آنلاین ←

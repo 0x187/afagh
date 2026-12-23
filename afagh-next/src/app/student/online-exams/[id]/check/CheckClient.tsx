@@ -54,13 +54,16 @@ export default function CheckClient({
   useEffect(() => {
     const ua = navigator.userAgent;
     const isSeb = /SafeExamBrowser/i.test(ua);
+    const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
     if (policy.requireSeb) {
       upsert({
-        key: 'seb', label: 'اجرای آزمون داخل Safe Exam Browser',
-        state: isSeb ? 'ok' : 'fail',
+        key: 'seb', label: 'اجرای آزمون در مرورگر امن',
+        state: isSeb ? 'ok' : 'warn',
         detail: isSeb
-          ? 'این صفحه داخل SEB باز شده است؛ قفل مرورگر فعال است.'
-          : 'این صفحه در مرورگر عادی باز شده است. تا فایل کانفیگ را در SEB باز نکنید، پاسخ‌ها ذخیره نمی‌شوند (سرور ۴۰۳ می‌دهد).',
+          ? 'این صفحه داخل مرورگر امن باز شده است؛ حفاظت مرورگر فعال است.'
+          : mobile
+            ? 'در گوشی موبایل ممکن است مرورگر امن در دسترس نباشد. می‌توانید در همین مرورگر ادامه دهید؛ خروج از صفحه و رخدادها ثبت می‌شود.'
+            : 'این صفحه در مرورگر عادی باز شده است. برای بالاترین سطح حفاظت، فایل پیکربندی را در رایانه با مرورگر امن باز کنید؛ در غیر این صورت می‌توانید در همین مرورگر ادامه دهید و رخدادها ثبت می‌شود.',
       });
     } else {
       upsert({
@@ -116,7 +119,7 @@ export default function CheckClient({
       setCameraOn(false);
       const msg = e instanceof Error ? e.message : 'دسترسی به دوربین ممکن نشد.';
       setCameraError(msg);
-      upsert({ key: 'camera', label: 'دسترسی وب‌کم', state: 'fail', detail: 'مرورگر اجازهٔ دوربین نداد. در SEB باید دسترسی دوربین را تأیید کنید.' });
+      upsert({ key: 'camera', label: 'دسترسی وب‌کم', state: 'fail', detail: 'مرورگر اجازهٔ دوربین نداد. اگر در مرورگر امن هستید، دسترسی دوربین را در همان محیط تأیید کنید.' });
     }
   };
 
@@ -142,7 +145,8 @@ export default function CheckClient({
     }
   };
 
-  const blocked = policy.requireSeb && checks.find(c => c.key === 'seb')?.state !== 'ok';
+  // سرور در حالت بدون مرورگر امن هم اجازهٔ ادامه می‌دهد (با ثبت رخداد)؛ شروع فقط با رضایت وب‌کم مسدود می‌شود.
+  const blocked = false;
   const needConsent = policy.webcam && !consent;
 
   return (
@@ -165,14 +169,15 @@ export default function CheckClient({
 
       {policy.requireSeb && (
         <div className="rounded-2xl border border-indigo-300 bg-indigo-50 p-3 text-sm text-indigo-900">
-          <b>۱) فایل کانفیگ را دانلود کنید</b>
+          <b>۱) مرورگر امن (پیشنهادی برای رایانه)</b>
           <p className="mt-1 text-sm">
-            فایل را باز کنید تا SEB اجرا شود. داخل SEB با همان نام کاربری وارد شوید و به همین آزمون برگردید.
-            اگر فایل را باز کرده‌اید ولی هنوز این صفحه را می‌بینید، یعنی در پنجرهٔ SEB نیستید.
+            اگر در رایانه هستید، فایل پیکربندی را دریافت و با مرورگر امن باز کنید؛ سپس با همان نام کاربری وارد شوید و به همین آزمون برگردید.
+            اگر با گوشی موبایل آزمون می‌دهید و مرورگر امن در دسترس نیست، می‌توانید بدون آن هم ادامه دهید (رخدادها ثبت می‌شود).
           </p>
           <a href={`/api/exam/seb-config?exam=${exam.id}`}
+            download
             className="mt-2 inline-block rounded-lg bg-indigo-700 px-3 py-2 text-sm font-bold text-white">
-            دانلود فایل SEB
+            دریافت فایل پیکربندی مرورگر امن
           </a>
         </div>
       )}
@@ -230,14 +235,9 @@ export default function CheckClient({
           className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
           {starting ? 'در حال شروع…' : 'شروع آزمون'}
         </button>
-        {blocked && <span className="text-sm text-rose-700">ابتدا آزمون را داخل SEB باز کنید.</span>}
+        {blocked && <span className="text-sm text-rose-700">برای شروع این آزمون باید آن را در مرورگر امن باز کنید.</span>}
         {!blocked && needConsent && <span className="text-sm text-amber-700">برای شروع، رضایت وب‌کم لازم است.</span>}
       </div>
-
-      <p className="text-sm text-slate-400">
-        نکتهٔ صادقانه: در مرورگر عادی، بلاک کپی/راست‌کلیک «بازدارنده» است نه قفل سیستمی؛ فقط SEB می‌تواند
-        این‌ها را در سطح سیستم‌عامل ببندد. ملاک نهایی، اعتبارسنجی سمت سرور و بازبینی مراقب است.
-      </p>
     </div>
   );
 }

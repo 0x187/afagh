@@ -38,7 +38,8 @@ export async function GET(req: NextRequest) {
   return new NextResponse(r.xml, {
     status: 200,
     headers: {
-      'content-type': 'application/xml; charset=utf-8',
+      // octet-stream تا موبایل/اندروید فایل را به‌جای نمایش XML دانلود کند.
+      'content-type': 'application/octet-stream',
       'content-disposition': `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(r.filename)}`,
       'cache-control': 'no-store, max-age=0',
       'x-content-type-options': 'nosniff',

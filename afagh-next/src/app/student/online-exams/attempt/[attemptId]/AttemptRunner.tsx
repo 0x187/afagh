@@ -401,30 +401,38 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     captureIntervalMs: 90_000, fullscreenStrict: false, note: '',
   };
 
-  if (policy.requireSeb && !data.lockdown?.sebRequest) {
+  const sebBypassKey = `afagh-exam-seb-bypass-${attemptId}`;
+  const sebBypassed = typeof window !== 'undefined' && sessionStorage.getItem(sebBypassKey) === '1';
+  if (policy.requireSeb && !data.lockdown?.sebRequest && !sebBypassed) {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-6" dir="rtl">
-        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-5">
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5">
           <div className="text-2xl"><span aria-hidden="true">🔒</span></div>
-          <h1 className="mt-1 text-base font-black text-rose-900">این آزمون فقط داخل Safe Exam Browser باز می‌شود</h1>
-          <p className="mt-2 text-sm leading-7 text-rose-800">
-            شما این صفحه را در مرورگر عادی باز کرده‌اید. تا آزمون را در SEB باز نکنید، پاسخ‌ها ذخیره نمی‌شوند
-            و زمان آزمون همچنان می‌گذرد. اگر تازه تلاش را شروع کرده‌اید، همین حالا فایل کانفیگ را بگیرید.
+          <h1 className="mt-1 text-base font-black text-amber-900">این آزمون برای مرورگر امن تنظیم شده است</h1>
+          <p className="mt-2 text-sm leading-7 text-amber-800">
+            اگر در رایانه هستید، برای حفاظت بیشتر می‌توانید فایل پیکربندی را در مرورگر امن باز کنید.
+            اگر با گوشی موبایل هستید یا مرورگر امن در دسترس نیست، می‌توانید در همین مرورگر ادامه دهید؛ خروج از صفحه و رخدادها ثبت می‌شود.
           </p>
-          <ol className="mt-2 list-decimal space-y-1 pr-4 text-sm text-rose-900">
-            <li>فایل کانفیگ را دانلود کنید.</li>
-            <li>فایل را باز کنید تا SEB اجرا شود.</li>
-            <li>داخل SEB با همان حساب وارد شوید و به «آزمون‌های آنلاین» بروید.</li>
-            <li>روی «ادامهٔ آزمون» بزنید — پاسخ‌های ذخیره‌شده سر جایشان هستند.</li>
+          <ol className="mt-2 list-decimal space-y-1 pr-4 text-sm text-amber-900">
+            <li>رایانه: فایل پیکربندی را دریافت و در مرورگر امن باز کنید.</li>
+            <li>داخل مرورگر امن وارد شوید و به «آزمون‌های آنلاین» برگردید.</li>
+            <li>گوشی موبایل: اگر مرورگر امن ندارید، از گزینهٔ ادامه در همین مرورگر استفاده کنید.</li>
           </ol>
-          <a href={`/api/exam/seb-config?exam=${data.exam.id}`}
-            className="mt-3 inline-block rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white">
-            دانلود فایل SEB
-          </a>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href={`/api/exam/seb-config?exam=${data.exam.id}`}
+              download
+              className="inline-block rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">
+              دریافت فایل پیکربندی (رایانه)
+            </a>
+            <button onClick={() => { try { sessionStorage.setItem(sebBypassKey, '1'); } catch {} window.location.reload(); }}
+              className="inline-block rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white">
+              ادامه در همین مرورگر
+            </button>
+          </div>
         </div>
         <button onClick={() => window.location.reload()}
           className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
-          دوباره بررسی کن (اگر الان داخل SEB هستی)
+          بررسی دوباره (اگر الان داخل مرورگر امن هستید)
         </button>
         <Link prefetch={false} href="/student/online-exams" className="block text-center text-sm text-slate-500 underline">
           بازگشت به فهرست آزمون‌ها
@@ -506,7 +514,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
 
   return (
     <ExamGuard attemptId={attemptId} policy={policy} consent={data.lockdown?.webcamConsent ?? false}>
-    <div className="mx-auto max-w-3xl space-y-3 p-3 pb-24" dir="rtl">
+    <div className="mx-auto max-w-3xl space-y-3 p-3 pb-4" dir="rtl">
       {/* هدر */}
       <div className="sticky top-0 z-10 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">

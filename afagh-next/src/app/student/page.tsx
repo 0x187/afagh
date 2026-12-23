@@ -16,6 +16,7 @@ import PanelHero from '@/components/PanelHero';
 import Icon from '@/components/ui/Icon';
 import { getActiveAnnouncementsFor } from '@/lib/announcements';
 import { listInboxForUser } from '@/lib/message-center';
+import { getSetting } from '@/lib/settings';
 import Link from 'next/link';
 import { DemoDashboard } from './demo-sections';
 
@@ -26,7 +27,7 @@ export default async function StudentDashboardPage() {
   const me = await getStudentByUser(user.id);
   if (!me) return <p className="card p-6 text-center text-slate-500">پروندهٔ دانشجویی یافت نشد.</p>;
 
-  const [termScope, demo, activeAnnouncements, levelRows] = await Promise.all([
+  const [termScope, demo, activeAnnouncements, levelRows, onlineExamDashboardShow] = await Promise.all([
     getTermScope(me.universityId),
     isDemoStudentUser(user.id),
     getActiveAnnouncementsFor(me.universityId ?? null, 'STUDENT').catch(() => []),
@@ -39,7 +40,9 @@ export default async function StudentDashboardPage() {
           .where(eq(degree_level_configs.id, me.degreeLevelId))
           .limit(1)
       : Promise.resolve([] as { title: string | null; isGraduate: number | null }[]),
+    getSetting('ONLINE_EXAM_DASHBOARD_SHOW').catch(() => '1'),
   ]);
+  const showOnlineExamCard = onlineExamDashboardShow !== '0';
   const level = levelRows?.[0];
   const isPostgraduate =
     level?.isGraduate === 1 ||
@@ -195,6 +198,26 @@ export default async function StudentDashboardPage() {
               {/* توضیح در hover از طریق title */}
             </div>
           </Link>
+
+          {showOnlineExamCard && (
+            <Link prefetch={false}
+              href="/student/online-exams"
+              className="card p-2.5 sm:p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+                  <span aria-hidden="true">🧪</span>
+                </div>
+                <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
+              </div>
+              <div className="mt-3">
+                <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-violet-900 transition">
+                  آزمون آنلاین
+                </h3>
+                <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ورود به آزمون‌های آنلاین و مشاهدهٔ نتیجه</p>
+              </div>
+            </Link>
+          )}
 
           <Link prefetch={false}
             href="/student/enroll-confirm"

@@ -30,10 +30,10 @@ const WEBCAM_MAX_BYTES = 512 * 1024;
 /** حداقل فاصلهٔ دو عکس (ضدسوءاستفاده از endpoint به‌عنوان فضای ذخیره‌سازی). */
 const WEBCAM_MIN_GAP_MS = 20_000;
 
-/** پیام یکدست ردِ SEB — هم در شروع تلاش و هم در درخواست‌های اجرا. */
+/** پیام یکدست ردِ مرورگر امن — هم در شروع تلاش و هم در درخواست‌های اجرا. */
 const sebBlockMessage = (reason: string): string => reason === 'MISSING_HEADERS'
-  ? 'این آزمون فقط داخل Safe Exam Browser اجرا می‌شود. فایل کانفیگ را دانلود کنید و آزمون را در SEB باز کنید.'
-  : 'قفل مرورگر این درخواست معتبر نیست. فایل کانفیگ را دوباره دانلود کنید یا با مراقب تماس بگیرید.';
+  ? 'این آزمون در حالت مرورگر امن پیکربندی شده است. اگر مرورگر امن در دسترس نیست، می‌توانید در همین مرورگر ادامه دهید؛ این مورد ثبت می‌شود.'
+  : 'اعتبارسنجی مرورگر امن این درخواست نامعتبر است. فایل پیکربندی را دوباره دریافت کنید یا با مراقب تماس بگیرید.';
 
 // ═══════════════════════════ گارد اجرا (SEB) ═══════════════════════════
 
@@ -149,6 +149,11 @@ export async function checkRunAccess(
     .set({ sebMismatchCount: sql`${online_exam_attempts.sebMismatchCount} + 1` })
     .where(eq(online_exam_attempts.id, attemptId));
 
+  // نبود هدرهای مرورگر امن (موبایل/مرورگر عادی): اجازهٔ ادامه می‌دهیم ولی رخداد ثبت شد.
+  // عدم تطابق کلید/امضا یعنی مرورگر امن با پیکربندی نادرست ⇒ همچنان مسدود.
+  if (verdict.reason === 'MISSING_HEADERS') {
+    return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt, studentId: student.id };
+  }
   return { ok: false, status: 403, error: sebBlockMessage(verdict.reason), reason: verdict.reason };
 }
 
@@ -192,6 +197,9 @@ export async function checkStartAccess(
     };
   }
   if (verdict.ok) return { ok: true };
+  // نبود هدرهای مرورگر امن (مثلاً موبایل/بدون اپ): اجازهٔ ادامه با ثبت رخداد سمت اجرا.
+  // اما عدم تطابق کلید/درخواست (مرورگر امن با پیکربندی نادرست) همچنان مسدود می‌شود.
+  if (verdict.reason === 'MISSING_HEADERS') return { ok: true };
   return { ok: false, status: 403, error: sebBlockMessage(verdict.reason), reason: verdict.reason };
 }
 
