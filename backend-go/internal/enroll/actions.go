@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"backend-go/internal/comms"
 )
 
 // ActionError is a displayable error.
@@ -93,7 +95,11 @@ func (s *Service) AddToCart(ctx context.Context, studentID, offeringID int64) er
 	if err != nil {
 		return err
 	}
-	_ = uni
+	// Wave D (0179): term-window gate for student enrollment (Next
+	// assertWindowOpen ENROLL/STUDENT after the enrollment-window gate).
+	if open, msg := comms.AssertTermWindowOpen(ctx, s.DB.Pool, &uni, &termID, "ENROLL", "STUDENT", false, time.Now()); !open {
+		return actionErr(msg)
+	}
 	var studentUni *int64
 	_ = s.DB.Pool.QueryRow(ctx, `select "universityId" from students where id = $1`, studentID).Scan(&studentUni)
 	off, err := s.offeringInMyScope(ctx, studentUni, termID, offeringID)

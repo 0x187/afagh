@@ -131,6 +131,16 @@ func (s *Service) VerifyArchiveDoc(ctx context.Context, user *session.User, uniC
 	if err != nil || tag.RowsAffected() == 0 {
 		return errors.New("سند یافت نشد")
 	}
+	// Wave D (0167): keep document_requests in sync with the archive verdict.
+	reqStatus := "APPROVED"
+	if dec == "REJECTED" {
+		reqStatus = "REJECTED"
+	}
+	_, _ = s.DB.Pool.Exec(ctx, `
+		update document_requests
+		   set status = $2, "expertNote" = $3, "reviewedByUserId" = $4,
+		       "reviewedAt" = now(), "updatedAt" = now()
+		 where "documentId" = $1`, docID, reqStatus, reasonVal, user.ID)
 	details := fmt.Sprintf(`{"reason":%q}`, truncateRunes(reason, 500))
 	if reasonVal == nil {
 		details = `{"reason":null}`
