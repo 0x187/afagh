@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -84,7 +84,12 @@ export function SanjeshFieldsPage() {
   // Local mapping edits keyed by column index — saved as one batch.
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const location = useLocation();
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(() => {
+    // Upload flash from the /admin/sanjesh entry page (reference redirect msg).
+    const flash = (location.state as { msg?: string } | null)?.msg;
+    return flash ? { kind: 'ok', text: flash } : null;
+  });
 
   const view = data;
   const fields: SanjeshFieldRow[] = view?.fields ?? [];

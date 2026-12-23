@@ -35,7 +35,25 @@ func (a *SchedulingSuiteAPI) require(c *gin.Context) *session.User {
 	return a.Admin.requireRoles(c, schedSuiteRoles)
 }
 
-var schedSuiteRoles = []string{"ADMIN", "EDU_EXPERT", "VICE_EDU"}
+// DEP_HEAD is admitted for /group-manager/scheduling; pure dept heads are
+// scoped to their departments (admin.DeptHeadScope) and locked out of the
+// education-office actions below, matching the reference actions.
+var schedSuiteRoles = []string{"ADMIN", "EDU_EXPERT", "VICE_EDU", "DEP_HEAD"}
+
+// deptScope resolves the dept-head scope; ok=false means the response was
+// already written (locked action for a pure dept head).
+func (a *SchedulingSuiteAPI) deptScope(c *gin.Context, user *session.User) (bool, []int64) {
+	return a.Admin.Svc.DeptHeadScope(c.Request.Context(), user)
+}
+
+func (a *SchedulingSuiteAPI) blockDeptHead(c *gin.Context, user *session.User, message string) bool {
+	isDept, _ := a.deptScope(c, user)
+	if isDept {
+		c.JSON(http.StatusForbidden, gin.H{"ok": false, "error": message})
+		return true
+	}
+	return false
+}
 
 func schedTermID(c *gin.Context) *int64 {
 	v := c.Query("termId")
@@ -52,6 +70,9 @@ func schedTermID(c *gin.Context) *int64 {
 func (a *SchedulingSuiteAPI) schedDashboard(c *gin.Context) {
 	user := a.require(c)
 	if user == nil {
+		return
+	}
+	if a.blockDeptHead(c, user, "دسترسی به این بخش مجاز نیست.") {
 		return
 	}
 	res, err := a.Admin.Svc.GetSchedulingDashboard(c.Request.Context(), user, a.Admin.uniCookie(c), schedTermID(c))
@@ -72,6 +93,9 @@ func (a *SchedulingSuiteAPI) schedWorkspace(c *gin.Context) {
 		a.Admin.fail(c, err)
 		return
 	}
+	if isDept, deptIDs := a.deptScope(c, user); isDept {
+		a.Admin.Svc.ScopeSchedulingWorkspace(c.Request.Context(), res, deptIDs)
+	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": res})
 }
 
@@ -82,6 +106,19 @@ func (a *SchedulingSuiteAPI) schedDemands(c *gin.Context) {
 	}
 	termID, _ := strconv.ParseInt(c.Query("termId"), 10, 64)
 	programID, _ := strconv.ParseInt(c.Query("programId"), 10, 64)
+	if isDept, deptIDs := a.deptScope(c, user); isDept {
+		if err := a.Admin.Svc.CheckCurriculumProgramScope(c.Request.Context(), deptIDs, programID); err != nil {
+			a.Admin.fail(c, err)
+			return
+		}
+		rows, err := a.Admin.Svc.GetCurriculumDemands(c.Request.Context(), user, a.Admin.uniCookie(c), termID, programID)
+		if err != nil {
+			a.Admin.fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"demands": admin.ScopeDemandsToDepts(rows, deptIDs)}})
+		return
+	}
 	rows, err := a.Admin.Svc.GetCurriculumDemands(c.Request.Context(), user, a.Admin.uniCookie(c), termID, programID)
 	if err != nil {
 		a.Admin.fail(c, err)
@@ -93,6 +130,9 @@ func (a *SchedulingSuiteAPI) schedDemands(c *gin.Context) {
 func (a *SchedulingSuiteAPI) schedTransition(c *gin.Context) {
 	user := a.require(c)
 	if user == nil {
+		return
+	}
+	if a.blockDeptHead(c, user, "گذار فاز برنامه‌ریزی (انتشار ترم) مخصوص کارشناس آموزش است.") {
 		return
 	}
 	var in struct {
@@ -121,6 +161,12 @@ func (a *SchedulingSuiteAPI) schedSupplyDrafts(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "اطلاعات نامعتبر."})
 		return
 	}
+	if isDept, deptIDs := a.deptScope(c, user); isDept {
+		if err := a.Admin.Svc.CheckSupplyScope(c.Request.Context(), deptIDs, px); err != nil {
+			a.Admin.fail(c, err)
+			return
+		}
+	}
 	res, err := a.Admin.Svc.SupplyGroupDrafts(c.Request.Context(), user, a.Admin.uniCookie(c), px)
 	if err != nil {
 		a.Admin.fail(c, err)
@@ -132,6 +178,9 @@ func (a *SchedulingSuiteAPI) schedSupplyDrafts(c *gin.Context) {
 func (a *SchedulingSuiteAPI) schedAllocateSections(c *gin.Context) {
 	user := a.require(c)
 	if user == nil {
+		return
+	}
+	if a.blockDeptHead(c, user, "دسترسی به این بخش مجاز نیست.") {
 		return
 	}
 	var in struct {
@@ -154,6 +203,9 @@ func (a *SchedulingSuiteAPI) schedAllocateSections(c *gin.Context) {
 func (a *SchedulingSuiteAPI) schedAllocateRooms(c *gin.Context) {
 	user := a.require(c)
 	if user == nil {
+		return
+	}
+	if a.blockDeptHead(c, user, "دسترسی به این بخش مجاز نیست.") {
 		return
 	}
 	var in struct {
@@ -179,6 +231,11 @@ func (a *SchedulingSuiteAPI) schedSmartSuggestions(c *gin.Context) {
 	var px admin.SchedSuggestInput
 	if err := c.ShouldBindJSON(&px); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "اطلاعات نامعتبر."})
+		return
+	}
+	if isDept, deptIDs := a.deptScope(c, user); isDept &&
+		!a.Admin.Svc.ProfessorInDeptScope(c.Request.Context(), deptIDs, px.ProfessorID) {
+		c.JSON(http.StatusForbidden, gin.H{"ok": false, "error": "دسترسی به این بخش مجاز نیست."})
 		return
 	}
 	uniID := a.Admin.Svc.UniversityID(c.Request.Context(), user, a.Admin.uniCookie(c))
@@ -210,6 +267,9 @@ func (a *SchedulingSuiteAPI) schedGenerateSessions(c *gin.Context) {
 	if user == nil {
 		return
 	}
+	if a.blockDeptHead(c, user, "تولید جلسات برای کل ترم توسط کارشناس آموزش انجام می‌شود.") {
+		return
+	}
 	var px admin.SchedGenerateInput
 	if err := c.ShouldBindJSON(&px); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "اطلاعات نامعتبر."})
@@ -226,6 +286,9 @@ func (a *SchedulingSuiteAPI) schedGenerateSessions(c *gin.Context) {
 func (a *SchedulingSuiteAPI) schedCheckConflicts(c *gin.Context) {
 	user := a.require(c)
 	if user == nil {
+		return
+	}
+	if a.blockDeptHead(c, user, "دسترسی به این بخش مجاز نیست.") {
 		return
 	}
 	var in struct {
@@ -255,5 +318,27 @@ func (a *SchedulingSuiteAPI) schedHardConflicts(c *gin.Context) {
 		return
 	}
 	res, n := a.Admin.Svc.InspectSchedulingHardConflicts(c.Request.Context(), termID)
+	if isDept, deptIDs := a.deptScope(c, user); isDept {
+		ws, err := a.Admin.Svc.GetSchedulingWorkspace(c.Request.Context(), user, a.Admin.uniCookie(c), &termID)
+		if err == nil {
+			a.Admin.Svc.ScopeSchedulingWorkspace(c.Request.Context(), ws, deptIDs)
+			own := map[int64]bool{}
+			for _, d := range ws.Demands {
+				own[d.OfferingID] = true
+			}
+			kept := res.Conflicts[:0]
+			for _, cf := range res.Conflicts {
+				for _, oid := range cf.OfferingIDs {
+					if own[oid] {
+						kept = append(kept, cf)
+						break
+					}
+				}
+			}
+			res.Conflicts = kept
+			res.Total = len(kept)
+			n = len(kept)
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"report": res, "count": n}})
 }

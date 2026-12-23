@@ -13,6 +13,7 @@ import (
 	"backend-go/internal/opencourses"
 	"backend-go/internal/payment"
 	"backend-go/internal/publicverify"
+	"backend-go/internal/virtualclass"
 )
 
 // buildHTTP registers every /api/v2 route on the gin engine.
@@ -33,7 +34,10 @@ func (a *App) buildHTTP() {
 
 	// ── Phase 1: auth, session, scope ──
 	(&httpapi.SessionAPI{Store: a.store}).Register(g)
-	(&httpapi.AuthAPI{Svc: a.authSvc}).Register(g)
+	authAPI := &httpapi.AuthAPI{Svc: a.authSvc}
+	authAPI.Register(g)
+	// Wave A gaps: forgot-password
+	authAPI.RegisterForgotPassword(g)
 	(&httpapi.SessionLockAPI{
 		Store: a.store, Locks: a.locks, Limiter: a.limiter, Verifier: a.authSvc,
 	}).Register(g)
@@ -58,6 +62,13 @@ func (a *App) buildHTTP() {
 	a.adminAPI.RegisterSmallPages(g)
 	a.adminAPI.RegisterStudentsDossier(g)
 	a.adminAPI.RegisterSanjeshDrilldown(g)
+	// Wave A gaps: sanjesh entry (list/upload/delete)
+	a.adminAPI.RegisterSanjeshEntry(g)
+	// Wave A gaps: professor/student virtual classes + recordings
+	(&httpapi.VirtualClassesAPI{
+		Prof: a.professorSvc, Store: a.store,
+		Recordings: &virtualclass.Service{Pool: a.DB.Pool},
+	}).Register(g)
 	httpapi.NewReportsBuilderAPI(a.DB.Pool, a.store, a.scopeSvc).Register(g)
 	(&httpapi.CodesAPI{Svc: a.admin, Store: a.store}).Register(g)
 	(&httpapi.MigrationAdminAPI{Admin: a.adminAPI}).Register(g)
@@ -94,10 +105,14 @@ func (a *App) buildHTTP() {
 		Payment: payment.New(a.DB.Pool, a.settings, a.tuitionEngine),
 	}).Register(g)
 
-	(&httpapi.PublicExtraAPI{
+	publicExtraAPI := &httpapi.PublicExtraAPI{
 		Pool: a.DB.Pool, Store: a.store,
 		Settings: a.settings, Limiter: a.limiter, Signer: a.signer,
-	}).Register(g)
+	}
+	publicExtraAPI.Register(g)
+	// Wave A gaps: /id scanner lookup + track-request
+	publicExtraAPI.RegisterIDScanner(g)
+	publicExtraAPI.RegisterTrackRequest(g)
 
 	// ── Online exams / proctoring (wave B port) ──
 	(&httpapi.OnlineExamAPI{

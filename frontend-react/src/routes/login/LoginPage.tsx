@@ -279,6 +279,10 @@ export function LoginPage() {
                   <Link to="/help" className="font-bold text-white/80 underline underline-offset-4 hover:text-white">
                     راهنمای ورود
                   </Link>
+                  {' · '}
+                  <Link to="/forgot-password" className="font-bold text-white/80 underline underline-offset-4 hover:text-white">
+                    رمز عبور را فراموش کرده‌اید؟
+                  </Link>
                 </p>
               </form>
             ) : (

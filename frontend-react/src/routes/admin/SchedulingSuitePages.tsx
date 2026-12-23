@@ -384,7 +384,8 @@ type SchedTab = 'DEMANDS' | 'APPROVED' | 'SESSIONS' | 'HEALTH' | 'CONFLICTS' | '
 
 /** Scheduling suite: term selection, phase workflow, demands, sessions, health,
  * conflicts, smart suggestions, professor quotas, and bulk actions. */
-export function AdminSchedulingPage() {
+export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'dept' } = {}) {
+  const isDept = scope === 'dept';
   const qc = useQueryClient();
   const [termId, setTermId] = useState<number | null>(null);
   const [tab, setTab] = useState<SchedTab>('DEMANDS');
@@ -400,7 +401,7 @@ export function AdminSchedulingPage() {
   const [suggestBusy, setSuggestBusy] = useState(false);
   const [supplyBusy, setSupplyBusy] = useState(false);
 
-  const dash = useQuery({ queryKey: ['sched-dash', termId], queryFn: () => getSchedDashboard(termId ?? undefined) });
+  const dash = useQuery({ queryKey: ['sched-dash', scope, termId], queryFn: () => getSchedDashboard(termId ?? undefined), enabled: !isDept });
   useEffect(() => {
     if (termId == null && dash.data?.activeTermId) setTermId(dash.data.activeTermId);
   }, [dash.data, termId]);
@@ -427,9 +428,12 @@ export function AdminSchedulingPage() {
     };
   }, [availProfId]);
 
-  const ws = useQuery({ queryKey: ['sched-ws', termId], queryFn: () => getSchedWorkspace(termId ?? undefined), enabled: !!termId });
-  const health = useQuery({ queryKey: ['sched-health', termId], queryFn: () => getSchedHealth(termId ?? 0), enabled: !!termId });
-  const hard = useQuery({ queryKey: ['sched-hard', termId], queryFn: () => getSchedHardConflicts(termId ?? 0), enabled: !!termId });
+  const ws = useQuery({ queryKey: ['sched-ws', scope, termId], queryFn: () => getSchedWorkspace(termId ?? undefined), enabled: isDept || !!termId });
+  useEffect(() => {
+    if (isDept && termId == null && ws.data?.selectedTermId) setTermId(ws.data.selectedTermId);
+  }, [isDept, termId, ws.data]);
+  const health = useQuery({ queryKey: ['sched-health', scope, termId], queryFn: () => getSchedHealth(termId ?? 0), enabled: !!termId });
+  const hard = useQuery({ queryKey: ['sched-hard', scope, termId], queryFn: () => getSchedHardConflicts(termId ?? 0), enabled: !!termId });
 
   const workspace: SchedWorkspaceData | undefined = ws.data;
   const phase = dash.data?.phase ?? workspace?.phases?.[String(termId)] ?? '—';
@@ -601,8 +605,8 @@ export function AdminSchedulingPage() {
       <Card className="border-0 bg-gradient-to-l from-cyan-900 via-blue-950 to-slate-900 text-white">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>
-            <h1 className="flex items-center gap-2 text-lg font-black"><Layout className="size-5" aria-hidden /> سوئیت برنامه‌ریزی درسی</h1>
-            <p className="mt-1 text-xs text-cyan-100/80">چرخهٔ کامل: نیازمندی‌ها ← تأمین ← گروه‌بندی ← فضا ← جلسات ← انتشار</p>
+            <h1 className="flex items-center gap-2 text-lg font-black"><Layout className="size-5" aria-hidden /> {isDept ? 'برنامه‌ریزی درسی گروه' : 'سوئیت برنامه‌ریزی درسی'}</h1>
+            <p className="mt-1 text-xs text-cyan-100/80">{isDept ? 'فقط دروس گروه‌های تحت مدیریت شما — گذار فاز و تولید جلسات با کارشناس آموزش است' : 'چرخهٔ کامل: نیازمندی‌ها ← تأمین ← گروه‌بندی ← فضا ← جلسات ← انتشار'}</p>
           </div>
           <div className="flex items-center gap-2">
             <select
@@ -611,7 +615,7 @@ export function AdminSchedulingPage() {
               className="h-9 rounded-lg border border-white/25 bg-white/10 px-2 text-xs font-bold text-white"
             >
               <option value="" className="text-slate-900">— نیمسال —</option>
-              {(dash.data?.terms ?? []).map((t) => (
+              {(isDept ? (ws.data?.terms ?? []) : (dash.data?.terms ?? [])).map((t) => (
                 <option key={t.id} value={t.id} className="text-slate-900">{t.title}{t.isCurrent ? ' (جاری)' : ''}</option>
               ))}
             </select>
@@ -632,7 +636,7 @@ export function AdminSchedulingPage() {
       <Msg msg={msg} />
 
       {!termId ? (
-        <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{dash.isLoading ? 'در حال دریافت نیمسال‌ها…' : 'نیمسالی برای برنامه‌ریزی یافت نشد.'}</CardContent></Card>
+        <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">{(isDept ? ws.isLoading : dash.isLoading) ? 'در حال دریافت نیمسال‌ها…' : 'نیمسالی برای برنامه‌ریزی یافت نشد.'}</CardContent></Card>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
@@ -649,7 +653,9 @@ export function AdminSchedulingPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-black">فاز جاری: {PHASE_FA[phase] ?? phase}</span>
                 <div className="ms-auto flex flex-wrap gap-1">
-                  {PHASES.map((p, i) => (
+                  {isDept ? (
+                    <span className="text-[11px] text-muted-foreground">گذار فاز برنامه‌ریزی مخصوص کارشناس آموزش است.</span>
+                  ) : PHASES.map((p, i) => (
                     <Button
                       key={p}
                       size="sm"
@@ -684,7 +690,7 @@ export function AdminSchedulingPage() {
                 {tabButton('CONFLICTS', 'تداخل‌ها', conflictCount)}
                 {tabButton('QUOTAS', 'سقف واحدها و حضور', workspace?.professors.length)}
                 {tabButton('SUGGEST', 'پیشنهاد هوشمند')}
-                {tabButton('ACTIONS', 'اقدامات')}
+                {isDept ? null : tabButton('ACTIONS', 'اقدامات')}
               </div>
 
               {ws.isLoading ? <Skeleton className="h-48 w-full" /> : null}

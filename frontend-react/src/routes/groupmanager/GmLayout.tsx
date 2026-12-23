@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, CalendarRange, DoorOpen, GitBranch, GraduationCap, ListChecks, ShieldQuestion, UserCog } from 'lucide-react';
+import { BookOpen, CalendarRange, DoorOpen, GitBranch, GraduationCap, LayoutDashboard, ListChecks, ShieldQuestion, UserCog } from 'lucide-react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,6 +17,7 @@ const NAV = [
   { to: '/group-manager/compensatory', label: 'دانشجویان جبرانی', icon: UserCog },
   { to: '/group-manager/bypass', label: 'درخواست‌های بایپس', icon: ShieldQuestion },
   { to: '/group-manager/equivalence', label: 'معادل‌سازی', icon: GitBranch },
+  { to: '/group-manager/scheduling', label: 'برنامه‌ریزی درسی', icon: LayoutDashboard },
 ];
 
 export function GmLayout({ children }: { children: React.ReactNode }) {

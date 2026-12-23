@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CalendarClock, MonitorPlay, Radio, Users, Video } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,12 @@ export function StudentVirtualClassesPage() {
           <p className="mt-1 text-xs text-emerald-200">
             ورود تک‌کلیکه با احراز هویت خودکار (SSO) · ثبت حضور در دفتر نمره
           </p>
+          <Link
+            to="/student/virtual-classes/recordings"
+            className="mt-2 inline-block rounded-lg bg-emerald-800 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+          >
+            <span aria-hidden="true">🎬</span> آرشیو ضبط‌های کلاس‌های من
+          </Link>
         </div>
         <div className="flex flex-col items-end gap-1 text-[11px] text-emerald-100">
           <span className="flex items-center gap-1"><Radio className="size-3" aria-hidden /> {faNumber(sessions.filter((s) => s.isRunning).length)} جلسهٔ در حال برگزاری</span>

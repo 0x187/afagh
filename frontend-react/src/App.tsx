@@ -31,6 +31,8 @@ const SamaSyncPage = lazyNamed(() => import('@/routes/admin/SamaSyncPage'), 'Sam
 const AdminReportsBuilderPage = lazyNamed(() => import('@/routes/admin/ReportsBuilderPage'), 'AdminReportsBuilderPage');
 const AdminReportsSavedPage = lazyNamed(() => import('@/routes/admin/ReportsSavedPage'), 'AdminReportsSavedPage');
 const AdminBackupPage = lazyNamed(() => import('@/routes/admin/BackupPage'), 'AdminBackupPage');
+// Wave A gaps: sanjesh entry page
+const SanjeshFilesPage = lazyNamed(() => import('@/routes/admin/sanjesh/FilesPage'), 'SanjeshFilesPage');
 const SanjeshTemplatesPage = lazyNamed(() => import('@/routes/admin/sanjesh/TemplatesPage'), 'SanjeshTemplatesPage');
 const SanjeshTemplateDetailPage = lazyNamed(() => import('@/routes/admin/sanjesh/TemplateDetailPage'), 'SanjeshTemplateDetailPage');
 const SanjeshFieldsPage = lazyNamed(() => import('@/routes/admin/sanjesh/FieldsPage'), 'SanjeshFieldsPage');
@@ -69,6 +71,10 @@ const ProfessorEvaluationPage = lazyNamed(() => import('@/routes/professor/Evalu
 const ProfessorPerformancePage = lazyNamed(() => import('@/routes/professor/PerformancePage'), 'ProfessorPerformancePage');
 const ProfessorLessonPlanPage = lazyNamed(() => import('@/routes/professor/LessonPlanPage'), 'ProfessorLessonPlanPage');
 const ProfessorPayrollPage = lazyNamed(() => import('@/routes/professor/PayrollPage'), 'ProfessorPayrollPage');
+// Wave A gaps: professor/student virtual classes + recordings
+const ProfessorVirtualClassesPage = lazyNamed(() => import('@/routes/professor/VirtualClassesPage'), 'ProfessorVirtualClassesPage');
+const ProfessorVirtualRecordingsPage = lazyNamed(() => import('@/routes/professor/VirtualRecordingsPage'), 'ProfessorVirtualRecordingsPage');
+const StudentVirtualRecordingsPage = lazyNamed(() => import('@/routes/student/VirtualRecordingsPage'), 'StudentVirtualRecordingsPage');
 const GmCoursesPage = lazyNamed(() => import('@/routes/groupmanager/CoursesPage'), 'GmCoursesPage');
 const GmOfferingsPage = lazyNamed(() => import('@/routes/groupmanager/OfferingsPage'), 'GmOfferingsPage');
 const GmClassroomsPage = lazyNamed(() => import('@/routes/groupmanager/ClassroomsPage'), 'GmClassroomsPage');
@@ -77,6 +83,8 @@ const GmCompensatoryPage = lazyNamed(() => import('@/routes/groupmanager/Compens
 const GmBypassPage = lazyNamed(() => import('@/routes/groupmanager/BypassPage'), 'GmBypassPage');
 const GmEquivalencePage = lazyNamed(() => import('@/routes/groupmanager/EquivalencePage'), 'GmEquivalencePage');
 const GmNoDeptPage = lazyNamed(() => import('@/routes/groupmanager/NoDeptPage'), 'GmNoDeptPage');
+// Wave A gaps: group-manager scheduling
+const GmSchedulingPage = lazyNamed(() => import('@/routes/groupmanager/SchedulingPage'), 'GmSchedulingPage');
 const AdminDashboardPage = lazyNamed(() => import('@/routes/admin/DashboardPage'), 'AdminDashboardPage');
 const AdminStudentsPage = lazyNamed(() => import('@/routes/admin/students/StudentsManagerPage'), 'StudentsManagerPage');
 const AdminDepartmentsPage = lazyNamed(() => import('@/routes/admin/DepartmentsPage'), 'AdminDepartmentsPage');
@@ -157,6 +165,17 @@ const VerifyEnrollmentPage = lazyNamed(() => import('@/routes/public/PublicVerif
 const VerifyFinancePage = lazyNamed(() => import('@/routes/public/PublicVerifyPages'), 'VerifyFinancePage');
 const VerifyTranscriptPage = lazyNamed(() => import('@/routes/public/PublicVerifyPages'), 'VerifyTranscriptPage');
 const StudentIdCardPage = lazyNamed(() => import('@/routes/public/PublicExtraPages'), 'StudentIdCardPage');
+// Wave A gaps: /id scanner entry
+const IdScannerPage = lazyNamed(() => import('@/routes/public/IdScannerPage'), 'IdScannerPage');
+// Wave A gaps: track-request + verify landings
+const TrackRequestPage = lazyNamed(() => import('@/routes/public/TrackRequestPage'), 'TrackRequestPage');
+const VerifyToUnifiedPage = lazyNamed(() => import('@/routes/public/VerifyRedirects'), 'VerifyToUnifiedPage');
+// Wave A gaps: forgot-password
+const ForgotPasswordPage = lazyNamed(() => import('@/routes/public/ForgotPasswordPage'), 'ForgotPasswordPage');
+// Wave A gaps: deep help routes
+const HelpRolePage = lazyNamed(() => import('@/routes/public/help/HelpPages'), 'HelpRolePage');
+const HelpTopicPage = lazyNamed(() => import('@/routes/public/help/HelpPages'), 'HelpTopicPage');
+const HelpPrintPage = lazyNamed(() => import('@/routes/public/help/HelpPages'), 'HelpPrintPage');
 const VerifyCertificatePage = lazyNamed(() => import('@/routes/public/PublicExtraPages'), 'VerifyCertificatePage');
 const VerifyDegreePage = lazyNamed(() => import('@/routes/public/PublicExtraPages'), 'VerifyDegreePage');
 const OpenCoursesPage = lazyNamed(() => import('@/routes/public/OpenCoursesPage'), 'OpenCoursesPage');
@@ -204,10 +223,17 @@ export function App() {
         {/* Public routes (no shell/header) */}
         <Route path="login" element={<LoginPage />} />
         {/* Public inquiry pages (root, no shell/session) */}
+        {/* Wave A gaps: verify landings redirect to /verify; track-request */}
+        <Route path="verify-transcript" element={<VerifyToUnifiedPage />} />
+        <Route path="verify-finance" element={<VerifyToUnifiedPage />} />
+        <Route path="track-request" element={<TrackRequestPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="verify-transcript/:token" element={<VerifyTranscriptPage />} />
         <Route path="verify-finance/:token" element={<VerifyFinancePage />} />
         <Route path="verify-enrollment/:token" element={<VerifyEnrollmentPage />} />
         <Route path="exam-ticket/:token" element={<ExamTicketPage />} />
+        {/* Wave A gaps: /id scanner entry */}
+        <Route path="id" element={<IdScannerPage />} />
         <Route path="id/:token" element={<StudentIdCardPage />} />
         <Route path="verify-degree" element={<VerifyDegreePage />} />
         <Route path="verify-degree/:code" element={<VerifyDegreePage />} />
@@ -221,6 +247,10 @@ export function App() {
         <Route path="verify/document/:hash" element={<VerifyDocumentPage />} />
         <Route path="verify-degree/search" element={<VerifyDegreeSearchPage />} />
         <Route path="help" element={<HelpPage />} />
+        {/* Wave A gaps: deep help routes */}
+        <Route path="help/print/:role" element={<HelpPrintPage />} />
+        <Route path="help/:role" element={<HelpRolePage />} />
+        <Route path="help/:role/:slug" element={<HelpTopicPage />} />
         <Route path="manual" element={<ManualPage />} />
         <Route path="alumni" element={<AlumniPage />} />
         <Route path="proctor" element={<ProctorPage />} />
@@ -242,6 +272,8 @@ export function App() {
           <Route path="student/enroll" element={<StudentEnrollPage />} />
           <Route path="student/enroll-confirm" element={<StudentEnrollConfirmPage />} />
           <Route path="student/virtual-classes" element={<StudentVirtualClassesPage />} />
+          {/* Wave A gaps: virtual-class recordings */}
+          <Route path="student/virtual-classes/recordings" element={<StudentVirtualRecordingsPage />} />
           <Route path="student/documents" element={<StudentDocumentsPage />} />
           <Route path="student/lesson-plan/:offeringId" element={<StudentLessonPlanPage />} />
           <Route path="student/requests" element={<StudentRequestsPage />} />
@@ -261,6 +293,9 @@ export function App() {
           <Route path="professor/evaluation" element={<ProfessorEvaluationPage />} />
           <Route path="professor/performance" element={<ProfessorPerformancePage />} />
           <Route path="professor/payroll" element={<ProfessorPayrollPage />} />
+          {/* Wave A gaps: professor virtual classes */}
+          <Route path="professor/virtual-classes" element={<ProfessorVirtualClassesPage />} />
+          <Route path="professor/virtual-classes/recordings" element={<ProfessorVirtualRecordingsPage />} />
           <Route path="professor/lesson-plan" element={<ProfessorLessonPlanPage />} />
           <Route path="professor/lesson-plan/:offeringId" element={<ProfessorLessonPlanPage />} />
           <Route path="group-manager" element={<GmCoursesPage />} />
@@ -272,6 +307,8 @@ export function App() {
           <Route path="group-manager/bypass" element={<GmBypassPage />} />
           <Route path="group-manager/equivalence" element={<GmEquivalencePage />} />
           <Route path="group-manager/no-dept" element={<GmNoDeptPage />} />
+          {/* Wave A gaps: group-manager scheduling */}
+          <Route path="group-manager/scheduling" element={<GmSchedulingPage />} />
           <Route path="admin" element={<AdminDashboardPage />} />
           <Route path="admin/students" element={<AdminStudentsPage />} />
           <Route path="admin/departments" element={<AdminDepartmentsPage />} />
@@ -362,6 +399,8 @@ export function App() {
           <Route path="admin/grades/audit" element={<AdminGradesAuditPage />} />
           <Route path="admin/saham/settings" element={<AdminSahamSettingsPage />} />
           <Route path="admin/compliance-policy" element={<AdminCompliancePolicyPage />} />
+          {/* Wave A gaps: sanjesh entry */}
+          <Route path="admin/sanjesh" element={<SanjeshFilesPage />} />
           <Route path="admin/sanjesh/templates" element={<SanjeshTemplatesPage />} />
           <Route path="admin/sanjesh/templates/:key" element={<SanjeshTemplateDetailPage />} />
           <Route path="admin/sanjesh/:id/fields" element={<SanjeshFieldsPage />} />
