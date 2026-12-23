@@ -63,7 +63,8 @@ type User struct {
 
 // Store session lookup on the owner pool — same db path as getSessionUser.
 type Store struct {
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	settings BoolSettings
 }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
@@ -129,11 +130,6 @@ func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordCh
 		}
 		return nil, nil
 	}
-	// 🔒 forced password change: until the password is changed, no general guard sees a valid session.
-	if first.mustChangePassword == 1 && !allowPendingPasswordChange {
-		return nil, nil
-	}
-
 	// 🔐 Role validity (0182): expired/not-yet-started roles are dropped here
 	// and never reach any guard — same as filterActiveRoles in getSessionUser.
 	// Rows without a window keep the previous behavior.
@@ -153,11 +149,19 @@ func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordCh
 		seen[*r.role] = struct{}{}
 		roles = append(roles, *r.role)
 	}
+	// 🔒 forced password change: until the password is changed, no general
+	// guard sees a valid session. Pure students are exempt when the
+	// STUDENT_FORCE_PASSWORD_CHANGE setting is off (mustChangeEnforced,
+	// evaluated on the validity-filtered active roles like Next).
+	mustChange := first.mustChangePassword == 1 && s.mustChangeEnforced(ctx, roles)
+	if mustChange && !allowPendingPasswordChange {
+		return nil, nil
+	}
 	return &User{
 		ID:                 first.id,
 		Name:               strings.TrimSpace(first.firstName + " " + first.lastName),
 		Roles:              roles,
-		MustChangePassword: first.mustChangePassword == 1,
+		MustChangePassword: mustChange,
 		RememberDevice:     first.rememberDevice == 1,
 		UniversityID:       first.universityID,
 	}, nil

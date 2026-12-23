@@ -32,7 +32,8 @@ func (a *App) buildServices() {
 	a.locks = sessionlock.New(a.Redis, a.settings)
 	authCfg := authn.ConfigFromEnv()
 	a.authSvc = authn.NewService(a.DB.Pool, authCfg, a.limiter, a.signer, a.locks)
-	a.authSvc.Settings = a.settings // SESSION_REMEMBER_DAYS (0166)
+	a.authSvc.Settings = a.settings         // SESSION_REMEMBER_DAYS (0166)
+	a.authSvc.Store.SetSettings(a.settings) // STUDENT_FORCE_PASSWORD_CHANGE
 
 	// Phase 3+: domain services.
 	a.studentSvc = student.New(a.DB.Pool, a.scopeSvc, a.settings, a.signer)

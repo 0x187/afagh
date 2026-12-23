@@ -61,8 +61,8 @@ export function getGradeObjections(scope: 'PENDING' | 'OTHER') {
   return apiGet<{ ok: boolean; rows: GradeObjectionRow[] }>(`/admin/grade-objections?status=${scope}`);
 }
 
-export function reviewGradeObjection(id: number, decision: 'ACCEPTED' | 'REJECTED', note: string) {
-  return apiPost<{ ok: boolean; error?: string }>('/admin/grade-objections/review', { id, decision, note });
+export function reviewGradeObjection(id: number, decision: 'ACCEPTED' | 'REJECTED', note: string, newGrade?: number | null) {
+  return apiPost<{ ok: boolean; error?: string }>('/admin/grade-objections/review', { id, decision, note, newGrade: newGrade ?? null });
 }
 
 // ── Expert scopes ──

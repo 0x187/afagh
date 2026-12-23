@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { groupedModules, navModules } from '@/routes/admin/admin-modules';
 import { useSession } from '@/lib/session';
 import { cn } from '@/lib/utils';
+import { useDialogA11y } from '@/components/ui/dialog';
 
 /**
  * Admin navigation drawer/sidebar — port of app/admin/AdminNav.tsx.
@@ -36,6 +37,10 @@ export function AdminNav() {
   const location = useLocation();
   const pathname = location.pathname;
   const [open, setOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  // Mobile drawer is a modal dialog (Escape/trap/restore); on lg+ the same
+  // element is a permanent sidebar, so the hook only engages while open.
+  useDialogA11y(drawerRef, open, () => setOpen(false));
   const [q, setQ] = useState('');
 
   // Close on route change; Escape closes; body scroll locks while open.
@@ -94,6 +99,8 @@ export function AdminNav() {
 
       {/* Mobile: full drawer controlled by `open`. Desktop: permanent sticky sidebar. */}
       <div
+        ref={drawerRef}
+        tabIndex={-1}
         className={cn('print:hidden', open ? 'fixed inset-0 z-50' : 'hidden', 'lg:static lg:inset-auto lg:z-auto lg:block lg:shrink-0')}
         {...(open ? { role: 'dialog', 'aria-modal': true as const, 'aria-label': 'منوی مدیریت' } : {})}
       >

@@ -31,6 +31,7 @@ func (a *App) buildInfra(ctx context.Context) error {
 
 	a.store = session.NewStore(database.Pool)
 	a.settings = settings.New(database.Pool, settings.PhaseOneDefs)
+	a.store.SetSettings(a.settings) // STUDENT_FORCE_PASSWORD_CHANGE
 
 	if a.Cfg.RedisURL != "" {
 		opt, err := redis.ParseURL(a.Cfg.RedisURL)

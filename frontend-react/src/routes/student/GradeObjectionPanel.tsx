@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Modal } from '@/components/ui/dialog';
 
 import { faDigits, faNumber } from '@/lib/fa';
 import { createReviewRequest } from '@/lib/online-exam-api';
@@ -258,7 +259,7 @@ export function GradeObjectionPanel({ terms, existing }: {
       </div>
 
       {openRow && open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setOpen(null)}>
+        <Modal label="اعتراض به نمره" onClose={() => setOpen(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-4 shadow-xl dark:bg-slate-900" onClick={(e) => e.stopPropagation()}>
             <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
               {mode === 'OBJECTION' ? 'اعتراض به نمرهٔ موقت' : 'درخواست بازبینی برگه'} — {openRow.title}{' '}
@@ -314,7 +315,7 @@ export function GradeObjectionPanel({ terms, existing }: {
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
 
       {done ? (

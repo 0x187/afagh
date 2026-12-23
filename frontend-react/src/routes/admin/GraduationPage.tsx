@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { GraduationCap, RefreshCw, X } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 
@@ -508,7 +509,7 @@ function DossierDrawer({ d, steps, busy, onClose, onDossier, onMsg }: {
   const ministry = a.note?.startsWith('کد صحت') ? a.note.replace('کد صحت: ', '') : '';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-start bg-black/40" dir="rtl" onClick={onClose}>
+    <Modal label="پروندهٔ فارغ‌التحصیلی" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex justify-start bg-black/40">
       <div className="h-full w-full max-w-3xl space-y-3 overflow-y-auto bg-background p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between">
           <div>
@@ -738,6 +739,6 @@ function DossierDrawer({ d, steps, busy, onClose, onDossier, onMsg }: {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </Modal>
   );
 }

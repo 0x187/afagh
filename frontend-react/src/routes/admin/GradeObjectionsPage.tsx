@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { faDigits } from '@/lib/fa';
+import { faDigits, toEnDigits } from '@/lib/fa';
 import { getGradeObjections, reviewGradeObjection, type GradeObjectionRow } from '@/lib/admin-modules6-api';
 
 // ═══ بررسی اعتراض به نمره — port of admin/grade-objections ═══
@@ -34,6 +34,7 @@ export function GradeObjectionsPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [reviewId, setReviewId] = useState<number | null>(null);
   const [note, setNote] = useState('');
+  const [newGrade, setNewGrade] = useState('');
   const [busy, setBusy] = useState(false);
 
   const openQ = useQuery({ queryKey: ['grade-objections', 'PENDING'], queryFn: () => getGradeObjections('PENDING') });
@@ -46,13 +47,15 @@ export function GradeObjectionsPage() {
     setMsg(null);
     setBusy(true);
     try {
-      const r = await reviewGradeObjection(id, decision, note);
+      const parsed = newGrade.trim() === '' ? null : Number(toEnDigits(newGrade));
+      const r = await reviewGradeObjection(id, decision, note, decision === 'ACCEPTED' ? parsed : null);
       if (!r.ok) {
         setMsg(r.error ?? 'خطا در ثبت بررسی.');
         return;
       }
       setReviewId(null);
       setNote('');
+      setNewGrade('');
       setMsg(decision === 'ACCEPTED' ? 'اعتراض پذیرفته شد ✅' : 'اعتراض رد شد.');
       void qc.invalidateQueries({ queryKey: ['grade-objections'] });
     } catch (e) {
@@ -87,7 +90,7 @@ export function GradeObjectionsPage() {
           ) : open.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">اعتراض بازی نیست ✅</p>
           ) : (
-            open.map((o) => <ObjectionCard key={o.id} o={o} reviewId={reviewId} setReviewId={setReviewId} note={note} setNote={setNote} busy={busy} doReview={doReview} />)
+            open.map((o) => <ObjectionCard key={o.id} o={o} reviewId={reviewId} setReviewId={setReviewId} note={note} setNote={setNote} newGrade={newGrade} setNewGrade={setNewGrade} busy={busy} doReview={doReview} />)
           )}
         </CardContent>
       </Card>
@@ -136,10 +139,12 @@ function ObjectionCard(props: {
   setReviewId: (v: number | null) => void;
   note: string;
   setNote: (v: string) => void;
+  newGrade: string;
+  setNewGrade: (v: string) => void;
   busy: boolean;
   doReview: (id: number, decision: 'ACCEPTED' | 'REJECTED') => void;
 }) {
-  const { o, reviewId, setReviewId, note, setNote, busy, doReview } = props;
+  const { o, reviewId, setReviewId, note, setNote, newGrade, setNewGrade, busy, doReview } = props;
   const reviewing = reviewId === o.id;
   return (
     <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3 dark:border-amber-900 dark:bg-amber-950/20">
@@ -163,14 +168,26 @@ function ObjectionCard(props: {
             rows={2}
             className="w-full rounded-xl border border-border bg-background px-2 py-1.5 text-sm"
           />
+          <label className="block text-xs font-bold">
+            نمرهٔ جدید (فقط برای پذیرش، ۰ تا ۲۰)
+            <input
+              value={newGrade}
+              onChange={(e) => setNewGrade(toEnDigits(e.target.value))}
+              inputMode="decimal"
+              dir="ltr"
+              placeholder="0–20"
+              aria-label="نمرهٔ جدید"
+              className="mt-1 w-32 rounded-xl border border-border bg-background px-2 py-1.5 text-sm"
+            />
+          </label>
           <div className="flex gap-2">
-            <Button size="sm" disabled={busy || note.trim().length < 3} onClick={() => doReview(o.id, 'ACCEPTED')}>
+            <Button size="sm" disabled={busy || note.trim().length < 3 || newGrade.trim() === ''} onClick={() => doReview(o.id, 'ACCEPTED')}>
               پذیرفته شد
             </Button>
             <Button size="sm" variant="destructive" disabled={busy || note.trim().length < 3} onClick={() => doReview(o.id, 'REJECTED')}>
               وارد نیست (رد)
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => { setReviewId(null); setNote(''); }}>
+            <Button size="sm" variant="ghost" onClick={() => { setReviewId(null); setNote(''); setNewGrade(''); }}>
               انصراف
             </Button>
           </div>

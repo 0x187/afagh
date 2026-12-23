@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Modal } from '@/components/ui/dialog';
 import { DropCourseButtons } from './DropCourseButtons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -701,7 +702,7 @@ export function StudentEnrollPage() {
 
       {/* Exam-conflict modal */}
       {conflicts ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <Modal label="تداخل امتحانی سبد شما" onClose={() => setConflicts(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg space-y-3 rounded-2xl border border-border bg-card p-5 shadow-2xl">
             <h3 className="flex items-center gap-2 text-sm font-black">
               <AlertTriangle className="size-5 text-amber-500" aria-hidden />
@@ -743,7 +744,7 @@ export function StudentEnrollPage() {
               ) : null}
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

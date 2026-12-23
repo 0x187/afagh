@@ -437,44 +437,44 @@ func (s *Service) ProctorAction(ctx context.Context, user *session.User, examID 
 
 // ── Monitor report (reports list + per-exam report) ──
 
+// MonitorReportExam is one monitor-report list row: the Next
+// MonitorExamListRow fields plus the pre-existing Go aliases
+// (examId/course/attempted/absent/incidents) the React page already uses.
 type MonitorReportExam struct {
-	ExamID    int64      `json:"examId"`
-	Title     string     `json:"title"`
-	Course    string     `json:"course"`
-	Status    string     `json:"status"`
-	StartAt   *time.Time `json:"startAt"`
-	EndAt     *time.Time `json:"endAt"`
-	Enrolled  int        `json:"enrolled"`
-	Attempted int        `json:"attempted"`
-	Absent    int        `json:"absent"`
-	Incidents int        `json:"incidents"`
+	ID             int64      `json:"id"`
+	ExamID         int64      `json:"examId"`
+	Title          string     `json:"title"`
+	Course         string     `json:"course"`
+	CourseTitle    string     `json:"courseTitle"`
+	CourseID       int64      `json:"courseId"`
+	CourseCode     *string    `json:"courseCode"`
+	TermID         int64      `json:"termId"`
+	TermTitle      string     `json:"termTitle"`
+	GroupNumber    int        `json:"groupNumber"`
+	ExamType       string     `json:"examType"`
+	Status         string     `json:"status"`
+	UniversityID   *int64     `json:"universityId"`
+	ProfessorID    *int64     `json:"professorId"`
+	ProfessorIDs   []int64    `json:"professorIds"`
+	ProfessorNames []string   `json:"professorNames"`
+	ProfessorName  *string    `json:"professorName"`
+	StartAt        *time.Time `json:"startAt"`
+	EndAt          *time.Time `json:"endAt"`
+	QuestionCount  int        `json:"questionCount"`
+	Enrolled       int        `json:"enrolled"`
+	Attempts       int        `json:"attempts"`
+	Attempted      int        `json:"attempted"`
+	InProgress     int        `json:"inProgress"`
+	Absent         int        `json:"absent"`
+	Incidents      int        `json:"incidents"`
 }
 
 func (s *Service) ListMonitorReportExams(ctx context.Context, user *session.User, cookie string) ([]MonitorReportExam, error) {
-	exams, err := s.ListExams(ctx, user, cookie)
+	res, err := s.ListMonitorReportExamsFiltered(ctx, user, cookie, MonitorExamFilter{})
 	if err != nil {
 		return nil, err
 	}
-	out := []MonitorReportExam{}
-	for _, e := range exams {
-		row := MonitorReportExam{
-			ExamID: e.ID, Title: e.Title, Course: e.CourseTitle, Status: e.Status,
-			StartAt: e.StartAt, EndAt: e.EndAt,
-		}
-		_ = s.Pool.QueryRow(ctx, `
-			select
-			  (select count(distinct en."studentId") from enrollments en
-			    join online_exam_offerings eo on eo."offeringId"=en."offeringId" and eo."examId"=$1)::int,
-			  (select count(distinct a."studentId") from online_exam_attempts a where a."examId"=$1)::int,
-			  (select count(*) from online_exam_incidents i where i."examId"=$1)::int`, e.ID).
-			Scan(&row.Enrolled, &row.Attempted, &row.Incidents)
-		row.Absent = row.Enrolled - row.Attempted
-		if row.Absent < 0 {
-			row.Absent = 0
-		}
-		out = append(out, row)
-	}
-	return out, nil
+	return res.Rows, nil
 }
 
 type AttemptIssue struct {

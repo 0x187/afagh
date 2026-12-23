@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { AlertTriangle, KeyRound, ScanSearch, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 
@@ -214,7 +215,7 @@ export function AdminRegulationCheckPage() {
       </Card>
 
       {stepUpOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setStepUpOpen(false)} dir="rtl">
+        <Modal label="تأیید دومرحله‌ای" onClose={() => setStepUpOpen(false)} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-1 text-sm font-black"><KeyRound className="size-4" aria-hidden /> تأیید دومرحله‌ای</h2>
@@ -227,7 +228,7 @@ export function AdminRegulationCheckPage() {
               <Button size="sm" disabled={stepUpMut.isPending || !stepUpPassword} onClick={() => stepUpMut.mutate()}>تأیید و اصلاح</Button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

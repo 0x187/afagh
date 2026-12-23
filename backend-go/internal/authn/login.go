@@ -102,7 +102,45 @@ func (s *Service) IssueSessionFor(ctx context.Context, w http.ResponseWriter, us
 
 	s.writeSessionCookie(w, token, ttlSec)
 	s.clearLock(ctx, userID)
-	return u.MustChangePassword == 1, nil
+	// Freshly admitted account with the initial password ⇒ forced change
+	// (pure students follow STUDENT_FORCE_PASSWORD_CHANGE; staff always).
+	// Next issueSessionFor evaluates ALL of the user's roles here.
+	if u.MustChangePassword != 1 {
+		return false, nil
+	}
+	roles := []string{}
+	if rows, err := s.Pool.Query(ctx, `
+		select r.code from user_roles ur join roles r on r.id = ur."roleId"
+		 where ur."userId" = $1`, userID); err == nil {
+		for rows.Next() {
+			var code *string
+			if rows.Scan(&code) == nil && code != nil && *code != "" {
+				roles = append(roles, *code)
+			}
+		}
+		rows.Close()
+	}
+	return session.MustChangeEnforced(roles, s.studentForcePasswordChange(ctx)), nil
+}
+
+// studentForcePasswordChange reads STUDENT_FORCE_PASSWORD_CHANGE
+// (default/error ⇒ true, like getBool(...).catch(() => true)).
+func (s *Service) studentForcePasswordChange(ctx context.Context) bool {
+	getter, ok := s.Settings.(interface {
+		Get(ctx context.Context, key string) (string, error)
+	})
+	if !ok || getter == nil {
+		return true
+	}
+	raw, err := getter.Get(ctx, "STUDENT_FORCE_PASSWORD_CHANGE")
+	if err != nil {
+		return true
+	}
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
 }
 
 // candidateSummaries holds display summaries for the "account selection" page.

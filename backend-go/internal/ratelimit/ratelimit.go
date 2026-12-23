@@ -273,3 +273,18 @@ func Describe(key string) string {
 	}
 	return fmt.Sprintf("%.16s", key)
 }
+
+// Reset ports resetRateLimit(): clears the counter entirely.
+func (l *Limiter) Reset(ctx context.Context, key string) error {
+	rkey := "rl:" + key
+	if l.redisAvailable() {
+		if err := l.rdb.Del(ctx, rkey).Err(); err == nil {
+			return nil
+		}
+		l.tripBreaker()
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.mem, rkey)
+	return nil
+}

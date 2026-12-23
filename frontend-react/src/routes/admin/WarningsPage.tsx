@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { BellRing, Plus, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -326,7 +327,7 @@ function WarnForm({ editing, onClose, onSaved }: { editing: WarningRow | null; o
   const titleText = useMemo(() => (editing ? `ویرایش هشدار #${editing.id}` : 'هشدار زمان‌بندی‌شده جدید'), [editing]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose} dir="rtl">
+    <Modal label="هشدار زمان‌بندی‌شده" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="font-bold">{titleText}</h2>
@@ -392,6 +393,6 @@ function WarnForm({ editing, onClose, onSaved }: { editing: WarningRow | null; o
           <Button size="sm" onClick={() => void save()} disabled={busy}>{busy ? 'در حال ذخیره…' : 'ذخیره'}</Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

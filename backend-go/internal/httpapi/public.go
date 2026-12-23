@@ -51,6 +51,8 @@ type LoginShowcase struct {
 	// RememberDays is SESSION_REMEMBER_DAYS for the login checkbox (0166);
 	// 0 hides «این دستگاه را به خاطر بسپار» (rememberDeviceDays in Next).
 	RememberDays int `json:"rememberDays"`
+	// OTPEnabled is LOGIN_OTP_ENABLED (default on); gates the OTP tab.
+	OTPEnabled bool `json:"otpEnabled"`
 }
 
 // PublicAPI public sessionless endpoints.
@@ -189,7 +191,18 @@ func (a *PublicAPI) loginShowcase(c *gin.Context) {
 	if a.Settings != nil {
 		rememberDays = authn.ClampRememberDays(a.Settings.GetNumber(ctx, "SESSION_REMEMBER_DAYS", 30))
 	}
-	empty := LoginShowcase{Universities: []ShowcaseUniversity{}, University: fallbackShowcaseUni, Notices: []ShowcaseNotice{}, Slides: []ShowcaseSlide{}, RememberDays: rememberDays}
+	otpEnabled := true
+	if a.Settings != nil {
+		if raw, err := a.Settings.Get(ctx, "LOGIN_OTP_ENABLED"); err == nil {
+			switch strings.ToLower(strings.TrimSpace(raw)) {
+			case "1", "true", "yes", "on":
+				otpEnabled = true
+			default:
+				otpEnabled = false
+			}
+		}
+	}
+	empty := LoginShowcase{Universities: []ShowcaseUniversity{}, University: fallbackShowcaseUni, Notices: []ShowcaseNotice{}, Slides: []ShowcaseSlide{}, RememberDays: rememberDays, OTPEnabled: otpEnabled}
 
 	unis, err := a.universities(ctx)
 	if err != nil || len(unis) == 0 {
@@ -243,6 +256,7 @@ func (a *PublicAPI) loginShowcase(c *gin.Context) {
 		Notices:      notices,
 		Slides:       slides,
 		RememberDays: rememberDays,
+		OTPEnabled:   otpEnabled,
 	}})
 }
 

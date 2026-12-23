@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { BedDouble, Printer, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -141,7 +142,7 @@ export function AdminDormPage() {
       ) : null}
 
       {printRow ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPrintRow(null)} dir="rtl">
+        <Modal label="کارت سکونت خوابگاه" onClose={() => setPrintRow(null)} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md space-y-4 rounded-2xl bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="space-y-2 rounded-xl border-2 border-slate-700 p-5 text-center">
               <div className="text-lg font-bold">کارت سکونت خوابگاه</div>
@@ -166,7 +167,7 @@ export function AdminDormPage() {
               <Button size="sm" onClick={() => window.print()}>چاپ</Button>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );
@@ -225,7 +226,7 @@ function DormForm({ editing, onClose, onSaved }: { editing: DormRow | null; onCl
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose} dir="rtl">
+    <Modal label="سکونت خوابگاهی" onClose={onClose} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 className="font-bold">{editing ? `ویرایش سکونت #${editing.id}` : 'سکونت خوابگاهی جدید'}</h2>
@@ -295,6 +296,6 @@ function DormForm({ editing, onClose, onSaved }: { editing: DormRow | null; onCl
           <Button size="sm" onClick={() => void save()} disabled={busy}>{busy ? 'در حال ذخیره…' : 'ذخیره'}</Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

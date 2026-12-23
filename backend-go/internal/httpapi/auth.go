@@ -34,6 +34,8 @@ func (a *AuthAPI) currentToken(c *gin.Context) string {
 
 func (a *AuthAPI) Register(r gin.IRouter) {
 	r.POST("/auth/login", a.login)
+	r.POST("/auth/login-otp/request", a.loginOTPRequest)
+	r.POST("/auth/login-otp", a.loginOTP)
 	r.POST("/auth/choose-account", a.chooseAccount)
 	r.POST("/auth/logout", a.logout)
 	r.POST("/auth/change-password", a.changePassword)

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import { FileSignature, Printer, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -165,7 +166,7 @@ export function PayrollDecreesPage() {
       </Card>
 
       {detail ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" dir="rtl">
+        <Modal label="جزئیات ابلاغ" onClose={() => setDetail(null)} dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <Card className="max-h-[90vh] w-full max-w-2xl overflow-y-auto">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center justify-between text-sm">
@@ -200,7 +201,7 @@ export function PayrollDecreesPage() {
               </table>
             </CardContent>
           </Card>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

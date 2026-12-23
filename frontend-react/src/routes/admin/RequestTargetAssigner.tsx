@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { Modal } from '@/components/ui/dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { assignRequestTarget } from '@/lib/comms-api';
@@ -115,13 +116,8 @@ export function RequestTargetAssigner({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="تخصیص هدف درخواست"
-        className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-2xl dark:bg-slate-800"
-      >
+    <Modal label="تخصیص هدف درخواست" onClose={() => setIsOpen(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-2xl dark:bg-slate-800">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
             <span aria-hidden="true">🎯</span> تخصیص هدف درخواست
@@ -254,6 +250,6 @@ export function RequestTargetAssigner({
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

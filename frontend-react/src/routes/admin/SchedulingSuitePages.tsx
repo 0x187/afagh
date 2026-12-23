@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Modal } from '@/components/ui/dialog';
 import {
   AlertTriangle,
   CalendarClock,
@@ -985,13 +986,7 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
       )}
 
       {availProf ? (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-foreground/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="فرم حضور استاد"
-          onClick={() => setAvailProfId(null)}
-        >
+        <Modal label="فرم حضور استاد" onClose={() => setAvailProfId(null)} className="fixed inset-0 z-[70] flex items-center justify-center bg-foreground/50 p-4">
           <div
             className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
             onClick={(e) => e.stopPropagation()}
@@ -1032,7 +1027,7 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
               </p>
             </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );
