@@ -226,62 +226,35 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
         </Link>
       </div>
 
-      {/* Header Profile Card — در موبایل فشرده: زیرنویس توضیحی و برچسب‌های
-          اضافی پنهان‌اند تا فقط عنوان + نیمسال + نام و سقف بماند. */}
-      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-indigo-700/50 space-y-3 sm:space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight">
-              
-              <span aria-hidden="true">🗓️</span> فرم اعلام ساعات حضور و اولویت‌های تدریس
-            </h1>
-            <p className="hidden sm:block mt-1 text-xs text-indigo-200">ساعات حضور خود را برای نیمسال انتخاب‌شده ثبت کنید تا در برنامه‌ریزی دروس لحاظ شود.</p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link prefetch={false} href="/professor/schedule" className="px-3.5 py-2 rounded-xl bg-indigo-700/80 hover:bg-indigo-600 text-white font-bold text-xs border border-indigo-500/50 transition">
-              
-              <span aria-hidden="true">🗓️</span> برنامه هفتگی من
-            </Link>
-          </div>
-        </div>
-
-        {/* Selected Term & Profile Summary — در موبایل یک‌ستونه و فشرده */}
-        <div className="bg-white/10 backdrop-blur-md p-3 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 text-2xs sm:text-xs">
-          <div>
-            <label className="text-indigo-200 font-bold block mb-1">نیمسال تحصیلی مقصد:</label>
-            <select
-              value={selectedTermId}
-              onChange={e => setSelectedTermId(Number(e.target.value))}
-              className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-3 py-1.5 font-bold"
-            >
-              {terms.map(t => (
-                <option key={t.id} value={t.id}>{t.title} {t.isCurrent ? '(نیمسال جاری)' : ''}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <span className="text-indigo-200 font-bold block mb-1">مشخصات استاد:</span>
-            <div className="font-extrabold text-white">
-              {professor.name}
-              {professor.academicRank || professor.contractType || professor.departmentName
-                ? ` (${[professor.academicRank, professor.contractType ? contractTypeLabel(professor.contractType) : ''].filter(Boolean).join(' — ')})`
-                : ''}
+      {/* انتخاب نیمسال و مشخصات — سربرگ اصلی در صفحهٔ والد */}
+      <div className="card space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3 sm:gap-3 flex-1">
+            <div>
+              <label className="mb-1 block text-2xs font-bold text-slate-500">نیمسال تحصیلی مقصد</label>
+              <select
+                value={selectedTermId}
+                onChange={e => setSelectedTermId(Number(e.target.value))}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              >
+                {terms.map(t => (
+                  <option key={t.id} value={t.id}>{t.title} {t.isCurrent ? '(نیمسال جاری)' : ''}</option>
+                ))}
+              </select>
             </div>
-            {professor.departmentName && (
-              <div className="hidden sm:block text-2xs text-indigo-200 mt-0.5">گروه آموزشی: {professor.departmentName}</div>
-            )}
-          </div>
-
-          <div>
-            <span className="text-indigo-200 font-bold block mb-1">سقف موظفی تدریس در ترم:</span>
-            <div className="font-extrabold text-amber-300">
-              {professor.maxWeeklyUnits > 0
-                ? `سقف موظفی: ${faNum(professor.maxWeeklyUnits)} واحد در هفته`
-                : 'در قرارداد این ترم ثبت نشده'}
+            <div>
+              <span className="mb-1 block text-2xs font-bold text-slate-500">مشخصات استاد</span>
+              <div className="font-bold text-slate-900 dark:text-slate-100">{professor.name}</div>
+              {professor.departmentName && <div className="text-2xs text-slate-500 mt-0.5">گروه آموزشی: {professor.departmentName}</div>}
+            </div>
+            <div>
+              <span className="mb-1 block text-2xs font-bold text-slate-500">سقف موظفی تدریس در ترم</span>
+              <div className="font-bold text-amber-700 dark:text-amber-300">
+                {professor.maxWeeklyUnits > 0 ? `${faNum(professor.maxWeeklyUnits)} واحد در هفته` : 'در قرارداد این ترم ثبت نشده'}
+              </div>
             </div>
           </div>
+          <Link prefetch={false} href="/professor/schedule" className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"><span aria-hidden="true">🗓️</span>&nbsp;برنامه هفتگی من</Link>
         </div>
       </div>
 
@@ -404,7 +377,7 @@ export default function ProfessorAvailabilityClient({ demo = false, professor, t
             disabled={saving || loadingAvail || !selectedTermId}
             className="w-full sm:w-auto justify-center px-6 py-3 sm:py-2.5 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-800 hover:to-emerald-900 text-white font-extrabold text-xs shadow-lg flex items-center gap-2 transition disabled:opacity-50"
           >
-            <span>{saving ? 'در حال ذخیره…' : <><span aria-hidden="true">{"🚀"}</span>{" ثبت ماتریس ساعات حضور (پایگاه داده)"}</>}</span>
+            <span>{saving ? 'در حال ذخیره…' : 'ثبت ساعات حضور پیشنهادی'}</span>
           </button>
         </div>
       </div>

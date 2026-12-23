@@ -168,25 +168,17 @@ export default function LessonPlanEditor({
 
   return (
     <div className="space-y-5 font-sans">
-      {/* Header */}
-      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
-                طرح درس
-              </span>
-              <span className="text-xs text-indigo-200">{initial.courseTitle || `ارائه ${faNum(offeringId)}`}</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight"><span aria-hidden="true">📋</span> تدوین طرح درس نیمسال</h2>
-          </div>
-          <Link prefetch={false}
-            href="/professor/schedule"
-            className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
-          >
-            بازگشت به برنامه هفتگی
-          </Link>
+      <div className="card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-2xs font-bold text-slate-500">درس / ارائه</p>
+          <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-slate-100">{initial.courseTitle || `ارائه ${faNum(offeringId)}`}</p>
         </div>
+        <Link prefetch={false}
+          href="/professor/schedule"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        >
+          بازگشت به برنامه هفتگی
+        </Link>
       </div>
 
       {/* Required banner (pressure only, never a hard block) */}
