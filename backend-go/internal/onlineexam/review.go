@@ -431,35 +431,16 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 	return id, nil
 }
 
-// reviewWindowOpen: grant OR offering term within the last N terms (default 1).
+// reviewWindowOpen delegates to the faithful review-window port.
 func (s *Service) reviewWindowOpen(ctx context.Context, studentID, termID int64) (bool, string) {
-	var granted bool
-	_ = s.Pool.QueryRow(ctx, `select exists(select 1 from review_window_grants
-		where "studentId"=$1 and "validUntil" > now())`, studentID).Scan(&granted)
-	if granted {
+	info := SheetReviewWindow(ctx, s.Pool, s.Settings, studentID, termID)
+	if info.OK {
 		return true, ""
 	}
-	windowTerms := 1
-	if s.Settings != nil {
-		windowTerms = int(s.Settings.GetNumber(ctx, "REVIEW_SHEET_WINDOW_TERMS", 1))
-		if windowTerms < 1 {
-			windowTerms = 1
-		}
+	if info.Reason != nil {
+		return false, *info.Reason
 	}
-	var isCurrent, recent bool
-	err := s.Pool.QueryRow(ctx, `
-		select t."isCurrent" = 1,
-		       t.id in (select id from academic_terms
-		                 where "universityId" is not distinct from t."universityId"
-		                 order by id desc limit $2)
-		  from academic_terms t where t.id=$1`, termID, windowTerms).Scan(&isCurrent, &recent)
-	if err != nil {
-		return true, "" // unknown term → fail-open (reference)
-	}
-	if isCurrent || recent {
-		return true, ""
-	}
-	return false, "طبق آیین‌نامهٔ آموزشی، استاد موظف به نگهداری برگه تا یک نیمسال است و برگهٔ دروسِ نیمسال‌های قبل از مهلت نگهداری دیگر در دسترس نیست. در موارد خاص، آموزش می‌تواند برای شما پنجرهٔ بازبینی برگه باز کند."
+	return false, sheetReviewWindowReason
 }
 
 // ── Staff actions ──

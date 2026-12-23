@@ -1,13 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Printer, ScanLine, ScrollText } from 'lucide-react';
+import { BadgeCheck, Printer, ScrollText } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber } from '@/lib/fa';
 import { getStudentTranscript, type TranscriptRow, type TranscriptTerm } from '@/lib/student-api';
+import { GradeObjectionPanel } from '@/routes/student/GradeObjectionPanel';
+import {
+  ApprovalBlock, LegalSignatureFooter, PrintGuidance, SupervisionRow, ValidityBand, jalaliDate,
+} from '@/routes/student/TranscriptOfficial';
 
 // ═══ Academic transcript — port of student/transcript/page.tsx ═══
 
@@ -161,6 +165,7 @@ export function StudentTranscriptPage() {
               {r.status === 'GRADUATED' ? ' — فارغ‌التحصیل' : ''}
             </button>
           ))}
+          <span className="text-[10px] text-muted-foreground">هر مقطع کارنامهٔ جداگانه و QR جدا دارد.</span>
         </div>
       ) : null}
 
@@ -170,17 +175,40 @@ export function StudentTranscriptPage() {
             <ScrollText className="size-4.5" aria-hidden />
           </span>
           <div>
-            <h1 className="text-sm font-bold">کارنامه کل تحصیلی (نسخهٔ رسمی اداری)</h1>
-            <p className="text-[11px] text-muted-foreground">ریزنمرات، محاسبهٔ آیین‌نامه‌ای و استعلام برخط اصالت</p>
+            <h1 className="text-sm font-bold">کارنامه کل — نسخهٔ مشاهده‌ای</h1>
+            <p className="text-[11px] text-muted-foreground">
+              ریزنمرات قطعی دوره‌های آموزشی — این نسخه <b>فاقد اعتبار اداری (غیرقابل استناد)</b> است
+              {' '}<span className="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] font-bold">دامنه: کل دوره</span>
+            </p>
           </div>
         </div>
-        <Button size="sm" onClick={doPrint} disabled={printing}>
-          <Printer className="size-4" aria-hidden />
-          چاپ کارنامه
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex overflow-hidden rounded-lg border border-slate-300 text-xs font-bold dark:border-slate-600">
+            <span className="bg-slate-800 px-3 py-1.5 text-white">کارنامهٔ کل</span>
+            <Link
+              to={`/student/transcript/term${record ? `?record=${record}` : ''}`}
+              className="border-r border-slate-300 bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
+            >
+              کارنامهٔ نیمسال
+            </Link>
+          </div>
+          <Button size="sm" onClick={doPrint} disabled={printing}>
+            <Printer className="size-4" aria-hidden />
+            چاپ کارنامهٔ کل
+          </Button>
+        </div>
       </div>
 
-      <div className="print-area rounded-xl border-2 border-slate-800 bg-white p-5 text-xs text-slate-900 shadow-xl sm:p-8 dark:border-slate-600">
+      <PrintGuidance />
+
+      <div className="print-area relative rounded-xl border-2 border-slate-800 bg-white p-5 text-xs text-slate-900 shadow-xl sm:p-8 dark:border-slate-600">
+        {!data.qr ? (
+          <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-wrap items-center justify-center gap-10 overflow-hidden opacity-[0.06]">
+            {['غیرقابل استناد', 'غیرقابل استناد', 'غیرقابل استناد', 'غیرقابل استناد'].map((w, i) => (
+              <span key={i} className="-rotate-12 text-4xl font-black">{w}</span>
+            ))}
+          </div>
+        ) : null}
         {/* Header */}
         <div className="mb-4 border-b-2 border-slate-800 pb-4">
           <div className="grid grid-cols-1 items-center gap-3 text-center sm:grid-cols-3">
@@ -204,12 +232,15 @@ export function StudentTranscriptPage() {
               <p className="mt-0.5 text-[10px] text-slate-600">ریزنمرات قطعی دوره‌های آموزشی</p>
             </div>
             <div className="space-y-1 font-mono text-[11px] sm:text-left">
-              <p><span className="font-sans text-slate-500">شمارهٔ پرونده: </span><b>{faDigits(data.student.studentCode)}</b></p>
-              <p><span className="font-sans text-slate-500">مقطع: </span><b>{data.degreeTitle}</b></p>
+              <p><span className="font-sans text-slate-500">شماره پرونده: </span><b>{faDigits(data.student.studentCode)}</b></p>
+              <p><span className="font-sans text-slate-500">تاریخ صدور: </span><b className="font-sans">{jalaliDate(data.generatedAt)}</b></p>
+              <p><span className="font-sans text-slate-500">صفحه: </span><b className="font-sans">۱ از ۱</b></p>
               <p><span className="font-sans text-slate-500">وضعیت: </span><b className="font-sans text-emerald-800">{data.statusLabel}</b></p>
             </div>
           </div>
         </div>
+
+        <ValidityBand data={data} />
 
         {/* Identity */}
         <div className="mb-5 overflow-hidden border border-slate-800">
@@ -243,6 +274,7 @@ export function StudentTranscriptPage() {
                   <span className="mr-2 text-[10px] text-slate-500">({data.regulationPolicy})</span>
                 </td>
               </tr>
+              <SupervisionRow data={data} />
             </tbody>
           </table>
         </div>
@@ -305,58 +337,13 @@ export function StudentTranscriptPage() {
           ) : null}
         </div>
 
-        {/* Authenticity QR */}
-        {data.qr ? (
-          <div className="mt-4 flex flex-wrap items-center gap-4 rounded-xl border border-slate-300 bg-slate-50 p-3">
-            <div
-              className="size-28 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white"
-              dangerouslySetInnerHTML={{ __html: data.qr.svg }}
-            />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="flex items-center gap-1.5 text-xs font-black text-slate-900">
-                <ScanLine className="size-4" aria-hidden />
-                استعلام برخط اصالت این کارنامه
-              </p>
-              <p className="text-[11px] text-slate-600">
-                با اسکن QR یا مراجعه به نشانی زیر، اصالت و خلاصهٔ وضعیت تحصیلی این سند را از سامانه استعلام کنید.
-              </p>
-              <p className="break-all font-mono text-[10px] text-slate-500" dir="ltr">{data.qr.url}</p>
-              <p className="text-[10px] text-slate-500">
-                اعتبار پیوند تا: <b dir="ltr">{faDigits(data.qr.expiresAt.slice(0, 10))}</b>
-              </p>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Legal text and signature */}
-        <div className="mt-6 space-y-4 border-t border-slate-400 pt-3 text-[10px] text-slate-600">
-          <p className="leading-relaxed">
-            <b>تذکر مهم:</b> این کارنامه صرفاً جهت اطلاع از وضعیت تحصیلی دانشجو صادر گردیده و هرگونه خط‌خوردگی
-            یا تغییر در مندرجات آن، سند را از درجهٔ اعتبار ساقط می‌نماید. نمرات دروس توصیفی در مخرج معدل عددی
-            لحاظ نمی‌شوند.
-          </p>
-          <div className="grid grid-cols-3 gap-2 pb-4 pt-6 text-center font-bold text-slate-800">
-            <div>
-              <p>کارشناس امور آموزشی و بایگانی</p>
-              <div className="flex h-12 items-end justify-center text-[9px] text-slate-400">(امضا و تاریخ)</div>
-            </div>
-            <div>
-              <p>محل مهر ادارهٔ کل آموزش دانشگاه</p>
-              <div className="mx-auto mt-2 flex size-16 items-center justify-center rounded-full border border-dashed border-slate-400 text-[9px] text-slate-400">
-                محل مهر
-              </div>
-            </div>
-            <div>
-              <p>مدیر کل امور آموزشی و تحصیلات تکمیلی</p>
-              <div className="flex h-12 items-end justify-center text-[9px] text-slate-400">(امضا و تأیید نهایی)</div>
-            </div>
-          </div>
-        </div>
+        <LegalSignatureFooter data={data} />
       </div>
 
-      <p className="no-print text-center text-[10px] text-muted-foreground">
-        برای چاپ صحیح، در پنجرهٔ چاپ جهت کاغذ را «افقی» و حاشیه را «پیش‌فرض» انتخاب کنید.
-      </p>
+      <div className="no-print space-y-3">
+        <ApprovalBlock data={data} />
+        <GradeObjectionPanel terms={data.objectionPanel.terms} existing={data.objectionPanel.existing} />
+      </div>
     </div>
   );
 }

@@ -169,7 +169,34 @@ export type StudentTranscriptData = {
     gpa: number | null;
     excludedCount: number;
   };
+  generatedAt: string;
   qr: { url: string; svg: string; expiresAt: string } | null;
+  approval: {
+    approved: boolean;
+    approvedRequestId: number | null;
+    pendingTrackingCode: string | null;
+  };
+  supervisionLines: { role: string; label: string; name: string }[];
+  objectionPanel: {
+    terms: ObjectionTerm[];
+    existing: Record<string, { objection?: ObjectionRequestState; review?: ObjectionRequestState }>;
+  };
+};
+
+export type ObjectionRequestState = {
+  id: number; kind: 'OBJECTION' | 'REVIEW'; status: string; reasonText: string;
+  professorReply: string | null; proposedTotal: number | null; regradeNote: string | null;
+  councilDecision: string | null; councilNote: string | null; createdAt: string;
+};
+
+export type ObjectionRow = {
+  enrollmentId: number; code: string; title: string; grade: number | null;
+  gradeStatus: string | null; hasGrade: boolean; isFinalized: boolean; isEquivRow: boolean;
+  reviewWindow: { ok: boolean; granted: boolean; grantUntil: string | null; windowTerms: number } | null;
+};
+
+export type ObjectionTerm = {
+  termTitle: string; termCode: string; isCurrent: boolean; rows: ObjectionRow[];
 };
 
 export async function getStudentTranscript(params?: { record?: number | null; termId?: number | null }): Promise<StudentTranscriptData> {

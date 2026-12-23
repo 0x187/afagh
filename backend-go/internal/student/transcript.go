@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"backend-go/internal/gpa"
 	"backend-go/internal/qr"
@@ -107,23 +108,26 @@ type TranscriptQR struct {
 
 // TranscriptResponse is the transcript document.
 type TranscriptResponse struct {
-	Student          StudentInfo         `json:"student"`
-	University       UniversityInfo      `json:"university"`
-	Records          []RecordOption      `json:"records"`
-	ActiveRecordID   int64               `json:"activeRecordId"`
-	NationalIDMasked string              `json:"nationalIdMasked"`
-	DegreeTitle      string              `json:"degreeTitle"`
-	MajorName        string              `json:"majorName"`
-	EntryYear        int                 `json:"entryYear"`
-	StudyType        string              `json:"studyType"`
-	Status           string              `json:"status"`
-	StatusLabel      string              `json:"statusLabel"`
-	RegulationTitle  string              `json:"regulationTitle"`
-	RegulationPolicy string              `json:"regulationPolicy"`
-	AcademicYears    []AcademicYearBlock `json:"academicYears"`
-	Totals           TranscriptTotals    `json:"totals"`
-	GeneratedAt      string              `json:"generatedAt"`
-	QR               *TranscriptQR       `json:"qr"`
+	Student          StudentInfo             `json:"student"`
+	University       UniversityInfo          `json:"university"`
+	Records          []RecordOption          `json:"records"`
+	ActiveRecordID   int64                   `json:"activeRecordId"`
+	NationalIDMasked string                  `json:"nationalIdMasked"`
+	DegreeTitle      string                  `json:"degreeTitle"`
+	MajorName        string                  `json:"majorName"`
+	EntryYear        int                     `json:"entryYear"`
+	StudyType        string                  `json:"studyType"`
+	Status           string                  `json:"status"`
+	StatusLabel      string                  `json:"statusLabel"`
+	RegulationTitle  string                  `json:"regulationTitle"`
+	RegulationPolicy string                  `json:"regulationPolicy"`
+	AcademicYears    []AcademicYearBlock     `json:"academicYears"`
+	Totals           TranscriptTotals        `json:"totals"`
+	GeneratedAt      string                  `json:"generatedAt"`
+	QR               *TranscriptQR           `json:"qr"`
+	Approval         TranscriptApproval      `json:"approval"`
+	SupervisionLines []SupervisionLine       `json:"supervisionLines"`
+	ObjectionPanel   GradeObjectionPanelData `json:"objectionPanel"`
 }
 
 type regulationConfig struct {
@@ -337,7 +341,7 @@ func (s *Service) GetTranscript(ctx context.Context, userID int64, userName stri
 		EntryYear:      me.EntryYear,
 		Status:         me.Status,
 		StatusLabel:    transcriptStatusFa[me.Status],
-		GeneratedAt:    "",
+		GeneratedAt:    time.Now().UTC().Format(time.RFC3339),
 		AcademicYears:  []AcademicYearBlock{},
 	}
 	if resp.StatusLabel == "" {
@@ -368,7 +372,7 @@ func (s *Service) GetTranscript(ctx context.Context, userID int64, userName stri
 		select e.id, c.code, c.title, coalesce(c.units,0)::int, c."courseType",
 		       c."gradingType", c."affectsGpa", c."minPassedMark",
 		       e.status, e."emergencyWithdrawal", e."gradeValue", e."gradeStatus",
-		       e."hasEvaluated",
+		       e."hasEvaluated", e."samaGradeStatusCode", o."gradesFinalizedAt" is not null,
 		       o."termId", t.title, t."termCode", t."isCurrent"
 		  from enrollments e
 		  join course_offerings o on o.id = e."offeringId"
@@ -388,21 +392,25 @@ func (s *Service) GetTranscript(ctx context.Context, userID int64, userName stri
 		termCode  string
 		isCurrent bool
 	}{}
+	panelExtras := map[int64]panelExtra{}
 	gpaRows := []gpa.Row{}
 	for rows.Next() {
 		var r TranscriptRow
 		var termID int64
 		var termTitle, termCode string
 		var isCurrent, emergency, hasEvaluated int
+		var samaCode *string
+		var offeringFinalized bool
 		if err := rows.Scan(&r.EnrollmentID, &r.Code, &r.Title, &r.Units, &r.CourseType,
 			&r.GradingType, &r.AffectsGpa, &r.CourseMinMark,
 			&r.Status, &emergency, &r.Grade, &r.GradeStatus,
-			&hasEvaluated,
+			&hasEvaluated, &samaCode, &offeringFinalized,
 			&termID, &termTitle, &termCode, &isCurrent); err != nil {
 			return nil, err
 		}
 		r.EmergencyWithdrawal = emergency != 0
 		r.HasEvaluated = hasEvaluated != 0
+		panelExtras[r.EnrollmentID] = panelExtra{samaCode: samaCode, offeringFinalized: offeringFinalized}
 		allRows = append(allRows, struct {
 			row       TranscriptRow
 			termID    int64
@@ -579,9 +587,19 @@ func (s *Service) GetTranscript(ctx context.Context, userID int64, userName stri
 	}
 	resp.Totals = totals
 
-	// Authenticity QR block — a missing key must not break the transcript.
-	if s.Signer != nil && publicBaseURL != "" {
-		if token, expiresAt, err := s.issueTranscriptToken(ctx, userID, me); err == nil {
+	// Approval + supervision team + objection panel (TranscriptView block).
+	resp.Approval = s.transcriptApproval(ctx, me.ID)
+	resp.SupervisionLines = s.supervisionLines(ctx, me.ID)
+	resp.ObjectionPanel = s.buildObjectionPanel(ctx, me.ID, resp.AcademicYears, panelExtras)
+
+	// Authenticity QR — only after VALID_TRANSCRIPT approval (reference);
+	// a missing key must not break the transcript.
+	if resp.Approval.Approved && s.Signer != nil && publicBaseURL != "" {
+		var issuedBy *int64
+		if resp.Approval.ApprovedRequestID != nil {
+			issuedBy = s.issuerUserIDOfRequest(ctx, *resp.Approval.ApprovedRequestID)
+		}
+		if token, expiresAt, err := s.issueTranscriptToken(ctx, userID, me, issuedBy); err == nil {
 			url := strings.TrimRight(publicBaseURL, "/") + "/verify-transcript/" + token
 			if svg, err := qr.SVG(url, qr.Options{Level: "Q", Size: 128, Margin: 4}); err == nil {
 				resp.QR = &TranscriptQR{URL: url, SVG: svg, ExpiresAt: expiresAt}
@@ -658,7 +676,7 @@ func studyTypeFa(v string) string {
 }
 
 // issueTranscriptToken is a port of issueTranscriptToken with a 1-year cap.
-func (s *Service) issueTranscriptToken(ctx context.Context, userID int64, me *Record) (string, string, error) {
+func (s *Service) issueTranscriptToken(ctx context.Context, userID int64, me *Record, issuedByUserID *int64) (string, string, error) {
 	ttlMin := 10080.0
 	if s.Settings != nil {
 		ttlMin = s.Settings.GetNumber(ctx, "TRANSCRIPT_TTL_MINUTES", 10080)
@@ -673,12 +691,17 @@ func (s *Service) issueTranscriptToken(ctx context.Context, userID int64, me *Re
 	if me.UniversityID != nil {
 		uni = *me.UniversityID
 	}
+	iby := int64(0)
+	if issuedByUserID != nil {
+		iby = *issuedByUserID
+	}
 	token, err := s.Signer.Sign(ctx, map[string]any{
 		"uid":  userID,
 		"sid":  me.ID,
 		"sc":   me.StudentCode,
 		"uni":  uni,
 		"kind": "TRANSCRIPT",
+		"iby":  iby,
 	}, int(ttlMin)*60)
 	if err != nil {
 		return "", "", err
