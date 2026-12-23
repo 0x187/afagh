@@ -185,6 +185,7 @@ export type GmCompensatoryData = {
     fullName: string;
     majorName: string;
     compensatoryUnits: number | null;
+    needsCompensatory?: boolean;
     previousMajorCode: string | null;
     previousMajorTitle: string | null;
     previousMajorRelation: string | null;

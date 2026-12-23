@@ -228,12 +228,15 @@ func (s *Service) SaveGrant(ctx context.Context, c *Ctx, studentID, courseID int
 
 // CompensatoryRow is a compensatory student row.
 type CompensatoryRow struct {
-	ID                    int64   `json:"id"`
-	StudentCode           string  `json:"studentCode"`
-	EntryYear             int     `json:"entryYear"`
-	FullName              string  `json:"fullName"`
-	MajorName             string  `json:"majorName"`
-	CompensatoryUnits     *int    `json:"compensatoryUnits"`
+	ID                int64  `json:"id"`
+	StudentCode       string `json:"studentCode"`
+	EntryYear         int    `json:"entryYear"`
+	FullName          string `json:"fullName"`
+	MajorName         string `json:"majorName"`
+	CompensatoryUnits *int   `json:"compensatoryUnits"`
+	// NeedsCompensatory is students.needsCompensatory (0137 mirror of
+	// compensatoryUnits > 0), OR-ed with the units signal like Next.
+	NeedsCompensatory     bool    `json:"needsCompensatory"`
 	PreviousMajorCode     *string `json:"previousMajorCode"`
 	PreviousMajorTitle    *string `json:"previousMajorTitle"`
 	PreviousMajorRelation *string `json:"previousMajorRelation"`
@@ -289,7 +292,8 @@ func (s *Service) GetCompensatory(ctx context.Context, c *Ctx, year *int) (*Comp
 	srows, err := s.DB.Pool.Query(ctx, `
 		select st.id, st."studentCode", st."entryYear", m.name,
 		       coalesce(u."firstName" || ' ' || u."lastName",''),
-		       st."compensatoryUnits", st."previousMajorCode", st."previousMajorTitle",
+		       st."compensatoryUnits", coalesce(st."needsCompensatory", false),
+		       st."previousMajorCode", st."previousMajorTitle",
 		       st."previousMajorRelation", st."honorsOverride"
 		  from students st
 		  join majors m on m.id = st."majorId"
@@ -303,9 +307,13 @@ func (s *Service) GetCompensatory(ctx context.Context, c *Ctx, year *int) (*Comp
 	for srows.Next() {
 		var r CompensatoryRow
 		if err := srows.Scan(&r.ID, &r.StudentCode, &r.EntryYear, &r.MajorName, &r.FullName,
-			&r.CompensatoryUnits, &r.PreviousMajorCode, &r.PreviousMajorTitle,
+			&r.CompensatoryUnits, &r.NeedsCompensatory, &r.PreviousMajorCode, &r.PreviousMajorTitle,
 			&r.PreviousMajorRelation, &r.HonorsOverride); err == nil {
 			r.FullName = strings.TrimSpace(r.FullName)
+			// Source of truth is compensatoryUnits; the flag is its mirror.
+			if r.CompensatoryUnits != nil && *r.CompensatoryUnits > 0 {
+				r.NeedsCompensatory = true
+			}
 			resp.Students = append(resp.Students, r)
 		}
 	}

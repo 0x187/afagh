@@ -183,7 +183,8 @@ func (s *Service) GetChart(ctx context.Context, userID int64, userName string, t
 		return resp, nil
 	}
 	q := `select id, "majorId", "degreeLevelId", "trackId", "versionCode", status,
-	             "entryYearFrom", "entryYearTo", "entryTermId", coalesce("totalRequiredUnits",0)::int
+	             "entryYearFrom", "entryYearTo", "entryTermId", coalesce("totalRequiredUnits",0)::int,
+	             coalesce("catalogKind",'NORMAL')
 	      from curriculum_versions where "majorId" = $1`
 	args := []any{*majorID}
 	if me.UniversityID != nil {
@@ -198,7 +199,8 @@ func (s *Service) GetChart(ctx context.Context, userID int64, userName string, t
 	for vrows.Next() {
 		var v enroll.ResolvableVersion
 		if err := vrows.Scan(&v.ID, &v.MajorID, &v.DegreeLevelID, &v.TrackID, &v.VersionCode,
-			&v.Status, &v.EntryYearFrom, &v.EntryYearTo, &v.EntryTermID, &v.TotalRequiredUID); err == nil {
+			&v.Status, &v.EntryYearFrom, &v.EntryYearTo, &v.EntryTermID, &v.TotalRequiredUID,
+			&v.CatalogKind); err == nil {
 			versions = append(versions, v)
 		}
 	}
