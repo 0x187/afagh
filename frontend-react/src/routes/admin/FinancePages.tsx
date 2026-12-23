@@ -17,6 +17,7 @@ import {
   getStudentFinanceDetail,
   setCourseFinanceType,
 } from '@/lib/admin-api';
+import { FinanceStudentManage } from './FinanceStudentManage';
 
 // ═══ Finance inbox — port of admin/finance ═══
 
@@ -132,7 +133,12 @@ export function AdminStudentFinanceRoute() {
   const { id } = useParams();
   const studentId = Number(id ?? 0);
   if (!studentId) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">شناسهٔ دانشجو نامعتبر است.</CardContent></Card>;
-  return <AdminStudentFinancePage studentId={studentId} />;
+  return (
+    <div className="space-y-3">
+      <AdminStudentFinancePage studentId={studentId} />
+      <FinanceStudentManage studentId={studentId} />
+    </div>
+  );
 }
 
 export function AdminStudentFinancePage({ studentId }: { studentId: number }) {

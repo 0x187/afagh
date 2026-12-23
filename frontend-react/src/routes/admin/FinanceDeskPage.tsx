@@ -1,8 +1,8 @@
 // ═══ Finance desk — port of admin/finance/desk ═══
 // Search, pay-only quick payment, full student desk (identity, KPIs,
 // per-term balances, clearance, fish payment + receipt, recent ledger with
-// reversal). The discount/cheque/loan operational panel links to the
-// existing manage/welfare pages.
+// reversal) + embedded discount/sponsorship/cheque/loan/formula editing
+// (FinanceStudentManage, port of Next FinanceStudentClient).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getStudentFinanceDetail } from '@/lib/admin-api';
+import { FinanceStudentManage } from './FinanceStudentManage';
 import { faDigits, faNumber } from '@/lib/fa';
 import {
   getDeskExtra, isoToJalaliFa, jalaliInputToIso, recordDeskLedger, recordDeskReversal,
@@ -772,6 +773,10 @@ function StudentDesk({ studentId }: { studentId: number }) {
           </div>
         </CardContent>
       </Card>
+
+      <div id="desk-manage" className="scroll-mt-4">
+        <FinanceStudentManage studentId={studentId} />
+      </div>
 
       <SettingsTiles />
     </div>
