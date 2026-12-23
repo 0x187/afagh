@@ -362,3 +362,74 @@ export async function updateResearchArea(input: {
 export async function deactivateResearchArea(id: number): Promise<void> {
   await apiPost('/professor/thesis-research-areas/deactivate', { id });
 }
+
+// ── Curriculum coverage / planning mode / course modes ──
+
+export type CoverageRow = {
+  majorId: number;
+  degreeLevelId: number;
+  majorCode: string | null;
+  majorName: string;
+  degreeTitle: string;
+  students: number;
+  covered: number;
+  uncovered: number;
+  uncoveredFrom: number | null;
+  uncoveredTo: number | null;
+  published: number;
+  draft: number;
+  archived: number;
+  inProgress: number;
+  publishedFrom: number | null;
+  publishedTo: number | null;
+  newestDraftId: number | null;
+  planningModes: string[];
+};
+
+export async function getCurriculumCoverage(): Promise<{
+  universityTitle: string; rows: CoverageRow[]; studentsWithoutMajor: number;
+}> {
+  const res = await apiGet<{
+    ok: boolean;
+    data: { universityTitle: string; rows: CoverageRow[]; studentsWithoutMajor: number };
+  }>('/admin/curriculum/coverage');
+  return res.data;
+}
+
+export async function getPlanningMode(versionId: number): Promise<{
+  versionId: number; planningMode: string; status: string;
+}> {
+  const res = await apiGet<{
+    ok: boolean; data: { versionId: number; planningMode: string; status: string };
+  }>(`/admin/curriculum/planning-mode?versionId=${versionId}`);
+  return res.data;
+}
+
+export async function setPlanningMode(versionId: number, planningMode: string): Promise<string> {
+  const res = await apiPost<{ ok: boolean; message: string }>('/admin/curriculum/planning-mode', {
+    versionId, planningMode,
+  });
+  return res.message;
+}
+
+export type CourseMode = {
+  id: number;
+  code: string;
+  title: string;
+  appliesTuition: number;
+  note: string | null;
+  universityId: number | null;
+};
+
+export async function getCourseModes(): Promise<CourseMode[]> {
+  const res = await apiGet<{ ok: boolean; data: { rows: CourseMode[] } }>('/admin/course-modes');
+  return res.data.rows;
+}
+
+export async function saveCourseMode(input: Partial<CourseMode>): Promise<void> {
+  await apiPost('/admin/course-modes', input);
+}
+
+export async function deleteCourseMode(id: number): Promise<void> {
+  await apiPost('/admin/course-modes/delete', { id });
+}

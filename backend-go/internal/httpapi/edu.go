@@ -51,6 +51,14 @@ func (a *EduAPI) Register(r gin.IRouter) {
 	r.POST("/professor/thesis-research-areas", a.eduProfessorResearchAreaCreate)
 	r.POST("/professor/thesis-research-areas/update", a.eduProfessorResearchAreaUpdate)
 	r.POST("/professor/thesis-research-areas/deactivate", a.eduProfessorResearchAreaDeactivate)
+
+	// ── Wave E: curriculum planning mode/coverage + course modes ──
+	r.GET("/admin/curriculum/coverage", a.eduCurriculumCoverage)
+	r.GET("/admin/curriculum/planning-mode", a.eduCurriculumPlanningModeGet)
+	r.POST("/admin/curriculum/planning-mode", a.eduCurriculumPlanningModeSet)
+	r.GET("/admin/course-modes", a.eduCourseModes)
+	r.POST("/admin/course-modes", a.eduCourseModeSave)
+	r.POST("/admin/course-modes/delete", a.eduCourseModeDelete)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -567,4 +575,106 @@ func (a *EduAPI) eduStudentThesisAttachmentUpload(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "docId": id})
+}
+
+// ── Curriculum coverage / planning mode / course modes ──
+
+func (a *EduAPI) eduCurriculumCoverage(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT"})
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.CurriculumCoverage(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduCurriculumPlanningModeGet(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT"})
+	if user == nil {
+		return
+	}
+	versionID, _ := strconv.ParseInt(c.Query("versionId"), 10, 64)
+	data, err := a.Svc.CurriculumPlanningModeGet(c.Request.Context(), versionID)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduCurriculumPlanningModeSet(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT"})
+	if user == nil {
+		return
+	}
+	var in struct {
+		VersionID    int64  `json:"versionId"`
+		PlanningMode string `json:"planningMode"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.VersionID <= 0 {
+		eduBadRequest(c)
+		return
+	}
+	msg, err := a.Svc.CurriculumPlanningModeSet(c.Request.Context(), in.VersionID, in.PlanningMode)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "message": msg})
+}
+
+var eduCourseModeRoles = []string{"ADMIN", "FINANCE_EXPERT", "FINANCE"}
+
+func (a *EduAPI) eduCourseModes(c *gin.Context) {
+	user := a.requireRoles(c, eduCourseModeRoles)
+	if user == nil {
+		return
+	}
+	rows, err := a.Svc.CourseModesList(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"rows": rows}})
+}
+
+func (a *EduAPI) eduCourseModeSave(c *gin.Context) {
+	user := a.requireRoles(c, eduCourseModeRoles)
+	if user == nil {
+		return
+	}
+	var in edu.CourseMode
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	id, err := a.Svc.CourseModeSave(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "id": id})
+}
+
+func (a *EduAPI) eduCourseModeDelete(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN"})
+	if user == nil {
+		return
+	}
+	var in struct {
+		ID int64 `json:"id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.ID <= 0 {
+		eduBadRequest(c)
+		return
+	}
+	if err := a.Svc.CourseModeDelete(c.Request.Context(), user, a.uniCookie(c), in.ID); err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

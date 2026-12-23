@@ -71,3 +71,25 @@ func TestIsPostgraduateDegree(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizePlanningMode(t *testing.T) {
+	if NormalizePlanningMode("COURSE_LIST") != "COURSE_LIST" {
+		t.Fatal("COURSE_LIST")
+	}
+	if NormalizePlanningMode("whatever") != "TERM_MAPPED" {
+		t.Fatal("default TERM_MAPPED")
+	}
+}
+
+func TestTuitionAppliesForMode(t *testing.T) {
+	rows := []CourseMode{{Code: "1", AppliesTuition: 0}, {Code: "2", AppliesTuition: 1}}
+	if TuitionAppliesForMode("1", rows) {
+		t.Fatal("daily exempt")
+	}
+	if !TuitionAppliesForMode("2", rows) {
+		t.Fatal("evening applies")
+	}
+	if !TuitionAppliesForMode("", rows) || !TuitionAppliesForMode("9", rows) || !TuitionAppliesForMode("1", nil) {
+		t.Fatal("fail-closed applies")
+	}
+}

@@ -163,6 +163,7 @@ const StudentThesisSupervisorPage = lazyNamed(() => import('@/routes/student/The
 const ProfessorThesisPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisPage');
 const ProfessorThesisRequestsPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisRequestsPage');
 const ProfessorThesisResearchAreasPage = lazyNamed(() => import('@/routes/professor/ThesisPages'), 'ProfessorThesisResearchAreasPage');
+const AdminCurriculumCoveragePage = lazyNamed(() => import('@/routes/admin/CurriculumCoveragePage'), 'AdminCurriculumCoveragePage');
 
 import { AppShell } from '@/components/shell/AppShell';
 import { PwaRegister } from '@/components/shell/PwaRegister';
@@ -350,6 +351,7 @@ export function App() {
           <Route path="professor/thesis" element={<ProfessorThesisPage />} />
           <Route path="professor/thesis-requests" element={<ProfessorThesisRequestsPage />} />
           <Route path="professor/thesis-research-areas" element={<ProfessorThesisResearchAreasPage />} />
+          <Route path="admin/curriculum/coverage" element={<AdminCurriculumCoveragePage />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

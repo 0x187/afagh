@@ -1223,6 +1223,23 @@ export const ADMIN_MODULES: AdminModule[] = [
     "inNav": true,
     "inGrid": true
   },
+  // Wave E (edu): curriculum coverage
+  {
+    "href": "/admin/curriculum/coverage",
+    "title": "پوشش چارت رشته‌ها",
+    "desc": "کدام رشته/مقطع چارت منتشرشده ندارد و از کدام پیش‌نویس باید شروع کرد",
+    "group": "edu",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT"
+    ],
+    "permissions": [],
+    "accent": "from-indigo-950 to-slate-900 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "🧭",
+    "inNav": false,
+    "inGrid": true
+  },
 ];
 
 /**

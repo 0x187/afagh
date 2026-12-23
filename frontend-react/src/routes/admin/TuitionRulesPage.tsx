@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faNumber } from '@/lib/fa';
+import { CourseModesCard } from '@/routes/admin/CurriculumCoveragePage';
 import {
   deleteTuitionRule,
   getTuitionRules,
@@ -211,6 +212,7 @@ export function AdminTuitionRulesPage() {
           </CardContent>
         </Card>
       </div>
+      <CourseModesCard />
     </div>
   );
 }
