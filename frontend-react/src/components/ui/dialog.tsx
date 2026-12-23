@@ -46,7 +46,9 @@ export function useDialogA11y(
   onClose?: () => void,
 ) {
   const closeRef = React.useRef(onClose);
-  closeRef.current = onClose;
+  React.useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   React.useEffect(() => {
     if (!open) return;
