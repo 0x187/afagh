@@ -20,12 +20,28 @@ import (
 
 const cacheTTL = 15 * time.Second
 
-// Def is one setting definition — equivalent to SettingDef (the Phase 1 subset).
+// SecretMask is shown instead of secret values (SECRET_MASK in
+// settings-shared.ts); secret values are never sent to the browser.
+const SecretMask = "••••••••"
+
+// Option is one allowed value of a select setting.
+type Option struct {
+	Value string
+	Label string
+}
+
+// Def is one setting definition — equivalent to SettingDef in settings.ts.
 type Def struct {
 	Key     string
 	Env     string
+	Group   string
+	Label   string
+	Type    string // text|textarea|url|number|boolean|secret|image|select
 	Default string
+	Help    string
 	EnvOnly bool
+	Hidden  bool
+	Options []Option
 }
 
 // DBReader reads one setting from DB — replaceable for tests without a database.
@@ -61,8 +77,9 @@ type cacheEntry struct {
 
 // Store is the settings service.
 type Store struct {
-	reader DBReader
-	defs   map[string]Def
+	reader  DBReader
+	defs    map[string]Def
+	ordered []Def
 
 	mu    sync.Mutex
 	cache *cacheEntry
@@ -72,6 +89,9 @@ type Store struct {
 func New(pool *pgxpool.Pool, defs []Def) *Store {
 	s := &Store{defs: make(map[string]Def, len(defs))}
 	for _, d := range defs {
+		if _, dup := s.defs[d.Key]; !dup {
+			s.ordered = append(s.ordered, d)
+		}
 		s.defs[d.Key] = d
 	}
 	if pool != nil {
@@ -118,9 +138,10 @@ func (s *Store) Save(ctx context.Context, key, value string) error {
 	if def.EnvOnly {
 		return errors.New("این تنظیم فقط از ENV خوانده می‌شود و در دیتابیس ذخیره نمی‌شود: " + key)
 	}
-	if s.reader == nil {
+	if s.reader == nil || s.pool() == nil {
 		return errors.New("اتصال دیتابیس در دسترس نیست.")
 	}
+	value = NormalizeValue(def, value)
 	if _, err := s.pool().Exec(ctx, `
 		insert into system_settings ("key", value) values ($1,$2)
 		on conflict ("key") do update set value = excluded.value`, key, value); err != nil {
@@ -132,7 +153,7 @@ func (s *Store) Save(ctx context.Context, key, value string) error {
 
 // Delete removes a row (back to default).
 func (s *Store) Delete(ctx context.Context, key string) error {
-	if s.reader == nil {
+	if s.reader == nil || s.pool() == nil {
 		return errors.New("اتصال دیتابیس در دسترس نیست.")
 	}
 	if _, err := s.pool().Exec(ctx, `delete from system_settings where "key" = $1`, key); err != nil {
@@ -142,11 +163,54 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-// AllDefs returns the registered definitions (for the admin panel).
+// AllDefs returns the registered definitions in registration order
+// (Next SETTING_DEFS order, for the admin panel).
 func (s *Store) AllDefs() []Def {
-	out := make([]Def, 0, len(s.defs))
-	for _, d := range s.defs {
-		out = append(out, d)
+	out := make([]Def, len(s.ordered))
+	copy(out, s.ordered)
+	return out
+}
+
+// Def returns one definition by key.
+func (s *Store) Def(key string) (Def, bool) {
+	d, ok := s.defs[key]
+	return d, ok
+}
+
+// Resolved is one setting with its effective value and source
+// (ResolvedSetting in settings.ts).
+type Resolved struct {
+	Def
+	Value  string
+	Source string // db | env | default
+	HasEnv bool
+}
+
+// ResolveAll mirrors resolveAllSettings: non-hidden defs with source.
+// Secret values are NOT masked here; the admin layer masks them before
+// anything reaches the browser (same split as Next page.tsx).
+func (s *Store) ResolveAll(ctx context.Context) []Resolved {
+	rows := s.dbSettings(ctx)
+	out := make([]Resolved, 0, len(s.ordered))
+	for _, def := range s.ordered {
+		if def.Hidden {
+			continue
+		}
+		env := envOf(def)
+		dbv, hasDB := rows[def.Key]
+		if def.EnvOnly {
+			hasDB = false
+		}
+		r := Resolved{Def: def, HasEnv: env != ""}
+		switch {
+		case hasDB && dbv != "":
+			r.Value, r.Source = dbv, "db"
+		case env != "":
+			r.Value, r.Source = env, "env"
+		default:
+			r.Value, r.Source = def.Default, "default"
+		}
+		out = append(out, r)
 	}
 	return out
 }
@@ -221,113 +285,4 @@ func (s *Store) GetBool(ctx context.Context, key string) bool {
 		return true
 	}
 	return false
-}
-
-// PhaseOneDefs defines the Phase 1 keys — key/ENV strings copied verbatim from
-// SETTING_DEFS in settings.ts.
-var PhaseOneDefs = []Def{
-	{Key: "TICKET_TOKEN_SECRET", Env: "TICKET_TOKEN_SECRET", Default: ""},
-	{Key: "BYPASS_CRON_SECRET", Env: "BYPASS_CRON_SECRET", Default: ""},
-	{Key: "CHEQUE_CRON_SECRET", Env: "CHEQUE_CRON_SECRET", Default: ""},
-	{Key: "WORKFLOW_CRON_SECRET", Env: "WORKFLOW_CRON_SECRET", Default: ""},
-	{Key: "SCHED_WARN_CRON_SECRET", Env: "SCHED_WARN_CRON_SECRET", Default: ""},
-	// Canonical cron secret names shared with Next seed-base/scheduler.sh.
-	// FINANCE/WORKFLOW_EVENTS are the names seed-base writes to DB+cron.env;
-	// CHEQUE/WORKFLOW above remain accepted aliases (see cron.Job).
-	{Key: "FINANCE_CRON_SECRET", Env: "FINANCE_CRON_SECRET", Default: ""},
-	{Key: "WORKFLOW_EVENTS_CRON_SECRET", Env: "WORKFLOW_EVENTS_CRON_SECRET", Default: ""},
-	{Key: "GREETINGS_CRON_SECRET", Env: "GREETINGS_CRON_SECRET", Default: ""},
-	{Key: "GRADUATION_SCAN_CRON_SECRET", Env: "GRADUATION_SCAN_CRON_SECRET", Default: ""},
-	{Key: "MSG_LINK_CRON_SECRET", Env: "MSG_LINK_CRON_SECRET", Default: ""},
-	{Key: "BI_CRON_SECRET", Env: "BI_CRON_SECRET", Default: ""},
-	{Key: "EXAM_WEBCAM_CRON_SECRET", Env: "EXAM_WEBCAM_CRON_SECRET", Default: ""},
-	// Payment gateway (cutover) — keys/env copied from settings.ts PAY_*.
-	{Key: "PAY_PROVIDER", Env: "PAYMENT_PROVIDER", Default: ""},
-	{Key: "PAY_TERMINAL_ID", Env: "PAYMENT_TERMINAL_ID", Default: ""},
-	{Key: "PAY_MERCHANT_ID", Env: "PAYMENT_MERCHANT_ID", Default: ""},
-	{Key: "PAY_MERCHANT_KEY", Env: "PAYMENT_MERCHANT_KEY", Default: ""},
-	{Key: "PAY_CALLBACK_URL", Env: "PAYMENT_CALLBACK_URL", Default: ""},
-	{Key: "PAY_SANDBOX", Env: "PAYMENT_SANDBOX", Default: "true"},
-	{Key: "PAY_WAGE_PERCENT", Env: "PAYMENT_WAGE_PERCENT", Default: "0"},
-	{Key: "SCHED_WARN_CHANNELS", Env: "SCHED_WARN_CHANNELS", Default: ""},
-	{Key: "PREVIOUS_TICKET_TOKEN_SECRET", Env: "PREVIOUS_TICKET_TOKEN_SECRET", Default: "", EnvOnly: true},
-	{Key: "SESSION_LOCK_MINUTES", Env: "SESSION_LOCK_MINUTES", Default: "15"},
-	{Key: "SESSION_LOCK_MINUTES_ROLES", Env: "SESSION_LOCK_MINUTES_ROLES", Default: ""},
-	{Key: "SESSION_REAUTH_MINUTES", Env: "SESSION_REAUTH_MINUTES", Default: "30"},
-	{Key: "SESSION_REMEMBER_DAYS", Env: "SESSION_REMEMBER_DAYS", Default: "30"},
-	{Key: "UNIVERSITY_NAME", Env: "AFAGH_UNIVERSITY_NAME", Default: "دانشگاه آفاق"},
-	{Key: "UNIVERSITY_LOGO", Env: "AFAGH_UNIVERSITY_LOGO", Default: ""},
-
-	// ── Enrollment (phase 3) — copied verbatim from the current system's SETTING_DEFS ──
-	{Key: "ENROLLMENT_WINDOW_OPEN", Env: "AFAGH_ENROLLMENT_WINDOW_OPEN", Default: "true"},
-	{Key: "ENROLL_REQUIRE_CURRICULUM_CHART", Env: "AFAGH_ENROLL_REQUIRE_CURRICULUM_CHART", Default: "true"},
-	{Key: "EMERGENCY_WITHDRAW_OPEN", Env: "AFAGH_EMERGENCY_WITHDRAW_OPEN", Default: "false"},
-	{Key: "ENFORCE_TERM_ACTIVATION", Env: "AFAGH_ENFORCE_TERM_ACTIVATION", Default: "false"},
-	{Key: "ENROLLMENT_DEBT_THRESHOLD", Env: "AFAGH_ENROLLMENT_DEBT_THRESHOLD", Default: "0"},
-	{Key: "ENROLLMENT_PAYMENT_POLICY", Env: "AFAGH_ENROLLMENT_PAYMENT_POLICY", Default: "NONE"},
-	{Key: "PAY_PROVIDER", Env: "PAYMENT_PROVIDER", Default: ""},
-	{Key: "PUBLIC_BASE_URL", Env: "AFAGH_PUBLIC_BASE_URL", Default: "http://localhost:8080"},
-	{Key: "TRANSCRIPT_TTL_MINUTES", Env: "TRANSCRIPT_TTL_MINUTES", Default: "10080"},
-	{Key: "EXAM_TICKET_TTL_MINUTES", Env: "EXAM_TICKET_TTL_MINUTES", Default: "180"},
-	{Key: "ENROLL_CONFIRM_TTL_MINUTES", Env: "ENROLL_CONFIRM_TTL_MINUTES", Default: "20160"},
-
-	// ── Virtual class / BBB (phase 3/10) ──
-	{Key: "BBB_URL", Env: "BIGBLUEBUTTON_URL", Default: ""},
-	{Key: "BBB_SECRET", Env: "BIGBLUEBUTTON_SECRET", Default: ""},
-	{Key: "BBB_MODERATOR_PW", Env: "BIGBLUEBUTTON_MODERATOR_PW", Default: ""},
-	{Key: "BBB_ATTENDEE_PW", Env: "BIGBLUEBUTTON_ATTENDEE_PW", Default: ""},
-	{Key: "BBB_AUTO_RECORD", Env: "BIGBLUEBUTTON_AUTO_RECORD", Default: "false"},
-
-	// ── Finance (phase 3) ──
-	{Key: "CHEQUE_REMIND_DAYS", Env: "AFAGH_CHEQUE_REMIND_DAYS", Default: "7"},
-	{Key: "FINANCE_STMT_TTL_MINUTES", Env: "FINANCE_STMT_TTL_MINUTES", Default: "10080"},
-
-	// ── Graduation and thesis (phase 3) ──
-	{Key: "GRAD_MIN_GPA", Env: "GRAD_MIN_GPA", Default: "12"},
-	{Key: "GRAD_REQUIRE_SAJJAD", Env: "GRAD_REQUIRE_SAJJAD", Default: "true"},
-	{Key: "GRAD_REQUIRE_PHOTO", Env: "GRAD_REQUIRE_PHOTO", Default: "true"},
-	{Key: "GRAD_AUTO_SCAN", Env: "GRAD_AUTO_SCAN", Default: "true"},
-	{Key: "GRAD_THESIS_DEGREE_CODES", Env: "GRAD_THESIS_DEGREE_CODES", Default: "MSC,PHD"},
-	{Key: "GRAD_IRANDOC_MAX_SIMILARITY", Env: "GRAD_IRANDOC_MAX_SIMILARITY", Default: "20"},
-	{Key: "GRAD_STAMP_FEE", Env: "GRAD_STAMP_FEE", Default: "0"},
-	{Key: "GRAD_SERIAL_PREFIX", Env: "GRAD_SERIAL_PREFIX", Default: "AF"},
-	{Key: "IRANDOC_BASE_URL", Env: "IRANDOC_BASE_URL", Default: ""},
-	{Key: "IRANDOC_TOKEN", Env: "IRANDOC_TOKEN", Default: ""},
-	{Key: "SAJJAD_BASE_URL", Env: "SAJJAD_BASE_URL", Default: ""},
-	{Key: "SAJJAD_PORTAL_URL", Env: "SAJJAD_PORTAL_URL", Default: "https://portal.saorg.ir"},
-	{Key: "API_TIMEOUT_SECONDS", Env: "API_TIMEOUT_SECONDS", Default: "10"},
-	{Key: "ALUMNI_FEE_TRANSCRIPT", Env: "ALUMNI_FEE_TRANSCRIPT", Default: "0"},
-	{Key: "ALUMNI_FEE_TRANSLATION", Env: "ALUMNI_FEE_TRANSLATION", Default: "0"},
-	{Key: "ALUMNI_FEE_RELEASE", Env: "ALUMNI_FEE_RELEASE", Default: "0"},
-	{Key: "ALUMNI_FEE_DUPLICATE", Env: "ALUMNI_FEE_DUPLICATE", Default: "0"},
-	{Key: "NOTIFY_CHANNELS", Env: "NOTIFY_CHANNELS", Default: "INAPP,SMS"},
-	{Key: "FA_YEAR", Env: "FA_YEAR", Default: ""},
-	{Key: "STUDENT_CARD_VALID_DAYS", Env: "STUDENT_CARD_VALID_DAYS", Default: "365"},
-	{Key: "ENROLL_EXPERT_OVERRIDE", Env: "AFAGH_ENROLL_EXPERT_OVERRIDE", Default: "true"},
-	{Key: "EQUIV_FIXED_TUITION_MODE", Env: "EQUIV_FIXED_TUITION_MODE", Default: "ONCE"},
-
-	// ── Contract and teaching pay (phase 4) ──
-	{Key: "HOURLY_RATE_TMN", Env: "HOURLY_RATE_TMN", Default: "850000"},
-	{Key: "CONTRACT_TAX_PERCENT", Env: "CONTRACT_TAX_PERCENT", Default: "10"},
-	{Key: "CONTRACT_INSURANCE_PERCENT", Env: "CONTRACT_INSURANCE_PERCENT", Default: "7"},
-	{Key: "CONTRACT_MINUTES_PER_UNIT", Env: "CONTRACT_MINUTES_PER_UNIT", Default: "0"},
-
-	// ── Evaluation/performance/notifications (phase 6) ──
-	{Key: "EVAL_FLAG_THRESHOLD", Env: "EVAL_FLAG_THRESHOLD", Default: "3.5"},
-	{Key: "EVAL_TREND_TERMS", Env: "EVAL_TREND_TERMS", Default: "3"},
-	{Key: "PERF_SLA_TARGET", Env: "PERF_SLA_TARGET", Default: "90"},
-	{Key: "PERF_EVAL_TARGET", Env: "PERF_EVAL_TARGET", Default: "4"},
-	{Key: "PERF_SESSION_HOLD_TARGET", Env: "PERF_SESSION_HOLD_TARGET", Default: "90"},
-	{Key: "PERF_INCENTIVE_PERCENT", Env: "PERF_INCENTIVE_PERCENT", Default: "10"},
-	{Key: "BI_STOPWORDS", Env: "BI_STOPWORDS", Default: "و,به,از,که,در,این,آن,با,را,برای,است,بود,شد,هم,نیز,تا,یا,اما,خیلی,بسیار,بر,دارد,می,های,یک,دو,سه,من,او,ما,شما,باید,نمی,کنم,کرد,کردم,کنند,مورد,همه,چون,اگر,روی,بی,هر,چه,می‌شود,بودن,کلاس,استاد,درس"},
-	{Key: "NOTIFY_ENABLED", Env: "NOTIFY_ENABLED", Default: "false"},
-	{Key: "NOTIFY_SIGNATURE", Env: "NOTIFY_SIGNATURE", Default: ""},
-	{Key: "EXAM_GRADE_DEADLINE_DAYS", Env: "EXAM_GRADE_DEADLINE_DAYS", Default: "5"},
-	{Key: "GRADE_EDIT_NOTIFY_BOARD", Env: "GRADE_EDIT_NOTIFY_BOARD", Default: "true"},
-
-	// ── Online exams (migrations 0160–0165, wave B port) ──
-	{Key: "ONLINE_EXAM_DASHBOARD_SHOW", Env: "AFAGH_ONLINE_EXAM_DASHBOARD_SHOW", Default: "1"},
-	{Key: "EXAM_WEBCAM_CRON_SECRET", Env: "EXAM_WEBCAM_CRON_SECRET", Default: ""},
-	{Key: "EXAM_REVIEW_GRADER_PAY_HOURS", Env: "AFAGH_EXAM_REVIEW_GRADER_PAY_HOURS", Default: "2"},
-	{Key: "REVIEW_SHEET_WINDOW_TERMS", Env: "AFAGH_REVIEW_SHEET_WINDOW_TERMS", Default: "1"},
 }

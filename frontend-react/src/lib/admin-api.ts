@@ -156,19 +156,52 @@ export async function getWeeklyBoard(): Promise<WeeklyBoardData> {
   return res.data;
 }
 
-export type AdminSetting = { key: string; value: string; default: string; source: string; isSecret: boolean };
+// SettingView parity with afagh-next settings-shared.ts; secret values arrive masked.
+export type AdminSetting = {
+  key: string;
+  env: string;
+  group: string;
+  label: string;
+  type: 'text' | 'textarea' | 'url' | 'number' | 'boolean' | 'secret' | 'image' | 'select';
+  help?: string;
+  envOnly?: boolean;
+  value: string;
+  source: 'db' | 'env' | 'default';
+  hasEnv: boolean;
+  default: string;
+  options?: { value: string; label: string }[];
+  isSecret: boolean;
+};
 
-export async function getAdminSettings(): Promise<AdminSetting[]> {
-  const res = await apiGet<{ ok: boolean; data: { settings: AdminSetting[] } }>('/admin/settings');
-  return res.data.settings;
+export type AdminSettingsData = { settings: AdminSetting[]; groups: string[] };
+
+export async function getAdminSettings(): Promise<AdminSettingsData> {
+  const res = await apiGet<{ ok: boolean; data: AdminSettingsData }>('/admin/settings');
+  return res.data;
 }
 
-export async function saveAdminSetting(key: string, value: string): Promise<void> {
-  await apiPost('/admin/settings', { key, value });
+export async function saveAdminSetting(key: string, value: string): Promise<string> {
+  const res = await apiPost<{ ok: boolean; message: string }>('/admin/settings', { key, value });
+  return res.message;
 }
 
-export async function resetAdminSetting(key: string): Promise<void> {
-  await apiPost('/admin/settings/reset', { key });
+export async function saveAdminSettingsBatch(values: Record<string, string>): Promise<string> {
+  const res = await apiPost<{ ok: boolean; message: string }>('/admin/settings/batch', { values });
+  return res.message;
+}
+
+export async function resetAdminSetting(key: string): Promise<string> {
+  const res = await apiPost<{ ok: boolean; message: string }>('/admin/settings/reset', { key });
+  return res.message;
+}
+
+export async function uploadAdminLogo(file: File): Promise<string> {
+  const fd = new FormData();
+  fd.set('logo', file);
+  const res = await fetch('/api/v2/admin/settings/logo', { method: 'POST', body: fd, credentials: 'same-origin' });
+  const payload = await res.json().catch(() => null) as { ok?: boolean; error?: string; message?: string } | null;
+  if (!res.ok || !payload?.ok) throw new Error(payload?.error ?? `خطای سرور (${res.status})`);
+  return payload.message ?? 'ارم دانشگاه بارگذاری شد.';
 }
 
 // Admin classroom management (settings) — port of ClassroomManager.

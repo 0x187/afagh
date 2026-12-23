@@ -1,133 +1,376 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RotateCcw, Save, Settings as SettingsIcon } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getAdminSettings, resetAdminSetting, saveAdminSetting } from '@/lib/admin-api';
+import {
+  getAdminSettings,
+  resetAdminSetting,
+  saveAdminSettingsBatch,
+  uploadAdminLogo,
+  type AdminSetting,
+} from '@/lib/admin-api';
 import { ClassroomManager } from './ClassroomManager';
 
-// System settings, ported from admin/settings (keys registered in the Go service).
+// پیکربندی سامانه — port of afagh-next admin/settings (SettingsClient.tsx).
+// Every registered setting is grouped/labeled/edited exactly as in Next;
+// secret values arrive masked (••••••••) and an untouched mask is never saved.
 
-const SETTING_META: Record<string, { group: string; label: string; help: string }> = {
-  PAY_PROVIDER: { group: 'درگاه پرداخت', label: 'درگاه پرداخت', help: 'مثال: BEHPARDAKHT_MELLAT / SAMAN / PARSIAN' },
-  ENROLLMENT_DEBT_THRESHOLD: { group: 'شهریه و امور مالی', label: 'آستانهٔ بدهی مجاز در انتخاب واحد (ریال)', help: 'حداکثر بدهی‌ای که با وجود آن دانشجو مجاز به ثبت‌نامی نهایی است؛ ۰ = تسویه‌کامل لازم است' },
-  ENROLLMENT_PAYMENT_POLICY: { group: 'شهریه و امور مالی', label: 'سیاست قفل مالی انتخاب واحد', help: 'NONE | FIXED_TUITION (شهریهٔ ثابت همان ترم) | ADVANCE_BY_DEGREE (علیالحسابِ مقطع) | PREVIOUS_DEBT_AND_NEW (بدهی قبلی + ثابت یا علیالحساب جدید) — مقدار ناشناخته = NONE' },
+const SECRET_MASK = '••••••••';
+
+const SOURCE_BADGE: Record<AdminSetting['source'], { text: string; cls: string }> = {
+  db: { text: 'تنظیم‌شده در پنل', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+  env: { text: 'از ENV', cls: 'bg-sky-100 text-sky-800 border-sky-300' },
+  default: { text: 'پیش‌فرض', cls: 'bg-slate-100 text-slate-600 border-slate-300' },
 };
 
-function groupOf(key: string): string {
-  if (SETTING_META[key]) return SETTING_META[key].group;
-  if (key.startsWith('BBB_')) return 'کلاس مجازی';
-  if (key.startsWith('CONTRACT_') || key.startsWith('HOURLY_')) return 'قرارداد و حق‌التدریس';
-  if (key.startsWith('EVAL_') || key.startsWith('PERF_') || key.startsWith('BI_')) return 'ارزشیابی و عملکرد';
-  if (key.startsWith('GRAD_') || key === 'SAJJAD_PORTAL_URL') return 'فارغ‌التحصیلی';
-  if (key.startsWith('NOTIFY_')) return 'اعلان‌ها';
-  if (key.startsWith('ENROLL')) return 'انتخاب واحد';
-  if (key.startsWith('TICKET') || key.endsWith('TTL_MINUTES') || key === 'PUBLIC_BASE_URL') return 'توکن‌ها و استعلام';
-  return 'عمومی';
+function LogoUploader({ current, pending, flash }: { current: string; pending: boolean; flash: (ok: boolean, text: string) => void }) {
+  const qc = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const uploadMut = useMutation({
+    mutationFn: (f: File) => uploadAdminLogo(f),
+    onSuccess: async (message) => {
+      flash(true, message);
+      await qc.invalidateQueries({ queryKey: ['admin-settings'] });
+    },
+    onError: (e: Error) => flash(false, e.message),
+  });
+  return (
+    <div className="flex w-full items-center gap-3">
+      <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+        {current ? (
+          <img src={current} alt="ارم فعلی" className="max-h-full max-w-full object-contain" />
+        ) : (
+          <span className="text-[10px] text-muted-foreground">بدون ارم</span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <Input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          disabled={pending || uploadMut.isPending}
+          className="h-8 max-w-56 text-xs"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+        <Button
+          size="sm"
+          disabled={pending || uploadMut.isPending}
+          onClick={() => {
+            if (!file || file.size === 0) return flash(false, 'فایلی انتخاب نشده است.');
+            uploadMut.mutate(file);
+          }}
+        >
+          {uploadMut.isPending ? 'در حال بارگذاری…' : 'بارگذاری ارم'}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function AdminSettingsPage() {
   const qc = useQueryClient();
-  const { data, isLoading, isError } = useQuery({ queryKey: ['admin-settings'], queryFn: getAdminSettings, staleTime: 30_000 });
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => {
-    if (!data) return;
-    setDrafts(Object.fromEntries(data.map((s) => [s.key, s.value])));
-  }, [data]);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['admin-settings'],
+    queryFn: getAdminSettings,
+    staleTime: 30_000,
+  });
+  const settings = useMemo(() => data?.settings ?? [], [data]);
+  const groups = useMemo(() => data?.groups ?? [], [data]);
+
+  const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  const [tab, setTab] = useState<'settings' | 'base'>('settings');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
+
+  // Sync drafts when fresh server data arrives (render-phase adjustment,
+  // same semantics as Next useState initializer + reload).
+  const [syncedData, setSyncedData] = useState<typeof data>(undefined);
+  if (data && data !== syncedData) {
+    setSyncedData(data);
+    setValues(Object.fromEntries(data.settings.map((s) => [s.key, s.value])));
+    setDirty({});
+    setActiveGroup((prev) => prev ?? data.groups[0] ?? null);
+  }
+
+  const flash = (ok: boolean, text: string) => {
+    setToast({ ok, text });
+    setTimeout(() => setToast(null), 5000);
+  };
+
+  const setValue = (key: string, v: string) => {
+    setValues((prev) => ({ ...prev, [key]: v }));
+    setDirty((prev) => ({ ...prev, [key]: true }));
+  };
+
+  const byGroup = useMemo(
+    () => settings.filter((s) => s.group === activeGroup),
+    [settings, activeGroup],
+  );
+  const dirtyCount = Object.values(dirty).filter(Boolean).length;
+
   const saveMut = useMutation({
-    mutationFn: ({ key, value }: { key: string; value: string }) => saveAdminSetting(key, value),
-    onSuccess: async () => {
-      setMsg('ذخیره شد.');
+    mutationFn: (payload: Record<string, string>) => saveAdminSettingsBatch(payload),
+    onSuccess: async (message, payload) => {
+      flash(true, message);
+      setDirty((prev) => {
+        const next = { ...prev };
+        for (const k of Object.keys(payload)) next[k] = false;
+        return next;
+      });
+      setSavedNote('✓ ذخیره شد');
+      setTimeout(() => setSavedNote(null), 5000);
       await qc.invalidateQueries({ queryKey: ['admin-settings'] });
     },
-    onError: (e: Error) => setMsg(e.message),
+    onError: (e: Error) => flash(false, e.message),
   });
+
   const resetMut = useMutation({
     mutationFn: (key: string) => resetAdminSetting(key),
-    onSuccess: async () => {
-      setMsg('بازگشت به پیش‌فرض.');
+    onSuccess: async (message) => {
+      flash(true, message);
       await qc.invalidateQueries({ queryKey: ['admin-settings'] });
     },
-    onError: (e: Error) => setMsg(e.message),
+    onError: (e: Error) => flash(false, e.message),
   });
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof data>>();
-    for (const s of data ?? []) {
-      const g = groupOf(s.key);
-      const list = map.get(g) ?? [];
-      map.set(g, [...list, s]);
+  const pending = saveMut.isPending || resetMut.isPending;
+
+  const handleSaveGroup = () => {
+    const payload: Record<string, string> = {};
+    for (const s of byGroup) {
+      if (s.envOnly || !dirty[s.key]) continue;
+      payload[s.key] = values[s.key] ?? '';
     }
-    return [...map.entries()] as [string, NonNullable<typeof data>][];
-  }, [data]);
+    if (!Object.keys(payload).length) return flash(false, 'تغییری برای ذخیره وجود ندارد.');
+    saveMut.mutate(payload);
+  };
 
   if (isLoading) return <Skeleton className="h-72 w-full" />;
-  if (isError) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">دریافت تنظیمات ناموفق بود (فقط مدیر سامانه).</CardContent></Card>;
-
-  return (
-    <div className="space-y-3">
-      <Card className="border-0 bg-gradient-to-l from-zinc-800 to-slate-700 text-white">
-        <CardContent className="p-5">
-          <h1 className="flex items-center gap-2 text-base font-black"><SettingsIcon className="size-5" aria-hidden /> تنظیمات سامانه</h1>
-          <p className="mt-0.5 text-xs text-zinc-200">کلیدهای پیکربندی‌شده در نسخهٔ Go — مقادیر در دیتابیس ذخیره و کش ۱۵ ثانیه‌ای باطل می‌شود.</p>
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="py-8 text-center text-sm text-muted-foreground">
+          دریافت تنظیمات ناموفق بود (فقط مدیر سامانه).
         </CardContent>
       </Card>
-      {msg ? <div className="rounded-xl border border-border bg-card px-4 py-2 text-xs shadow-xs">{msg}</div> : null}
+    );
+  }
 
-      {grouped.map(([group, list]) => (
-        <Card key={group}>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">{group}</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {list.map((s) => (
-              <div key={s.key} className="flex flex-wrap items-center gap-2">
-                <div className="min-w-52 flex-1">
-                  <p className="text-[11px] font-bold">{SETTING_META[s.key]?.label ?? <span className="font-mono" dir="ltr">{s.key}</span>}</p>
-                  {SETTING_META[s.key] ? <p className="font-mono text-[10px] text-muted-foreground" dir="ltr">{s.key}</p> : null}
-                  {SETTING_META[s.key]?.help ? <p className="text-[10px] text-muted-foreground">{SETTING_META[s.key].help}</p> : null}
-                  <p className="text-[10px] text-muted-foreground">
-                    پیش‌فرض: <span dir="ltr" className="font-mono">{s.default === '' ? '—' : s.default}</span>
-                    {' · منبع: '}
-                    <Badge variant="outline" className="text-[9px]">{s.source}</Badge>
-                  </p>
-                </div>
-                <Input
-                  value={drafts[s.key] ?? ''}
-                  onChange={(e) => setDrafts((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                  className="h-8 max-w-72 font-mono text-[11px]"
-                  dir="ltr"
-                  placeholder={s.isSecret ? '••••••••' : ''}
-                  type={s.isSecret ? 'password' : 'text'}
-                />
-                <Button size="sm" variant="outline" className="h-7" disabled={saveMut.isPending} onClick={() => saveMut.mutate({ key: s.key, value: drafts[s.key] ?? '' })}>
-                  <Save className="size-3.5" aria-hidden /> ذخیره
-                </Button>
-                <Button size="sm" variant="ghost" className="h-7 px-1.5 text-rose-600" disabled={resetMut.isPending} onClick={() => resetMut.mutate(s.key)} title="بازگشت به پیش‌فرض">
-                  <RotateCcw className="size-3.5" aria-hidden />
-                </Button>
-              </div>
-            ))}
+  const selectCls =
+    'h-9 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-50';
+
+  return (
+    <div className="space-y-4" dir="rtl">
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-black">پیکربندی سامانه</CardTitle>
+        </CardHeader>
+        <CardContent className="text-xs leading-6 text-muted-foreground">
+          هیچ نشانی، کلید یا توکنی در کد سامانه ثابت نیست. هر مقدار ابتدا از این پنل خوانده می‌شود؛
+          اگر اینجا تنظیم نشده باشد از <b>متغیر محیطی (ENV)</b> و در نهایت از مقدار پیش‌فرض استفاده می‌شود.
+          مقادیر محرمانه هرگز به مرورگر ارسال نمی‌شوند و به شکل{' '}
+          <span className="font-mono">{SECRET_MASK}</span> نمایش داده می‌شوند.
+        </CardContent>
+      </Card>
+
+      {toast ? (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm font-bold ${
+            toast.ok
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+              : 'border-rose-300 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {toast.text}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap gap-2">
+        {groups.map((g) => {
+          const count = settings.filter((s) => s.group === g).length;
+          const active = activeGroup === g && tab === 'settings';
+          return (
+            <button
+              key={g}
+              type="button"
+              onClick={() => {
+                setActiveGroup(g);
+                setTab('settings');
+              }}
+              className={`rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${
+                active
+                  ? 'border-indigo-700 bg-indigo-700 text-white'
+                  : 'border-border bg-card text-foreground hover:bg-muted'
+              }`}
+            >
+              {g} <span className="opacity-70">({count})</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setTab('base')}
+          className={`rounded-xl border px-4 py-2 text-sm font-bold transition-colors ${
+            tab === 'base'
+              ? 'border-sky-700 bg-sky-700 text-white'
+              : 'border-sky-200 bg-card text-sky-700 hover:bg-sky-50'
+          }`}
+        >
+          🏫 داده‌های پایه (کلاس‌ها)
+        </button>
+        <Link
+          to="/admin/backup"
+          className="rounded-xl border border-emerald-200 bg-card px-4 py-2 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-50"
+        >
+          پشتیبان‌گیری و بازیابی
+        </Link>
+      </div>
+
+      {tab === 'base' ? (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-extrabold">داده‌های پایه (رکوردها)</CardTitle>
+            <p className="text-xs text-muted-foreground">
+              افزودن/ویرایش کلاس‌ها و دیگر موجودیت‌ها — مختص دانشگاه فعال.
+            </p>
+          </CardHeader>
+          <CardContent>
+            <ClassroomManager />
           </CardContent>
         </Card>
-      ))}
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="divide-y divide-border">
+            {byGroup.map((s) => {
+              const badge = SOURCE_BADGE[s.source];
+              return (
+                <div key={s.key} className="p-4 md:flex md:items-start md:gap-6">
+                  <div className="mb-2 md:mb-0 md:w-1/3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold">{s.label}</span>
+                      <Badge variant="outline" className={`text-[10px] ${badge.cls}`}>
+                        {badge.text}
+                      </Badge>
+                      {s.envOnly ? (
+                        <Badge variant="outline" className="border-amber-300 bg-amber-100 text-[10px] text-amber-800">
+                          فقط از تنظیمات سرور
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 font-mono text-[10px] text-muted-foreground" dir="ltr">
+                      {s.key} · {s.env}
+                    </p>
+                    {s.help ? (
+                      <p className="mt-1 text-xs leading-6 text-muted-foreground">{s.help}</p>
+                    ) : null}
+                  </div>
 
-      <details open className="group rounded-2xl border border-border bg-card text-card-foreground shadow-xs">
-        <summary className="flex cursor-pointer select-none list-none items-center justify-between px-5 py-4">
-          <div>
-            <h2 className="text-base font-extrabold">داده‌های پایه (رکوردها)</h2>
-            <p className="text-xs text-muted-foreground">افزودن/ویرایش کلاس‌ها و دیگر موجودیت‌ها — مختص دانشگاه فعال.</p>
+                  <div className="flex flex-1 items-center gap-2">
+                    {s.type === 'image' ? (
+                      <LogoUploader current={values[s.key] ?? ''} pending={pending} flash={flash} />
+                    ) : s.type === 'boolean' ? (
+                      <select
+                        aria-label={s.label}
+                        disabled={s.envOnly || pending}
+                        value={values[s.key] === '1' || values[s.key] === 'true' ? 'true' : values[s.key] ?? 'false'}
+                        onChange={(e) => setValue(s.key, e.target.value)}
+                        className={selectCls}
+                      >
+                        <option value="true">فعال</option>
+                        <option value="false">غیرفعال</option>
+                      </select>
+                    ) : s.type === 'select' ? (
+                      <select
+                        aria-label={s.label}
+                        dir="rtl"
+                        disabled={s.envOnly || pending}
+                        value={values[s.key] ?? s.default}
+                        onChange={(e) => setValue(s.key, e.target.value)}
+                        className={`${selectCls} font-bold`}
+                      >
+                        {(s.options ?? []).map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : s.type === 'textarea' ? (
+                      <textarea
+                        aria-label={s.label}
+                        dir="rtl"
+                        disabled={s.envOnly || pending}
+                        value={values[s.key] ?? ''}
+                        placeholder={s.envOnly ? 'از تنظیمات سرور خوانده می‌شود' : 'خالی = استفاده از مقدار پیش‌فرض'}
+                        onChange={(e) => setValue(s.key, e.target.value)}
+                        rows={3}
+                        className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm leading-7 disabled:opacity-50"
+                      />
+                    ) : (
+                      <Input
+                        aria-label={s.label}
+                        dir="ltr"
+                        type={s.type === 'secret' ? 'password' : s.type === 'number' ? 'number' : 'text'}
+                        disabled={s.envOnly || pending}
+                        value={values[s.key] ?? ''}
+                        placeholder={s.envOnly ? 'از تنظیمات سرور خوانده می‌شود' : 'خالی = استفاده از مقدار پیش‌فرض'}
+                        onChange={(e) => setValue(s.key, e.target.value)}
+                        onFocus={(e) => {
+                          if (s.type === 'secret' && e.target.value === SECRET_MASK) setValue(s.key, '');
+                        }}
+                        className="h-9 font-mono text-xs"
+                      />
+                    )}
+
+                    {!s.envOnly && s.source === 'db' ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={pending}
+                        title="حذف مقدار پنل و بازگشت به ENV/پیش‌فرض"
+                        onClick={() => resetMut.mutate(s.key)}
+                        className="shrink-0"
+                      >
+                        بازنشانی
+                      </Button>
+                    ) : null}
+                    {dirty[s.key] ? (
+                      <span className="shrink-0 text-lg leading-none text-amber-600" title="ذخیره نشده">
+                        ●
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <span className="text-sm text-muted-foreground group-open:hidden">▼ باز کردن</span>
-          <span className="hidden text-sm text-muted-foreground group-open:inline">▲ بستن</span>
-        </summary>
-        <div className="px-5 pb-5">
-          <ClassroomManager />
-        </div>
-      </details>
+
+          <div className="flex items-center justify-between border-t border-border bg-muted/40 p-4">
+            <span className="text-xs text-muted-foreground">
+              {dirtyCount > 0 ? `${dirtyCount} تغییر ذخیره‌نشده` : 'همهٔ تغییرات ذخیره شده‌اند'}
+            </span>
+            <div className="flex items-center gap-3">
+              {savedNote ? <span className="text-xs font-black text-emerald-700">{savedNote}</span> : null}
+              <Button
+                disabled={pending || !byGroup.some((s) => dirty[s.key])}
+                onClick={handleSaveGroup}
+              >
+                {pending ? 'در حال ذخیره…' : 'ذخیرهٔ این بخش'}
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <p className="text-xs leading-6 text-muted-foreground">
+        نکته: مقادیر گروه «زیرساخت» پیش از اتصال به دیتابیس لازم‌اند، بنابراین فقط از طریق فایل{' '}
+        <span className="mx-1 font-mono">.env</span> یا متغیر‌های محیطی داکر قابل تغییرند.
+      </p>
     </div>
   );
 }
