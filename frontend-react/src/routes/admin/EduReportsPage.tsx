@@ -9,13 +9,19 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, toEnDigits } from '@/lib/fa';
 import {
-  exportEduReport, getEduReportOptions, runEduReport,
+  exportEduReport, exportFinanceReport, getEduReportOptions, getReportOptions,
+  runEduReport, runFinanceReport,
   type ReportFilters, type ReportResult,
 } from '@/lib/reports-api';
 
 // ═══ Education reports center — port of admin/reports ═══
 
-type ReportCat = 'students' | 'program' | 'finance' | 'research';
+type ReportCat = 'students' | 'probation' | 'program' | 'exams' | 'classes'
+  | 'finance' | 'finance-tuition' | 'finance-teaching' | 'finance-ops'
+  | 'graduates' | 'council' | 'research';
+
+// تمام دسته‌های مالی — فیلتر scope (FINANCE_CATS در ReportsClient)
+const FINANCE_CATS = new Set<ReportCat>(['finance', 'finance-tuition', 'finance-teaching', 'finance-ops']);
 type CardDef = {
   kind: string; icon: string; title: string; cat: ReportCat; needsTerm?: boolean;
   customs?: { key: string; title: string; type?: 'text' | 'number' | 'select'; options?: { value: string; label: string }[] }[];
@@ -23,87 +29,140 @@ type CardDef = {
 
 const CATEGORIES: { key: ReportCat; label: string }[] = [
   { key: 'students', label: '🧑‍🎓 دانشجویی و فهرست' },
+  { key: 'probation', label: '⚠️ مشروطی و آیین‌نامه' },
   { key: 'program', label: '🗓️ برنامه و نمره' },
-  { key: 'finance', label: '💰 مالی' },
-  { key: 'research', label: '🎓 پژوهش و فارغ‌التحصیلی' },
+  { key: 'exams', label: '📝 امتحانات' },
+  { key: 'classes', label: '🏫 کلاس‌ها و استادان' },
+  { key: 'graduates', label: '🎓 دانش‌آموختگان و مدارک' },
+  { key: 'council', label: '🏛️ شورا و مکاتبات' },
+  { key: 'research', label: '🔬 پژوهش و آزمون جامع' },
+  { key: 'finance', label: '💰 پرداخت و حسابداری' },
+  { key: 'finance-tuition', label: '🎓 شهریهٔ دانشجو' },
+  { key: 'finance-teaching', label: '👨‍🏫 حق‌التدریس و شاخص‌های اساتید' },
+  { key: 'finance-ops', label: '📦 انبار، قرارداد‌ها و پیمانکاران' },
 ];
 
-// Only reports whose logic has been ported to Go; the rest are added in later slices.
+// Full canonical catalog (ALL_REPORT_KINDS, 106 kinds) — cards, categories
+// and titles verbatim from ReportsClient.tsx.
 const CARDS: CardDef[] = [
   { kind: 'active-term', cat: 'students', icon: '🧑‍🎓', title: 'گزارش دانشجویان فعال ترم', needsTerm: true },
   { kind: 'status-summary', cat: 'students', icon: '📊', title: 'گزارش خلاصه وضعیت تحصیلی' },
   { kind: 'by-faculty', cat: 'students', icon: '🏛️', title: 'گزارش به تفکیک دانشکده' },
   { kind: 'by-major', cat: 'students', icon: '📚', title: 'گزارش دانشجویان هر رشته' },
   { kind: 'grade-status', cat: 'students', icon: '📝', title: 'دانشجویان برحسب وضعیت نمره', needsTerm: true },
+  { kind: 'probation', cat: 'probation', icon: '⚠️', title: 'مشروطی‌های ترم', needsTerm: true },
   { kind: 'top', cat: 'program', icon: '🏆', title: 'گزارش نمرات برتر هر رشته' },
   { kind: 'incomplete', cat: 'students', icon: '📋', title: 'تکمیلی دانشجویان (پرونده ناقص)' },
-  { kind: 'graduates', cat: 'research', icon: '🎓', title: 'دانش‌آموختگان' },
+  { kind: 'graduates', cat: 'graduates', icon: '🎓', title: 'دانش‌آموختگان' },
   { kind: 'entries', cat: 'students', icon: '📥', title: 'ورودی‌های جدید' },
   { kind: 'noshow', cat: 'students', icon: '🚫', title: 'عدم مراجعه‌ها' },
   { kind: 'transfers', cat: 'students', icon: '🔀', title: 'میهمان / انتقالی' },
-  { kind: 'tuition', cat: 'finance', icon: '💰', title: 'گزارش شهریه / تراکنش مالی', needsTerm: true },
+  { kind: 'tuition', cat: 'finance-tuition', icon: '💰', title: 'گزارش شهریه / تراکنش مالی', needsTerm: true },
   { kind: 'payesh', cat: 'research', icon: '🗂️', title: 'گزارش پاسخ‌های طرح پایش' },
   { kind: 'jame', cat: 'research', icon: '🧮', title: 'دانشجویان واجد شرایط آزمون جامع' },
-  { kind: 'docs', cat: 'research', icon: '📎', title: 'مدارک دانشجویان' },
-  { kind: 'third-attempt', cat: 'program', icon: '🔁', title: 'دروس بار سوم (مردودی دو بار)', needsTerm: true },
-  { kind: 'empty-rooms', cat: 'program', icon: '🏚', title: 'کلاس‌های خالی', needsTerm: true },
-  { kind: 'weekly-timetable', cat: 'program', icon: '🗓', title: 'برنامه هفتگی کلاس‌ها', needsTerm: true },
-  { kind: 'room-conflicts', cat: 'program', icon: '⚠️', title: 'تداخل برنامه کلاس‌ها', needsTerm: true },
-  { kind: 'low-enrollment', cat: 'program', icon: '📉', title: 'ظرفیت به حدنصاب نرسیده', needsTerm: true },
-  { kind: 'makeup-courses', cat: 'program', icon: '🩹', title: 'دروس جبرانی/پیش‌دانشگاهی' },
-  { kind: 'offered-course-roster', cat: 'students', icon: '👥', title: 'دانشجویان درس ارائه‌شده', needsTerm: true },
-  { kind: 'no-photo', cat: 'students', icon: '📷', title: 'دانشجویان فاقد عکس' },
-  { kind: 'graduates-info', cat: 'research', icon: '🎓', title: 'اطلاعات دانش‌آموختگان' },
-  { kind: 'exam-session-sheet', cat: 'program', icon: '📄', title: 'صورت‌جلسه امتحان', needsTerm: true },
-  { kind: 'seat-numbers', cat: 'program', icon: '💺', title: 'شماره صندلی', needsTerm: true },
-  { kind: 'final-exam-schedule', cat: 'program', icon: '🗓', title: 'برنامه امتحانات پایان ترم', needsTerm: true },
-  { kind: 'grade-entry-report', cat: 'program', icon: '✍️', title: 'ثبت نمره استادان', needsTerm: true },
-  { kind: 'grade-deadline', cat: 'program', icon: '⏰', title: 'زمان‌بندی ثبت نمرات', needsTerm: true },
-  { kind: 'staff-list', cat: 'program', icon: '👨‍🏫', title: 'اساتید', needsTerm: true },
-  { kind: 'staff-courses', cat: 'program', icon: '📚', title: 'استادان مدرس دروس', needsTerm: true },
-  { kind: 'staff-timetable', cat: 'program', icon: '🗓', title: 'برنامه هفتگی اساتید', needsTerm: true },
-  { kind: 'attendance-list', cat: 'program', icon: '📝', title: 'حضور و غیاب', needsTerm: true },
-  { kind: 'status-report', cat: 'students', icon: '📊', title: 'وضعیت دانشجویان' },
-  { kind: 'major-change-report', cat: 'students', icon: '🔀', title: 'تغییر رشته' },
-  { kind: 'status-change-report', cat: 'students', icon: '🔄', title: 'تغییر وضعیت' },
-  { kind: 'gpa-refresh-preview', cat: 'program', icon: '🧮', title: 'به‌روزرسانی معدل نیمسال', needsTerm: true },
-  { kind: 'profile-refresh', cat: 'program', icon: '👤', title: 'به‌روزرسانی نیمرخ تحصیلی' },
-  { kind: 'portal-export', cat: 'research', icon: '📡', title: 'ارسال به پرتال دانش‌آموختگان' },
-  { kind: 'proposals', cat: 'research', icon: '📄', title: 'پروپوزال' },
-  { kind: 'defenses', cat: 'research', icon: '🎤', title: 'لیست دفاعیات' },
-  { kind: 'pending-requests', cat: 'research', icon: '⏳', title: 'درخواست‌های درانتظار' },
-  { kind: 'council-edu', cat: 'research', icon: '🏛', title: 'شورای آموزشی' },
-  { kind: 'letter-templates', cat: 'research', icon: '📝', title: 'قالب‌های مکاتبات' },
-  { kind: 'transcript-card', cat: 'research', icon: '📋', title: 'کارنامه دانشجویان' },
-  { kind: 'exam-entry-card', cat: 'program', icon: '🎫', title: 'کارت ورود به جلسه', needsTerm: true },
-  { kind: 'student-card', cat: 'research', icon: '🪪', title: 'کارت دانشجویی' },
-  { kind: 'study-cert', cat: 'research', icon: '📜', title: 'گواهی اشتغال به تحصیل' },
-  { kind: 'edu-confirm', cat: 'research', icon: '✅', title: 'تاییدیه تحصیلی' },
-  { kind: 'grad-cert', cat: 'research', icon: '🎓', title: 'گواهی پایان تحصیلات' },
-  { kind: 'military-defer', cat: 'research', icon: '🎖', title: 'معافیت تحصیلی' },
+  { kind: 'docs', cat: 'graduates', icon: '📎', title: 'مدارک دانشجویان' },
+  { kind: 'probation-violations', cat: 'probation', icon: '⚠️', title: 'تخلفات مشروطی', needsTerm: true },
+  { kind: 'probation-chains', cat: 'probation', icon: '🔗', title: 'مشروطی متناوب و متوالی', needsTerm: true },
+  { kind: 'unit-cap-violations', cat: 'probation', icon: '📏', title: 'عدم رعایت سقف و کف واحد', needsTerm: true },
+  { kind: 'repeated-courses', cat: 'probation', icon: '🔁', title: 'دروس چندبار اخذشده' },
   { kind: 'student-weekly-conflicts', cat: 'program', icon: '🗓', title: 'تداخل برنامه هفتگی دانشجویان', needsTerm: true },
   { kind: 'student-exam-conflicts', cat: 'program', icon: '📝', title: 'تداخل برنامه امتحانی', needsTerm: true },
-  { kind: 'prereq-violations', cat: 'program', icon: '⛓', title: 'عدم رعایت پیش‌نیاز/هم‌نیاز', needsTerm: true },
-  { kind: 'course-grade-status', cat: 'program', icon: '📋', title: 'وضعیت درس و نمره', needsTerm: true,
-    customs: [{ key: 'gradeStatus', title: 'وضعیت نمره' }, { key: 'samaCode', title: 'کد سما' }] },
+  { kind: 'prereq-violations', cat: 'probation', icon: '⛓', title: 'عدم رعایت پیش‌نیاز/هم‌نیاز', needsTerm: true },
+  { kind: 'course-grade-status', cat: 'probation', icon: '📋', title: 'وضعیت درس و نمره', needsTerm: true, customs: [{ key: 'gradeStatus', title: 'وضع نمره' }, { key: 'samaCode', title: 'کد سما' }] },
   { kind: 'enrollment-pick', cat: 'program', icon: '🧾', title: 'انتخاب واحد دانشجویان', needsTerm: true },
-  { kind: 'probation-violations', cat: 'program', icon: '⚠️', title: 'تخلفات مشروطی' },
-  { kind: 'probation-chains', cat: 'program', icon: '🔗', title: 'مشروطی متناوب و متوالی' },
-  { kind: 'unit-cap-violations', cat: 'program', icon: '📏', title: 'عدم رعایت سقف و کف واحد', needsTerm: true },
-  { kind: 'repeated-courses', cat: 'program', icon: '🔁', title: 'دروس چندبار اخذشده' },
-  { kind: 'top-students', cat: 'program', icon: '🏆', title: 'نفرات برتر (سه ملاک معدل)', customs: [
+  { kind: 'offered-course-roster', cat: 'program', icon: '👥', title: 'دانشجویان درس ارائه‌شده', needsTerm: true },
+  { kind: 'top-students', cat: 'program', icon: '🏆', title: 'نفرات برتر (معدل کل)', customs: [
       { key: 'gpaMode', title: 'ملاک', type: 'select', options: [
         { value: 'OVERALL', label: 'معدل کل' }, { value: 'TERM', label: 'معدل نیمسال' }, { value: 'CUMULATIVE', label: 'معدل تا پایان ترم' }] },
       { key: 'gpaTerm', title: 'ترم ملاک' }, { key: 'gpaTermFrom', title: 'از ترم (اختیاری)' },
       { key: 'topN', title: 'تعداد نفرات (۰=همه)', type: 'number' }] },
-  { kind: 'probation', cat: 'program', icon: '⚠️', title: 'مشروطی‌های ترم (موتور رسمی)', needsTerm: true },
-  { kind: 'graduation-dossiers', cat: 'research', icon: '🎓', title: 'پرونده‌های فراغت', customs: [{ key: 'dossierStatus', title: 'وضعیت (کد یا ALL)' }] },
+  { kind: 'no-photo', cat: 'students', icon: '📷', title: 'دانشجویان فاقد عکس' },
+  { kind: 'graduates-info', cat: 'graduates', icon: '🎓', title: 'اطلاعات دانش‌آموختگان' },
+  { kind: 'status-report', cat: 'students', icon: '📊', title: 'وضعیت دانشجویان' },
+  { kind: 'major-change-report', cat: 'students', icon: '🔀', title: 'تغییر رشته' },
+  { kind: 'status-change-report', cat: 'students', icon: '🔄', title: 'تغییر وضعیت' },
+  { kind: 'gpa-refresh-preview', cat: 'program', icon: '🧮', title: 'به‌روزرسانی معدل نیمسال' },
+  { kind: 'profile-refresh', cat: 'program', icon: '👤', title: 'به‌روزرسانی نیمرخ تحصیلی' },
+  { kind: 'portal-export', cat: 'program', icon: '📡', title: 'ارسال به پرتال' },
+  { kind: 'exam-session-sheet', cat: 'exams', icon: '📄', title: 'صورت‌جلسه امتحان', needsTerm: true },
+  { kind: 'seat-numbers', cat: 'exams', icon: '💺', title: 'شماره صندلی', needsTerm: true },
+  { kind: 'final-exam-schedule', cat: 'exams', icon: '🗓', title: 'برنامه امتحانات پایان ترم', needsTerm: true },
+  { kind: 'grade-entry-report', cat: 'exams', icon: '✍️', title: 'ثبت نمره استادان', needsTerm: true },
+  { kind: 'grade-deadline', cat: 'exams', icon: '⏰', title: 'زمان‌بندی ثبت نمرات', needsTerm: true },
+  { kind: 'empty-rooms', cat: 'classes', icon: '🏚', title: 'کلاس‌های خالی', needsTerm: true },
+  { kind: 'weekly-timetable', cat: 'classes', icon: '🗓', title: 'برنامه هفتگی کلاس‌ها', needsTerm: true },
+  { kind: 'room-conflicts', cat: 'classes', icon: '⚠️', title: 'تداخل برنامه کلاس‌ها', needsTerm: true },
+  { kind: 'low-enrollment', cat: 'classes', icon: '📉', title: 'ظرفیت به حدنصاب نرسیده', needsTerm: true },
+  { kind: 'makeup-courses', cat: 'classes', icon: '🩹', title: 'دروس جبرانی/پیش‌دانشگاهی' },
+  { kind: 'staff-list', cat: 'classes', icon: '👨‍🏫', title: 'اساتید', needsTerm: true },
+  { kind: 'staff-courses', cat: 'classes', icon: '📚', title: 'استادان مدرس دروس', needsTerm: true },
+  { kind: 'staff-timetable', cat: 'classes', icon: '🗓', title: 'برنامه هفتگی اساتید', needsTerm: true },
+  { kind: 'prof-formation-summary', cat: 'classes', icon: '📊', title: 'تشکیل کلاس استادان (خلاصه)', needsTerm: true },
+  { kind: 'prof-formation-detail', cat: 'classes', icon: '📚', title: 'تشکیل کلاس استادان (به تفکیک درس)', needsTerm: true },
+  { kind: 'prof-formation-none', cat: 'classes', icon: '🚫', title: 'استادان بدون جلسهٔ تشکیل‌شده', needsTerm: true },
+  { kind: 'prof-sessions-unformed', cat: 'classes', icon: '⏳', title: 'جلسات تشکیل‌نشده', needsTerm: true, customs: [{ key: 'dateFrom', title: 'از تاریخ' }, { key: 'dateTo', title: 'تا تاریخ' }] },
+  { kind: 'attendance-list', cat: 'classes', icon: '📝', title: 'حضور و غیاب', needsTerm: true },
+  { kind: 'tuition-tariff', cat: 'finance-tuition', icon: '💰', title: 'تعرفه تحصیلی', needsTerm: true },
+  { kind: 'tuition-statement', cat: 'finance-tuition', icon: '🧾', title: 'صورت‌حساب شهریه', needsTerm: true },
+  { kind: 'total-payments', cat: 'finance', icon: '📊', title: 'گزارش کل پرداختی دانشجویان', needsTerm: true },
+  { kind: 'student-payments', cat: 'finance', icon: '🧾', title: 'گزارش پرداختی دانشجویان (تفصیلی)', needsTerm: true },
+  { kind: 'term-payments', cat: 'finance', icon: '💳', title: 'گزارش مبلغ پرداختی نیمسال', needsTerm: true },
+  { kind: 'accounting-voucher', cat: 'finance', icon: '📑', title: 'سند حسابداری (دفتر روزنامه)', needsTerm: true, customs: [{ key: 'voucherNo', title: 'شماره سند' }] },
+  { kind: 'term-financial', cat: 'finance-tuition', icon: '📈', title: 'گزارش مالی نیمسال (تجمیعی)', needsTerm: true },
+  { kind: 'tuition-overview', cat: 'finance-tuition', icon: '🧮', title: 'مدیریت کلان وضعیت شهریه (هر دانشجو)', needsTerm: true },
+  { kind: 'tuition-faculty-detail', cat: 'finance-tuition', icon: '🏛️', title: 'تفصیلی مالی (دانشکده × مقطع)', needsTerm: true },
+  { kind: 'semester-detail', cat: 'finance-tuition', icon: '🧾', title: 'گزارش تفصیلی مالی دانشجویان در نیمسال', needsTerm: true },
+  { kind: 'semester-major-detail', cat: 'finance-tuition', icon: '📐', title: 'گزارش مالی نیمسال (رشته × نیمسال ورود)', needsTerm: true },
+  { kind: 'faculty-financial', cat: 'finance-tuition', icon: '🏢', title: 'گزارش مالی دانشکده‌ها', needsTerm: true },
+  { kind: 'semester-financial', cat: 'finance-tuition', icon: '🧮', title: 'گزارش مالی نیمسال (تجمیع ورودی‌ها)', needsTerm: true },
+  { kind: 'major-financial', cat: 'finance-tuition', icon: '📚', title: 'گزارش مالی نیمسال (مقطع × رشته)', needsTerm: true },
+  { kind: 'sales-report', cat: 'finance', icon: '🧾', title: 'فروش مالی (خدمات آموزشی)', needsTerm: true },
+  { kind: 'income-statement', cat: 'finance', icon: '📈', title: 'صورت سود و زیان', needsTerm: true },
+  { kind: 'costing-report', cat: 'finance', icon: '🧮', title: 'بهای تمام‌شده و حاشیه', needsTerm: true },
+  { kind: 'budget-variance', cat: 'finance', icon: '🎯', title: 'انحراف بودجه', needsTerm: true },
+  { kind: 'balance-sheet', cat: 'finance', icon: '⚖️', title: 'ترکیب مطالبات و تعهدات', needsTerm: true },
+  { kind: 'cash-flow', cat: 'finance', icon: '💧', title: 'صورت جریان نقدی (دریافت و پرداخت)', needsTerm: true },
+  { kind: 'contractor-report', cat: 'finance-ops', icon: '🏗️', title: 'پیمانکاران و قرارداد‌ها', needsTerm: true },
+  { kind: 'contractor-settlement', cat: 'finance-ops', icon: '🧾', title: 'ماه‌حساب پیمانکاران', needsTerm: true },
+  { kind: 'insurance-report', cat: 'finance-ops', icon: '🛡️', title: 'بیمه و کسورات حق‌التدریس', needsTerm: true },
+  { kind: 'legal-report', cat: 'finance-ops', icon: '⚖️', title: 'پرونده‌های حقوقی' },
+  { kind: 'vat-report', cat: 'finance', icon: '🏷️', title: 'مالیات بر ارزش افزوده', needsTerm: true },
+  { kind: 'general-ledger', cat: 'finance', icon: '📚', title: 'ریز دفتر کل', needsTerm: true },
+  { kind: 'daily-journal', cat: 'finance', icon: '📅', title: 'گزارش روزانهٔ مالی', needsTerm: true },
+  { kind: 'inventory-report', cat: 'finance-ops', icon: '📦', title: 'موجودی کالا' },
+  { kind: 'company-expenses', cat: 'finance', icon: '💸', title: 'هزینه‌های شرکت', needsTerm: true },
+  { kind: 'allocation-report', cat: 'finance', icon: '🔀', title: 'تخصیص هزینه‌های مشترک', needsTerm: true },
+  { kind: 'revenue-hierarchy', cat: 'finance', icon: '🏛️', title: 'درآمد به تفکیک سلسله‌مراتب دانشکده/رشته', needsTerm: true },
+  { kind: 'gl-trial-balance', cat: 'finance', icon: '🧮', title: 'تراز آزمایشی دفتر کل', needsTerm: true },
+  { kind: 'gl-balance-sheet', cat: 'finance', icon: '⚖️', title: 'ترازنامه' },
+  { kind: 'gl-income-statement', cat: 'finance', icon: '📈', title: 'صورت سود و زیان', needsTerm: true },
+  { kind: 'defenses', cat: 'research', icon: '🎤', title: 'لیست دفاعیات' },
+  { kind: 'proposals', cat: 'research', icon: '📄', title: 'پروپوزال' },
+  { kind: 'council-edu', cat: 'council', icon: '🏛', title: 'شورای آموزشی', needsTerm: true },
+  { kind: 'letter-templates', cat: 'council', icon: '📄', title: 'قالب‌های مکاتبات' },
+  { kind: 'pending-requests', cat: 'council', icon: '⏳', title: 'درخواست‌های درانتظار' },
+  { kind: 'transcript-card', cat: 'exams', icon: '🎓', title: 'کارنامه دانشجویان' },
+  { kind: 'exam-entry-card', cat: 'exams', icon: '🎟', title: 'کارت ورود به جلسه', needsTerm: true },
+  { kind: 'student-card', cat: 'graduates', icon: '🪪', title: 'کارت دانشجویی' },
+  { kind: 'study-cert', cat: 'graduates', icon: '📜', title: 'گواهی اشتغال به تحصیل' },
+  { kind: 'edu-confirm', cat: 'graduates', icon: '✅', title: 'تاییدیه تحصیلی' },
+  { kind: 'grad-cert', cat: 'graduates', icon: '🎓', title: 'گواهی پایان تحصیلات' },
+  { kind: 'military-defer', cat: 'graduates', icon: '🎖', title: 'معافیت تحصیلی' },
+  { kind: 'finance-worklist', cat: 'finance', icon: '🗂️', title: 'کارتابل مالی (مانده دانشجویان)', customs: [{ key: 'onlyDebtors', title: 'فقط بدهکار (1)' }] },
+  { kind: 'payroll-overview', cat: 'finance-teaching', icon: '💵', title: 'حق‌التدریس اساتید', needsTerm: true },
+  { kind: 'bi-teaching-quality', cat: 'finance-teaching', icon: '🎯', title: 'کیفیت تدریس اساتید (BI)' },
+  { kind: 'bi-facilities', cat: 'finance-teaching', icon: '🏫', title: 'امکانات کلاس‌ها (BI)' },
+  { kind: 'graduation-dossiers', cat: 'graduates', icon: '🎓', title: 'پرونده‌های فراغت‌التحصیل', customs: [{ key: 'dossierStatus', title: 'وضعیت (کد)' }] },
   { kind: 'grade-audit-log', cat: 'program', icon: '📜', title: 'لاگ تغییرات نمرات', needsTerm: true },
+  { kind: 'third-attempt', cat: 'probation', icon: '🔁', title: 'دروس بار سوم (مردودی دو بار)', needsTerm: true },
 ];
 
 const COURSE_LEVEL_KINDS = new Set([
-  'payesh', 'tuition', 'empty-rooms', 'weekly-timetable', 'room-conflicts', 'low-enrollment', 'makeup-courses',
-  'staff-list', 'staff-courses', 'staff-timetable', 'letter-templates',
+  'weekly-timetable', 'room-conflicts', 'empty-rooms', 'low-enrollment', 'makeup-courses',
+  'staff-list', 'staff-courses', 'staff-timetable', 'payesh',
+  'prof-formation-summary', 'prof-formation-detail', 'prof-formation-none', 'prof-sessions-unformed',
+  'tuition-tariff', 'letter-templates', 'payroll-overview', 'bi-teaching-quality',
+  'bi-facilities', 'graduation-dossiers', 'grade-audit-log',
 ]);
 
 const faNum = (v: unknown): string =>
@@ -145,7 +204,12 @@ export type EduReportsPageProps = {
 };
 
 export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
-  const { data: opts, isLoading } = useQuery({ queryKey: ['edu-report-options'], queryFn: getEduReportOptions, staleTime: 60_000 });
+  const scope = props.scope ?? 'edu';
+  const { data: opts, isLoading } = useQuery({
+    queryKey: ['report-options', scope],
+    queryFn: scope === 'finance' ? getReportOptions : getEduReportOptions,
+    staleTime: 60_000,
+  });
 
   const [kind, setKind] = useState(props.initialKind ?? 'active-term');
   const [cat, setCat] = useState<ReportCat>('students');
@@ -165,15 +229,24 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
   const [exporting, setExporting] = useState(false);
   const [err, setErr] = useState('');
 
-  const card = CARDS.find((c) => c.kind === kind);
+  // محدودسازی بر اساس مرکز (scope) + مجوزها (allowedKinds؛ null = مدیر ارشد، همه)
+  const scopeFiltered = CARDS.filter((c) =>
+    scope === 'finance' ? FINANCE_CATS.has(c.cat) : !FINANCE_CATS.has(c.cat));
+  const allowedCards = opts?.allowedKinds
+    ? scopeFiltered.filter((c) => opts.allowedKinds?.includes(c.kind))
+    : scopeFiltered;
+  const card = allowedCards.find((c) => c.kind === kind)
+    ?? (props.singleReport ? CARDS.find((c) => c.kind === kind) : undefined);
+  const kindAllowed = !opts?.allowedKinds || opts.allowedKinds.includes(kind);
   const showStudentFilters = !COURSE_LEVEL_KINDS.has(kind);
   const termValue = term || opts?.latestTerm || '';
 
   const visibleCards = useMemo(() => {
     const needle = toEnDigits(search.trim().toLowerCase());
-    if (!needle) return CARDS;
-    return CARDS.filter((c) => toEnDigits(c.title.toLowerCase()).includes(needle) || c.kind.includes(needle));
-  }, [search]);
+    if (!needle) return allowedCards;
+    return allowedCards.filter((c) => toEnDigits(c.title.toLowerCase()).includes(needle) || c.kind.includes(needle));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, opts, scope]);
   const tabKeys = CATEGORIES.map((c) => c.key).filter((k) => visibleCards.some((c) => c.cat === k));
   const activeCat = tabKeys.includes(cat) ? cat : tabKeys[0];
   const grid = visibleCards.filter((c) => c.cat === activeCat);
@@ -189,7 +262,7 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
     setLoading(true);
     setErr('');
     try {
-      setRes(await runEduReport(kind, { ...filters, page }));
+      setRes(await (scope === 'finance' ? runFinanceReport : runEduReport)(kind, { ...filters, page }));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'خطای نامشخص در اجرای گزارش');
     } finally {
@@ -201,7 +274,7 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
     setExporting(true);
     setErr('');
     try {
-      const { header, lines } = await exportEduReport(kind, { ...filters, page: 1 });
+      const { header, lines } = await (scope === 'finance' ? exportFinanceReport : exportEduReport)(kind, { ...filters, page: 1 });
       const esc = (v: string) => {
         const s = /^[=+\-@|\t\r]/.test(v.trimStart()) ? `'${v}` : v;
         return `"${s.replace(/"/g, '""')}"`;
@@ -248,9 +321,16 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
               ? 'فیلترها را تنظیم کنید و گزارش را اجرا کنید.'
               : 'دانشجویان، وضعیت، نمرات، ورودی‌ها، فارغ‌التحصیلان و پژوهش — صفحه‌بندی‌شده با خروجی CSV'}</p>
             {props.singleReport ? (
-              <Link to="/admin/reports" className="mt-1 inline-block text-[11px] font-bold text-sky-100 underline">
-                ← بازگشت به مرکز گزارش‌ها
+              <Link to={scope === 'finance' ? '/admin/finance/reports' : '/admin/reports'} className="mt-1 inline-block text-[11px] font-bold text-sky-100 underline">
+                ← بازگشت به فهرست گزارش‌ها
               </Link>
+            ) : null}
+            {opts.universityTitle ? (
+              <p className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-sky-100/90">
+                {opts.universityLogoUrl ? <img src={opts.universityLogoUrl} alt="" className="size-5 rounded bg-white object-contain" /> : null}
+                {opts.universityTitle}
+                {opts.signers?.length ? <span className="font-normal text-sky-100/70">— امضاکنندگان: {opts.signers.join(' · ')}</span> : null}
+              </p>
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -280,6 +360,12 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
         </CardContent>
       </Card>
       )}
+
+      {props.singleReport && !kindAllowed ? (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-800 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
+          دسترسی به این گزارش در ماتریس دسترسی‌ها داده نشده است.
+        </p>
+      ) : null}
 
       <Card>
         <CardContent className="space-y-3 pt-4">
@@ -348,6 +434,13 @@ export function AdminEduReportsPage(props: EduReportsPageProps = {}) {
                     </tbody>
                   </table>
                 </div>
+                {opts.signers?.length ? (
+                  <div className="grid gap-2 border-t border-dashed border-border pt-4 text-center text-[11px] font-bold text-muted-foreground" style={{ gridTemplateColumns: `repeat(${opts.signers.length}, minmax(0, 1fr))` }}>
+                    {opts.signers.map((s) => (
+                      <div key={s}><div className="flex h-10 items-end justify-center text-[9px] font-normal">(امضا)</div>{s}</div>
+                    ))}
+                  </div>
+                ) : null}
                 <div className="flex justify-end gap-1">
                   <Button size="sm" variant="outline" className="h-7 text-[10px]" disabled={res.page <= 1 || loading} onClick={() => void run(res.page - 1)}>قبلی</Button>
                   <Button size="sm" variant="outline" className="h-7 text-[10px]" disabled={res.page >= res.totalPages || loading} onClick={() => void run(res.page + 1)}>بعدی</Button>

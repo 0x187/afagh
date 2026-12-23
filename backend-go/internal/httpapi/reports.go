@@ -52,7 +52,12 @@ func (a *AdminAPI) financeReportOptions(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false, "error": "سرویس گزارش در دسترس نیست."})
 		return
 	}
-	opts, err := a.Reports.Options(c.Request.Context(), user, a.uniCookie(c))
+	// scope=finance (finance center routes) selects the finance signer set.
+	signerForm := "edu-report"
+	if len(c.FullPath()) >= 19 && c.FullPath()[:19] == "/admin/finance/repo" {
+		signerForm = "finance-report"
+	}
+	opts, err := a.Reports.Options(c.Request.Context(), user, a.uniCookie(c), signerForm)
 	if err != nil {
 		a.fail(c, err)
 		return
