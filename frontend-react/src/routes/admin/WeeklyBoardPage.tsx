@@ -15,7 +15,13 @@ import { getWeeklyBoard } from '@/lib/admin-api';
 const DAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
 export function AdminWeeklyBoardPage() {
-  const { data, isLoading, isError } = useQuery({ queryKey: ['admin-weekly-board'], queryFn: getWeeklyBoard, staleTime: 60_000 });
+  const [hourFrom, setHourFrom] = useState('');
+  const [hourTo, setHourTo] = useState('');
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['admin-weekly-board', hourFrom, hourTo],
+    queryFn: () => getWeeklyBoard(hourFrom === '' ? null : Number(hourFrom), hourTo === '' ? null : Number(hourTo)),
+    staleTime: 60_000,
+  });
   const [day, setDay] = useState('');
   const [room, setRoom] = useState('');
   const [professor, setProfessor] = useState('');
@@ -102,6 +108,24 @@ export function AdminWeeklyBoardPage() {
               {data.departments.map((d, i) => <option key={`${d.title}-${i}`} value={d.title}>{d.title}</option>)}
             </select>
           </div>
+          <div>
+            <label className="block font-bold">محور زمان از</label>
+            <select value={hourFrom} onChange={(e) => setHourFrom(e.target.value)} className="mt-1 h-8 rounded-lg border border-input bg-transparent px-2">
+              <option value="">تنظیم سامانه{data ? ` (${faDigits(String(data.hourFrom).padStart(2, '0'))}:۰۰)` : ''}</option>
+              {Array.from({ length: 21 }, (_, i) => (
+                <option key={i} value={i}>{faDigits(String(i).padStart(2, '0'))}:۰۰</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold">تا</label>
+            <select value={hourTo} onChange={(e) => setHourTo(e.target.value)} className="mt-1 h-8 rounded-lg border border-input bg-transparent px-2">
+              <option value="">تنظیم سامانه{data ? ` (${faDigits(String(data.hourTo).padStart(2, '0'))}:۰۰)` : ''}</option>
+              {Array.from({ length: 24 }, (_, i) => i + 1).map((i) => (
+                <option key={i} value={i}>{faDigits(String(i).padStart(2, '0'))}:۰۰</option>
+              ))}
+            </select>
+          </div>
           <div className="ms-auto">
             <Button size="sm" onClick={() => window.setTimeout(() => window.print(), 60)}>
               <Printer className="size-4" aria-hidden /> چاپ تخته
@@ -118,7 +142,7 @@ export function AdminWeeklyBoardPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-3">
-          <WeekGrid entries={entries} />
+          <WeekGrid entries={entries} range={{ startMinutes: (data.hourFrom ?? 8) * 60, endMinutes: (data.hourTo ?? 20) * 60 }} />
         </CardContent>
       </Card>
 

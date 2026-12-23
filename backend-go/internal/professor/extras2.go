@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"backend-go/internal/messaging"
 	"backend-go/internal/otp"
+	"backend-go/internal/timeslots"
 )
 
 // ProfDocument is the professor's electronic document.
@@ -483,31 +485,58 @@ func (s *Service) SendClassMessage(ctx context.Context, userID, offeringID int64
 
 // ───────────────────────── Availability ─────────────────────────
 
-// AvailabilityCell is a matrix cell.
+// AvailabilityCell is a matrix cell. StartTime/EndTime carry the slot's own
+// times from the UI so saving stays aligned with the university's
+// SCHEDULE_* slot configuration (Next AvailabilityCell).
 type AvailabilityCell struct {
 	DayIndex  int    `json:"dayIndex"`
 	SlotIndex int    `json:"slotIndex"`
 	Status    string `json:"status"`
+	StartTime string `json:"startTime,omitempty"`
+	EndTime   string `json:"endTime,omitempty"`
 }
 
-var slotTimes = map[int][2]string{
-	1: {"08:00", "10:00"},
-	2: {"10:00", "12:00"},
-	4: {"13:30", "15:30"},
-	5: {"15:30", "17:30"},
-	6: {"17:30", "19:30"},
-}
-
-// AvailabilityResponse is the availability response.
+// AvailabilityResponse is the availability response. TimeSlots are the
+// SCHEDULE_*-generated slots (including the break row); Prefilled reports
+// that cells were pre-filled from the approved schedule (no saved rows yet).
 type AvailabilityResponse struct {
-	Professor      ProfessorInfo      `json:"professor"`
-	Term           TermInfo           `json:"term"`
-	Cells          []AvailabilityCell `json:"cells"`
-	Notes          string             `json:"notes"`
-	MaxWeeklyUnits float64            `json:"maxWeeklyUnits"`
+	Professor       ProfessorInfo      `json:"professor"`
+	Term            TermInfo           `json:"term"`
+	Cells           []AvailabilityCell `json:"cells"`
+	Notes           string             `json:"notes"`
+	MaxWeeklyUnits  float64            `json:"maxWeeklyUnits"`
+	TimeSlots       []timeslots.Slot   `json:"timeSlots"`
+	Prefilled       bool               `json:"prefilled"`
+	ScheduledBlocks int                `json:"scheduledBlocks"`
 }
 
-// GetAvailability ports loadAvailabilityAction.
+// timeSlots reads the SCHEDULE_* settings (nil settings → default grid).
+func (s *Service) timeSlots(ctx context.Context) []timeslots.Slot {
+	if s.Settings == nil {
+		return timeslots.Build(timeslots.DefaultConfig)
+	}
+	return timeslots.Load(ctx, s.Settings)
+}
+
+var availTimeRe = regexp.MustCompile(`^([01]\d|2[0-3]):([0-5]\d)$`)
+
+// cellTimes resolves a cell's start/end: the UI-provided times first, else
+// the settings slot with that id (Next timeOf in both availability actions).
+func cellTimes(c AvailabilityCell, teaching []timeslots.Slot) (string, string, bool) {
+	if availTimeRe.MatchString(c.StartTime) && availTimeRe.MatchString(c.EndTime) {
+		return c.StartTime, c.EndTime, true
+	}
+	for _, t := range teaching {
+		if t.ID == c.SlotIndex {
+			return t.StartTime, t.EndTime, true
+		}
+	}
+	return "", "", false
+}
+
+// GetAvailability ports loadAvailabilityAction: slots come from the
+// SCHEDULE_* settings; with no saved rows the matrix is pre-filled PREF
+// from the professor's approved class blocks overlapping each slot.
 func (s *Service) GetAvailability(ctx context.Context, userID int64, cookie *int64) (*AvailabilityResponse, error) {
 	st, err := s.ResolveStaff(ctx, userID)
 	if err != nil {
@@ -517,7 +546,9 @@ func (s *Service) GetAvailability(ctx context.Context, userID int64, cookie *int
 		return nil, errNoStaff
 	}
 	term := s.ResolveTerm(ctx, st.UniversityID, cookie)
-	resp := &AvailabilityResponse{Professor: s.professorInfo(ctx, st), Term: term, Cells: []AvailabilityCell{}}
+	slots := s.timeSlots(ctx)
+	teaching := timeslots.Teaching(slots)
+	resp := &AvailabilityResponse{Professor: s.professorInfo(ctx, st), Term: term, Cells: []AvailabilityCell{}, TimeSlots: slots}
 	if term.ID == nil {
 		return resp, nil
 	}
@@ -531,33 +562,83 @@ func (s *Service) GetAvailability(ctx context.Context, userID int64, cookie *int
 	if err != nil {
 		return nil, err
 	}
-	cellMap := map[[2]int]string{}
+	type availRow struct {
+		day        *int
+		start, end string
+		status     string
+	}
+	saved := []availRow{}
 	for rows.Next() {
-		var day *int
-		var start, end, status string
-		if err := rows.Scan(&day, &start, &end, &status); err != nil {
-			continue
-		}
-		if day == nil {
-			continue
-		}
-		for slot, times := range slotTimes {
-			if times[0] == start[:minInt(5, len(start))] && times[1] == end[:minInt(5, len(end))] {
-				cellMap[[2]int{*day, slot}] = status
-			}
+		var r availRow
+		if err := rows.Scan(&r.day, &r.start, &r.end, &r.status); err == nil {
+			saved = append(saved, r)
 		}
 	}
 	rows.Close()
+
+	cellMap := map[[2]int]AvailabilityCell{}
+	if len(saved) == 0 {
+		// Pre-fill from the approved schedule: slots overlapping a class
+		// block start as PREF, not absent.
+		brows, berr := s.DB.Pool.Query(ctx, `
+			select sc."dayOfWeek", sc."startTime"::text, sc."endTime"::text
+			  from schedules sc
+			  join course_offerings o on o.id = sc."offeringId"
+			 where sc."scheduleType" = 'CLASS' and o."termId" = $1
+			   and o."professorId" = $2 and sc."dayOfWeek" is not null`, *term.ID, st.ID)
+		if berr == nil {
+			for brows.Next() {
+				var day *int
+				var start, end string
+				if err := brows.Scan(&day, &start, &end); err != nil || day == nil || *day < 0 || *day > 6 {
+					continue
+				}
+				resp.ScheduledBlocks++
+				bS := timeslots.ParseTimeToMinutes(clock5(start))
+				bE := timeslots.ParseTimeToMinutes(clock5(end))
+				if bS < 0 || bE < 0 {
+					continue
+				}
+				for _, t := range teaching {
+					sS := timeslots.ParseTimeToMinutes(t.StartTime)
+					sE := timeslots.ParseTimeToMinutes(t.EndTime)
+					if sS < 0 || sE < 0 || !(sS < bE && bS < sE) {
+						continue
+					}
+					cellMap[[2]int{*day, t.ID}] = AvailabilityCell{
+						DayIndex: *day, SlotIndex: t.ID, Status: "PREF",
+						StartTime: t.StartTime, EndTime: t.EndTime,
+					}
+				}
+			}
+			brows.Close()
+		}
+		resp.Prefilled = len(cellMap) > 0
+	}
+	for _, r := range saved {
+		if r.day == nil || *r.day < 0 || *r.day > 6 {
+			continue
+		}
+		for _, t := range teaching {
+			if t.StartTime == clock5(r.start) && t.EndTime == clock5(r.end) {
+				status := r.status
+				if status == "" {
+					status = "AVAIL"
+				}
+				cellMap[[2]int{*r.day, t.ID}] = AvailabilityCell{
+					DayIndex: *r.day, SlotIndex: t.ID, Status: status,
+					StartTime: t.StartTime, EndTime: t.EndTime,
+				}
+			}
+		}
+	}
 	for d := 0; d < 7; d++ {
-		for slot := 1; slot <= 6; slot++ {
-			if slot == 3 {
-				continue
-			}
-			status, ok := cellMap[[2]int{d, slot}]
+		for _, t := range teaching {
+			cell, ok := cellMap[[2]int{d, t.ID}]
 			if !ok {
-				status = "UNAVAIL"
+				cell = AvailabilityCell{DayIndex: d, SlotIndex: t.ID, Status: "UNAVAIL", StartTime: t.StartTime, EndTime: t.EndTime}
 			}
-			resp.Cells = append(resp.Cells, AvailabilityCell{DayIndex: d, SlotIndex: slot, Status: status})
+			resp.Cells = append(resp.Cells, cell)
 		}
 	}
 	_ = s.DB.Pool.QueryRow(ctx, `
@@ -566,14 +647,8 @@ func (s *Service) GetAvailability(ctx context.Context, userID int64, cookie *int
 	return resp, nil
 }
 
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-// SaveAvailability ports saveAvailabilityAction.
+// SaveAvailability ports saveAvailabilityAction: PREF/AVAIL rows are
+// written with the cell/slot times; UNAVAIL is not stored.
 func (s *Service) SaveAvailability(ctx context.Context, userID, termID int64, cells []AvailabilityCell, notes string) error {
 	st, err := s.ResolveStaff(ctx, userID)
 	if err != nil || st == nil {
@@ -582,10 +657,16 @@ func (s *Service) SaveAvailability(ctx context.Context, userID, termID int64, ce
 	if termID <= 0 {
 		return errors.New("ترم نامعتبر است.")
 	}
+	teaching := timeslots.Teaching(s.timeSlots(ctx))
 	for _, c := range cells {
-		if c.DayIndex < 0 || c.DayIndex > 6 || c.SlotIndex < 1 || c.SlotIndex > 6 ||
+		if c.DayIndex < 0 || c.DayIndex > 6 || c.SlotIndex < 1 ||
 			(c.Status != "PREF" && c.Status != "AVAIL" && c.Status != "UNAVAIL") {
 			return errors.New("سلول‌های نامعتبر در ماتریس.")
+		}
+		if c.Status != "UNAVAIL" {
+			if _, _, ok := cellTimes(c, teaching); !ok {
+				return errors.New("سلول‌های نامعتبر در ماتریس.")
+			}
 		}
 	}
 	tx, err := s.DB.Pool.Begin(ctx)
@@ -600,21 +681,22 @@ func (s *Service) SaveAvailability(ctx context.Context, userID, termID int64, ce
 		if c.Status == "UNAVAIL" {
 			continue
 		}
-		times, ok := slotTimes[c.SlotIndex]
-		if !ok {
-			continue
-		}
+		start, end, _ := cellTimes(c, teaching)
 		if _, err := tx.Exec(ctx, `
 			insert into professor_availabilities ("staffId","termId","dayOfWeek","startTime","endTime",status)
-			values ($1,$2,$3,$4,$5,$6)`, st.ID, termID, c.DayIndex, times[0], times[1], c.Status); err != nil {
+			values ($1,$2,$3,$4,$5,$6)`, st.ID, termID, c.DayIndex, start, end, c.Status); err != nil {
 			return err
 		}
+	}
+	note := notes
+	if r := []rune(note); len(r) > 2000 {
+		note = string(r[:2000])
 	}
 	if _, err := tx.Exec(ctx, `
 		insert into professor_availability_notes ("staffId","termId",note,"updatedAt")
 		values ($1,$2,$3,now())
 		on conflict ("staffId","termId") do update set note = excluded.note, "updatedAt" = now()`,
-		st.ID, termID, strings.TrimSpace(notes)); err != nil {
+		st.ID, termID, note); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

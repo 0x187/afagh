@@ -149,10 +149,16 @@ export type WeeklyBoardData = {
   rooms: { id: number; title: string }[];
   departments: { id: number; title: string }[];
   professors: { id: number; title: string }[];
+  hourFrom: number;
+  hourTo: number;
 };
 
-export async function getWeeklyBoard(): Promise<WeeklyBoardData> {
-  const res = await apiGet<{ ok: boolean; data: WeeklyBoardData }>('/admin/weekly-board');
+export async function getWeeklyBoard(from?: number | null, to?: number | null): Promise<WeeklyBoardData> {
+  const qs = new URLSearchParams();
+  if (from != null) qs.set('from', String(from));
+  if (to != null) qs.set('to', String(to));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await apiGet<{ ok: boolean; data: WeeklyBoardData }>(`/admin/weekly-board${suffix}`);
   return res.data;
 }
 

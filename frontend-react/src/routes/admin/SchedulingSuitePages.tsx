@@ -34,6 +34,7 @@ import {
   getSchedHealth,
   getSchedSmartSuggestions,
   getSchedWorkspace,
+  saveProfessorAvailability,
   saveRegulation,
   supplyGroupDrafts,
   transitionSchedPhase,
@@ -41,7 +42,9 @@ import {
   type RegulationRow,
   type SchedHardConflictsData,
   type SchedHealthData,
+  type ManagerAvailabilityCell,
   type SchedSmartSlot,
+  type SchedTimeSlot,
   type SchedWorkspaceData,
 } from '@/lib/scheduling-suite-api';
 import { TermPlanTab } from '@/routes/admin/TermPlanTab';
@@ -818,7 +821,7 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
                 <div className="space-y-3">
                   <p className="text-[11px] text-muted-foreground">
                     سقف واحد هفتگی یک تنظیم محلی برای تحلیل بار است (در نسخهٔ Next نیز ذخیرهٔ دیتابیسی ندارد).
-                    فرم حضور فقط توسط خود استاد ثبت می‌شود و این‌جا خواندنی است.
+                    فرم حضور استاد از دکمهٔ «فرم حضور» هر استاد قابل ویرایش است (مدیر/کارشناس/مدیر گروه).
                   </p>
                   <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                     {(workspace?.professors ?? []).map((p) => {
@@ -999,32 +1002,18 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
               <button type="button" onClick={() => setAvailProfId(null)} aria-label="بستن" className="rounded-lg px-2 py-1 text-xl leading-none hover:bg-white/10">×</button>
             </div>
             <div className="overflow-y-auto p-4">
-              {availRows.length === 0 ? (
-                <div className="py-8 text-center text-xs text-muted-foreground">
-                  این استاد هنوز در دسترس بودن خود را اعلام نکرده است. ثبت فقط از پرتال استاد ممکن است.
-                </div>
-              ) : (
-                <table className="w-full border-collapse text-right text-[11px]">
-                  <thead className="bg-muted/60"><tr><Th>روز</Th><Th>از</Th><Th>تا</Th><Th>وضعیت</Th></tr></thead>
-                  <tbody>
-                    {availRows.map((r, i) => (
-                      <tr key={i} className="border-t border-border/50">
-                        <Td className="font-bold">{DAY_NAMES[r.dayOfWeek] ?? '—'}</Td>
-                        <Td className="font-mono">{r.startTime}</Td>
-                        <Td className="font-mono">{r.endTime}</Td>
-                        <Td>
-                          <Badge variant={r.status === 'PREF' ? 'success' : 'warning'} className="text-[9px]">
-                            {r.status === 'PREF' ? 'اولویت' : 'قابل حضور'}
-                          </Badge>
-                        </Td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              <p className="mt-3 rounded-lg border border-border/60 bg-muted/30 p-2 text-[10px] text-muted-foreground">
-                🔒 این داده فقط توسط خود استاد ثبت می‌شود و موتور پیشنهاد همین بازه‌ها را به‌عنوان قید می‌خواند.
-              </p>
+              <ProfAvailabilityEditor
+                key={`${availProf.id}-${termId ?? 0}`}
+                staffId={availProf.id}
+                termId={termId ?? workspace?.selectedTermId ?? 0}
+                slots={workspace?.timeSlots ?? []}
+                rows={availRows}
+                onSaved={async () => {
+                  setMsg({ kind: 'ok', text: 'برنامهٔ حضور استاد ذخیره شد.' });
+                  await refreshSched();
+                }}
+                onError={(text) => setMsg({ kind: 'err', text })}
+              />
             </div>
           </div>
         </Modal>
@@ -1148,6 +1137,116 @@ function ConflictsPanel({ data, loading }: { data?: SchedHardConflictsData; load
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+const AVAIL_NEXT: Record<string, ManagerAvailabilityCell['status']> = {
+  UNAVAIL: 'AVAIL', AVAIL: 'PREF', PREF: 'UNAVAIL',
+};
+const AVAIL_LABEL: Record<string, string> = { UNAVAIL: 'غیرفعال', AVAIL: 'آزاد', PREF: 'ترجیح' };
+const AVAIL_STYLE: Record<string, string> = {
+  UNAVAIL: 'bg-muted/40 text-muted-foreground border-border hover:bg-muted',
+  AVAIL: 'bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-100 dark:border-emerald-800',
+  PREF: 'bg-indigo-600 text-white border-indigo-700',
+};
+
+/** Manager edit of a professor's declared availability — port of
+ * ProfAvailabilityModal + saveProfessorAvailabilityForStaffAction. The
+ * matrix columns are the SCHEDULE_* slots from the workspace. */
+function ProfAvailabilityEditor({ staffId, termId, slots, rows, onSaved, onError }: {
+  staffId: number;
+  termId: number;
+  slots: SchedTimeSlot[];
+  rows: { dayOfWeek: number; startTime: string; endTime: string; status: string }[];
+  onSaved: () => Promise<void>;
+  onError: (text: string) => void;
+}) {
+  const teaching = slots.filter((t) => !t.isBreak);
+  const [cells, setCells] = useState<ManagerAvailabilityCell[]>(() => {
+    const out: ManagerAvailabilityCell[] = [];
+    for (let d = 0; d < 7; d += 1) {
+      for (const t of teaching) {
+        const row = rows.find((r) => r.dayOfWeek === d && r.startTime.slice(0, 5) === t.startTime && r.endTime.slice(0, 5) === t.endTime);
+        out.push({
+          dayIndex: d, slotIndex: t.id,
+          status: row?.status === 'PREF' ? 'PREF' : row ? 'AVAIL' : 'UNAVAIL',
+          startTime: t.startTime, endTime: t.endTime,
+        });
+      }
+    }
+    return out;
+  });
+  const [busy, setBusy] = useState(false);
+  const statusOf = (day: number, slot: number) =>
+    cells.find((c) => c.dayIndex === day && c.slotIndex === slot)?.status ?? 'UNAVAIL';
+  const cycle = (day: number, t: SchedTimeSlot) => {
+    setCells((prev) => prev.map((c) => (c.dayIndex === day && c.slotIndex === t.id
+      ? { ...c, status: AVAIL_NEXT[c.status], startTime: t.startTime, endTime: t.endTime }
+      : c)));
+  };
+  async function save() {
+    if (!termId) { onError('ترم مشخص نیست.'); return; }
+    setBusy(true);
+    try {
+      await saveProfessorAvailability({ staffId, termId, cells });
+      await onSaved();
+    } catch (e) {
+      onError(e instanceof Error ? e.message : 'ذخیرهٔ ماتریس استاد ناموفق بود.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (slots.length === 0) {
+    return <div className="py-8 text-center text-xs text-muted-foreground">زنگ‌های آموزشی در دسترس نیست.</div>;
+  }
+  return (
+    <div className="space-y-3">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-center text-[11px]">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="p-1.5 text-right">روز / شیفت</th>
+              {slots.map((t) => (
+                <th key={t.id} className="p-1.5 font-mono text-[10px]">{faDigits(t.startTime)}–{faDigits(t.endTime)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {DAY_NAMES.map((day, dayIndex) => (
+              <tr key={day}>
+                <td className="p-1.5 text-right font-bold">{day}</td>
+                {slots.map((t) => (t.isBreak ? (
+                  <td key={t.id} className="p-1.5">
+                    <div className="rounded-lg border border-dashed border-border py-2 text-[10px] text-muted-foreground/60">
+                      {t.label.replace(/^.*\((.*)\)$/, '$1')}
+                    </div>
+                  </td>
+                ) : (
+                  <td key={t.id} className="p-1">
+                    <button
+                      type="button"
+                      onClick={() => cycle(dayIndex, t)}
+                      title={`${day} ${t.label} — ${AVAIL_LABEL[statusOf(dayIndex, t.id)]}`}
+                      className={`w-full rounded-lg border py-2 text-[10px] font-bold transition ${AVAIL_STYLE[statusOf(dayIndex, t.id)]}`}
+                    >
+                      {AVAIL_LABEL[statusOf(dayIndex, t.id)]}
+                    </button>
+                  </td>
+                )))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[10px] text-muted-foreground">
+        با هر کلیک وضعیت سلول بین «غیرفعال ← آزاد ← ترجیح» تغییر می‌کند. ذخیره به نام مدیر/کارشناس انجام می‌شود و موتور زمان‌بندی همین بازه‌ها را می‌خواند.
+      </p>
+      <div className="flex justify-end">
+        <Button size="sm" onClick={() => void save()} disabled={busy || !termId}>
+          ذخیرهٔ برنامهٔ حضور
+        </Button>
       </div>
     </div>
   );

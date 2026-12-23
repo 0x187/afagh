@@ -205,7 +205,13 @@ export async function sendBroadcast(offeringId: number, channels: string[], text
   return res.report;
 }
 
-export type AvailabilityCell = { dayIndex: number; slotIndex: number; status: 'PREF' | 'AVAIL' | 'UNAVAIL' };
+export type AvailabilityCell = {
+  dayIndex: number; slotIndex: number; status: 'PREF' | 'AVAIL' | 'UNAVAIL';
+  startTime?: string; endTime?: string;
+};
+
+/** Teaching slot from the SCHEDULE_* settings (incl. the break row). */
+export type TimeSlot = { id: number; label: string; startTime: string; endTime: string; isBreak: boolean };
 
 export type AvailabilityData = {
   professor: ProfessorInfo;
@@ -213,6 +219,9 @@ export type AvailabilityData = {
   cells: AvailabilityCell[];
   notes: string;
   maxWeeklyUnits: number;
+  timeSlots: TimeSlot[];
+  prefilled: boolean;
+  scheduledBlocks: number;
 };
 
 export async function getAvailability(): Promise<AvailabilityData> {

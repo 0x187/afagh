@@ -5,20 +5,22 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { faNumber } from '@/lib/fa';
+import { faDigits, faNumber } from '@/lib/fa';
 import { getAvailability, saveAvailability, type AvailabilityCell } from '@/lib/professor-api';
 
 // ═══ Professor availability hours — port of professor/availability ═══
 
 const DAYS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
-const SLOT_LABELS: Record<number, string> = {
-  1: '۰۸:۰۰–۱۰:۰۰',
-  2: '۱۰:۰۰–۱۲:۰۰',
-  3: '۱۲:۰۰–۱۳:۳۰',
-  4: '۱۳:۳۰–۱۵:۳۰',
-  5: '۱۵:۳۰–۱۷:۳۰',
-  6: '۱۷:۳۰–۱۹:۳۰',
-};
+// Slots come from the SCHEDULE_* settings via the API (timeSlots); the
+// fallback mirrors DEFAULT_SLOT_CONFIG for older responses.
+const FALLBACK_SLOTS = [
+  { id: 1, label: '۰۸:۰۰ الی ۱۰:۰۰', startTime: '08:00', endTime: '10:00', isBreak: false },
+  { id: 2, label: '۱۰:۰۰ الی ۱۲:۰۰', startTime: '10:00', endTime: '12:00', isBreak: false },
+  { id: 3, label: '۱۲:۰۰ الی ۱۳:۳۰ (نماز و ناهار)', startTime: '12:00', endTime: '13:30', isBreak: true },
+  { id: 4, label: '۱۳:۳۰ الی ۱۵:۳۰', startTime: '13:30', endTime: '15:30', isBreak: false },
+  { id: 5, label: '۱۵:۳۰ الی ۱۷:۳۰', startTime: '15:30', endTime: '17:30', isBreak: false },
+  { id: 6, label: '۱۷:۳۰ الی ۱۹:۳۰', startTime: '17:30', endTime: '19:30', isBreak: false },
+];
 
 const NEXT: Record<string, 'PREF' | 'AVAIL' | 'UNAVAIL'> = {
   UNAVAIL: 'AVAIL',
@@ -71,12 +73,18 @@ export function ProfessorAvailabilityPage() {
     return cells.find((c) => c.dayIndex === day && c.slotIndex === slot)?.status ?? 'UNAVAIL';
   }
 
+  const slots = data.timeSlots?.length ? data.timeSlots : FALLBACK_SLOTS;
+
   function cycle(day: number, slot: number) {
+    const slotDef = slots.find((t) => t.id === slot);
     setCells((prev) => {
       const cur = prev.find((c) => c.dayIndex === day && c.slotIndex === slot)?.status ?? 'UNAVAIL';
       const next = NEXT[cur];
       const filtered = prev.filter((c) => !(c.dayIndex === day && c.slotIndex === slot));
-      return [...filtered, { dayIndex: day, slotIndex: slot, status: next }];
+      return [...filtered, {
+        dayIndex: day, slotIndex: slot, status: next,
+        startTime: slotDef?.startTime, endTime: slotDef?.endTime,
+      }];
     });
   }
 
@@ -112,8 +120,8 @@ export function ProfessorAvailabilityPage() {
               <thead>
                 <tr className="text-muted-foreground">
                   <th className="p-1.5 text-right">روز / شیفت</th>
-                  {Object.entries(SLOT_LABELS).map(([slot, label]) => (
-                    <th key={slot} className="p-1.5 font-mono text-[10px]">{label}</th>
+                  {slots.map((t) => (
+                    <th key={t.id} className="p-1.5 font-mono text-[10px]">{faDigits(t.startTime)}–{faDigits(t.endTime)}</th>
                   ))}
                 </tr>
               </thead>
@@ -121,9 +129,10 @@ export function ProfessorAvailabilityPage() {
                 {DAYS.map((day, dayIndex) => (
                   <tr key={day}>
                     <td className="p-1.5 text-right font-bold">{day}</td>
-                    {[1, 2, 3, 4, 5, 6].map((slot) => {
-                      if (slot === 3) {
-                        return <td key={slot} className="p-1.5"><div className="rounded-lg border border-dashed border-border py-2 text-[10px] text-muted-foreground/60">نیمروز</div></td>;
+                    {slots.map((t) => {
+                      const slot = t.id;
+                      if (t.isBreak) {
+                        return <td key={slot} className="p-1.5"><div className="rounded-lg border border-dashed border-border py-2 text-[10px] text-muted-foreground/60">{t.label.replace(/^.*\((.*)\)$/, '$1')}</div></td>;
                       }
                       const status = statusOf(dayIndex, slot);
                       return (
@@ -131,7 +140,7 @@ export function ProfessorAvailabilityPage() {
                           <button
                             type="button"
                             onClick={() => cycle(dayIndex, slot)}
-                            title={`${day} ${SLOT_LABELS[slot]} — ${STATUS_LABEL[status]}`}
+                            title={`${day} ${t.label} — ${STATUS_LABEL[status]}`}
                             className={`w-full rounded-lg border py-2 text-[10px] font-bold transition ${CELL_STYLE[status]}`}
                           >
                             {STATUS_LABEL[status]}
@@ -144,6 +153,11 @@ export function ProfessorAvailabilityPage() {
               </tbody>
             </table>
           </div>
+          {data.prefilled ? (
+            <p className="rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-[11px] text-indigo-900 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-100">
+              ماتریس از برنامهٔ مصوب شما پیش‌پُر شده است ({faNumber(data.scheduledBlocks)} سانس کلاسی)؛ زنگ‌های کلاس «ترجیح» علامت خورده‌اند. در صورت نیاز اصلاح و ذخیره کنید.
+            </p>
+          ) : null}
           <p className="text-[10px] text-muted-foreground">
             با هر کلیک وضعیت سلول بین «غیرفعال ← آزاد ← ترجیح» تغییر می‌کند. سلول‌های «آزاد» و «ترجیح» در موتور زمان‌بندی استفاده می‌شوند.
           </p>
