@@ -215,3 +215,43 @@ func TestLedgerBucketsDisjoint(t *testing.T) {
 		t.Fatalf("known=%d union=%d", len(knownTxnTypes), len(seen))
 	}
 }
+
+func TestParseTermSelection(t *testing.T) {
+	got := parseTermSelection("14031-14033، ۱۴۰۳۵؛ abc 12")
+	want := []string{"14031", "14032", "14033", "14035"}
+	if len(got) != len(want) {
+		t.Fatalf("terms: %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("terms: %v", got)
+		}
+	}
+	if got := parseTermSelection("14035 تا 14031"); len(got) != 5 || got[0] != "14031" {
+		t.Fatalf("reversed range: %v", got)
+	}
+	if got := parseTermSelection("10000-99999"); len(got) != 0 {
+		t.Fatalf("huge range must be rejected: %v", got)
+	}
+}
+
+func TestResolveExtraColumns(t *testing.T) {
+	existing := []Column{{Key: "code"}, {Key: "y"}}
+	extras := resolveExtraColumns("total-payments", "nc,gender,y,unknown,nc,faculty", existing)
+	keys := []string{}
+	for _, e := range extras {
+		keys = append(keys, e.key)
+	}
+	if strings.Join(keys, ",") != "nc,gender,faculty" {
+		t.Fatalf("extras: %v", keys)
+	}
+	if resolveExtraColumns("sales-report", "nc", existing) != nil {
+		t.Fatal("non-roster kind must get no extras")
+	}
+	rows := []map[string]any{{"gender": "FEMALE", "st": "ACTIVE", "quotaType": ""}}
+	applyExtraLabels(rows, []extraColDef{
+		{key: "gender", label: "gender"}, {key: "st", label: "status"}, {key: "quotaType", label: "quota"}})
+	if rows[0]["gender"] != "زن" || rows[0]["st"] != "در حال تحصیل" || rows[0]["quotaType"] != "عادی" {
+		t.Fatalf("labels: %v", rows[0])
+	}
+}

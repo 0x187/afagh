@@ -67,14 +67,6 @@ func uniCondSQL(q *qbuild, f Filters) string {
 
 // ── ۱) گزارش کل پرداختی دانشجویان ──
 func (s *Service) finTotalPayments(ctx context.Context, f Filters) (*Result, error) {
-	q := &qbuild{}
-	from := `FROM students s
-      JOIN users u ON u.id = s."userId"
-      LEFT JOIN majors m ON m.id = s."majorId"
-      LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
-      ` + ledgerSumJoin(q, f.Term, f.UniversityID, true)
-	conds := append(finStudentWhere(q, f), `sl."txnCount" > 0`)
-	base := len(q.args)
 	cols := []Column{
 		{Key: "code", Title: "شماره دانشجو"},
 		{Key: "name", Title: "نام و نام خانوادگی"},
@@ -83,15 +75,26 @@ func (s *Service) finTotalPayments(ctx context.Context, f Filters) (*Result, err
 		{Key: "paid", Title: "کل پرداختی", Format: "MONEY"},
 		{Key: "unmapped", Title: "طبقه‌بندی‌نشده", Format: "MONEY"},
 	}
+	extras := resolveExtraColumns("total-payments", f.ExtraCols, cols)
+	q := &qbuild{}
+	from := `FROM students s
+      JOIN users u ON u.id = s."userId"
+      LEFT JOIN majors m ON m.id = s."majorId"
+      LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+      ` + extraOrgJoins(extras) + `
+      ` + ledgerSumJoin(q, f.Term, f.UniversityID, true)
+	conds := append(finStudentWhere(q, f), `sl."txnCount" > 0`)
+	base := len(q.args)
 	sel := `s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
       m.name AS major, d.title AS degree,
       (sl."charge" - sl."discount" - sl."paid")::bigint AS balance,
       sl."paid"::bigint AS paid,
-      sl."unmapped"::bigint AS unmapped`
-	r, err := s.pagedFin(ctx, cols, sel, from, conds, "", `ORDER BY paid DESC, s."studentCode"`, q, base, f.Page)
+      sl."unmapped"::bigint AS unmapped` + extraSelectSuffix(extras)
+	r, err := s.pagedFin(ctx, append(cols, extraColumnDefs(extras)...), sel, from, conds, "", `ORDER BY paid DESC, s."studentCode"`, q, base, f.Page)
 	if err != nil {
 		return nil, err
 	}
+	applyExtraLabels(r.Rows, extras)
 	agg, err := s.scalarFin(ctx, `SELECT COALESCE(SUM(x.paid), 0)::bigint AS paid FROM (
         SELECT sl."paid"::bigint AS paid `+from+` WHERE `+strings.Join(conds, " AND ")+`) x`, q.args[:base])
 	if err != nil {
@@ -108,6 +111,19 @@ func (s *Service) finTotalPayments(ctx context.Context, f Filters) (*Result, err
 
 // ── ۲) گزارش پرداختی دانشجویان (تفصیلی) ──
 func (s *Service) finStudentPayments(ctx context.Context, f Filters) (*Result, error) {
+	cols := []Column{
+		{Key: "code", Title: "شماره دانشجو"},
+		{Key: "name", Title: "نام و نام خانوادگی"},
+		{Key: "major", Title: "رشته"},
+		{Key: "paytype", Title: "نوع پرداخت"},
+		{Key: "paydate", Title: "تاریخ", Format: "DATE"},
+		{Key: "receipt", Title: "شماره فیش"},
+		{Key: "account", Title: "شماره حساب"},
+		{Key: "track", Title: "شماره پیگیری"},
+		{Key: "bank", Title: "بانک"},
+		{Key: "amount", Title: "مبلغ", Format: "MONEY"},
+	}
+	extras := resolveExtraColumns("student-payments", f.ExtraCols, cols)
 	q := &qbuild{}
 	// Build FROM first (termJoin param), then conds — count args stay a prefix.
 	fromHead := `FROM student_ledger sl
@@ -115,6 +131,7 @@ func (s *Service) finStudentPayments(ctx context.Context, f Filters) (*Result, e
       JOIN users u ON u.id = s."userId"
       LEFT JOIN majors m ON m.id = s."majorId"
       LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
+      ` + extraOrgJoins(extras) + `
       `
 	from := fromHead + termJoinSQL(q, f)
 	conds := append(finStudentWhere(q, f), paidCond, uniCondSQL(q, f))
@@ -128,26 +145,14 @@ func (s *Service) finStudentPayments(ctx context.Context, f Filters) (*Result, e
 		conds = append(conds, fmt.Sprintf(`(s."studentCode" ILIKE %s ESCAPE '\' OR %s OR sl."receiptNo" ILIKE %s ESCAPE '\')`, p, nameCond, p))
 	}
 	base := len(q.args)
-	cols := []Column{
-		{Key: "code", Title: "شماره دانشجو"},
-		{Key: "name", Title: "نام و نام خانوادگی"},
-		{Key: "major", Title: "رشته"},
-		{Key: "paytype", Title: "نوع پرداخت"},
-		{Key: "paydate", Title: "تاریخ", Format: "DATE"},
-		{Key: "receipt", Title: "شماره فیش"},
-		{Key: "account", Title: "شماره حساب"},
-		{Key: "track", Title: "شماره پیگیری"},
-		{Key: "bank", Title: "بانک"},
-		{Key: "amount", Title: "مبلغ", Format: "MONEY"},
-	}
 	sel := `s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
       m.name AS major,
       COALESCE(sl."depositType", sl."transactionType") AS paytype,
       COALESCE(sl."depositDate", sl."createdAt") AS paydate,
       sl."receiptNo" AS receipt, sl."accountNo" AS account,
       sl."referenceId"::text AS track, sl."bankName" AS bank,
-      sl.amount AS amount`
-	r, err := s.pagedFin(ctx, cols, sel, from, conds, "",
+      sl.amount AS amount` + extraSelectSuffix(extras)
+	r, err := s.pagedFin(ctx, append(cols, extraColumnDefs(extras)...), sel, from, conds, "",
 		`ORDER BY COALESCE(sl."depositDate", sl."createdAt") DESC, sl.id DESC`, q, base, f.Page)
 	if err != nil {
 		return nil, err
@@ -162,6 +167,7 @@ func (s *Service) finStudentPayments(ctx context.Context, f Filters) (*Result, e
 			x["paytype"] = "—"
 		}
 	}
+	applyExtraLabels(r.Rows, extras)
 	agg, err := s.scalarFin(ctx, `SELECT COALESCE(SUM(sl.amount), 0)::bigint AS amount `+from+
 		` WHERE `+strings.Join(conds, " AND "), q.args[:base])
 	if err != nil {

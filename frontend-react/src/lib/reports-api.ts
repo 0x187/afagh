@@ -74,6 +74,7 @@ export type ReportFilters = {
   studentCodes?: string;
   scope?: string;
   extraCols?: string;
+  terms?: string;
 };
 
 export async function getReportOptions(): Promise<ReportOptions> {
