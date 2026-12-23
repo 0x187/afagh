@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # اجرای همهٔ سرویس‌های آفاق — پس از install.sh
-# استفاده: ./start.sh [--with-demo]   (--with-demo = فاز صفر روی پورت ۳۰۰۰ هم بالا بیاید)
+# استفاده: ./start.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p run/logs
@@ -29,12 +29,5 @@ if ! alive 8080; then
   for i in $(seq 1 30); do alive 8080 && break; sleep 1; done
 fi
 alive 8080 && echo -e "${G}✓${N} کالبد :8080 → http://localhost:8080  (ورود: 0000000001 / 123456)" || { echo "کالبد بالا نیامد — run/logs/next.log"; exit 1; }
-
-# ④ فاز صفر (اختیاری)
-if [ "${1:-}" = "--with-demo" ] && ! alive 3000; then
-  (cd afagh-erp && nohup npm start > ../run/logs/erp.log 2>&1 & echo $! > ../run/erp.pid)
-  for i in $(seq 1 20); do alive 3000 && break; sleep 1; done
-  alive 3000 && echo -e "${G}✓${N} فاز صفر :3000 → http://localhost:3000" || echo -e "${Y}⚠${N} فاز صفر بالا نیامد — run/logs/erp.log"
-fi
 
 echo -e "\nهمه آماده است. وضعیت: ./status.sh   توقف: ./stop.sh"

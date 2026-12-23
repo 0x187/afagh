@@ -74,17 +74,6 @@ jobs:
       # Doc step 2: ZSET waiting room — O(log N) position against a real Redis
       - run: npx tsx scripts/waiting-room-zset.test.mts
 
-  afagh-erp:
-    name: فاز صفر — سلامت کد
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: afagh-erp } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: afagh-erp/package-lock.json }
-      - run: npm ci
-      - run: find src -name '*.js' -exec node --check {} \;
-
   backend-go:
     name: بک‌ند Go — بیلد، vet و تست
     runs-on: ubuntu-latest

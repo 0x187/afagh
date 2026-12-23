@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ════════════════════════════════════════════════════════════════════
 #  نصب کامل سامانه جامع آفاق — یک دستور تا اجرا
-#  afagh-erp (فاز صفر/دمو SQLite) + afagh-next (PostgreSQL+Redis+MinIO)
+#  afagh-next (PostgreSQL+Redis+MinIO)
 #  استفاده:  ./install.sh          (سرویس‌های محلی از قبل نصب/روشن)
 #            AFAGH_USE_DOCKER=1 ./install.sh   (با docker compose)
 # ════════════════════════════════════════════════════════════════════
@@ -65,7 +65,6 @@ PSQL="psql -h 127.0.0.1 -U afagh -d afagh_db"
 
 # ── ۳) نصب وابستگی‌ها ──
 step "۳/۷ نصب وابستگی‌های Node"
-(cd afagh-erp && npm install --no-audit --no-fund >/dev/null) && ok "afagh-erp (فاز صفر)"
 (cd afagh-next && npm install --no-audit --no-fund >/dev/null) && ok "afagh-next (کالبد)"
 
 # ── ۴) اسکیمای PostgreSQL + سخت‌سازی + مهاجرت دمو ──
@@ -79,7 +78,7 @@ $PSQL -f src/db/pg-hardening.sql >/dev/null 2>&1 && ok "سخت‌سازی: ای�
 if [ -f "${SQLITE_SOURCE:-../afagh-erp/data/afagh.db}" ]; then
   node scripts/migrate-sqlite-to-pg.mjs | tail -1 && ok "دادهٔ دموی فاز صفر منتقل شد (idempotent)"
 else
-  echo -e "  ${Y}فایل SQLite دمو نبود — از seed فاز صفر اجرا کنید${N}"
+  echo -e "  ${Y}فایل SQLite دمو نبود — انتقال دادهٔ دمو رد شد${N}"
 fi
 cd ..
 

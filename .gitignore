@@ -8,10 +8,6 @@ afagh-next/.env
 *.tsbuildinfo
 
 # ── Local data (rebuild with npm run reset / migrate) ──
-afagh-erp/data/*.db
-afagh-erp/data/*.db-wal
-afagh-erp/data/*.db-shm
-afagh-erp/uploads/
 
 # ── Runtime / generated docs ──
 run/

@@ -5,7 +5,6 @@
 | | مسیر | پشته | پورت |
 |---|---|---|---|
 | **کالبد مدرن** | `afagh-next/` | Next.js 14 + PostgreSQL + Drizzle + Redis + MinIO | ۸۰۸۰ |
-| **فاز صفر (دمو کامل)** | `afagh-erp/` | Node خالص + SQLite — ۱۲ ماژول E2E | ۳۰۰۰ (اختیاری) |
 
 ## ⚙️ پیکربندی — هیچ مقداری در کد ثابت نیست
 
@@ -370,7 +369,6 @@ gunzip -c afagh-app.tar.gz | docker load && docker compose up -d --no-build
 | «PostgreSQL رو نیست» | `service postgresql start` یا `AFAGH_USE_DOCKER=1` |
 | دسترسی sudo برای PG نیست | دو دستور CREATE ROLE/createdb که installer چاپ می‌کند را دستی بزنید و دوباره اجرا کنید |
 | MinIO بالا نیامد | `run/logs/minio.log` — یا `docker run -p 9000:9000 minio/minio server /data` |
-| ریست دموی فاز صفر | `cd afagh-erp && npm run reset` |
 | دیتای دمو در PG نمی‌آید | `cd afagh-next && node scripts/migrate-sqlite-to-pg.mjs` |
 
 ## امنیت در نصب واقعی
