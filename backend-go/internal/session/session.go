@@ -70,12 +70,15 @@ func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 //  2. no rows ⇒ nil (no session)
 //  3. isActive != 1 ⇒ delete the session + nil (immediate invalidation of all channels)
 //  4. mustChangePassword == 1 and !allowPending ⇒ nil (guards see no session)
-//  5. roles without duplicates (multiple user_roles rows for one role)
+//  5. roles without duplicates (multiple user_roles rows for one role), with
+//     expired/not-yet-started roles dropped by their validity window
+//     (0182 user_roles.validFrom/validUntil — filterActiveRoles in auth.ts)
 func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordChange bool) (*User, error) {
 	tokenHash := Sha256Hex(rawToken)
 	rows, err := s.pool.Query(ctx, `
 		select u.id, u."firstName", u."lastName", r.code,
-		       u."mustChangePassword", u."isActive", u."universityId"
+		       u."mustChangePassword", u."isActive", u."universityId",
+		       ur."validFrom", ur."validUntil"
 		from sessions s
 		join users u on u.id = s."userId"
 		left join user_roles ur on ur."userId" = u.id
@@ -94,12 +97,15 @@ func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordCh
 		mustChangePassword  int
 		isActive            int
 		universityID        *int64
+		validFrom           *time.Time
+		validUntil          *time.Time
 	}
 	var rowsData []rowT
 	for rows.Next() {
 		var r rowT
 		if err := rows.Scan(&r.id, &r.firstName, &r.lastName, &r.role,
-			&r.mustChangePassword, &r.isActive, &r.universityID); err != nil {
+			&r.mustChangePassword, &r.isActive, &r.universityID,
+			&r.validFrom, &r.validUntil); err != nil {
 			return nil, err
 		}
 		rowsData = append(rowsData, r)
@@ -124,10 +130,17 @@ func (s *Store) Get(ctx context.Context, rawToken string, allowPendingPasswordCh
 		return nil, nil
 	}
 
+	// 🔐 Role validity (0182): expired/not-yet-started roles are dropped here
+	// and never reach any guard — same as filterActiveRoles in getSessionUser.
+	// Rows without a window keep the previous behavior.
+	now := time.Now()
 	roles := make([]string, 0, len(rowsData))
 	seen := make(map[string]struct{}, len(rowsData))
 	for _, r := range rowsData {
 		if r.role == nil || *r.role == "" {
+			continue
+		}
+		if !IsRoleActive(r.validFrom, r.validUntil, now) {
 			continue
 		}
 		if _, dup := seen[*r.role]; dup {
