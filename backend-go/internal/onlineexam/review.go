@@ -10,8 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"backend-go/internal/session"
 )
 
@@ -374,20 +372,23 @@ func (s *Service) CreateOfflineReviewRequest(ctx context.Context, user *session.
 	}
 	var offeringID, termID int64
 	var gradeValue *float64
-	var samaCode *int
+	var samaCode *string
+	var enrollStatus string
 	err = s.Pool.QueryRow(ctx, `
-		select en."offeringId", o."termId", en."gradeValue"::float8, en."samaGradeStatusCode"
+		select en."offeringId", o."termId", en."gradeValue"::float8, en."samaGradeStatusCode",
+		       coalesce(en.status,'')
 		  from enrollments en join course_offerings o on o.id = en."offeringId"
 		 where en.id=$1 and en."studentId"=$2`, enrollmentID, student.ID).
-		Scan(&offeringID, &termID, &gradeValue, &samaCode)
+		Scan(&offeringID, &termID, &gradeValue, &samaCode, &enrollStatus)
 	if err != nil {
 		return 0, errors.New("ثبت‌نام پیدا نشد.")
 	}
 	if gradeValue == nil {
 		return 0, errors.New("نمره‌ای برای این درس ثبت نشده است.")
 	}
-	if samaCode != nil && *samaCode != 0 {
-		return 0, errors.New("نمره‌های معادل‌سازی‌شده/انتقالی قابل اعتراض نیستند.")
+	if enrollStatus == "EQUIV_PASSED" ||
+		(samaCode != nil && inList([]string{"3", "16", "17", "32"}, *samaCode)) {
+		return 0, errors.New("این نمره به‌صورت معادل‌سازی/انتقالی (میهمانی) ثبت شده و برگهٔ آن در دانشگاه میزبان است؛ بازبینی با همان دانشگاه انجام می‌شود.")
 	}
 	var dup bool
 	_ = s.Pool.QueryRow(ctx, `select exists(select 1 from online_exam_review_requests
@@ -653,10 +654,7 @@ func (s *Service) CouncilDecision(ctx context.Context, user *session.User, id in
 				*enrollmentID, *final); err != nil {
 				return err
 			}
-			if err := logGradeChange(ctx, tx, *enrollmentID, original, *final, user.ID, "بازبینی برگه (شورا)"); err != nil {
-				// grade_change_logs may differ; audit below is the durable record
-				_ = err
-			}
+			// grade-change history is recorded in the audit chain below
 		}
 	}
 	if _, err := tx.Exec(ctx, `update online_exam_review_requests
@@ -668,12 +666,6 @@ func (s *Service) CouncilDecision(ctx context.Context, user *session.User, id in
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_REVIEW_COUNCIL", "online_exam_review_requests", id,
 		map[string]any{"decision": decision, "finalScore": final})
 	return tx.Commit(ctx)
-}
-
-func logGradeChange(ctx context.Context, tx pgx.Tx, enrollmentID int64, old *float64, newVal float64, actor int64, reason string) error {
-	_, err := tx.Exec(ctx, `insert into grade_change_logs ("enrollmentId","oldValue","newValue","changedByUserId",reason)
-		values ($1,$2,$3,$4,$5)`, enrollmentID, old, newVal, actor, reason)
-	return err
 }
 
 // ── Review window grants (admin) ──

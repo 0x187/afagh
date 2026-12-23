@@ -22,7 +22,7 @@ export function StudentOnlineExamsPage() {
 
   const q = useQuery({ queryKey: ['student-online-exams'], queryFn: studentExams });
   const exams = q.data?.exams ?? [];
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
 
   const submitAppeal = async (kind: string) => {
     if (!appealFor?.gradedAttemptId) return;

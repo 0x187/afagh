@@ -90,8 +90,15 @@ export function QuestionBankPage() {
         options: form.options
           .filter((o) => o.body.trim())
           .map((o) => ({ body: o.body, isCorrect: o.isCorrect, matchKey: o.matchKey || null })),
-        accepted: form.accepted.split('|').map((s) => s.trim()).filter(Boolean),
-        tolerance: Number(form.tolerance) || 0,
+        answerKey: form.type === 'SHORT_ANSWER'
+          ? { kind: 'TEXT', accepted: form.accepted.split('|').map((s) => s.trim()).filter(Boolean) }
+          : form.type === 'NUMERICAL'
+            ? {
+                kind: 'NUMERIC',
+                accepted: form.accepted.split('|').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n)),
+                tolerance: Number(form.tolerance) || 0,
+              }
+            : null,
       };
       await saveBankQuestion(body);
       setForm(emptyForm);

@@ -63,7 +63,11 @@ export type BankQuestionInput = {
   score: number; negativeScore: number; difficulty?: number | null;
   topicTags?: string | null; explanation?: string | null; status?: string;
   options: { body: string; isCorrect: boolean; matchKey?: string | null }[];
-  correctLabels?: string[]; accepted?: string[]; tolerance?: number; caseSensitive?: boolean;
+  answerKey?: {
+    kind: string; correctLabels?: string[]; accepted?: (string | number)[];
+    tolerance?: number; caseSensitive?: boolean;
+    pairs?: Record<string, string>; order?: string[];
+  } | null;
 };
 
 export type ImportPreviewRow = {

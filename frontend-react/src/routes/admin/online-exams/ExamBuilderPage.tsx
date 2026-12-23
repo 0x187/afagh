@@ -144,7 +144,7 @@ export function OnlineExamBuilderPage() {
         title: str('title'), examType: str('examType'), deliveryMode: str('deliveryMode'),
         structureMode: str('structureMode'), gradingMode: str('gradingMode'),
         questionBehaviour: str('questionBehaviour'), gradingMethod: str('gradingMethod'),
-        startAt: str('startAt'), endAt: str('endAt'),
+        startAtText: str('startAt'), endAtText: str('endAt'),
         durationMinutes: Number(str('durationMinutes')), graceSeconds: Number(str('graceSeconds')),
         attemptsAllowed: Number(str('attemptsAllowed')),
         passScore: str('passScore') === '' ? null : Number(str('passScore')),
@@ -392,7 +392,13 @@ export function OnlineExamBuilderPage() {
                   options: [newQ.opt1, newQ.opt2, newQ.opt3, newQ.opt4]
                     .map((body, i) => ({ body, isCorrect: correct.includes('ABCD'[i]) }))
                     .filter((o) => o.body.trim()),
-                  accepted: newQ.accepted.split('|').map((s) => s.trim()).filter(Boolean),
+                  answerKey: newQ.type === 'SHORT_ANSWER'
+                    ? { kind: 'TEXT', accepted: newQ.accepted.split('|').map((s) => s.trim()).filter(Boolean) }
+                    : newQ.type === 'NUMERICAL'
+                      ? { kind: 'NUMERIC', accepted: newQ.accepted.split('|').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n)) }
+                      : newQ.type === 'TRUE_FALSE'
+                        ? { kind: 'CHOICE', correctLabels: [newQ.correct.trim().toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE'] }
+                        : null,
                 });
                 setNewQ({ ...newQ, stem: '', opt1: '', opt2: '', opt3: '', opt4: '', accepted: '' });
               }, 'سؤال افزوده شد ✅')}>افزودن سؤال تازه</Button>
