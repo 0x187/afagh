@@ -139,7 +139,7 @@ function TermSelect({ m, value, onChange, required }: {
     <select className={selectCls} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{required ? '— انتخاب نیمسال —' : 'همهٔ نیمسال‌ها'}</option>
       {m.terms.map((t) => (
-        <option key={t.id} value={t.id}>{t.title}{t.isCurrent ? ' (جاری)' : ''}</option>
+        <option key={t.id} value={t.id}>{t.termTitle}{t.isCurrent ? ' (جاری)' : ''}</option>
       ))}
     </select>
   );
@@ -159,18 +159,18 @@ function Empty({ text }: { text: string }) {
   return <p className="py-3 text-center text-xs text-slate-400">{text}</p>;
 }
 const termTitle = (m: DeskManage, id: number | null) =>
-  id ? (m.terms.find((t) => t.id === id)?.title ?? `#${id}`) : 'همهٔ نیمسال‌ها';
+  id ? (m.terms.find((t) => t.id === id)?.termTitle ?? `#${id}`) : 'همهٔ نیمسال‌ها';
 
 // ── Discount ────────────────────────────────────────────────────────────────
 function DiscountTab({ m, busy, act, confirmAct }: TabProps) {
   const [typeId, setTypeId] = useState('');
-  const [kind, setKind] = useState('PERCENT');
   const [percent, setPercent] = useState('');
   const [amount, setAmount] = useState('');
   const [termId, setTermId] = useState('');
   const [appliesTo, setAppliesTo] = useState('BOTH');
   const [reason, setReason] = useState('');
   const type = m.discountTypes.find((t) => t.id === Number(typeId));
+  const kind = type?.kind === 'FIXED' ? 'FIXED' : 'PERCENT';
   return (
     <div className="space-y-3">
       <form className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3"
@@ -197,11 +197,8 @@ function DiscountTab({ m, busy, act, confirmAct }: TabProps) {
             ))}
           </select>
         </Field>
-        <Field label="شیوه">
-          <select className={selectCls} value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="PERCENT">درصدی</option>
-            <option value="FIXED">مبلغ ثابت (ریال)</option>
-          </select>
+        <Field label="شیوه (از نوع تخفیف)">
+          <Input disabled value={kind === 'FIXED' ? 'مبلغ ثابت (ریال)' : 'درصدی'} />
         </Field>
         {kind === 'PERCENT' ? (
           <Field label={`درصد${type?.maxPercent != null ? ` (حداکثر ${faNumber(type.maxPercent)})` : ''}`}>
@@ -544,7 +541,7 @@ function LoanTab({ m, busy, act, confirmAct }: TabProps) {
           <select className={selectCls} value={fundId} onChange={(e) => setFundId(e.target.value)}>
             <option value="">— بدون صندوق —</option>
             {m.welfareFunds.map((f) => (
-              <option key={f.id} value={f.id}>{f.title} ({f.code})</option>
+              <option key={f.id} value={f.id}>{f.title}</option>
             ))}
           </select>
         </Field>
@@ -642,7 +639,7 @@ function FormulaTab({ m, busy, act, confirmAct }: TabProps) {
   const [ledgerType, setLedgerType] = useState('CHARGE');
   const [ledgerAmount, setLedgerAmount] = useState('');
   const [ledgerDesc, setLedgerDesc] = useState('');
-  const f = m.formula;
+  const f = m.formula?.formulaId ? m.formula : null;
   const en = m.enhanced;
   const showEnhanced = en && (en.fixedCoefficient !== 1 || en.variableCoefficient !== 1
     || en.subjectFeesTotal !== 0 || en.overrideReason);

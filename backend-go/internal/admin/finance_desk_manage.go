@@ -59,46 +59,86 @@ type ManageDiscount struct {
 	Kind      string  `json:"kind"`
 	Percent   float64 `json:"percent"`
 	Amount    float64 `json:"amount"`
+	AppliesTo string  `json:"appliesTo"`
 	Status    string  `json:"status"`
 	TermID    *int64  `json:"termId"`
 	Reason    *string `json:"reason"`
 }
 
 type ManageSponsorship struct {
-	ID           int64   `json:"id"`
-	SponsorTitle *string `json:"sponsorTitle"`
-	CoverageKind string  `json:"coverageKind"`
-	Percent      float64 `json:"percent"`
-	Amount       float64 `json:"amount"`
-	Status       string  `json:"status"`
-	TermID       *int64  `json:"termId"`
-	ReferenceNo  *string `json:"referenceNo"`
+	ID              int64   `json:"id"`
+	SponsorTitle    *string `json:"sponsorTitle"`
+	CoverageKind    string  `json:"coverageKind"`
+	Percent         float64 `json:"percent"`
+	FixedPercent    float64 `json:"fixedPercent"`
+	VariablePercent float64 `json:"variablePercent"`
+	Amount          float64 `json:"amount"`
+	AppliesTo       string  `json:"appliesTo"`
+	Status          string  `json:"status"`
+	TermID          *int64  `json:"termId"`
+	ReferenceNo     *string `json:"referenceNo"`
 }
 
 type ManageCheque struct {
 	ID         int64   `json:"id"`
+	TermID     *int64  `json:"termId"`
 	ChequeNo   *string `json:"chequeNo"`
 	BankName   *string `json:"bankName"`
+	BranchCode *string `json:"branchCode"`
 	Amount     float64 `json:"amount"`
 	Status     string  `json:"status"`
 	DueDate    *string `json:"dueDate"`
 	RemindedAt *string `json:"remindedAt"`
+	ClearedAt  *string `json:"clearedAt"`
+	Note       *string `json:"note"`
 }
 
 type ManageLoan struct {
-	ID           int64   `json:"id"`
-	Lender       string  `json:"lender"`
-	LoanCode     *string `json:"loanCode"`
-	Amount       float64 `json:"amount"`
-	Installments int     `json:"installments"`
-	Status       string  `json:"status"`
-	ProductTitle *string `json:"productTitle"`
+	ID               int64   `json:"id"`
+	TermID           *int64  `json:"termId"`
+	Lender           string  `json:"lender"`
+	LoanCode         *string `json:"loanCode"`
+	Amount           float64 `json:"amount"`
+	Installments     *int    `json:"installments"`
+	FirstDueDate     *string `json:"firstDueDate"`
+	Status           string  `json:"status"`
+	ProductTitle     *string `json:"productTitle"`
+	WelfareFundID    *int64  `json:"welfareFundId"`
+	WelfareFundTitle *string `json:"welfareFundTitle"`
+	Note             *string `json:"note"`
+}
+
+// ManageEnhanced is the React-facing enhanced-tuition display shape.
+type ManageEnhanced struct {
+	TermTitle                string  `json:"termTitle"`
+	Fixed                    float64 `json:"fixed"`
+	Variable                 float64 `json:"variable"`
+	FixedCoefficient         float64 `json:"fixedCoefficient"`
+	VariableCoefficient      float64 `json:"variableCoefficient"`
+	FixedAfterCoefficient    float64 `json:"fixedAfterCoefficient"`
+	VariableAfterCoefficient float64 `json:"variableAfterCoefficient"`
+	SubjectAdditive          float64 `json:"subjectAdditive"`
+	SubjectDeductive         float64 `json:"subjectDeductive"`
+	SubjectFeesTotal         float64 `json:"subjectFeesTotal"`
+	Total                    float64 `json:"total"`
+	OverrideReason           *string `json:"overrideReason"`
 }
 
 type ManageFormula struct {
-	TermTitle    string  `json:"termTitle"`
-	FormulaTitle *string `json:"formulaTitle"`
-	Buckets      struct {
+	TermTitle      string  `json:"termTitle"`
+	FormulaID      *int64  `json:"formulaId"`
+	Title          *string `json:"title"`
+	Mode           string  `json:"mode"`
+	TheoryUnits    float64 `json:"theoryUnits"`
+	PracticalUnits float64 `json:"practicalUnits"`
+	GeneralUnits   float64 `json:"generalUnits"`
+	TheoryRate     float64 `json:"theoryRate"`
+	PracticalRate  float64 `json:"practicalRate"`
+	GeneralRate    float64 `json:"generalRate"`
+	FixedAmount    float64 `json:"fixedAmount"`
+	VariableAmount float64 `json:"variableAmount"`
+	FormulaTitle   *string `json:"formulaTitle"`
+	Buckets        struct {
 		Theory    float64 `json:"theory"`
 		Practical float64 `json:"practical"`
 		General   float64 `json:"general"`
@@ -110,18 +150,18 @@ type ManageFormula struct {
 }
 
 type DeskManage struct {
-	StudentID       int64                `json:"studentId"`
-	Terms           []DeskTerm           `json:"terms"`
-	DiscountTypes   []DiscountType       `json:"discountTypes"`
-	Sponsors        []Sponsor            `json:"sponsors"`
-	Discounts       []ManageDiscount     `json:"discounts"`
-	Sponsorships    []ManageSponsorship  `json:"sponsorships"`
-	Cheques         []ManageCheque       `json:"cheques"`
-	Loans           []ManageLoan         `json:"loans"`
-	LoanProducts    []LoanProduct        `json:"loanProducts"`
-	WelfareFunds    []OptionItem         `json:"welfareFunds"`
-	Formula         *ManageFormula       `json:"formula"`
-	EnhancedTuition *tuition.TermTuition `json:"enhancedTuition"`
+	StudentID       int64               `json:"studentId"`
+	Terms           []DeskTerm          `json:"terms"`
+	DiscountTypes   []DiscountType      `json:"discountTypes"`
+	Sponsors        []Sponsor           `json:"sponsors"`
+	Discounts       []ManageDiscount    `json:"discounts"`
+	Sponsorships    []ManageSponsorship `json:"sponsorships"`
+	Cheques         []ManageCheque      `json:"cheques"`
+	Loans           []ManageLoan        `json:"loans"`
+	LoanProducts    []LoanProduct       `json:"loanProducts"`
+	WelfareFunds    []OptionItem        `json:"welfareFunds"`
+	Formula         *ManageFormula      `json:"formula"`
+	EnhancedTuition *ManageEnhanced     `json:"enhanced"`
 }
 
 // formulaTermPool ports the termCode window of finance-rules/formulas.ts
@@ -232,6 +272,12 @@ func (s *Service) computeFormulaTuition(ctx context.Context, studentID, termID i
 		return out, 0
 	}
 	out.FormulaTitle = picked.Title
+	out.Title = picked.Title
+	out.FormulaID = &picked.ID
+	out.Mode = "formula"
+	out.TheoryRate = finance.ToNum(picked.PerUnitTheory)
+	out.PracticalRate = finance.ToNum(picked.PerUnitPractical)
+	out.GeneralRate = finance.ToNum(picked.PerUnitGeneral)
 	orows, err := s.DB.Pool.Query(ctx, `
 		select c.units, c."theoreticalUnits", c."practicalUnits", c."courseType"
 		  from enrollments e
@@ -251,11 +297,13 @@ func (s *Service) computeFormulaTuition(ctx context.Context, studentID, termID i
 		orows.Close()
 		total := finance.TotalBuckets(buckets)
 		out.Buckets.Theory, out.Buckets.Practical, out.Buckets.General = total.Theory, total.Practical, total.General
+		out.TheoryUnits, out.PracticalUnits, out.GeneralUnits = total.Theory, total.Practical, total.General
 		breakdown := finance.TuitionFromFormula(finance.FormulaRates{
 			FixedAmount: picked.FixedAmount, PerUnitTheory: picked.PerUnitTheory,
 			PerUnitPractical: picked.PerUnitPractical, PerUnitGeneral: picked.PerUnitGeneral,
 		}, total)
 		out.Fixed, out.Variable, out.Total = breakdown.Fixed, breakdown.Variable, breakdown.Total
+		out.FixedAmount, out.VariableAmount = breakdown.Fixed, breakdown.Variable
 	}
 	return out, picked.ID
 }
@@ -287,13 +335,16 @@ func (s *Service) GetDeskManage(ctx context.Context, user *session.User, cookie 
 	// Active catalogs (uni-scoped).
 	if rows, err := s.DB.Pool.Query(ctx, `
 		select id, coalesce(code,''), coalesce(title,''), coalesce(kind,'PERCENT'),
-		       "defaultPercent"::float8, "defaultAmount"::float8, "maxPercent"::float8
+		       "defaultPercent"::float8, "defaultAmount"::float8, "maxPercent"::float8,
+		       coalesce("requiresApproval",0)
 		  from tuition_discount_types
 		 where "isActive" = 1 and ("universityId" = $1 or "universityId" is null) order by title`, uniID); err == nil {
 		for rows.Next() {
 			var d DiscountType
-			if rows.Scan(&d.ID, &d.Code, &d.Title, &d.Kind, &d.DefaultPercent, &d.DefaultAmount, &d.MaxPercent) == nil {
+			var reqApproval int
+			if rows.Scan(&d.ID, &d.Code, &d.Title, &d.Kind, &d.DefaultPercent, &d.DefaultAmount, &d.MaxPercent, &reqApproval) == nil {
 				d.IsActive = true
+				d.RequiresApproval = reqApproval != 0
 				out.DiscountTypes = append(out.DiscountTypes, d)
 			}
 		}
@@ -338,13 +389,14 @@ func (s *Service) GetDeskManage(ctx context.Context, user *session.User, cookie 
 	}
 	// Student rows.
 	if rows, err := s.DB.Pool.Query(ctx, `
-		select d.id, t.title, d.kind, d.percent::float8, d.amount::float8, d.status, d."termId", d.reason
+		select d.id, t.title, d.kind, coalesce(d.percent,0)::float8, coalesce(d.amount,0)::float8,
+		       coalesce(d."appliesTo",'BOTH'), d.status, d."termId", d.reason
 		  from student_discounts d
 		  left join tuition_discount_types t on t.id = d."discountTypeId"
 		 where d."studentId" = $1 order by d.id desc`, studentID); err == nil {
 		for rows.Next() {
 			var d ManageDiscount
-			if rows.Scan(&d.ID, &d.TypeTitle, &d.Kind, &d.Percent, &d.Amount, &d.Status, &d.TermID, &d.Reason) == nil {
+			if rows.Scan(&d.ID, &d.TypeTitle, &d.Kind, &d.Percent, &d.Amount, &d.AppliesTo, &d.Status, &d.TermID, &d.Reason) == nil {
 				out.Discounts = append(out.Discounts, d)
 			}
 		}
@@ -352,26 +404,29 @@ func (s *Service) GetDeskManage(ctx context.Context, user *session.User, cookie 
 	}
 	if rows, err := s.DB.Pool.Query(ctx, `
 		select sp.id, t.title, sp."coverageKind",
-		       greatest(sp.fixed_percent, sp.variable_percent)::float8,
-		       sp.amount::float8, sp.status, sp."termId", sp."referenceNo"
+		       greatest(coalesce(sp.fixed_percent,0), coalesce(sp.variable_percent,0))::float8,
+		       coalesce(sp.fixed_percent,0)::float8, coalesce(sp.variable_percent,0)::float8,
+		       coalesce(sp.amount,0)::float8, coalesce(sp."appliesTo",'BOTH'),
+		       sp.status, sp."termId", sp."referenceNo"
 		  from student_sponsorships sp
 		  left join tuition_sponsors t on t.id = sp."sponsorId"
 		 where sp."studentId" = $1 order by sp.id desc`, studentID); err == nil {
 		for rows.Next() {
 			var sp ManageSponsorship
-			if rows.Scan(&sp.ID, &sp.SponsorTitle, &sp.CoverageKind, &sp.Percent, &sp.Amount, &sp.Status, &sp.TermID, &sp.ReferenceNo) == nil {
+			if rows.Scan(&sp.ID, &sp.SponsorTitle, &sp.CoverageKind, &sp.Percent, &sp.FixedPercent, &sp.VariablePercent, &sp.Amount, &sp.AppliesTo, &sp.Status, &sp.TermID, &sp.ReferenceNo) == nil {
 				out.Sponsorships = append(out.Sponsorships, sp)
 			}
 		}
 		rows.Close()
 	}
 	if rows, err := s.DB.Pool.Query(ctx, `
-		select id, "chequeNo", "bankName", amount::float8, status, "dueDate", "remindedAt"
+		select id, "termId", "chequeNo", "bankName", "branchCode", amount::float8, status,
+		       "dueDate", "remindedAt", "clearedAt", note
 		  from payment_cheques where "studentId" = $1 order by "dueDate" desc`, studentID); err == nil {
 		for rows.Next() {
 			var c ManageCheque
-			var due, reminded *time.Time
-			if rows.Scan(&c.ID, &c.ChequeNo, &c.BankName, &c.Amount, &c.Status, &due, &reminded) == nil {
+			var due, reminded, cleared *time.Time
+			if rows.Scan(&c.ID, &c.TermID, &c.ChequeNo, &c.BankName, &c.BranchCode, &c.Amount, &c.Status, &due, &reminded, &cleared, &c.Note) == nil {
 				if due != nil {
 					v := due.UTC().Format("2006-01-02")
 					c.DueDate = &v
@@ -380,19 +435,30 @@ func (s *Service) GetDeskManage(ctx context.Context, user *session.User, cookie 
 					v := reminded.UTC().Format("2006-01-02")
 					c.RemindedAt = &v
 				}
+				if cleared != nil {
+					v := cleared.UTC().Format("2006-01-02")
+					c.ClearedAt = &v
+				}
 				out.Cheques = append(out.Cheques, c)
 			}
 		}
 		rows.Close()
 	}
 	if rows, err := s.DB.Pool.Query(ctx, `
-		select l.id, l.lender, l."loanCode", l.amount::float8, l.installments, l.status, p.title
+		select l.id, l."termId", l.lender, l."loanCode", l.amount::float8, l.installments,
+		       l."firstDueDate", l.status, p.title, l."welfareFundId", w.title, l.note
 		  from student_loans l
 		  left join loan_products p on p.id = l."loanProductId"
+		  left join welfare_funds w on w.id = l."welfareFundId"
 		 where l."studentId" = $1 order by l.id desc`, studentID); err == nil {
 		for rows.Next() {
 			var l ManageLoan
-			if rows.Scan(&l.ID, &l.Lender, &l.LoanCode, &l.Amount, &l.Installments, &l.Status, &l.ProductTitle) == nil {
+			var firstDue *time.Time
+			if rows.Scan(&l.ID, &l.TermID, &l.Lender, &l.LoanCode, &l.Amount, &l.Installments, &firstDue, &l.Status, &l.ProductTitle, &l.WelfareFundID, &l.WelfareFundTitle, &l.Note) == nil {
+				if firstDue != nil {
+					v := firstDue.UTC().Format("2006-01-02")
+					l.FirstDueDate = &v
+				}
 				out.Loans = append(out.Loans, l)
 			}
 		}
@@ -415,8 +481,25 @@ func (s *Service) GetDeskManage(ctx context.Context, user *session.User, cookie 
 		if s.Store != nil {
 			settings = s.Store
 		}
-		if enhanced, err := tuition.New(s.DB.Pool, settings).ComputeTermTuition(ctx, studentID, currentTerm.ID, true); err == nil {
-			out.EnhancedTuition = enhanced
+		if enhanced, err := tuition.New(s.DB.Pool, settings).ComputeTermTuition(ctx, studentID, currentTerm.ID, true); err == nil && enhanced != nil {
+			me := &ManageEnhanced{
+				TermTitle: currentTerm.TermTitle,
+				Fixed:     enhanced.FixedTuition, Variable: enhanced.VariableTuition,
+				FixedCoefficient:         enhanced.FixedCoefficient,
+				VariableCoefficient:      enhanced.VariableCoefficient,
+				FixedAfterCoefficient:    enhanced.FixedTuitionAfterCoeff,
+				VariableAfterCoefficient: enhanced.VariableTuitionAfterCoeff,
+				SubjectFeesTotal:         enhanced.SubjectFeesTotal,
+				Total:                    enhanced.TotalTuition, OverrideReason: enhanced.OverrideReason,
+			}
+			for _, fee := range enhanced.SubjectFees {
+				if fee.Amount >= 0 {
+					me.SubjectAdditive += fee.Amount
+				} else {
+					me.SubjectDeductive += -fee.Amount
+				}
+			}
+			out.EnhancedTuition = me
 		}
 	}
 	return out, nil

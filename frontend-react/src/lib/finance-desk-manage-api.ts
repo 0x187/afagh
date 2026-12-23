@@ -1,37 +1,37 @@
 // Finance desk embedded editing (port of Next FinanceStudentClient actions).
 import { apiGet, apiPost } from './api';
 
-export interface ManageTerm { id: number; title: string; isCurrent: number }
+export interface ManageTerm { id: number; termTitle: string; isCurrent: number | null }
 export interface ManageDiscountType {
-  id: number; title: string; maxPercent: number | null; requiresApproval: number;
-  appliesTo: string | null; isActive: number;
+  id: number; title: string; kind: string; maxPercent: number | null; requiresApproval: boolean;
+  isActive: boolean;
 }
 export interface ManageSponsor { id: number; title: string }
 export interface ManageLoanProduct { id: number; title: string; maxAmount: number | null }
-export interface ManageWelfareFund { id: number; code: string; title: string }
+export interface ManageWelfareFund { id: number; title: string }
 export interface ManageDiscount {
   id: number; termId: number | null; typeTitle: string | null; kind: string;
-  percent: number | null; amount: number | null; appliesTo: string; status: string;
-  reason: string | null; createdAt: string | null;
+  percent: number; amount: number; appliesTo: string; status: string;
+  reason: string | null;
 }
 export interface ManageSponsorship {
   id: number; termId: number | null; sponsorTitle: string | null; coverageKind: string;
-  fixedPercent: number | null; variablePercent: number | null; amount: number | null;
-  appliesTo: string; referenceNo: string | null; status: string; createdAt: string | null;
+  fixedPercent: number; variablePercent: number; amount: number;
+  appliesTo: string; referenceNo: string | null; status: string;
 }
 export interface ManageCheque {
-  id: number; termId: number | null; chequeNo: string; bankName: string | null;
-  branchCode: string | null; amount: number; dueDate: string; status: string;
-  clearedAt: string | null; note: string | null; createdAt: string | null;
+  id: number; termId: number | null; chequeNo: string | null; bankName: string | null;
+  branchCode: string | null; amount: number; dueDate: string | null; status: string;
+  clearedAt: string | null; note: string | null;
 }
 export interface ManageLoan {
   id: number; termId: number | null; productTitle: string | null;
   welfareFundTitle: string | null; welfareFundId: number | null; lender: string;
   loanCode: string | null; amount: number; installments: number | null;
-  firstDueDate: string | null; status: string; note: string | null; createdAt: string | null;
+  firstDueDate: string | null; status: string; note: string | null;
 }
 export interface ManageFormula {
-  formulaId: number | null; title: string; mode: string; termTitle: string;
+  formulaId: number | null; title: string | null; mode: string; termTitle: string;
   theoryUnits: number; practicalUnits: number; generalUnits: number;
   theoryRate: number; practicalRate: number; generalRate: number;
   fixedAmount: number; variableAmount: number; total: number;
@@ -59,8 +59,8 @@ export interface DeskManage {
 }
 
 export const getDeskManage = (studentId: number) =>
-  apiGet<{ manage: DeskManage }>(`/admin/finance/desk/manage?studentId=${studentId}`)
-    .then((r) => r.manage);
+  apiGet<{ data: DeskManage }>(`/admin/finance/desk/manage?studentId=${studentId}`)
+    .then((r) => r.data);
 
 type Ok = { ok: true };
 const post = (path: string, body: unknown) => apiPost<Ok>(path, body);
