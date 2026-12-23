@@ -1310,6 +1310,41 @@ export const ADMIN_MODULES: AdminModule[] = [
     "inNav": true,
     "inGrid": true
   },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/exam-day",
+    "title": "تابلوی روز امتحان",
+    "desc": "امتحانهای روز با ساعت، بارگذاری سؤال اساتید، حاضر/غایب و حذف غایبین با مصوبهٔ شورا",
+    "group": "exam",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT",
+      "VICE_EDU"
+    ],
+    "permissions": [],
+    "accent": "from-indigo-900 to-violet-950 border-indigo-700/50",
+    "iconBg": "bg-indigo-700/80 border-indigo-500/50",
+    "emoji": "📅",
+    "inNav": true,
+    "inGrid": true
+  },
+  // Wave E (edu): remaining admin pages
+  {
+    "href": "/admin/enrollment-integrity",
+    "title": "بازبینی و اصلاح ثبت‌نام‌ها",
+    "desc": "یکسان‌سازی شمارندهٔ صندلی و پاک‌سازی ردیف‌های تکراری — بدون حذف تاریخچه",
+    "group": "edu",
+    "roles": [
+      "ADMIN",
+      "EDU_EXPERT"
+    ],
+    "permissions": [],
+    "accent": "from-amber-950 to-orange-950 border-amber-700/50",
+    "iconBg": "bg-amber-700/80 border-amber-500/50",
+    "emoji": "🧯",
+    "inNav": true,
+    "inGrid": true
+  },
 ];
 
 /**

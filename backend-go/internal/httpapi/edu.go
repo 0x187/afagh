@@ -95,6 +95,20 @@ func (a *EduAPI) Register(r gin.IRouter) {
 
 	// ── Wave E: student print forms ──
 	r.GET("/admin/students/print-forms", a.eduStudentPrintForm)
+
+	// ── Wave E: enrollment KPI report ──
+	r.GET("/admin/reports/enrollment-kpi", a.eduEnrollmentKPI)
+
+	// ── Wave E: exam day board ──
+	r.GET("/admin/exam-day", a.eduExamDay)
+	r.POST("/admin/exam-day/remove-absentees", a.eduExamDayRemoveAbsentees)
+
+	// ── Wave E: enrollment integrity ──
+	r.GET("/admin/enrollment-integrity", a.eduEnrollmentIntegrity)
+	r.POST("/admin/enrollment-integrity/preview-duplicates", a.eduIntegrityPreviewDuplicates)
+	r.POST("/admin/enrollment-integrity/apply-duplicates", a.eduIntegrityApplyDuplicates)
+	r.POST("/admin/enrollment-integrity/fix-drift", a.eduIntegrityFixDrift)
+	r.POST("/admin/enrollment-integrity/fix-term", a.eduIntegrityFixTerm)
 }
 
 func (a *EduAPI) requireRoles(c *gin.Context, roles []string) *session.User {
@@ -1230,4 +1244,146 @@ func (a *EduAPI) eduStudentPrintForm(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+// ── Enrollment KPI report ──
+
+func (a *EduAPI) eduEnrollmentKPI(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT"})
+	if user == nil {
+		return
+	}
+	term, termPresent := c.GetQuery("term")
+	termPresent = termPresent && strings.TrimSpace(term) != ""
+	data, err := a.Svc.EnrollmentKPI(c.Request.Context(), user, a.uniCookie(c),
+		term, c.Query("faculty"), c.Query("major"), c.Query("degree"), c.Query("status"), termPresent)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+// ── Exam day board ──
+
+func (a *EduAPI) eduExamDay(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN", "EDU_EXPERT", "VICE_EDU"})
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.ExamDayBoard(c.Request.Context(), user,
+		c.Query("date"), c.Query("q"), c.Query("slot"), c.Query("only"), c.Query("load"))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduExamDayRemoveAbsentees(c *gin.Context) {
+	user := a.requireRoles(c, []string{"ADMIN"})
+	if user == nil {
+		return
+	}
+	var in struct {
+		ExamID     int64  `json:"examId"`
+		Resolution string `json:"resolution"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	msg, err := a.Svc.RemoveExamAbsentees(c.Request.Context(), user, in.ExamID, in.Resolution, c.ClientIP())
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"message": msg}})
+}
+
+// ── Enrollment integrity ──
+
+var eduIntegrityRoles = []string{"ADMIN", "EDU_EXPERT"}
+
+func (a *EduAPI) eduEnrollmentIntegrity(c *gin.Context) {
+	user := a.requireRoles(c, eduIntegrityRoles)
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.EnrollmentIntegrityBoard(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduIntegrityPreviewDuplicates(c *gin.Context) {
+	user := a.requireRoles(c, eduIntegrityRoles)
+	if user == nil {
+		return
+	}
+	data, err := a.Svc.PreviewDuplicateCleanup(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduIntegrityApplyDuplicates(c *gin.Context) {
+	user := a.requireRoles(c, eduIntegrityRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		Confirm bool `json:"confirm"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	data, err := a.Svc.ApplyDuplicateCleanup(c.Request.Context(), user, a.uniCookie(c), in.Confirm)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": data})
+}
+
+func (a *EduAPI) eduIntegrityFixDrift(c *gin.Context) {
+	user := a.requireRoles(c, eduIntegrityRoles)
+	if user == nil {
+		return
+	}
+	offerings, driftBefore, err := a.Svc.FixOfferingDrift(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
+		"offerings": offerings, "driftBefore": driftBefore,
+	}})
+}
+
+func (a *EduAPI) eduIntegrityFixTerm(c *gin.Context) {
+	user := a.requireRoles(c, eduIntegrityRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		TermID int64 `json:"termId"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		eduBadRequest(c)
+		return
+	}
+	updated, err := a.Svc.FixTermDrift(c.Request.Context(), user, a.uniCookie(c), in.TermID)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
+		"termId": in.TermID, "updated": updated,
+	}})
 }

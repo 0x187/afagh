@@ -753,3 +753,150 @@ export async function getStudentPrintForm(
     `/admin/students/print-forms?${q.toString()}`);
   return res.data;
 }
+
+// ── Enrollment KPI report ──
+
+export type EnrollmentKPIOption = {
+  id: number; termCode?: string; title?: string; name?: string;
+  isCurrent?: number; facultyId?: number | null; degreeLevelId?: number | null;
+};
+export type EnrollmentKPIData = {
+  noUniversity: boolean;
+  universityTitle: string;
+  terms: EnrollmentKPIOption[];
+  faculties: EnrollmentKPIOption[];
+  majors: EnrollmentKPIOption[];
+  degrees: EnrollmentKPIOption[];
+  filters: {
+    termId: number | null; facultyId: number | null; majorId: number | null;
+    degreeLevelId: number | null; status: string | null;
+  };
+  termLabel: string;
+  activeFilterCount: number;
+  loadError: boolean;
+  truncated: boolean;
+  maxRows: number;
+  summary: {
+    total: number; registered: number; finalized: number; pendingCouncil: number;
+    waitlisted: number; dropped: number; other: number; activeSeats: number;
+    uniqueStudents: number; uniqueOfferings: number; totalUnits: number;
+  };
+  table: Array<{
+    key: string; facultyId: number | null; facultyName: string;
+    majorId: number | null; majorName: string;
+    degreeLevelId: number | null; degreeTitle: string;
+    total: number; registered: number; finalized: number; pendingCouncil: number;
+    waitlisted: number; dropped: number; other: number; activeSeats: number;
+    students: number; offerings: number; units: number;
+  }>;
+  statusBreakdown: Array<{ status: string; label: string; count: number }>;
+};
+
+export async function getEnrollmentKPI(params: URLSearchParams): Promise<EnrollmentKPIData> {
+  const q = params.toString();
+  const res = await apiGet<{ ok: boolean; data: EnrollmentKPIData }>(
+    `/admin/reports/enrollment-kpi${q ? `?${q}` : ''}`);
+  return res.data;
+}
+
+// ── Exam day board ──
+
+export type ExamDayData = {
+  dateText: string;
+  validDate: boolean;
+  isAdmin: boolean;
+  filters: { q: string; slot: string; only: string; load: string };
+  hasFilter: boolean;
+  anyData: boolean;
+  hallSlots: string[];
+  onlineSlots: string[];
+  hallRows: Array<{
+    id: number; startTime: string; endTime: string; course: string;
+    code: string | null; groupNumber: number; professors: string;
+    room: string | null; enrolled: number;
+  }>;
+  onlineRows: Array<{
+    id: number; title: string; status: string; statusLabel: string;
+    startTime: string; endTime: string; ended: boolean; course: string;
+    code: string | null; groupNumber: number; professors: string;
+    questions: number; enrolled: number; present: number; absent: number;
+  }>;
+  hallTotal: number;
+  onlineTotal: number;
+};
+
+export async function getExamDay(params: URLSearchParams): Promise<ExamDayData> {
+  const q = params.toString();
+  const res = await apiGet<{ ok: boolean; data: ExamDayData }>(
+    `/admin/exam-day${q ? `?${q}` : ''}`);
+  return res.data;
+}
+
+export async function removeExamAbsentees(
+  examId: number, resolution: string,
+): Promise<{ message: string }> {
+  const res = await apiPost<{ ok: boolean; data: { message: string } }>(
+    '/admin/exam-day/remove-absentees', { examId, resolution });
+  return res.data;
+}
+
+// ── Enrollment integrity ──
+
+export type IntegrityDuplicateGroup = {
+  key: string; studentId: number; studentCode: string | null; studentName: string;
+  termId: number; termCode: string; courseId: number; courseCode: string;
+  courseTitle: string; keepReason: string;
+  rows: Array<{
+    enrollmentId: number; offeringId: number; groupNumber: number | null;
+    status: string; gradeValue: number | null; registeredAt: string | null; keep: boolean;
+  }>;
+};
+export type EnrollmentIntegrityData = {
+  noUniversity: boolean;
+  universityName: string;
+  scopeTermCode: string | null;
+  kpi: { driftOfferings: number; totalDrift: number; duplicateGroups: number; extraRows: number };
+  drift: Array<{
+    offeringId: number; stored: number; computed: number;
+    courseCode: string | null; courseTitle: string | null;
+    groupNumber: number | null; termId: number; termCode: string | null;
+    capacity: number | null;
+  }>;
+  duplicates: IntegrityDuplicateGroup[];
+  terms: Array<{ id: number; termCode: string }>;
+};
+
+export async function getEnrollmentIntegrity(): Promise<EnrollmentIntegrityData> {
+  const res = await apiGet<{ ok: boolean; data: EnrollmentIntegrityData }>('/admin/enrollment-integrity');
+  return res.data;
+}
+
+export async function previewDuplicateCleanup(): Promise<{
+  groups: number; rowsToDrop: number; sample: IntegrityDuplicateGroup[];
+}> {
+  const res = await apiPost<{ ok: boolean; data: {
+    groups: number; rowsToDrop: number; sample: IntegrityDuplicateGroup[];
+  } }>('/admin/enrollment-integrity/preview-duplicates', {});
+  return res.data;
+}
+
+export async function applyDuplicateCleanup(): Promise<{
+  groups: number; rowsDropped: number; offeringsRecounted: number;
+}> {
+  const res = await apiPost<{ ok: boolean; data: {
+    groups: number; rowsDropped: number; offeringsRecounted: number;
+  } }>('/admin/enrollment-integrity/apply-duplicates', { confirm: true });
+  return res.data;
+}
+
+export async function fixOfferingDrift(): Promise<{ offerings: number; driftBefore: number }> {
+  const res = await apiPost<{ ok: boolean; data: { offerings: number; driftBefore: number } }>(
+    '/admin/enrollment-integrity/fix-drift', {});
+  return res.data;
+}
+
+export async function fixTermDrift(termId: number): Promise<{ termId: number; updated: number }> {
+  const res = await apiPost<{ ok: boolean; data: { termId: number; updated: number } }>(
+    '/admin/enrollment-integrity/fix-term', { termId });
+  return res.data;
+}
