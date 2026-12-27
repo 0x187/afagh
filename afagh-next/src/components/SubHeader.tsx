@@ -102,9 +102,9 @@ export default function SubHeader({
     /* موبایل: سربرگ فرعیِ صرفاً نمایشی (عنوان/دکمه) کاملاً پنهان است تا صفحه اسکرول نگیرد؛
        اگر کنترل کاربردی (فیلتر/انتخابگر) داشته باشد، فقط نسخهٔ فشردهٔ تک‌ردیفه می‌ماند.
        از sm به بالا چیدمان کاملِ دسکتاپ برمی‌گردد. */
-    <div className={`card cartable-header ${controls ? 'flex' : 'hidden sm:flex'} flex-row items-center justify-between gap-2 sm:gap-3 sm:items-end !p-3 sm:!p-4 ${printHidden ? 'print:hidden' : ''} ${className}`}>
+    <div className={`card cartable-header ${controls ? 'flex' : 'hidden sm:flex'} flex-row flex-wrap items-center justify-between gap-2 sm:gap-3 sm:items-end !p-3 sm:!p-4 ${printHidden ? 'print:hidden' : ''} ${className}`}>
       {hasRight && (
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-52">
           {eyebrow && <div className="hidden text-2xs font-bold text-slate-500 dark:text-slate-400 sm:block">{eyebrow}</div>}
           {title && (titleLevel === 1
             ? <h1 className="truncate text-sm font-black text-slate-900 dark:text-slate-100 sm:whitespace-normal">{title}</h1>
