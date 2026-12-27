@@ -89,6 +89,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const [uploading, setUploading] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [consentBusy, setConsentBusy] = useState(false);
+  const [consentBlock, setConsentBlock] = useState<string | null>(null);
   // P0-E3: وضعیت صادقانهٔ ارسال — تعداد تلاشهای ناموفق submit بهجای توست زودگذر
   const [submitFail, setSubmitFail] = useState<{ attempts: number; message: string } | null>(null);
 
@@ -183,7 +184,13 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             okAll = false; passFailed = true;
           } else {
             okAll = false; passFailed = true;
-            setToast((d.error ?? 'ذخیرهٔ پاسخ انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : ''));
+            const errMsg = (d.error ?? 'ذخیرهٔ پاسخ انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '');
+            // گیت وب‌کم سمت سرور: راهنمای واضح + CTA ثبت رضایت (به‌جای خطای مبهم تکراری)
+            if (typeof d.error === 'string' && d.error.includes('رضایت‌نامهٔ وب‌کم')) {
+              setConsentBlock(d.error);
+            } else {
+              setToast(errMsg);
+            }
           }
         } catch { okAll = false; passFailed = true; }
       }));
@@ -417,6 +424,9 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       const d = await res.json();
       if (!d.ok) { setToast((d.error ?? 'ثبت رضایت انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); return; }
       setData(prev => (prev ? { ...prev, lockdown: { ...prev.lockdown, webcamConsent: true } } : prev));
+      setConsentBlock(null);
+      // پس از ثبت رضایت، پاسخ‌های در صف دوباره ذخیره شوند
+      void flush();
     } catch {
       setToast('ثبت رضایت انجام نشد. لطفاً دوباره تلاش کنید.');
     } finally {
@@ -707,6 +717,17 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           <button onClick={() => void doSubmit('MANUAL')} disabled={submitting || saving || dirtyCount > 0}
             className="mt-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
             {submitting ? 'در حال ارسال…' : saving || dirtyCount > 0 ? 'در انتظار ذخیرهٔ پاسخ‌ها…' : 'تلاش دوباره برای ارسال'}
+          </button>
+        </div>
+      )}
+
+      {consentBlock && (
+        <div role="alert" className="rounded-2xl border border-indigo-300 bg-indigo-50 p-3 text-sm text-indigo-900">
+          <div className="font-black">رضایت‌نامهٔ وب‌کم ثبت نشده است</div>
+          <p className="mt-1 leading-6">{consentBlock} تا وقتی رضایت ثبت نشود، ذخیرهٔ پاسخ و ارسال نهایی انجام نمی‌شود.</p>
+          <button onClick={() => { void grantConsent(); }} disabled={consentBusy}
+            className="mt-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            {consentBusy ? 'در حال ثبت…' : 'ثبت رضایت وب‌کم و ادامه'}
           </button>
         </div>
       )}
