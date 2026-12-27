@@ -778,6 +778,12 @@ async function submitCore(
         return { ok: false as const, error: 'زمان آزمون هنوز به پایان نرسیده است؛ تا پایان تایمر می‌توانید به پاسخ‌دهی ادامه دهید.' };
       }
 
+      // وب‌کم اجباری: ارسال دستی دانشجو بدون ثبت رضایت‌نامه/گیت وب‌کم پذیرفته نمی‌شود.
+      // (ارسال TIMEOUT/اجباریِ سیستم و ارسال پروکتور برای جلوگیری از گیرکردن تلاش مسدود نمی‌شود.)
+      if (attempt.webcamRequiredAtStart === 1 && !attempt.webcamConsentAt && actor.studentId != null && reason === 'MANUAL') {
+        return { ok: false as const, error: 'برای این آزمون ثبت رضایت‌نامهٔ وب‌کم الزامی است. ابتدا رضایت را ثبت کنید و سپس ارسال را انجام دهید.' };
+      }
+
       const aqs = await tx.select().from(online_exam_attempt_questions)
         .where(eq(online_exam_attempt_questions.attemptId, attemptId))
         .orderBy(asc(online_exam_attempt_questions.order));
