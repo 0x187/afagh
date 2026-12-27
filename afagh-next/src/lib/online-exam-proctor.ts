@@ -35,7 +35,7 @@ const WEBCAM_MIN_GAP_MS = 20_000;
 
 /** پیام یکدست ردِ مرورگر امن — هم در شروع تلاش و هم در درخواست‌های اجرا. */
 const sebBlockMessage = (reason: string): string => reason === 'MISSING_HEADERS'
-  ? 'این آزمون در حالت مرورگر امن پیکربندی شده است. اگر مرورگر امن در دسترس نیست، می‌توانید در همین مرورگر ادامه دهید؛ این مورد ثبت می‌شود.'
+  ? 'این آزمون در حالت مرورگر امن (STRICT) است و باید با Safe Exam Browser و فایل پیکربندی آزمون باز شود. اگر دسترسی به مرورگر امن ندارید با مراقب/آموزش تماس بگیرید.'
   : 'اعتبارسنجی مرورگر امن این درخواست نامعتبر است. فایل پیکربندی را دوباره دریافت کنید یا با مراقب تماس بگیرید.';
 
 // ═══════════════════════════ گارد اجرا (SEB) ═══════════════════════════
@@ -152,11 +152,12 @@ export async function checkRunAccess(
     .set({ sebMismatchCount: sql`${online_exam_attempts.sebMismatchCount} + 1` })
     .where(eq(online_exam_attempts.id, attemptId));
 
-  // نبود هدرهای مرورگر امن: پیش‌فرض سازگار (ثبت رخداد و ادامه، مناسب موبایل)؛
-  // اگر مدیر ONLINE_EXAM_STRICT_SEB_REQUIRED=1 را فعال کرده باشد مسدود می‌شود.
+  // نبود هدرهای مرورگر امن: در حالت STRICT پیش‌فرض «مسدود» است (امن).
+  // برای سازگاری موبایل/استثنا، مدیر می‌تواند ONLINE_EXAM_STRICT_SEB_REQUIRED=0 بگذارد
+  // تا فقط رخداد ثبت شود و ادامه داده شود.
   if (verdict.reason === 'MISSING_HEADERS') {
-    const strictSeb = await getSetting('ONLINE_EXAM_STRICT_SEB_REQUIRED').catch(() => '0');
-    if (strictSeb !== '1') {
+    const strictSeb = await getSetting('ONLINE_EXAM_STRICT_SEB_REQUIRED').catch(() => '1');
+    if (strictSeb === '0') {
       return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt, studentId: student.id };
     }
   }
@@ -203,11 +204,12 @@ export async function checkStartAccess(
     };
   }
   if (verdict.ok) return { ok: true };
-  // نبود هدرهای مرورگر امن (مثلاً موبایل/بدون اپ): اجازهٔ ادامه با ثبت رخداد سمت اجرا.
-  // اما عدم تطابق کلید/درخواست (مرورگر امن با پیکربندی نادرست) همچنان مسدود می‌شود.
+  // نبود هدرهای مرورگر امن: در STRICT پیش‌فرض مسدود است؛ فقط با تنظیم صریح
+  // ONLINE_EXAM_STRICT_SEB_REQUIRED=0 اجازهٔ fallback داده می‌شود (برای موبایل/استثنا).
+  // عدم تطابق کلید/درخواست همیشه مسدود می‌شود.
   if (verdict.reason === 'MISSING_HEADERS') {
-    const strictSeb = await getSetting('ONLINE_EXAM_STRICT_SEB_REQUIRED').catch(() => '0');
-    if (strictSeb !== '1') return { ok: true };
+    const strictSeb = await getSetting('ONLINE_EXAM_STRICT_SEB_REQUIRED').catch(() => '1');
+    if (strictSeb === '0') return { ok: true };
   }
   return { ok: false, status: 403, error: sebBlockMessage(verdict.reason), reason: verdict.reason };
 }
