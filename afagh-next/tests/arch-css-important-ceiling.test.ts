@@ -9,8 +9,13 @@
  * the single `.print-studio-sheet .ds-sheet` rule (4 `!important`) with a
  * uniform-zoom variant (5 `!important`: zoom/width/height/max-width/aspect-ratio)
  * inside the same isolation block — net +1, still print-only — so the ceiling
- * moves 845 → 846. New `!important` declarations must be justified and added
- * only with an explicit ceiling bump.
+ * moves 845 → 846. A later F-P1-4 batch merged adjacent identical dark-utility
+ * overrides into grouped selector lists (bg-slate-200/80+90, bg-white/50+70+80,
+ * hover slate/white 80, divide-slate-100+200) and removed the earlier of two
+ * exact duplicate rules (bg-slate-50/80, bg-white/95; later copies retained) —
+ * no computed-style change, print CSS untouched — moving the ceiling 846 → 839.
+ * New `!important` declarations must be justified and added only with an
+ * explicit ceiling bump.
  *
  * Also guards W3C SC 2.4.11 focus-not-obscured scroll padding.
  */
@@ -21,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const css = fs.readFileSync(path.join(ROOT, 'src/app/globals.css'), 'utf8');
 
-const CEILING = 846; // 883 → 801 (F-P1-4 screen CSS), 845 with print-studio isolation, 846 with poster zoom fix (499285ca)
+const CEILING = 839; // 883 → 801 (F-P1-4 screen CSS), 845 print-studio, 846 poster zoom (499285ca), 839 dark-utility merges + dedupe
 let pass = 0, fail = 0;
 const ok = (cond: boolean, label: string, detail = '') => {
   if (cond) { pass++; console.log('  ✓', label); }
