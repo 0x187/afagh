@@ -1193,6 +1193,8 @@ export async function getAttemptReview(
 
 // ─────────────────────────── رخدادها ───────────────────────────
 
+const MAX_EVENTS_PER_ATTEMPT = 2000;
+
 export async function logEvents(
   userId: number,
   attemptId: number,
@@ -1225,6 +1227,15 @@ export async function logEvents(
     }
 
     if (prepared.rows.length) {
+      // سقف کل رویداد هر تلاش: جلوگیری از رشد بی‌حد جدول/محاسبهٔ یکپارچگی (حملهٔ burst).
+      // پاسخ ok+ignored تا کلاینت صف را تخلیه کند و retry بیهوده نکند.
+      const [countRow] = await db.select({ n: sql<number>`count(*)::int` })
+        .from(online_exam_events)
+        .where(eq(online_exam_events.attemptId, attemptId));
+      if (Number(countRow?.n ?? 0) >= MAX_EVENTS_PER_ATTEMPT) {
+        return { ok: true, ignored: true };
+      }
+
       await db.insert(online_exam_events).values(prepared.rows as never);
       // امتیاز یکپارچگی همین‌جا تازه می‌شود تا داشبورد مراقب یک ستون ساده
       // بخواند و لازم نباشد برای هر دانشجو کل رخدادها را دوباره حساب کند.
