@@ -368,9 +368,20 @@ ok(!/باز کردن منوی کامل/.test(studentNavSrc),
   '«منو» از نوار پایین دانشجو حذف شده (فقط دکمهٔ شناور)');
 ok(/items-stretch/.test(studentNavSrc) && /items-stretch/.test(professorNavSrc),
   'هندسهٔ نوار پایین دانشجو و استاد یکی است');
-ok(/<p className="font-extrabold[^"]*">منوی استاد<\/p>/.test(professorNavSrc)
-  && /<p className="font-extrabold[^"]*">منوی دانشجو<\/p>/.test(studentNavSrc),
-  'هدر شیت استاد و دانشجو عنوان «منوی …» دارد');
+ok(/<p className="font-extrabold[^"]*">منوی استاد<\/p>/.test(professorNavSrc) === false
+  && /<p className="font-extrabold[^"]*">منوی دانشجو<\/p>/.test(studentNavSrc) === false
+  && !/aria-label="بستن منو"/.test(professorNavSrc)
+  && !/aria-label="بستن منو"/.test(studentNavSrc)
+  && !/aria-label="بستن منو"/.test(adminNavSrc),
+  'هدر شیت استاد/دانشجو/مدیریت عنوان و دکمهٔ × جداگانه ندارد؛ همان دکمهٔ سه‌خطِ شناور می‌ماند و با لمس دوباره می‌بندد');
+ok(/fixed top-3 right-3 z-\[70\]/.test(studentNavSrc) && /fixed top-3 right-3 z-\[70\]/.test(professorNavSrc)
+  && /fixed top-3 right-3 z-\[70\]/.test(adminNavSrc)
+  && /setOpen\(o => !o\)/.test(studentNavSrc) && /setOpen\(o => !o\)/.test(professorNavSrc)
+  && /setOpen\(o => !o\)/.test(adminNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(studentNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(professorNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(adminNavSrc),
+  'تریگر شناور «منو» بالای شیت باز می‌ماند (z-[70])، تاگل می‌شود و برچسبش با وضعیت باز/بسته عوض می‌شود');
 ok(/top-0 inset-x-0/.test(adminNavSrc) && /rounded-b-3xl/.test(adminNavSrc)
   && !/absolute top-0 right-0 h-full w-80/.test(adminNavSrc),
   'منوی مدیریت در موبایل شیت پایین است (نه کشوی راست)؛ دسکتاپ سایدبار می‌ماند');
@@ -391,6 +402,10 @@ const mobilePortalNavSrc = read(path.join(SRC, 'components', 'portal', 'MobilePo
 ok(/fixed top-3 right-3/.test(mobilePortalNavSrc) && /useFocusTrap/.test(mobilePortalNavSrc)
   && /top-0 inset-x-0/.test(mobilePortalNavSrc),
   'منوی موبایل مشترک (شناور قرصی + شیت پایین + دام فوکوس) برای کارتابل‌های بدون الگو هست');
+ok(/fixed top-3 right-3 z-\[70\]/.test(mobilePortalNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(mobilePortalNavSrc)
+  && !/aria-label="بستن منو"/.test(mobilePortalNavSrc),
+  'تریگر منوی مشترک بالای شیت می‌ماند و با لمس دوباره می‌بندد؛ هدر شیت × جداگانه ندارد');
 ok(/بیشتر/.test(mobilePortalNavSrc) && /bottomHrefSet/.test(mobilePortalNavSrc)
   && /بیشتر/.test(adminNavSrc) && /bottomGroups/.test(adminNavSrc),
   'نوار پایین مدیرگروه/مراقب/دانش‌آموخته و مدیریت هم «بیشتر» دارد و شیت را به مقاصد باقی‌مانده محدود می‌کند (P1-1)');

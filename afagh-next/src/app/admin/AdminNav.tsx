@@ -150,10 +150,10 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  {/* دکمهٔ ثابت بالا-راست (موبایل) */}
  <button
  onClick={() => setOpen(o => !o)}
- aria-label={`باز کردن ${navLabel}`}
+ aria-label={open ? 'بستن منو' : `باز کردن ${navLabel}`}
  aria-haspopup="dialog"
  aria-expanded={open}
- className={`lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl ${th.badge} px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors`}
+ className={`lg:hidden fixed top-3 right-3 z-[70] flex min-h-[44px] items-center gap-1.5 rounded-xl ${th.badge} px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors`}
  >
  <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
  <path d="M4 7h16M4 12h16M4 17h16" />
@@ -249,13 +249,15 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  <div {...swipe.handleProps} className="touch-none cursor-grab active:cursor-grabbing select-none py-3.5 -mt-1 lg:hidden">
    <div aria-hidden className="mx-auto h-[5px] w-12 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" />
  </div>
- {/* هدر — نوارِ رنگیِ برند (همان توکنِ `navPanel` که مدیرِ دانشگاه تنظیم می‌کند) */}
- <div className={`${th.navPanel} flex items-center justify-between gap-2 px-3 py-2.5 border-b lg:rounded-t-[15px]`}>
- <p className="flex min-w-0 items-center gap-2 text-[13px] font-extrabold">
+ {/* هدر — نوارِ رنگیِ برند (همان توکنِ `navPanel` که مدیرِ دانشگاه تنظیم می‌کند).
+     در موبایل عنوان/دکمهٔ × حذف شده‌اند: دکمهٔ سه‌خطِ شناور بالای شیت می‌ماند
+     (z-[70]) و همان با لمس دوباره شیت را می‌بندد؛ سمت راست برای آن رزرو است.
+     در دسکتاپ همان عنوانِ سایدبار سر جایش می‌ماند. */}
+ <div className={`${th.navPanel} flex items-center justify-end gap-2 border-b py-2.5 pl-3 pr-24 lg:justify-between lg:rounded-t-[15px] lg:pr-3`}>
+ <p className="hidden min-w-0 items-center gap-2 text-[13px] font-extrabold lg:flex">
  <Icon emoji="🧭" className="h-4 w-4" />
  <span className="truncate">{navLabel}</span>
  </p>
- <div className="flex items-center gap-1.5">
  <div className="flex items-center gap-1.5 lg:hidden">
  <div className="grid h-11 w-11 place-items-center rounded-xl border border-white/25 bg-white/10 transition-colors hover:bg-white/20 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent [&>button]:text-white">
  <ThemeToggle />
@@ -265,14 +267,6 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
  </button>
  </form>
- </div>
- <button
- onClick={() => setOpen(false)}
- aria-label="بستن منو"
- className="lg:hidden inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-white/80 ui-t hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
- >
- <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
- </button>
  </div>
  </div>
 

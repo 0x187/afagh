@@ -131,10 +131,10 @@ export default function ProfessorNav({
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
-        aria-label="باز کردن منوی استاد"
+        aria-label={open ? 'بستن منو' : 'باز کردن منوی استاد'}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-indigo-600 active:scale-95"
+        className="lg:hidden fixed top-3 right-3 z-[70] flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-indigo-600 active:scale-95"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -203,10 +203,10 @@ export default function ProfessorNav({
             <div {...swipe.handleProps} className="touch-none cursor-grab active:cursor-grabbing select-none py-3.5 -mt-1">
               <div aria-hidden className="mx-auto h-[5px] w-12 rounded-full bg-slate-400 dark:bg-slate-500" />
             </div>
-            {/* ردیف بالا — ساختار یکسان با شیت دانشجو: عنوان «منوی استاد» +
-                دکمه‌های تم و خروج در یک سمت و × بستن در سمت دیگر. */}
-            <div onTouchStart={swipe.handleProps.onTouchStart} onTouchMove={swipe.handleProps.onTouchMove} onTouchEnd={swipe.handleProps.onTouchEnd} onTouchCancel={swipe.handleProps.onTouchEnd} className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <p className="font-extrabold truncate text-slate-900 dark:text-white">منوی استاد</p>
+            {/* ردیف بالا — فقط ابزارها؛ عنوان «منوی …» و × حذف شده‌اند چون دکمهٔ
+                سه‌خطِ شناور «منو» بالای شیت می‌ماند و با لمس دوباره می‌بندد.
+                سمت راست برای همان دکمه رزرو است. */}
+            <div onTouchStart={swipe.handleProps.onTouchStart} onTouchMove={swipe.handleProps.onTouchMove} onTouchEnd={swipe.handleProps.onTouchEnd} onTouchCancel={swipe.handleProps.onTouchEnd} className="flex items-center justify-end gap-2 pl-2 pr-24 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
               <div className="flex items-center gap-1.5">
                 {/* P0-4 موبایل: ورودی مرکز اعلان در شیت استاد (پیش‌تر فقط زیر lg) */}
                 <NotificationBell variant="panel" />
@@ -229,14 +229,6 @@ export default function ProfessorNav({
                     </svg>
                   </button>
                 </form>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="بستن منو"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                >
-                  ×
-                </button>
               </div>
             </div>
             {/* نوار ابزار: نیمسال و کارتابل‌ها کنار هم در یک ردیف (بازخورد موبایل:
