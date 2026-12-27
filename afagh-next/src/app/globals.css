@@ -1657,14 +1657,10 @@ html {
 .dark .bg-sky-50\/60 { background-color: rgba(12, 74, 110, 0.6) !important; }
 .dark .bg-slate-200\/60 { background-color: rgba(51, 65, 85, 0.6) !important; }
 .dark .bg-slate-200\/70 { background-color: rgba(51, 65, 85, 0.7) !important; }
-.dark .bg-slate-200\/80 { background-color: #334155 !important; }
-.dark .bg-slate-200\/90 { background-color: #334155 !important; }
+.dark .bg-slate-200\/80, .dark .bg-slate-200\/90 { background-color: #334155 !important; }
 .dark .bg-slate-50\/30 { background-color: rgba(30, 41, 59, 0.3) !important; }
-.dark .bg-slate-50\/80 { background-color: #1e293b !important; }
-.dark .bg-white\/50 { background-color: #1e293b !important; }
-.dark .bg-white\/70 { background-color: #1e293b !important; }
-.dark .bg-white\/80 { background-color: #1e293b !important; }
-.dark .bg-white\/95 { background-color: #1e293b !important; }
+/* bg-slate-50/80 و bg-white/95 پایین‌تر در فایل هم (دقیقاً) تکرار شده بودند؛ نسخهٔ زودتر حذف شد */
+.dark .bg-white\/50, .dark .bg-white\/70, .dark .bg-white\/80 { background-color: #1e293b !important; }
 
 /* گونه‌های hover/focus/md با opacity — همان پلهٔ تیرهٔ خانواده */
 .dark .hover\:amber-100\/60:hover { background-color: rgba(120, 53, 15, 0.6) !important; }
@@ -1683,8 +1679,7 @@ html {
 .dark .hover\:slate-100\/80:hover { background-color: #334155 !important; }
 .dark .hover\:slate-50\/60:hover { background-color: rgba(30, 41, 59, 0.6) !important; }
 .dark .hover\:slate-50\/70:hover { background-color: rgba(30, 41, 59, 0.7) !important; }
-.dark .hover\:slate-50\/80:hover { background-color: #1e293b !important; }
-.dark .hover\:white\/80:hover { background-color: #1e293b !important; }
+.dark .hover\:slate-50\/80:hover, .dark .hover\:white\/80:hover { background-color: #1e293b !important; }
 .dark .md\:indigo-50\/50 { background-color: rgba(49, 46, 129, 0.5) !important; }
 
 
@@ -2303,8 +2298,7 @@ html {
 /* placeholders: ensure readable on dark inputs/areas */
 .dark input::placeholder, .dark textarea::placeholder { color: #94a3b8; opacity: 1; }
 /* divide utilities (border-color on children) not covered by .border-* rules */
-.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
-.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]), .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
 .dark .divide-slate-300 > :not([hidden]) ~ :not([hidden]) { border-color: #475569 !important; }
 /* common missing bg-white opacity variants */
 .dark .bg-white\/95 { background-color: #1e293b !important; }

@@ -251,9 +251,10 @@ services:
     networks: [dbnet]
 
   minio:
-    # B-P1-4: ایمیج به یک انتشار مشخص پین شده تا «latest» غافلگیرکننده نباشد
-    #   (همان_tagی که .env.prod.example توصیه می‌کند). ارتقا با override صریح:
-    #     MINIO_IMAGE=minio/minio:RELEASE.<تاریخ>T<ساعت>Z docker compose up -d
+    # B-P1-4: ایمیج به یک انتشار مشخص پین شده تا «latest» غافلگیرکننده نباشد.
+    #   ⚠️ upstream توزیع عمومی ایمیج را متوقف کرده (Docker Hub حذف، dl.min.io ‏410)؛
+    #   ایمیج پروداکشن از سورس رسمی ساخته می‌شود (deploy/minio/README.md) و با MINIO_IMAGE
+    #   به دیجست همان ایمیج ساخته‌شده پین می‌شود. پیش‌فرض پایین فقط برای محیط‌های قدیمی است.
     image: ${MINIO_IMAGE:-minio/minio:RELEASE.2025-04-22T22-12-26Z}
     container_name: afagh_minio
     restart: unless-stopped
