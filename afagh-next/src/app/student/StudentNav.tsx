@@ -31,6 +31,18 @@ export const NAV_ITEMS: NavItemWithBadge[] = STUDENT_GROUPS.flatMap((g) => g.ite
  *  دسکتاپ می‌آیند تا هر ۲۱ مقصد حداکثر با دو کلیک در دسترس باشند (P1-1). */
 const BOTTOM_TAB_HREFS = ['/student', '/student/enroll', '/student/transcript', '/student/finance'];
 
+/** مقصدهای پرتکرار/زمان‌حساس شیت — همان الگوی استاد (`PINNED_QUICK`):
+ *  بالای گروه‌ها در ردیف «پرتکرارها» می‌نشینند تا با یک لمس برسند (برنامه و
+ *  پیام روزانه‌اند؛ آزمون آنلاین و میز خدمات مهلت دارند). آیکون از
+ *  `STUDENT_GROUPS` می‌آید تا با سایدبار یکی بماند؛ برچسب کوتاهِ کاشی است. */
+const PINNED_QUICK: { href: string; label: string }[] = [
+  { href: '/student/schedule', label: 'برنامه' },
+  { href: '/student/online-exams', label: 'آزمون آنلاین' },
+  { href: '/student/messages', label: 'پیام‌ها' },
+  { href: '/student/virtual-classes', label: 'کلاس آنلاین' },
+  { href: '/student/requests', label: 'میز خدمات' },
+];
+
 /** برچسب نوار پایین — نام کامل خدمت (پیش‌تر فقط کلمهٔ اول بریده می‌شد:
  *  «انتخاب»، «امور»، «میز» که نامخدمت را نامفهوم می‌کرد) */
 const TAB_LABELS: Record<string, string> = {
@@ -84,17 +96,23 @@ export default function StudentNav({
      می‌مانند تا چیزی از شیت حذف نشود. */
   const navByHref = new Map(navItems.map(n => [n.href, n] as const));
   const bottomHrefSet = new Set(BOTTOM_TAB_HREFS);
+  /* پرتکرارها از روی مقصدهای معتبرِ کاربر حل می‌شوند و مثل استاد از فهرستِ
+     گروه‌ها کنار گذاشته می‌شوند تا هر مقصد در شیت دقیقاً یک‌جا باشد. */
+  const pinnedQuick = PINNED_QUICK
+    .map(p => ({ ...p, icon: navByHref.get(p.href)?.icon }))
+    .filter((p): p is { href: string; label: string; icon: string } => !!p.icon);
+  const pinnedHrefSet = new Set(pinnedQuick.map(p => p.href));
   const groupedNav = STUDENT_GROUPS
     .map(g => ({
       key: g.key,
       title: g.title,
       items: g.items
         .map(i => navByHref.get(i.href))
-        .filter((n): n is NavItemWithBadge => !!n && !bottomHrefSet.has(n.href)),
+        .filter((n): n is NavItemWithBadge => !!n && !bottomHrefSet.has(n.href) && !pinnedHrefSet.has(n.href)),
     }))
     .filter(g => g.items.length > 0);
   const groupedHrefs = new Set(groupedNav.flatMap(g => g.items.map(n => n.href)));
-  const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href) && !bottomHrefSet.has(n.href));
+  const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href) && !bottomHrefSet.has(n.href) && !pinnedHrefSet.has(n.href));
 
   // نقطهٔ رنگیِ گروه به‌جای آیکون: هر گروه یک رنگ ثابت برای تشخیص سریع در فهرستِ بدون سرعنوان
   const GROUP_DOT_COLORS = ['bg-emerald-500', 'bg-indigo-500', 'bg-amber-500', 'bg-sky-500', 'bg-rose-500', 'bg-violet-500', 'bg-teal-500', 'bg-orange-500'];
@@ -256,6 +274,33 @@ export default function StudentNav({
                 siblings={siblings}
               />
             </div>
+            {/* ردیف پرتکرارها — همان الگوی استاد: مقصدهای روزانه/مهلت‌دار بالای گروه‌ها */}
+            {pinnedQuick.length > 0 && (
+            <div className="px-2 pt-2">
+              <p className="px-3 pb-1.5 text-2xs font-black text-slate-400 dark:text-slate-500">پرتکرارها</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {pinnedQuick.map(n => {
+                  const active = isActive(n);
+                  return (
+                    <Link prefetch={false}
+                      key={n.href}
+                      href={n.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition active:scale-95 ${
+                        active
+                          ? 'bg-emerald-700 text-white shadow-md'
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <span aria-hidden className="text-base leading-none">{n.icon}</span>
+                      <span className="text-3xs leading-tight font-bold">{n.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+            )}
             <div className="p-2 space-y-0.5">
               {groupedNav.map((g, gi) => (
                 <div key={g.key} className="space-y-0.5">

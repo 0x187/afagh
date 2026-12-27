@@ -44,6 +44,17 @@ const ITEM_ACTIVE =
 const TILE = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-md ring-1 ring-inset';
 const TILE_IDLE = 'bg-slate-100 text-slate-500 ring-slate-200/80 group-hover:bg-white dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700 dark:group-hover:bg-slate-700/70';
 const TILE_ACTIVE = 'bg-white text-indigo-700 ring-indigo-200 dark:bg-indigo-900/60 dark:text-indigo-200 dark:ring-indigo-700/70';
+/** مقصدهای پرتکرار شیت موبایل مدیریت — همان الگوی استاد/دانشجو (`PINNED_QUICK`):
+ * روزانه/مهلت‌دار (پروندهٔ دانشجو و میز مالی روزانه‌اند؛ آزمون آنلاین و
+ * اعتراض مهلت دارند). فقط ماژول‌هایی که کاربر مجوزشان را دارد حل و نشان
+ * داده می‌شوند؛ آیکون از رجیستری ماژول‌ها می‌آید تا با سایدبار یکی بماند. */
+const PINNED_QUICK: { href: string; label: string }[] = [
+ { href: '/admin/students', label: 'دانشجویان' },
+ { href: '/admin/online-exams', label: 'آزمون آنلاین' },
+ { href: '/admin/exam-reviews', label: 'اعتراض و بازبینی' },
+ { href: '/admin/finance/desk', label: 'میز مالی' },
+ { href: '/admin/messages', label: 'پیام‌ها' },
+];
 /* سرستونِ کوچکِ کم‌رنگ با خطِ جداکنندهٔ نازک — ۸px فاصله در بالا و پایین. */
 const SECTION =
  'mb-2 mt-2 border-t border-slate-200/80 pt-2 text-3xs font-black text-slate-500 dark:border-slate-700/70 dark:text-slate-400';
@@ -144,6 +155,15 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  [grouped],
  );
  const searching = q.trim() !== '';
+ /* پرتکرارهای موبایل فقط از ماژول‌های مجازِ همین کاربر حل می‌شوند (همان
+    فیلتر نقش/مجوز سایدبار)؛ در جست‌وجو پنهان‌اند چون جای خود را به نتایج می‌دهند. */
+ const pinnedQuick = useMemo(
+ () => PINNED_QUICK.flatMap(p => {
+ const m = modules.find(x => x.href === p.href);
+ return m ? [{ href: p.href, label: p.label, icon: m.icon }] : [];
+ }),
+ [modules],
+ );
 
  return (
  <>
@@ -322,6 +342,35 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  </span>
  <span className="min-w-0 flex-1 truncate">داشبورد</span>
  </Link>
+
+ {/* ردیف پرتکرارها — فقط موبایل و فقط وقتی جست‌وجو فعال نیست (همان الگوی استاد/دانشجو) */}
+ {!searching && pinnedQuick.length > 0 && (
+ <div className="pb-1 lg:hidden">
+ <p className="px-3 pb-1.5 text-2xs font-black text-slate-400 dark:text-slate-500">پرتکرارها</p>
+ <div className="grid grid-cols-5 gap-1.5">
+ {pinnedQuick.map(n => {
+ const active = pathname === n.href || pathname.startsWith(n.href + '/');
+ return (
+ <Link
+ key={n.href}
+ href={n.href}
+ prefetch={false}
+ onClick={() => setOpen(false)}
+ aria-current={active ? 'page' : undefined}
+ className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition active:scale-95 ${
+ active
+ ? 'bg-indigo-700 text-white shadow-md'
+ : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200'
+ }`}
+ >
+ <span aria-hidden className="text-base leading-none">{n.icon}</span>
+ <span className="text-3xs leading-tight font-bold">{n.label}</span>
+ </Link>
+ );
+ })}
+ </div>
+ </div>
+ )}
 
  {searching ? (
  /* حالت جست‌وجو: فهرستِ تخت با نامِ دسته به‌عنوان زیرنویس (بدون prefetch) */

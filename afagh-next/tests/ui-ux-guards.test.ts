@@ -382,6 +382,11 @@ ok(/fixed top-3 right-3 z-\[70\]/.test(studentNavSrc) && /fixed top-3 right-3 z-
   && /aria-label=\{open \? 'بستن منو'/.test(professorNavSrc)
   && /aria-label=\{open \? 'بستن منو'/.test(adminNavSrc),
   'تریگر شناور «منو» بالای شیت باز می‌ماند (z-[70])، تاگل می‌شود و برچسبش با وضعیت باز/بسته عوض می‌شود');
+ok(/پرتکرارها/.test(studentNavSrc) && /پرتکرارها/.test(adminNavSrc) && /پرتکرارها/.test(professorNavSrc)
+  && /PINNED_QUICK/.test(studentNavSrc) && /PINNED_QUICK/.test(adminNavSrc)
+  && /grid grid-cols-5 gap-1\.5/.test(studentNavSrc) && /grid grid-cols-5 gap-1\.5/.test(adminNavSrc)
+  && /pinnedHrefSet/.test(studentNavSrc),
+  'ردیف «پرتکرارها» با کاشی‌های یکسان در شیت استاد/دانشجو/مدیریت هست و در دانشجو از فهرست گروه‌ها حذف شده است');
 ok(/top-0 inset-x-0/.test(adminNavSrc) && /rounded-b-3xl/.test(adminNavSrc)
   && !/absolute top-0 right-0 h-full w-80/.test(adminNavSrc),
   'منوی مدیریت در موبایل شیت پایین است (نه کشوی راست)؛ دسکتاپ سایدبار می‌ماند');
@@ -406,6 +411,11 @@ ok(/fixed top-3 right-3 z-\[70\]/.test(mobilePortalNavSrc)
   && /aria-label=\{open \? 'بستن منو'/.test(mobilePortalNavSrc)
   && !/aria-label="بستن منو"/.test(mobilePortalNavSrc),
   'تریگر منوی مشترک بالای شیت می‌ماند و با لمس دوباره می‌بندد؛ هدر شیت × جداگانه ندارد');
+const gmNavSrc = read(path.join(SRC, 'app', 'group-manager', 'GroupManagerNav.tsx'));
+ok(/پرتکرارها/.test(mobilePortalNavSrc) && /pinned\?:/.test(mobilePortalNavSrc) && /pinnedHrefSet/.test(mobilePortalNavSrc)
+  && /grid grid-cols-5 gap-1\.5/.test(mobilePortalNavSrc)
+  && /pinned=\{PINNED_QUICK\}/.test(gmNavSrc),
+  'پوستهٔ مشترک از «پرتکرارها» پشتیبانی می‌کند و مدیرگروه آن را با همان کاشی‌های یکسان پر می‌کند');
 ok(/بیشتر/.test(mobilePortalNavSrc) && /bottomHrefSet/.test(mobilePortalNavSrc)
   && /بیشتر/.test(adminNavSrc) && /bottomGroups/.test(adminNavSrc),
   'نوار پایین مدیرگروه/مراقب/دانش‌آموخته و مدیریت هم «بیشتر» دارد و شیت را به مقاصد باقی‌مانده محدود می‌کند (P1-1)');

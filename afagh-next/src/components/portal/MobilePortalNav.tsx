@@ -28,6 +28,7 @@ export default function MobilePortalNav({
   surface,
   groups,
   items,
+  pinned,
   bottomTabs,
   help,
   mobileTools,
@@ -39,6 +40,9 @@ export default function MobilePortalNav({
   groups?: NavGroup[];
   /** فهرستِ تختِ مقاصد (وقتی کارتابل گروه‌بندیِ نمایشی ندارد، مثل مدیر گروه). */
   items?: NavItem[];
+  /** مقصدهای پرتکرارِ ردیف «پرتکرارها» بالای شیت (همان الگوی استاد/دانشجو)؛
+   *  آیکون از `items`/`groups` می‌آید و موارد حل‌شده از فهرستِ زیر حذف می‌شوند. */
+  pinned?: { href: string; label: string }[];
   /** تب‌های اختیاریِ نوارِ پایین — فقط کارتابل‌هایی که تبِ ثابت دارند. */
   bottomTabs?: { href: string; label: string }[];
   help?: { href: string; label: string };
@@ -71,10 +75,17 @@ export default function MobilePortalNav({
      ثابتِ نوار پایین (۳–۵ مورد) در خودِ نوار هستند و شیت با «بیشتر» باز
      می‌شود تا هر مقصد حداکثر دو کلیک فاصله داشته باشد (P1-1). */
   const bottomHrefSet = new Set((bottomTabs ?? []).map(t => t.href));
+  /* پرتکرارها: فقط مقصدهایی که در فهرستِ همین کارتابل هست حل می‌شوند و مثل
+     بقیهٔ کارتابل‌ها از فهرستِ زیر کنار گذاشته می‌شوند تا تکراری نباشند. */
+  const pinnedQuick = (pinned ?? []).flatMap(p => {
+    const found = flatItems.find(it => it.href === p.href);
+    return found ? [{ href: p.href, label: p.label, icon: found.icon }] : [];
+  });
+  const pinnedHrefSet = new Set(pinnedQuick.map(p => p.href));
   const sheetGroups = groups
-    ?.map(g => ({ ...g, items: g.items.filter(it => !bottomHrefSet.has(it.href)) }))
+    ?.map(g => ({ ...g, items: g.items.filter(it => !bottomHrefSet.has(it.href) && !pinnedHrefSet.has(it.href)) }))
     .filter(g => g.items.length > 0);
-  const sheetFlat = flatItems.filter(it => !bottomHrefSet.has(it.href));
+  const sheetFlat = flatItems.filter(it => !bottomHrefSet.has(it.href) && !pinnedHrefSet.has(it.href));
 
   // نقطهٔ رنگیِ گروه به‌جای آیکون: هر گروه یک رنگ ثابت برای تشخیص سریع در فهرستِ بدون سرعنوان
   const GROUP_DOT_COLORS = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-sky-500', 'bg-rose-500', 'bg-violet-500', 'bg-teal-500', 'bg-orange-500'];
@@ -217,6 +228,33 @@ export default function MobilePortalNav({
               <div className="relative flex flex-wrap items-center gap-1.5 bg-slate-900 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800">
                 {mobileTools}
               </div>
+            )}
+            {/* ردیف پرتکرارها — همان الگوی استاد/دانشجو (کاشی‌های یکسان؛ فقط رنگ فعالِ کارتابل) */}
+            {pinnedQuick.length > 0 && (
+            <div className="px-2 pt-2">
+              <p className="px-3 pb-1.5 text-2xs font-black text-slate-400 dark:text-slate-500">پرتکرارها</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {pinnedQuick.map(n => {
+                  const active = activeHref === strip(n.href);
+                  return (
+                    <Link prefetch={false}
+                      key={n.href}
+                      href={n.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition active:scale-95 ${
+                        active
+                          ? `${th.panel} shadow-md`
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <span aria-hidden className="text-base leading-none">{n.icon}</span>
+                      <span className="text-3xs leading-tight font-bold">{n.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
             )}
             <div className="p-2 space-y-0.5">
               {sheetGroups ? sheetGroups.map((g, gi) => (
