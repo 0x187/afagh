@@ -704,9 +704,9 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
               : ' در این آزمون پاسخ‌ها فقط پس از ذخیره در سامانه معتبرند؛ صفحه را نبندید تا ارسال انجام شود.'}
             {dirtyCount > 0 && <b> ({dirtyCount} پاسخ در صف ارسال است.)</b>}
           </p>
-          <button onClick={() => void doSubmit('MANUAL')} disabled={submitting}
+          <button onClick={() => void doSubmit('MANUAL')} disabled={submitting || saving || dirtyCount > 0}
             className="mt-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-            {submitting ? 'در حال ارسال…' : 'تلاش دوباره برای ارسال'}
+            {submitting ? 'در حال ارسال…' : saving || dirtyCount > 0 ? 'در انتظار ذخیرهٔ پاسخ‌ها…' : 'تلاش دوباره برای ارسال'}
           </button>
         </div>
       )}
@@ -873,6 +873,13 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         ) : <span />}
         <button
           onClick={async () => {
+            if (submitting || saving || dirtyCount > 0) return;
+            // اطمینان از flush آخرین تغییر قبل از نمایش دیالوگ/ارسال (جلوگیری از پاسخِ ذخیره‌نشده)
+            const flushed = await flush();
+            if (!flushed || dirtyRef.current.size > 0) {
+              setToast('پاسخ‌های شما هنوز کامل ذخیره نشده‌اند؛ چند لحظه صبر کنید و دوباره ارسال را بزنید.');
+              return;
+            }
             if (data.exam.allowReviewBeforeSubmit) {
               const ok = await askConfirm({
                 title: 'بازبینی پیش از ارسال',
@@ -886,9 +893,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             }
             void doSubmit('MANUAL');
           }}
-          disabled={submitting}
+          disabled={submitting || saving || dirtyCount > 0}
+          title={dirtyCount > 0 || saving ? 'ابتدا صبر کنید تا پاسخ‌ها ذخیره شوند' : undefined}
           className="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
-          {submitting ? 'در حال ارسال…' : 'ارسال آزمون'}
+          {submitting ? 'در حال ارسال…' : saving || dirtyCount > 0 ? 'در انتظار ذخیره…' : 'ارسال آزمون'}
         </button>
       </div>
     </div>
