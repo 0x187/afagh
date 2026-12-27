@@ -358,6 +358,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
         allowReviewBeforeSubmit: exam.allowReviewBeforeSubmit === 1,
         lockdownLevel: exam.lockdownLevel,
         webcamRequired: exam.webcamRequired === 1,
+        webcamIntervalSeconds: exam.webcamIntervalSeconds ?? 90,
         resultPolicy: exam.resultPolicy,
         reviewPolicy: exam.reviewPolicy,
         reviewMatrix: (exam.reviewMatrix as ReviewMatrix | null) ?? {},

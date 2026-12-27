@@ -31,7 +31,7 @@ type ExamProp = {
   startAtText: string; endAtText: string; durationMinutes: number; graceSeconds: number;
   attemptsAllowed: number; passScore: string; shuffleQuestions: boolean; shuffleOptions: boolean;
   questionsPerPage: number; allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean;
-  lockdownLevel: string; webcamRequired: boolean; resultPolicy: string; reviewPolicy: string;
+  lockdownLevel: string; webcamRequired: boolean; webcamIntervalSeconds: number; resultPolicy: string; reviewPolicy: string;
   reviewMatrix: ReviewMatrix; gradeComponent: string; gradeSyncMode: string; requireEduApproval: boolean;
   courseTitle: string; termTitle: string; levelCuts: LevelCut[];
   /** توضیحات/راهنمای صفحهٔ اول آزمون (جدای از سؤال «توضیح»). */
@@ -108,7 +108,7 @@ export default function ExamBuilderClient({
     gradeSyncMode: exam.gradeSyncMode,
     shuffleQuestions: exam.shuffleQuestions, shuffleOptions: exam.shuffleOptions,
     allowBackwardNav: exam.allowBackwardNav, allowReviewBeforeSubmit: exam.allowReviewBeforeSubmit,
-    webcamRequired: exam.webcamRequired, requireEduApproval: exam.requireEduApproval,
+    webcamRequired: exam.webcamRequired, webcamIntervalSeconds: String(exam.webcamIntervalSeconds ?? 90), requireEduApproval: exam.requireEduApproval,
   });
   // قواعد استخر در رانر مستقل از structureMode اعمال می‌شوند؛ پنهان‌کردن این مرحله
   // باعث «قواعد شبح» می‌شد که در بارم حساب می‌شدند ولی قابل مشاهده/حذف نبودند.
@@ -263,11 +263,13 @@ export default function ExamBuilderClient({
     const graceNum = toNum(f.graceSeconds);
     const attemptsNum = isFormalExam ? 1 : toNum(f.attemptsAllowed);
     const passScoreNum = f.passScore.trim() === '' ? null : toNum(f.passScore);
+    const webcamIntervalNum = toNum(f.webcamIntervalSeconds);
     if (
       !Number.isFinite(durationNum) || !Number.isFinite(graceNum) || !Number.isFinite(attemptsNum)
       || (passScoreNum != null && !Number.isFinite(passScoreNum))
+      || !Number.isFinite(webcamIntervalNum)
     ) {
-      return { error: 'مقادیر عددی تنظیمات (مدت، مهلت، تلاش، نمرهٔ قبولی) معتبر نیستند؛ با ارقام فارسی یا انگلیسی وارد کنید.' };
+      return { error: 'مقادیر عددی تنظیمات (مدت، مهلت، تلاش، نمرهٔ قبولی، فاصلهٔ وب‌کم) معتبر نیستند؛ با ارقام فارسی یا انگلیسی وارد کنید.' };
     }
     return {
       input: {
@@ -292,6 +294,7 @@ export default function ExamBuilderClient({
         allowReviewBeforeSubmit: f.allowReviewBeforeSubmit,
         lockdownLevel: f.lockdownLevel as LockdownLevel,
         webcamRequired: f.webcamRequired,
+        webcamIntervalSeconds: Math.min(600, Math.max(30, Math.round(webcamIntervalNum))),
         resultPolicy: f.resultPolicy as ExamSettingsInput['resultPolicy'],
         reviewPolicy: f.reviewPolicy,
         gradeComponent: f.gradeComponent,
@@ -970,6 +973,14 @@ export default function ExamBuilderClient({
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.allowBackwardNav} disabled={!editable} onChange={e => setF({ ...f, allowBackwardNav: e.target.checked })} /> بازگشت به سؤال قبل</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.allowReviewBeforeSubmit} disabled={!editable} onChange={e => setF({ ...f, allowReviewBeforeSubmit: e.target.checked })} /> بازبینی پیش از ارسال</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.webcamRequired} disabled={!editable} onChange={e => setF({ ...f, webcamRequired: e.target.checked })} /> وب‌کم</label>
+          {f.webcamRequired && (
+            <label className="flex items-center gap-1.5">
+              <span className="text-slate-500">فاصلهٔ عکس وب‌کم (ثانیه)</span>
+              <input type="number" min={30} max={600} value={f.webcamIntervalSeconds} disabled={!editable}
+                onChange={e => setF({ ...f, webcamIntervalSeconds: e.target.value })}
+                className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs disabled:bg-slate-100" />
+            </label>
+          )}
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.requireEduApproval} disabled={!editable} onChange={e => setF({ ...f, requireEduApproval: e.target.checked })} /> نیاز به تأیید آموزش</label>
         </div>
 

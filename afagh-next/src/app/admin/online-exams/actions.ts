@@ -213,6 +213,9 @@ export async function saveExamSettingsAction(examId: number, input: ExamSettings
     const keepLockdown = formalTypes.includes(normalized.examType) && !isPrivileged(user);
     const finalLockdown = keepLockdown ? exam.lockdownLevel : normalized.lockdownLevel;
     const finalWebcam = keepLockdown ? exam.webcamRequired === 1 : normalized.webcamRequired;
+    const finalWebcamInterval = keepLockdown
+      ? (exam.webcamIntervalSeconds ?? 90)
+      : Math.min(600, Math.max(30, Math.round(Number(normalized.webcamIntervalSeconds ?? 90))));
 
     await db.transaction(async (tx) => {
       await tx.update(online_exam_defs).set({
@@ -239,6 +242,7 @@ export async function saveExamSettingsAction(examId: number, input: ExamSettings
         allowReviewBeforeSubmit: normalized.allowReviewBeforeSubmit ? 1 : 0,
         lockdownLevel: finalLockdown,
         webcamRequired: finalWebcam ? 1 : 0,
+        webcamIntervalSeconds: finalWebcamInterval,
         requireProctor: finalLockdown === 'NONE' ? 0 : 1,
         resultPolicy: normalized.resultPolicy,
         reviewPolicy: normalized.reviewPolicy,

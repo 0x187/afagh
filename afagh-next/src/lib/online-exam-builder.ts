@@ -94,6 +94,8 @@ export interface ExamSettingsInput {
   allowReviewBeforeSubmit: boolean;
   lockdownLevel: LockdownLevel;
   webcamRequired: boolean;
+  /** فاصلهٔ عکس وب‌کم (ثانیه) — ۳۰ تا ۶۰۰؛ پیش‌فرض ۹۰. */
+  webcamIntervalSeconds?: number;
   resultPolicy: ResultPolicy;
   reviewPolicy: string;
   gradeComponent: string;
