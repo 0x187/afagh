@@ -64,6 +64,9 @@ const nextConfig = {
     // عوض‌کردن نیمسال از سوییچر هدر، صفحه/کارت‌های KPI تا ۱۰ ثانیه با اعداد
     // ترم قبلی (از کش کلاینت) نمایش داده شوند و «هر بار عدد متفاوت» دیده شود.
     staleTimes: { dynamic: 0, static: 180 },
+    // بارگذاری هفتگی TSVهای سما در /admin/sama-sync (انتخاب واحد + دانشجویان)
+    // حد پیش‌فرض ۱ مگابایت Server Actions را رد می‌کرد (HTTP 413 / React #441).
+    serverActions: { bodySizeLimit: '8mb' },
   },
   // شناسهٔ نسخه در باندل کلاینت و سرور هر دو inline می‌شود (VersionGuard + /api/version)
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
