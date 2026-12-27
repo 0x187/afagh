@@ -26,12 +26,19 @@ const fail = (e: unknown): { ok: false; error: string } => ({
   error: e instanceof Error ? e.message : 'عملیات ناموفق بود.',
 });
 
-/** نگهداری تصاویر وب‌کم — تصمیم باز سند §۱۲ که این‌جا نهایی شد: ۳۰ روز. */
-export const WEBCAM_RETENTION_DAYS = 30;
+/** نگهداری تصاویر وب‌کم — پیش‌فرض ۳۰ روز؛ قابل تغییر توسط ادمین (ONLINE_EXAM_WEBCAM_RETENTION_DAYS). */
+export const WEBCAM_RETENTION_DAYS_DEFAULT = 30;
 /** سقف حجم هر snapshot (JPEG کم‌حجم ۶۴۰×۴۸۰ ≈ ۳۰–۸۰KB). */
 const WEBCAM_MAX_BYTES = 512 * 1024;
 /** حداقل فاصلهٔ دو عکس (ضدسوءاستفاده از endpoint به‌عنوان فضای ذخیره‌سازی). */
 const WEBCAM_MIN_GAP_MS = 20_000;
+
+export async function getWebcamRetentionDays(): Promise<number> {
+  const raw = await getSetting('ONLINE_EXAM_WEBCAM_RETENTION_DAYS').catch(() => '');
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 1 && n <= 365) return Math.floor(n);
+  return WEBCAM_RETENTION_DAYS_DEFAULT;
+}
 
 /** پیام یکدست ردِ مرورگر امن — هم در شروع تلاش و هم در درخواست‌های اجرا. */
 const sebBlockMessage = (reason: string): string => reason === 'MISSING_HEADERS'
@@ -387,7 +394,8 @@ export async function saveWebcamShot(
     const key = `exam-webcam/${attempt.examId}/${attemptId}/${now.getTime()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
     await putArchiveObject(key, file.buffer, file.mime);
 
-    const expiresAt = new Date(now.getTime() + WEBCAM_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const retentionDays = await getWebcamRetentionDays();
+    const expiresAt = new Date(now.getTime() + retentionDays * 24 * 60 * 60 * 1000);
     const [row] = await db.insert(online_exam_webcam_shots).values({
       attemptId, at: now, objectKey: key, mime: file.mime, bytes: file.buffer.length,
       trigger, expiresAt,

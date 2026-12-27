@@ -594,7 +594,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           </p>
           <ul className="mt-2 list-disc space-y-1 pr-4 text-sm">
             <li>تصاویر فقط برای مراقب و آموزش قابل مشاهده است.</li>
-            <li>پس از ۳۰ روز به‌صورت خودکار حذف می‌شوند.</li>
+            <li>پس از {Number((data.lockdown as any)?.webcamRetentionDays ?? 30)} روز به‌صورت خودکار حذف می‌شوند.</li>
             <li>هیچ تحلیل خودکار چهره یا تشخیص هویت انجام نمی‌شود؛ بازبینی انسانی است.</li>
             <li>رد کردن دسترسی دوربین، رخداد ثبت می‌کند و مراقب آن را می‌بیند.</li>
           </ul>

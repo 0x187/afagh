@@ -38,6 +38,7 @@ import {
 import { auditChain } from '@/lib/audit-chain';
 import { notifyUserMultichannel } from '@/lib/messaging';
 import { isExamAcceptingAttempts } from '@/lib/online-exam-status';
+import { getSetting } from '@/lib/settings';
 import { DEFAULT_REVIEW_MATRIX } from '@/lib/online-exam-labels';
 import { optionLabelFa } from '@/lib/option-labels';
 import type { ReviewMatrix } from '@/lib/online-exam-types';
@@ -375,6 +376,8 @@ export interface AttemptState {
     sebRequest: boolean;
     extendedMinutes: number;
     integrity: number;
+    /** مهلت نگهداشت تصاویر وب‌کم (روز) — برای نمایش شفاف در رضایت‌نامه. */
+    webcamRetentionDays: number;
   };
   serverNow: string;
   remainingMs: number;
@@ -494,6 +497,11 @@ export async function getAttemptState(
     webcamRequired: attempt.webcamRequiredAtStart,
     webcamIntervalSeconds: exam.webcamIntervalSeconds,
   });
+  const webcamRetentionDaysRaw = await getSetting('ONLINE_EXAM_WEBCAM_RETENTION_DAYS').catch(() => '');
+  const webcamRetentionDaysNum = Number(webcamRetentionDaysRaw);
+  const webcamRetentionDays = Number.isFinite(webcamRetentionDaysNum) && webcamRetentionDaysNum >= 1 && webcamRetentionDaysNum <= 365
+    ? Math.floor(webcamRetentionDaysNum)
+    : 30;
 
   return {
     attempt: {
@@ -527,6 +535,7 @@ export async function getAttemptState(
       sebRequest: looksLikeSeb(meta.ua),
       extendedMinutes: attempt.extendedMinutes,
       integrity: Number(attempt.integrityScore ?? 100),
+      webcamRetentionDays,
     },
     serverNow: now.toISOString(),
     remainingMs: remainingMs(now, { expiresAt: attempt.expiresAt }),
