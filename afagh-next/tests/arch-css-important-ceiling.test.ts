@@ -14,8 +14,17 @@
  * hover slate/white 80, divide-slate-100+200) and removed the earlier of two
  * exact duplicate rules (bg-slate-50/80, bg-white/95; later copies retained) —
  * no computed-style change, print CSS untouched — moving the ceiling 846 → 839.
- * New `!important` declarations must be justified and added only with an
- * explicit ceiling bump.
+ * A later principled batch removed the flag from dark remap rules: the build
+ * emits no cascade layers (Tailwind v3 directives expand in place, custom
+ * rules follow `@tailwind utilities`), so `.dark .X`/`:hover` remaps win by
+ * specificity (0,2,0 / 0,3,0) and source order without the flag. Five rules
+ * kept their flag (text-slate-400 base competitor; text-rose-600 / bg-indigo-50 /
+ * border-red-200 also used with Tailwind important utilities in markup;
+ * cartable-header engineered overrides). A dead hover block whose selectors
+ * lacked the `bg-` prefix (no markup usage) was removed entirely, and three
+ * selector tokens duplicated by the later bg-white group were dropped from
+ * the earlier list — ceiling 839 → 643. New `!important` declarations must be
+ * justified and added only with an explicit ceiling bump.
  *
  * Also guards W3C SC 2.4.11 focus-not-obscured scroll padding.
  */
@@ -26,7 +35,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const css = fs.readFileSync(path.join(ROOT, 'src/app/globals.css'), 'utf8');
 
-const CEILING = 839; // 883 → 801 (F-P1-4 screen CSS), 845 print-studio, 846 poster zoom (499285ca), 839 dark-utility merges + dedupe
+const CEILING = 643; // 883 → 801 (F-P1-4), 845 print-studio, 846 poster zoom (499285ca), 839 dark merges, 643 principled dark-flag removal + dead-block deletion
 let pass = 0, fail = 0;
 const ok = (cond: boolean, label: string, detail = '') => {
   if (cond) { pass++; console.log('  ✓', label); }
