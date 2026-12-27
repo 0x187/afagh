@@ -578,17 +578,28 @@ export async function saveAnswer(
     let studentId: number;
     let examId: number;
     let expiresAt: Date;
+    let webcamRequiredAtStart = 0;
+    let webcamConsentAt: Date | null = null;
     if (prefetched && prefetched.expiresAt) {
       // مسیر سریع — checkRunAccess همین‌جا مالکیت/انقضا را با یک select گرفته است
       studentId = prefetched.studentId;
       examId = prefetched.examId;
       expiresAt = prefetched.expiresAt;
+      // گیت وب‌کم: فقط دو ستون سبک (PK) — برای جلوگیری از ذخیرهٔ پاسخ بدون رضایت.
+      const [w] = await db.select({
+        webcamRequiredAtStart: online_exam_attempts.webcamRequiredAtStart,
+        webcamConsentAt: online_exam_attempts.webcamConsentAt,
+      }).from(online_exam_attempts).where(eq(online_exam_attempts.id, attemptId)).limit(1);
+      webcamRequiredAtStart = w?.webcamRequiredAtStart ?? 0;
+      webcamConsentAt = w?.webcamConsentAt ?? null;
     } else {
       const [row] = await db.select({
         studentId: online_exam_attempts.studentId,
         status: online_exam_attempts.status,
         expiresAt: online_exam_attempts.expiresAt,
         examId: online_exam_attempts.examId,
+        webcamRequiredAtStart: online_exam_attempts.webcamRequiredAtStart,
+        webcamConsentAt: online_exam_attempts.webcamConsentAt,
       })
         .from(online_exam_attempts)
         .where(and(
@@ -601,10 +612,18 @@ export async function saveAnswer(
       studentId = row.studentId;
       examId = row.examId;
       expiresAt = row.expiresAt;
+      webcamRequiredAtStart = row.webcamRequiredAtStart ?? 0;
+      webcamConsentAt = row.webcamConsentAt ?? null;
     }
     const graceSeconds = await examGraceSeconds(examId);
     const graceEnds = expiresAt.getTime() + graceSeconds * 1000;
     if (Date.now() > graceEnds) return { ok: false, error: 'زمان پاسخ‌دهی تمام شده است.' };
+
+    // گیت وب‌کم: ذخیرهٔ پاسخ هم قبل از ثبت رضایت در آزمون‌های وب‌کم‌الزامی پذیرفته نمی‌شود.
+    // (مسیر prefetched گیت اصلی را در submitCore دارد؛ اینجا برای مسیر غیر-prefetched هم می‌بندد.)
+    if (webcamRequiredAtStart === 1 && !webcamConsentAt) {
+      return { ok: false, error: 'برای این آزمون ثبت رضایت‌نامهٔ وب‌کم الزامی است. ابتدا رضایت را ثبت کنید.' };
+    }
 
     if (!isValidAnswerShape(answer)) return { ok: false, error: 'ساختار پاسخ نامعتبر است.' };
     const answerText = JSON.stringify(answer);
