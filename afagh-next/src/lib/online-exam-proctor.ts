@@ -342,12 +342,13 @@ export async function recordWebcamConsent(
     }
 
     const now = new Date();
+    const retentionDays = await getWebcamRetentionDays();
     await db.update(online_exam_attempts)
       .set({ webcamConsentAt: now, deviceHash: meta.deviceHash ?? undefined })
       .where(eq(online_exam_attempts.id, attemptId));
     await db.insert(online_exam_events).values({
       attemptId, type: 'WEBCAM_CONSENT', severity: severityFor('WEBCAM_CONSENT'),
-      payloadJson: { at: now.toISOString() }, ip: meta.ip ?? null,
+      payloadJson: { at: now.toISOString(), retentionDays }, ip: meta.ip ?? null,
     });
     return { ok: true };
   } catch (e) {
