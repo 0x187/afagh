@@ -661,6 +661,21 @@ console.log('\n— انسجام P0 دسکتاپ —');
   ok(/\.rt-wrap:has\(>\s*\.dt-head\)\s*\{[^}]*overflow:\s*visible/.test(mobileTables),
     'rt-wrap برای جدول‌های dt-head در دسکتاپ overflow: visible دارد تا سرستون بچسبد (P0-3)');
 
+  // موبایل: هدرهای فرعیِ صفحه اسکرول را نمی‌گیرند و روی محتوا شناور نمی‌مانند
+  // (گزارش کاربر: هیرو تقریباً کل صفحهٔ موبایل را می‌گرفت و جدول زیر صفحه می‌افتاد)
+  const panelHeroSrc = read(path.join(SRC, 'components', 'PanelHero.tsx'));
+  ok(/grid-cols-3/.test(panelHeroSrc) && !/col-span-2/.test(panelHeroSrc)
+    && /hidden[^"]*sm:block/.test(panelHeroSrc),
+    'PanelHero در موبایل فشرده است: آمار سه‌تاییِ تک‌ردیفه بدون ستونِ دوبل، با زیرعنوانِ پنهان در موبایل');
+  const stickyIdentitySrc = read(path.join(SRC, 'app', 'admin', 'students', 'profile', 'StickyIdentityHeader.tsx'));
+  ok(/lg:sticky/.test(stickyIdentitySrc) && !/className="sticky /.test(stickyIdentitySrc),
+    'نوار هویت پرونده در موبایل چسبان نیست (فقط lg) تا روی فرم شناور نماند');
+  const reportsSrcMobile = read(path.join(SRC, 'app', 'admin', 'reports', 'ReportsClient.tsx'));
+  ok(/lg:sticky lg:top-\[var\(--app-header-h\)\]/.test(reportsSrcMobile),
+    'نوار عملیات گزارش‌ها در موبایل چسبان نیست (فقط lg)');
+  ok(/max-width:\s*1023\.98px[\s\S]*thead\.sticky[\s\S]*position:\s*static/.test(mobileTables),
+    'سرستون‌های دستیِ چسبان جداول در کمتر از lg غیرچسبان می‌شوند تا زیر هدر پرتال خفه/شناور نشوند');
+
   // P0-4: فقط یک قاعدهٔ کف تایپوگرافی (بدون !important موازی)
   const floors = globals.match(/@media[^{]*min-width:\s*1024px[^{]*\{[\s\S]*?text-(2xs|3xs)[\s\S]*?\n\}/g) ?? [];
   ok(/\.app-page \.text-2xs/.test(globals) && !/text-3xs\s*\{[^}]*!important/.test(globals),

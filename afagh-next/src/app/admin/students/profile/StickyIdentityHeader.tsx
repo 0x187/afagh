@@ -8,6 +8,8 @@
 // عکس + نام + کد + وضعیت + شماره‌های قبلی + ناوبری قبلی/بعدی + اکشن‌ها
 // در حالت چسبان (sticky) تا هنگام اسکرول فرم، هویت رکورد و دکمهٔ
 // ویرایش/ذخیره همیشه در دسترس باشد. در چاپ پنهان است.
+// در موبایل (`<lg`) عمداً چسبان نیست: نوار روی اسکرول شناور می‌ماند و فرم را
+// می‌پوشاند (گزارش کاربر)؛ آن‌جا در جریان عادی بالای فرم می‌نشیند و می‌رود.
 // ═══════════════════════════════════════════════════════════════════════
 
 import type { ReactNode } from 'react';
@@ -66,12 +68,12 @@ export default function StickyIdentityHeader({
  extraActions?: ReactNode;
 }) {
  return (
- <div className="sticky top-[var(--app-header-h,6.5rem)] z-30 bg-white border-b border-slate-200 shadow-[0_2px_10px_rgba(15,23,42,0.08)] dark:bg-slate-900 dark:border-slate-700 print:hidden">
+ <div className="lg:sticky lg:top-[var(--app-header-h,6.5rem)] z-30 bg-white border-b border-slate-200 shadow-[0_2px_10px_rgba(15,23,42,0.08)] dark:bg-slate-900 dark:border-slate-700 print:hidden">
  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-slate-100 p-2 sm:p-3 rounded-t-lg dark:bg-slate-800">
  <PersonPhoto
  userId={userId}
  hasPhoto={hasPhoto}
- className="w-16 h-20"
+ className="h-14 w-12 sm:h-20 sm:w-16"
  icon={photoIcon}
  label={photoLabel}
  />

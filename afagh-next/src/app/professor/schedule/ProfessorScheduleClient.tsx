@@ -141,7 +141,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
   };
 
   return (
-    <div className="print-area prof-week-print space-y-5" dir="rtl">
+    <div className="print-area prof-week-print space-y-3 sm:space-y-5" dir="rtl">
       <style>{'@page prof-week { size: A4 landscape; margin: 8mm 7mm; } @media print { .prof-week-print { page: prof-week; position: static !important; } }'}</style>
       <div className="prof-week-print-head hidden print:block">
         <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
@@ -159,7 +159,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
         <span>نیمسال: {termTitle || 'جاری'} — شامل شماره کلاس و زمان جلسات مصوب</span>
       </div>
       {/* دکمه‌های عمل — سربرگ اصلی در صفحهٔ والد رندر می‌شود */}
-      <div className="space-y-2 print:hidden">
+      <div className="space-y-1.5 print:hidden sm:space-y-2">
         <label className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm cursor-pointer select-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
           <input
             type="checkbox"
@@ -206,7 +206,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
       <>
 
       {/* Weekly Schedule Grid */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+      <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-4 sm:p-5">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
           <div>
             <h3 className="font-extrabold text-slate-900 text-base">
