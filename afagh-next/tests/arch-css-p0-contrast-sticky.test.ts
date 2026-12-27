@@ -535,6 +535,15 @@ console.log('\n— ج) آبشار و تثبیت سرستون چسبان .dt-head
 const impOrder = layoutSrc.indexOf("import './globals.css'") < layoutSrc.indexOf("import '../styles/mobile-tables.css'");
 ok(impOrder, 'ترتیب import در layout.tsx همان globals.css سپس mobile-tables.css است (فرض آبشار تست)');
 
+// سربرگ پرتال باید واقعاً sticky بماند: بلوک `.app-header` در globals.css بعد از
+// یوتیلیتی‌های تیلویند در خروجی کامپایل می‌نشیند، پس هر اعلام `position` در آن
+// کلاس `sticky top-0` لایه‌ها را خنثی می‌کند و نوارهای چسبان داخلی با آفستِ
+// ارتفاع هدر روی محتوای در حال اسکرول شناور می‌مانند (باگ گزارش‌شدهٔ کاربر).
+const appHeaderRules = globalsRules.filter(r =>
+  r.selectors.includes('.app-header') && r.decls.some(d => d.prop === 'isolation'));
+ok(appHeaderRules.length > 0 && appHeaderRules.every(r => !r.decls.some(d => d.prop === 'position')),
+  'بلوک .app-header هیچ position اعلام نمی‌کند تا sticky تیلویند سربرگ پرتال خنثی نشود');
+
 function buildAuditTable() {
   const body = el('body');
   const wrap = el('div', 'card overflow-x-auto p-0', body);

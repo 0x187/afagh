@@ -642,27 +642,26 @@ table td {
    ───────────────────────────────────────────────────────────── */
 @media print {
   @page { size: A4 portrait; margin: 10mm 8mm; }
-  html, body { background: #ffffff !important; color: #000000 !important; }
   header, footer, nav, aside, [role="navigation"], button, .print\:hidden { display: none !important; }
   /* وقتی صفحه ناحیهٔ چاپ صریح دارد، بلوک‌های هم‌سطحِ اصلی که آن را دربر ندارند پنهان شوند
      تا بنر/کارت‌های داشبورد در PDF چاپی نشت نکنند. */
   body:has(.print-area) main > :not(.print-area):not(:has(.print-area)) { display: none !important; }
   .print-area {
-    display: block !important;
-    position: absolute !important;
-    left: 0 !important; top: 0 !important; width: 100% !important;
-    margin: 0 !important; box-shadow: none !important; background: #fff !important;
+    display: block;
+    position: absolute;
+    left: 0; top: 0; width: 100% !important;
+    margin: 0; box-shadow: none; background: #fff !important;
   }
   /* ── چاپ WYSIWYG کارنامه: کپی ایزوله در ریشهٔ body چاپ می‌شود تا
      چیدمان پنهانِ بقیهٔ صفحه صفحهٔ خالی نسازد ── */
   #transcript-print-root { display: none; }
   body.printing-transcript > *:not(#transcript-print-root) { display: none !important; }
   body.printing-transcript #transcript-print-root {
-    display: block !important;
-    margin: 0 !important; background: #fff !important;
+    display: block;
+    margin: 0; background: #fff;
   }
   body.printing-transcript #transcript-print-root .transcript-print-area {
-    margin: 0 !important; border-radius: 0 !important;
+    margin: 0; border-radius: 0;
     print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   /* جدول سند کارنامه: سربرگ thead در همهٔ صفحات چاپ تکرار می‌شود */
@@ -1458,9 +1457,15 @@ html {
   /* ── ۲) سربرگِ کارتابل ──────────────────────────────────────────────────
      یک درخششِ ملایم از بالا + خطِ موییِ روشن در پایین. روی هر رنگی
      (ایندیگو/سبز/فیروزه‌ای/صورتی/نارنجی) کار می‌کند چون با شفافیتِ سفید
-     ساخته شده، نه با رنگِ ثابت. */
+     ساخته شده، نه با رنگِ ثابت.
+     ⚠️ عمداً هیچ `position` این‌جا اعلام نمی‌شود: سربرگ‌های پرتال با کلاس
+     تیلویند `sticky top-0 z-40` چسبان‌اند و این بلوک در خروجیِ کامپایل‌شده
+     بعد از یوتیلیتی‌ها می‌نشیند؛ هر `position: relative` این‌جا چسبندگی را
+     خنثی می‌کرد و هدر هنگام اسکرول می‌رفت، درحالی‌که نوارهای چسبانِ داخلی
+     (سرستون جدول، هویت پرونده) با آفستِ ارتفاع هدر شناور می‌ماندند و روی
+     محتوا سُر می‌خوردند. `isolation: isolate` به‌تنهایی بافتِ انباشتِ لازم
+     برای `::before` را می‌سازد و خودِ `sticky` هم جای لنگرِ مطلقِ آن است. */
   .app-header {
-    position: relative;
     isolation: isolate;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     box-shadow: 0 10px 30px -20px rgba(2, 6, 23, 0.65);
