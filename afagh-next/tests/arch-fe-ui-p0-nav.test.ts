@@ -192,6 +192,9 @@ ok(!matcherItems.some(m => m.startsWith('/change-password')),
   '/change-password طبق قاعدهٔ مستند خارج از matcher پراکسی مانده است');
 
 const allGroups: NavGroup[] = [PROFESSOR_GROUPS, GM_GROUPS, STUDENT_GROUPS, PROCTOR_GROUPS, ALUMNI_GROUPS].flat();
+const studentScheduleNav = STUDENT_GROUPS.flatMap(g => g.items).find(it => it.href === '/student/schedule');
+ok(studentScheduleNav?.label === 'برنامه هفتگی',
+  'عنوان منوی برنامهٔ هفتگی دانشجو کوتاه و بدون «و آزمون» است');
 const allowedPrefixes = [...Object.values(PORTAL_ROUTES), ...CROSS_PORTAL_UTILITY_ROUTES];
 for (const g of allGroups) {
   for (const it of g.items) {

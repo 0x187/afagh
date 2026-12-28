@@ -201,7 +201,7 @@ export const STUDENT_GROUPS: NavGroup[] = [
     title: 'آموزش',
     items: [
       { href: '/student', label: 'داشبورد هوشمند', icon: '📊', exact: true },
-      { href: '/student/schedule', label: 'برنامه هفتگی و آزمون', icon: '📅' },
+      { href: '/student/schedule', label: 'برنامه هفتگی', icon: '📅' },
       { href: '/student/exam-card', label: 'کارت آزمون و صندلی', icon: '📇' },
       { href: '/student/online-exams', label: 'آزمون آنلاین', icon: '🧪' },
     ],

@@ -1706,6 +1706,17 @@ html {
    ریشه» انجام میشود.
    ═══════════════════════════════════════════════════════════════════════ */
 
+/* ── سربرگ فشردهٔ برنامهٔ هفتگی (چاپ واقعی + پیش‌نمایش استودیو) ──
+   قواعد اندازهٔ چاپ داخل @media print هستند و در پیش‌نمایش استودیو اعمال
+   نمی‌شوند؛ این کلاس‌ها اندازهٔ عنوان، توضیح و متادیتا و ارم دانشگاه را در
+   هر دو حالت کوچک و هماهنگ نگه می‌دارند. */
+.schedule-print-head { direction: rtl; color: #000; line-height: 1.4; }
+.schedule-print-head .schedule-print-row { display: flex; align-items: center; gap: 6pt; }
+.schedule-print-head .schedule-print-logo { display: block; width: 24pt; height: 24pt; max-width: none; flex: 0 0 auto; object-fit: contain; }
+.schedule-print-head .schedule-print-title { font-size: 9pt; font-weight: 800; line-height: 1.3; }
+.schedule-print-head .schedule-print-line { font-size: 7.5pt; font-weight: 600; line-height: 1.4; }
+.schedule-print-head .schedule-print-meta { font-size: 7pt; font-weight: 600; line-height: 1.5; color: #000; }
+
 /* ── پیش‌نمایش استودیو چاپ: سند با چگالی چاپ رندر می‌شود تا در یک برگ جا شود ──
    برای جدول هفتگی یعنی ارتفاع سطر چاپی (۴۴px به‌جای ۵۶px صفحه) و نسخهٔ چاپی
    کارت‌ها (.prof-print-inner) با شکست خط، به‌جای نسخهٔ صفحه‌نمایشی.

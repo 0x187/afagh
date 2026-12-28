@@ -67,14 +67,15 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
   return (
     <div className="print-area prof-week-print hidden sm:block bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4">
       <style>{'@page prof-week { size: A4 landscape; margin: 8mm 7mm; } @media print { .prof-week-print { page: prof-week; position: static !important; } }'}</style>
-      <div className="prof-week-print-head hidden print:block">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
+      <div className="prof-week-print-head schedule-print-head hidden print:block">
+        <div className="schedule-print-row">
           {universityLogoUrl ? (
-            <img src={universityLogoUrl} alt="" width={53} height={53} style={{ height: '14mm', width: 'auto', display: 'block' }} />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={universityLogoUrl} alt="" className="schedule-print-logo" />
           ) : null}
           <div>
-            <div className="font-extrabold">{universityTitle ? `${universityTitle} — ` : ''}برنامه هفتگی تدریس{professorName ? ` — ${professorName}` : ''}{staffCode ? ` (کد پرسنلی ${faNum(staffCode)})` : ''}</div>
-            <div><bdi>{termTitle || 'نیمسال جاری'}</bdi> · همه جلسات (زوج و فرد) · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+            <div className="schedule-print-title font-extrabold">{universityTitle ? `${universityTitle} — ` : ''}برنامه هفتگی تدریس{professorName ? ` — ${professorName}` : ''}{staffCode ? ` (کد پرسنلی ${faNum(staffCode)})` : ''}</div>
+            <div className="schedule-print-line"><bdi>{termTitle || 'نیمسال جاری'}</bdi> · همه جلسات (زوج و فرد) · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
           </div>
         </div>
       </div>
@@ -124,14 +125,16 @@ export default function ProfessorWeekTable({ termTitle, selectedTermTitle, rows,
         title={`برنامه هفتگی تدریس${termTitle ? ` — ${termTitle}` : ''}`}
         orientation="landscape"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4mm', marginBottom: '4mm' }}>
-          {universityLogoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={universityLogoUrl} alt="" width={53} height={53} style={{ height: '14mm', width: 'auto', display: 'block' }} />
-          ) : null}
-          <div>
-            <div className="font-extrabold">{universityTitle ? `${universityTitle} — ` : ''}برنامه هفتگی تدریس{professorName ? ` — ${professorName}` : ''}{staffCode ? ` (کد پرسنلی ${faNum(staffCode)})` : ''}</div>
-            <div><bdi>{termTitle || 'نیمسال جاری'}</bdi> · همه جلسات (زوج و فرد) · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+        <div className="schedule-print-head" style={{ marginBottom: '3mm' }}>
+          <div className="schedule-print-row">
+            {universityLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={universityLogoUrl} alt="" className="schedule-print-logo" />
+            ) : null}
+            <div>
+              <div className="schedule-print-title font-extrabold">{universityTitle ? `${universityTitle} — ` : ''}برنامه هفتگی تدریس{professorName ? ` — ${professorName}` : ''}{staffCode ? ` (کد پرسنلی ${faNum(staffCode)})` : ''}</div>
+              <div className="schedule-print-line"><bdi>{termTitle || 'نیمسال جاری'}</bdi> · همه جلسات (زوج و فرد) · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+            </div>
           </div>
         </div>
         {scheduled.length === 0 ? (

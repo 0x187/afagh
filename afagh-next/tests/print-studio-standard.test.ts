@@ -187,6 +187,27 @@ ok((studentSchedule.match(/showCode=\{false\}/g) ?? []).length >= 2
   'کارتابل دانشجو: هر دو کارت برنامه (صفحه و استودیو) کد درس و دانشکده/ساختمان را نشان نمی‌دهند');
 ok(!studentSchedule.includes('it.code') && !studentSchedule.includes('cls.building'),
   'کارتابل دانشجو: کارت‌های موبایل برنامه هم کد درس و دانشکده را نشان نمی‌دهند');
+ok(/\.schedule-print-head \{ direction: rtl; color: #000;/.test(globals)
+  && /\.schedule-print-head \.schedule-print-logo \{[^}]*width:\s*24pt;[^}]*height:\s*24pt;/.test(globals)
+  && /\.schedule-print-head \.schedule-print-title \{[^}]*font-size:\s*9pt;/.test(globals)
+  && /\.schedule-print-head \.schedule-print-line \{[^}]*font-size:\s*7\.5pt;/.test(globals)
+  && /\.schedule-print-head \.schedule-print-meta \{[^}]*font-size:\s*7pt;/.test(globals),
+  'globals: سربرگ برنامهٔ هفتگی در چاپ و پیش‌نمایش استودیو فونت فشرده و ارم دانشگاه ۲۴pt دارد');
+ok(studentSchedule.includes('prof-week-print-head schedule-print-head')
+  && studentSchedule.includes('<div className="schedule-print-head"')
+  && (studentSchedule.match(/className="schedule-print-logo"/g) ?? []).length >= 2
+  && studentSchedule.includes('شامل روز و ساعت، استاد و محل کلاس هر درس')
+  && !studentSchedule.includes('شماره کلاس فیزیکی و ساختمان'),
+  'کارتابل دانشجو: سربرگ چاپ و استودیو فشرده‌اند، ارم دانشگاه در هر دو می‌آید و زیرنویس از ساختمان حرف نمی‌زند');
+const studentSchedulePage = read('app/student/schedule/page.tsx');
+ok(/getSetting\('UNIVERSITY_LOGO'\)/.test(studentSchedulePage)
+  && /studentUniversity\?\.logoUrl[\s\S]{0,120}getSetting\('UNIVERSITY_LOGO'\)/.test(studentSchedulePage),
+  'کارتابل دانشجو: نبود لوگوی دانشگاه با تنظیم سراسری UNIVERSITY_LOGO جبران می‌شود');
+ok(!studentSchedule.includes('برنامهٔ امتحانات پایان‌نیمسال')
+  && !studentSchedule.includes('sortedExams')
+  && studentSchedule.includes('تاریخ و ساعت امتحان')
+  && studentSchedule.includes('toShamsi(c.exam.examDate)'),
+  'کارتابل دانشجو: کارت جداگانهٔ برنامهٔ امتحانات حذف و تاریخ/ساعت امتحان به جدول دروس منتقل شد');
 
 // ── ۶) هر cloneSelector یک هدف واقعی در کد دارد ─────────────────────────
 const selectorLiterals = new Set<string>();

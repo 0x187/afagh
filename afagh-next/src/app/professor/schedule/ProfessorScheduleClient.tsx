@@ -143,14 +143,15 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
   return (
     <div className="print-area prof-week-print space-y-3 sm:space-y-5" dir="rtl">
       <style>{'@page prof-week { size: A4 landscape; margin: 8mm 7mm; } @media print { .prof-week-print { page: prof-week; position: static !important; } }'}</style>
-      <div className="prof-week-print-head hidden print:block">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
+      <div className="prof-week-print-head schedule-print-head hidden print:block">
+        <div className="schedule-print-row">
           {professor.universityLogoUrl ? (
-            <img src={professor.universityLogoUrl} alt="" width={53} height={53} style={{ height: '14mm', width: 'auto', display: 'block' }} />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={professor.universityLogoUrl} alt="" className="schedule-print-logo" />
           ) : null}
           <div>
-            <div className="font-extrabold">{professor.universityTitle ? `${professor.universityTitle} — ` : ''}برنامه هفتگی تدریس — {professor.name} (کد پرسنلی {faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''})</div>
-            <div><bdi>{termTitle || 'نیمسال جاری'}</bdi> · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+            <div className="schedule-print-title font-extrabold">{professor.universityTitle ? `${professor.universityTitle} — ` : ''}برنامه هفتگی تدریس — {professor.name} (کد پرسنلی {faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''})</div>
+            <div className="schedule-print-line"><bdi>{termTitle || 'نیمسال جاری'}</bdi> · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
           </div>
         </div>
       </div>
@@ -462,14 +463,16 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
         title={`برنامه هفتگی تدریس — ${professor.name}`}
         orientation="landscape"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4mm', marginBottom: '4mm' }}>
-          {professor.universityLogoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={professor.universityLogoUrl} alt="" width={53} height={53} style={{ height: '14mm', width: 'auto', display: 'block' }} />
-          ) : null}
-          <div>
-            <div className="font-extrabold">{professor.universityTitle ? `${professor.universityTitle} — ` : ''}برنامه هفتگی تدریس — {professor.name} (کد پرسنلی {faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''})</div>
-            <div><bdi>{termTitle || 'نیمسال جاری'}</bdi> · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+        <div className="schedule-print-head" style={{ marginBottom: '3mm' }}>
+          <div className="schedule-print-row">
+            {professor.universityLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={professor.universityLogoUrl} alt="" className="schedule-print-logo" />
+            ) : null}
+            <div>
+              <div className="schedule-print-title font-extrabold">{professor.universityTitle ? `${professor.universityTitle} — ` : ''}برنامه هفتگی تدریس — {professor.name} (کد پرسنلی {faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''})</div>
+              <div className="schedule-print-line"><bdi>{termTitle || 'نیمسال جاری'}</bdi> · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+            </div>
           </div>
         </div>
         {scheduledRows.length === 0 ? (

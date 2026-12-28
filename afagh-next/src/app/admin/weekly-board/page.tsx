@@ -77,14 +77,15 @@ function BoardHeader({ logoUrl, title, meta }: {
  return (
  <>
  {/* چاپ: تک‌سطر داخل جعبهٔ سربرگ استاندارد */}
- <div className="prof-week-print-head hidden print:block">
- <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
+ <div className="prof-week-print-head schedule-print-head hidden print:block">
+ <div className="schedule-print-row">
  {logoUrl && (
- <img src={logoUrl} alt="" width={53} height={53} style={{ height: '11mm', width: 'auto', display: 'block' }} />
+ // eslint-disable-next-line @next/next/no-img-element
+ <img src={logoUrl} alt="" className="schedule-print-logo" />
  )}
  <div style={{ minWidth: 0 }}>
- <div className="font-extrabold truncate">{title}</div>
- <div className="truncate">{meta}</div>
+ <div className="schedule-print-title font-extrabold truncate">{title}</div>
+ <div className="schedule-print-line truncate">{meta}</div>
  </div>
  </div>
  </div>

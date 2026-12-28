@@ -16,6 +16,7 @@ import {
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope, listTermsForUniversity, termOrdinalForEntry } from '@/lib/term-scope';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { getSetting } from '@/lib/settings';
 import { assertWindowOpen } from '@/lib/term-windows';
 import ScheduleClient, { type StudentScheduleCourse } from './ScheduleClient';
 
@@ -80,7 +81,10 @@ export default async function StudentSchedulePage() {
     : [null];
   const currentUniversity = studentUniversity ? null : await getCurrentUniversity().catch(() => null);
   const universityTitle = studentUniversity?.title ?? currentUniversity?.title ?? 'دانشگاه آفاق ارومیه';
-  const logoUrl = studentUniversity?.logoUrl ?? currentUniversity?.logoUrl ?? null;
+  const logoUrl = studentUniversity?.logoUrl
+    || currentUniversity?.logoUrl
+    || (await getSetting('UNIVERSITY_LOGO').catch(() => ''))
+    || null;
 
   const studentEnrollments = term
     ? await withUserRls(user.id, (tx) =>
