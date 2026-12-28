@@ -267,7 +267,7 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
 
   return (
     <div className="space-y-3">
-      <style>{'.prof-week-card{container-type:inline-size}.prof-week-card .prof-week-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[data-narrow="true"] .prof-week-card{padding:4px !important;line-height:1.3 !important}[data-narrow="true"] .prof-week-title{font-size:10px !important}[data-narrow="true"] .prof-week-code{font-size:9px !important}[data-narrow="true"] .prof-week-essential{font-size:9px !important}[data-narrow="true"] .prof-week-detail{display:none !important}@container (max-width:150px){.prof-week-detail{display:none}.prof-week-title{font-size:10px}.prof-week-code{font-size:9px}.prof-week-essential{font-size:9px}}'}</style>
+      <style>{'.prof-week-card{container-type:inline-size}.prof-week-card .prof-week-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[data-narrow="true"] .prof-week-card{padding:4px;line-height:1.3}[data-narrow="true"] .prof-week-title{font-size:10px}[data-narrow="true"] .prof-week-code{font-size:9px}[data-narrow="true"] .prof-week-essential{font-size:9px}[data-narrow="true"] .prof-week-detail{display:none}@container (max-width:150px){.prof-week-detail{display:none}.prof-week-title{font-size:10px}.prof-week-code{font-size:9px}.prof-week-essential{font-size:9px}}'}</style>
       {weekLegend}
 
       <div className="prof-week-scroll overflow-x-auto rounded-2xl border border-slate-200">

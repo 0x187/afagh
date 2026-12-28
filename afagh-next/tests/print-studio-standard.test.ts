@@ -164,6 +164,12 @@ ok(globals.includes('.print-studio-sheet .ds-sheet { zoom: 0.9245 !important; wi
   'globals: پوستر سردر در استودیو با زوم یکنواخت (نه فشردن جعبه) به ارتفاع قابل‌چاپ 734px می‌رسد');
 ok(!/height:\s*734px\s*!important/.test(globals),
   'globals: قاعدهٔ قدیمی فشردن جعبهٔ پوستر (height: 734px بدون مقیاس محتوا) حذف شده است');
+ok(globals.includes('.print-studio-sheet .prof-cal-b { --cal-row: 66px !important; }')
+  && /\.prof-week-print \.prof-cal-b \{[^}]*--cal-row:\s*66px !important/.test(globals)
+  && /\.print-studio-sheet \.prof-print-title \{[^}]*font-size:\s*7pt;[^}]*line-height:\s*1\.1;/.test(globals)
+  && /\.print-studio-sheet \.prof-print-meta \{[^}]*font-size:\s*5pt;[^}]*line-height:\s*1\.1;/.test(globals)
+  && /\.prof-week-print \.prof-print-title \{[^}]*font-size:\s*7pt !important;[^}]*line-height:\s*1\.1 !important;/.test(globals),
+  'globals: ارتفاع سطر چاپی جدول هفتگی ۶۶px با فونت فشرده است تا چهار سطر متن کارت بدون بریدگی/هم‌پوشانی در یک برگ جا شود');
 
 // ── ۶) هر cloneSelector یک هدف واقعی در کد دارد ─────────────────────────
 const selectorLiterals = new Set<string>();

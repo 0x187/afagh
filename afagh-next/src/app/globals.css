@@ -949,7 +949,10 @@ table td {
   .prof-week-print .prof-cal-hour-line { border-top: 0.5pt solid #000 !important; }
   .prof-week-print .prof-cal-half-line { border-top: 0.5pt dashed #666 !important; }
   /* ── مدل ب (روز در سطر، ساعت در ستون) — همان مدلی که کارتابل استاد/دانشجو استفاده می‌کند ── */
-  .prof-week-print .prof-cal-b { width: 100% !important; min-width: 0 !important; --cal-row: 40px !important; break-inside: avoid !important; page-break-inside: avoid !important; }
+  /* ارتفاع سطرِ چاپی باید جای چهار سطر متن کارت (عنوان/کد/مکان/استاد) را بدهد؛
+     ۴۰px باعث می‌شد متن کارت‌ها در پیش‌نمایش و چاپ بریده/روی هم بیفتد. ۶۶px با
+     فونت‌های فشردهٔ زیر بدون سرریز در یک برگ A4 افقی جا می‌شود. */
+  .prof-week-print .prof-cal-b { width: 100% !important; min-width: 0 !important; --cal-row: 66px !important; break-inside: avoid !important; page-break-inside: avoid !important; }
   .prof-week-print .prof-cal-b .sticky { position: static !important; }
   .prof-week-print .prof-cal-b > .grid { width: 100% !important; }
   .prof-week-print .prof-cal-b > .grid:first-child { background: #fff !important; color: #000 !important; }
@@ -958,13 +961,14 @@ table td {
   .prof-week-print .prof-cal-b > .grid:not(:first-child) > div:last-child { border: 1pt solid #000 !important; background: #fff !important; overflow: visible !important; }
   .prof-week-print .prof-cal-b .prof-cal-hour-line,
   .prof-week-print .prof-cal-b .border-s { border-color: #000 !important; }
-  .prof-week-print .prof-week-card {
+  /* specificity سه‌کلاسی تا قاعدهٔ درون‌خطیِ [data-narrow] (دوکلاسی) در چاپ مغلوب شود */
+  .prof-week-print .prof-cal-b .prof-week-card {
     border: 1pt solid #000 !important;
     background: #ffffff !important;
     color: #000000 !important;
     box-shadow: none !important;
     border-radius: 3pt !important;
-    padding: 1.5pt 2.5pt !important;
+    padding: 0.75pt 1.5pt !important;
     font-size: 6.5pt !important;
     line-height: 1.2 !important;
     overflow: hidden !important;
@@ -989,9 +993,9 @@ table td {
     height: 100% !important;
     min-height: 0 !important;
   }
-  .prof-week-print .prof-print-title { font-size: 8.5pt !important; line-height: 1.15 !important; font-weight: 800 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
-  .prof-week-print .prof-print-meta { font-size: 5.8pt !important; line-height: 1.15 !important; font-weight: 600 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
-  .prof-week-print .prof-print-teacher { font-size: 5.8pt !important; line-height: 1.15 !important; font-weight: 700 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+  .prof-week-print .prof-print-title { font-size: 7pt !important; line-height: 1.1 !important; font-weight: 800 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+  .prof-week-print .prof-print-meta { font-size: 5pt !important; line-height: 1.1 !important; font-weight: 600 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+  .prof-week-print .prof-print-teacher { font-size: 5pt !important; line-height: 1.1 !important; font-weight: 700 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
   .prof-week-print .prof-week-badge { border: 1pt solid #000 !important; background: #ffffff !important; color: #000000 !important; font-weight: 800 !important; box-shadow: none !important; }
   .prof-week-print .prof-week-legend { border: 1pt solid #000 !important; border-radius: 4pt !important; padding: 2pt 4pt !important; margin-bottom: 3pt !important; color: #000000 !important; background: #ffffff !important; font-size: 8pt !important; }
   .prof-week-print .prof-week-print-head { display: block !important; direction: rtl !important; border: 1.5pt solid #000 !important; border-radius: 6pt !important; padding: 3pt 6pt !important; margin-bottom: 4pt !important; font-size: 8.5pt !important; line-height: 1.45 !important; color: #000000 !important; background: #ffffff !important; }
@@ -1707,15 +1711,17 @@ html {
    کارت‌ها (.prof-print-inner) با شکست خط، به‌جای نسخهٔ صفحه‌نمایشی.
    پوستر سردر (.prof-door-card) از این swap مستثناست و همان نمای صفحه را نشان می‌دهد. */
 .print-studio-sheet .prof-cal { --cal-hour: 44px !important; }
-.print-studio-sheet .prof-cal-b { --cal-row: 40px !important; }
+/* همان ارتفاع سطرِ چاپ (۶۶px) تا متن داخل کارت‌ها بدون بریدگی/هم‌پوشانی دیده شود */
+.print-studio-sheet .prof-cal-b { --cal-row: 66px !important; }
 .print-studio-sheet .prof-week-card:not(.prof-door-card) .prof-week-screen { display: none !important; }
+.print-studio-sheet .prof-week-card:not(.prof-door-card) { padding: 1px 2px; }
 .print-studio-sheet .prof-week-card:not(.prof-door-card) .prof-print-inner {
   display: flex !important; flex-direction: column; justify-content: center;
   height: 100%; min-height: 0; text-align: right;
 }
-.print-studio-sheet .prof-print-title { font-size: 8.5pt; line-height: 1.15; font-weight: 800; word-break: break-word; overflow-wrap: anywhere; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
-.print-studio-sheet .prof-print-meta { font-size: 5.8pt; line-height: 1.15; word-break: break-word; overflow-wrap: anywhere; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
-.print-studio-sheet .prof-print-teacher { font-size: 5.8pt; line-height: 1.15; font-weight: 700; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
+.print-studio-sheet .prof-print-title { font-size: 7pt; line-height: 1.1; font-weight: 800; word-break: break-word; overflow-wrap: anywhere; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
+.print-studio-sheet .prof-print-meta { font-size: 5pt; line-height: 1.1; word-break: break-word; overflow-wrap: anywhere; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
+.print-studio-sheet .prof-print-teacher { font-size: 5pt; line-height: 1.1; font-weight: 700; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
 /* پوستر سردر برگهٔ کامل A4 با حاشیهٔ صفر است (.ds-sheet با ابعاد ذاتی 297×210mm).
    در استودیو نباید فقط «جعبه» را کوچک کرد (کارت‌ها/متن‌های mm/pt داخلش کوچک نمی‌شدند و بریده/له می‌شدند):
    کل برگه با یک زومِ یکنواخت مقیاس می‌خورد تا ارتفاعش ارتفاع قابل‌چاپ برگه (794−60=734px) شود.
