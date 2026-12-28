@@ -68,18 +68,17 @@ export default function ScheduleClient({
   const unscheduled = useMemo(() => courses.filter(c => c.classes.length === 0), [courses]);
   const dayOrder = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
   const mobileDays = useMemo(() => {
-    const map = new Map<string, { day: string; items: { key: string; start: string; end: string; title: string; code: string; professor: string; room: string; week: string }[] }>();
+    const map = new Map<string, { day: string; items: { key: string; start: string; end: string; title: string; professor: string; room: string; week: string }[] }>();
     for (const c of courses) {
       for (const cls of c.classes) {
         const day = cls.dayName || 'نامشخص';
         if (!map.has(day)) map.set(day, { day, items: [] });
-        const room = [cls.room, cls.building].filter(Boolean).join(' — ');
+        const room = cls.room || '';
         map.get(day)!.items.push({
           key: `${c.offeringId}-${day}-${cls.startTime}-${cls.endTime}-${cls.room}`,
           start: cls.startTime,
           end: cls.endTime,
           title: c.title,
-          code: c.code,
           professor: c.professor,
           room,
           week: cls.weekType !== 'ALL' ? studentWeekLabel(cls.weekType) : '',
@@ -236,10 +235,9 @@ export default function ScheduleClient({
                             {faNum(it.start)}–{faNum(it.end)}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs text-slate-600">
-                          <span className="font-mono" dir="ltr">{it.code}</span>
-                          {it.professor ? <span> · {it.professor}</span> : null}
-                        </p>
+                        {it.professor ? (
+                          <p className="mt-1 text-xs text-slate-600">{it.professor}</p>
+                        ) : null}
                         <p className="mt-0.5 text-xs text-slate-500">
                           {it.room || 'محل کلاس ثبت نشده'}
                           {it.week ? <span className="mr-2 rounded bg-amber-50 px-1.5 py-0.5 text-2xs font-bold text-amber-800">{it.week}</span> : null}
@@ -254,7 +252,7 @@ export default function ScheduleClient({
             {/* دسکتاپ/چاپ: گرید هفتگی */}
             <div className="hidden md:block print:block overflow-x-auto print:overflow-visible -mx-2 px-2 sm:mx-0 sm:px-0 print:mx-0 print:px-0">
               <div className="min-w-[560px] sm:min-w-0 print:min-w-0">
-                <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" showTime={showTime} />
+                <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" showCode={false} showBuilding={false} showTime={showTime} />
               </div>
             </div>
           </>
@@ -438,7 +436,7 @@ export default function ScheduleClient({
         {collapsed.length === 0 ? (
           <div className="text-center p-6 text-xs font-bold leading-6">برای دروس این نیمسال جلسهٔ قابل‌نمایشی ثبت نشده است.</div>
         ) : (
-          <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" showTime={showTime} />
+          <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" showCode={false} showBuilding={false} showTime={showTime} />
         )}
       </PrintStudio>
     </div>

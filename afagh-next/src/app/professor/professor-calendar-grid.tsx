@@ -93,6 +93,7 @@ export type ProfessorCalendarPlaceMode = 'room' | 'professor';
 function ProfessorCalendarCard({
   e,
   showCode,
+  showBuilding,
   doorPrint,
   printCount,
   placeMode,
@@ -101,6 +102,7 @@ function ProfessorCalendarCard({
 }: {
   e: ProfessorCalendarEntry;
   showCode: boolean;
+  showBuilding: boolean;
   doorPrint: boolean;
   printCount: boolean;
   placeMode: ProfessorCalendarPlaceMode;
@@ -112,7 +114,7 @@ function ProfessorCalendarCard({
     : (e.roomName ? `🏛️ ${e.roomName}` : '🏛️ سالن ثبت نشده');
   const placeTitle = placeMode === 'professor'
     ? (e.professorName ? `استاد: ${e.professorName}` : 'استاد ثبت نشده')
-    : (e.roomName ? `${e.roomName}${e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
+    : (e.roomName ? `${e.roomName}${showBuilding && e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
   const hideProfessorPill = placeMode === 'professor';
   return (
     <Link
@@ -165,7 +167,7 @@ function ProfessorCalendarCard({
           className="prof-week-essential prof-week-screen text-3xs font-bold text-slate-700 whitespace-nowrap truncate"
           title={placeTitle}
         >
-          {byPlace}{placeMode === 'room' && e.buildingName ? <span className="prof-week-detail"> · {e.buildingName}</span> : null}
+          {byPlace}{placeMode === 'room' && showBuilding && e.buildingName ? <span className="prof-week-detail"> · {e.buildingName}</span> : null}
         </div>
         {e.merged && (
           <div className="prof-week-badge prof-week-screen mt-0.5 inline-block px-1.5 py-0.5 rounded bg-teal-100 text-teal-950 font-bold border border-teal-300 text-3xs whitespace-nowrap">
@@ -197,11 +199,13 @@ function ProfessorCalendarCard({
   );
 }
 
-export default function ProfessorCalendarGrid({ entries, placeMode = 'room', showCode = true, doorPrint = false, printCount = false, orientation = 'days-columns', showTime = true }: {
+export default function ProfessorCalendarGrid({ entries, placeMode = 'room', showCode = true, showBuilding = true, doorPrint = false, printCount = false, orientation = 'days-columns', showTime = true }: {
   entries: ProfessorCalendarEntry[];
   placeMode?: ProfessorCalendarPlaceMode;
   /** چاپ/نمایش کد درس — برای سردر کلاس‌ها پیش‌فرض خاموش است تا خوانایی بالا برود */
   showCode?: boolean;
+  /** نمایش نام ساختمان/دانشکده در کنار نام کلاس (کارتابل دانشجو خاموش) */
+  showBuilding?: boolean;
   /** چاپ پوستری درب کلاس (مثل تابلوی قدیم): عنوان / «گروه + ساعت» / «استاد: نام» — بدون تعداد نفرات */
   doorPrint?: boolean;
   /** نمایش تعداد دانشجو در چاپ (انتخابی کاربر؛ پیش‌فرض خاموش تا چاپ شلوغ نشود) */
@@ -214,9 +218,9 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
   const placeTitle = (e: ProfessorCalendarEntry) =>
     placeMode === 'professor'
       ? (e.professorName ? `استاد: ${e.professorName}` : 'استاد ثبت نشده')
-      : (e.roomName ? `${e.roomName}${e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
+      : (e.roomName ? `${e.roomName}${showBuilding && e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
   const cardTitle = (e: ProfessorCalendarEntry) =>
-    `${e.title} — ${e.code} · ${professorCalendarEntryTime(e)} · ${placeTitle(e)}`;
+    `${e.title}${showCode ? ` — ${e.code}` : ''} · ${professorCalendarEntryTime(e)} · ${placeTitle(e)}`;
   const byDay: ProfessorCalendarEntry[][] = Array.from({ length: PROFESSOR_GRID_DAYS.length }, () => []);
   for (const e of entries) {
     const d = professorCalendarDayIndex(e.dayOfWeek);
@@ -233,6 +237,7 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
     <ProfessorCalendarCard
       e={e}
       showCode={showCode}
+      showBuilding={showBuilding}
       doorPrint={doorPrint}
       printCount={printCount}
       placeMode={placeMode}

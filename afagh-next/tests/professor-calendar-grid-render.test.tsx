@@ -98,5 +98,17 @@ const colsHtml = renderToStaticMarkup(
 t('در مدل روز در ستون، ستونِ روزِ دوه‌هم‌پوشان ۲fr و بقیه ۱fr می‌گیرند',
   colsHtml.includes('grid-template-columns:56px 2fr 1fr 1fr 1fr 1fr 1fr 1fr'));
 
+const studentHtml = renderToStaticMarkup(
+  <ProfessorCalendarGrid
+    entries={[entry()]}
+    orientation="days-rows"
+    showCode={false}
+    showBuilding={false}
+  />,
+);
+t('کارت دانشجو کد درس را نشان نمی‌دهد', !studentHtml.includes('53103'));
+t('کارت دانشجو نام ساختمان/دانشکده را نشان نمی‌دهد', !studentHtml.includes('ساختمان اصلی'));
+t('کارت دانشجو نام کلاس و گروه را نگه می‌دارد', studentHtml.includes('کلاس ۱۰۱') && studentHtml.includes('گروه'));
+
 console.log(`\n${fail === 0 ? '✅' : '❌'} ${pass} موفق، ${fail} ناموفق`);
 if (fail > 0) process.exit(1);

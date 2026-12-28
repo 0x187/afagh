@@ -170,6 +170,23 @@ ok(globals.includes('.print-studio-sheet .prof-cal-b { --cal-row: 66px !importan
   && /\.print-studio-sheet \.prof-print-meta \{[^}]*font-size:\s*5pt;[^}]*line-height:\s*1\.1;/.test(globals)
   && /\.prof-week-print \.prof-print-title \{[^}]*font-size:\s*7pt !important;[^}]*line-height:\s*1\.1 !important;/.test(globals),
   'globals: ارتفاع سطر چاپی جدول هفتگی ۶۶px با فونت فشرده است تا چهار سطر متن کارت بدون بریدگی/هم‌پوشانی در یک برگ جا شود');
+ok(/\.print-studio-sheet \.prof-cal,\s*\.print-studio-sheet \.prof-cal-b,\s*\.print-studio-sheet \.prof-week-legend \{[^}]*--header-bg: #fff;[^}]*--header-text: #000;[^}]*\}/.test(globals)
+  && /\.print-studio-sheet \.prof-week-legend \{[^}]*--bg-muted: #fff;[^}]*--t-900: #000;[^}]*\}/.test(globals),
+  'globals: متغیرهای تم داخل پیش‌نمایش استودیو سفید/مشکی می‌شوند تا قواعد سراسری !important (مثل bg-slate-900) هم روشن چاپ شوند');
+ok(/\.print-studio-sheet \.prof-cal-b > \.grid:first-child \{ background: #fff; color: #000; \}/.test(globals)
+  && /\.print-studio-sheet \.prof-cal-b > \.grid:not\(:first-child\) > div:first-child \{ background: #fff; color: #000; border-color: #000; \}/.test(globals)
+  && /\.print-studio-sheet \.prof-week-card:not\(\.prof-door-card\) \{[^}]*background: #fff;[^}]*\}/.test(globals)
+  && /\.print-studio-sheet \.prof-week-legend \.prof-week-badge \{ background: #fff; color: #000; border-color: #000; \}/.test(globals)
+  && /\.prof-week-print \.prof-cal-b > \.grid:first-child \{ background: #fff !important; color: #000 !important; \}/.test(globals)
+  && /\.prof-week-print \.prof-cal-b \.prof-week-card \{[^}]*background: #ffffff !important;[^}]*\}/.test(globals)
+  && /\.prof-week-print \.prof-week-badge \{[^}]*background: #ffffff !important;[^}]*\}/.test(globals),
+  'globals: زمینه‌های تیره/رنگی جدول هفتگی (سرستون، برچسب روز، کارت، نشان) در چاپ و پیش‌نمایش استودیو سفید با متن مشکی‌اند (مصرف کم تونر)');
+const studentSchedule = read('app/student/schedule/ScheduleClient.tsx');
+ok((studentSchedule.match(/showCode=\{false\}/g) ?? []).length >= 2
+  && (studentSchedule.match(/showBuilding=\{false\}/g) ?? []).length >= 2,
+  'کارتابل دانشجو: هر دو کارت برنامه (صفحه و استودیو) کد درس و دانشکده/ساختمان را نشان نمی‌دهند');
+ok(!studentSchedule.includes('it.code') && !studentSchedule.includes('cls.building'),
+  'کارتابل دانشجو: کارت‌های موبایل برنامه هم کد درس و دانشکده را نشان نمی‌دهند');
 
 // ── ۶) هر cloneSelector یک هدف واقعی در کد دارد ─────────────────────────
 const selectorLiterals = new Set<string>();
