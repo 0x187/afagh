@@ -2,6 +2,18 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
+import {
+  FONT_FAMILIES,
+  PAPER_SIZES,
+  fontFamilyStack,
+  paperSheetPx,
+  resetActivePrintSettings,
+  setActivePrintSettings,
+  syncPrintStudioPageStyle,
+  type FontFamilyId,
+  type PaperSizeId,
+  type PrintCssVars,
+} from '@/lib/print-settings';
 
 /**
  * استودیو چاپ — پیش‌نمایش حرفه‌ای سند چاپی داخل خود سامانه (الگوی PDF-viewerها):
@@ -26,7 +38,7 @@ export default function PrintStudio({
   onClose,
   title,
   orientation = 'landscape',
-  allowOrientationToggle = false,
+  allowOrientationToggle = true,
   onPrint,
   cloneSelector,
   children,
@@ -54,9 +66,28 @@ export default function PrintStudio({
   const [pageInput, setPageInput] = useState('۱');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [paperOrientation, setPaperOrientation] = useState<'landscape' | 'portrait'>(orientation);
+  const [paperSize, setPaperSize] = useState<PaperSizeId>('A4');
+  const [fontFamily, setFontFamily] = useState<FontFamilyId>('vazirmatn');
+  const [fontSize, setFontSize] = useState(100);
+  const [fontSizeInput, setFontSizeInput] = useState('100');
+  const [zoomInput, setZoomInput] = useState('60');
+  const scaleInputRef = useRef<HTMLInputElement | null>(null);
   const [clonedHtml, setClonedHtml] = useState<string | null>(null);
   const [clonedClass, setClonedClass] = useState('');
   useFocusTrap(dialogRef, open, onClose);
+
+  // تنظیمات سراسری چاپ (کاغذ/جهت/فونت/اندازه) تا هنگام چاپ واقعی هم در دسترس
+  // موتورهای چاپ و قواعد CSS باشند؛ با بستن استودیو پاک‌سازی می‌شوند.
+  useEffect(() => {
+    if (!open) return;
+    const settings = { paperSize, orientation: paperOrientation, fontFamily, fontSize };
+    setActivePrintSettings(settings);
+    syncPrintStudioPageStyle(settings);
+    return () => {
+      document.getElementById('print-studio-page-size')?.remove();
+      resetActivePrintSettings();
+    };
+  }, [open, paperSize, paperOrientation, fontFamily, fontSize]);
 
   // پیش‌نمایش باید دقیقاً مثل خروجی چاپ روشن باشد: حالت تیرهٔ صفحه موقتاً برداشته می‌شود
   // (همان کاری که PrintThemeGuard هنگام چاپ می‌کند) و هنگام بستن برمی‌گردد.
@@ -93,7 +124,8 @@ export default function PrintStudio({
     setClonedClass(src instanceof HTMLElement ? src.className : '');
   }, [open, cloneSelector]);
 
-  const sheet = SHEET_SIZES[paperOrientation];
+  const sheet = paperSize === 'A4' ? SHEET_SIZES[paperOrientation] : paperSheetPx(paperSize, paperOrientation);
+  const fontStack = fontFamilyStack(fontFamily);
   const printableH = sheet.h - PAGE_MARGIN * 2;
   // contentH ارتفاع خالص محتواست (بدون padding بالا/پایین برگه)؛ اگر اندازه‌گیری نشده باشد یک صفحه است
   const pages = Math.max(1, Math.ceil(Math.max(contentH, 1) / printableH));
@@ -126,6 +158,10 @@ export default function PrintStudio({
   recomputeRef.current = recompute;
   useEffect(() => {
     if (!open) return;
+    setPaperSize('A4');
+    setFontFamily('vazirmatn');
+    setFontSize(100);
+    setFontSizeInput('100');
     setZoomMode('fit-width');
     setPaperOrientation(orientation);
     setCurrentPage(1);
@@ -133,6 +169,14 @@ export default function PrintStudio({
     const id = window.setTimeout(() => recomputeRef.current(), 60);
     return () => window.clearTimeout(id);
   }, [open, orientation]);
+
+  // ورودی درصد مقیاس با زوم فعلی (برازش/پیش‌فرض/دکمه‌های ±/select) هم‌گام می‌ماند
+  useEffect(() => {
+    if (!open) return;
+    if (document.activeElement === scaleInputRef.current) return;
+    const pct = Math.round((typeof zoomMode === 'number' ? zoomMode : scale) * 100);
+    setZoomInput(String(pct));
+  }, [open, scale, zoomMode]);
 
   useEffect(() => {
     if (!open) return;
@@ -161,6 +205,11 @@ export default function PrintStudio({
     ro.observe(content);
     return () => ro.disconnect();
   }, [open, clonedHtml]);
+
+  // تغییر فونت/اندازهٔ قلم هم ارتفاع محتوا و شمارش صفحه را عوض می‌کند
+  useEffect(() => {
+    if (open) recomputeRef.current();
+  }, [open, fontSize, fontFamily]);
 
   if (!open) return null;
 
@@ -193,8 +242,36 @@ export default function PrintStudio({
   };
 
   const handlePrint = () => {
+    const settings = { paperSize, orientation: paperOrientation, fontFamily, fontSize };
+    setActivePrintSettings(settings);
+    syncPrintStudioPageStyle(settings);
     if (onPrint) onPrint(paperOrientation);
     else window.print();
+  };
+
+  const parseNumberInput = (raw: string): number => {
+    const latin = raw
+      .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .trim();
+    return Number(latin);
+  };
+  const commitFontSize = () => {
+    const n = parseNumberInput(fontSizeInput);
+    if (!Number.isFinite(n)) { setFontSizeInput(String(fontSize)); return; }
+    const v = Math.min(160, Math.max(70, Math.round(n)));
+    setFontSize(v);
+    setFontSizeInput(String(v));
+  };
+  const commitZoom = () => {
+    const n = parseNumberInput(zoomInput);
+    if (!Number.isFinite(n)) {
+      setZoomInput(String(Math.round((typeof zoomMode === 'number' ? zoomMode : scale) * 100)));
+      return;
+    }
+    const v = Math.min(300, Math.max(25, Math.round(n)));
+    setZoomMode(v / 100);
+    setZoomInput(String(v));
   };
 
   const toolBtn =
@@ -247,22 +324,6 @@ export default function PrintStudio({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          {allowOrientationToggle && (
-            <select
-              value={paperOrientation}
-              onChange={e => {
-                setPaperOrientation(e.target.value as 'landscape' | 'portrait');
-                setCurrentPage(1);
-                setPageInput('۱');
-              }}
-              aria-label="جهت کاغذ"
-              title="جهت کاغذ"
-              className="h-9 rounded-md bg-white/10 px-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70 [&>option]:text-slate-900"
-            >
-              <option value="landscape">افقی</option>
-              <option value="portrait">عمودی</option>
-            </select>
-          )}
           <button type="button" onClick={() => setZoomMode(z => Math.max(0.25, (typeof z === 'number' ? z : scale) - 0.25))} aria-label="کوچک‌نمایی" title="کوچک‌نمایی" className={toolBtn}><span aria-hidden="true" className="text-base">−</span></button>
           <select
             value={typeof zoomMode === 'number' ? 'custom' : zoomMode}
@@ -291,13 +352,118 @@ export default function PrintStudio({
         </div>
       </div>
 
+      {/* ردیف تنظیمات سراسری چاپ: کاغذ/جهت + فونت/اندازه + درصد مقیاس */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/10 bg-[#3c3f41] px-2 py-1.5 text-white sm:px-3" dir="rtl">
+        <label className="flex items-center gap-1">
+          <span className="text-2xs font-bold text-white/75">کاغذ</span>
+          <select
+            value={paperSize}
+            onChange={e => {
+              setPaperSize(e.target.value as PaperSizeId);
+              setCurrentPage(1);
+              setPageInput('۱');
+            }}
+            aria-label="اندازه کاغذ"
+            title="اندازه کاغذ"
+            className="h-9 rounded-md bg-white/10 px-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70 [&>option]:text-slate-900"
+          >
+            {(Object.keys(PAPER_SIZES) as PaperSizeId[]).map(id => (
+              <option key={id} value={id}>{PAPER_SIZES[id].label}</option>
+            ))}
+          </select>
+        </label>
+        {allowOrientationToggle && (
+          <select
+            value={paperOrientation}
+            onChange={e => {
+              setPaperOrientation(e.target.value as 'landscape' | 'portrait');
+              setCurrentPage(1);
+              setPageInput('۱');
+            }}
+            aria-label="جهت کاغذ"
+            title="جهت کاغذ"
+            className="h-9 rounded-md bg-white/10 px-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70 [&>option]:text-slate-900"
+          >
+            <option value="landscape">افقی</option>
+            <option value="portrait">عمودی</option>
+          </select>
+        )}
+        <label className="flex items-center gap-1">
+          <span className="text-2xs font-bold text-white/75">فونت</span>
+          <select
+            value={fontFamily}
+            onChange={e => setFontFamily(e.target.value as FontFamilyId)}
+            aria-label="خانواده فونت چاپ"
+            title="خانواده فونت چاپ"
+            className="h-9 rounded-md bg-white/10 px-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70 [&>option]:text-slate-900"
+          >
+            {(Object.keys(FONT_FAMILIES) as FontFamilyId[]).map(id => (
+              <option key={id} value={id}>{FONT_FAMILIES[id].label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1">
+          <span className="text-2xs font-bold text-white/75">اندازه قلم</span>
+          <input
+            value={fontSizeInput}
+            onChange={e => {
+              const raw = e.target.value;
+              setFontSizeInput(raw);
+              const n = parseNumberInput(raw);
+              if (Number.isFinite(n) && n >= 70 && n <= 160) setFontSize(Math.round(n));
+            }}
+            onBlur={commitFontSize}
+            onKeyDown={e => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              else if (e.key === 'Escape') {
+                setFontSizeInput(String(fontSize));
+                e.currentTarget.blur();
+              }
+            }}
+            inputMode="numeric"
+            aria-label="اندازه قلم (درصد)"
+            title="اندازه قلم نسبت به اندازهٔ استاندارد (۷۰ تا ۱۶۰ درصد)"
+            className="h-9 w-12 rounded-md bg-white/10 px-1 text-center text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70"
+          />
+          <span className="text-2xs text-white/70">٪</span>
+        </label>
+        <label className="flex items-center gap-1">
+          <span className="text-2xs font-bold text-white/75">مقیاس</span>
+          <input
+            ref={scaleInputRef}
+            value={zoomInput}
+            onChange={e => setZoomInput(e.target.value)}
+            onBlur={commitZoom}
+            onKeyDown={e => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              else if (e.key === 'Escape') {
+                setZoomInput(String(Math.round((typeof zoomMode === 'number' ? zoomMode : scale) * 100)));
+                e.currentTarget.blur();
+              }
+            }}
+            inputMode="numeric"
+            aria-label="درصد مقیاس نمایش"
+            title="درصد مقیاس نمایش (۲۵ تا ۳۰۰ درصد)"
+            className="h-9 w-12 rounded-md bg-white/10 px-1 text-center text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70"
+          />
+          <span className="text-2xs text-white/70">٪</span>
+        </label>
+      </div>
+
       {/* بوم پیش‌نمایش */}
       <div ref={scrollRef} onScroll={onScrollPreview} className="flex-1 overflow-auto" dir="rtl">
         <div className="mx-auto flex justify-center p-6">
           <div
             ref={sheetRef}
             className="print-studio-sheet relative shrink-0 bg-white text-black shadow-2xl"
-            style={{ width: sheet.w, ...({ zoom: scale } as React.CSSProperties) }}
+            style={{
+              width: sheet.w,
+              fontFamily: fontStack,
+              fontSize: `calc(16px * ${fontSize / 100})`,
+              '--print-font-family': fontStack,
+              '--print-font-scale': fontSize / 100,
+              ...({ zoom: scale } as React.CSSProperties),
+            } as PrintCssVars}
           >
             <div ref={contentRef} className="relative p-[30px]">
               {cloneSelector ? (

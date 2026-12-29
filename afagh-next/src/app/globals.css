@@ -58,6 +58,28 @@
   font-weight: 900;
   src: url('/fonts/vazirmatn-900.woff2') format('woff2');
 }
+/* فونت‌های جایگزینِ قابل انتخاب در استودیو چاپ (فایل‌ها از قبل در public/fonts) */
+@font-face {
+  font-family: 'Shabnam';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('/fonts/shabnam-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Shabnam';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('/fonts/shabnam-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Sahel';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('/fonts/sahel-bold.woff2') format('woff2');
+}
 
 @tailwind base;
 @tailwind components;
@@ -1810,7 +1832,7 @@ html {
   padding: 0 !important;
   background: #ffffff !important;
   color: #000000 !important;
-  font-family: Vazirmatn, Tahoma, sans-serif !important;
+  font-family: var(--print-font-family, Vazirmatn, Tahoma, sans-serif) !important;
   direction: rtl;
   visibility: hidden;
   z-index: -1;
@@ -2006,7 +2028,7 @@ html {
     padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
-    font-family: Vazirmatn, Tahoma, sans-serif !important;
+    font-family: var(--print-font-family, Vazirmatn, Tahoma, sans-serif) !important;
     direction: rtl;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
@@ -2460,3 +2482,113 @@ html {
   .dark .cartable-header [class*="text-rose-300"],
   .dark .cartable-header [class*="text-amber-300"] { color: var(--t-700) !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   تنظیمات سراسری استودیو چاپ — خانواده/اندازهٔ قلم، اندازهٔ کاغذ و مقیاس
+   متغیرهای --print-font-family و --print-font-scale را print-settings.ts
+   هنگام باز بودن استودیو روی :root می‌گذارد. این بلوک فقط با انتخابگرهای
+   اختصاصی‌تر (بدون اولویت تازه) پیش‌نمایش و خروجی چاپ را هم‌گام می‌کند.
+   ═══════════════════════════════════════════════════════════════════════ */
+.print-studio-sheet,
+.print-studio-sheet .transcript-print-area .tr-root,
+.print-studio-sheet .report-print-template,
+.print-studio-sheet .report-print-template .rp-doc {
+  font-family: var(--print-font-family, 'Vazirmatn', Tahoma, sans-serif);
+}
+
+/* پیش‌نمایش کارنامه در استودیو: مقیاس قلم انتخاب‌شده روی متن‌های ۱۲px */
+.print-studio-sheet .transcript-print-area .tr-root,
+.print-studio-sheet .transcript-print-area .tr-term-table,
+.print-studio-sheet .transcript-print-area .tr-info-grid {
+  font-size: calc(12px * var(--print-font-scale, 1));
+}
+.print-studio-sheet .transcript-print-area :is(.text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+  font-size: calc(12px * var(--print-font-scale, 1));
+}
+
+/* پیش‌نمایش گزارش در استودیو: قالب گزارش روی نمایشگر پنهان است و قواعدش با
+   #report-print-root محدودند؛ اینجا نسخهٔ قابل‌مشاهدهٔ همان چیدمان را می‌دهیم
+   تا پیش‌نمایش گزارش هم با قلم/مقیاس/کاغذ انتخاب‌شده دیده شود. */
+.print-studio-sheet .report-print-template {
+  display: block;
+  direction: rtl;
+  color: #000;
+  background: #fff;
+}
+.print-studio-sheet .report-print-template .rp-doc { width: 100%; line-height: 1.5; }
+.print-studio-sheet .report-print-template .rp-head { border-bottom: 1px solid #111; padding-bottom: 6pt; margin-bottom: 8pt; }
+.print-studio-sheet .report-print-template .rp-head-row { display: flex; align-items: center; gap: 8pt; }
+.print-studio-sheet .report-print-template .rp-logo { width: 40pt; height: 40pt; flex: 0 0 auto; object-fit: contain; display: block; }
+.print-studio-sheet .report-print-template .rp-brand-block { min-width: 0; }
+.print-studio-sheet .report-print-template .rp-brand { font-size: calc(15px * var(--print-font-scale, 1)); font-weight: 800; }
+.print-studio-sheet .report-print-template .rp-system { font-size: calc(10px * var(--print-font-scale, 1)); color: #444; margin-top: 1pt; }
+.print-studio-sheet .report-print-template .rp-title { font-size: calc(19px * var(--print-font-scale, 1)); font-weight: 800; margin: 5pt 0 2pt; }
+.print-studio-sheet .report-print-template .rp-sub { font-size: calc(11px * var(--print-font-scale, 1)); color: #333; }
+.print-studio-sheet .report-print-template .rp-meta { display: flex; justify-content: space-between; gap: 8pt; font-size: calc(11px * var(--print-font-scale, 1)); margin-top: 6pt; }
+.print-studio-sheet .report-print-template .rp-watermark { display: none; }
+.print-studio-sheet .report-print-template table.rp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: calc(11px * var(--print-font-scale, 1)); }
+.print-studio-sheet .report-print-template table.rp-table th,
+.print-studio-sheet .report-print-template table.rp-table td {
+  border: 1px solid #777; padding: 3pt 4pt; text-align: right; vertical-align: top;
+  overflow-wrap: anywhere; word-break: normal; line-height: 1.4;
+  font-size: calc(11px * var(--print-font-scale, 1));
+}
+.print-studio-sheet .report-print-template table.rp-table th { background: #f0f0f0; font-weight: 800; }
+.print-studio-sheet .report-print-template .rp-summary { margin-top: 8pt; padding-top: 4pt; border-top: 1px solid #111; font-weight: 700; }
+.print-studio-sheet .report-print-template .rp-page-foot { display: none; }
+
+/* خروجی چاپ کارنامه و گزارش: مقیاس قلم و خانوادهٔ فونت انتخاب‌شده */
+@media print {
+  body { font-family: var(--print-font-family, 'Vazirmatn', Tahoma, sans-serif); }
+
+  .transcript-print-area .tr-root,
+  #report-print-root {
+    font-family: var(--print-font-family, 'Vazirmatn', Tahoma, sans-serif);
+  }
+  .transcript-print-area .tr-root { font-size: calc(9pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-info-grid { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-term-table,
+  .transcript-print-area .tr-term-table th,
+  .transcript-print-area .tr-term-table td { font-size: calc(8pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-term-footer { font-size: calc(8pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-term-sum { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+  .transcript-print-area :is(.text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(9pt * var(--print-font-scale, 1));
+  }
+  .transcript-print-area .tr-term-table :is(th, td, .text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(8pt * var(--print-font-scale, 1));
+  }
+
+  body.printing-portrait .transcript-print-area .tr-root { font-size: calc(8pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-info-grid { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-term-table,
+  body.printing-portrait .transcript-print-area .tr-term-table th,
+  body.printing-portrait .transcript-print-area .tr-term-table td { font-size: calc(7pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-term-footer { font-size: calc(7pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-term-sum { font-size: calc(7pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area :is(.text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(8pt * var(--print-font-scale, 1));
+  }
+  body.printing-portrait .transcript-print-area .tr-term-table :is(th, td, .text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(7pt * var(--print-font-scale, 1));
+  }
+
+}
+
+/* اندازهٔ قلم گزارش هم روی ریشهٔ اندازه‌گیری (نمایشگر) و هم چاپ اعمال می‌شود
+   تا صفحه‌بندی بر اساس ارتفاع واقعی قلمِ چاپی تقسیم شود. */
+#report-print-root .rp-doc { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-brand { font-size: calc(11pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-system { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-title { font-size: calc(14pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-sub { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-meta { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-head-repeat .rp-brand { font-size: calc(9pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-head-repeat .rp-title { font-size: calc(11pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-head-repeat .rp-sub { font-size: calc(7pt * var(--print-font-scale, 1)); }
+#report-print-root table.rp-table { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root table.rp-table th,
+#report-print-root table.rp-table td { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-summary { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-sign { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-page-num { font-size: calc(8pt * var(--print-font-scale, 1)); }

@@ -12,7 +12,7 @@ import PrintStudio from '@/components/print/PrintStudio';
  */
 export default function PrintButton({
   orientation = 'portrait',
-  allowOrientationToggle = false,
+  allowOrientationToggle = true,
   label = 'چاپ',
   className,
   cloneSelector = '.print-area',

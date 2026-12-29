@@ -1,5 +1,7 @@
 'use client';
 
+import { getActivePrintSettings, paperCssSize, paperDimensionsMm } from '@/lib/print-settings';
+
 /**
  * چاپ ایزولهٔ گزارش‌ها (مرکز گزارش‌های مالی/آموزشی).
  *
@@ -57,7 +59,11 @@ function paginateReportPrint(root: HTMLElement, orientation: ReportPrintOrientat
   const summary = doc.querySelector<HTMLElement>('[data-rp-summary]');
   const foot = doc.querySelector<HTMLElement>('[data-rp-foot]');
   const rows = Array.from(tbody.rows);
-  const dim = PAPER[orientation];
+  // اندازهٔ کاغذ از تنظیمات سراسری استودیو چاپ؛ حاشیه/پاصفحه همان مقدار
+  // متناسب با جهت می‌ماند و ابعاد عرض/ارتفاع از نقشهٔ کاغذ می‌آید.
+  const paperSize = getActivePrintSettings().paperSize;
+  const mm = paperDimensionsMm(paperSize, orientation);
+  const dim = { ...PAPER[orientation], w: mm.w, h: mm.h };
 
   // ── ۱) پروب اندازهگیری: همان سربرگ + همان جدول با همهٔ ردیف‌ها، بیرون از دید
   const probe = document.createElement('div');
@@ -170,16 +176,21 @@ export function prepareReportPrint(orientation: ReportPrintOrientation = 'landsc
   document.getElementById(ROOT_ID)?.remove();
   document.getElementById(STYLE_ID)?.remove();
 
+  const active = getActivePrintSettings();
+  const dims = paperDimensionsMm(active.paperSize, orientation);
   const holder = document.createElement('div');
   holder.id = ROOT_ID;
   holder.dataset.rpOrientation = orientation;
+  // ابعاد کاغذ انتخاب‌شده در استودیو روی ریشهٔ چاپی (قواعد globals پیش‌فرض A4 دارند)
+  holder.style.setProperty('--rp-page-w', `${dims.w}mm`);
+  holder.style.setProperty('--rp-page-h', `${dims.h}mm`);
   holder.appendChild(src.cloneNode(true));
   document.body.appendChild(holder);
   document.body.classList.add('printing-report');
 
   const pageStyle = document.createElement('style');
   pageStyle.id = STYLE_ID;
-  const size = orientation === 'portrait' ? 'A4 portrait' : 'A4 landscape';
+  const size = paperCssSize(active.paperSize, orientation);
   // ⚠ `@page` باید در سطح بالا باشد، نه داخل `@media print`.
   pageStyle.textContent = `@page { size: ${size}; margin: 0; }`;
   document.head.appendChild(pageStyle);
