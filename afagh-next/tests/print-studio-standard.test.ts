@@ -229,7 +229,7 @@ ok(/<PrintStudio/.test(reportPrint) && reportPrint.includes('cloneSelector="[dat
 ok(reportPrint.includes('printReportDocument(paperOrientation)'),
   'ReportPrint: چاپ واقعی همان موتور ایزوله با جهت انتخاب‌شده در استودیوست');
 
-// ── ۸) تنظیمات سراسری چاپ: کاغذ، جهت، فونت/اندازه و درصد مقیاس قابل‌ویرایش ──
+// ── ۸) تنظیمات سراسری چاپ: کاغذ، جهت، فونت/اندازه و مقیاس چاپ واقعی ──────
 const printSettings = read('lib/print-settings.ts');
 const transcriptEngine = read('components/print-transcript.ts');
 const reportEngine = read('lib/print-report.ts');
@@ -241,15 +241,22 @@ ok(/FONT_FAMILIES/.test(printSettings) && /Shabnam/.test(printSettings) && /Sahe
 ok(/getActivePrintSettings/.test(printSettings) && /setActivePrintSettings/.test(printSettings)
   && /paperCssSize/.test(printSettings) && /--print-font-scale/.test(printSettings),
   'print-settings: تنظیمات فعال و متغیرهای CSS چاپ (فونت/مقیاس) منتشر می‌شوند');
+ok(/printScaleMode/.test(printSettings) && /printScalePercent/.test(printSettings)
+  && /--print-scale/.test(printSettings) && /setActivePrintScale/.test(printSettings),
+  'print-settings: مقیاس چاپ واقعی (پیش‌فرض/برازش/دلخواه) و متغیر --print-scale دارد');
 ok(studio.includes('aria-label="اندازه کاغذ"') && studio.includes('aria-label="جهت کاغذ"'),
   'استودیو: کنترل اندازه و جهت کاغذ دارد');
 ok(studio.includes('aria-label="خانواده فونت چاپ"') && studio.includes('aria-label="اندازه قلم (درصد)"'),
   'استودیو: کنترل خانواده و اندازهٔ قلم دارد');
-ok(studio.includes('aria-label="درصد مقیاس نمایش"') && /ref=\{scaleInputRef\}/.test(studio)
-  && /commitZoom/.test(studio) && /commitFontSize/.test(studio),
-  'استودیو: درصد مقیاس نمایش قابل‌ویرایش است و با زوم هم‌گام می‌ماند');
+ok(studio.includes('aria-label="حالت مقیاس چاپ"') && studio.includes('aria-label="درصد مقیاس چاپ"')
+  && /ref=\{scaleInputRef\}/.test(studio) && /commitPrintScale/.test(studio) && /commitFontSize/.test(studio),
+  'استودیو: مقیاس چاپ واقعی (مشابه Chrome) قابل انتخاب/ویرایش است');
+ok(studio.includes('value="default"') && studio.includes('value="fit-width"') && studio.includes('برازش با عرض کاغذ'),
+  'استودیو: حالت‌های مقیاس چاپ شامل پیش‌فرض و برازش با عرض کاغذ است');
 ok(studio.includes("'--print-font-family': fontStack") && studio.includes("'--print-font-scale': fontSize / 100"),
   'استودیو: متغیرهای فونت/مقیاس روی برگهٔ پیش‌نمایش اعمال می‌شوند');
+ok(/data-print-scale-root/.test(studio) && /zoom:\s*effectivePrintScale/.test(studio),
+  'استودیو: مقیاس چاپ واقعی روی پیش‌نمایش محتوا اعمال می‌شود');
 ok(/getActivePrintSettings/.test(transcriptEngine) && /paperCssSize/.test(transcriptEngine),
   'موتور کارنامه: اندازهٔ کاغذ انتخاب‌شده را در @page به کار می‌برد');
 ok(/getActivePrintSettings/.test(reportEngine) && /paperDimensionsMm/.test(reportEngine)
@@ -259,6 +266,10 @@ ok(/font-family:\s*'Shabnam'/.test(globals) && /font-family:\s*'Sahel'/.test(glo
   'globals: فونت‌های شبنم و ساحل @font-face دارند');
 ok(/var\(--print-font-family/.test(globals) && /var\(--print-font-scale/.test(globals),
   'globals: پیش‌نمایش و چاپ از متغیرهای فونت/مقیاس استفاده می‌کنند');
+ok(/var\(--print-scale/.test(globals) && /#transcript-print-root \.transcript-print-area\s*\{[^}]*zoom:\s*var\(--print-scale/.test(globals),
+  'globals: مقیاس چاپ واقعی روی خروجی چاپ کارنامه اعمال می‌شود');
+ok(/#report-print-root \.rp-page-body,\s*#report-print-root \.rp-page-foot\s*\{[^}]*zoom:\s*var\(--print-scale/.test(globals),
+  'globals: مقیاس چاپ واقعی روی خروجی چاپ گزارش اعمال می‌شود');
 ok(/\.print-studio-sheet \.report-print-template \{[^}]*display:\s*block/.test(globals),
   'globals: قالب گزارش در پیش‌نمایش استودیو دیده می‌شود');
 

@@ -8,12 +8,14 @@
  *   • اندازهٔ `@page` برای چاپ واقعی
  *   • خانوادهٔ فونت محلی (Vazirmatn/Shabnam/Sahel) یا Tahoma
  *   • ضریب مقیاس قلم (--print-font-scale) روی ریشهٔ سند
+ *   • مقیاس چاپ واقعی (--print-scale) برای جا کردن محتوا در کاغذ (مشابه Chrome)
  */
 import type { CSSProperties } from 'react';
 
 export type PaperSizeId = 'A4' | 'A3' | 'A5' | 'Letter';
 export type PrintOrientation = 'portrait' | 'landscape';
 export type FontFamilyId = 'vazirmatn' | 'shabnam' | 'sahel' | 'tahoma';
+export type PrintScaleMode = 'default' | 'fit-width' | 'custom';
 
 export type PrintSettings = {
   paperSize: PaperSizeId;
@@ -21,6 +23,10 @@ export type PrintSettings = {
   fontFamily: FontFamilyId;
   /** درصد اندازهٔ قلم نسبت به اندازهٔ طراحی‌شدهٔ سند (۱۰۰ = بدون تغییر) */
   fontSize: number;
+  /** حالت مقیاس چاپ واقعی (مشابه Chrome): پیش‌فرض/برازش به عرض/دلخواه */
+  printScaleMode: PrintScaleMode;
+  /** درصد مقیاس چاپ دلخواه (۲۵ تا ۲۰۰) */
+  printScalePercent: number;
 };
 
 export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
@@ -28,6 +34,8 @@ export const DEFAULT_PRINT_SETTINGS: PrintSettings = {
   orientation: 'portrait',
   fontFamily: 'vazirmatn',
   fontSize: 100,
+  printScaleMode: 'default',
+  printScalePercent: 100,
 };
 
 type PaperDef = {
@@ -90,6 +98,16 @@ export function fontFamilyStack(id: FontFamilyId): string {
   return FONT_FAMILIES[id]?.stack ?? FONT_FAMILIES.vazirmatn.stack;
 }
 
+export function clampPrintScalePercent(value: number): number {
+  return Math.max(25, Math.min(200, Math.round(value)));
+}
+
+/** مقیاس چاپ عددی برای حالت‌های غیر از برازش؛ برازش بعداً با اندازه‌گیری جایگزین می‌شود. */
+export function resolvePrintScalePercent(settings: Pick<PrintSettings, 'printScaleMode' | 'printScalePercent'>): number {
+  if (settings.printScaleMode === 'custom') return clampPrintScalePercent(settings.printScalePercent);
+  return 100;
+}
+
 let activeSettings: PrintSettings = { ...DEFAULT_PRINT_SETTINGS };
 
 /** موتورهای چاپ (کارنامه/گزارش) هنگام تولید @page و صفحه‌بندی این را می‌خوانند. */
@@ -104,9 +122,17 @@ export function setActivePrintSettings(settings: PrintSettings): void {
   const root = document.documentElement.style;
   root.setProperty('--print-font-family', fontFamilyStack(settings.fontFamily));
   root.setProperty('--print-font-scale', String(Math.max(0.5, Math.min(2, settings.fontSize / 100))));
+  root.setProperty('--print-scale', String(resolvePrintScalePercent(settings) / 100));
   const dims = paperDimensionsMm(settings.paperSize, settings.orientation);
   root.setProperty('--print-paper-w-mm', `${dims.w}mm`);
   root.setProperty('--print-paper-h-mm', `${dims.h}mm`);
+}
+
+/** مقدار نهایی مقیاس چاپ (مثلاً پس از محاسبهٔ برازش عرض) روی ریشه منتشر می‌شود. */
+export function setActivePrintScale(scale: number): void {
+  const s = Math.max(0.25, Math.min(2, scale));
+  if (typeof document === 'undefined') return;
+  document.documentElement.style.setProperty('--print-scale', String(s));
 }
 
 export function resetActivePrintSettings(): void {
@@ -115,6 +141,7 @@ export function resetActivePrintSettings(): void {
   const root = document.documentElement.style;
   root.removeProperty('--print-font-family');
   root.removeProperty('--print-font-scale');
+  root.removeProperty('--print-scale');
   root.removeProperty('--print-paper-w-mm');
   root.removeProperty('--print-paper-h-mm');
 }

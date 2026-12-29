@@ -5,14 +5,18 @@ import { useFocusTrap } from '@/components/ui/useFocusTrap';
 import {
   FONT_FAMILIES,
   PAPER_SIZES,
+  clampPrintScalePercent,
   fontFamilyStack,
   paperSheetPx,
   resetActivePrintSettings,
+  resolvePrintScalePercent,
+  setActivePrintScale,
   setActivePrintSettings,
   syncPrintStudioPageStyle,
   type FontFamilyId,
   type PaperSizeId,
   type PrintCssVars,
+  type PrintScaleMode,
 } from '@/lib/print-settings';
 
 /**
@@ -72,22 +76,26 @@ export default function PrintStudio({
   const [fontSizeInput, setFontSizeInput] = useState('100');
   const [zoomInput, setZoomInput] = useState('60');
   const scaleInputRef = useRef<HTMLInputElement | null>(null);
+  const [printScaleMode, setPrintScaleMode] = useState<PrintScaleMode>('default');
+  const [printScalePercent, setPrintScalePercent] = useState(100);
+  const [printScaleInput, setPrintScaleInput] = useState('100');
+  const [fitPrintScale, setFitPrintScale] = useState(1);
   const [clonedHtml, setClonedHtml] = useState<string | null>(null);
   const [clonedClass, setClonedClass] = useState('');
   useFocusTrap(dialogRef, open, onClose);
 
-  // تنظیمات سراسری چاپ (کاغذ/جهت/فونت/اندازه) تا هنگام چاپ واقعی هم در دسترس
-  // موتورهای چاپ و قواعد CSS باشند؛ با بستن استودیو پاک‌سازی می‌شوند.
+  // تنظیمات سراسری چاپ (کاغذ/جهت/فونت/اندازه/مقیاس چاپ) تا هنگام چاپ واقعی هم
+  // در دسترس موتورهای چاپ و قواعد CSS باشند؛ با بستن استودیو پاک‌سازی می‌شوند.
   useEffect(() => {
     if (!open) return;
-    const settings = { paperSize, orientation: paperOrientation, fontFamily, fontSize };
+    const settings = { paperSize, orientation: paperOrientation, fontFamily, fontSize, printScaleMode, printScalePercent };
     setActivePrintSettings(settings);
     syncPrintStudioPageStyle(settings);
     return () => {
       document.getElementById('print-studio-page-size')?.remove();
       resetActivePrintSettings();
     };
-  }, [open, paperSize, paperOrientation, fontFamily, fontSize]);
+  }, [open, paperSize, paperOrientation, fontFamily, fontSize, printScaleMode, printScalePercent]);
 
   // پیش‌نمایش باید دقیقاً مثل خروجی چاپ روشن باشد: حالت تیرهٔ صفحه موقتاً برداشته می‌شود
   // (همان کاری که PrintThemeGuard هنگام چاپ می‌کند) و هنگام بستن برمی‌گردد.
@@ -127,8 +135,13 @@ export default function PrintStudio({
   const sheet = paperSize === 'A4' ? SHEET_SIZES[paperOrientation] : paperSheetPx(paperSize, paperOrientation);
   const fontStack = fontFamilyStack(fontFamily);
   const printableH = sheet.h - PAGE_MARGIN * 2;
+  const manualPrintScale = resolvePrintScalePercent({ printScaleMode, printScalePercent }) / 100;
+  // پوستر سردر (ds-sheet) اندازهٔ فیزیکی ثابت دارد و نباید با مقیاس چاپ فشرده شود.
+  const isFixedPoster = clonedClass.includes('ds-sheet');
+  const effectivePrintScale = isFixedPoster ? 1 : (printScaleMode === 'fit-width' ? fitPrintScale : manualPrintScale);
   // contentH ارتفاع خالص محتواست (بدون padding بالا/پایین برگه)؛ اگر اندازه‌گیری نشده باشد یک صفحه است
-  const pages = Math.max(1, Math.ceil(Math.max(contentH, 1) / printableH));
+  // مقیاس چاپ واقعی روی ارتفاع اثر می‌گذارد (کوچک‌نمایی => صفحات کمتر).
+  const pages = Math.max(1, Math.ceil((Math.max(contentH, 1) / printableH) * effectivePrintScale));
 
   const fa = (n: number) => n.toLocaleString('fa-IR');
 
@@ -142,15 +155,27 @@ export default function PrintStudio({
     const fitP = Math.min(fitW, Math.max(0.2, ch / sheet.h));
     const s = zoomMode === 'fit-width' ? fitW : zoomMode === 'fit-page' ? fitP : zoomMode;
     setScale(s);
-    // ارتفاع طبیعی (بدون زوم) محتوای خالص: padding بالا/پایینِ برگه (PAGE_MARGIN×۲)
-    // نباید در شمارش صفحه بیاید، وگرنه سندی که دقیقاً یک برگ را پر کند دو صفحه شمرده می‌شود.
-    // ⚠ زومِ «اعمال‌شدهٔ» روی برگه را از CSS می‌خوانیم، نه زوم هدف `s`: `setScale(s)`
-    // بالاتر هنوز به DOM نرسیده و اندازه‌گیری با زومِ کهنه (مثلاً هنگام تعویض زوم یا
-    // باز شدن اولیه) نسبت غلط می‌داد و پوسترِ یک‌برگی «از ۲» نشان داده می‌شد.
+
+    // محاسبهٔ مقیاس چاپِ «برازش با عرض کاغذ» (مشابه Chrome Fit to printable area):
+    // اگر محتوای سند از پهنای برگه پهن‌تر است، درصدی کوچک‌تر پیشنهاد می‌شود تا جا شود.
+    const probe = content.querySelector<HTMLElement>('[data-print-scale-root]') ?? content;
+    // موقتاً اثر مقیاس چاپ را از اندازه‌گیری پهنا حذف می‌کنیم (فقط برای حالت fit-width)
+    // تا overflow واقعی محتوا سنجیده شود.
+    const printableW = sheet.w - PAGE_MARGIN * 2;
+    const contentW = probe.scrollWidth;
+    if (printScaleMode === 'fit-width' && contentW > printableW + 2) {
+      const fit = Math.max(0.25, Math.min(1, printableW / contentW));
+      setFitPrintScale((prev) => (Math.abs(prev - fit) > 0.01 ? Number(fit.toFixed(3)) : prev));
+    } else if (printScaleMode === 'fit-width') {
+      setFitPrintScale((prev) => (Math.abs(prev - 1) > 0.01 ? 1 : prev));
+    }
+
+    // ارتفاع طبیعی (بدون زوم نمایشگر) محتوای خالص. مقیاس چاپ واقعی روی ارتفاع اثر دارد.
     const appliedZoom = Number.parseFloat(getComputedStyle(sheetRef.current ?? content).zoom || '') || 1;
-    const natural = content.getBoundingClientRect().height / appliedZoom - PAGE_MARGIN * 2;
+    const ps = printScaleMode === 'fit-width' ? fitPrintScale : manualPrintScale;
+    const natural = ((content.getBoundingClientRect().height / appliedZoom - PAGE_MARGIN * 2) / (ps || 1));
     if (natural > 0) setContentH(Math.round(natural));
-  }, [sheet.h, sheet.w, zoomMode]);
+  }, [sheet.h, sheet.w, zoomMode, printScaleMode, fitPrintScale, manualPrintScale]);
 
   // ریستِ شروع فقط هنگام بازشدن/تغییر جهت اولیه — وابستگی به recompute ممنوع است:
   // recompute با هر تغییر زوم عوض می‌شود و آن‌وقت این افکت زوم کاربر را به برازش عرض برمی‌گرداند.
@@ -162,6 +187,10 @@ export default function PrintStudio({
     setFontFamily('vazirmatn');
     setFontSize(100);
     setFontSizeInput('100');
+    setPrintScaleMode('default');
+    setPrintScalePercent(100);
+    setPrintScaleInput('100');
+    setFitPrintScale(1);
     setZoomMode('fit-width');
     setPaperOrientation(orientation);
     setCurrentPage(1);
@@ -170,13 +199,14 @@ export default function PrintStudio({
     return () => window.clearTimeout(id);
   }, [open, orientation]);
 
-  // ورودی درصد مقیاس با زوم فعلی (برازش/پیش‌فرض/دکمه‌های ±/select) هم‌گام می‌ماند
+  // ورودی مقیاس چاپ واقعی با حالت انتخاب‌شده هم‌گام می‌ماند.
   useEffect(() => {
     if (!open) return;
-    if (document.activeElement === scaleInputRef.current) return;
-    const pct = Math.round((typeof zoomMode === 'number' ? zoomMode : scale) * 100);
-    setZoomInput(String(pct));
-  }, [open, scale, zoomMode]);
+    const pct = printScaleMode === 'fit-width'
+      ? Math.round(effectivePrintScale * 100)
+      : (printScaleMode === 'default' ? 100 : printScalePercent);
+    setPrintScaleInput(String(pct));
+  }, [open, printScaleMode, printScalePercent, effectivePrintScale]);
 
   useEffect(() => {
     if (!open) return;
@@ -209,11 +239,18 @@ export default function PrintStudio({
   // تغییر فونت/اندازهٔ قلم هم ارتفاع محتوا و شمارش صفحه را عوض می‌کند
   useEffect(() => {
     if (open) recomputeRef.current();
-  }, [open, fontSize, fontFamily]);
+  }, [open, fontSize, fontFamily, printScaleMode, printScalePercent, fitPrintScale]);
+
+  // مقیاس چاپ واقعی روی متغیر CSS هم منتشر شود (برای پیش‌نمایش/چاپ واقعی).
+  useEffect(() => {
+    if (!open) return;
+    setActivePrintScale(effectivePrintScale);
+  }, [open, effectivePrintScale]);
 
   if (!open) return null;
 
   const pageHpx = printableH * scale;
+  const pageStep = printableH / (effectivePrintScale || 1);
   const goToPage = (page: number) => {
     const target = Math.min(Math.max(1, page), pages);
     const el = scrollRef.current;
@@ -242,8 +279,19 @@ export default function PrintStudio({
   };
 
   const handlePrint = () => {
-    const settings = { paperSize, orientation: paperOrientation, fontFamily, fontSize };
+    const settings = { paperSize, orientation: paperOrientation, fontFamily, fontSize, printScaleMode, printScalePercent };
     setActivePrintSettings(settings);
+    // مقیاس چاپ واقعی: «برازش با عرض کاغذ» مثل Chrome محتوا را کوچک می‌کند تا جا شود.
+    let finalScale = isFixedPoster ? 1 : resolvePrintScalePercent(settings) / 100;
+    if (!isFixedPoster && printScaleMode === 'fit-width') {
+      const content = contentRef.current;
+      const probe = content?.querySelector<HTMLElement>('[data-print-scale-root]') ?? content;
+      const printableW = sheet.w - PAGE_MARGIN * 2;
+      const contentW = probe?.scrollWidth ?? printableW;
+      finalScale = contentW > printableW + 2 ? Math.max(0.25, Math.min(1, printableW / contentW)) : 1;
+      setFitPrintScale(Number(finalScale.toFixed(3)));
+    }
+    setActivePrintScale(finalScale);
     syncPrintStudioPageStyle(settings);
     if (onPrint) onPrint(paperOrientation);
     else window.print();
@@ -272,6 +320,17 @@ export default function PrintStudio({
     const v = Math.min(300, Math.max(25, Math.round(n)));
     setZoomMode(v / 100);
     setZoomInput(String(v));
+  };
+  const commitPrintScale = () => {
+    const n = parseNumberInput(printScaleInput);
+    if (!Number.isFinite(n)) {
+      setPrintScaleInput(String(printScaleMode === 'fit-width' ? Math.round(effectivePrintScale * 100) : printScalePercent));
+      return;
+    }
+    const v = clampPrintScalePercent(n);
+    setPrintScaleMode('custom');
+    setPrintScalePercent(v);
+    setPrintScaleInput(String(v));
   };
 
   const toolBtn =
@@ -428,22 +487,48 @@ export default function PrintStudio({
           <span className="text-2xs text-white/70">٪</span>
         </label>
         <label className="flex items-center gap-1">
-          <span className="text-2xs font-bold text-white/75">مقیاس</span>
+          <span className="text-2xs font-bold text-white/75">مقیاس چاپ</span>
+          <select
+            value={printScaleMode}
+            onChange={e => {
+              const v = e.target.value as PrintScaleMode;
+              setPrintScaleMode(v);
+              if (v === 'default') setPrintScalePercent(100);
+            }}
+            aria-label="حالت مقیاس چاپ"
+            title="مقیاس چاپ واقعی (مشابه Chrome)"
+            className="h-9 rounded-md bg-white/10 px-1 text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70 [&>option]:text-slate-900"
+          >
+            <option value="default">پیش‌فرض</option>
+            <option value="fit-width">برازش با عرض کاغذ</option>
+            <option value="custom">درصد دلخواه</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-1">
+          <span className="text-2xs font-bold text-white/75">درصد چاپ</span>
           <input
             ref={scaleInputRef}
-            value={zoomInput}
-            onChange={e => setZoomInput(e.target.value)}
-            onBlur={commitZoom}
+            value={printScaleInput}
+            onChange={e => {
+              setPrintScaleInput(e.target.value);
+              const n = parseNumberInput(e.target.value);
+              if (Number.isFinite(n) && n >= 25 && n <= 200) {
+                setPrintScaleMode('custom');
+                setPrintScalePercent(Math.round(n));
+              }
+            }}
+            onBlur={commitPrintScale}
             onKeyDown={e => {
               if (e.key === 'Enter') e.currentTarget.blur();
               else if (e.key === 'Escape') {
-                setZoomInput(String(Math.round((typeof zoomMode === 'number' ? zoomMode : scale) * 100)));
+                const pct = printScaleMode === 'fit-width' ? Math.round(effectivePrintScale * 100) : printScalePercent;
+                setPrintScaleInput(String(pct));
                 e.currentTarget.blur();
               }
             }}
             inputMode="numeric"
-            aria-label="درصد مقیاس نمایش"
-            title="درصد مقیاس نمایش (۲۵ تا ۳۰۰ درصد)"
+            aria-label="درصد مقیاس چاپ"
+            title="مقیاس چاپ واقعی روی کاغذ (۲۵ تا ۲۰۰ درصد) — مشابه مقیاس چاپ Chrome"
             className="h-9 w-12 rounded-md bg-white/10 px-1 text-center text-xs font-bold text-white outline-none focus:ring-2 focus:ring-white/70"
           />
           <span className="text-2xs text-white/70">٪</span>
@@ -466,24 +551,26 @@ export default function PrintStudio({
             } as PrintCssVars}
           >
             <div ref={contentRef} className="relative p-[30px]">
-              {cloneSelector ? (
-                clonedHtml ? (
-                  <div className={clonedClass.trim() ? clonedClass : cloneSelector === '.transcript-print-area' ? 'transcript-print-area' : undefined} dangerouslySetInnerHTML={{ __html: clonedHtml }} />
+              <div data-print-scale-root className="relative" style={{ zoom: effectivePrintScale } as React.CSSProperties}>
+                {cloneSelector ? (
+                  clonedHtml ? (
+                    <div className={clonedClass.trim() ? clonedClass : cloneSelector === '.transcript-print-area' ? 'transcript-print-area' : undefined} dangerouslySetInnerHTML={{ __html: clonedHtml }} />
+                  ) : (
+                    <div className="p-8 text-center text-xs font-bold text-slate-500">محتوای پیش‌نمایش یافت نشد.</div>
+                  )
                 ) : (
-                  <div className="p-8 text-center text-xs font-bold text-slate-500">محتوای پیش‌نمایش یافت نشد.</div>
-                )
-              ) : (
-                children
-              )}
-              {/* خطوط راهنمای شکست صفحه */}
-              {Array.from({ length: Math.max(0, pages - 1) }, (_, i) => (
-                <div
-                  key={i}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-rose-400/70"
-                  style={{ top: PAGE_MARGIN + printableH * (i + 1) }}
-                />
-              ))}
+                  children
+                )}
+                {/* خطوط راهنمای شکست صفحه */}
+                {Array.from({ length: Math.max(0, pages - 1) }, (_, i) => (
+                  <div
+                    key={i}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-rose-400/70"
+                    style={{ top: pageStep * (i + 1) }}
+                  />
+                ))}
+              </div>
             </div>
           </div>
         </div>

@@ -2545,6 +2545,9 @@ html {
   #report-print-root {
     font-family: var(--print-font-family, 'Vazirmatn', Tahoma, sans-serif);
   }
+  /* مقیاس چاپ واقعی (مشابه Chrome): درصد/برازش برای جا کردن محتوا در کاغذ */
+  .print-area { zoom: var(--print-scale, 1); }
+  #transcript-print-root .transcript-print-area { zoom: var(--print-scale, 1); }
   .transcript-print-area .tr-root { font-size: calc(9pt * var(--print-font-scale, 1)); }
   .transcript-print-area .tr-info-grid { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
   .transcript-print-area .tr-term-table,
@@ -2578,6 +2581,9 @@ html {
 /* اندازهٔ قلم گزارش هم روی ریشهٔ اندازه‌گیری (نمایشگر) و هم چاپ اعمال می‌شود
    تا صفحه‌بندی بر اساس ارتفاع واقعی قلمِ چاپی تقسیم شود. */
 #report-print-root .rp-doc { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
+/* مقیاس چاپ واقعی گزارش (مشابه Chrome): بدنه/پاصفحه کوچک می‌شود تا در برگ جا شود. */
+#report-print-root .rp-page-body,
+#report-print-root .rp-page-foot { zoom: var(--print-scale, 1); }
 #report-print-root .rp-brand { font-size: calc(11pt * var(--print-font-scale, 1)); }
 #report-print-root .rp-system { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
 #report-print-root .rp-title { font-size: calc(14pt * var(--print-font-scale, 1)); }
