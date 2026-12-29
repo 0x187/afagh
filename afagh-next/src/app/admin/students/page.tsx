@@ -9,6 +9,7 @@ import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/un
 import { escapeLikeChars, fullNameCond, normalizeFa, normCol, toEnDigits } from '@/lib/persian-search';
 import { decryptPii, usersNcSearchBlind } from '@/lib/pii';
 import { getSetting } from '@/lib/settings';
+import { placeOfBirthDisplay } from '@/lib/place-of-birth';
 import { PRINT_FORM_ROLES } from '@/lib/print-forms-core';
 import StudentsManagerClient from './StudentsManagerClient';
 
@@ -176,6 +177,8 @@ export default async function AdminStudentsPage({
  userIsActive: users.isActive,
  userId: users.id,
  placeOfBirth: users.placeOfBirth,
+ birthProvince: students.birthProvince,
+ birthCity: students.birthCity,
  placeOfIssue: users.placeOfIssue,
  nationality: users.nationality,
  photoKey: users.photoKey,
@@ -464,7 +467,7 @@ const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).l
  gender: (s as unknown as { gender?: string | null }).gender ?? null,
  isActive: (s as unknown as { userIsActive?: number | null }).userIsActive ?? 1,
  userId: (s as unknown as { userId?: number | null }).userId ?? null,
- placeOfBirth: s.placeOfBirth || '—',
+ placeOfBirth: placeOfBirthDisplay(s.birthProvince, s.birthCity, s.placeOfBirth) || '—',
  placeOfIssue: s.placeOfIssue || '—',
  nationality: s.nationality || '120001',
  photoKey: s.photoKey,

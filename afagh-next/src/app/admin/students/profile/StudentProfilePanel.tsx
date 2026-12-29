@@ -34,6 +34,7 @@ import { maskBirthCert, maskMobile, maskNationalCode } from '@/lib/pii-mask';
 const TRAINING_METHOD_FA: Record<string, string> = {
  '0': 'نامشخص', '1': 'آموزشی', '2': 'آموزشی - تغییر رشته دارای مغایرت', '3': 'آموزشی و پژوهشی',
  '4': 'آموزشی پژوهشی', '8': 'آموزشی - تغییر رشته', '11': 'پژوهش محور',
+ '12': 'آموزش محور', '13': 'پژوهشی',
 };
 // نحوهٔ ورود (فایل «نحوه ورود به دانشگاه.txt» کد ۰..۱۷ — عنوان‌ها نرمال‌شده با normalizeFa)
 const ACCEPT_TYPE_FA: [string, string][] = [
