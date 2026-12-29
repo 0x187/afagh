@@ -124,21 +124,10 @@ export default function AdminShortcuts() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, disabled]);
 
+  // دکمهٔ «میانبرها» در هدر کارتابل‌ها نمایش داده نمی‌شود؛ راهنمای میانبرها
+  // همچنان با کلید «؟» باز می‌شود و از همان‌جا قابل فعال/غیرفعال‌سازی است.
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label="نمایش میانبرهای صفحه‌کلید"
-        title="میانبرهای صفحه‌کلید (؟)"
-        className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2 text-2xs font-bold text-white/90 transition hover:bg-white/20"
-      >
-        <span aria-hidden="true">⌨</span>
-        <span className="hidden sm:inline">میانبرها</span>
-      </button>
-
       <Modal open={open} onClose={() => setOpen(false)} title="میانبرهای صفحه‌کلید" size="sm">
         <div className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
           <p className="text-xs text-slate-500 dark:text-slate-400">

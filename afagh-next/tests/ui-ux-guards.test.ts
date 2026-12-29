@@ -140,6 +140,8 @@ ok(adminLayoutSrc.indexOf('<AdminNav') > adminLayoutSrc.indexOf('</header>'),
   'AdminNav بیرون از <header> و در ستون بدنه رندر می‌شود (سایدبار واقعی)');
 ok(/aria-haspopup="dialog"/.test(adminNavSrc) && /aria-expanded/.test(adminNavSrc),
   'تریگر منو aria-haspopup/aria-expanded دارد');
+ok(!/نمایش میانبرهای صفحه‌کلید/.test(adminShortcutsSrc),
+  'دکمهٔ میانبرها در هدر کارتابل‌ها نمایش داده نمی‌شود (راهنما با کلید ؟ باز می‌شود)');
 
 console.log('\n— گزارش‌های پرداختی مالی (r-finance) —');
 const financeR = read(path.join(SRC, 'app', 'admin', 'reports', 'r-finance.ts'));
