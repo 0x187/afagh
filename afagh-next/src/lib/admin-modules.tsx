@@ -395,7 +395,7 @@ export const ADMIN_MODULES: AdminModule[] = [
     icon: <Icon emoji="📝" />,
     title: 'مدیریت و برنامه‌ریزی امتحانات',
     desc: 'موتور ضدتقلب، سالن‌ها و غیبت‌ها',
-    group: 'plan',
+    group: 'exam',
     roles: ['ADMIN', 'EDU_EXPERT', 'VAULT_MANAGER'],
     accent: 'from-indigo-900 to-indigo-950 border-indigo-700/50',
     iconBg: 'bg-indigo-700/80 border-indigo-500/50',
