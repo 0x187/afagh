@@ -19,6 +19,7 @@ import { readdirSync, statSync, createReadStream, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { norm, resolveName } from './lib/name-resolver.mjs';
+import { hamavaTermStatusTitle } from './lib/hamava-term-status-map.mjs';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -1652,9 +1653,13 @@ async function phaseStterm(files, file) {
     if (!t) { stats.noTerm++; continue; }
     const sc = (cols[2] || '').trim() || null;
     const avgRaw = parseFloat((cols[4] || '').trim());
+    // شمس از هم‌آوا آمده و کدهای وضعیت نیمسالش با سما فرق دارد؛ ابتدا نگاشت هم‌آوا.
+    const statusTitle = SOURCE === 'SHAMS'
+      ? (hamavaTermStatusTitle(sc) ?? (sc && titleByCode.get(sc)) ?? null)
+      : ((sc && titleByCode.get(sc)) || null);
     batch.push({
       s: s.id, t: t.id, tc: term, sc,
-      st: (sc && titleByCode.get(sc)) || null,
+      st: statusTitle,
       pb: parseProb(cols[8]),
       avg: Number.isFinite(avgRaw) && avgRaw >= 0 && avgRaw <= 20 ? avgRaw : null,
     });
