@@ -724,14 +724,9 @@ table td {
   .transcript-print-area .tr-term-sum > .tr-hang-label {
     flex: 0 0 auto; margin-inline-start: -6pt; font-weight: 800;
   }
-  /* ── دکمه‌های ویرایشِ درون کارنامه در چاپ باید متن‌شان چاپ شود، نه حذف:
-     قاعدهٔ سراسری «button { display:none }» در چاپ، عنوان نیمسال و وضعیت را
-     (که دکمه‌اند) کامل حذف می‌کرد و کارنامه بدون عنوان نیمسال چاپ می‌شد ── */
-  .transcript-print-area button {
-    display: inline !important;
-    font: inherit; color: inherit; background: none; border: 0;
-    padding: 0; margin: 0; text-decoration: none; cursor: auto;
-  }
+  /* عنوان و وضعیت نیمسال متن معمولیِ داخل span هستند (نه متنِ دکمه)؛
+     بنابراین قاعدهٔ سراسری پنهان‌کردن دکمه‌ها در چاپ و حذف دکمه‌ها در کلونِ
+     استودیو چاپ، نام نیمسال را از بین نمی‌برد. دکمهٔ ویرایش فقط آیکون است. */
   .transcript-print-area .tr-breakdown { break-inside: avoid; page-break-inside: avoid; }
   /* ── چاپ عمودی: همان ۳ ستونه ولی فشرده‌تر تا در عرض بگنجد ── */
   body.printing-portrait .transcript-print-area .tr-root { font-size: 8pt; }
@@ -1235,6 +1230,27 @@ table td {
     border-top: 2px solid #334155;
   }
   .transcript-print-area .tr-term-table { font-size: 12px; }
+}
+
+/* ── کارنامه رسمی در صفحه: پهنای ستون‌ها برای کد ۶–۷ رقمی و نمرهٔ اعشاری ──
+   در کارت‌های سه‌ستونهٔ دسکتاپ، ۱۷٪ برای «۱۱۵۱۰۱» (۴۰px) کافی نبود و کد
+   در ستون بعدی سرریز می‌کرد؛ «واحد» و «نمره» هم جا نمی‌شدند. ستون کد به
+   ۲۲٪ و نمره به ۱۶٪ می‌رسد و فاصلهٔ افقی سلول‌ها به ۲px کم می‌شود.
+   چاپ از fallback همان متغیرها در OfficialTranscriptView استفاده می‌کند
+   (۱۷/۴۱/۱۰/۱۵/۱۷) تا چیدمان فشردهٔ A4 دست‌نخورده بماند. */
+@media screen {
+  .transcript-print-area .tr-term-table {
+    --tr-col-code: 22%;
+    --tr-col-name: 35%;
+    --tr-col-units: 11%;
+    --tr-col-grade: 16%;
+    --tr-col-status: 16%;
+  }
+  .transcript-print-area .tr-term-table th,
+  .transcript-print-area .tr-term-table td {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
 }
 
 /* ─── سازگاری مرورگرها (فایرفاکس / سافاری / آیفون) ───

@@ -28,8 +28,10 @@
  * specificity (0,1,0 at a later source position, or an ID-bearing selector)
  * over their only competitors, removed one exact-duplicate early
  * `html, body` print rule (the later copy is retained), and kept the flag on
- * width/background where utility competitors exist — ceiling 643 → 630. New `!important` declarations must be
- * justified and added only with an explicit ceiling bump.
+ * width/background where utility competitors exist — ceiling 643 → 630. Removing the
+ * transcript button-print override (title/status are now plain spans) lowered the
+ * measured count to 629, so the ceiling moved 630 → 629. New `!important` declarations
+ * must be justified and added only with an explicit ceiling bump.
  *
  * Also guards W3C SC 2.4.11 focus-not-obscured scroll padding.
  */
@@ -40,7 +42,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const css = fs.readFileSync(path.join(ROOT, 'src/app/globals.css'), 'utf8');
 
-const CEILING = 630; // 883 → 801 (F-P1-4), 845 print-studio, 846 poster zoom (499285ca), 839 dark merges, 643 principled dark-flag removal + dead-block deletion, 630 print-area/transcript flag removal
+const CEILING = 629; // 883 → 801 (F-P1-4), 845 print-studio, 846 poster zoom (499285ca), 839 dark merges, 643 principled dark-flag removal + dead-block deletion, 630 print-area/transcript flag removal, 629 transcript button-print override removal
 let pass = 0, fail = 0;
 const ok = (cond: boolean, label: string, detail = '') => {
   if (cond) { pass++; console.log('  ✓', label); }

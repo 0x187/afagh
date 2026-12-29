@@ -149,31 +149,45 @@ export default function OfficialTranscriptView({
  }
  return faStr(r.gradeValue);
  };
- const termCell = (t: TermGroup) => (
+ const termCell = (t: TermGroup) => {
+ const showTermEdit = Boolean(canEditTermStatus && onEditTermStatus);
+ const termTitleText = termDisplayTitle(t.termCode, t.termTitle);
+ const termStatusText = t.termStatusTitle?.trim() || '—';
+ const openTermEdit = () => onEditTermStatus?.(t.termCode, t.termTitle, t.termStatusTitle ?? null);
+ return (
  <section key={t.termCode} className="term-block min-w-0">
- <div className="bg-slate-100 border-b border-slate-300 px-1 py-1 font-extrabold text-3xs text-center">
- {canEditTermStatus && onEditTermStatus ? (
-   <button type="button" className="underline decoration-dotted underline-offset-2 hover:text-indigo-800 print:no-underline" onClick={() => onEditTermStatus(t.termCode, t.termTitle, t.termStatusTitle ?? null)} title="تغییر وضعیت این نیمسال">
-    {termDisplayTitle(t.termCode, t.termTitle)}
-   </button>
-  ) : termDisplayTitle(t.termCode, t.termTitle)}
- <span className="block font-normal text-slate-700">وضعیت نیمسال: {canEditTermStatus && onEditTermStatus ? (
-   <button type="button" className="font-bold underline decoration-dotted underline-offset-2 hover:text-indigo-800 print:no-underline" onClick={() => onEditTermStatus(t.termCode, t.termTitle, t.termStatusTitle ?? null)} title="تغییر وضعیت این نیمسال">
-    {t.termStatusTitle || '?'}
-   </button>
-  ) : (t.termStatusTitle || '—')} · <b className={t.probation ? 'text-red-700' : 'text-emerald-700'}>{t.probation ? 'مشروط' : 'عادی'}</b></span>
+ <div className="tr-term-head bg-slate-100 border-b border-slate-300 px-1 py-1 font-extrabold text-3xs text-center">
+ {/* عنوان و وضعیت نیمسال باید متنِ واقعی باشند، نه فقط متنِ دکمه:
+     استودیو چاپ هنگام ساخت کلون همهٔ دکمه‌ها را حذف می‌کند و اگر عنوان
+     داخل دکمه باشد، در پیش‌نمایش/چاپ اثری از نام نیمسال نمی‌ماند. دکمهٔ
+     ویرایش فقط آیکون است و در کلون/چاپ حذف می‌شود. */}
+ <div className="flex items-center justify-center gap-1">
+ <span className="tr-term-title">{termTitleText}</span>
+ {showTermEdit && (
+ <button
+ type="button"
+ className="inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded text-[12px] font-normal text-indigo-700 hover:bg-indigo-100"
+ onClick={openTermEdit}
+ title="تغییر وضعیت این نیمسال"
+ aria-label={`تغییر وضعیت ${termTitleText}`}
+ >
+ <span aria-hidden="true">✏️</span>
+ </button>
+ )}
+ </div>
+ <span className="block font-normal text-slate-700">وضعیت نیمسال: <b className="font-bold">{termStatusText}</b> · <b className={t.probation ? 'text-red-700' : 'text-emerald-700'}>{t.probation ? 'مشروط' : 'عادی'}</b></span>
  </div>
  <table className="tr-term-table w-full text-[12px] rt rt--scroll" style={{ tableLayout: 'fixed' }}>
  <caption className="sr-only">دروس ترم</caption>
  <colgroup>
- {/* کدِ درس باید یک‌خطی بماند: با ۱۵٪، کدِ ۷ رقمی می‌شکست و ردیف
- دوخطی می‌شد (شکایت کاربر). ۲٪ از «وضع» و ۱٪ از «نام» به کد
- منتقل شد؛ «نام» هم ۳٪ پهن‌تر شد تا عنوان کمتر بشکند. */}
- <col style={{ width: '17%' }} />
- <col style={{ width: '41%' }} />
- <col style={{ width: '10%' }} />
- <col style={{ width: '15%' }} />
- <col style={{ width: '17%' }} />
+ {/* پهنای ستون‌ها در صفحه با متغیرهای CSS تنظیم می‌شود (کد ۲۲٪ تا کد
+ ۶–۷ رقمی یک‌خطی بماند و ستون نمره هم برای «۱۴٫۲۵» جا داشته باشد).
+ fallback همان چیدمان فشردهٔ چاپ است: ۱۷٪/۴۱٪/۱۰٪/۱۵٪/۱۷٪. */}
+ <col style={{ width: 'var(--tr-col-code, 17%)' }} />
+ <col style={{ width: 'var(--tr-col-name, 41%)' }} />
+ <col style={{ width: 'var(--tr-col-units, 10%)' }} />
+ <col style={{ width: 'var(--tr-col-grade, 15%)' }} />
+ <col style={{ width: 'var(--tr-col-status, 17%)' }} />
  </colgroup>
  <thead>
  <tr className="border-b border-slate-300 text-slate-500">
@@ -221,6 +235,7 @@ export default function OfficialTranscriptView({
  </div>
  </section>
  );
+ };
 
  return (
  <div dir="rtl" className="tr-root tr-unverified-root relative border-2 border-slate-700 text-slate-900 bg-white">
