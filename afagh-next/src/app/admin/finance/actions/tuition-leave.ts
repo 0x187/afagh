@@ -7,6 +7,7 @@ import { parseLeaveRule, parseWithdrawalRules, type LeaveRule, type WithdrawalRu
 import { chargeLeaveWithdrawalTuition, resolveSpecialTermCharge } from '@/lib/leave-tuition-charge';
 import { getSessionUser } from '@/lib/auth';
 import { assertServerActionOrigin, requireStudentScope } from '@/lib/security';
+import { tuitionAppliesForStudent } from '@/lib/course-modes';
 import { requireStudentUni } from './shared';
 
 const FINANCE = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE'];
@@ -52,6 +53,9 @@ export async function previewSpecialTermChargeAction(input: {
 }): Promise<{
   ok: boolean;
   error?: string;
+  /** کد دورهٔ معاف ⇒ فاکتور صفر ریال صادر میشود (همانند مسیر صدور) */
+  exempt?: boolean;
+  message?: string;
   preview?: {
     kind: 'LEAVE' | 'WITHDRAWAL';
     statusTitle: string;
@@ -71,10 +75,22 @@ export async function previewSpecialTermChargeAction(input: {
     const su = await requireStudentUni(input.studentId);
     if (!su.ok) return { ok: false, error: su.error };
 
+    // همان گیت شمول شهریه که در chargeLeaveWithdrawalTuition اعمال میشود
+    const ap = await tuitionAppliesForStudent(input.studentId, su.uniId);
+    if (!ap.applies) {
+      return {
+        ok: true,
+        exempt: true,
+        preview: null,
+        message: `کد دوره «${ap.modeCode ?? '—'}» معاف از سیستم شهریه است؛ مبلغ فاکتور ۰ ریال خواهد بود.`,
+      };
+    }
+
     const special = await resolveSpecialTermCharge(input.studentId, input.termId);
-    if (!special) return { ok: true, preview: null };
+    if (!special) return { ok: true, exempt: false, preview: null };
     return {
       ok: true,
+      exempt: false,
       preview: {
         kind: special.kind,
         statusTitle: special.statusTitle,
@@ -97,7 +113,7 @@ export async function previewSpecialTermChargeAction(input: {
 export async function chargeSpecialTermTuitionAction(input: {
   studentId: number;
   termId: number;
-}): Promise<{ ok: boolean; error?: string; amount?: number; formula?: string; statusTitle?: string }> {
+}): Promise<{ ok: boolean; error?: string; amount?: number; formula?: string; statusTitle?: string; exempt?: boolean; message?: string }> {
   try {
     await requireRole(FINANCE);
     const og = await assertServerActionOrigin();
@@ -116,6 +132,10 @@ export async function chargeSpecialTermTuitionAction(input: {
       amount: res.charged,
       formula: res.special.charge.formula,
       statusTitle: res.special.statusTitle,
+      exempt: res.exempt,
+      message: res.exempt
+        ? 'کد دوره معاف از سیستم شهریه است؛ فاکتور با مبلغ ۰ ریال ثبت/بهروزرسانی شد.'
+        : undefined,
     };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : 'خطا در صدور فاکتور.' };

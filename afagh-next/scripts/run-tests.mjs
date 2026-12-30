@@ -27,6 +27,10 @@ const BUILTIN_EXTRA_ARGS = new Map([
   ['tests/curriculum-ui-render.test.tsx', ['--import', './tests/helpers/register-server-only-stub.mjs']],
   ['tests/leave-tuition.test.ts', ['--import', './tests/helpers/register-server-only-stub.mjs']],
   ['tests/leave-withdrawal-invoice.test.ts', ['--import', './tests/helpers/register-server-only-stub.mjs']],
+  ['tests/record-reversal-behavior.test.ts', ['--import', './tests/helpers/register-server-only-stub.mjs']],
+  ['tests/payment-callback-idempotency.test.ts', ['--import', './tests/helpers/register-server-only-stub.mjs']],
+  ['tests/charge-by-formula-idempotency.test.ts', ['--import', './tests/helpers/register-server-only-stub.mjs']],
+  ['tests/leave-withdrawal-invoice-behavior.test.ts', ['--import', './tests/helpers/register-server-only-stub.mjs']],
 ]);
 
 function toPosix(p) {

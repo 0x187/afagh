@@ -87,18 +87,19 @@ export default function FinanceStudentClient(props: {
   } | null>(null);
   const [specialChecked, setSpecialChecked] = useState(false);
   const [specialLoading, setSpecialLoading] = useState(false);
+  const [specialNotice, setSpecialNotice] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const termName = (id: number | null) =>
     id === null ? 'همهٔ ترم‌ها' : terms.find((t) => t.id === id)?.termTitle || `ترم ${id}`;
 
-  function run(fn: () => Promise<{ ok: boolean; error?: string; amount?: number }>, okText: string) {
+  function run(fn: () => Promise<{ ok: boolean; error?: string; amount?: number; text?: string }>, okText: string) {
     setMsg(null);
     startTransition(async () => {
       try {
         const r = await fn();
         setMsg(r.ok
-          ? { ok: true, text: r.amount ? `${okText} — مبلغ ${fa(r.amount)} ریال` : okText }
+          ? { ok: true, text: r.text || (r.amount ? `${okText} — مبلغ ${fa(r.amount)} ریال` : okText) }
           : { ok: false, text: r.error || 'عملیات ناموفق بود' });
       } catch (e) {
         setMsg({ ok: false, text: e instanceof Error ? e.message : 'خطای ناشناخته' });
@@ -108,20 +109,23 @@ export default function FinanceStudentClient(props: {
 
   const loadSpecialPreview = async () => {
     if (!specialTermId) return;
-    setSpecialLoading(true); setSpecialChecked(false); setSpecialPreview(null);
+    setSpecialLoading(true); setSpecialChecked(false); setSpecialPreview(null); setSpecialNotice(null);
     try {
       const r = await previewSpecialTermChargeAction({ studentId, termId: Number(specialTermId) });
-      if (r.ok) { setSpecialPreview(r.preview ?? null); setSpecialChecked(true); }
-      else setMsg({ ok: false, text: r.error || 'پیش‌نمایش ناموفق بود' });
+      if (r.ok) {
+        setSpecialPreview(r.preview ?? null);
+        setSpecialNotice(r.message ?? null);
+        setSpecialChecked(true);
+      } else setMsg({ ok: false, text: r.error || 'پیش‌نمایش ناموفق بود' });
     } catch { setMsg({ ok: false, text: 'خطا در پیش‌نمایش فاکتور' }); }
     finally { setSpecialLoading(false); }
   };
-  const selectedType = props.discountTypes.find((d) => d.id === Number(discountTypeId));
-  const [loanProductId, setLoanProductId] = useState<string>('');
-  const selectedLoan = props.loanProducts.find((l) => l.id === Number(loanProductId));
   const [discountTypeId, setDiscountTypeId] = useState<string>(
     props.discountTypes[0] ? String(props.discountTypes[0].id) : ''
   );
+  const [loanProductId, setLoanProductId] = useState<string>('');
+  const selectedType = props.discountTypes.find((d) => d.id === Number(discountTypeId));
+  const selectedLoan = props.loanProducts.find((l) => l.id === Number(loanProductId));
 
   const tabs = [
     { id: 'discount', label: '🎖️ تخفیف شهریه' },
@@ -691,7 +695,12 @@ export default function FinanceStudentClient(props: {
                 {specialLoading ? 'در حال محاسبه…' : 'پیش‌نمایش فاکتور'}
               </button>
             </div>
-            {specialChecked && !specialPreview && (
+            {specialNotice && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-2xs text-amber-900">
+                {specialNotice}
+              </p>
+            )}
+            {specialChecked && !specialPreview && !specialNotice && (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-2xs text-amber-900">
                 این نیمسال وضعیت مرخصی/انصرافِ قابلِ شارژ ندارد (یا قاعدهٔ انصراف برای مقطع تعریف نشده است).
               </p>
@@ -707,10 +716,12 @@ export default function FinanceStudentClient(props: {
                   <p className="text-3xs text-slate-500">واحدها: نظری {fa(specialPreview.units.theory)} · عملی {fa(specialPreview.units.practical)} · عمومی {fa(specialPreview.units.general)}</p>
                 )}
                 <button type="button" disabled={pending}
-                  onClick={() => run(
-                    () => chargeSpecialTermTuitionAction({ studentId, termId: Number(specialTermId) }),
-                    'فاکتور مرخصی/انصراف صادر شد'
-                  )} className={btnCls}>
+                  onClick={() => run(async () => {
+                    const r = await chargeSpecialTermTuitionAction({ studentId, termId: Number(specialTermId) });
+                    return r.ok && r.exempt
+                      ? { ok: true, text: r.message || 'فاکتور با مبلغ ۰ ریال (معاف از شهریه) ثبت شد' }
+                      : r;
+                  }, 'فاکتور مرخصی/انصراف صادر شد')} className={btnCls}>
                   صدور / به‌روزرسانی فاکتور
                 </button>
               </div>
