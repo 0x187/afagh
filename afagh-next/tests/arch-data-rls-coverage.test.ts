@@ -51,7 +51,22 @@ const actualGrantLines = hardeningSql
 
 t('parsed INSERT / UPDATE / DELETE grants are non-empty and match actual GRANT lines', () => {
   const g = h.summaryGrants;
-  assert.ok(g.selectAllTables, 'expected GRANT SELECT ON ALL TABLES IN SCHEMA public TO afagh_app');
+  // F4 (0194): GRANT SELECT ON ALL TABLES حذف شده و با فهرست صریح حداقلی جایگزین شده است
+  assert.equal(g.selectAllTables, false, 'F4: GRANT SELECT ON ALL TABLES must not exist');
+  for (const table of [
+    'student_ledger', 'student_subject_fees', 'student_course_tuition_overrides',
+    'announcements', 'term_windows', 'polls', 'message_center_messages',
+    'academic_terms', 'tuition_rules',
+  ]) {
+    assert.equal(h.hasSelectGrant(table), true, `explicit SELECT grant missing for ${table}`);
+    // برخی policyها در مایگریشن‌های اختصاصی خود تعریف شدهاند، نه pg-hardening.sql
+    const policiesOutsideHardening = [
+      'academic_terms', 'tuition_rules',
+      'announcements', 'term_windows', 'polls', 'message_center_messages',
+    ];
+    assert.equal(h.selectPolicyTables.has(table) || policiesOutsideHardening.includes(table), true,
+      `SELECT policy missing for ${table}`);
+  }
   assert.ok(g.insert.length > 0, 'INSERT grants parsed empty (vacuous write-grant check)');
   assert.ok(Object.keys(g.update).length > 0, 'UPDATE grants parsed empty (vacuous write-grant check)');
   assert.ok(g.delete.length > 0, 'DELETE grants parsed empty (vacuous write-grant check)');

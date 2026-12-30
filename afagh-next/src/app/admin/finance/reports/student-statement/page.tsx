@@ -1,6 +1,7 @@
 import { requireRole } from '@/lib/auth';
 import { getPrintIssuer } from '@/lib/print-issuer';
-import { getStudentFinance, listFinanceStudents } from '@/lib/finance-engine';
+import { listFinanceStudents } from '@/lib/finance-engine';
+import { getStudentFinanceForActor } from '../../actions/shared';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getSetting } from '@/lib/settings';
 import { buildFinanceStatementVerify as buildFinanceVerify } from '@/lib/finance-verify';
@@ -30,9 +31,10 @@ export default async function StudentStatementPage(props: { searchParams: Promis
     return <StudentPicker students={students} universityTitle={currentUniversity.title} initialQuery={q} />;
   }
 
-  // Show statement for specific student
-  const fin = await getStudentFinance(studentId, { universityId: currentUniversity.id });
-  if (!fin) return <div className="card p-6 text-center text-slate-500">اطلاعات مالی یافت نشد</div>;
+  // Show statement for specific student — با همان گارد سطح-شیء اکشن‌های نوشتن
+  const finRes = await getStudentFinanceForActor(studentId);
+  if (!finRes.ok) return <div className="card p-6 text-center text-slate-500">اطلاعات مالی یافت نشد</div>;
+  const fin = finRes.finance;
 
   return (
     <StudentStatementClient

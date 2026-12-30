@@ -3,7 +3,8 @@ import { formatJalaliDateTime } from '@/lib/calendar';
 import Link from 'next/link';
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { requireRole } from '@/lib/auth';
-import { getStudentFinance, computeFormulaTuition } from '@/lib/finance-engine';
+import { computeFormulaTuition } from '@/lib/finance-engine';
+import { getStudentFinanceForActor } from '../actions/shared';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
@@ -251,7 +252,8 @@ function SettingsTiles() {
 // ══════════════════════════════════════════════════════════════════════
 
 async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: number }) {
-  const fin = await getStudentFinance(studentId, { universityId: uniId });
+  const finRes = await getStudentFinanceForActor(studentId);
+  const fin = finRes.ok ? finRes.finance : null;
 
   if (!fin) {
     return (
@@ -308,7 +310,8 @@ async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: nu
 // ══════════════════════════════════════════════════════════════════════
 
 async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: number }) {
-  const fin = await getStudentFinance(studentId, { universityId: uniId });
+  const finRes = await getStudentFinanceForActor(studentId);
+  const fin = finRes.ok ? finRes.finance : null;
 
   if (!fin) {
     return (

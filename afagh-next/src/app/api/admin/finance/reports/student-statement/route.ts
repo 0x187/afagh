@@ -1,11 +1,11 @@
 'use server';
 
 import { db } from '@/db';
-import { and, eq } from 'drizzle-orm';
-import { student_ledger, students } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { student_ledger } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
-import { getStudentFinance } from '@/lib/finance-engine';
+import { getStudentFinanceForActor } from '@/app/admin/finance/actions/shared';
 import { buildTranscriptCourses } from '@/lib/transcript-courses';
 import { ledgerBalance } from '@/lib/ledger-balance';
 import { toNum } from '@/lib/finance-rules';
@@ -32,13 +32,11 @@ export async function GET(request: Request) {
   const studentId = Number(url.searchParams.get('studentId') ?? 0);
   if (!studentId) return Response.json({ error: 'شناسه دانشجو الزامی است' }, { status: 400 });
 
-  // Verify student belongs to university
-  const [stu] = await db.select().from(students).where(and(eq(students.id, studentId), eq(students.universityId, uni.id))).limit(1);
-  if (!stu) return Response.json({ error: 'دانشجو یافت نشد' }, { status: 404 });
-
   // مسیر کانونی: کارنامهٔ ترم‌به‌ترم + جمع‌ها (همان که صفحات مالی نشان می‌دهند)
-  const fin = await getStudentFinance(studentId, { universityId: uni.id });
-  if (!fin) return Response.json({ error: 'دانشجو یافت نشد' }, { status: 404 });
+  // + گارد سطح-شیء (حوزهٔ سازمانی/دانشگاه) برابر با اکشن‌های نوشتن
+  const finRes = await getStudentFinanceForActor(studentId);
+  if (!finRes.ok) return Response.json({ error: 'دانشجو یافت نشد یا خارج از حوزهٔ دسترسی است' }, { status: 403 });
+  const fin = finRes.finance;
 
   // کل دفتر (همهٔ ترم‌ها) — برای تفکیک نمایشی و ماندهٔ کانونیِ سبکِ گیت.
   // سقف ۵۰۰۰ ردیف: دفتر واقعی یک دانشجو چندصد ردیف است؛ سقف فقط سپر فرسودگی است.

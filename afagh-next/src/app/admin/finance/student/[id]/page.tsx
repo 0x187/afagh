@@ -3,7 +3,8 @@ import { toJalaliDisplay } from '@/lib/shamsi';
 import ExportWordButton from '@/components/ExportWordButton';
 import { notFound } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { getStudentFinance, computeFormulaTuition } from '@/lib/finance-engine';
+import { computeFormulaTuition } from '@/lib/finance-engine';
+import { getStudentFinanceForActor } from '../../actions/shared';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { buildTranscriptCourses } from '@/lib/transcript-courses';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
@@ -52,10 +53,9 @@ export default async function StudentFinancePage({ params, searchParams }: { par
   const flatView = sp?.format === 'flat';
 
   const currentUniversity = await getCurrentUniversity();
-const fin = await getStudentFinance(studentId, {
-    universityId: currentUniversity?.id,
-  });
-  if (!fin) notFound();
+const finRes = await getStudentFinanceForActor(studentId);
+  if (!finRes.ok) notFound();
+  const fin = finRes.finance;
 
   // فرمول تخصیص منطبق — برای هر ترم، تا کارشناس بداند مبنای محاسبه چیست
   const currentTerm = fin.terms.find((t) => t.isCurrent === 1) || fin.terms[0] || null;

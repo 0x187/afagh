@@ -1401,6 +1401,20 @@
       "when": 1800800000000,
       "tag": "0193_online_exam_accommodation",
       "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1800900000000,
+      "tag": "0194_rls_student_fees_least_privilege",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1801000000000,
+      "tag": "0195_evaluation_sama_align",
+      "breakpoints": true
     }
   ]
 }
