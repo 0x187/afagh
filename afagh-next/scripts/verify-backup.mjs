@@ -123,9 +123,12 @@ if (counts.TABLE === 0 || counts.TABLE_DATA === 0) {
   const bytes = statSync(file).size;
   const kb = (bytes / 1024).toFixed(0);
 
-  // حالتِ ۱: خروجیِ --list اصلاً قابلِ تحلیل نیست (نه جدول، نه هیچ قلمِ دیگری).
-  // این یعنی آرشیو یا خراب است یا نسخهٔ pg_restore با فرمتِ دامپ نمی‌خواند.
-  if (tocTypes.length === 0) {
+  // حالتِ ۰: دامپ دیتابیس کاملاً خالی (نصب تازه، پشتیبان پیش از مهاجرت) هیچ
+  // قلم TOC ندارد و فایل کوچک است؛ pg_restore آن را خوانده (خطا نداده) و
+  // sha256 هم مطابق بود، پس خالی بودنش طبیعی است نه خرابی آرشیو.
+  if (tocTypes.length === 0 && bytes <= 4096) {
+    console.warn('⚠ پشتیبان از دیتابیس خالی است (نصب تازه) — قلم TOC ندارد و طبیعی است.');
+  } else if (tocTypes.length === 0) {
     console.error(`❌ خروجیِ pg_restore --list هیچ قلمِ قابل‌تحلیلی ندارد (${kb}KB).`);
     console.error('   یعنی فرمتِ آرشیو با این نسخهٔ pg_restore سازگار نیست یا فایل خراب است.');
     console.error('   پیش از تکیه بر این پشتیبان، با «make drill» یک بازگردانیِ واقعی بگیرید.');
@@ -207,8 +210,13 @@ try {
   const target = new pg.Client({ connectionString: targetUrl });
   await target.connect();
   console.log(`… بازگردانی در ${scratch}`);
-  execFileSync('pg_restore', ['--no-owner', '--no-privileges', '-d', targetUrl, file],
-    { stdio: 'inherit' });
+  // رشتهٔ اتصال (با رمز) در argv/لاگ نیاید: رمز از PGPASSWORD داده می‌شود.
+  const tu = new URL(targetUrl);
+  execFileSync('pg_restore', ['--no-owner', '--no-privileges',
+    '-h', tu.hostname || 'localhost', '-p', tu.port || '5432',
+    '-U', decodeURIComponent(tu.username || 'postgres'),
+    '-d', decodeURIComponent(tu.pathname.replace(/^\//, '')), file],
+    { stdio: 'inherit', env: { ...process.env, PGPASSWORD: decodeURIComponent(tu.password || '') } });
 
   const src = new pg.Client({ connectionString: SRC_URL });
   await src.connect();
