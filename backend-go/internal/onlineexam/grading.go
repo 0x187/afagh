@@ -45,7 +45,7 @@ func (s *Service) GradingQueue(ctx context.Context, user *session.User, examID i
 	rows, err := s.Pool.Query(ctx, `
 		select a.id, a."attemptNo", a.status, a."submittedAt", a.score::float8, a."maxScore"::float8,
 		       a.percentage::float8, a.passed, a."levelResult", coalesce(a."integrityScore",100),
-		       coalesce(st."studentCode",''), coalesce(u.name,''),
+		       coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),''),
 		       (select count(*) from online_exam_attempt_questions q
 		         where q."attemptId" = a.id and q."finalScore" is null)::int,
 		       ob.id, ob.status, ob."reasonText", ob."createdAt"
@@ -139,7 +139,7 @@ func (s *Service) GradingAttemptView(ctx context.Context, user *session.User, ex
 	}
 	view := &GradingAttemptView{AttemptID: attemptID, Questions: []GradingQuestionView{}}
 	err = s.Pool.QueryRow(ctx, `
-		select a."attemptNo", a.status, coalesce(st."studentCode",''), coalesce(u.name,'')
+		select a."attemptNo", a.status, coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),'')
 		  from online_exam_attempts a
 		  join students st on st.id = a."studentId"
 		  join users u on u.id = st."userId"
@@ -338,7 +338,7 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 	// notification (full template text).
 	var studentUserID *int64
 	var studentName, studentCode, courseTitle string
-	_ = tx.QueryRow(ctx, `select st."userId", coalesce(u.name,''), coalesce(st."studentCode",''),
+	_ = tx.QueryRow(ctx, `select st."userId", coalesce(trim(u."firstName" || ' ' || u."lastName"),''), coalesce(st."studentCode",''),
 		       coalesce((select c.title from enrollments en
 		                   join course_offerings o on o.id = en."offeringId"
 		                   join courses c on c.id = o."courseId"
@@ -398,7 +398,7 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 	var attempts []attemptRow
 	rows, err := tx.Query(ctx, `
 		select a.id, a."studentId", st."userId", a."enrollmentId", a.percentage::float8,
-		       coalesce(u.name,''), coalesce(st."studentCode",'')
+		       coalesce(trim(u."firstName" || ' ' || u."lastName"),''), coalesce(st."studentCode",'')
 		  from online_exam_attempts a
 		  join students st on st.id = a."studentId"
 		  join users u on u.id = st."userId"
@@ -494,7 +494,7 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 			if _, err := tx.Exec(ctx, `
 				insert into online_exam_grade_syncs
 				  ("attemptId","enrollmentId","examId",component,status,score,note,"previousValue","appliedByUserId","appliedAt")
-				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,case when $9::bigint is null then null else now() end)
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9::bigint,case when $9::bigint is null then null else now() end)
 				on conflict ("examId", "enrollmentId", component) do update
 				  set score=excluded.score, status=excluded.status, note=excluded.note,
 				      "attemptId"=excluded."attemptId", "previousValue"=excluded."previousValue",
@@ -802,7 +802,7 @@ func (s *Service) ResultsCSV(ctx context.Context, user *session.User, examID int
 		return "", err
 	}
 	rows, err := s.Pool.Query(ctx, `
-		select coalesce(st."studentCode",''), coalesce(u.name,''), a."attemptNo", a.status,
+		select coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),''), a."attemptNo", a.status,
 		       a.score::float8, a."maxScore"::float8, a.percentage::float8, a.passed,
 		       a."levelResult", a."submittedAt"
 		  from online_exam_attempts a

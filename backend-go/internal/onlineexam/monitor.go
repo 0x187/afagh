@@ -86,7 +86,7 @@ func (s *Service) MonitorData(ctx context.Context, user *session.User, examID in
 		e.LockdownLevel, e.WebcamRequired, e.DurationMinutes
 
 	rows, err := s.Pool.Query(ctx, `
-		select st.id, coalesce(st."studentCode",''), coalesce(u.name,''),
+		select st.id, coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),''),
 		       a.id, coalesce(a.status,'NOT_STARTED'), coalesce(a."attemptNo",0),
 		       (select count(*) from online_exam_attempt_questions q
 		         where q."attemptId" = a.id and q."answerJson" is not null)::int,
@@ -155,7 +155,7 @@ func (s *Service) MonitorData(ctx context.Context, user *session.User, examID in
 	rows.Close()
 
 	irows, err := s.Pool.Query(ctx, `
-		select i.id, i."attemptId", coalesce(st."studentCode",''), coalesce(u.name,''),
+		select i.id, i."attemptId", coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),''),
 		       i.type, i.description, i.status, i.resolution, i."createdAt", i."resolvedAt"
 		  from online_exam_incidents i
 		  join online_exam_attempts a on a.id = i."attemptId"
@@ -627,7 +627,7 @@ func (s *Service) ExamReport(ctx context.Context, user *session.User, examID int
 		Scan(&rep.Exam.QuestionCount, &rep.Exam.PoolRuleCount)
 
 	rows, err := s.Pool.Query(ctx, `
-		select st.id, coalesce(st."studentCode",''), coalesce(u.name,''),
+		select st.id, coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),''),
 		       a.id, coalesce(a.status,'NOT_STARTED'), coalesce(a."integrityScore",100),
 		       a.score::float8, a.percentage::float8, a."submittedAt", a."submitReason",
 		       coalesce(a."sebMismatchCount",0),

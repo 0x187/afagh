@@ -67,7 +67,7 @@ func (s *Service) courseTitleOfExam(ctx context.Context, examID int64) string {
 func (s *Service) studentLabelByUserID(ctx context.Context, userID int64) string {
 	var name, code string
 	if err := s.Pool.QueryRow(ctx, `
-		select coalesce(u.name,''), coalesce(st."studentCode",'')
+		select coalesce(trim(u."firstName" || ' ' || u."lastName"),''), coalesce(st."studentCode",'')
 		  from students st join users u on u.id = st."userId"
 		 where st."userId" = $1 limit 1`, userID).Scan(&name, &code); err != nil || name == "" {
 		return ""

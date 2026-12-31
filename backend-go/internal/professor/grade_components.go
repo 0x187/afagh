@@ -338,7 +338,7 @@ func (s *Service) logGradeChangeFull(ctx context.Context, enrollmentID, studentI
 	_, _ = s.DB.Pool.Exec(ctx, `
 		insert into grade_change_log ("enrollmentId","studentId","offeringId",action,
 		       "oldGradeValue","newGradeValue","oldGradeStatus","newGradeStatus","actorUserId","actorRole",reason)
-		values ($1,$2,$3,'DRAFT',$4,$5,$6,'DRAFT',$7,'PROFESSOR',$8)`,
+		values ($1,$2,$3,'DRAFT',$4::float8::text,$5::float8::text,$6,'DRAFT',$7,'PROFESSOR',$8)`,
 		enrollmentID, studentID, offeringID, oldValue, newValue, oldStatus, userID, reason)
 }
 

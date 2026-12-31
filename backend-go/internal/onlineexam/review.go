@@ -55,8 +55,8 @@ type ReviewRow struct {
 
 const reviewRowCols = `
 	r.id, r.kind, r.status, r."attemptId", r."enrollmentId",
-	coalesce(st."studentCode",''), coalesce(u.name,''),
-	coalesce(c.title,''), coalesce(pu.name,''), r."reasonText", r."createdAt"`
+	coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),''),
+	coalesce(c.title,''), coalesce(trim(pu."firstName" || ' ' || pu."lastName"),''), r."reasonText", r."createdAt"`
 
 const reviewRowJoins = `
 	from online_exam_review_requests r
@@ -205,11 +205,11 @@ func (s *Service) ReviewCase(ctx context.Context, user *session.User, id int64) 
 	c.CanReject = (status == "PENDING_HEAD" || status == "ASSIGNED") &&
 		(vis["isHead"].(bool) || vis["privileged"].(bool))
 	if assigned := vis["assignedStaffId"].(*int64); assigned != nil {
-		_ = s.Pool.QueryRow(ctx, `select coalesce(u.name,'') from staff st join users u on u.id=st."userId"
+		_ = s.Pool.QueryRow(ctx, `select coalesce(trim(u."firstName" || ' ' || u."lastName"),'') from staff st join users u on u.id=st."userId"
 			where st.id=$1`, *assigned).Scan(&c.AssignedName)
 	}
 	if head := vis["headStaffId"].(*int64); head != nil {
-		_ = s.Pool.QueryRow(ctx, `select coalesce(u.name,'') from staff st join users u on u.id=st."userId"
+		_ = s.Pool.QueryRow(ctx, `select coalesce(trim(u."firstName" || ' ' || u."lastName"),'') from staff st join users u on u.id=st."userId"
 			where st.id=$1`, *head).Scan(&c.HeadName)
 	}
 	// attempt questions (online) — full grading view for involved staff
@@ -237,10 +237,10 @@ type ProfessorOption struct {
 func (s *Service) ListProfessors(ctx context.Context, user *session.User, cookie string) ([]ProfessorOption, error) {
 	uniID := s.CurrentUniversityID(ctx, user, cookie)
 	rows, err := s.Pool.Query(ctx, `
-		select st.id, coalesce(u.name,'') from staff st
+		select st.id, coalesce(trim(u."firstName" || ' ' || u."lastName"),'') from staff st
 		  join users u on u.id = st."userId"
 		 where ($1::int is null or st."universityId" = $1 or st."universityId" is null)
-		 order by u.name limit 500`, uniID)
+		 order by u."firstName", u."lastName" limit 500`, uniID)
 	if err != nil {
 		return nil, err
 	}
@@ -577,7 +577,7 @@ func (s *Service) deliverObjectionAnswered(ctx context.Context, user *session.Us
 	var stuUserID int64
 	var stuName, stuCode string
 	if err := s.Pool.QueryRow(ctx, `
-		select st."userId", coalesce(u.name,''), coalesce(st."studentCode",'')
+		select st."userId", coalesce(trim(u."firstName" || ' ' || u."lastName"),''), coalesce(st."studentCode",'')
 		  from students st join users u on u.id = st."userId"
 		 where st.id = $1`, studentID).Scan(&stuUserID, &stuName, &stuCode); err != nil || stuUserID <= 0 {
 		return
@@ -822,7 +822,7 @@ type WindowGrant struct {
 func (s *Service) ListWindowGrants(ctx context.Context, user *session.User, cookie string) ([]WindowGrant, error) {
 	uniID := s.CurrentUniversityID(ctx, user, cookie)
 	rows, err := s.Pool.Query(ctx, `
-		select g.id, g."studentId", coalesce(st."studentCode",''), coalesce(u.name,''),
+		select g.id, g."studentId", coalesce(st."studentCode",''), coalesce(trim(u."firstName" || ' ' || u."lastName"),''),
 		       g."validUntil", g.note, g."createdAt"
 		  from review_window_grants g
 		  join students st on st.id = g."studentId"

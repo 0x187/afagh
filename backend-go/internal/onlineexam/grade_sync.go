@@ -69,10 +69,16 @@ func applySyncRowToTranscript(ctx context.Context, tx pgx.Tx, enrollmentID int64
 		enrollmentID, fieldValue, newGrade); err != nil {
 		return nil, err
 	}
+	var oldGradeText *string
+	if gradeValue != nil {
+		t := fmt.Sprintf("%.2f", *gradeValue)
+		oldGradeText = &t
+	}
+	newGradeText := fmt.Sprintf("%.2f", newGrade)
 	if _, err := tx.Exec(ctx, `insert into grade_change_log
 		("enrollmentId","studentId","offeringId",action,"oldGradeValue","newGradeValue","oldGradeStatus","newGradeStatus",reason,"actorUserId","actorRole")
 		values ($1,$2,$3,'ADMIN_OVERRIDE',$4,$5,$6,'DRAFT',$7,$8,'ADMIN')`,
-		enrollmentID, studentID, offeringID, gradeValue, newGrade, gradeStatus, reason, actorID); err != nil {
+		enrollmentID, studentID, offeringID, oldGradeText, newGradeText, gradeStatus, reason, actorID); err != nil {
 		return nil, err
 	}
 	return gradeValue, nil

@@ -498,8 +498,8 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 	// Subject fees (active) — a legacy transcript column, summed per term.
 	subjectFees := map[int64]float64{}
 	sfrows, err := s.Pool.Query(ctx, `
-		select coalesce("termId", 0), amount::float8
-		  from student_subject_fees where "studentId" = $1 and "isActive" = 1`, me.ID)
+		select coalesce(term_id, 0), amount::float8
+		  from student_subject_fees where student_id = $1 and is_active = 1`, me.ID)
 	if err == nil {
 		for sfrows.Next() {
 			var termID int64

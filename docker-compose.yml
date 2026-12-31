@@ -408,6 +408,17 @@ services:
       <<: *common-env
       NODE_ENV: production
       PORT: "8090"
+      # Go در production بدون DATABASE_URL (استخر مالک) بالا نمی‌آید؛
+      # DATABASE_URL_APP در common-env فقط استخر RLS است. REDIS_URL و
+      # سکرت‌های OTP/SEB/متقاضی هم مستقیم از .env خوانده می‌شوند.
+      DATABASE_URL: postgres://afagh:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD تنظیم نشده}@postgres:5432/afagh_db
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD تنظیم نشده}@redis:6379
+      AFAGH_APPLICANT_PORTAL_SECRET: ${AFAGH_APPLICANT_PORTAL_SECRET:?AFAGH_APPLICANT_PORTAL_SECRET تنظیم نشده}
+      AFAGH_SEB_SECRET: ${AFAGH_SEB_SECRET:-}
+      AFAGH_OTP_SECRET: ${AFAGH_OTP_SECRET:-}
+      TICKET_TOKEN_SECRET: ${TICKET_TOKEN_SECRET:-}
+      AFAGH_COOKIE_SECURE: ${AFAGH_COOKIE_SECURE:-true}
+      AFAGH_PUBLIC_BASE_URL: ${AFAGH_PUBLIC_BASE_URL:-}
       AFAGH_VERSION: ${AFAGH_VERSION:-dev}
       # بدون «:» عمداً: AFAGH_NEXT_UPSTREAM= (خالی) یعنی حالت فقط-Go و نباید
       # با پیش‌فرض جایگزین شود؛ نبودِ متغیر یعنی پروکسی به Next.

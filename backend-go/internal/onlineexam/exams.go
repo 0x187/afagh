@@ -1039,7 +1039,7 @@ func (s *Service) PublishExam(ctx context.Context, user *session.User, examID in
 	}
 	if _, err := tx.Exec(ctx, `update online_exam_defs set status=$2,
 		"publishedAt" = case when $3 then null else now() end,
-		"publishedByUserId" = case when $3 then null else $4 end,
+		"publishedByUserId" = case when $3 then null else $4::bigint end,
 		"updatedAt" = now() where id=$1`, examID, status, needsApproval, user.ID); err != nil {
 		return 0, 0, "", err
 	}
