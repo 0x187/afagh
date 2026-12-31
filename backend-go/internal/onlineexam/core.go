@@ -880,14 +880,15 @@ type StudentOption struct {
 }
 
 type StudentQuestion struct {
-	ID         int64           `json:"id"`
-	Order      int             `json:"order"`
-	Type       string          `json:"type"`
-	Stem       string          `json:"stem"`
-	StemFormat string          `json:"stemFormat,omitempty"`
-	Score      float64         `json:"score"`
-	Options    []StudentOption `json:"options"`
-	Targets    []StudentTarget `json:"targets,omitempty"`
+	ID         int64               `json:"id"`
+	Order      int                 `json:"order"`
+	Type       string              `json:"type"`
+	Stem       string              `json:"stem"`
+	StemFormat string              `json:"stemFormat,omitempty"`
+	Score      float64             `json:"score"`
+	Options    []StudentOption     `json:"options"`
+	Targets    []StudentTarget     `json:"targets,omitempty"`
+	Media      []QuestionMediaItem `json:"media,omitempty"`
 }
 
 // SanitizeQuestion — never leaks isCorrect/matchKey/answerKey/explanation.
@@ -908,7 +909,8 @@ func SanitizeQuestion(snap QuestionSnapshot, render RenderMap) StudentQuestion {
 			opts = append(opts, StudentOption{label, body})
 		}
 	}
-	q := StudentQuestion{Type: snap.Type, Stem: snap.Stem, StemFormat: snap.StemFormat, Options: opts}
+	q := StudentQuestion{Type: snap.Type, Stem: snap.Stem, StemFormat: snap.StemFormat, Options: opts,
+		Media: NormalizeQuestionMedia(snap.Media, nil)}
 	if snap.Type == "MATCHING" && render.Targets != nil {
 		q.Targets = render.Targets
 	}

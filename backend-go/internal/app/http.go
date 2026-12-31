@@ -52,6 +52,7 @@ func (a *App) buildHTTP() {
 	// ── Phase 3: student portal ──
 	studentAPI := &httpapi.StudentAPI{Svc: a.studentSvc, Store: a.store, Settings: a.settings}
 	studentAPI.Register(g)
+	studentAPI.RegisterStudentRequests(g)
 	studentAPI.RegisterEnrollRoutes(g, a.enrollSvc)
 
 	// ── Phase 4/5: professor + group manager ──
@@ -60,6 +61,10 @@ func (a *App) buildHTTP() {
 
 	// ── Phase 6+: admin core and satellites ──
 	a.adminAPI.Register(g)
+	a.adminAPI.RegisterBrandingShowcase(g)
+	a.adminAPI.RegisterExamScheduling(g)
+	a.adminAPI.RegisterCurriculumEdit(g)
+	a.adminAPI.RegisterFiltersDashboards(g)
 	a.adminAPI.RegisterOptions(g)
 	a.adminAPI.RegisterModule6(g)
 	a.adminAPI.RegisterSmallPages(g)
@@ -75,13 +80,16 @@ func (a *App) buildHTTP() {
 	httpapi.NewReportsBuilderAPI(a.DB.Pool, a.store, a.scopeSvc).Register(g)
 	(&httpapi.CodesAPI{Svc: a.admin, Store: a.store}).Register(g)
 	(&httpapi.MigrationAdminAPI{Admin: a.adminAPI}).Register(g)
+	(&httpapi.MigrationAdminAPI{Admin: a.adminAPI}).RegisterMigrationEngine(g)
 	(&httpapi.SmallAdminAPI{Admin: a.adminAPI}).Register(g)
 	(&httpapi.RegulationsAPI{Svc: a.admin, Store: a.store}).Register(g)
 	(&httpapi.EduExpertAPI{Svc: a.admin, Store: a.store}).Register(g)
 	(&httpapi.SchedulingSuiteAPI{Admin: a.adminAPI}).Register(g)
 	(&httpapi.LastPagesAPI{Admin: a.adminAPI}).Register(g)
 	(&httpapi.ExamHandoverPublicAPI{Admin: a.adminAPI}).Register(g)
-	(&httpapi.BackupAPI{Svc: a.backupSvc, Store: a.store}).Register(g)
+	backupAPI := &httpapi.BackupAPI{Svc: a.backupSvc, Store: a.store}
+	backupAPI.Register(g)
+	backupAPI.RegisterRestore(g)
 
 	// ── Phase 7: payroll ──
 	(&httpapi.PayrollAPI{
@@ -100,6 +108,7 @@ func (a *App) buildHTTP() {
 		Store: a.store, Svc: a.messagingSvc, Settings: a.settings, Limiter: a.limiter,
 	}).Register(g)
 	(&httpapi.TelemetryAPI{}).Register(g)
+	(&httpapi.OpsParityAPI{}).RegisterOpsParity(g)
 	(&httpapi.PublicAPI{
 		Pool: a.DB.Pool, Settings: a.settings,
 		Verify:  &publicverify.Service{Student: a.studentSvc, Signer: a.signer, Pool: a.DB.Pool},
@@ -127,12 +136,14 @@ func (a *App) buildHTTP() {
 	publicExtraAPI.RegisterTrackRequest(g)
 
 	// ── Online exams / proctoring (wave B port) ──
-	(&httpapi.OnlineExamAPI{
+	onlineExamAPI := &httpapi.OnlineExamAPI{
 		Svc:      onlineexam.New(a.DB.Pool, a.scopeSvc, a.settings, a.archiveStore),
 		Store:    a.store,
 		Settings: a.settings,
 		Limiter:  a.limiter,
-	}).Register(g)
+	}
+	onlineExamAPI.Register(g)
+	onlineExamAPI.RegisterQuestionMedia(g)
 	// ── Wave D communications: applicant portal, announcements, message
 	// center, polls, org posts, term windows, supervisor reviews, welfare,
 	// document requests, request policies, notification prefs ──

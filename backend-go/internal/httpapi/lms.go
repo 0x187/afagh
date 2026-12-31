@@ -80,7 +80,7 @@ func lmsDeny(c *gin.Context, d *lmsapi.Deny) {
 
 func (a *LmsAPI) resource(c *gin.Context) {
 	ctx := c.Request.Context()
-	scope, deny := a.Svc.Authenticate(ctx, c.Request.Header, c.ClientIP())
+	scope, deny := a.Svc.Authenticate(ctx, c.Request.Header, OpsClientIP(c))
 	if deny != nil {
 		lmsDeny(c, deny)
 		return

@@ -697,7 +697,7 @@ func clientMeta(c *gin.Context) (string, string) {
 		ip = strings.TrimSpace(strings.Split(ip, ",")[0])
 	}
 	if ip == "" {
-		ip = c.ClientIP()
+		ip = OpsClientIP(c)
 	}
 	return ip, c.GetHeader("User-Agent")
 }

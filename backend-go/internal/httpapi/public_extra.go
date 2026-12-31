@@ -247,7 +247,7 @@ type extraDocumentInfo struct {
 
 // extraVerifyDocument — port of verify/document/[hash]/page.tsx; public and sessionless.
 func (a *PublicExtraAPI) extraVerifyDocument(c *gin.Context) {
-	if !a.extraAllow(c, "verify-document:"+c.ClientIP(), 20, 600) {
+	if !a.extraAllow(c, "verify-document:"+OpsClientIP(c), 20, 600) {
 		return
 	}
 	hash := strings.TrimSpace(c.Param("hash"))

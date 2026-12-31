@@ -27,7 +27,7 @@ import (
 
 // buildServices constructs the domain services and their cross-wiring.
 // HTTP adapters are built later in http.go; only engines live here.
-func (a *App) buildServices() {
+func (a *App) buildServices(ctx context.Context) error {
 	// Phase 1: authentication stack.
 	a.locks = sessionlock.New(a.Redis, a.settings)
 	authCfg := authn.ConfigFromEnv()
@@ -40,6 +40,9 @@ func (a *App) buildServices() {
 	// The archive store is optional: without S3 the archive features degrade
 	// to their no-storage paths (same behavior as the original wiring).
 	a.backupSvc = backup.New(a.DB.Pool, "/tmp/backups")
+	if _, err := backup.AttachBackupPoolFromEnv(ctx); err != nil {
+		return err // DATABASE_URL_BACKUP set but broken: fail-closed, no owner fallback
+	}
 	if ar, err := archive.New(a.Cfg.S3Endpoint, a.Cfg.S3AccessKey, a.Cfg.S3SecretKey, a.Cfg.S3Bucket); err == nil {
 		a.studentSvc.Archive = ar
 		a.archiveStore = ar
@@ -89,6 +92,7 @@ func (a *App) buildServices() {
 	a.cronEngine = cron.New(a.DB.Pool, a.settings, a.workflowEngine)
 	a.cronEngine.Archive = a.archiveStore // cutover: exam-webcam-purge object deletion
 	cron.SetGraduationService(a.adminAPI.Graduation)
+	return nil
 }
 
 func (a *App) staffByUserClosure() func(context.Context, int64) (*payroll.StaffRef, error) {

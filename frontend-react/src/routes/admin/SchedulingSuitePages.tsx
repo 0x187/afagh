@@ -47,6 +47,7 @@ import {
   type SchedTimeSlot,
   type SchedWorkspaceData,
 } from '@/lib/scheduling-suite-api';
+import { SchedulingTabsPanel } from '@/routes/admin/SchedulingTabsPanel';
 import { TermPlanTab } from '@/routes/admin/TermPlanTab';
 
 // Regulations + edu-expert assignment + scheduling suite.
@@ -385,7 +386,7 @@ const CONFLICT_FA: Record<string, string> = {
   CAPACITY_OVERFLOW: 'سرریز ظرفیت',
 };
 
-type SchedTab = 'DEMANDS' | 'APPROVED' | 'SESSIONS' | 'HEALTH' | 'CONFLICTS' | 'QUOTAS' | 'SUGGEST' | 'ACTIONS' | 'TERMPLAN';
+type SchedTab = 'DEMANDS' | 'APPROVED' | 'SESSIONS' | 'WEEKLY' | 'DEPT_ROOMS' | 'MODELS' | 'TERM_CALENDAR' | 'HEALTH' | 'CONFLICTS' | 'QUOTAS' | 'SUGGEST' | 'ACTIONS' | 'TERMPLAN';
 
 /** Scheduling suite: term selection, phase workflow, demands, sessions, health,
  * conflicts, smart suggestions, professor quotas, and bulk actions. */
@@ -691,6 +692,10 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
                 {tabButton('DEMANDS', 'نیازمندی‌ها', workspace?.demands.length)}
                 {tabButton('APPROVED', 'کلاس‌های مصوب', workspace?.approvedOfferings.length)}
                 {tabButton('SESSIONS', 'جلسات و تقویم', workspace?.sessionsTotal)}
+                {tabButton('WEEKLY', 'ماتریس هفتگی')}
+                {tabButton('DEPT_ROOMS', 'تخصیص سالن به گروه')}
+                {tabButton('MODELS', 'مدل‌های زمان‌بندی')}
+                {tabButton('TERM_CALENDAR', 'تقویم ترم')}
                 {tabButton('HEALTH', 'سلامت برنامه')}
                 {tabButton('CONFLICTS', 'تداخل‌ها', conflictCount)}
                 {tabButton('QUOTAS', 'سقف واحدها و حضور', workspace?.professors.length)}
@@ -702,6 +707,17 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
               {ws.isLoading ? <Skeleton className="h-48 w-full" /> : null}
 
               {tab === 'TERMPLAN' ? <TermPlanTab selectedTermId={termId} /> : null}
+
+              {tab === 'WEEKLY' || tab === 'DEPT_ROOMS' || tab === 'MODELS' || tab === 'TERM_CALENDAR' ? (
+                <SchedulingTabsPanel
+                  termId={termId}
+                  mode={tab}
+                  workspace={workspace}
+                  hardConflictCount={conflictCount}
+                  onEditAvailability={setAvailProfId}
+                  onChanged={refreshSched}
+                />
+              ) : null}
 
               {tab === 'DEMANDS' ? (
                 <div className="space-y-2">

@@ -65,7 +65,7 @@ func (a *CutoverAPI) govCallback(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/login?e=govsso")
 		return
 	}
-	out, err := a.Auth.FinishGovSso(c.Request.Context(), c.Writer, code, state, c.ClientIP())
+	out, err := a.Auth.FinishGovSso(c.Request.Context(), c.Writer, code, state, OpsClientIP(c))
 	if err != nil {
 		c.Redirect(http.StatusFound, "/login?e=govsso")
 		return
@@ -191,7 +191,7 @@ func (a *CutoverAPI) paymentStart(c *gin.Context) {
 		Kind: kind, TermID: body.TermID, FinancialTermID: body.FinancialTermID,
 		Amount: body.Amount, PayerName: truncateRunes(strings.TrimSpace(body.PayerName), 100),
 		PayerMobile: mobile, PayerEmail: truncateRunes(email, 100),
-		ClientIP: c.ClientIP(), UserAgent: c.GetHeader("User-Agent"),
+		ClientIP: OpsClientIP(c), UserAgent: c.GetHeader("User-Agent"),
 		CallbackBase: scheme + "://" + c.Request.Host,
 	})
 	if errStr != "" {

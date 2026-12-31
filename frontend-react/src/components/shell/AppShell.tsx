@@ -4,7 +4,9 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-d
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AdminBackBar } from '@/components/shell/AdminBackBar';
-import { PrintStudioHost } from '@/components/print/PrintStudio';
+import { PrintStudioFullHost } from '@/components/print/print_studio';
+import { NotificationBell } from '@/components/print/print_studio-bell';
+import { RoleTour, TourReplayButton, surfaceForRoles } from '@/components/print/print_studio-tour';
 import { MobileTableEnhancer } from '@/components/shell/MobileTableEnhancer';
 import { PwaInstallPrompt } from '@/components/shell/PwaInstallPrompt';
 import { AdminNav } from '@/components/shell/AdminNav';
@@ -118,9 +120,9 @@ export function AppShell() {
     return (
       <div className={`app-page min-h-screen ${chrome.page} print:!bg-white dark:bg-slate-950`}>
         <a href="#main" className="skip-link print:hidden">پرش به محتوای اصلی</a>
-        <MobileTableEnhancer /><PrintStudioHost />
+        <MobileTableEnhancer /><PrintStudioFullHost />
         <PwaInstallPrompt />
-        <SessionLockOverlay />
+        <SessionLockOverlay />{surfaceForRoles(user.roles) ? <RoleTour surface={surfaceForRoles(user.roles)!} /> : null}
         <header className={`sticky top-0 z-40 ${chrome.header} text-white shadow-sm transition-colors print:hidden`}>
           {/* Explicit two-row header (same pattern as the professor panel):
               row 1 — identity + tools; row 2 — the cartable/term/university
@@ -174,7 +176,7 @@ export function AppShell() {
             {/* Tools */}
             <div className="order-2 flex shrink-0 items-center gap-1.5 lg:order-3">
               
-              <HeaderActions />
+              <NotificationBell /><TourReplayButton roles={user.roles} /><HeaderActions />
             </div>
           </div>
         </header>
@@ -200,7 +202,7 @@ export function AppShell() {
   return (
     <div className="app-page flex min-h-dvh flex-col">
       <a href="#main" className="skip-link print:hidden">پرش به محتوای اصلی</a>
-      <MobileTableEnhancer /><PrintStudioHost />
+      <MobileTableEnhancer /><PrintStudioFullHost />
       <PwaInstallPrompt />
       <SessionLockOverlay />
       <header className="border-b border-black/10 bg-header text-header-foreground">

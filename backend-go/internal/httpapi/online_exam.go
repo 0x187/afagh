@@ -741,19 +741,47 @@ func (a *OnlineExamAPI) importBank(c *gin.Context) {
 	if user == nil {
 		return
 	}
-	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<20)
+	// Question-security policy (reference): import is professor-only; the
+	// created questions belong to that professor.
+	if onlineexam.IsPrivileged(user) {
+		c.JSON(http.StatusForbidden, gin.H{"ok": false, "error": "واردسازی سؤال فقط برای استاد در دسترس است (سیاست امنیتی سؤال‌ها)."})
+		return
+	}
+	if a.Limiter != nil {
+		allowed, _, err := a.Limiter.Allow(c.Request.Context(), fmt.Sprintf("exam:import:u%d", user.ID), 30, 60)
+		if err == nil && !allowed {
+			c.JSON(http.StatusTooManyRequests, gin.H{"ok": false, "error": "تعداد واردسازی‌ها بیش از حد مجاز است؛ لحظاتی بعد دوباره تلاش کنید."})
+			return
+		}
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, (8<<20)+(512<<10))
 	file, header, err := c.Request.FormFile("file")
 	if err != nil {
 		examFail(c, fmt.Errorf("فایل انتخاب نشده یا بیش از ۸ مگابایت است."))
 		return
 	}
 	defer file.Close()
-	data, err := io.ReadAll(file)
+	data, err := io.ReadAll(io.LimitReader(file, (8<<20)+1))
 	if err != nil || len(data) == 0 {
 		examFail(c, fmt.Errorf("خواندن فایل ناموفق بود."))
 		return
 	}
+	if len(data) > 8<<20 {
+		examFail(c, fmt.Errorf("حجم فایل بیش از ۸ مگابایت است."))
+		return
+	}
 	parsed := onlineexam.ParseQuestionImport(header.Filename, data)
+	if len(parsed.HeaderErrors) > 0 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"ok": false, "error": strings.Join(parsed.HeaderErrors, " "),
+			"headerErrors": parsed.HeaderErrors, "data": gin.H{"preview": parsed},
+		})
+		return
+	}
+	if parsed.Total > onlineexam.MaxImportRows {
+		examFail(c, fmt.Errorf("فایل %d سطر دارد؛ حداکثر %d سؤال در هر فایل مجاز است.", parsed.Total, onlineexam.MaxImportRows))
+		return
+	}
 	mode := c.PostForm("mode")
 	if mode != "commit" {
 		examOK(c, gin.H{"preview": parsed})
@@ -1056,7 +1084,7 @@ func (a *OnlineExamAPI) examStart(c *gin.Context) {
 		return
 	}
 	attemptID, err := a.Svc.StartAttempt(c.Request.Context(), user, in.ExamID,
-		c.ClientIP(), c.GetHeader("User-Agent"))
+		OpsClientIP(c), c.GetHeader("User-Agent"))
 	if err != nil {
 		examFail(c, err)
 		return
@@ -1187,7 +1215,7 @@ func (a *OnlineExamAPI) webcamConsent(c *gin.Context) {
 		DeviceHash string `json:"deviceHash"`
 	}
 	_ = json.Unmarshal(body, &in)
-	if err := a.Svc.RecordWebcamConsent(c.Request.Context(), user, attemptID, in.DeviceHash, c.ClientIP()); err != nil {
+	if err := a.Svc.RecordWebcamConsent(c.Request.Context(), user, attemptID, in.DeviceHash, OpsClientIP(c)); err != nil {
 		examFail(c, err)
 		return
 	}
@@ -1312,7 +1340,7 @@ func (a *OnlineExamAPI) webcamPurgeStatus(c *gin.Context) {
 func (a *OnlineExamAPI) webcamPurge(c *gin.Context) {
 	ctx := c.Request.Context()
 	if a.Limiter != nil {
-		allowed, _, err := a.Limiter.Allow(ctx, "cron:exam-webcam-purge:"+c.ClientIP(), 20, 60)
+		allowed, _, err := a.Limiter.Allow(ctx, "cron:exam-webcam-purge:"+OpsClientIP(c), 20, 60)
 		if err == nil && !allowed {
 			c.JSON(http.StatusTooManyRequests, gin.H{"ok": false, "error": "تعداد درخواست‌ها بیش از حد مجاز است."})
 			return

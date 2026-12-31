@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import PanelHero from '@/components/PanelHero';
+import { AttendanceMatrixSheet } from '@/components/print/print_studio-sheets';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -365,6 +366,7 @@ export function ProfessorAttendancePage() {
           )}
         </CardContent>
       </Card>
+      {offering ? <AttendanceMatrixSheet professor={{ name: data.professor.name, staffCode: data.professor.staffCode ?? undefined, academicRank: data.professor.academicRank ?? undefined }} termTitle={data.termTitle} offering={offering} todayJalali={data.todayJalali} students={students} totalStudents={offering.students.length} /> : null}
     </div>
   );
 }

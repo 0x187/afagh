@@ -26,7 +26,7 @@ func (a *CronAPI) Register(r gin.IRouter) {
 func (a *CronAPI) authorize(c *gin.Context, job *cron.Job) bool {
 	// Light rate limit before the secret check.
 	if a.Limiter != nil {
-		if ok, _, err := a.Limiter.Allow(c.Request.Context(), job.RateKey+":"+c.ClientIP(), 30, 60); err == nil && !ok {
+		if ok, _, err := a.Limiter.Allow(c.Request.Context(), job.RateKey+":"+OpsClientIP(c), 30, 60); err == nil && !ok {
 			c.JSON(http.StatusTooManyRequests, gin.H{"ok": false, "error": "تعداد درخواست‌ها بیش از حد مجاز است."})
 			return false
 		}

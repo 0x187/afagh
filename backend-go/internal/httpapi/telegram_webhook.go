@@ -89,7 +89,7 @@ func (a *TelegramWebhookAPI) post(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
-	ip := c.ClientIP()
+	ip := OpsClientIP(c)
 	if ok, _, err := a.Limiter.Allow(c.Request.Context(), "tg-webhook:"+ip, 60, 60); err == nil && !ok {
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "too_many_requests"})
 		return

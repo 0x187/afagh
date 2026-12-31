@@ -107,7 +107,7 @@ func (a *PublicAPI) openCourseDiscount(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false, "error": "در دسترس نیست."})
 		return
 	}
-	if !a.allowPublic(c, "open-discount:"+c.ClientIP(), 30, 60) {
+	if !a.allowPublic(c, "open-discount:"+OpsClientIP(c), 30, 60) {
 		return
 	}
 	var body struct {
@@ -131,7 +131,7 @@ func (a *PublicAPI) openCourseRegister(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false, "error": "در دسترس نیست."})
 		return
 	}
-	if !a.allowPublic(c, "open-register:"+c.ClientIP(), 5, 600) {
+	if !a.allowPublic(c, "open-register:"+OpsClientIP(c), 5, 600) {
 		return
 	}
 	var body opencourses.RegisterInput

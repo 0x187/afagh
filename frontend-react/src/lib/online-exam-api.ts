@@ -52,6 +52,7 @@ export type BankQuestion = {
   id: number; universityId: number | null; courseId: number | null; courseTitle?: string;
   type: string; stem: string; difficulty: number | null; topicTags: string | null;
   defaultScore: number; negativeScore: number; answerKey?: unknown;
+  mediaJson?: { key: string; name?: string }[];
   explanation?: string | null; status: string; version: number; usageCount: number;
   options: BankOptionView[];
 };
@@ -68,14 +69,18 @@ export type BankQuestionInput = {
     tolerance?: number; caseSensitive?: boolean;
     pairs?: Record<string, string>; order?: string[];
   } | null;
+  mediaJson?: { key: string; name?: string }[];
 };
 
 export type ImportPreviewRow = {
-  line: number; ok: boolean; type?: string; stem?: string; error?: string;
+  line: number; ok: boolean; errors?: string[];
+  preview?: { type?: string | null; stem: string; options?: string[] };
   question?: { type: string; stem: string } | null;
 };
 
-export type ImportPreview = { rows: ImportPreviewRow[]; headerError?: string };
+export type ImportPreview = {
+  sheet?: string; total?: number; rows: ImportPreviewRow[]; headerErrors?: string[];
+};
 
 export type GradingRow = {
   attemptId: number; attemptNo: number; status: string; submittedAt: string | null;
@@ -277,6 +282,7 @@ export type StudentQuestion = {
   stemFormat: string;
   options: { label: string; body: string; matchKey?: string | null }[];
   matchTargets?: { id: string; body: string }[];
+  media?: { key: string; name?: string }[];
 };
 
 export type StudentAnswer = {

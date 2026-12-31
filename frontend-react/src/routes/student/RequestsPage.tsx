@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ClipboardList, Clock3, FileUp, Inbox, Send, Star, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+import { StudentRequestActions } from './StudentRequestActions';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,11 +25,15 @@ import {
 // ═══ Student service desk — port of student/requests ═══
 
 const STATUS_FA: Record<string, string> = {
+  DRAFT: 'پیش‌نویس',
   SUBMITTED: 'ثبت‌شده و در صف بررسی',
   IN_REVIEW: 'در دست بررسی کارشناس',
   APPROVED: 'تأیید نهایی شده',
   REJECTED: 'ردشده',
   RETURNED: 'نیازمند بازبینی و اصلاح',
+  READY_TO_PRINT: 'آمادهٔ چاپ',
+  CANCELLED: 'لغوشده',
+  EXPIRED: 'منقضی شده',
 };
 
 const STATUS_CLASS: Record<string, string> = {
@@ -35,6 +42,8 @@ const STATUS_CLASS: Record<string, string> = {
   APPROVED: 'border-transparent bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100',
   REJECTED: 'border-transparent bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-100',
   RETURNED: 'border-transparent bg-purple-100 text-purple-900 dark:bg-purple-950 dark:text-purple-100',
+  CANCELLED: 'border-transparent bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+  EXPIRED: 'border-transparent bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
 };
 
 const ROLE_FA: Record<string, string> = {
@@ -50,7 +59,18 @@ const ROLE_FA: Record<string, string> = {
   MULTI_CHECKPOINT: 'تسویه چندگانه',
   SYSTEM_BOT: 'سامانهٔ خودکار آفاق',
   PROFESSOR: 'استاد درس',
+  STUDENT: 'دانشجو',
+  ADMIN: 'مدیر سامانه',
   USER: 'کاربر',
+};
+
+const ACTION_FA: Record<string, string> = {
+  SUBMIT: 'ثبت',
+  APPROVE: 'تأیید',
+  REJECT: 'رد',
+  RETURN: 'برگشت برای اصلاح',
+  CANCEL: 'لغو توسط دانشجو',
+  ESCALATE: 'ارجاع به مرحلهٔ بالاتر',
 };
 
 function faDateTime(iso: string | null): string {
@@ -151,7 +171,21 @@ function DynamicField({
   );
 }
 
-function RequestCard({ req, onRate }: { req: StudentRequestRow; onRate: (id: number, score: number, feedback: string) => void }) {
+function RequestCard({
+  req,
+  onRate,
+  studentName,
+  studentCode,
+  universityTitle,
+  onChanged,
+}: {
+  req: StudentRequestRow;
+  onRate: (id: number, score: number, feedback: string) => void;
+  studentName: string;
+  studentCode: string;
+  universityTitle: string;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [score, setScore] = useState(req.satisfactionScore ?? 0);
   const [feedback, setFeedback] = useState(req.feedbackText ?? '');
@@ -178,6 +212,14 @@ function RequestCard({ req, onRate }: { req: StudentRequestRow; onRate: (id: num
           </button>
         </div>
 
+        <StudentRequestActions
+          req={req}
+          studentName={studentName}
+          studentCode={studentCode}
+          universityTitle={universityTitle}
+          onChanged={onChanged}
+        />
+
         {open ? (
           <div className="space-y-3 pt-1">
             {req.logs.length > 0 ? (
@@ -187,7 +229,7 @@ function RequestCard({ req, onRate }: { req: StudentRequestRow; onRate: (id: num
                   {req.logs.map((l) => (
                     <li key={l.id} className="text-[11px]">
                       <span className="font-bold">{ROLE_FA[l.actorRole ?? 'USER'] ?? l.actorRole}</span>
-                      {l.action ? <span className="text-muted-foreground"> · {l.action}</span> : null}
+                      {l.action ? <span className="text-muted-foreground"> · {ACTION_FA[l.action] ?? l.action}</span> : null}
                       <p className="text-muted-foreground">{l.note ?? '—'}</p>
                       <p className="text-[10px] text-muted-foreground/70">{faDateTime(l.assignedAt)}{l.completedAt ? ` → ${faDateTime(l.completedAt)}` : ''}</p>
                     </li>
@@ -240,7 +282,9 @@ export function StudentRequestsPage() {
     queryFn: getRequestsPage,
     staleTime: 30_000,
   });
+  const [searchParams] = useSearchParams();
   const [active, setActive] = useState<RequestProcess | null>(null);
+  const [preselectedCode, setPreselectedCode] = useState<string | null>(null);
   const [values, setValues] = useState<FormValues>({});
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -273,6 +317,22 @@ export function StudentRequestsPage() {
     }
     return [...map.entries()];
   }, [data]);
+
+  // لینک مستقیم (مثل ?process=FINANCE_STATEMENT از صفحهٔ مالی): فرآیند را
+  // پیش‌انتخاب کن (تنظیم state هنگام رندر، یک‌بار برای هر کد).
+  const wantedProcess = searchParams.get('process');
+  if (data && wantedProcess && preselectedCode !== wantedProcess) {
+    const proc = data.processes.find((p) => p.code === wantedProcess);
+    if (proc) {
+      setPreselectedCode(wantedProcess);
+      setActive(proc);
+      const initial: FormValues = {};
+      for (const f of proc.formSchema) {
+        if (f.defaultValue !== undefined) initial[f.key] = f.defaultValue;
+      }
+      setValues(initial);
+    }
+  }
 
   if (isLoading) {
     return <div className="space-y-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>;
@@ -420,7 +480,15 @@ export function StudentRequestsPage() {
           <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">هنوز درخواستی ثبت نکرده‌اید.</CardContent></Card>
         ) : (
           data.myRequests.map((r) => (
-            <RequestCard key={r.id} req={r} onRate={(id, score, feedback) => rateMut.mutate({ id, score, feedback })} />
+            <RequestCard
+              key={r.id}
+              req={r}
+              onRate={(id, score, feedback) => rateMut.mutate({ id, score, feedback })}
+              studentName={data.student.name}
+              studentCode={data.studentCode}
+              universityTitle={data.universityTitle}
+              onChanged={() => void qc.invalidateQueries({ queryKey: ['student-requests'] })}
+            />
           ))
         )}
       </div>

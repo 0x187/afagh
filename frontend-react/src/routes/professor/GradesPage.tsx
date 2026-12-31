@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
 import PanelHero from '@/components/PanelHero';
+import { GradeMinutesSheet } from '@/components/print/print_studio-sheets';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -678,6 +679,7 @@ export function ProfessorGradesPage() {
           ) : null}
         </>
       ) : null}
+      {offering ? <GradeMinutesSheet offering={offering} termTitle={data.term.title || ''} professorName={data.professor.name} universityTitle="" /> : null}
     </div>
   );
 }

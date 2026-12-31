@@ -95,7 +95,8 @@ const AdminSahamPage = lazyNamed(() => import('@/routes/admin/MigrationSahamSami
 const AdminSaminPage = lazyNamed(() => import('@/routes/admin/MigrationSahamSaminPages'), 'AdminSaminPage');
 const AdminCodeHubPage = lazyNamed(() => import('@/routes/admin/SmallAdminPages'), 'AdminCodeHubPage');
 const AdminStudentFinancePage = lazyNamed(() => import('@/routes/admin/SmallAdminPages'), 'AdminStudentFinancePage');
-const AdminLoginShowcasePage = lazyNamed(() => import('@/routes/admin/SmallAdminPages'), 'AdminLoginShowcasePage');
+const AdminLoginShowcasePage = lazyNamed(() => import('@/routes/admin/BrandingShowcasePage'), 'BrandingShowcasePage');
+const AdminDoorSignPage = lazyNamed(() => import('@/routes/admin/door_sign-page'), 'DoorSignPage');
 const AdminRegulationsPage = lazyNamed(() => import('@/routes/admin/SchedulingSuitePages'), 'AdminRegulationsPage');
 const AdminEduExpertAssignPage = lazyNamed(() => import('@/routes/admin/SchedulingSuitePages'), 'AdminEduExpertAssignPage');
 const AdminSchedulingPage = lazyNamed(() => import('@/routes/admin/SchedulingSuitePages'), 'AdminSchedulingPage');
@@ -248,6 +249,7 @@ const AdminAdvancedSearchPage = lazyNamed(() => import('@/routes/admin/AdvancedS
 const AdminStudentCardDesignPage = lazyNamed(() => import('@/routes/admin/StudentCardDesignPage'), 'AdminStudentCardDesignPage');
 
 import { AppShell } from '@/components/shell/AppShell';
+import { DemoBanner, RumCollector } from '@/components/ops_parity';
 import { PwaRegister } from '@/components/shell/PwaRegister';
 import { ChangePassword } from '@/routes/ChangePassword';
 import { LoginPage } from '@/routes/login/LoginPage';
@@ -256,7 +258,7 @@ import { RoleLanding } from '@/routes/RoleLanding';
 export function App() {
   return (
     <>
-      <PwaRegister />
+      <PwaRegister /><RumCollector /><DemoBanner />
       <Suspense fallback={<div className="p-8 text-center text-xs text-muted-foreground">در حال بارگذاری…</div>}>
       <Routes>
         {/* Public routes (no shell/header) */}
@@ -373,6 +375,7 @@ export function App() {
           <Route path="admin/offerings" element={<AdminOfferingsPage />} />
           <Route path="admin/evaluations" element={<AdminEvaluationsPage />} />
           <Route path="admin/weekly-board" element={<AdminWeeklyBoardPage />} />
+          <Route path="admin/weekly-board/door-sign" element={<AdminDoorSignPage />} />
           <Route path="admin/settings" element={<AdminSettingsPage />} />
           <Route path="admin/exams" element={<AdminExamsPage />} />
           <Route path="admin/attendance-manual" element={<AdminManualAttendancePage />} />

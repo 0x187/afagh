@@ -13,6 +13,7 @@ import {
   saveAnswer, submitAttempt, uploadAnswerFile, uploadWebcamShot, webcamConsent,
   type StudentAnswer, type StudentQuestion, type SubmitResult,
 } from '@/lib/online-exam-api';
+import { questionMediaUrl } from '@/lib/question-media-api';
 import { deviceHash } from './ExamCheckPage';
 
 // ═══ اجرای آزمون — port of student/online-exams/attempt/[attemptId]
@@ -436,6 +437,19 @@ function QuestionCard({ question, answer, onChange, attemptId, onError }: {
             {QUESTION_TYPE_FA[question.type] ?? question.type} · بارم {faDigits(question.score)}
           </span>
         </p>
+
+        {question.media?.length ? (
+          <div className="flex flex-wrap gap-2">
+            {question.media.map((m) => (
+              <img
+                key={m.key}
+                src={questionMediaUrl(m.key)}
+                alt={m.name ?? 'تصویر سؤال'}
+                className="max-h-72 max-w-full rounded-lg border border-border object-contain"
+              />
+            ))}
+          </div>
+        ) : null}
 
         {(question.type === 'MCQ_SINGLE' || question.type === 'MCQ_MULTI' || question.type === 'TRUE_FALSE') && (
           <div className="space-y-1">

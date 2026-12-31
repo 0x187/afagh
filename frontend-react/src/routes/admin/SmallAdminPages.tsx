@@ -1,3 +1,4 @@
+import { StudentFinanceDashboardFull } from './filters_dashboards';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpenCheck, ImageIcon, KeyRound, Link2, Megaphone, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -66,6 +67,7 @@ export function AdminStudentFinancePage() {
   return (
     <div className="space-y-4">
       <h1 className="text-lg font-black">💳 امور مالی دانشجویان (دفتر کل)</h1>
+      <StudentFinanceDashboardFull />
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-right text-[11px]">
           <thead className="bg-muted/60 text-muted-foreground"><tr>{['دانشجو', 'نوع تراکنش', 'مبلغ (ریال)', 'شرح', 'ترم', 'زمان'].map((h) => <th key={h} className="p-2 text-right font-black">{h}</th>)}</tr></thead>

@@ -15,6 +15,7 @@ import {
   saminSend, saminSendSample, saminTrace, saveSahamInstituteCode, deleteSahamInstituteCode,
   type MigReport, type SahamExportResult,
 } from '@/lib/migration-api';
+import { MigrationEnginePanel } from './migration_engine';
 
 // ═══ Data migration / Saham / Samin — port of admin/{migration,saham,samin} ═══
 
@@ -68,6 +69,7 @@ export function AdminMigrationPage() {
 
   return (
     <div className="space-y-4">
+      <MigrationEnginePanel />
       <Card className="border-0 bg-gradient-to-l from-slate-800 via-cyan-900 to-slate-900 text-white">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5">
           <div>

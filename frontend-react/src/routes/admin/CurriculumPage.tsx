@@ -11,10 +11,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { faNumber } from '@/lib/fa';
 import { PlanningModeToggle } from '@/routes/admin/CurriculumCoveragePage';
 import {
-  addCurriculumCourse, assignCurriculumSemester, createCurriculumVersion, curriculumAction,
+  assignCurriculumSemester, createCurriculumVersion, curriculumAction,
   getCurriculumDetail, getCurriculumOverview, markCurriculumGrad, removeCurriculumCourse,
-  setCurriculumRule, syncCurriculumRoles, updateCurriculumCourse, type CurriculumCheck, type CurriculumDetail,
+  syncCurriculumRoles, updateCurriculumCourse, type CurriculumCheck, type CurriculumDetail,
 } from '@/lib/curriculum-api';
+import { CurriculumEditPanel } from '@/routes/admin/CurriculumEditPanel';
 
 // ═══ Syllabus/curriculum — port of admin/curriculum ═══
 
@@ -25,7 +26,8 @@ const STATUS_TONE: Record<string, 'secondary' | 'warning' | 'success' | 'destruc
   DRAFT: 'secondary', REVIEW: 'warning', APPROVED: 'success', PUBLISHED: 'success', ARCHIVED: 'destructive',
 };
 const ROLE_FA: Record<string, string> = {
-  CORE: 'پایه', MAJOR: 'تخصصی', ELECTIVE: 'اختیاری', GENERAL: 'عمومی', THESIS: 'پایان‌نامه', INTERNSHIP: 'کارآموزی', WORKSHOP: 'کارگاه',
+  CORE: 'پایه', MAJOR: 'اصلی', SPECIALIZED: 'تخصصی', ELECTIVE: 'اختیاری', GENERAL: 'عمومی',
+  THESIS: 'پایان‌نامه', INTERNSHIP: 'کارآموزی', WORKSHOP: 'کارگاه', COMPENSATORY: 'جبرانی',
 };
 
 export function AdminCurriculumPage() {
@@ -97,6 +99,19 @@ export function AdminCurriculumPage() {
         )}
       </div>
 
+      {selected ? (
+        <CurriculumEditPanel
+          versionId={selected}
+          onChanged={refresh}
+          onDeleted={async (message) => {
+            setMsg({ kind: 'ok', text: message });
+            setSelected(null);
+            await qc.invalidateQueries({ queryKey: ['curriculum-overview'] });
+            await qc.invalidateQueries({ queryKey: ['curriculum-detail'] });
+          }}
+        />
+      ) : null}
+
       {showCreate ? (
         <CreateModal majors={majors} onClose={() => setShowCreate(false)} onSaved={async (text) => { setMsg({ kind: 'ok', text }); setShowCreate(false); await refresh(); }} />
       ) : null}
@@ -111,7 +126,6 @@ function VersionDetail({ d, onMsg, onRefresh, act }: {
   act: { mutate: (v: { action: string; note?: string }) => void; isPending: boolean };
 }) {
   const [note, setNote] = useState('');
-  const [newCourseId, setNewCourseId] = useState('');
   const v = d.version;
   const canEdit = v.status === 'DRAFT';
   const rulesByCourse = new Map<number, string[]>();
@@ -120,19 +134,6 @@ function VersionDetail({ d, onMsg, onRefresh, act }: {
     const texts = r.logicTree.conditions.map((c) => c.course ? (c.minGrade ? `${c.course}≥${c.minGrade}` : c.course) : `${c.unitsPassed}واحد`).join(` ${r.logicTree.operator} `);
     list.push(`${r.ruleType === 'PREREQ' ? 'پیش‌نیاز' : 'هم‌نیاز'}: ${texts || '—'}`);
     rulesByCourse.set(r.courseId, list);
-  }
-
-  async function addCourse() {
-    const courseId = Number(newCourseId);
-    if (!courseId) return;
-    try {
-      const r = await addCurriculumCourse(v.id, { courseId, roleType: 'CORE', isRequired: 1 });
-      onMsg({ kind: 'ok', text: r.message });
-      setNewCourseId('');
-      await onRefresh();
-    } catch (e) {
-      onMsg({ kind: 'err', text: e instanceof Error ? e.message : 'خطا' });
-    }
   }
 
   async function remove(courseId: number) {
@@ -158,16 +159,6 @@ function VersionDetail({ d, onMsg, onRefresh, act }: {
   async function toggleGrad(courseId: number, current: number) {
     try {
       await updateCurriculumCourse(v.id, courseId, { isGraduationRequired: current === 1 ? 0 : 1 });
-      await onRefresh();
-    } catch (e) {
-      onMsg({ kind: 'err', text: e instanceof Error ? e.message : 'خطا' });
-    }
-  }
-
-  async function clearRule(courseId: number, kind: 'prereq' | 'coreq') {
-    try {
-      const r = await setCurriculumRule(v.id, kind, courseId, null, false);
-      onMsg({ kind: 'ok', text: r.message });
       await onRefresh();
     } catch (e) {
       onMsg({ kind: 'err', text: e instanceof Error ? e.message : 'خطا' });
@@ -227,12 +218,6 @@ function VersionDetail({ d, onMsg, onRefresh, act }: {
         <div>
           <div className="mb-1 flex items-center gap-2">
             <h3 className="text-[11px] font-black">دروس نسخه ({faNumber(d.courses.length)})</h3>
-            {canEdit ? (
-              <div className="flex items-center gap-1">
-                <Input value={newCourseId} onChange={(e) => setNewCourseId(e.target.value)} placeholder="شناسهٔ درس از بانک" className="h-6 w-40 font-mono text-[10px]" dir="ltr" />
-                <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => void addCourse()}>افزودن</Button>
-              </div>
-            ) : null}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-right text-[11px]">
@@ -259,9 +244,6 @@ function VersionDetail({ d, onMsg, onRefresh, act }: {
                     </td>
                     <td className="p-2 text-[10px] text-muted-foreground">
                       {(rulesByCourse.get(c.courseId) ?? []).join(' | ') || '—'}
-                      {canEdit && (rulesByCourse.get(c.courseId) ?? []).length > 0 ? (
-                        <button type="button" className="ms-1 text-rose-600 hover:underline" onClick={() => void clearRule(c.courseId, 'prereq')}>حذف پیش‌نیاز</button>
-                      ) : null}
                     </td>
                     <td className="p-2">
                       {canEdit ? <button type="button" className="text-rose-600 hover:underline" onClick={() => void remove(c.courseId)}><Trash2 className="inline size-3.5" aria-hidden /></button> : null}

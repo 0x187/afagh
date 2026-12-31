@@ -83,7 +83,7 @@ func (a *CronExtraAPI) Register(r gin.IRouter) {
 // authorize checks the secret and rate limit — fail-closed.
 func (a *CronExtraAPI) authorize(c *gin.Context, job cronExtraJob) bool {
 	if a.Limiter != nil {
-		if ok, _, err := a.Limiter.Allow(c.Request.Context(), job.RateKey+":"+c.ClientIP(), 30, 60); err == nil && !ok {
+		if ok, _, err := a.Limiter.Allow(c.Request.Context(), job.RateKey+":"+OpsClientIP(c), 30, 60); err == nil && !ok {
 			c.JSON(http.StatusTooManyRequests, gin.H{"ok": false, "error": "تعداد درخواست‌ها بیش از حد مجاز است."})
 			return false
 		}

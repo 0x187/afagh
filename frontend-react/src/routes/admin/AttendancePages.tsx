@@ -1,3 +1,4 @@
+import { AttendanceControlFiltered } from './filters_dashboards';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CheckCircle2, DoorOpen, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
@@ -155,6 +156,7 @@ export function AdminAttendanceControlPage() {
           ))}
         </div>
       )}
+      <AttendanceControlFiltered />
     </div>
   );
 }

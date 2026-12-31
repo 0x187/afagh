@@ -11,6 +11,8 @@ import {
   importBankPreview, listBank, saveBankQuestion, setBankStatus,
   type BankQuestion, type BankQuestionInput, type ImportPreview,
 } from '@/lib/online-exam-api';
+import { questionMediaUrl, type QuestionMediaItem } from '@/lib/question-media-api';
+import { QuestionMediaField } from './QuestionMediaField';
 
 // ═══ بانک سؤال — port of admin/question-bank (CRUD + import) ═══
 
@@ -23,6 +25,7 @@ type FormState = {
   explanation: string; status: string;
   options: { body: string; isCorrect: boolean; matchKey: string }[];
   accepted: string; tolerance: string;
+  media: QuestionMediaItem[];
 };
 
 const emptyForm: FormState = {
@@ -35,6 +38,7 @@ const emptyForm: FormState = {
     { body: '', isCorrect: false, matchKey: '' },
   ],
   accepted: '', tolerance: '0',
+  media: [],
 };
 
 function formFromQuestion(q: BankQuestion): FormState {
@@ -50,6 +54,7 @@ function formFromQuestion(q: BankQuestion): FormState {
       : emptyForm.options,
     accepted: Array.isArray(key.accepted) ? key.accepted.join('|') : '',
     tolerance: key.tolerance != null ? String(key.tolerance) : '0',
+    media: q.mediaJson ?? [],
   };
 }
 
@@ -99,6 +104,7 @@ export function QuestionBankPage() {
                 tolerance: Number(form.tolerance) || 0,
               }
             : null,
+        mediaJson: form.media,
       };
       await saveBankQuestion(body);
       setForm(emptyForm);
@@ -114,7 +120,7 @@ export function QuestionBankPage() {
   const doImport = async (commit: boolean) => {
     const file = importFile ?? fileRef.current?.files?.[0];
     if (!file) {
-      setMsg('فایل اکسل/CSV را انتخاب کنید.');
+      setMsg('فایل اکسل/CSV/XML مودل را انتخاب کنید.');
       return;
     }
     setMsg(null);
@@ -177,6 +183,7 @@ export function QuestionBankPage() {
           <textarea className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"
             placeholder="صورت سؤال" value={form.stem}
             onChange={(e) => setForm({ ...form, stem: e.target.value })} />
+          <QuestionMediaField media={form.media} onChange={(media) => setForm({ ...form, media })} />
           {needsOptions && (
             <div className="space-y-2">
               {form.options.map((o, i) => (
@@ -253,9 +260,12 @@ export function QuestionBankPage() {
 
       <Card>
         <CardContent className="space-y-3 p-4">
-          <h2 className="text-sm font-black">واردسازی گروهی (اکسل/CSV)</h2>
+          <h2 className="text-sm font-black">واردسازی گروهی (اکسل/CSV/XML مودل)</h2>
+          <p className="text-[11px] text-muted-foreground">
+            فایل XML خروجی Moodle هم مستقیم پذیرفته می‌شود؛ پیش‌نمایش خطای هر سطر را نشان می‌دهد و تا رفع خطا چیزی ثبت نمی‌شود.
+          </p>
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={fileRef} type="file" accept=".xlsx,.csv" className="text-sm"
+            <input ref={fileRef} type="file" accept=".xlsx,.csv,.xml" className="text-sm"
               onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); setPreview(null); }} />
             <Button variant="outline" disabled={busy} onClick={() => void doImport(false)}>پیش‌نمایش</Button>
             <a className="text-sm font-bold text-emerald-700 hover:underline" href="/api/v2/admin/question-bank/template" download>
@@ -264,7 +274,14 @@ export function QuestionBankPage() {
           </div>
           {preview && (
             <div className="space-y-2">
-              {preview.headerError && <p className="text-sm font-bold text-rose-700">{preview.headerError}</p>}
+              {preview.headerErrors?.length ? (
+                <p className="text-sm font-bold text-rose-700">{preview.headerErrors.join(' ')}</p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                {preview.sheet ? `${preview.sheet} · ` : ''}
+                {faDigits(preview.rows.filter((r) => r.ok).length)} سطر سالم،{' '}
+                {faDigits(preview.rows.filter((r) => !r.ok).length)} سطر خطادار
+              </p>
               <div className="max-h-64 overflow-auto rounded-md border">
                 <table className="w-full text-xs">
                   <thead className="bg-muted">
@@ -274,8 +291,8 @@ export function QuestionBankPage() {
                     {preview.rows.map((r) => (
                       <tr key={r.line} className={r.ok ? '' : 'bg-rose-50'}>
                         <td className="p-2">{faDigits(r.line)}</td>
-                        <td className="p-2">{r.type ? QUESTION_TYPE_FA[r.type] ?? r.type : '—'}</td>
-                        <td className="p-2">{r.ok ? (r.question?.stem ?? r.stem ?? '') : r.error}</td>
+                        <td className="p-2">{r.preview?.type ? QUESTION_TYPE_FA[r.preview.type] ?? r.preview.type : '—'}</td>
+                        <td className="p-2">{r.ok ? (r.question?.stem ?? r.preview?.stem ?? '') : (r.errors ?? []).join(' ')}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -328,6 +345,18 @@ export function QuestionBankPage() {
                   </span>
                 </div>
                 <p className="text-sm font-bold">{item.stem}</p>
+                {item.mediaJson?.length ? (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {item.mediaJson.map((m) => (
+                      <img
+                        key={m.key}
+                        src={questionMediaUrl(m.key)}
+                        alt={m.name ?? 'تصویر سؤال'}
+                        className="h-20 w-28 rounded-lg border border-border object-cover"
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 {item.options.length > 0 && (
                   <p className="text-xs text-muted-foreground">
                     {item.options.map((o) => `${o.label}) ${o.body}${o.isCorrect ? ' ✓' : ''}`).join(' · ')}

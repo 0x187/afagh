@@ -51,7 +51,7 @@ func (a *StepUpAPI) clientIP(c *gin.Context) string {
 	if a.ClientIP != nil {
 		return a.ClientIP(c)
 	}
-	return c.ClientIP()
+	return OpsClientIP(c)
 }
 
 func (a *StepUpAPI) Register(r gin.IRouter) {

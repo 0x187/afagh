@@ -704,6 +704,7 @@ func (s *Service) CreateExamQuestion(ctx context.Context, user *session.User, ex
 		Normalized: normalized, Stem: strings.TrimSpace(in.Stem), Difficulty: difficulty,
 		TopicTags: trimPtr(in.TopicTags), Score: in.Score,
 		NegativeScore: math.Max(0, in.NegativeScore), Explanation: trimPtr(in.Explanation),
+		Media:  ownQuestionMedia(NormalizeQuestionMedia(in.MediaJSON, nil), ownerStaffID),
 		Status: "DRAFT", CreatedByUserID: user.ID,
 	})
 	if err != nil {

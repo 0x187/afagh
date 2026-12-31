@@ -338,6 +338,11 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 		return &LoginResult{OK: false, Error: msgLoginFailed}, nil
 	}
 
+	if IsDemoNationalCode(clean) {
+		if _, derr := s.EnsureDemoUser(ctx, clean); derr != nil {
+			loggerFor().Error("demo_ensure_failed", map[string]any{"error": derr.Error()})
+		}
+	}
 	cands, err := s.loginUserIDs(ctx, clean)
 	if err != nil {
 		return nil, err

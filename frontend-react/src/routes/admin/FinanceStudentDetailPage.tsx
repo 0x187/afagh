@@ -12,6 +12,7 @@ import { toJalaliFromDate, faDigits } from '@/lib/calendar';
 import { doPrintTranscript } from '@/lib/print';
 import { getStudentFinanceDetail } from '@/lib/admin-api';
 import { getFinanceStatementApproval } from '@/lib/small-pages-api';
+import { FinanceStatementLinkButton } from './FinanceStatementLinkButton';
 import type { FinanceTerm } from '@/lib/student-api';
 
 // ═══ /admin/finance/student/:id — printable financial transcript (کارنامهٔ مالی) ═══
@@ -244,6 +245,8 @@ export function FinanceStudentDetailPage() {
           <Badge className={balanceBadge(t.balance).cls}>
             {balanceBadge(t.balance).text}: {fa(Math.abs(t.balance))} ریال
           </Badge>
+          {/* صدور مستقیم توکن/لینک رسمی توسط کارشناس مالی */}
+          <FinanceStatementLinkButton studentId={studentId} />
         </div>
       </div>
 

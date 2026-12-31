@@ -1318,7 +1318,7 @@ func (a *EduAPI) eduExamDayRemoveAbsentees(c *gin.Context) {
 		eduBadRequest(c)
 		return
 	}
-	msg, err := a.Svc.RemoveExamAbsentees(c.Request.Context(), user, in.ExamID, in.Resolution, c.ClientIP())
+	msg, err := a.Svc.RemoveExamAbsentees(c.Request.Context(), user, in.ExamID, in.Resolution, OpsClientIP(c))
 	if err != nil {
 		a.fail(c, err)
 		return
@@ -1534,7 +1534,7 @@ func (a *EduAPI) eduCardDesignSave(c *gin.Context) {
 		eduBadRequest(c)
 		return
 	}
-	res, err := a.Svc.SaveCardDesign(c.Request.Context(), user, c.ClientIP(), in)
+	res, err := a.Svc.SaveCardDesign(c.Request.Context(), user, OpsClientIP(c), in)
 	if err != nil {
 		a.fail(c, err)
 		return
@@ -1554,7 +1554,7 @@ func (a *EduAPI) eduCardDesignDelete(c *gin.Context) {
 		eduBadRequest(c)
 		return
 	}
-	res, err := a.Svc.DeleteCardDesign(c.Request.Context(), user, c.ClientIP(), in.ID)
+	res, err := a.Svc.DeleteCardDesign(c.Request.Context(), user, OpsClientIP(c), in.ID)
 	if err != nil {
 		a.fail(c, err)
 		return
@@ -1574,7 +1574,7 @@ func (a *EduAPI) eduCardDesignDefault(c *gin.Context) {
 		eduBadRequest(c)
 		return
 	}
-	res, err := a.Svc.SetDefaultCardDesign(c.Request.Context(), user, c.ClientIP(), in.ID)
+	res, err := a.Svc.SetDefaultCardDesign(c.Request.Context(), user, OpsClientIP(c), in.ID)
 	if err != nil {
 		a.fail(c, err)
 		return

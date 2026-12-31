@@ -58,7 +58,7 @@ func (a *CommsAPI) applicantRateLimited(c *gin.Context, prefix, value string, li
 		return false
 	}
 	ctx := c.Request.Context()
-	if ok, _, err := a.Limiter.Allow(ctx, hashedRLKey(prefix, c.ClientIP()), limit, 15*60); err == nil && !ok {
+	if ok, _, err := a.Limiter.Allow(ctx, hashedRLKey(prefix, OpsClientIP(c)), limit, 15*60); err == nil && !ok {
 		return true
 	}
 	if value == "" {

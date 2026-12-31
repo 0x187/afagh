@@ -16,6 +16,8 @@ import {
   savePoolRule, saveSection, unlinkOffering, unpublishExam, updateExamQuestion,
   type Exam, type ImportPreview,
 } from '@/lib/online-exam-api';
+import type { QuestionMediaItem } from '@/lib/question-media-api';
+import { QuestionMediaField } from './QuestionMediaField';
 
 // ═══ سازندهٔ آزمون — port of admin/online-exams/[id] (settings, sections,
 // questions, pools, publish lifecycle, copy/link) ═══
@@ -71,6 +73,7 @@ export function OnlineExamBuilderPage() {
   const [pool, setPool] = useState({ tagFilter: '', typeFilter: '', drawCount: '5', scoreEach: '1', drawMode: 'PER_STUDENT' });
   const [copyTarget, setCopyTarget] = useState('');
   const [linkTarget, setLinkTarget] = useState('');
+  const [newQMedia, setNewQMedia] = useState<QuestionMediaItem[]>([]);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
 
@@ -371,6 +374,7 @@ export function OnlineExamBuilderPage() {
               <textarea className="min-h-20 w-full rounded-md border border-input bg-background p-2 text-sm"
                 placeholder="صورت سؤال" value={newQ.stem}
                 onChange={(e) => setNewQ({ ...newQ, stem: e.target.value })} />
+              <QuestionMediaField media={newQMedia} onChange={setNewQMedia} />
               {(newQ.type === 'MCQ_SINGLE' || newQ.type === 'MCQ_MULTI') && (
                 <div className="grid gap-2 md:grid-cols-2">
                   {(['opt1', 'opt2', 'opt3', 'opt4'] as const).map((k, i) => (
@@ -400,13 +404,15 @@ export function OnlineExamBuilderPage() {
                       : newQ.type === 'TRUE_FALSE'
                         ? { kind: 'CHOICE', correctLabels: [newQ.correct.trim().toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE'] }
                         : null,
+                  mediaJson: newQMedia,
                 });
                 setNewQ({ ...newQ, stem: '', opt1: '', opt2: '', opt3: '', opt4: '', accepted: '' });
+                setNewQMedia([]);
               }, 'سؤال افزوده شد ✅')}>افزودن سؤال تازه</Button>
 
-              <h3 className="pt-2 text-xs font-black">واردسازی گروهی به این آزمون (اکسل/CSV)</h3>
+              <h3 className="pt-2 text-xs font-black">واردسازی گروهی به این آزمون (اکسل/CSV/XML مودل)</h3>
               <div className="flex flex-wrap items-center gap-2">
-                <input type="file" accept=".xlsx,.csv" className="text-sm"
+                <input type="file" accept=".xlsx,.csv,.xml" className="text-sm"
                   onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); setPreview(null); }} />
                 <Button variant="outline" disabled={busy || !importFile} onClick={() => void run(async () => {
                   if (importFile) setPreview((await importBankPreview(importFile)).preview);
@@ -417,13 +423,15 @@ export function OnlineExamBuilderPage() {
               </div>
               {preview && (
                 <div className="space-y-2">
-                  {preview.headerError && <p className="text-sm font-bold text-rose-700">{preview.headerError}</p>}
+                  {preview.headerErrors?.length ? (
+                    <p className="text-sm font-bold text-rose-700">{preview.headerErrors.join(' ')}</p>
+                  ) : null}
                   <p className="text-xs">
                     {faDigits(preview.rows.filter((r) => r.ok).length)} سطر سالم،{' '}
                     {faDigits(preview.rows.filter((r) => !r.ok).length)} سطر خطادار
                   </p>
                   {preview.rows.filter((r) => !r.ok).slice(0, 10).map((r) => (
-                    <p key={r.line} className="text-xs font-bold text-rose-700">سطر {faDigits(r.line)}: {r.error}</p>
+                    <p key={r.line} className="text-xs font-bold text-rose-700">سطر {faDigits(r.line)}: {(r.errors ?? []).join(' ')}</p>
                   ))}
                   <Button disabled={busy || preview.rows.some((r) => !r.ok) || !importFile}
                     onClick={() => void run(async () => {

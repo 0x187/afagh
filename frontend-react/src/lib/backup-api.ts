@@ -2,7 +2,7 @@
 import { apiGet, apiPost } from './api';
 
 export type BackupJobStatus = 'running' | 'done' | 'failed';
-export type BackupJobKind = 'db' | 'files';
+export type BackupJobKind = 'db' | 'files' | 'restore' | 'files-restore';
 
 export type BackupJob = {
   id: string;

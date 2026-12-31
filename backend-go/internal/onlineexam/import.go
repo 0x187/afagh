@@ -20,46 +20,48 @@ const MaxImportRows = 500
 var OptionLetters = []string{"A", "B", "C", "D", "E", "F", "G", "H"}
 
 type ImportedQuestion struct {
-	Type          string
-	Stem          string
-	Score         float64
-	NegativeScore float64
-	Difficulty    *int
-	TopicTags     *string
-	Explanation   *string
-	CourseRef     *string
-	GroupRef      *string
-	MediaRef      *string
-	Status        string
-	Options       []ImportedOption
-	AnswerKey     *AnswerKey
+	Type              string              `json:"type"`
+	Stem              string              `json:"stem"`
+	Score             float64             `json:"score"`
+	NegativeScore     float64             `json:"negativeScore"`
+	Difficulty        *int                `json:"difficulty"`
+	TopicTags         *string             `json:"topicTags"`
+	Explanation       *string             `json:"explanation"`
+	CourseRef         *string             `json:"courseRef,omitempty"`
+	GroupRef          *string             `json:"groupRef,omitempty"`
+	MediaRef          *string             `json:"-"`
+	Media             []QuestionMediaItem `json:"media,omitempty"`
+	PartialCreditMode string              `json:"partialCreditMode,omitempty"`
+	Status            string              `json:"status"`
+	Options           []ImportedOption    `json:"options"`
+	AnswerKey         *AnswerKey          `json:"answerKey"`
 }
 
 type ImportedOption struct {
-	Label     string
-	Body      string
-	IsCorrect bool
-	MatchKey  *string
+	Label     string  `json:"label"`
+	Body      string  `json:"body"`
+	IsCorrect bool    `json:"isCorrect"`
+	MatchKey  *string `json:"matchKey"`
 }
 
 type ImportRowResult struct {
-	Line     int
-	OK       bool
-	Errors   []string
-	Question *ImportedQuestion
+	Line     int               `json:"line"`
+	OK       bool              `json:"ok"`
+	Errors   []string          `json:"errors"`
+	Question *ImportedQuestion `json:"question"`
 	Preview  struct {
-		Type    *string
-		Stem    string
-		Options []string
-	}
+		Type    *string  `json:"type"`
+		Stem    string   `json:"stem"`
+		Options []string `json:"options"`
+	} `json:"preview"`
 }
 
 type ImportParseResult struct {
-	Sheet        string
-	Headers      []string
-	Total        int
-	Rows         []ImportRowResult
-	HeaderErrors []string
+	Sheet        string            `json:"sheet"`
+	Headers      []string          `json:"headers,omitempty"`
+	Total        int               `json:"total"`
+	Rows         []ImportRowResult `json:"rows"`
+	HeaderErrors []string          `json:"headerErrors,omitempty"`
 }
 
 // normFa mirrors migration/normalize.ts norm().
@@ -244,10 +246,13 @@ func truthyFa(s string) *bool {
 }
 
 func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
-	if strings.HasSuffix(strings.ToLower(fileName), ".xml") || bytes.Contains(buf[:min(len(buf), 512)], []byte("<quiz")) {
-		if r, ok := parseMoodleXML(buf); ok {
-			return r
-		}
+	if IsMoodleXML(fileName, buf) {
+		return ParseMoodleXMLImport(buf)
+	}
+	if strings.HasSuffix(strings.ToLower(fileName), ".xml") {
+		// An .xml that is not a Moodle quiz gets the explicit Moodle error,
+		// not a misleading CSV parse.
+		return ParseMoodleXMLImport(buf)
 	}
 	table, err := parseTabular(fileName, buf)
 	if err != nil {
@@ -279,7 +284,7 @@ func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
 	if len(dataRows) > MaxImportRows {
 		dataRows = dataRows[:MaxImportRows]
 	}
-	var rows []ImportRowResult
+	rows := []ImportRowResult{}
 	for i, cells := range dataRows {
 		line := i + 2
 		at := func(col string) string {
@@ -458,6 +463,10 @@ func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
 		case "DESCRIPTION":
 			answerKey = nil
 		}
+		mediaItems, mediaErr := ParseQuestionMediaColumn(at("media"))
+		if mediaErr != "" {
+			errs = append(errs, mediaErr)
+		}
 		var question *ImportedQuestion
 		if qType != "" && stem != "" && len(errs) == 0 {
 			var tags, explanation, courseRef, groupRef, mediaRef *string
@@ -480,7 +489,8 @@ func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
 			question = &ImportedQuestion{
 				Type: qType, Stem: stem, Score: score, NegativeScore: negative,
 				Difficulty: difficulty, TopicTags: tags, Explanation: explanation,
-				CourseRef: courseRef, GroupRef: groupRef, MediaRef: mediaRef, Status: status, Options: options, AnswerKey: answerKey,
+				CourseRef: courseRef, GroupRef: groupRef, MediaRef: mediaRef, Media: mediaItems,
+				PartialCreditMode: "PROPORTIONAL", Status: status, Options: options, AnswerKey: answerKey,
 			}
 		}
 		row := ImportRowResult{Line: line, OK: len(errs) == 0 && question != nil, Errors: errs, Question: question}
@@ -775,114 +785,4 @@ func colLetters(ci int) string {
 		ci /= 26
 	}
 	return s
-}
-
-type moodleQuiz struct {
-	Questions []struct {
-		Type string `xml:"type,attr"`
-		Name struct {
-			Text string `xml:"text"`
-		} `xml:"name"`
-		QuestionText struct {
-			Text string `xml:"text"`
-		} `xml:"questiontext"`
-		Answers []struct {
-			Fraction string `xml:"fraction,attr"`
-			Text     string `xml:"text"`
-		} `xml:"answer"`
-	} `xml:"question"`
-}
-
-func stripTags(x string) string {
-	return strings.TrimSpace(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(x, " "))
-}
-func parseMoodleXML(buf []byte) (ImportParseResult, bool) {
-	var q moodleQuiz
-	if xml.Unmarshal(buf, &q) != nil || len(q.Questions) == 0 {
-		return ImportParseResult{}, false
-	}
-	var rows []ImportRowResult
-	for i, mq := range q.Questions {
-		stem := stripTags(mq.QuestionText.Text)
-		if stem == "" {
-			stem = stripTags(mq.Name.Text)
-		}
-		if mq.Type == "category" || stem == "" {
-			continue
-		}
-		typ := "ESSAY"
-		var opts []ImportedOption
-		var labels []string
-		switch mq.Type {
-		case "multichoice":
-			typ = "MCQ_SINGLE"
-			correct := 0
-			for _, a := range mq.Answers {
-				if a.Fraction != "0" && a.Fraction != "" {
-					correct++
-				}
-			}
-			if correct > 1 {
-				typ = "MCQ_MULTI"
-			}
-			for oi, a := range mq.Answers {
-				if oi >= 8 {
-					break
-				}
-				isC := a.Fraction != "0" && a.Fraction != ""
-				opts = append(opts, ImportedOption{OptionLetters[oi], stripTags(a.Text), isC, nil})
-				if isC {
-					labels = append(labels, OptionLetters[oi])
-				}
-			}
-		case "truefalse":
-			typ = "TRUE_FALSE"
-			truth := false
-			for _, a := range mq.Answers {
-				if strings.EqualFold(stripTags(a.Text), "true") && a.Fraction != "0" {
-					truth = true
-				}
-			}
-			opts = []ImportedOption{{"TRUE", "درست", truth, nil}, {"FALSE", "غلط", !truth, nil}}
-			if truth {
-				labels = []string{"TRUE"}
-			} else {
-				labels = []string{"FALSE"}
-			}
-		case "shortanswer":
-			typ = "SHORT_ANSWER"
-		case "numerical":
-			typ = "NUMERICAL"
-		}
-		var key *AnswerKey
-		switch typ {
-		case "MCQ_SINGLE", "MCQ_MULTI", "TRUE_FALSE":
-			key = &AnswerKey{Kind: "CHOICE", CorrectLabels: labels}
-		case "SHORT_ANSWER":
-			var acc []string
-			for _, a := range mq.Answers {
-				acc = append(acc, stripTags(a.Text))
-			}
-			key = &AnswerKey{Kind: "TEXT", AcceptedText: acc}
-		case "NUMERICAL":
-			var nums []float64
-			for _, a := range mq.Answers {
-				if v, ok := numFa(stripTags(a.Text)); ok {
-					nums = append(nums, v)
-				}
-			}
-			key = &AnswerKey{Kind: "NUMERIC", AcceptedNums: nums}
-		default:
-			key = &AnswerKey{Kind: "MANUAL"}
-		}
-		question := &ImportedQuestion{Type: typ, Stem: stem, Score: 1, Status: "DRAFT", Options: opts, AnswerKey: key}
-		row := ImportRowResult{Line: i + 2, OK: true, Question: question}
-		row.Preview.Type = &typ
-		row.Preview.Stem = stem
-		rows = append(rows, row)
-		if len(rows) >= MaxImportRows {
-			break
-		}
-	}
-	return ImportParseResult{Sheet: "Moodle XML", Total: len(rows), Rows: rows}, true
 }

@@ -14,6 +14,7 @@ import {
   verifyBackupJob,
   type BackupJob,
 } from '@/lib/backup-api';
+import { BackupRestorePanel } from './backup_restore';
 
 // Backup/DR desk — port of the backup tab of the Next admin settings page.
 // ADMIN only (enforced server-side); jobs poll every 2s while something runs.
@@ -88,6 +89,7 @@ export function AdminBackupPage() {
         </CardContent>
       </Card>
 
+      <BackupRestorePanel jobs={jobs ?? []} />
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">کارهای پشتیبانگیری</CardTitle>
@@ -100,7 +102,7 @@ export function AdminBackupPage() {
           {jobs?.map((j) => (
             <div key={j.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-xs">
               <Badge variant={statusVariant[j.status]}>{backupStatusLabels[j.status]}</Badge>
-              <span className="font-medium">{j.kind === 'files' ? 'فایل‌ها (MinIO)' : 'دیتابیس'}</span>
+              <span className="font-medium">{j.kind === 'files' ? 'فایل‌ها (MinIO)' : j.kind === 'restore' ? 'بازیابی دیتابیس' : j.kind === 'files-restore' ? 'بازیابی فایل‌ها' : 'دیتابیس'}</span>
               <span dir="ltr" className="text-muted-foreground">{new Date(j.startedAt).toLocaleString('fa-IR')}</span>
               <span className="text-muted-foreground">
                 {formatBackupSize(j.size)}

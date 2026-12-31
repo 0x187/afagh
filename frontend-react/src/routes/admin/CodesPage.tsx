@@ -1,3 +1,4 @@
+import { GeoMinistryCoding } from './filters_dashboards';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/components/ui/dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -309,6 +310,7 @@ export function AdminCodesPage() {
 
   return (
     <div className="space-y-4">
+      <GeoMinistryCoding />
       {/* Header */}
       <Card className="border-0 bg-gradient-to-l from-indigo-800 to-sky-700 text-white">
         <CardContent className="p-5">

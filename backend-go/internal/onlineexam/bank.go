@@ -15,23 +15,24 @@ import (
 )
 
 type BankQuestion struct {
-	ID            int64            `json:"id"`
-	UniversityID  *int64           `json:"universityId"`
-	CourseID      *int64           `json:"courseId"`
-	CourseTitle   string           `json:"courseTitle,omitempty"`
-	OwnerStaffID  *int64           `json:"ownerStaffId,omitempty"`
-	Type          string           `json:"type"`
-	Stem          string           `json:"stem"`
-	Difficulty    *int             `json:"difficulty"`
-	TopicTags     *string          `json:"topicTags"`
-	DefaultScore  float64          `json:"defaultScore"`
-	NegativeScore float64          `json:"negativeScore"`
-	AnswerKey     json.RawMessage  `json:"answerKey,omitempty"`
-	Explanation   *string          `json:"explanation,omitempty"`
-	Status        string           `json:"status"`
-	Version       int              `json:"version"`
-	UsageCount    int              `json:"usageCount"`
-	Options       []BankOptionView `json:"options"`
+	ID            int64               `json:"id"`
+	UniversityID  *int64              `json:"universityId"`
+	CourseID      *int64              `json:"courseId"`
+	CourseTitle   string              `json:"courseTitle,omitempty"`
+	OwnerStaffID  *int64              `json:"ownerStaffId,omitempty"`
+	Type          string              `json:"type"`
+	Stem          string              `json:"stem"`
+	Difficulty    *int                `json:"difficulty"`
+	TopicTags     *string             `json:"topicTags"`
+	DefaultScore  float64             `json:"defaultScore"`
+	NegativeScore float64             `json:"negativeScore"`
+	AnswerKey     json.RawMessage     `json:"answerKey,omitempty"`
+	MediaJSON     []QuestionMediaItem `json:"mediaJson"`
+	Explanation   *string             `json:"explanation,omitempty"`
+	Status        string              `json:"status"`
+	Version       int                 `json:"version"`
+	UsageCount    int                 `json:"usageCount"`
+	Options       []BankOptionView    `json:"options"`
 }
 
 type BankOptionView struct {
@@ -42,18 +43,20 @@ type BankOptionView struct {
 }
 
 type bankInsert struct {
-	UniversityID    *int64
-	CourseID        *int64
-	OwnerStaffID    *int64
-	Normalized      *NormalizedBankQuestion
-	Stem            string
-	Difficulty      *int
-	TopicTags       *string
-	Score           float64
-	NegativeScore   float64
-	Explanation     *string
-	Status          string
-	CreatedByUserID int64
+	UniversityID      *int64
+	CourseID          *int64
+	OwnerStaffID      *int64
+	Normalized        *NormalizedBankQuestion
+	Stem              string
+	Difficulty        *int
+	TopicTags         *string
+	Score             float64
+	NegativeScore     float64
+	Explanation       *string
+	Media             []QuestionMediaItem
+	PartialCreditMode string
+	Status            string
+	CreatedByUserID   int64
 }
 
 func insertBankItem(ctx context.Context, tx pgx.Tx, in bankInsert) (int64, error) {
@@ -62,16 +65,25 @@ func insertBankItem(ctx context.Context, tx pgx.Tx, in bankInsert) (int64, error
 		raw, _ := json.Marshal(in.Normalized.Key)
 		keyJSON = string(raw)
 	}
+	var mediaJSON any
+	if len(in.Media) > 0 {
+		raw, _ := json.Marshal(in.Media)
+		mediaJSON = string(raw)
+	}
+	partial := in.PartialCreditMode
+	if partial != "ALL_OR_NOTHING" {
+		partial = "PROPORTIONAL"
+	}
 	var id int64
 	err := tx.QueryRow(ctx, `
 		insert into question_bank_items
 		  ("universityId","courseId","ownerStaffId",type,stem,"stemFormat",difficulty,"topicTags",
-		   "defaultScore","negativeScore","partialCreditMode","answerKeyJson",explanation,status,"createdByUserId")
-		values ($1,$2,$3,$4,$5,'MARKDOWN',$6,$7,$8,$9,'PROPORTIONAL',$10::jsonb,$11,$12,$13)
+		   "defaultScore","negativeScore","partialCreditMode","answerKeyJson",explanation,status,"createdByUserId","mediaJson")
+		values ($1,$2,$3,$4,$5,'MARKDOWN',$6,$7,$8,$9,$14,$10::jsonb,$11,$12,$13,$15::jsonb)
 		returning id`,
 		in.UniversityID, in.CourseID, in.OwnerStaffID, in.Normalized.Type, in.Stem,
 		in.Difficulty, in.TopicTags, in.Score, in.NegativeScore, keyJSON,
-		in.Explanation, in.Status, in.CreatedByUserID).Scan(&id)
+		in.Explanation, in.Status, in.CreatedByUserID, partial, mediaJSON).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -109,7 +121,7 @@ func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, coo
 	rows, err := s.Pool.Query(ctx, `
 		select b.id, b."universityId", b."courseId", coalesce(c.title,''), b."ownerStaffId",
 		       b.type, b.stem, b.difficulty, b."topicTags", b."defaultScore"::float8,
-		       b."negativeScore"::float8, b."answerKeyJson", b.explanation, b.status,
+		       b."negativeScore"::float8, b."answerKeyJson", b."mediaJson", b.explanation, b.status,
 		       b.version, b."usageCount"
 		  from question_bank_items b
 		  left join courses c on c.id = b."courseId"
@@ -129,10 +141,12 @@ func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, coo
 	var ids []int64
 	for rows.Next() {
 		var b BankQuestion
+		var mediaRaw json.RawMessage
 		if rows.Scan(&b.ID, &b.UniversityID, &b.CourseID, &b.CourseTitle, &b.OwnerStaffID,
 			&b.Type, &b.Stem, &b.Difficulty, &b.TopicTags, &b.DefaultScore,
-			&b.NegativeScore, &b.AnswerKey, &b.Explanation, &b.Status,
+			&b.NegativeScore, &b.AnswerKey, &mediaRaw, &b.Explanation, &b.Status,
 			&b.Version, &b.UsageCount) == nil {
+			b.MediaJSON = NormalizeQuestionMedia(mediaRaw, nil)
 			b.Options = []BankOptionView{}
 			out = append(out, b)
 			ids = append(ids, b.ID)
@@ -216,6 +230,19 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 	if in.Status == "APPROVED" {
 		status = "APPROVED"
 	}
+	// Only images this professor uploaded may attach (guessed colleague keys
+	// are dropped). An absent mediaJson field preserves existing images on
+	// update; an explicit empty list clears them.
+	mediaProvided := len(in.MediaJSON) > 0
+	media := NormalizeQuestionMedia(in.MediaJSON, ownerID)
+	if ownerID == nil {
+		media = []QuestionMediaItem{}
+	}
+	var mediaJSON any
+	if len(media) > 0 {
+		raw, _ := json.Marshal(media)
+		mediaJSON = string(raw)
+	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return 0, err
@@ -239,11 +266,12 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 			"universityId"=$2, "courseId"=$3, type=$4, stem=$5, "stemFormat"='MARKDOWN',
 			difficulty=$6, "topicTags"=$7, "defaultScore"=$8, "negativeScore"=$9,
 			"partialCreditMode"='PROPORTIONAL', "answerKeyJson"=$10::jsonb, explanation=$11,
-			status=$12, version = version + 1, "updatedAt"=now()
+			status=$12, version = version + 1, "updatedAt"=now(),
+			"mediaJson"=case when $13 then $14::jsonb else "mediaJson" end
 			where id=$1`,
 			*in.ID, uniID, in.CourseID, normalized.Type, strings.TrimSpace(in.Stem),
 			difficulty, trimPtr(in.TopicTags), in.Score, math.Max(0, in.NegativeScore),
-			keyJSON, trimPtr(in.Explanation), status); err != nil {
+			keyJSON, trimPtr(in.Explanation), status, mediaProvided, mediaJSON); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(ctx, `delete from question_bank_options where "questionId"=$1`, *in.ID); err != nil {
@@ -266,7 +294,7 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 		Stem: strings.TrimSpace(in.Stem), Difficulty: difficulty,
 		TopicTags: trimPtr(in.TopicTags), Score: in.Score,
 		NegativeScore: math.Max(0, in.NegativeScore), Explanation: trimPtr(in.Explanation),
-		Status: status, CreatedByUserID: user.ID,
+		Media: media, Status: status, CreatedByUserID: user.ID,
 	})
 	if err != nil {
 		return 0, err
@@ -508,6 +536,7 @@ func (s *Service) ImportQuestions(ctx context.Context, user *session.User, cooki
 			Normalized: normalized, Stem: q.Stem, Difficulty: q.Difficulty,
 			TopicTags: q.TopicTags, Score: q.Score, NegativeScore: q.NegativeScore,
 			Explanation: q.Explanation, Status: status, CreatedByUserID: user.ID,
+			Media: ownQuestionMedia(q.Media, ownerStaffID), PartialCreditMode: q.PartialCreditMode,
 		})
 		if err != nil {
 			return nil, err

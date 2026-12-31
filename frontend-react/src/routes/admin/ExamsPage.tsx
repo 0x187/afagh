@@ -16,6 +16,8 @@ import {
   generateExamSeats,
   getExams,
 } from '@/lib/admin-api';
+import { ExamSchedulingPanel } from '@/routes/admin/ExamSchedulingPanel';
+import { ExamStaffPresence } from './filters_dashboards';
 
 // ═══ Exams inbox — port of admin/exams (functional subset) ═══
 
@@ -26,6 +28,7 @@ export function AdminExamsPage() {
   const [sessionForm, setSessionForm] = useState({ examDate: '', start: '', end: '' });
   const [hallForm, setHallForm] = useState({ name: '', capacity: 100, rowsCount: 10, colsCount: 10, buildingName: '' });
   const [assign, setAssign] = useState<Record<number, string>>({});
+  const [staffSessionId, setStaffSessionId] = useState('');
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-exams'] });
   const sessionMut = useMutation({
@@ -81,6 +84,10 @@ export function AdminExamsPage() {
       </Card>
 
       {msg ? <div className="rounded-xl border border-border bg-card px-4 py-2 text-xs shadow-xs">{msg}</div> : null}
+
+      {data.term.id ? <ExamSchedulingPanel termId={data.term.id} onChanged={refresh} /> : null}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border p-3 text-xs"><span className="font-black">حضور عوامل جلسهٔ امتحان</span><Input className="h-8 w-36" inputMode="numeric" placeholder="شناسه جلسه" value={staffSessionId} onChange={(e) => setStaffSessionId(e.target.value.replace(/[^0-9]/g, ''))} /></div>
+      {staffSessionId ? <ExamStaffPresence sessionId={Number(staffSessionId)} /> : null}
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Card>

@@ -62,6 +62,16 @@ x-owner-db-env: &owner-db-env
   DATABASE_URL_BACKUP: ${AFAGH_BACKUP_DB_PASSWORD:+postgres://afagh_backup:${AFAGH_BACKUP_DB_PASSWORD}@postgres:5432/afagh_db}
   # حالت دمو: ۱ = حساب‌های دمو فعال؛ در production حتماً ۰ (پیش‌فرض خاموش)
   AFAGH_DEMO_MODE: ${AFAGH_DEMO_MODE:-0}
+  AFAGH_DEMO_PASSWORD: ${AFAGH_DEMO_PASSWORD:-}
+  AFAGH_DEMO_LOCK: ${AFAGH_DEMO_LOCK:-}
+  # عملیاتی (خوشه ۱۰ برابری): هشدار لاگ، proxy-trust و پیامک انبوه قالبی — پیش‌فرض خاموش
+  LOG_ALERT_WEBHOOK: ${LOG_ALERT_WEBHOOK:-}
+  LOG_ALERT_TIMEOUT_MS: ${LOG_ALERT_TIMEOUT_MS:-}
+  LOG_ALERT_SECRET: ${LOG_ALERT_SECRET:-}
+  AFAGH_TRUST_PROXY: ${AFAGH_TRUST_PROXY:-}
+  TRUSTED_PROXY: ${TRUSTED_PROXY:-}
+  AFAGH_PROXY_SECRET: ${AFAGH_PROXY_SECRET:-}
+  AFAGH_SMS_BULK_ENABLED: ${AFAGH_SMS_BULK_ENABLED:-}
   # حوزهٔ مجوز سطح-شیء برای کارشناس مالی: department (پیش‌فرض امن) | all (دسترسی به همهٔ دانشجویان)
   # فاز ۲: پیش‌فرض از all به department تغییر کرد — ریشهٔ «کارشناس مالیِ یک گروه، دانشجوی گروه دیگر را می‌دید».
   AFAGH_OBJECT_SCOPE: ${AFAGH_OBJECT_SCOPE:-department}

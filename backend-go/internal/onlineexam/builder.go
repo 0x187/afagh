@@ -215,10 +215,15 @@ func BuildQuestionSnapshot(item BankItemLike, options []BankOptionLike) Question
 	if pcm == "" {
 		pcm = "PROPORTIONAL"
 	}
+	// Lock only valid archive media keys into the snapshot (no external URLs).
+	var media json.RawMessage
+	if items := NormalizeQuestionMedia(item.MediaJSON, nil); len(items) > 0 {
+		media, _ = json.Marshal(items)
+	}
 	return QuestionSnapshot{
 		Type: item.Type, Stem: item.Stem, StemFormat: stemFormat, Options: opts,
 		AnswerKey: key, Explanation: item.Explanation, PartialCreditMode: pcm,
-		NegativeScore: item.NegativeScore, Media: item.MediaJSON,
+		NegativeScore: item.NegativeScore, Media: media,
 	}
 }
 
@@ -355,6 +360,8 @@ type BankQuestionInput struct {
 	Status        string            `json:"status"`
 	Options       []BankOptionInput `json:"options"`
 	AnswerKey     *AnswerKey        `json:"answerKey"`
+	// MediaJSON absent (nil) = keep existing images on update; [] = clear.
+	MediaJSON json.RawMessage `json:"mediaJson"`
 }
 
 type NormalizedBankQuestion struct {

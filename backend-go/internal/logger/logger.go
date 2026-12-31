@@ -126,6 +126,14 @@ func (l *Logger) write(level Level, msg string, fields Fields) {
 	switch level {
 	case LevelError:
 		fmt.Fprintln(os.Stderr, line)
+		merged := Fields{}
+		for k, v := range l.base {
+			merged[k] = v
+		}
+		for k, v := range fields {
+			merged[k] = v
+		}
+		AlertError(msg, merged)
 	case LevelWarn:
 		fmt.Fprintln(os.Stderr, line)
 	default:

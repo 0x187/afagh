@@ -1,3 +1,4 @@
+import { SmsBulkTemplated } from './filters_dashboards';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Megaphone, Radio, ShieldCheck } from 'lucide-react';
@@ -247,6 +248,7 @@ export function AdminBroadcastPage() {
 
   return (
     <div className="space-y-4">
+      <SmsBulkTemplated audience={audience()} />
       <Card className="border-0 bg-gradient-to-l from-slate-800 via-indigo-900 to-indigo-700 text-white">
         <CardContent className="p-5">
           <h1 className="flex items-center gap-2 text-lg font-black"><Megaphone className="size-5" aria-hidden /> ارسال پیام همگانی</h1>

@@ -293,7 +293,7 @@ func (a *AdminAPI) requestDecision(c *gin.Context) {
 	sum := sha256.Sum256([]byte(prev + "|council_approval|enrollments|" + strconv.FormatInt(entityID, 10) + "|" + nowISO))
 	ip := strings.TrimSpace(strings.Split(c.GetHeader("x-forwarded-for"), ",")[0])
 	if ip == "" {
-		ip = c.ClientIP()
+		ip = OpsClientIP(c)
 	}
 	if _, err := tx.Exec(ctx, `
 		insert into audit_logs ("actorUserId", action, "entityType", "entityId", details, "prevHash", hash, "ipAddress")

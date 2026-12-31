@@ -101,13 +101,18 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if cfg.IsProduction() {
 		gin.SetMode(gin.ReleaseMode)
 	}
+	logger.InstallAlertFromEnv()
 	a.gin = gin.New()
+	_ = a.gin.SetTrustedProxies(nil)
+	a.gin.Use(httpapi.ProxyTrustMiddleware(httpapi.OpsProxyConfigFromEnv()))
 	a.gin.Use(gin.Recovery())
 
 	if err := a.buildInfra(ctx); err != nil {
 		return nil, fmt.Errorf("infra: %w", err)
 	}
-	a.buildServices()
+	if err := a.buildServices(ctx); err != nil {
+		return nil, fmt.Errorf("services: %w", err)
+	}
 	a.buildHTTP()
 	if err := a.buildServer(); err != nil {
 		return nil, fmt.Errorf("server: %w", err)
