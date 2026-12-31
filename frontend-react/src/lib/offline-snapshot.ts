@@ -15,6 +15,7 @@ export const OFFLINE_SNAPSHOT_VERSION = 1;
 
 /** حداکثر سقف دروس ذخیره‌شده — جلوی پر شدن حافظه با دادهٔ غیرمنتظره را می‌گیرد */
 export const OFFLINE_SNAPSHOT_MAX_COURSES = 60;
+export const OFFLINE_SNAPSHOT_TTL_MS = 4 * 60 * 60 * 1000;
 
 export type OfflineWeekType = 'ALL' | 'EVEN' | 'ODD';
 
@@ -88,6 +89,7 @@ export function parseOfflineSnapshot(raw: string | null | undefined): OfflineSna
     const data = JSON.parse(raw) as Partial<OfflineSnapshot> | null;
     if (!data || typeof data !== 'object') return null;
     if (data.version !== OFFLINE_SNAPSHOT_VERSION) return null;
+    if (data.generatedAt && Date.now() - new Date(data.generatedAt).getTime() > OFFLINE_SNAPSHOT_TTL_MS) return null;
     if (typeof data.generatedAt !== 'string' || !data.generatedAt) return null;
     if (!Array.isArray(data.courses) || !Array.isArray(data.exams)) return null;
     if (!data.student || typeof data.student.name !== 'string' || typeof data.student.studentCode !== 'string') {

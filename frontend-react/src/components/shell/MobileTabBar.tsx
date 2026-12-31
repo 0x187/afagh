@@ -138,6 +138,29 @@ function isActive(pathname: string, tab: Tab): boolean {
   return tab.exact ? pathname === tab.to : pathname === tab.to || pathname.startsWith(`${tab.to}/`);
 }
 
+const FREQUENT: Record<string, Tab[]> = {
+  admin: [
+    { to: '/admin/students', label: 'دانشجویان', icon: Users },
+    { to: '/admin/online-exams', label: 'آزمون آنلاین', icon: ClipboardCheck },
+    { to: '/admin/exam-reviews', label: 'اعتراض/بازبینی', icon: ScrollText },
+    { to: '/admin/finance', label: 'میز مالی', icon: Wallet },
+    { to: '/admin/messages', label: 'پیام‌ها', icon: Megaphone },
+  ],
+  student: [
+    { to: '/student/schedule', label: 'برنامه', icon: CalendarDays },
+    { to: '/student/online-exams', label: 'آزمون آنلاین', icon: ClipboardCheck },
+    { to: '/student/messages', label: 'پیام‌ها', icon: Megaphone },
+    { to: '/student/virtual-classes', label: 'کلاس آنلاین', icon: MonitorPlay },
+    { to: '/student/requests', label: 'میز خدمات', icon: ClipboardList },
+  ],
+  professor: [
+    { to: '/professor/virtual-classes', label: 'کلاس آنلاین', icon: MonitorPlay },
+    { to: '/professor/messages', label: 'پیام‌ها', icon: Megaphone },
+    { to: '/professor/exam-reviews', label: 'اعتراض/بازبینی', icon: ScrollText },
+    { to: '/professor/documents', label: 'قرارداد/اسناد', icon: FolderOpen },
+    { to: '/professor/attendance', label: 'حضور', icon: ClipboardList },
+  ],
+};
 const DATA = {
   student: { tabs: STUDENT_TABS, menu: STUDENT_MENU, title: 'منوی دانشجو', aria: 'ناوبری اصلی دانشجو' },
   professor: { tabs: PROFESSOR_TABS, menu: PROFESSOR_MENU, title: 'منوی استاد', aria: 'ناوبری اصلی استاد' },
@@ -225,8 +248,23 @@ export function MobileTabBar() {
                 ×
               </button>
             </div>
+            <div className="mx-auto mt-2 h-1.5 w-12 rounded-full bg-muted-foreground/40" aria-hidden
+              onTouchStart={(e) => { (e.currentTarget as HTMLElement).dataset.y = String(e.touches[0].clientY); }}
+              onTouchEnd={(e) => { const y = Number((e.currentTarget as HTMLElement).dataset.y || 0); if (e.changedTouches[0].clientY - y > 70) setOpen(false); }} />
+            <div className="grid grid-cols-5 gap-1 p-2">
+              {(FREQUENT[section] ?? []).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link key={item.to} to={item.to} onClick={() => setOpen(false)}
+                    className="flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl bg-muted px-1 py-2 text-center text-[10px] font-bold">
+                    {typeof Icon === 'string' ? <span aria-hidden>{Icon}</span> : <Icon className="size-5" aria-hidden />}
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
             <div className="space-y-1 p-2">
-              {data.menu.map((item) => {
+              {data.menu.filter((item) => !(FREQUENT[section] ?? []).some((f) => f.to === item.to)).map((item) => {
                 const active = isActive(pathname, item);
                 const Icon = item.icon;
                 return (

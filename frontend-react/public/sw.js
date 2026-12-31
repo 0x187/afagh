@@ -14,7 +14,7 @@ const OFFLINE = SCOPE_PATH + 'offline.html';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll([OFFLINE])).then(() => self.skipWaiting())
+    caches.open(CACHE).then((c) => c.addAll([OFFLINE]))
   );
 });
 
@@ -60,3 +60,5 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+self.addEventListener('message', (e) => { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
