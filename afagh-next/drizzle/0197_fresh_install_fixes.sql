@@ -106,6 +106,12 @@ BEGIN
   -- گرنت جدول تازه‌ساخته (در 0194 هنوز وجود نداشت تا گرنت بگیرد).
   EXECUTE 'GRANT SELECT ON "student_course_tuition_overrides" TO afagh_app';
 
+  -- grade_objections در patches.sql (بعد از مهاجرت‌ها) ساخته می‌شود؛ گرنتش
+  -- روی نصب موجود این‌جا و روی نصب تازه در pg-hardening.sql اعمال می‌شود.
+  IF to_regclass('public."grade_objections"') IS NOT NULL THEN
+    EXECUTE 'GRANT SELECT ON "grade_objections" TO afagh_app';
+  END IF;
+
   -- document_verify_codes برای نقش اپ بسته می‌ماند.
   EXECUTE 'REVOKE SELECT ON "document_verify_codes" FROM afagh_app';
 END $do$;

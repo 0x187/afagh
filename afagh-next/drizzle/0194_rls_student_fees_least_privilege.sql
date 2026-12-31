@@ -98,7 +98,7 @@ BEGIN
   "financial_contractors", "financial_contracts", "financial_expenses", "financial_terms",
   "financial_vat_entries", "gl_accounts", "gl_periods", "gl_posting_rules",
   "gl_voucher_lines", "gl_vouchers", "grade_appeals", "grade_change_log",
-  "grade_objections", "grade_submission_otps", "graduation_audits", "inventory_items",
+  "grade_submission_otps", "graduation_audits", "inventory_items",
   "inventory_movements", "invigilators", "irandoc_logs", "issued_degrees",
   "kyc_verifications", "legacy_code_maps", "legal_cases", "loan_products",
   "majors", "message_center_messages", "message_center_recipients", "messenger_link_tokens",
