@@ -848,6 +848,11 @@ func IsArchiveObjectKey(key string) bool { return archiveObjectRe.MatchString(ke
 // service was constructed with only pool+dir.
 func (s *Service) objectClient() (*minio.Client, string, error) {
 	endpoint := firstEnv(s.S3Endpoint, "S3_ENDPOINT", "MINIO_ENDPOINT")
+	if endpoint != "" && !strings.Contains(endpoint, "://") && !strings.Contains(endpoint, ":") {
+		if port := strings.TrimSpace(os.Getenv("S3_PORT")); port != "" {
+			endpoint += ":" + port
+		}
+	}
 	bucket := firstEnv(s.S3Bucket, "S3_BUCKET", "MINIO_BUCKET")
 	access := firstEnv(s.S3AccessKey, "S3_ACCESS_KEY", "MINIO_ACCESS_KEY", "MINIO_ROOT_USER")
 	secret := firstEnv(s.S3SecretKey, "S3_SECRET_KEY", "MINIO_SECRET_KEY", "MINIO_ROOT_PASSWORD")
