@@ -84,15 +84,23 @@ func (s *Service) ListExams(ctx context.Context, user *session.User, cookie stri
 // prefixCols prefixes each exam column with a table alias for joins.
 func prefixCols(alias string) string {
 	parts := strings.Split(examCols, ",")
-	for i, p := range parts {
-		p = strings.TrimSpace(p)
+	out := make([]string, 0, len(parts))
+	for i := 0; i < len(parts); i++ {
+		p := strings.TrimSpace(parts[i])
 		if strings.HasPrefix(p, "coalesce(") {
-			parts[i] = strings.Replace(p, `"webcamIntervalSeconds"`, alias+`."webcamIntervalSeconds"`, 1)
+			// coalesce("webcamIntervalSeconds",90) contains a comma: rejoin
+			// the default-value fragment instead of prefixing it (e.90 bug).
+			expr := strings.Replace(p, `"webcamIntervalSeconds"`, alias+`."webcamIntervalSeconds"`, 1)
+			for !strings.HasSuffix(expr, ")") && i+1 < len(parts) {
+				i++
+				expr += "," + strings.TrimSpace(parts[i])
+			}
+			out = append(out, expr)
 		} else {
-			parts[i] = alias + "." + p
+			out = append(out, alias+"."+p)
 		}
 	}
-	return strings.Join(parts, ", ")
+	return strings.Join(out, ", ")
 }
 
 func (s *Service) CreateExam(ctx context.Context, user *session.User, offeringID int64, title, examType string) (int64, error) {
