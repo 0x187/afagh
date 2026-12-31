@@ -164,9 +164,9 @@ export default function ExamPaymentsClient(props: {
  <tbody>
  {notReady.map(n => (
  <tr key={n.staffId} className="border-b border-amber-100">
- <td className="p-1.5 font-bold text-amber-950">
+ <th scope="row" className="p-1.5 font-bold text-amber-950">
  {n.name} <span className="font-mono text-3xs text-amber-700" dir="ltr">{n.staffCode}</span>
- </td>
+ </th>
  <td className="p-1.5 text-center font-mono font-black text-rose-700">{faNum(n.pending)}</td>
  <td className="p-1.5 text-center font-mono">{faNum(n.payments)}</td>
  <td className="p-1.5 text-center">
@@ -238,7 +238,7 @@ export default function ExamPaymentsClient(props: {
  <tbody>
  {rows.map(r => (
  <tr key={r.id} className="border-b border-slate-100">
- <td className="p-2 font-bold">{r.staffName} <span className="font-mono text-xs text-slate-400" dir="ltr">{r.staffCode}</span></td>
+ <th scope="row" className="p-2 font-bold">{r.staffName} <span className="font-mono text-xs text-slate-400" dir="ltr">{r.staffCode}</span></th>
  <td className="p-2 text-center">{SOURCE_FA[r.source] ?? r.source}</td>
  <td className="p-2 text-center">{faNum(r.sessionCount)}</td>
  <td className="p-2 text-center">{faNum(r.unitCount)}</td>

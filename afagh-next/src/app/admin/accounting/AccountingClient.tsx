@@ -12,6 +12,7 @@
 
 import { Fragment, useMemo, useState, useTransition, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
+import SubHeader from '@/components/SubHeader';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
@@ -372,12 +373,12 @@ function LinesTotals({ lines }: { lines: LineDraft[] }) {
  const diff = dr - cr;
  return (
  <div className="flex flex-wrap items-center gap-2 text-2xs font-bold">
- <span className="rounded-lg bg-emerald-50 px-2 py-1 text-emerald-800">جمع بدهکار: {money(dr)}</span>
- <span className="rounded-lg bg-sky-50 px-2 py-1 text-sky-800">جمع بستانکار: {money(cr)}</span>
+ <span className="rounded-lg bg-emerald-50 min-h-[36px] px-2 py-1 text-emerald-800">جمع بدهکار: {money(dr)}</span>
+ <span className="rounded-lg bg-sky-50 min-h-[36px] px-2 py-1 text-sky-800">جمع بستانکار: {money(cr)}</span>
  {diff === 0 && dr > 0 ? (
- <span className="rounded-lg bg-emerald-700 px-2 py-1 text-white">تراز است ✓</span>
+ <span className="rounded-lg bg-emerald-700 min-h-[36px] px-2 py-1 text-white">تراز است ✓</span>
  ) : (
- <span className="rounded-lg bg-rose-50 px-2 py-1 text-rose-800">
+ <span className="rounded-lg bg-rose-50 min-h-[36px] px-2 py-1 text-rose-800">
  اختلاف: {money(Math.abs(diff))} {diff > 0 ? '(بدهکار بیشتر)' : diff < 0 ? '(بستانکار بیشتر)' : ''}
  </span>
  )}
@@ -598,14 +599,14 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  const parent = a.parentId ? byId.get(a.parentId) : null;
  return (
  <tr key={a.id} className="border-t border-slate-100">
- <td className="px-2 py-1.5 font-mono">{faNum(a.code)}</td>
- <td className="px-2 py-1.5 font-bold text-slate-800">
+ <th scope="row" className="min-h-[36px] px-2 py-1.5 font-mono font-normal">{faNum(a.code)}</th>
+ <td className="min-h-[36px] px-2 py-1.5 font-bold text-slate-800">
  <span style={{ paddingInlineStart: `${Math.max(0, a.level - 1) * 10}px` }}>{a.name}</span>
  </td>
- <td className="px-2 py-1.5">{ACCOUNT_TYPE_FA[a.type] ?? a.type}</td>
- <td className="px-2 py-1.5">{SIDE_FA[a.normalSide] ?? a.normalSide}</td>
- <td className="px-2 py-1.5 text-slate-500">{parent ? `${faNum(parent.code)} — ${parent.name}` : '—'}</td>
- <td className="px-2 py-1.5 text-center">
+ <td className="min-h-[36px] px-2 py-1.5">{ACCOUNT_TYPE_FA[a.type] ?? a.type}</td>
+ <td className="min-h-[36px] px-2 py-1.5">{SIDE_FA[a.normalSide] ?? a.normalSide}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-slate-500">{parent ? `${faNum(parent.code)} — ${parent.name}` : '—'}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  <button
  type="button"
  disabled={pending && busy === `${a.id}:isPostable`}
@@ -617,7 +618,7 @@ function AccountsTab({ accounts }: { accounts: AccountRow[] }) {
  {a.isPostable ? 'قابلِ سند' : 'تجمیعی'}
  </button>
  </td>
- <td className="px-2 py-1.5 text-center">
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  <button
  type="button"
  disabled={pending && busy === `${a.id}:isActive`}
@@ -741,15 +742,15 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  : '';
  return (
  <tr key={ev.key} className="border-t border-slate-100">
- <td className="px-2 py-1.5">
+ <th scope="row" className="min-h-[36px] px-2 py-1.5 font-normal">
  <div className="font-bold text-slate-800">{ev.label}</div>
  <div dir="ltr" className="font-mono text-3xs text-slate-400">
  {ev.key}
  </div>
  {!v.exists ? <span className="text-3xs font-bold text-amber-700">تعریف‌نشده</span> : null}
  {v.dirty ? <span className="ms-1 text-3xs font-bold text-indigo-700">• تغییر ذخیره‌نشده</span> : null}
- </td>
- <td className="px-2 py-1.5">
+ </th>
+ <td className="min-h-[36px] px-2 py-1.5">
  <select
  className="w-full min-w-40 rounded-lg border border-slate-300 bg-white p-1 text-xs"
  value={v.dr}
@@ -766,7 +767,7 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  <span className="mt-0.5 block text-3xs text-slate-400">{drDisplay}</span>
  ) : null}
  </td>
- <td className="px-2 py-1.5">
+ <td className="min-h-[36px] px-2 py-1.5">
  <select
  className="w-full min-w-40 rounded-lg border border-slate-300 bg-white p-1 text-xs"
  value={v.cr}
@@ -783,7 +784,7 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  <span className="mt-0.5 block text-3xs text-slate-400">{crDisplay}</span>
  ) : null}
  </td>
- <td className="px-2 py-1.5 text-center">
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  <input
  type="checkbox"
  checked={v.active}
@@ -791,7 +792,7 @@ function RulesTab({ rules, accounts }: { rules: PostingRuleRow[]; accounts: Acco
  aria-label={`فعال بودن قاعدهٔ ${ev.label}`}
  />
  </td>
- <td className="px-2 py-1.5 text-center">
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  <Button
  size="sm"
  variant="primary"
@@ -881,10 +882,10 @@ function PeriodsTab({ periods, canReopen }: { periods: PeriodRow[]; canReopen: b
  ) : (
  periods.map((p) => (
  <tr key={p.id} className="border-t border-slate-100">
- <td className="px-2 py-1.5 font-mono font-bold">{faNum(p.title)}</td>
- <td className="px-2 py-1.5">{dateFa(p.startDate)}</td>
- <td className="px-2 py-1.5">{dateFa(p.endDate)}</td>
- <td className="px-2 py-1.5 text-center">
+ <th scope="row" className="min-h-[36px] px-2 py-1.5 font-mono font-bold">{faNum(p.title)}</th>
+ <td className="min-h-[36px] px-2 py-1.5">{dateFa(p.startDate)}</td>
+ <td className="min-h-[36px] px-2 py-1.5">{dateFa(p.endDate)}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  <span
  className={`rounded-md px-2 py-0.5 text-3xs font-bold ${
  p.status === 'OPEN' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
@@ -893,8 +894,8 @@ function PeriodsTab({ periods, canReopen }: { periods: PeriodRow[]; canReopen: b
  {PERIOD_STATUS_FA[p.status] ?? p.status}
  </span>
  </td>
- <td className="px-2 py-1.5 text-slate-500">{p.closedAt ? dateFa(p.closedAt) : '—'}</td>
- <td className="px-2 py-1.5 text-center">
+ <td className="min-h-[36px] px-2 py-1.5 text-slate-500">{p.closedAt ? dateFa(p.closedAt) : '—'}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  {p.status === 'OPEN' ? (
  <Button
  size="sm"
@@ -1115,16 +1116,16 @@ function VouchersTab({
  return (
  <Fragment key={v.id}>
  <tr className="border-t border-slate-100">
- <td className="px-2 py-1.5 font-mono font-bold">{faNum(v.voucherNo)}</td>
- <td className="px-2 py-1.5">{dateFa(v.voucherDate)}</td>
- <td className="px-2 py-1.5">
+ <th scope="row" className="min-h-[36px] px-2 py-1.5 font-mono font-bold">{faNum(v.voucherNo)}</th>
+ <td className="min-h-[36px] px-2 py-1.5">{dateFa(v.voucherDate)}</td>
+ <td className="min-h-[36px] px-2 py-1.5">
  {v.description || '—'}
  <span className="ms-1 text-3xs text-slate-400">({faNum(v.lineCount)} ردیف)</span>
  </td>
- <td className="px-2 py-1.5">{SOURCE_FA[v.source] ?? v.source}</td>
- <td className="px-2 py-1.5 font-mono">{money(v.totalDebit)}</td>
- <td className="px-2 py-1.5 font-mono">{money(v.totalCredit)}</td>
- <td className="px-2 py-1.5 text-center">
+ <td className="min-h-[36px] px-2 py-1.5">{SOURCE_FA[v.source] ?? v.source}</td>
+ <td className="min-h-[36px] px-2 py-1.5 font-mono">{money(v.totalDebit)}</td>
+ <td className="min-h-[36px] px-2 py-1.5 font-mono">{money(v.totalCredit)}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  <span
  className={`rounded-md px-2 py-0.5 text-3xs font-bold ${
  v.status === 'POSTED'
@@ -1137,7 +1138,7 @@ function VouchersTab({
  {VOUCHER_STATUS_FA[v.status] ?? v.status}
  </span>
  </td>
- <td className="px-2 py-1.5">
+ <td className="min-h-[36px] px-2 py-1.5">
  <div className="flex flex-wrap items-center justify-center gap-1">
  <Button size="sm" variant="ghost" onClick={() => setExpanded(open ? null : v.id)}>
  {open ? 'بستن' : 'جزئیات'}
@@ -1168,7 +1169,7 @@ function VouchersTab({
  {v.lines.map((l) => (
   <div
   key={l.id}
-  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-white px-2 py-1 text-2xs"
+  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-white min-h-[36px] px-2 py-1 text-2xs"
   >
   <span className="font-bold text-slate-800">
   <span className="font-mono text-slate-500">{faNum(l.accountCode)}</span> — {l.accountName}
@@ -1511,7 +1512,7 @@ function RebuildTab({
  {shown.unmatchedTypes.map((u) => (
  <li
  key={u.transactionType}
- className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-2xs"
+ className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 min-h-[36px] px-2 py-1 text-2xs"
  >
  <span dir="ltr" className="font-mono">
  {u.transactionType}
@@ -1529,7 +1530,7 @@ function RebuildTab({
  ) : (
  <ul className="space-y-1">
  {shown.samples.slice(0, 10).map((s) => (
- <li key={s.ledgerId} className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-2xs text-rose-800">
+ <li key={s.ledgerId} className="rounded-lg border border-rose-200 bg-rose-50 min-h-[36px] px-2 py-1 text-2xs text-rose-800">
  <span className="font-mono">#{faNum(s.ledgerId)}</span> — {s.error}
  </li>
  ))}
@@ -1648,35 +1649,27 @@ export default function AccountingClient(props: AccountingProps) {
  return (
  <div className="space-y-4 pb-6" dir="rtl">
  {/* سربرگ */}
- <div className="overflow-hidden rounded-2xl border border-indigo-900/20 bg-gradient-to-l from-indigo-800 via-slate-800 to-slate-900 p-5 text-white shadow-lg">
- <div className="flex flex-wrap items-start justify-between gap-3">
- <div>
- <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📒</span> حسابداری و دفتر کل</h1>
- <p className="mt-1 max-w-2xl text-2xs leading-5 text-indigo-100/90">
- کدینگ حساب، قواعدِ نگاشتِ رویداد‌های مالی، دوره‌های ماهانه، اسنادِ دستی و افتتاحیه، و بازسازیِ دفتر کل از
- دفتر مالی دانشجو — همه در یک صفحه.
- </p>
- <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
- 
- <span aria-hidden="true">🏛️</span> {props.universityTitle}
- </p>
- </div>
- <div className="grid grid-cols-2 gap-2 text-2xs sm:grid-cols-3">
- <div className="rounded-xl bg-white/10 px-3 py-2 text-center">
- <div className="text-3xs opacity-80">حساب‌ها</div>
- <div className="font-mono text-sm font-black">{faNum(accounts.length)}</div>
- </div>
- <div className="rounded-xl bg-white/10 px-3 py-2 text-center">
- <div className="text-3xs opacity-80">دورهٔ باز</div>
- <div className="font-mono text-sm font-black">{faNum(openPeriods)}</div>
- </div>
- <div className="rounded-xl bg-white/10 px-3 py-2 text-center">
- <div className="text-3xs opacity-80">سندِ ناتراز (۱۰۰ سند آخر)</div>
- <div className="font-mono text-sm font-black">{faNum(unbalanced)}</div>
- </div>
- </div>
- </div>
- </div>
+ <SubHeader
+   eyebrow="کارتابل مدیریت"
+   titleLevel={1}
+   title="حسابداری و دفتر کل"
+   subtitle="کدینگ حساب، قواعدِ نگاشتِ رویدادهای مالی، دوره‌های ماهانه، اسنادِ دستی و افتتاحیه، و بازسازیِ دفتر کل از دفتر مالی دانشجو — همه در یک صفحه."
+   meta={<span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-2xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><span aria-hidden="true">🏛️</span> {props.universityTitle}</span>}
+   controls={(
+     <div className="flex flex-wrap gap-2 text-2xs">
+       {[
+         { label: 'حساب‌ها', value: faNum(accounts.length) },
+         { label: 'دورهٔ باز', value: faNum(openPeriods) },
+         { label: 'سندِ ناتراز (۱۰۰ سند آخر)', value: faNum(unbalanced) },
+       ].map(s => (
+         <span key={s.label} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800">
+           <span className="text-slate-500 dark:text-slate-400">{s.label}:</span>
+           <b className="font-mono text-slate-900 dark:text-slate-100">{s.value}</b>
+         </span>
+       ))}
+     </div>
+   )}
+ />
 
  {/* خلاصهٔ تراز دورهٔ جاری */}
  <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -1702,7 +1695,7 @@ export default function AccountingClient(props: AccountingProps) {
  {trial.rows.length ? (
  <div className="mt-2 flex flex-wrap gap-1">
  {trial.rows.map((r) => (
- <span key={r.code} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-3xs">
+ <span key={r.code} className="rounded-lg border border-slate-200 bg-slate-50 min-h-[36px] px-2 py-1 text-3xs">
  <span className="font-mono text-slate-500">{faNum(r.code)}</span> {r.name}
  <span className="ms-1 font-bold">{money(r.balance)}</span>
  </span>
@@ -1720,7 +1713,7 @@ export default function AccountingClient(props: AccountingProps) {
  role="tab"
  aria-selected={tab === t.key}
  onClick={() => setTab(t.key)}
- className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+ className={`rounded-xl min-h-[36px] px-3 py-1.5 text-xs font-bold transition ${
  tab === t.key
  ? 'bg-indigo-800 text-white shadow'
  : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'

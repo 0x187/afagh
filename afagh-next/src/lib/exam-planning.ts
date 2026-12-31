@@ -37,7 +37,7 @@ import { jalaliDateOf, parseJalaliDate } from '@/lib/scheduling-core';
 import { examDateColumnValue, normalizeExamDate } from '@/lib/shamsi';
 import {
   allowedExamRange, examKindOf, examLevelOf, normJalali, planSeatAllocation,
-  scoreExamSlot, slotAllowedInZone, validateAndSplitExam, validateZoning,
+  scoreExamSlot, STANDARD_EXAM_SHIFTS, slotAllowedInZone, validateAndSplitExam, validateZoning,
   type ExamZoning, type SplitVerdict,
 } from '@/lib/exam-scheduler';
 
@@ -53,13 +53,8 @@ async function offeringUniversityId(offeringId: number): Promise<number | null> 
   return o?.universityId ?? null;
 }
 
-/** شیفت‌های استاندارد امتحان (منبع تاریخ) — شروع + ۲ ساعت */
-export const STANDARD_EXAM_SHIFTS: { startTime: string; endTime: string }[] = [
-  { startTime: '08:00', endTime: '10:00' },
-  { startTime: '10:30', endTime: '12:30' },
-  { startTime: '14:00', endTime: '16:00' },
-  { startTime: '16:30', endTime: '18:30' },
-];
+/** شیفت‌های استاندارد امتحان — منبع واحد در `exam-scheduler.ts` (خالص)؛ این‌جا فقط re-export برای سازگاری */
+export { STANDARD_EXAM_SHIFTS } from '@/lib/exam-scheduler';
 
 const hm = (t: unknown) => (t == null ? '' : String(t).slice(0, 5));
 

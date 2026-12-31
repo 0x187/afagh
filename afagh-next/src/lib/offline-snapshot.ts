@@ -16,6 +16,22 @@ export const OFFLINE_SNAPSHOT_VERSION = 1;
 /** حداکثر سقف دروس ذخیره‌شده — جلوی پر شدن حافظه با دادهٔ غیرمنتظره را می‌گیرد */
 export const OFFLINE_SNAPSHOT_MAX_COURSES = 60;
 
+/**
+ * حداکثر عمر اسنپ‌شات آفلاین (F-P2-3): ۴ ساعت، برابر سقف نشست عادی.
+ * اسنپ‌شات قدیمی‌تر از این، حتی اگر پاک‌سازی `/login` اجرا نشده باشد،
+ * نباید روی دستگاه مشترک یا پس از پایان نشست نمایش داده شود.
+ */
+export const OFFLINE_SNAPSHOT_TTL_MS = 4 * 60 * 60 * 1000;
+
+/** آیا اسنپ‌شات در بازهٔ اعتبار است؟ */
+export function isOfflineSnapshotFresh(
+  snapshot: Pick<OfflineSnapshot, 'generatedAt'>,
+  now: number = Date.now(),
+): boolean {
+  const ts = Date.parse(snapshot.generatedAt);
+  return Number.isFinite(ts) && now - ts <= OFFLINE_SNAPSHOT_TTL_MS && ts <= now + 60_000;
+}
+
 export type OfflineWeekType = 'ALL' | 'EVEN' | 'ODD';
 
 export interface OfflineSnapshotClass {
@@ -89,6 +105,7 @@ export function parseOfflineSnapshot(raw: string | null | undefined): OfflineSna
     if (!data || typeof data !== 'object') return null;
     if (data.version !== OFFLINE_SNAPSHOT_VERSION) return null;
     if (typeof data.generatedAt !== 'string' || !data.generatedAt) return null;
+    if (!isOfflineSnapshotFresh({ generatedAt: data.generatedAt })) return null;
     if (!Array.isArray(data.courses) || !Array.isArray(data.exams)) return null;
     if (!data.student || typeof data.student.name !== 'string' || typeof data.student.studentCode !== 'string') {
       return null;

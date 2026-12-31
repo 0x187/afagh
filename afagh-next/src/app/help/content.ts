@@ -120,7 +120,7 @@ export const HELP_TABS: HelpTab[] = [
         title: 'برنامه هفتگی و آزمون‌ها',
         intro: 'ساعت کلاس‌ها و تاریخ/ساعت امتحانات پایان‌ترم را اینجا می‌بینید.',
         links: [
-          { href: '/student/schedule', label: 'برنامه هفتگی و آزمون', desc: 'کلاس‌ها + امتحانات' },
+          { href: '/student/schedule', label: 'برنامه هفتگی', desc: 'کلاس‌ها و زمان امتحان‌ها' },
           { href: '/student/exam-card', label: 'کارت آزمون و صندلی', desc: 'کارت ورود به جلسه' },
         ],
       },

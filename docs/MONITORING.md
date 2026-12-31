@@ -201,7 +201,7 @@ docker compose logs --no-color app | jq -c 'select(.level=="error")'
 | پویش | مسیر | ENV فاصله (دقیقه) |
 |---|---|---|
 | یادآوری چک | `/api/cron/cheque-reminders` | `CHEQUE_REMIND_INTERVAL_MIN` (۶۰) |
-| پویش فارغ‌التحصیلی | `/api/cron/graduation-scan` | `GRAD_SCAN_INTERVAL_MIN` (۱۴۴۰) |
+| پویش فارغ‌التحصیلی | `/api/cron/graduation-scan` | probe هر `GRAD_SCAN_INTERVAL_MIN` دقیقه (پیش‌فرض ۱۵)؛ اجرای واقعی شبانه با تنظیم `GRAD_SCAN_DAILY_AT` (پیش‌فرض ۰۲:۳۰ تهران) |
 | تازه‌سازی BI | `/api/cron/bi-refresh` | `BI_REFRESH_INTERVAL_MIN` (۷۲۰) |
 | رویدادهای گردش کار | `/api/cron/workflow-events` | `WORKFLOW_EVENTS_INTERVAL_MIN` (۶۰) |
 | تبریک‌های خودکار | `/api/cron/greetings` | `GREETINGS_INTERVAL_MIN` (۱۴۴۰) |

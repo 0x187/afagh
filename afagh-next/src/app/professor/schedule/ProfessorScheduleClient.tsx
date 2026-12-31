@@ -6,7 +6,9 @@ import { hasProfessorSchedule } from '@/lib/professor-week-grid';
 import { collapseCalendarEntries, professorCalendarEntryKey } from '@/lib/professor-calendar-layout';
 import { formatJalaliDate } from '@/lib/calendar';
 import { contractTypeLabel } from '@/lib/professor-labels';
+import { useWeekShowTime } from '@/lib/use-week-show-time';
 import ProfessorCalendarGrid, { type ProfessorCalendarEntry } from '../professor-calendar-grid';
+import PrintStudio from '@/components/print/PrintStudio';
 
 export interface ProfessorScheduleOffering {
   id: number;
@@ -68,6 +70,7 @@ const uniqueIds = (rows: ProfessorScheduleOffering[]) =>
 
 export default function ProfessorScheduleClient({ professor, termTitle, initialOfferings }: Props) {
   const [offerings] = useState<ProfessorScheduleOffering[]>(initialOfferings);
+  const { showTime, toggle: toggleShowTime } = useWeekShowTime();
 
   const isScheduled = (o: ProfessorScheduleOffering) =>
     o.hasSchedule ?? hasProfessorSchedule({ dayOfWeek: o.dayOfWeek, startTime: o.startTime, endTime: o.endTime });
@@ -76,11 +79,8 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
     (o, idx) => offerings.findIndex(x => x.id === o.id) === idx,
   );
 
-  const totalUnits = uniqueOfferings.reduce((s, o) => s + Number(o.units || 0), 0);
-  const totalStudents = uniqueOfferings.reduce((s, o) => s + Number(o.enrolledCount || 0), 0);
   const totalClasses = uniqueOfferings.length;
   const scheduledRows = offerings.filter(isScheduled);
-  const daysWithClass = new Set(scheduledRows.map(o => o.dayOfWeek as number)).size;
   const unscheduled = offerings.filter(o => !isScheduled(o));
   const sessionsOf = (offeringId: number) => scheduledRows.filter(o => o.id === offeringId).length;
   const filteredScheduled = collapseCalendarEntries(scheduledRows);
@@ -135,90 +135,60 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
   }, [filteredScheduled]);
   const printDate = formatJalaliDate(new Date());
 
+  const [studioOpen, setStudioOpen] = useState(false);
   const handlePrint = () => {
-    window.print();
+    setStudioOpen(true);
   };
 
   return (
-    <div className="print-area prof-week-print space-y-5" dir="rtl">
-      <style>{'@media print { @page { size: A4 landscape; margin: 8mm 7mm; } }'}</style>
-      <div className="prof-week-print-head hidden print:block">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
+    <div className="print-area prof-week-print space-y-3 sm:space-y-5" dir="rtl">
+      <style>{'@page prof-week { size: A4 landscape; margin: 8mm 7mm; } @media print { .prof-week-print { page: prof-week; position: static !important; } }'}</style>
+      <div className="prof-week-print-head schedule-print-head hidden print:block">
+        <div className="schedule-print-row">
           {professor.universityLogoUrl ? (
-            <img src={professor.universityLogoUrl} alt="" width={53} height={53} style={{ height: '14mm', width: 'auto', display: 'block' }} />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={professor.universityLogoUrl} alt="" className="schedule-print-logo" />
           ) : null}
           <div>
-            <div className="font-extrabold">{professor.universityTitle ? `${professor.universityTitle} — ` : ''}برنامه هفتگی تدریس — {professor.name} (کد پرسنلی {faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''})</div>
-            <div><bdi>{termTitle || 'نیمسال جاری'}</bdi> · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+            <div className="schedule-print-title font-extrabold">{professor.universityTitle ? `${professor.universityTitle} — ` : ''}برنامه هفتگی تدریس — {professor.name} (کد پرسنلی {faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''})</div>
+            <div className="schedule-print-line"><bdi>{termTitle || 'نیمسال جاری'}</bdi> · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
           </div>
         </div>
+      </div>
+      <div className="hidden md:flex items-center gap-2 mb-1 print:flex text-2xs text-slate-500">
+        <span className="font-bold">برنامه آموزشی مصوب</span>
+        <span>نیمسال: {termTitle || 'جاری'} — شامل شماره کلاس و زمان جلسات مصوب</span>
       </div>
       {/* دکمه‌های عمل — سربرگ اصلی در صفحهٔ والد رندر می‌شود */}
-      <div className="flex flex-wrap gap-2 print:hidden">
-        <button
-          onClick={handlePrint}
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-        >
-          <span aria-hidden="true">🖨️</span> <span className="sm:hidden">چاپ</span><span className="hidden sm:inline">چاپ برنامه هفتگی</span>
-        </button>
-        <Link prefetch={false}
-          href="/professor/attendance"
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
-        >
-          <span aria-hidden="true">📋</span> <span className="sm:hidden">حضور و غیاب</span><span className="hidden sm:inline">ثبت حضور و غیاب</span>
-        </Link>
-        <Link prefetch={false}
-          href="/professor/grades"
-          className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-800"
-        >
-          <span aria-hidden="true">📝</span> <span className="sm:hidden">نمرات</span><span className="hidden sm:inline">بارم‌بندی و ثبت نمرات</span>
-        </Link>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:hidden">
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-extrabold text-lg">
-            
-            <span aria-hidden="true">📚</span>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-bold">تعداد کلاس‌های ترم</div>
-            <div className="text-lg font-black text-slate-900">{faNum(totalClasses)} گروه درسی</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-extrabold text-lg">
-            
-            <span aria-hidden="true">⚡</span>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-bold">مجموع واحد‌های تدریس</div>
-            <div className="text-lg font-black text-slate-900">{faNum(totalUnits)} واحد</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-extrabold text-lg">
-            
-            <span aria-hidden="true">👥</span>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-bold">تعداد کل دانشجویان</div>
-            <div className="text-lg font-black text-slate-900">{faNum(totalStudents)} دانشجو</div>
-          </div>
-        </div>
-
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold text-lg">
-            
-            <span aria-hidden="true">📅</span>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500 font-bold">روز‌های حضور در هفته</div>
-            <div className="text-lg font-black text-slate-900">{faNum(daysWithClass)} روز در هفته</div>
-          </div>
+      <div className="space-y-1.5 print:hidden sm:space-y-2">
+        <label className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm cursor-pointer select-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+          <input
+            type="checkbox"
+            checked={showTime}
+            onChange={toggleShowTime}
+            className="h-4 w-4 accent-indigo-700"
+          />
+          <span>نمایش ساعت روی بلوک</span>
+        </label>
+        <div className="grid w-full grid-cols-3 gap-2 print:hidden sm:flex">
+          <button
+            onClick={handlePrint}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-900 print:hidden"
+          >
+            <span aria-hidden="true">🖨️</span> <span>چاپ</span>
+          </button>
+          <Link prefetch={false}
+            href="/professor/attendance"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+          >
+            <span aria-hidden="true">📋</span> <span className="sm:hidden">حضور و غیاب</span><span className="hidden sm:inline">ثبت حضور و غیاب</span>
+          </Link>
+          <Link prefetch={false}
+            href="/professor/grades"
+            className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-800"
+          >
+            <span aria-hidden="true">📝</span> <span className="sm:hidden">نمرات</span><span className="hidden sm:inline">بارم‌بندی و ثبت نمرات</span>
+          </Link>
         </div>
       </div>
 
@@ -237,7 +207,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
       <>
 
       {/* Weekly Schedule Grid */}
-      <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+      <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-4 sm:p-5">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200">
           <div>
             <h3 className="font-extrabold text-slate-900 text-base">
@@ -280,7 +250,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
                               (ProfessorCalendarGrid: ورود به حضور و غیاب درس) */}
                           <Link prefetch={false}
                             href={`/professor/attendance?offeringId=${it.id}`}
-                            className="min-w-0 flex-1 text-sm font-bold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-indigo-800 hover:decoration-indigo-400"
+                            className="inline-flex min-h-[44px] min-w-0 flex-1 items-center text-sm font-bold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-indigo-800 hover:decoration-indigo-400"
                             dir="auto">
                             {it.title}
                             <span className="mr-1 text-xs font-medium text-slate-500 no-underline">(گروه {faNum(it.group)})</span>
@@ -304,7 +274,7 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
 
             {/* دسکتاپ/چاپ: گرید هفتگی */}
             <div className="hidden md:block print:block">
-              <ProfessorCalendarGrid entries={calendarEntries} orientation="days-rows" />
+              <ProfessorCalendarGrid entries={calendarEntries} orientation="days-rows" showTime={showTime} />
             </div>
           </>
         )}
@@ -487,6 +457,30 @@ export default function ProfessorScheduleClient({ professor, termTitle, initialO
       </>
       )}
 
+      <PrintStudio
+        open={studioOpen}
+        onClose={() => setStudioOpen(false)}
+        title={`برنامه هفتگی تدریس — ${professor.name}`}
+        orientation="landscape"
+      >
+        <div className="schedule-print-head" style={{ marginBottom: '3mm' }}>
+          <div className="schedule-print-row">
+            {professor.universityLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={professor.universityLogoUrl} alt="" className="schedule-print-logo" />
+            ) : null}
+            <div>
+              <div className="schedule-print-title font-extrabold">{professor.universityTitle ? `${professor.universityTitle} — ` : ''}برنامه هفتگی تدریس — {professor.name} (کد پرسنلی {faNum(professor.staffCode)}{professor.academicRank ? ` · ${professor.academicRank}` : ''})</div>
+              <div className="schedule-print-line"><bdi>{termTitle || 'نیمسال جاری'}</bdi> · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></div>
+            </div>
+          </div>
+        </div>
+        {scheduledRows.length === 0 ? (
+          <div className="text-center p-6 text-xs font-bold leading-6">در این نیمسال کلاس زمان‌بندی‌شده‌ای ثبت نشده است.</div>
+        ) : (
+          <ProfessorCalendarGrid entries={calendarEntries} orientation="days-rows" showTime={showTime} />
+        )}
+      </PrintStudio>
     </div>
   );
 }

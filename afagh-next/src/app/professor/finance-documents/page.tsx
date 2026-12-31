@@ -31,7 +31,7 @@ export default async function ProfessorFinanceDocumentsPage({
       <PanelHero
         tone="indigo"
         icon="📑"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="قرارداد، مالی و اسناد"
         subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی، امضای دیجیتال و فهرست اسناد الکترونیک شما"
       />

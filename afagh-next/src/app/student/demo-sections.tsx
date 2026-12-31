@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 import {
   DEMO_CHART,
   DEMO_CURRICULUM_TOTAL_UNITS_TEXT,
@@ -46,59 +47,32 @@ export function DemoDashboard({
         </>
       ) : (
         <>
-          <div className="card bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white p-6 sm:p-7 rounded-3xl shadow-xl border border-emerald-700/40 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="flex items-center gap-4 sm:gap-5">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-slate-950 flex items-center justify-center font-black text-3xl shadow-lg border-2 border-white/20">
-                  {(name || DEMO_STUDENT.fullName).slice(0, 1) || 'د'}
-                </div>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-xl sm:text-2xl font-black tracking-tight">{name || DEMO_STUDENT.fullName}</h1>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-slate-950 shadow-xs">
-                      {DEMO_STUDENT.statusFa}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/15 text-emerald-100 border border-white/20">
-                      ترم تحصیلی
-                    </span>
-                  </div>
-                  <p className="text-xs sm:text-sm text-emerald-200 font-medium">
-                    {DEMO_STUDENT.majorName} · {DEMO_STUDENT.degreeTitle} · ورودی سال {DEMO_STUDENT.entryYearFa}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-emerald-300/90 pt-1 font-mono">
-                    <span>
-                      شماره دانشجویی:{' '}
-                      <strong className="text-white font-bold font-mono" dir="ltr">
-                        {DEMO_STUDENT.studentCode}
-                      </strong>
-                    </span>
-                    <span>
-                      کد ملی:{' '}
-                      <strong className="text-white font-bold font-mono" dir="ltr">
-                        {DEMO_STUDENT.nationalCode}
-                      </strong>
-                    </span>
-                  </div>
-                </div>
+          <SubHeader
+            eyebrow="کارتابل دانشجو"
+            titleLevel={1}
+            title={(
+              <span className="flex flex-wrap items-center gap-2">
+                <span>{name || DEMO_STUDENT.fullName}</span>
+                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-black text-white">{DEMO_STUDENT.statusFa}</span>
+                <span className="rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">ترم تحصیلی</span>
+              </span>
+            )}
+            subtitle={`${DEMO_STUDENT.majorName} · ${DEMO_STUDENT.degreeTitle} · ورودی سال ${DEMO_STUDENT.entryYearFa}`}
+            meta={(
+              <span className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
+                <span>شماره دانشجویی: <strong dir="ltr">{DEMO_STUDENT.studentCode}</strong></span>
+                <span>کد ملی: <strong dir="ltr">{DEMO_STUDENT.nationalCode}</strong></span>
+                <span>وضعیت مالی: <b>{DEMO_DASHBOARD.financialStatusText}</b></span>
+                <span>نظام وظیفه (سخا): <b>{DEMO_STUDENT.militaryStatus}</b></span>
+                <span>ترم جاری: <b>{termTitle ?? '—'}</b></span>
+              </span>
+            )}
+            controls={(
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-600 text-3xl font-black text-white shadow-sm sm:h-20 sm:w-20" aria-hidden="true">
+                {(name || DEMO_STUDENT.fullName).slice(0, 1) || 'د'}
               </div>
-
-              <div className="flex flex-wrap md:flex-col items-start md:items-end gap-2 text-xs">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 font-bold">
-                  <span><span aria-hidden="true">💳</span> وضعیت مالی:</span>
-                  <span className="text-white font-black">{DEMO_DASHBOARD.financialStatusText}</span>
-                </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500/20 border border-teal-400/30 text-teal-200 font-bold">
-                  <span><span aria-hidden="true">🪪</span> نظام وظیفه (سخا):</span>
-                  <span className="text-white font-black">{DEMO_STUDENT.militaryStatus}</span>
-                </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 font-bold">
-                  <span><span aria-hidden="true">🏛️</span> ترم جاری:</span>
-                  <span className="text-white font-black">{termTitle ?? '—'}</span>
-                </div>
-              </div>
-            </div>
-          </div>
+            )}
+          />
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             <div className="card p-4 sm:p-5 bg-white border border-slate-200 rounded-2xl shadow-xs hover:shadow-md transition flex flex-col justify-between">
@@ -321,24 +295,13 @@ export function DemoChart({ filteredTermTitle }: { filteredTermTitle: string | n
             </div>
             <div><span aria-hidden="true">☑</span> = درس گذرانده‌شده · ☐ = پاس‌نشده</div>
           </div>
-          <div className="card !p-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white border-0 shadow-md print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-base font-extrabold"><span aria-hidden="true">🗺️</span> چارت تحصیلی و کاتالوگ سرفصل دروس مصوب</h1>
-                <p className="text-xs text-emerald-200 mt-0.5">
-                  رشته: {DEMO_STUDENT.majorName} — مقطع: {DEMO_STUDENT.degreeTitle} (مجموع{' '}
-                  {DEMO_CURRICULUM_TOTAL_UNITS_TEXT})
-                </p>
-              </div>
-              <Link prefetch={false}
-                href="/student/enroll"
-                className="text-xs bg-white text-emerald-900 font-bold px-3 py-2 rounded-xl hover:bg-emerald-50 transition-colors shadow-sm inline-flex items-center gap-1.5"
-              >
-                <span><span aria-hidden="true">🛒</span></span>
-                <span>ورود به انتخاب واحد</span>
-              </Link>
-            </div>
-          </div>
+          <SubHeader
+            eyebrow="کارتابل دانشجو"
+            titleLevel={1}
+            title="چارت تحصیلی و کاتالوگ سرفصل دروس مصوب"
+            subtitle={`رشته: ${DEMO_STUDENT.majorName} — مقطع: ${DEMO_STUDENT.degreeTitle} (مجموع ${DEMO_CURRICULUM_TOTAL_UNITS_TEXT})`}
+            actions={[{ shortLabel: 'انتخاب واحد', fullLabel: 'ورود به انتخاب واحد', href: '/student/enroll', tone: 'success' }]}
+          />
 
           <div className="space-y-4">
             {DEMO_CHART.map(sem => {

@@ -64,6 +64,22 @@ ok('برای کاربر متفاوت متفاوت است', hashLoginOtp(2, '1234
 ok('برای کد متفاوت متفاوت است', hashLoginOtp(1, '654321') !== h1);
 ok('هش، خودِ کد نیست', !h1.includes('123456'));
 
+// ── fail-closed در production بدون راز OTP ──
+{
+  const savedNodeEnv = process.env.NODE_ENV;
+  const savedSecret = process.env.AFAGH_OTP_SECRET;
+  const savedTicket = process.env.TICKET_TOKEN_SECRET;
+  (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+  delete process.env.AFAGH_OTP_SECRET;
+  delete process.env.TICKET_TOKEN_SECRET;
+  let threw = false;
+  try { hashLoginOtp(1, '123456'); } catch { threw = true; }
+  ok('production بدون راز OTP → fail-closed (خطا)', threw);
+  (process.env as Record<string, string | undefined>).NODE_ENV = savedNodeEnv;
+  if (savedSecret !== undefined) process.env.AFAGH_OTP_SECRET = savedSecret;
+  if (savedTicket !== undefined) process.env.TICKET_TOKEN_SECRET = savedTicket;
+}
+
 // ── مقایسهٔ امن ──
 ok('هش‌های برابر تأیید می‌شوند', loginOtpHashEquals(h1, h1));
 ok('هش‌های نابرابر رد می‌شوند', !loginOtpHashEquals(h1, hashLoginOtp(1, '654321')));

@@ -1357,7 +1357,70 @@
       "idx": 193,
       "version": "7",
       "when": 1800200000000,
-      "tag": "0187_staff_national_codes",
+      "tag": "0187_drop_users_national_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1800300000000,
+      "tag": "0188_drop_persons_nc",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1800400000000,
+      "tag": "0189_drop_identity_nc",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1800500000000,
+      "tag": "0190_staging_mobile_enc",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1800600000000,
+      "tag": "0191_drop_sanjesh_staging_nc",
+      "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1800700000000,
+      "tag": "0192_online_exam_wave1",
+      "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1800800000000,
+      "tag": "0193_online_exam_accommodation",
+      "breakpoints": true
+    },
+    {
+      "idx": 200,
+      "version": "7",
+      "when": 1800900000000,
+      "tag": "0194_rls_student_fees_least_privilege",
+      "breakpoints": true
+    },
+    {
+      "idx": 201,
+      "version": "7",
+      "when": 1801000000000,
+      "tag": "0195_evaluation_sama_align",
+      "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1801100000000,
+      "tag": "0196_staff_national_codes",
       "breakpoints": true
     }
   ]

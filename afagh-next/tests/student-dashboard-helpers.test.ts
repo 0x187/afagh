@@ -12,12 +12,12 @@ console.log('— student dashboard helpers —');
 assert.equal(toShamsi(null), '—');
 assert.equal(toShamsi(undefined), '—');
 assert.equal(toShamsi(''), '—');
-assert.equal(toShamsi('1403/07/15'), '1403/07/15');
-assert.equal(toShamsi('1399-06-01'), '1399-06-01');
-assert.equal(toShamsi('not-a-date'), 'not-a-date');
+assert.equal(toShamsi('1403/07/15'), '۱۴۰۳/۰۷/۱۵');
+assert.equal(toShamsi('1399-06-01'), '۱۳۹۹/۰۶/۰۱');
+assert.equal(toShamsi('not-a-date'), '—');
 const gregorian = toShamsi('2026-01-05T00:00:00.000Z');
 assert.match(gregorian, /۱۴۰۴/);
-console.log('✓ toShamsi keeps shamsi strings, passes through garbage, formats gregorian');
+console.log('✓ toShamsi formats shamsi/gregorian with Persian digits and returns dash for garbage');
 
 const profs = buildProfNameMap([
   { staffId: 7, firstName: 'علی', lastName: 'رضایی' },

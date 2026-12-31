@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { loadSahamValueMaps, loadSahamInstituteCodes, pickSahamCode, cityTitle, type SahamInstituteCode, type GeoTitles } from './saham-maps';
 import { mapSahamClosed } from './codes';
 import { jalaliDateOf } from '@/lib/scheduling-core';
+import { decryptPii } from '@/lib/pii';
 
 /** سال تولد شمسی از تاریخ میلادی ISO ('YYYY-MM-DD') — خطا/خالی → '' */
 export function sahamBirthYear(iso: string | null): string {
@@ -139,6 +140,7 @@ export interface RawStudent {
   fatherName: string | null;
   birthCertNo: string | null;
   nationalCode: string;
+  nationalCodeEnc: string | null;
   maritalStatus: string | null;
   religion: string | null;
   birthDate: string | null;
@@ -311,7 +313,7 @@ export async function fetchSahamStudents(
       us."gender"                     AS "gender",
       us."fatherName"                 AS "fatherName",
       us."birthCertNo"                AS "birthCertNo",
-      us."nationalCode"               AS "nationalCode",
+      us."nationalCodeEnc"            AS "nationalCodeEnc",
       s."maritalStatus"               AS "maritalStatus",
       us."religion"                   AS "religion",
       to_char(us."birthDate", 'YYYY-MM-DD')  AS "birthDate",
@@ -404,7 +406,7 @@ export function toSahamRow(
     m('gender', r.gender),
     r.fatherName ?? '',
     r.birthCertNo ?? '',
-    r.nationalCode ?? '',
+    decryptPii(r.nationalCodeEnc) || '',
     m('marital', r.maritalStatus),
     m('religion', r.religion),
     sahamBirthYear(r.birthDate),

@@ -1,6 +1,7 @@
 import { requireRole } from '@/lib/auth';
 import { cacheStatus, facilitiesReport, managementOverview } from '@/lib/bi-engine';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import SubHeader from '@/components/SubHeader';
 import BiRefreshButtons from './BiRefreshButtons';
 
 export const dynamic = 'force-dynamic';
@@ -45,36 +46,28 @@ export default async function AdminBiPage() {
  return (
  <div className="space-y-5 p-4" dir="rtl">
  {/* سربرگ */}
- <div className="rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl">
- <div className="flex flex-wrap items-start justify-between gap-4">
- <div>
- <h1 className="text-xl font-extrabold"><span aria-hidden="true">📊</span> هوش تجاری ارزشیابی (BI)</h1>
- <p className="mt-1 text-sm text-indigo-200">
- ترم {overview.term}
- {overview.period ? ` — دورهٔ ارزشیابی: ${overview.period}` : ' — دورهٔ فعالی ثبت نشده است'}
- </p>
- <p className="mt-1 text-xs text-indigo-300/80">
- آستانهٔ بحرانی: {overview.threshold} · آستانهٔ تعمیرات: {facilities.repairThreshold}
- {overview.cachedAt ? ` · آخرین محاسبه: ${fmtAge(overview.cacheAgeSeconds)} پیش` : ''}
- </p>
- </div>
- <BiRefreshButtons />
- </div>
+ <SubHeader
+   eyebrow="کارتابل مدیریت"
+   titleLevel={1}
+   title="هوش تجاری ارزشیابی (BI)"
+   subtitle={`ترم ${overview.term}${overview.period ? ` — دورهٔ ارزشیابی: ${overview.period}` : ' — دورهٔ فعالی ثبت نشده است'}`}
+   meta={`آستانهٔ بحرانی: ${overview.threshold} · آستانهٔ تعمیرات: ${facilities.repairThreshold}${overview.cachedAt ? ` · آخرین محاسبه: ${fmtAge(overview.cacheAgeSeconds)} پیش` : ''}`}
+   controls={<BiRefreshButtons />}
+ />
 
- <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+ <div className="card grid grid-cols-2 gap-3 sm:grid-cols-5">
  {[
- { label: 'میانگین نمرهٔ اساتید', value: overview.avgScore ?? '—', tone: 'text-emerald-300' },
- { label: 'استاد علامت‌خورده', value: overview.flaggedCount, tone: overview.flaggedCount ? 'text-rose-300' : 'text-emerald-300' },
- { label: 'پاسخ‌های ثبت‌شده', value: overview.totalRespondents, tone: 'text-indigo-200' },
- { label: 'کلاس ارزیابی‌شده', value: facilities.rooms.length, tone: 'text-indigo-200' },
- { label: 'کلاس نیازمند تعمیر', value: facilities.needsRepairCount, tone: facilities.needsRepairCount ? 'text-amber-300' : 'text-emerald-300' },
+ { label: 'میانگین نمرهٔ اساتید', value: overview.avgScore ?? '—', tone: 'text-emerald-600 dark:text-emerald-400' },
+ { label: 'استاد علامت‌خورده', value: overview.flaggedCount, tone: overview.flaggedCount ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400' },
+ { label: 'پاسخ‌های ثبت‌شده', value: overview.totalRespondents, tone: 'text-slate-900 dark:text-slate-100' },
+ { label: 'کلاس ارزیابی‌شده', value: facilities.rooms.length, tone: 'text-slate-900 dark:text-slate-100' },
+ { label: 'کلاس نیازمند تعمیر', value: facilities.needsRepairCount, tone: facilities.needsRepairCount ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' },
  ].map(c => (
- <div key={c.label} className="rounded-2xl border border-white/10 bg-white/5 p-3">
- <div className="text-2xs text-indigo-200/80">{c.label}</div>
+ <div key={c.label} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
+ <div className="text-2xs text-slate-500 dark:text-slate-400">{c.label}</div>
  <div className={`mt-1 text-2xl font-extrabold ${c.tone}`}>{c.value}</div>
  </div>
  ))}
- </div>
  </div>
 
  {/* اساتید — بدترین رکورد اول */}
@@ -101,7 +94,7 @@ export default async function AdminBiPage() {
  <tbody>
  {overview.list.map(s => (
  <tr key={s.staffId} className="border-b border-slate-800 hover:bg-slate-800/40">
- <td className="p-2 font-bold text-slate-100">{s.name}</td>
+ <th scope="row" className="p-2 font-bold text-slate-100">{s.name}</th>
  <td className="p-2 text-slate-400">{s.rank || '—'} / {s.department || '—'}</td>
  <td className={`p-2 font-extrabold ${s.flagged ? 'text-rose-400' : 'text-emerald-400'}`}>{s.score}</td>
  <td className="p-2"><Sparkline points={s.trend} threshold={overview.threshold} /></td>

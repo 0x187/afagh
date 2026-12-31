@@ -196,10 +196,10 @@ export default function RulesClient(props: {
           {props.discountTypes.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-500">هنوز نوع تخفیفی تعریف نشده است.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-right text-xs rt">
+            <div className="rt-wrap">
+              <table className="w-full min-w-[760px] text-right text-xs rt dt-head">
                 <caption className="sr-only">انواع تخفیف</caption>
-                <thead className="sticky top-0 z-10 bg-white">
+                <thead className="bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نوع</th>
                     <th scope="col" className="p-2">پیش‌فرض</th><th scope="col" className="p-2">سقف</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">عملیات</th>
@@ -208,7 +208,7 @@ export default function RulesClient(props: {
                 <tbody>
                   {props.discountTypes.map((d) => (
                     <tr key={d.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap p-2 text-start font-mono text-slate-500" dir="ltr">{d.code}</td>
+                      <th scope="row" className="whitespace-nowrap p-2 text-start font-mono font-normal text-slate-500" dir="ltr">{d.code}</th>
                       <td className="p-2 text-start font-medium text-slate-800">{d.title}</td>
                       <td className="whitespace-nowrap p-2 text-start">{d.kind === 'PERCENT' ? 'درصدی' : 'مبلغ ثابت'}</td>
                       <td className="whitespace-nowrap p-2 text-end tabular-nums" dir="ltr">{d.kind === 'PERCENT' ? `${fa(d.defaultPercent)}٪` : fa(d.defaultAmount)}</td>
@@ -284,10 +284,10 @@ export default function RulesClient(props: {
           {props.sponsors.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-500">هنوز بنیادی تعریف نشده است.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs rt">
+            <div className="rt-wrap">
+              <table className="w-full text-right text-xs rt dt-head">
                 <caption className="sr-only">بنیادها و خیرین</caption>
-                <thead className="sticky top-0 z-10 bg-white">
+                <thead className="bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">تسویه</th>
                     <th scope="col" className="p-2">تماس</th><th scope="col" className="p-2">وضعیت</th><th scope="col" className="p-2">عملیات</th>
@@ -296,7 +296,7 @@ export default function RulesClient(props: {
                 <tbody>
                   {props.sponsors.map((s) => (
                     <tr key={s.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
-                      <td className="p-2 text-slate-500">{s.code}</td>
+                      <th scope="row" className="p-2 text-slate-500 text-right font-normal">{s.code}</th>
                       <td className="p-2 font-medium text-slate-800">{s.title}</td>
                       <td className="p-2 text-slate-600">{s.settlementMethod === 'REIMBURSE' ? 'بازپرداخت' : 'مستقیم'}</td>
                       <td className="p-2 text-slate-500">{s.contactInfo || '—'}</td>
@@ -396,10 +396,10 @@ export default function RulesClient(props: {
           {props.formulas.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-500">هنوز فرمولی تعریف نشده است.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs rt">
+            <div className="rt-wrap">
+              <table className="w-full text-right text-xs rt dt-head">
                 <caption className="sr-only">فرمول‌های شهریه</caption>
-                <thead className="sticky top-0 z-10 bg-white">
+                <thead className="bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">اولویت</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">مقطع</th>
                     <th scope="col" className="p-2">رشته</th><th scope="col" className="p-2">ورودی</th><th scope="col" className="p-2">نیمسال</th><th scope="col" className="p-2">ثابت</th>
@@ -411,7 +411,7 @@ export default function RulesClient(props: {
                   {props.formulas.map((f) => (
                     <tr key={f.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
                       <td className="p-2 text-slate-600">{fa(f.priority)}</td>
-                      <td className="p-2 font-medium text-slate-800">{f.title}<span className="mr-1 text-3xs text-slate-400">{f.code}</span></td>
+                      <th scope="row" className="p-2 text-right font-medium text-slate-800">{f.title}<span className="mr-1 text-3xs font-normal text-slate-400">{f.code}</span></th>
                       <td className="p-2 text-slate-600">{f.degreeLevelId ? props.degrees.find((d) => d.id === f.degreeLevelId)?.title || '—' : 'همه'}</td>
                       <td className="p-2 text-slate-600">{f.majorId ? props.majorsOptions.find((m) => m.id === f.majorId)?.title || '—' : 'همه'}</td>
                       <td className="p-2 text-slate-600">
@@ -509,10 +509,10 @@ export default function RulesClient(props: {
           {props.loanProducts.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-500">هنوز نوع وامی تعریف نشده است.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs rt">
+            <div className="rt-wrap">
+              <table className="w-full text-right text-xs rt dt-head">
                 <caption className="sr-only">انواع وام</caption>
-                <thead className="sticky top-0 z-10 bg-white">
+                <thead className="bg-white">
                   <tr className="border-b border-slate-200 text-2xs text-slate-500">
                     <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نهاد</th>
                     <th scope="col" className="p-2">پیش‌فرض</th><th scope="col" className="p-2">سقف</th><th scope="col" className="p-2">اقساط</th>
@@ -522,7 +522,7 @@ export default function RulesClient(props: {
                 <tbody>
                   {props.loanProducts.map((l) => (
                     <tr key={l.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
-                      <td className="p-2 text-slate-500">{l.code}</td>
+                      <th scope="row" className="p-2 text-slate-500 text-right font-normal">{l.code}</th>
                       <td className="p-2 font-medium text-slate-800">{l.title}</td>
                       <td className="p-2 text-slate-600">{l.lender}</td>
                       <td className="p-2">{fa(l.defaultAmount)}</td>
@@ -600,10 +600,10 @@ export default function RulesClient(props: {
 
           <div className="rounded-lg border border-slate-200 p-3">
             <h4 className="mb-2 text-xs font-bold text-slate-800"><span aria-hidden="true">🚪</span> شهریهٔ انصراف (به تفکیک مقطع)</h4>
-            <div className="overflow-x-auto">
+            <div className="rt-wrap">
               <table className="w-full min-w-[620px] border-collapse text-2xs">
                 <caption className="sr-only">شهریهٔ انصراف (به تفکیک مقطع)</caption>
-                <thead className="sticky top-0 z-10 bg-white">
+                <thead className="bg-white">
                   <tr className="bg-slate-50 text-slate-600">
                     <th scope="col" className="border border-slate-200 p-1.5 text-right">مقطع</th>
                     <th scope="col" className="border border-slate-200 p-1.5">ضریب شهریهٔ ثابت</th>
@@ -619,9 +619,9 @@ export default function RulesClient(props: {
                     const has = withdrawal.some(r => r.degreeLevelId === d.id);
                     return (
                       <tr key={d.id}>
-                        <td className="border border-slate-200 p-1.5 text-right">
+                        <th scope="row" className="border border-slate-200 p-1.5 text-right font-normal">
                           {d.id === 0 ? <b>پیش‌فرض همهٔ مقاطع</b> : d.title}
-                        </td>
+                        </th>
                         <td className="border border-slate-200 p-1">
                           <input type="number" step="0.05" min={0} max={5}
                             value={row.fixedCoefficient}
@@ -797,10 +797,10 @@ function CoefficientTab(props: {
           هنوز ضریب افزایشی برای هیچ نیمسالی تعریف نشده است. ضریب پیش‌فرض ۱.۰۰ (بدون تغییر) اعمال می‌شود.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs rt">
+        <div className="rt-wrap">
+          <table className="w-full text-right text-xs rt dt-head">
             <caption className="sr-only">ضرایب شهریه به تفکیک نیمسال</caption>
-            <thead className="sticky top-0 z-10 bg-white">
+            <thead className="bg-white">
               <tr className="border-b border-slate-200 text-2xs text-slate-500">
                 <th scope="col" className="p-2">نیمسال</th><th scope="col" className="p-2">ضریب متغیر</th><th scope="col" className="p-2">ضریب ثابت</th>
                 <th scope="col" className="p-2">یادداشت</th><th scope="col" className="p-2">عملیات</th>
@@ -809,7 +809,7 @@ function CoefficientTab(props: {
             <tbody>
               {props.coefficients.map((c) => (
                 <tr key={c.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
-                  <td className="p-2 font-medium text-slate-800">{c.termTitle || c.termCode || `ترم ${c.termId}`}</td>
+                  <th scope="row" className="p-2 font-medium text-slate-800 text-right">{c.termTitle || c.termCode || `ترم ${c.termId}`}</th>
                   <td className="p-2">{c.variableCoefficient.toFixed(2)}</td>
                   <td className="p-2">{c.fixedCoefficient.toFixed(2)}</td>
                   <td className="p-2 text-slate-500">{c.note || '—'}</td>
@@ -932,10 +932,10 @@ function SubjectFeeTab(props: {
           هنوز هیچ نوع مبلغ موضوعی تعریف نشده است. نمونه: هزینه بیمه، حق نظارت، هزینه کارگاه.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs rt">
+        <div className="rt-wrap">
+          <table className="w-full text-right text-xs rt dt-head">
             <caption className="sr-only">قواعد ثابت شهریه</caption>
-            <thead className="sticky top-0 z-10 bg-white">
+            <thead className="bg-white">
               <tr className="border-b border-slate-200 text-2xs text-slate-500">
                 <th scope="col" className="p-2">کد</th><th scope="col" className="p-2">عنوان</th><th scope="col" className="p-2">نوع</th>
                 <th scope="col" className="p-2">مبلغ ثابت</th><th scope="col" className="p-2">درصد متغیر</th><th scope="col" className="p-2">اعمال روی</th>
@@ -945,7 +945,7 @@ function SubjectFeeTab(props: {
             <tbody>
               {props.subjectFeeTypes.map((s) => (
                 <tr key={s.id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
-                  <td className="p-2 text-slate-500">{s.code}</td>
+                  <th scope="row" className="p-2 text-slate-500 text-right font-normal">{s.code}</th>
                   <td className="p-2 font-medium text-slate-800">{s.title}</td>
                   <td className="p-2">
                     <span className={`rounded px-1.5 py-0.5 text-3xs ${s.kind === 'ADDITIVE' ? 'bg-amber-50 text-amber-700' : 'bg-sky-50 text-sky-700'}`}>

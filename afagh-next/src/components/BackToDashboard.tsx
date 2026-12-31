@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BACK_BTN_CLASS } from '@/lib/back-button';
+import { BACK_BTN_CLASS, isSelfRedirectingBackTarget } from '@/lib/back-button';
 
 /**
  * دکمهٔ «بازگشت به داشبورد/کارتابل» — در همهٔ زیرصفحه‌های هر پنل.
@@ -34,8 +34,9 @@ export default function BackToDashboard({
   wrapClassName?: string;
 }) {
   const pathname = usePathname();
-  // ریشه یا هر مسیری که به آن برمی‌گردیم → دکمه لازم نیست
-  if (pathname === href) return null;
+  // ریشه یا هر مسیری که (مستقیم یا با ریدایرکتِ ریشه، مثل /group-manager) به آن
+  // برمی‌گردیم → دکمه لازم نیست، وگرنه حلقهٔ «بازگشت به خودِ همین صفحه» می‌سازد.
+  if (isSelfRedirectingBackTarget(href, pathname)) return null;
 
   return (
     <div className={`flex justify-end print:hidden ${wrapClassName}`}>

@@ -8,6 +8,7 @@ import { createLogger } from '@/lib/logger';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { groupIntoMerged, mergedGroupKey } from '@/lib/professor-calendar-layout';
 import { z } from 'zod';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import { assertCsrf } from '@/lib/security';
 
 
@@ -172,8 +173,9 @@ export async function PATCH(req: NextRequest) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    const body = await req.json();
-    const parsed = patchSchema.safeParse(body);
+    const parsedRaw = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsedRaw.ok) return parsedRaw.response;
+    const parsed = patchSchema.safeParse(parsedRaw.data);
     if (!parsed.success) {
       return NextResponse.json({ error: 'invalid_body', details: parsed.error.flatten() }, { status: 400 });
     }

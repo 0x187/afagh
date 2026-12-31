@@ -103,7 +103,7 @@ export default function SaminClient({
  <tbody>
  {staging.map(s => (
  <tr key={s.id} className="border-b">
- <td className="px-2 py-1 font-mono">{s.personPkInSource}</td>
+ <th scope="row" className="px-2 py-1 font-mono text-right font-normal">{s.personPkInSource}</th>
  <td className="px-2 py-1">{s.status}</td>
  <td className="px-2 py-1 font-mono">{s.traceId ?? '—'}</td>
  </tr>
@@ -122,7 +122,7 @@ export default function SaminClient({
  <tbody>
  {logs.map(l => (
  <tr key={l.id} className="border-b">
- <td className="px-2 py-1 font-mono">{l.traceId ?? '—'}</td>
+ <th scope="row" className="px-2 py-1 font-mono text-right font-normal">{l.traceId ?? '—'}</th>
  <td className="px-2 py-1">{l.status}</td>
  <td className="px-2 py-1 whitespace-pre-wrap">{JSON.stringify(l.summaryResult)?.slice(0, 200)}</td>
  </tr>

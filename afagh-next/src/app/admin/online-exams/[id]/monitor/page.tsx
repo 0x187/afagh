@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { ALLOWED } from '@/lib/online-exam-access';
+import { ALLOWED, isPrivileged } from '@/lib/online-exam-access';
 import { listMonitor } from '@/lib/online-exam-proctor';
 import MonitorClient from './MonitorClient';
 
@@ -26,5 +26,5 @@ export default async function MonitorPage({ params }: { params: Promise<{ id: st
     redirect('/admin/online-exams?error=' + encodeURIComponent(initial.error));
   }
 
-  return <MonitorClient examId={examId} initial={initial} />;
+  return <MonitorClient examId={examId} initial={initial} canManageExtraTime={isPrivileged(user)} />;
 }

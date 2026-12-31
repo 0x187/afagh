@@ -313,6 +313,37 @@ export function layoutProfessorCalendarDay<T extends ProfessorCalendarSchedulabl
   return out;
 }
 
+/**
+ * وزنِ هر روز برای تقسیم فضای گرید (استاندارد خوانایی کارت‌های هم‌پوشان):
+ * روزی که n سانس هم‌زمان دارد n برابرِ جای بیشتری می‌گیرد (ارتفاعِ سطر در مدل
+ * «روز در سطر»، عرضِ ستون در مدل «روز در ستون»). بدون این تخصیص، سه کلاسِ
+ * هم‌زمان در یک روز هرکدام یک‌سومِ ارتفاع/عرضِ روز را می‌گرفتند و عنوان به کفِ
+ * فونت می‌رسید و بریده می‌شد. مجموعِ وزن‌ها ثابت است، پس فضای کلِ جدول عوض
+ * نمی‌شود و فقط از روزهای خلوت‌تر به روزهای شلوغ منتقل می‌شود.
+ */
+export function professorCalendarDayWeights(
+  placementsByDay: ReadonlyArray<ReadonlyArray<{ columnCount: number }>>,
+  dayCount = PROFESSOR_CALENDAR_DAY_COUNT,
+): number[] {
+  return Array.from({ length: dayCount }, (_, d) => {
+    const list = placementsByDay[d] ?? [];
+    let maxCols = 1;
+    for (const p of list) {
+      const c = Number(p.columnCount);
+      if (Number.isFinite(c) && c > maxCols) maxCols = c;
+    }
+    return Math.max(1, Math.floor(maxCols));
+  });
+}
+
+/** سهمِ هر روز از فضای کل (بین ۰ و ۱) بر پایهٔ وزن‌های `professorCalendarDayWeights`. */
+export function professorCalendarDayShare(weights: ReadonlyArray<number>, dayIdx: number): number {
+  const w = weights.map(v => (Number.isFinite(v) && v > 0 ? v : 1));
+  const total = w.reduce((s, v) => s + v, 0) || 1;
+  const mine = Number.isFinite(w[dayIdx]) && w[dayIdx] > 0 ? w[dayIdx] : 1;
+  return mine / total;
+}
+
 export function layoutProfessorCalendarWeek<T extends ProfessorCalendarSchedulable>(
   rows: T[],
   range?: Partial<ProfessorCalendarRange> | null,

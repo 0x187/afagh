@@ -10,20 +10,13 @@ import {
   statusLabel,
 } from '@/lib/supervisor-review-core';
 import { updateSupervisorReviewStatusAction, submitSupervisorReviewAction } from './actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
 function faDate(d: Date | string | null | undefined) {
   if (!d) return '—';
-  const dt = d instanceof Date ? d : new Date(d);
-  if (Number.isNaN(dt.getTime())) return '—';
-  return new Intl.DateTimeFormat('fa-IR', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(dt);
+  return formatJalaliDateTime(d);
 }
 
 export default async function SupervisorReviewsPage({

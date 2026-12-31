@@ -1,3 +1,4 @@
+import HeaderHeightSync from '@/components/HeaderHeightSync';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
 import { alumniOf } from '@/lib/alumni';
@@ -20,7 +21,7 @@ export default async function AlumniLayout({ children }: { children: React.React
 
   return (
     <div className="app-page min-h-screen bg-slate-100 flex flex-col" dir="rtl">
-      <header className="bg-indigo-900 text-white shadow-md sticky top-0 z-40 print:hidden">
+      <header className="bg-indigo-900 text-white shadow-md sticky top-0 z-40 print:hidden"><HeaderHeightSync />
         <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             {/* رزروِ جای دکمهٔ منوی شناور (MobilePortalNav: fixed top-3 right-3)

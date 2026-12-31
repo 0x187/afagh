@@ -8,6 +8,7 @@ import { eq, or, and, asc, sql, count, isNull } from 'drizzle-orm';
 import { escapeLikeChars } from '@/lib/persian-search';
 import { revalidatePath } from 'next/cache';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 const ALLOWED = ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'];
 const PAGE_SIZE = 100;
@@ -182,13 +183,9 @@ export async function PATCH(req: NextRequest) {
     }
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const parsed = bankPatchSchema.safeParse(rawBody);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = bankPatchSchema.safeParse(rawParsed.data);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     const field = first?.path?.join('.') || '—';
@@ -255,13 +252,9 @@ export async function POST(req: NextRequest) {
   if (!user || !user.roles.some(r => ALLOWED.includes(r))) {
     return NextResponse.json({ ok: false, error: 'دسترسی غیرمجاز.' }, { status: 403 });
   }
-  let rawBody: unknown;
-  try {
-    rawBody = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const result = bankCreateSchema.safeParse(rawBody);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const result = bankCreateSchema.safeParse(rawParsed.data);
   if (!result.success) {
     const first = result.error.issues[0];
     const field = first?.path?.join('.') || '—';

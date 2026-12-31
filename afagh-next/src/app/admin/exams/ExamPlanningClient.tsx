@@ -10,6 +10,7 @@
 // ════════════════════════════════════════════════════════════════════════
 
 import React, { useState, useEffect, useCallback } from 'react';
+import SubHeader from '@/components/SubHeader';
 import {
  getExamWorkspaceAction, issueExamAttendanceAction,
  getExamPlanningAction, upsertExamZoningAction, scheduleExamSlotAction,
@@ -17,6 +18,8 @@ import {
 } from './actions';
 import { examProctorClockInAction, examChainOverviewAction } from '@/lib/exam-actions';
 import { jalaliDateOf, parseJalaliDate } from '@/lib/scheduling-core';
+import { examEndTimeForStart } from '@/lib/exam-scheduler';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 import MobileCardList, { type CardColumn } from '@/components/MobileCardList';
 
 const faNum = (n: any) => (n === null || n === undefined || n === '' ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
@@ -93,18 +96,18 @@ const examCourseColumns: CardColumn<ExamCourse>[] = [
 
 type ExamTab = 'SCHEDULE_TABLE' | 'EXAM_COURSES' | 'EXAM_HALLS' | 'PROCTORS' | 'CONFLICT_CHECKER' | 'PLANNING';
 
-function addHours(start: string): string {
- const [h, m] = start.split(':').map(Number);
- const tot = (h ?? 8) * 60 + (m ?? 0) + 120;
- return `${String(Math.floor(tot / 60) % 24).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
+function resolveExamEnd(start: string): string | null {
+	return examEndTimeForStart(start);
 }
 
 /** 'YYYY-MM-DD' میلادی → 'YYYY/MM/DD' شمسی (ورودی date input) */
 function isoToJalali(v: string): string {
- if (!v) return '';
- const [y, m, d] = v.split('-').map(Number);
- if (!y || !m || !d) return '';
- return jalaliDateOf(new Date(y, m - 1, d));
+	if (!v) return '';
+	// accept ISO datetime (YYYY-MM-DDTHH:mm) from JalaliDateTimeInput
+	const datePart = v.includes('T') ? v.slice(0, 10) : v;
+	const [y, m, d] = datePart.split('-').map(Number);
+	if (!y || !m || !d) return '';
+	return jalaliDateOf(new Date(y, m - 1, d));
 }
 
 /** 'YYYY/MM/DD' شمسی → 'YYYY-MM-DD' میلادی (برای نمایش در date input) */
@@ -241,7 +244,8 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  const handleScheduleSlot = async (offeringId: number, code: string) => {
  const d = slotDraft[offeringId];
  if (!d?.date || !d?.start) { showToast('تاریخ و ساعت شروع را وارد کنید.', 'error'); return; }
- const end = addHours(d.start);
+ const end = resolveExamEnd(d.start);
+			if (!end) { showToast('ساعت شروع باید یکی از شیفت‌های استاندارد امتحان باشد.', 'error'); return; }
  setBusyPlanning(true);
  try {
  const r = await scheduleExamSlotAction({ termId: selectedTermId, offeringId, examDate: isoToJalali(d.date), startTime: d.start, endTime: end, universityId });
@@ -259,7 +263,9 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  if (!d?.date || !d?.start) { showToast('تاریخ و ساعت شروع امتحان تجمیعی را وارد کنید.', 'error'); return; }
  setBusyPlanning(true);
  try {
- const r = await scheduleUnifiedClusterAction({ termId: selectedTermId, clusterId, examDate: isoToJalali(d.date), startTime: d.start, endTime: addHours(d.start), universityId });
+ const end = resolveExamEnd(d.start);
+			if (!end) { showToast('ساعت شروع باید یکی از شیفت‌های استاندارد امتحان باشد.', 'error'); return; }
+			const r = await scheduleUnifiedClusterAction({ termId: selectedTermId, clusterId, examDate: isoToJalali(d.date), startTime: d.start, endTime: end, universityId });
  showToast(r.ok ? r.message : r.error, r.ok ? 'success' : 'error');
  if (r.ok) { reload(selectedTermId); reloadPlanning(selectedTermId); }
  } finally { setBusyPlanning(false); }
@@ -308,31 +314,25 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  )}
 
  {/* Header */}
- <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
- <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
- <div>
- <div className="flex items-center gap-2 mb-1">
- <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">ماژول امتحانات — اداره آموزش</span>
- <span className="text-xs text-indigo-200">{currentTerm?.title}{isLoading ? ' — در حال بارگذاری…' : ''}</span>
- </div>
- <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight"><span aria-hidden="true">📝</span> کارتابل یکپارچهٔ مدیریت و تخصیص امتحانات</h1>
- </div>
- <label className="text-xs font-bold text-indigo-200 block">
- نیمسال تحصیلی:
- <select
- value={selectedTermId}
- onChange={e => setSelectedTermId(Number(e.target.value))}
- className="mt-1 w-full sm:w-64 bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-2.5 py-2 font-bold"
- >
- {terms.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
- </select>
- </label>
- </div>
- <p className="text-2xs text-indigo-200 leading-relaxed bg-white/5 rounded-xl p-3 border border-white/10">
- منبع داده: جدول‌های واقعی <b>exam_sessions</b> (سشن‌های ترم)، <b>schedules</b> با نوع EXAM (درس‌های امتحانی)،
- <b> exam_halls</b> و <b>invigilators</b>؛ عملیات صدور حضور/صورت‌جلسه/تحویل از موتور exam-engine با زنجیرهٔ حسابرسی.
- </p>
- </div>
+ <SubHeader
+   eyebrow={<span className="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-2xs font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-200">ماژول امتحانات — اداره آموزش</span>}
+   titleLevel={1}
+   title="کارتابل یکپارچهٔ مدیریت و تخصیص امتحانات"
+   subtitle="منبع داده: سشن‌های واقعی ترم و درس‌های امتحانی؛ عملیات صدور حضور، صورت‌جلسه و تحویل با موتور آزمون و زنجیرهٔ حسابرسی انجام می‌شود."
+   meta={<>{currentTerm?.title}{isLoading ? ' — در حال بارگذاری…' : ''}</>}
+   controls={(
+     <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+       نیمسال تحصیلی:
+       <select
+         value={selectedTermId}
+         onChange={e => setSelectedTermId(Number(e.target.value))}
+         className="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-64"
+       >
+         {terms.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+       </select>
+     </label>
+   )}
+ />
 
  {/* Tabs */}
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-2 flex flex-wrap gap-2">
@@ -358,7 +358,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">📅</span> سشن‌های امتحان این نیمسال</h3>
  {sessions.length === 0 && (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
- برای این نیمسال هیچ سشن امتحانی در exam_sessions ثبت نشده است.
+ برای این نیمسال هیچ سشن امتحانی ثبت نشده است.
  </div>
  )}
  <div className="overflow-x-auto">
@@ -377,7 +377,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <tbody>
  {sessions.map((s, idx) => (
  <tr key={s.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
- <td className="p-2.5 border border-slate-200 text-center font-black text-indigo-900">{faNum(idx + 1)}</td>
+ <th scope="row" className="p-2.5 border border-slate-200 text-center font-black text-indigo-900">{faNum(idx + 1)}</th>
  <td className="p-2.5 border border-slate-200 text-center font-bold">{faNum(s.examDate)}</td>
  <td className="p-2.5 border border-slate-200 text-center font-mono font-bold">{faNum(s.startTime)} تا {faNum(s.endTime)}</td>
  <td className="p-2.5 border border-slate-200">
@@ -401,7 +401,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <button
  onClick={() => handleIssueAttendance(s.id)}
  disabled={busySessionId === s.id}
- className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-2xs disabled:opacity-50"
+ className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-2xs disabled:opacity-50"
  >
  {busySessionId === s.id ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📤"}</span>{" صدور حضور و غیاب"}</>}
  </button>
@@ -440,7 +440,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <tbody>
  {courses.map((c, idx) => (
  <tr key={c.offeringId} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
- <td className="p-2.5 border border-slate-200 font-mono text-center font-bold text-indigo-900">{c.courseCode}</td>
+ <th scope="row" className="p-2.5 border border-slate-200 font-mono text-center font-bold text-indigo-900">{c.courseCode}</th>
  <td className="p-2.5 border border-slate-200 font-extrabold text-right" dir="auto">{c.courseTitle}</td>
  <td className="p-2.5 border border-slate-200 text-center font-bold">{faNum(c.groupNumber)}</td>
  <td className="p-2.5 border border-slate-200 font-bold" dir="auto">{c.professorName}</td>
@@ -504,7 +504,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {/* ── تب ۴: مراقبین ── */}
  {activeTab === 'PROCTORS' && (
  <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
- <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🧑‍🏫</span> تخصیص مراقبین به سشن‌ها (invigilators)</h3>
+ <h3 className="font-extrabold text-slate-900 text-sm"><span aria-hidden="true">🧑‍🏫</span> تخصیص مراقبین به سشن‌ها</h3>
  {sessions.every(s => s.proctors.length === 0) && (
  <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs font-bold text-slate-500">
  هیچ مراقبی به سشن‌های این نیمسال تخصیص نیافته است.
@@ -520,7 +520,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <button
  onClick={() => handleProctorClockIn(s.id)}
  disabled={busySessionId === s.id}
- className="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-3xs disabled:opacity-50"
+ className="min-h-[36px] px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold text-3xs disabled:opacity-50"
  >
  
  <span aria-hidden="true">🕐</span> ورود مراقبین
@@ -528,7 +528,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <button
  onClick={() => handleChainOverview(s.id)}
  disabled={busySessionId === s.id}
- className="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-extrabold text-3xs disabled:opacity-50"
+ className="min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-extrabold text-3xs disabled:opacity-50"
  >
  
  <span aria-hidden="true">🔗</span> زنجیرهٔ تحویل
@@ -537,7 +537,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  </div>
  <div className="flex flex-wrap gap-1.5">
  {s.proctors.map((p, i) => (
- <span key={i} className={`px-2.5 py-1 rounded-full text-3xs font-bold ${(ATT_LABELS[p.attendanceStatus] ?? ATT_LABELS.PENDING).cls}`}>
+ <span key={i} className={`min-h-[36px] px-2.5 py-1 rounded-full text-3xs font-bold ${(ATT_LABELS[p.attendanceStatus] ?? ATT_LABELS.PENDING).cls}`}>
  {p.name} — {ROLE_LABELS[p.role] ?? p.role}
  </span>
  ))}
@@ -602,13 +602,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  {([['globalStart', 'شروع کل (۳ هفته)'], ['globalEnd', 'پایان کل'], ['generalStart', 'شروع هفتهٔ اول (عمومی)'], ['generalEnd', 'پایان هفتهٔ اول'], ['specializedStart', 'شروع هفتهٔ دوم (تخصصی)'], ['specializedEnd', 'پایان هفتهٔ سوم']] as const).map(([k, label]) => (
  <label key={k} className="block font-bold text-slate-700">
  {label}:
- <input
- type="date"
- value={zoneForm[k]}
- onChange={e => setZoneForm({ ...zoneForm, [k]: e.target.value })}
- className="mt-1 w-full border border-slate-300 rounded-lg p-2 font-bold text-left"
- dir="ltr"
- />
+ <JalaliDateTimeInput value={zoneForm[k]} onChange={(v) => setZoneForm({ ...zoneForm, [k]: v })} withTime={false} className="mt-1 min-h-[44px] w-full border border-slate-300 rounded-lg p-2 font-bold" />
  </label>
  ))}
  <div className="flex items-end">
@@ -648,7 +642,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <tbody>
  {planning.radar.map((r, i) => (
  <tr key={i} className={r.status === 'OVERFLOW' ? 'bg-rose-50' : i % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
- <td className="p-2.5 border border-slate-200 text-center font-black">{faNum(r.examDate)}</td>
+ <th scope="row" className="p-2.5 border border-slate-200 text-center font-black">{faNum(r.examDate)}</th>
  <td className="p-2.5 border border-slate-200 text-center font-mono font-bold">{faNum(r.startTime)} تا {faNum(r.endTime)}</td>
  <td className="p-2.5 border border-slate-200 text-center font-extrabold">{faNum(r.booked)}</td>
  <td className="p-2.5 border border-slate-200 text-center font-bold">{faNum(Math.max(r.available - r.booked, 0))}</td>
@@ -695,7 +689,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <button
  onClick={() => handleSuggestSlots(c.offeringId)}
  disabled={busyPlanning}
- className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-3xs disabled:opacity-50"
+ className="min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-3xs disabled:opacity-50"
  >
  
  <span aria-hidden="true">💡</span> ۴ پیشنهاد طلایی
@@ -712,7 +706,7 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <div className="font-black text-slate-900 text-xs">{faNum(sug.examDate)} — {faNum(sug.startTime)}</div>
  <div className="flex flex-wrap gap-1">
  {sug.reasons.map((r, j) => (
- <span key={j} className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">{r}</span>
+ <span key={j} className="text-[12px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">{r}</span>
  ))}
  </div>
  </button>
@@ -722,20 +716,14 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  <div className="flex items-end gap-2 flex-wrap">
  <label className="text-2xs font-bold text-slate-600">
  تاریخ:
- <input
- type="date"
- value={slotDraft[c.offeringId]?.date ?? ''}
- onChange={e => setSlotDraft(prev => ({ ...prev, [c.offeringId]: { date: e.target.value, start: prev[c.offeringId]?.start ?? '08:00' } }))}
- className="ms-1.5 border border-slate-300 rounded-lg px-2 py-1.5 font-bold text-left"
- dir="ltr"
- />
+ <JalaliDateTimeInput value={slotDraft[c.offeringId]?.date ?? ''} onChange={(v) => setSlotDraft(prev => ({ ...prev, [c.offeringId]: { date: v, start: prev[c.offeringId]?.start ?? '08:00' } }))} withTime={false} className="ms-1.5 min-h-[44px] border border-slate-300 rounded-lg min-h-[36px] px-2 py-1.5 font-bold" />
  </label>
  <label className="text-2xs font-bold text-slate-600">
  ساعت شروع:
  <select
  value={slotDraft[c.offeringId]?.start ?? '08:00'}
  onChange={e => setSlotDraft(prev => ({ ...prev, [c.offeringId]: { date: prev[c.offeringId]?.date ?? '', start: e.target.value } }))}
- className="ms-1.5 border border-slate-300 rounded-lg px-2 py-1.5 font-bold bg-white"
+ className="ms-1.5 border border-slate-300 rounded-lg min-h-[36px] px-2 py-1.5 font-bold bg-white"
  >
  {['08:00', '10:30', '14:00', '16:30'].map(t => <option key={t} value={t}>{faNum(t)}</option>)}
  </select>
@@ -774,17 +762,11 @@ export default function ExamPlanningClient({ initial, universityId }: { initial:
  </span>
  </div>
  <div className="flex items-end gap-2 flex-wrap">
- <input
- type="date"
- value={clusterDraft[cl.clusterId]?.date ?? ''}
- onChange={e => setClusterDraft(prev => ({ ...prev, [cl.clusterId]: { date: e.target.value, start: prev[cl.clusterId]?.start ?? '08:00' } }))}
- className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold text-left"
- dir="ltr"
- />
+ <JalaliDateTimeInput value={clusterDraft[cl.clusterId]?.date ?? ''} onChange={(v) => setClusterDraft(prev => ({ ...prev, [cl.clusterId]: { date: v, start: prev[cl.clusterId]?.start ?? '08:00' } }))} withTime={false} className="min-h-[44px] border border-slate-300 rounded-lg min-h-[36px] px-2 py-1.5 text-xs font-bold" />
  <select
  value={clusterDraft[cl.clusterId]?.start ?? '08:00'}
  onChange={e => setClusterDraft(prev => ({ ...prev, [cl.clusterId]: { date: prev[cl.clusterId]?.date ?? '', start: e.target.value } }))}
- className="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white"
+ className="border border-slate-300 rounded-lg min-h-[36px] px-2 py-1.5 text-xs font-bold bg-white"
  >
  {['08:00', '10:30', '14:00', '16:30'].map(t => <option key={t} value={t}>{faNum(t)}</option>)}
  </select>

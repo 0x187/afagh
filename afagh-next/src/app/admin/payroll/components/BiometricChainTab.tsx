@@ -1,4 +1,5 @@
 'use client';
+import SubHeader from '@/components/SubHeader';
 
 /**
  * BiometricChainTab — پایش تردد بیومتریک و پیوستگی کلاس‌ها
@@ -74,21 +75,17 @@ export default function BiometricChainTab({ state, api }: Props) {
  </div>
 
  {/* Logic Explanation Box */}
- <div className="p-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white rounded-2xl space-y-2 text-xs">
- <h4 className="font-black text-amber-300 text-xs">
- 
- <span aria-hidden="true">💡</span> نحوه عملکرد منطق پیوستگی زنجیره‌ای (Chain Matching Logic) برای کلاس‌های پشت‌سرهم:
- </h4>
- <p className="text-indigo-100 leading-5">
- اگر استادی در یک روز دو کلاس متوالی داشته باشد (مثلاً کلاس اول ۰۸:۰۰ الی ۱۰:۰۰ و کلاس دوم ۱۰:۰۰ الی ۱۲:۰۰):
+ <SubHeader
+ printHidden={false}
+ title={<span className="flex items-center gap-2"><span aria-hidden="true">💡</span> نحوه عملکرد منطق پیوستگی زنجیره‌ای (Chain Matching Logic) برای کلاس‌های پشت‌سرهم:</span>}
+ subtitle={<span className="leading-5 text-slate-600">اگر استادی در یک روز دو کلاس متوالی داشته باشد (مثلاً کلاس اول ۰۸:۰۰ الی ۱۰:۰۰ و کلاس دوم ۱۰:۰۰ الی ۱۲:۰۰):
  <br />
  ۱. سیستم کلاس اول را با اثر انگشت ثبت‌شده در گیت ورودی (ساعت ۰۷:۴۸) تایید می‌کند.
  <br />
- ۲. برای کلاس دوم، سیستم <b>به هیچ وجه</b> به دنبال اثر انگشت مجدد در گیت ورودی نمی‌گردد؛ بلکه پایان موفقیت‌آمیز کلاس اول را به‌عنوان حضور پیوسته در محیط دانشگاه محسوب کرده و با احتساب ۱۵ الی ۳۰ دقیقه پنجره جابجایی بین ساختمان‌ها، کلاس دوم را به‌طور خودکار تایید می‌کند.
- </p>
- </div>
+ ۲. برای کلاس دوم، سیستم <b>به هیچ وجه</b> به دنبال اثر انگشت مجدد در گیت ورودی نمی‌گردد؛ بلکه پایان موفقیت‌آمیز کلاس اول را به‌عنوان حضور پیوسته در محیط دانشگاه محسوب کرده و با احتساب ۱۵ الی ۳۰ دقیقه پنجره جابجایی بین ساختمان‌ها، کلاس دوم را به‌طور خودکار تایید می‌کند.</span>}
+ />
 
- {/* Biometric Logs Table */}
+{/* Biometric Logs Table */}
  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
  <table className="w-full text-right text-xs border-collapse rt rt--scroll">
  <caption className="sr-only">لاگ‌های تردد بیومتریک</caption>
@@ -113,7 +110,7 @@ export default function BiometricChainTab({ state, api }: Props) {
  log.isFlaggedSuspicious ? 'bg-rose-50/80 font-bold' : 'hover:bg-slate-50'
  }`}
  >
- <td className="p-2.5 font-mono" dir="ltr">{log.staffCode}</td>
+ <th scope="row" className="p-2.5 font-mono font-normal" dir="ltr">{log.staffCode}</th>
  <td className="p-2.5 font-black text-slate-900">{log.profName}</td>
  <td className="p-2.5 text-center font-mono font-bold text-slate-700">{log.sessionDate}</td>
  <td className="p-2.5 font-bold text-indigo-950">

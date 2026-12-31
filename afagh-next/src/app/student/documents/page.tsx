@@ -62,8 +62,8 @@ export default async function MyDocuments() {
       />
 
       <div className="card">
-        <h2 className="font-bold">مدارک من</h2>
-        <p className="mt-1 text-xs text-slate-500">مشاهدهٔ فایل از طریق لینک امضاشدهٔ موقت؛ خود فایل در Object Storage نگهداری می‌شود.</p>
+        <h1 className="font-bold">مدارک من</h1>
+        <p className="mt-1 text-xs text-slate-500">مشاهدهٔ فایل از طریق لینک امضاشدهٔ موقت انجام می‌شود.</p>
       </div>
       <div className="card space-y-2">
         {rows.length === 0 && <p className="text-sm text-slate-500">مدرکی بارگذاری نکرده‌اید.</p>}

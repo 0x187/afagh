@@ -8,13 +8,14 @@ import {
 } from '@/lib/online-exam-integrity';
 import { formatJalaliDateTime, formatJalaliTime } from '@/lib/calendar';
 import { askConfirm } from '@/lib/ui-feedback';
+import Modal from '@/components/ui/Modal';
 
 type Row = {
   attemptId: number | null; studentId: number; studentName: string; studentCode: string; attemptNo: number; status: string;
   lockdownLevel: string; startedAt: string | null; expiresAt: string | null; submittedAt: string | null;
   lastHeartbeatAt: string | null; heartbeatAgeMs: number | null; online: boolean;
   answered: number; total: number; integrity: number; hardEvents: number; sebMismatchCount: number;
-  webcamShots: number; webcamConsent: boolean; extendedMinutes: number;
+  webcamShots: number; webcamConsent: boolean; extendedMinutes: number; extraTimePercent: number;
   score: number | null; percentage: number | null; voidReason: string | null;
   lastEventType: string | null; lastEventAt: string | null;
 };
@@ -39,6 +40,9 @@ const STATUS_LABELS: Record<string, string> = {
   NOT_STARTED: 'شروع نکرده',
   IN_PROGRESS: 'در حال اجرا', SUBMITTED: 'ارسال‌شده', GRADING: 'در تصحیح',
   GRADED: 'تصحیح‌شده', PUBLISHED: 'منتشرشده', VOIDED: 'ابطال‌شده', CREATED: 'ایجادشده',
+};
+const LOCKDOWN_LABELS_FA: Record<string, string> = {
+  NONE: 'بدون قفل مرورگر', BASIC: 'قفل پایه', STRICT: 'قفل سخت‌گیرانه (مرورگر امن)',
 };
 const INCIDENT_LABELS: Record<string, string> = {
   SEB_MISMATCH: 'ناهم‌خوانی SEB', DEVICE_CHANGE: 'تغییر دستگاه', EXTENDED_DISPLAY: 'نمایشگر دوم',
@@ -68,7 +72,7 @@ const ago = (ms: number | null) => {
   return `${Math.round(ms / 60_000)} دقیقه پیش`;
 };
 
-export default function MonitorClient({ examId, initial }: { examId: number; initial: Payload }) {
+export default function MonitorClient({ examId, initial, canManageExtraTime }: { examId: number; initial: Payload; canManageExtraTime?: boolean }) {
   const [data, setData] = useState<Payload>(initial);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
@@ -194,6 +198,30 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
     void act({ action: 'EXTEND', attemptId: row.attemptId, minutes }, `${minutes} دقیقه اضافه شد.`);
   };
 
+  const onExtraTime = async (row: Row) => {
+    const raw = window.prompt(
+      `درصد زمان اضافه برای «${row.studentName}» (۰ تا ۱۰۰ — مثلاً 25 برای ۲۵٪).\n۰ = حذف تسهیلات. از تلاش‌های بعدی اعمال می‌شود.`,
+      String(row.extraTimePercent || ''),
+    );
+    if (raw == null) return;
+    const percent = Math.trunc(Number(raw));
+    if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+      setToast('درصد زمان اضافه باید بین ۰ تا ۱۰۰ باشد.');
+      return;
+    }
+    const ok = await askConfirm({
+      title: percent === 0 ? 'حذف تسهیلات زمان' : 'تسهیلات زمان آزمون',
+      body: percent === 0
+        ? `تسهیلات زمان «${row.studentName}» حذف شود؟`
+        : `${percent}٪ زمان اضافه برای «${row.studentName}» ثبت شود؟ (روی تلاش‌های بعدی اعمال می‌شود)`,
+      confirmText: percent === 0 ? 'حذف' : 'ثبت',
+      danger: percent === 0,
+    });
+    if (!ok) return;
+    void act({ action: 'SET_EXTRA_TIME', studentId: row.studentId, percent },
+      percent === 0 ? 'تسهیلات زمان حذف شد.' : `${percent}٪ زمان اضافه ثبت شد.`);
+  };
+
   const onForceSubmit = async (row: Row) => {
     if (row.attemptId == null) return;
     const ok = await askConfirm({
@@ -284,6 +312,12 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
           <button onClick={() => void onRotate(r)} disabled={busy}
             className={`${base} border-indigo-300 bg-indigo-50 text-indigo-800`}>گذرواژهٔ خروج</button>
         )}
+        {canManageExtraTime && (
+          <button onClick={() => void onExtraTime(r)} disabled={busy}
+            className={`${base} border-sky-300 bg-sky-50 text-sky-800`}>
+            زمان اضافه{r.extraTimePercent > 0 ? ` (${r.extraTimePercent}٪)` : ''}
+          </button>
+        )}
       </>
     );
   };
@@ -304,7 +338,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
         subtitle={`${data.exam.courseTitle} · کد درس ${data.exam.courseCode} · گروه ${data.exam.groupNumber} · تازه‌سازی هر ۵ ثانیه · آخرین دریافت ${formatJalaliTime(now)}`}
         chips={
           <>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-2xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">قفل: {data.exam.lockdownLevel}</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-2xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">قفل: {LOCKDOWN_LABELS_FA[data.exam.lockdownLevel] ?? data.exam.lockdownLevel}</span>
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-2xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{data.exam.status}</span>
             {data.exam.webcamRequired && <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-2xs font-bold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">وب‌کم</span>}
             <Link prefetch={false} href={`/admin/online-exams/${examId}`} className="rounded-full bg-indigo-50 px-2.5 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-200">← سازندهٔ آزمون</Link>
@@ -325,8 +359,8 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
             <option value="NOT_STARTED">شروع نکرده ({data.summary.notStarted})</option>
             <option value="DONE">تمام‌شده ({data.summary.submitted + data.summary.voided})</option>
           </select>
-          <label className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
-            <input type="checkbox" checked={onlyIssues} onChange={e => setOnlyIssues(e.target.checked)} />
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+            <input type="checkbox" checked={onlyIssues} onChange={e => setOnlyIssues(e.target.checked)} className="w-6 h-6 shrink-0 cursor-pointer" />
             فقط نیازمند بررسی
           </label>
           <button onClick={() => void refresh()} disabled={busy} className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">تازه‌سازی</button>
@@ -407,6 +441,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
                       ? <b className={remaining < 300_000 ? 'text-rose-700' : 'text-slate-900'}>{fmtClock(remaining)}</b>
                       : '—'}
                     {r.extendedMinutes > 0 && <span className="mr-2 text-sky-700">+{r.extendedMinutes} دقیقه</span>}
+                    {r.extraTimePercent > 0 && <span className="mr-2 text-indigo-700">+{r.extraTimePercent}٪ تسهیلات</span>}
                   </span>
                 </div>
                 <div className="mc-field">
@@ -487,11 +522,11 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
               const { band, remaining, hasAttempt } = rowFacts(r);
               return (
                 <tr key={r.attemptId ?? `s${r.studentId}`} className={`border-t border-slate-100 ${r.status === 'VOIDED' ? 'bg-rose-50/40' : r.status === 'NOT_STARTED' ? 'bg-amber-50/30' : ''}`}>
-                  <td className="p-2">
+                  <th scope="row" className="p-2 text-right font-normal">
                     <div className="font-bold text-slate-900">{r.studentName || '—'}</div>
                     <div className="text-slate-500">{r.studentCode}{hasAttempt ? ` · تلاش ${r.attemptNo}` : ''}</div>
                     {r.voidReason && <div className="mt-0.5 text-rose-700">ابطال: {r.voidReason}</div>}
-                  </td>
+                  </th>
                   <td className="p-2">
                     <div className="flex items-center gap-1">
                       <span className={`inline-block h-2 w-2 rounded-full ${r.online ? 'bg-emerald-500' : 'bg-slate-300'}`} />
@@ -619,13 +654,8 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
 
       {/* مودال ثبت تخلف — فهرست فارسی به‌جای کدهای انگلیسی window.prompt */}
       {incidentFor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" dir="rtl">
-          <div className="w-full max-w-md rounded-2xl bg-white p-4 shadow-xl space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-black text-slate-900">ثبت گزارش تخلف — {incidentFor.studentName}</h2>
-              <button type="button" onClick={() => setIncidentFor(null)} aria-label="بستن"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">×</button>
-            </div>
+        <Modal open onClose={() => setIncidentFor(null)} title={`ثبت گزارش تخلف — ${incidentFor.studentName}`} dismissable={false}>
+          <div className="space-y-3">
             <label className="block text-xs font-bold text-slate-700">
               نوع تخلف
               <select value={incidentType} onChange={e => setIncidentType(e.target.value)}
@@ -652,7 +682,7 @@ export default function MonitorClient({ examId, initial }: { examId: number; ini
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

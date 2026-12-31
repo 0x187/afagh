@@ -176,7 +176,7 @@ export default function CouncilClient() {
  <tr><td colSpan={6} className="p-6 text-center text-slate-400">جلسه‌ای ثبت نشده.</td></tr>
  ) : meetings.map((m) => (
  <tr key={m.id} className="border-t border-slate-100 hover:bg-slate-50">
- <td className="p-2 text-slate-500">{m.id}</td>
+ <th scope="row" className="p-2 text-slate-500 font-normal">{m.id}</th>
  <td className="p-2 font-medium">{m.title}</td>
  <td className="p-2 text-xs">{toJalali(m.meetingDate)}</td>
  <td className="p-2 text-xs text-slate-500">{splitLines(m.members).length} نفر</td>
@@ -249,7 +249,7 @@ export default function CouncilClient() {
  <tr><td colSpan={8} className="p-6 text-center text-slate-400">مصوبه‌ای یافت نشد.</td></tr>
  ) : decisions.map((d) => (
  <tr key={d.id} className="border-t border-slate-100 hover:bg-slate-50">
- <td className="p-2 text-slate-500">{d.id}</td>
+ <th scope="row" className="p-2 text-slate-500 font-normal">{d.id}</th>
  <td className="p-2 text-xs">{d.meetingTitle}</td>
  <td className="p-2 text-xs">
  {d.studentId
@@ -373,7 +373,7 @@ function MeetingForm({ meeting, onClose, onSaved }: {
 
  <label className="block text-xs text-slate-500 space-y-1">
  <span className="block">تاریخ و ساعت برگزاری</span>
- <JalaliDateTimeInput value={meetingDate} onChange={setMeetingDate} showPicker={false} className="w-full" />
+ <JalaliDateTimeInput value={meetingDate} onChange={setMeetingDate} className="w-full" />
  </label>
 
  <label className="block text-xs text-slate-500 space-y-1">
@@ -531,8 +531,7 @@ function DecisionForm({ decision, meetings, onClose, onSaved }: {
 
  <label className="block text-xs text-slate-500 space-y-1">
  <span className="block">مهلت اجرا</span>
- <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)}
- className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <JalaliDateTimeInput value={deadline ? `${deadline}T00:00` : ''} onChange={(v) => setDeadline(v.slice(0,10))} withTime={false} className="w-full" />
  </label>
  </div>
  </Modal>

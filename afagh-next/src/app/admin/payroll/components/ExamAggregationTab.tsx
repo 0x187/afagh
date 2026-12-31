@@ -123,7 +123,7 @@ export default function ExamAggregationTab({ state, api }: Props) {
  <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-950 font-bold text-3xs">
  ✓ تحویل به استاد با QR
  </span>
- <span className="text-[9px] text-slate-500 block font-mono mt-0.5">
+ <span className="text-[12px] text-slate-500 block font-mono mt-0.5">
  مهلت نمره: {agg.gradeDeadline}
  </span>
  </div>

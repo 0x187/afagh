@@ -12,6 +12,7 @@
  *    خط JSON است و نباید در دیتابیس ذخیره شود.
  */
 import { z } from 'zod';
+import { parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -38,11 +39,9 @@ function clip(v: unknown): string {
 
 export async function POST(req: Request) {
   try {
-    const parsed = RumSample.safeParse(await req.json());
-    if (!parsed.success) {
-      // بدنهٔ نامعتبر — بی‌صدا رد می‌شود (مثل client-error).
-      return new Response(null, { status: 204 });
-    }
+    // بدنهٔ خراب/بزرگ/نامعتبر همیشه ۲۰۴ بی‌صدا می‌گیرد تا چرخهٔ reporting کلاینت نشکند.
+    const parsed = await parseJsonBody(req, RumSample);
+    if (!parsed.ok) return new Response(null, { status: 204 });
     const { route, lcp, cls, inp, mobile } = parsed.data;
     console.log(
       JSON.stringify({

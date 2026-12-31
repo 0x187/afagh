@@ -3,7 +3,8 @@ import { toJalaliDisplay } from '@/lib/shamsi';
 import ExportWordButton from '@/components/ExportWordButton';
 import { notFound } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
-import { getStudentFinance, computeFormulaTuition } from '@/lib/finance-engine';
+import { computeFormulaTuition } from '@/lib/finance-engine';
+import { getStudentFinanceForActor } from '../../actions/shared';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { buildTranscriptCourses } from '@/lib/transcript-courses';
 import PrintTranscriptButton from '@/components/PrintTranscriptButton';
@@ -13,6 +14,7 @@ import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
 import { getFinanceStatementApproval } from '@/lib/finance-approval';
 import StatementLinkButton from './StatementLinkButton';
 import FinanceStudentClient from './FinanceStudentClient';
+import SubHeader from '@/components/SubHeader';
 import { db } from '@/db';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { student_subject_fees, subject_fee_types, students } from '@/db/schema';
@@ -51,10 +53,9 @@ export default async function StudentFinancePage({ params, searchParams }: { par
   const flatView = sp?.format === 'flat';
 
   const currentUniversity = await getCurrentUniversity();
-const fin = await getStudentFinance(studentId, {
-    universityId: currentUniversity?.id,
-  });
-  if (!fin) notFound();
+const finRes = await getStudentFinanceForActor(studentId);
+  if (!finRes.ok) notFound();
+  const fin = finRes.finance;
 
   // فرمول تخصیص منطبق — برای هر ترم، تا کارشناس بداند مبنای محاسبه چیست
   const currentTerm = fin.terms.find((t) => t.isCurrent === 1) || fin.terms[0] || null;
@@ -126,49 +127,44 @@ const fin = await getStudentFinance(studentId, {
 
   return (
     <div className="space-y-4" dir="rtl">
-      {/* ── سربرگ premium (بدون دکمه‌های عملیاتی؛ آن‌ها زیر سربرگ با استایل خودشان) ── */}
-      <div className="print:hidden">
-        <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📄</span> کارنامهٔ مالی دانشجو</h1>
-              <p className="mt-1 text-xs text-emerald-50/90">
-                {student.fullName} — {student.studentCode || 'بدون شمارهٔ دانشجویی'}
-              </p>
+      <SubHeader
+        titleLevel={1}
+        printHidden={true}
+        title={<><span aria-hidden="true">📄</span> کارنامهٔ مالی دانشجو</>}
+        subtitle={<>{student.fullName} — {student.studentCode || 'بدون شمارهٔ دانشجویی'}</>}
+        controls={
+          <div className="flex flex-wrap items-center gap-2">
+            <PrintTranscriptButton orientation="portrait" />
+            <StatementLinkButton studentId={studentId} />
+            {/* نوع سند: الف = کارتی · ب = تخت و فشرده */}
+            <div className="flex overflow-hidden rounded-lg border border-slate-300 bg-slate-100 text-xs font-bold text-slate-700">
+              <Link prefetch={false}
+                href={`/admin/finance/student/${studentId}`}
+                className={!flatView ? 'inline-flex min-h-[44px] items-center bg-white px-3 py-1.5 text-slate-900 shadow-sm' : 'inline-flex min-h-[44px] items-center px-3 py-1.5 text-slate-700'}
+              >
+                نوع الف
+              </Link>
+              <Link prefetch={false}
+                href={`/admin/finance/student/${studentId}?format=flat`}
+                className={flatView ? 'inline-flex min-h-[44px] items-center border-r border-slate-300 bg-white px-3 py-1.5 text-slate-900 shadow-sm' : 'inline-flex min-h-[44px] items-center border-r border-slate-300 px-3 py-1.5 text-slate-700'}
+              >
+                نوع ب
+              </Link>
             </div>
+            {/* وضعیت تأیید برای چاپ معتبر */}
+            <span className={`inline-flex min-h-[44px] items-center rounded-lg border px-2.5 py-1.5 text-2xs font-bold ${approval ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-800'}`}>
+              {approval
+                ? `✅ تأییدشده برای چاپ معتبر${approval.trackingCode ? ` — ${approval.trackingCode}` : ''}`
+                : <><span aria-hidden="true">{"⏳"}</span>{" بدون تأیید کارشناس مالی (QR برای دانشجو غیرفعال)"}</>}
+            </span>
+            <ExportWordButton
+              targetSelector=".print-area"
+              fileName={`کارنامه-مالی-${student.studentCode ?? studentId}`}
+              label="📄 Word"
+            />
           </div>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <PrintTranscriptButton orientation="portrait" />
-          <StatementLinkButton studentId={studentId} />
-          {/* نوع سند: الف = کارتی · ب = تخت و فشرده */}
-          <div className="flex overflow-hidden rounded-lg border border-white/30 bg-white/10 text-xs font-bold text-white backdrop-blur">
-            <Link prefetch={false}
-              href={`/admin/finance/student/${studentId}`}
-              className={!flatView ? 'bg-white px-3 py-1.5 text-slate-900' : 'px-3 py-1.5 text-white/85 hover:bg-white/10'}
-            >
-              نوع الف
-            </Link>
-            <Link prefetch={false}
-              href={`/admin/finance/student/${studentId}?format=flat`}
-              className={flatView ? 'border-r border-white/30 bg-white px-3 py-1.5 text-slate-900' : 'border-r border-white/30 px-3 py-1.5 text-white/85 hover:bg-white/10'}
-            >
-              نوع ب
-            </Link>
-          </div>
-          {/* وضعیت تأیید برای چاپ معتبر */}
-          <span className={`rounded-lg border px-2.5 py-1.5 text-2xs font-bold ${approval ? 'border-emerald-400/50 bg-emerald-400/20 text-emerald-100' : 'border-amber-400/50 bg-amber-400/20 text-amber-100'}`}>
-            {approval
-              ? `✅ تأییدشده برای چاپ معتبر${approval.trackingCode ? ` — ${approval.trackingCode}` : ''}`
-              : <><span aria-hidden="true">{"⏳"}</span>{" بدون تأیید کارشناس مالی (QR برای دانشجو غیرفعال)"}</>}
-          </span>
-          <ExportWordButton
-            targetSelector=".print-area"
-            fileName={`کارنامه-مالی-${student.studentCode ?? studentId}`}
-            label="📄 Word"
-          />
-        </div>
-      </div>
+        }
+      />
 
       {/* ═══ بخش چاپ‌شدنی ═══ */}
       <div className="print-area space-y-4">

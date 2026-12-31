@@ -23,9 +23,19 @@ export async function examSystemUrl(path: string): Promise<string> {
   return base ? `${base}${path}` : '';
 }
 
+/** ارقام متن پیام را فارسی می‌کند (شمارهٔ دانشجویی، پرونده، نمره…) */
+function faDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+}
+
+/** عدد فارسی با جداکنندهٔ اعشار فارسی (۱۷٫۵) */
+function faNumText(value: string | number): string {
+  return faDigits(value).replace('.', '٫');
+}
+
 /** برچسب دانشجو برای متن پیام: «نام (شمارهٔ دانشجویی)» */
 export function examStudentLabel(name: string, studentCode?: string | null): string {
-  return studentCode ? `${name} (${studentCode})` : name;
+  return studentCode ? `${name} (${faDigits(studentCode)})` : name;
 }
 
 // ── ۱) اعتراض به نمره → استاد (اعم از آزمون آنلاین و درس/آزمون آفلاین) ──────
@@ -42,12 +52,12 @@ export type ObjectionToProfessorVars = {
 /** خلاصهٔ اعلان (زنگ + پیام‌رسان‌ها) برای استاد */
 export function objectionToProfessorText(v: ObjectionToProfessorVars): string {
   return [
-    `اعتراض به نمره — درس «${v.course}»${v.exam ? ` — آزمون «${v.exam}»` : ''}`,
+    `اعتراض جدید به نمرهٔ درس «${v.course}»${v.exam ? ` — آزمون «${v.exam}»` : ''}`,
     `دانشجو: ${v.student}`,
-    `شمارهٔ پرونده: #${v.caseId}`,
-    'برای مشاهدهٔ برگه، تصحیح مجدد آنلاین و ثبت پاسخ به سامانهٔ آموزشی مراجعه کنید:',
-    v.gradingUrl ? `صف تصحیح: ${v.gradingUrl}` : '',
-    v.reviewsUrl ? `اعتراض و بازبینی: ${v.reviewsUrl}` : '',
+    `شمارهٔ پروندهٔ اعتراض: ${faDigits(v.caseId)}`,
+    (v.gradingUrl || v.reviewsUrl) ? 'برای مشاهدهٔ اعتراض و ثبت پاسخ وارد سامانه شوید:' : '',
+    v.gradingUrl ? `تصحیح برگه: ${v.gradingUrl}` : '',
+    v.reviewsUrl ? `فهرست اعتراض‌ها: ${v.reviewsUrl}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -71,8 +81,8 @@ export function objectionAnsweredText(v: ObjectionAnsweredVars): string {
   return [
     `پاسخ استاد به اعتراض به نمره — درس «${v.course}»${v.exam ? ` — آزمون «${v.exam}»` : ''}`,
     `دانشجو: ${v.student}`,
-    `شمارهٔ پرونده: #${v.caseId}`,
-    'برای مشاهدهٔ پاسخ به سامانهٔ آموزشی مراجعه کنید:',
+    `شمارهٔ پروندهٔ اعتراض: ${faDigits(v.caseId)}`,
+    'برای مشاهدهٔ پاسخ وارد سامانه شوید:',
     v.pageUrl ?? '',
   ].filter(Boolean).join('\n');
 }
@@ -95,11 +105,10 @@ export type GradeFinalizedVars = {
 
 export function gradeFinalizedText(v: GradeFinalizedVars): string {
   return [
-    `نمرهٔ آزمون «${v.exam}» نهایی شد: ${v.score} از ${v.max}`,
+    `نمرهٔ آزمون «${v.exam}» نهایی شد: ${faNumText(v.score)} از ${faNumText(v.max)}`,
     `درس: «${v.course}»`,
     `دانشجو: ${v.student}`,
-    v.attemptId != null ? `کد تلاش: #${v.attemptId}` : '',
-    v.pageUrl ? `برای مشاهدهٔ نتیجه به سامانهٔ آموزشی مراجعه کنید:\n${v.pageUrl}` : '',
+    v.pageUrl ? `برای مشاهدهٔ نتیجه وارد سامانه شوید:\n${v.pageUrl}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -115,7 +124,7 @@ export type ResultsPublishedVars = {
 
 export function resultsPublishedText(v: ResultsPublishedVars): string {
   return [
-    `نمرات آزمون «${v.exam}» منتشر شد${v.percentage != null ? `: ${v.percentage}٪` : ''}`,
+    `نمرات آزمون «${v.exam}» منتشر شد${v.percentage != null ? `: ${faNumText(v.percentage)}٪` : ''}`,
     `درس: «${v.course}»`,
     `دانشجو: ${v.student}`,
     v.pageUrl ? `برای مشاهدهٔ نتیجه به سامانهٔ آموزشی مراجعه کنید:\n${v.pageUrl}` : '',
@@ -137,8 +146,8 @@ export function examSubmittedText(v: ExamSubmittedVars): string {
   return [
     `آزمون «${v.exam}» — درس «${v.course}»`,
     v.student ? `دانشجو: ${v.student}` : '',
-    `${v.how}${v.attemptId != null ? ` کد تلاش: #${v.attemptId}` : ''}`,
-    v.pageUrl ? `برای مشاهدهٔ آزمون به سامانهٔ آموزشی مراجعه کنید:\n${v.pageUrl}` : '',
+    v.how,
+    v.pageUrl ? `برای مشاهدهٔ آزمون وارد سامانه شوید:\n${v.pageUrl}` : '',
   ].filter(Boolean).join('\n');
 }
 

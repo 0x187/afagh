@@ -1,4 +1,13 @@
 /** برچسب‌های فارسی مشترک بین صفحه‌ها و کلاینت — بدون وابستگی. */
+import type { ReviewMatrix } from '@/lib/online-exam-types';
+
+/** پیش‌فرض ماتریس بازخورد برای آزمون تازه: پیش از بسته‌شدن نمره/کلید فاش نشود. */
+export const DEFAULT_REVIEW_MATRIX: ReviewMatrix = {
+  during: [],
+  immediate: ['OWN_ANSWER', 'FEEDBACK'],
+  open: ['OWN_ANSWER', 'FEEDBACK'],
+  closed: ['MARKS', 'CORRECTNESS', 'CORRECT_ANSWER', 'OWN_ANSWER', 'FEEDBACK', 'GENERAL_FEEDBACK', 'OVERALL_FEEDBACK'],
+};
 
 export const EXAM_TYPE_LABELS: Record<string, string> = {
   QUIZ: 'کوییز',
@@ -30,7 +39,7 @@ export const DELIVERY_LABELS: Record<string, string> = {
 export const STRUCTURE_LABELS: Record<string, string> = {
   LINEAR: 'خطی',
   SHUFFLED: 'تصادفی',
-  POOLED: 'استخر تصادفی',
+  POOLED: 'انتخاب تصادفی سؤال',
   SECTIONED: 'بخش‌دار',
   MULTI_FORM: 'چندفرمی',
 };

@@ -6,6 +6,7 @@ import { saveSettingsAction } from '@/lib/settings-actions';
 import { SECRET_MASK } from '@/lib/settings-shared';
 import { saveNotificationTemplate, sendTemplateTestMessage, type SavedTemplateRow } from './actions';
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 
 // ==========================================
 // INTERFACES & TYPES
@@ -605,88 +606,71 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
 
  return (
  <div className="space-y-4" dir="rtl">
- {/* Top Banner */}
- <div className="card bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-900 text-white p-5 rounded-3xl shadow-lg border border-indigo-800/40">
- <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
- <div className="flex items-center gap-3.5">
- <div className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-3xl shadow-inner">
- 
- <span aria-hidden="true">📨</span>
- </div>
- <div>
- <div className="flex items-center gap-2">
- <h1 className="font-black text-lg sm:text-xl tracking-tight">
- مرکز یکپارچه‌سازی وب‌سرویس‌ها، پیام‌رسان‌ها و درگاه‌های دانشگاه
- </h1>
- <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500 text-white shadow-xs">
- چندکاناله (Omni-Channel)
- </span>
- </div>
- <p className="text-xs text-indigo-200 mt-1">
- مدیریت قالب‌های پیامک، بات‌های بله و ایتا و تلگرام، درگاه شاپرک و وب‌سرویس‌های کلاس مجازی (BigBlueButton & Moodle)
- </p>
- </div>
- </div>
+       {/* Top Banner */}
+      <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        eyebrow={<span className="inline-flex flex-wrap items-center gap-2"><span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">چندکاناله (Omni-Channel)</span></span>}
+        title={<span className="flex items-center gap-2"><span aria-hidden="true">📨</span><span>مرکز یکپارچه‌سازی وب‌سرویس‌ها، پیام‌رسان‌ها و درگاه‌های دانشگاه</span></span>}
+        subtitle="مدیریت قالب‌های پیامک، بات‌های بله و ایتا و تلگرام، درگاه شاپرک و وب‌سرویس‌های کلاس مجازی (BigBlueButton & Moodle)"
+        controls={
+          <Link prefetch={false}
+            href="/admin/exams"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition"
+          >
+            <span><span aria-hidden="true">📝</span> بازگشت به امتحانات ←</span>
+          </Link>
+        }
+      />
 
- <div className="flex items-center gap-2">
- <Link prefetch={false}
- href="/admin/exams"
- className="px-3.5 py-2 rounded-xl bg-indigo-800 hover:bg-indigo-700 text-white font-bold text-xs border border-indigo-600/50 flex items-center gap-1.5 transition"
- >
- <span><span aria-hidden="true">📝</span> بازگشت به امتحانات ←</span>
- </Link>
- </div>
- </div>
+      {/* Global Nav Tabs */}
+      <div className="card !p-3 flex flex-wrap items-center gap-2 text-xs">
+        <button
+          onClick={() => setActiveTab('TEMPLATES')}
+          className={`min-h-[44px] px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
+            activeTab === 'TEMPLATES'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <span><span aria-hidden="true">📨</span> ۱. قالب‌های هوشمند پیامک و اعلانات</span>
+        </button>
 
- {/* Global Nav Tabs */}
- <div className="flex flex-wrap items-center gap-2 pt-4 mt-4 border-t border-indigo-800/60 text-xs">
- <button
- onClick={() => setActiveTab('TEMPLATES')}
- className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
- activeTab === 'TEMPLATES'
- ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
- : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
- }`}
- >
- <span><span aria-hidden="true">📨</span> ۱. قالب‌های هوشمند پیامک و اعلانات</span>
- </button>
+        <button
+          onClick={() => setActiveTab('MESSAGING_BOTS')}
+          className={`min-h-[44px] px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
+            activeTab === 'MESSAGING_BOTS'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <span><span aria-hidden="true">🤖</span> ۲. پیکربندی بات‌های پیام‌رسان (بله، ایتا، تلگرام، SMS)</span>
+        </button>
 
- <button
- onClick={() => setActiveTab('MESSAGING_BOTS')}
- className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
- activeTab === 'MESSAGING_BOTS'
- ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
- : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
- }`}
- >
- <span><span aria-hidden="true">🤖</span> ۲. تنظیمات بات‌های پیام‌رسان (بله، ایتا، تلگرام، SMS)</span>
- </button>
+        <button
+          onClick={() => setActiveTab('LMS_BBB')}
+          className={`min-h-[44px] px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
+            activeTab === 'LMS_BBB'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <span><span aria-hidden="true">🎓</span> ۳. پیکربندی کلاس مجازی (BigBlueButton &amp; Moodle)</span>
+        </button>
 
- <button
- onClick={() => setActiveTab('LMS_BBB')}
- className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
- activeTab === 'LMS_BBB'
- ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
- : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
- }`}
- >
- <span><span aria-hidden="true">💻</span> ۳. تنظیمات کلاس مجازی (BigBlueButton & Moodle)</span>
- </button>
+        <button
+          onClick={() => setActiveTab('SHAPARAK')}
+          className={`min-h-[44px] px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
+            activeTab === 'SHAPARAK'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+          }`}
+        >
+          <span><span aria-hidden="true">💳</span> ۴. پیکربندی درگاه پرداخت الکترونیک شاپرک</span>
+        </button>
+      </div>
 
- <button
- onClick={() => setActiveTab('SHAPARAK')}
- className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-1.5 ${
- activeTab === 'SHAPARAK'
- ? 'bg-emerald-500 text-slate-950 shadow-md font-black'
- : 'bg-indigo-900/60 text-indigo-200 hover:bg-indigo-800'
- }`}
- >
- <span><span aria-hidden="true">💳</span> ۴. تنظیمات درگاه پرداخت الکترونیک شاپرک</span>
- </button>
- </div>
- </div>
-
- {/* Toast Alert */}
+{/* Toast Alert */}
  {toastMessage && (
  <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in">
  <div className="flex items-center gap-2">
@@ -729,7 +713,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
  <div className="flex items-center justify-between">
  <span className="font-bold text-xs">{tmpl.title}</span>
  <span
- className={`text-[9px] px-2 py-0.5 rounded-full font-mono font-bold ${
+ className={`text-[12px] px-2 py-0.5 rounded-full font-mono font-bold ${
  isSelected ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-600'
  }`}
  >
@@ -891,7 +875,7 @@ export default function TemplateEngineClient({ settings, initialTemplates }: { s
 
  <div className="p-3.5 bg-slate-800 rounded-2xl rounded-tr-none text-xs text-white leading-relaxed font-medium space-y-1 border border-slate-700">
  <p>{renderedPreviewText}</p>
- <span className="text-[9px] text-slate-400 block text-left font-mono">هم‌اکنون · اعلان دانشگاه</span>
+ <span className="text-[12px] text-slate-400 block text-left font-mono">هم‌اکنون · اعلان دانشگاه</span>
  </div>
 
  <div className="flex items-center justify-between text-2xs text-slate-400 pt-1">

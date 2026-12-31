@@ -62,7 +62,7 @@ eq(
 
 // ── قابل‌ویرایش بودن ──
 eq('DRAFT قابل ویرایش است', isExamEditableStatus('DRAFT'), true);
-eq('PENDING_APPROVAL قابل ویرایش است', isExamEditableStatus('PENDING_APPROVAL'), true);
+eq('PENDING_APPROVAL قابل ویرایش نیست (منجمد تا تأیید یا لغو)', isExamEditableStatus('PENDING_APPROVAL'), false);
 eq('PUBLISHED قابل ویرایش نیست', isExamEditableStatus('PUBLISHED'), false);
 eq('RUNNING قابل ویرایش نیست', isExamEditableStatus('RUNNING'), false);
 eq('CLOSED قابل ویرایش نیست', isExamEditableStatus('CLOSED'), false);

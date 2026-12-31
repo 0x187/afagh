@@ -10,7 +10,7 @@
  * بخشی ISO/میلادی؛ پس هر دو پشتیبانی می‌شوند و هیچ تاریخ میلادی‌ای به کاربر
  * نمی‌رسد.
  */
-import { toJalaliFromDate, faDigits } from '@/lib/calendar';
+import { faDigits, formatJalaliDate, formatJalaliDateTime } from '@/lib/calendar';
 
 /** ارقام لاتین → فارسی (بدون تغییر مقدار) */
 export const faNum = (v: unknown): string =>
@@ -19,14 +19,10 @@ export const faNum = (v: unknown): string =>
 /** تاریخ/زمان شمسی از هر ورودی (شمسیِ آماده یا ISO/میلادی) */
 export function jalaliSmart(value: unknown, withTime = false): string {
   if (value === null || value === undefined || value === '') return '—';
+  if (value instanceof Date) return withTime ? formatJalaliDateTime(value) : formatJalaliDate(value);
   const raw = String(value).trim();
-  if (/^1[34]\d{2}[/\-]\d{1,2}[/\-]\d{1,2}/.test(raw)) return faDigits(raw.replace(/-/g, '/'));
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return faDigits(raw);
-  const { jy, jm, jd } = toJalaliFromDate(d);
-  const date = `${jy}/${String(jm).padStart(2, '0')}/${String(jd).padStart(2, '0')}`;
-  if (!withTime) return faDigits(date);
-  return faDigits(`${date} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+  if (!raw) return '—';
+  return withTime ? formatJalaliDateTime(raw) : formatJalaliDate(raw);
 }
 
 export type ReportCellFormat = 'DATE' | 'DATETIME' | 'MONEY' | 'AMOUNT' | 'NUMBER' | 'YEAR' | undefined;

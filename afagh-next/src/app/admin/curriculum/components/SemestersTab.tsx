@@ -111,7 +111,7 @@ export default function SemestersTab() {
  : badge.tone === 'blue' ? 'bg-sky-100 text-sky-900' : 'bg-amber-100 text-rose-700';
  return (
  <div
- className={`mt-0.5 text-[9px] font-extrabold leading-tight rounded px-1.5 py-0.5 ${toneCls}`}
+ className={`mt-0.5 text-[12px] font-extrabold leading-tight rounded px-1.5 py-0.5 ${toneCls}`}
  title={warns.map(dependencyWarningText).join('\n')}
  >
  {badge.icon} {badge.label}
@@ -263,7 +263,7 @@ export default function SemestersTab() {
  <div className="flex items-center justify-between">
  <span className="font-black text-emerald-950 text-xs">
  {summer ? <><span aria-hidden="true">{"☀️"}</span>{" تابستان"}</> : `ترم ${faNum(sem)}`}
- {overflow && <span className="mr-1 rounded bg-slate-200 px-1.5 py-0.5 text-[9px] text-slate-600">خارج چارت</span>}
+ {overflow && <span className="mr-1 rounded bg-slate-200 px-1.5 py-0.5 text-[12px] text-slate-600">خارج چارت</span>}
  </span>
  <span className={`text-3xs font-black px-2 py-0.5 rounded-full ${over ? 'bg-rose-200 text-rose-900' : summer ? 'bg-amber-200 text-amber-900' : 'bg-emerald-200 text-emerald-900'}`}>
  {faNum(units)} واحد
@@ -392,12 +392,12 @@ export default function SemestersTab() {
  </thead>
  <tbody>
  <tr>
- <td className="border border-slate-400 px-1 py-0.5 text-center font-bold">تعداد دروس</td>
+ <th scope="row" className="border border-slate-400 px-1 py-0.5 text-center font-bold">تعداد دروس</th>
  {typeSummary.map(r => <td key={r.role} className="border border-slate-400 px-1 py-0.5 text-center">{faNum(r.count)}</td>)}
  <td className="border border-slate-400 px-1 py-0.5 text-center font-extrabold">{faNum(typeSummary.reduce((s, r) => s + r.count, 0))}</td>
  </tr>
  <tr>
- <td className="border border-slate-400 px-1 py-0.5 text-center font-bold">واحد</td>
+ <th scope="row" className="border border-slate-400 px-1 py-0.5 text-center font-bold">واحد</th>
  {typeSummary.map(r => <td key={r.role} className="border border-slate-400 px-1 py-0.5 text-center">{faNum(r.units)}</td>)}
  <td className="border border-slate-400 px-1 py-0.5 text-center font-extrabold">{faNum(typeSummary.reduce((s, r) => s + r.units, 0))}</td>
  </tr>

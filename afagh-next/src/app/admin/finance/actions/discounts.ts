@@ -7,6 +7,7 @@ import { audit_logs, student_discounts, student_ledger, student_sponsorships, tu
 import { requireRole, getSessionUser } from '@/lib/auth';
 import { assertServerActionOrigin, requireStudentScope } from '@/lib/security';
 import { toNum } from '@/lib/finance-rules';
+import { DEBT_LEDGER_TYPES, ledgerTypesCsv } from '@/lib/ledger-balance';
 import { safeRials } from '@/lib/money';
 import { appendAudit } from '@/lib/audit';
 import { FINANCE, clean, money, num, revalidateStudent, requireStudentUni, assertRowUni, uniScopeOf, currentUni } from './shared';
@@ -23,7 +24,7 @@ type CapTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * بررسی بردار نامحدود (مبالغ ثابت) را در لحظهٔ تأیید مهار می‌کند.
  */
 async function discountSponsorshipCapTx(tx: CapTx, studentId: number, termId: number): Promise<{ charges: number; fixedApproved: number } | null> {
-  const ch = await tx.execute(sql`SELECT COALESCE(SUM(("amount")::numeric), 0) AS "s" FROM student_ledger WHERE "studentId" = ${studentId} AND "termId" = ${termId} AND "transactionType" IN ('TUITION_CHARGE', 'CHARGE') AND ("amount")::numeric > 0`);
+  const ch = await tx.execute(sql`SELECT COALESCE(SUM(("amount")::numeric), 0) AS "s" FROM student_ledger WHERE "studentId" = ${studentId} AND "termId" = ${termId} AND "transactionType" IN (${sql.raw(ledgerTypesCsv(DEBT_LEDGER_TYPES))}) AND ("amount")::numeric > 0`);
   const charges = Number((ch.rows[0] as { s?: unknown } | undefined)?.s ?? 0);
   if (!Number.isFinite(charges)) return null;
   const d = await tx.execute(sql`SELECT COALESCE(SUM(("amount")::numeric), 0) AS "s" FROM student_discounts WHERE "studentId" = ${studentId} AND "termId" = ${termId} AND status = 'APPROVED' AND kind = 'FIXED'`);

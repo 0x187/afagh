@@ -170,8 +170,8 @@ export default function WeeklyMatrixTab() {
   <div className="flex items-center justify-between font-extrabold text-xs">
   <span>{offering.title}</span>
   <div className="flex items-center gap-1">
-  {schedule.weekType === 'EVEN' && <span className="text-[9px] px-1 py-0.2 rounded bg-cyan-700 text-white font-bold">هفته زوج</span>}
-  {schedule.weekType === 'ODD' && <span className="text-[9px] px-1 py-0.2 rounded bg-amber-600 text-white font-bold">هفته فرد</span>}
+  {schedule.weekType === 'EVEN' && <span className="text-[12px] px-1 py-0.2 rounded bg-cyan-700 text-white font-bold">هفته زوج</span>}
+  {schedule.weekType === 'ODD' && <span className="text-[12px] px-1 py-0.2 rounded bg-amber-600 text-white font-bold">هفته فرد</span>}
   <span className="px-1.5 py-0.5 rounded bg-indigo-900 text-white text-3xs">
   گروه {faNum(offering.groupNumber)}
   </span>

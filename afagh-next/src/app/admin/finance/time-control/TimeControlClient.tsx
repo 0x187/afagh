@@ -123,12 +123,12 @@ export default function TimeControlClient({ initial }: { initial: LockState }) {
 
           <label className={labelCls}>
             <span>آغاز دوره (تاریخ و ساعت)</span>
-            <JalaliDateTimeInput className="w-full" value={opensAt} onChange={setOpensAt} showPicker={false} />
+            <JalaliDateTimeInput className="w-full" value={opensAt} onChange={setOpensAt} />
           </label>
 
           <label className={labelCls}>
             <span>پایان دوره (تاریخ و ساعت)</span>
-            <JalaliDateTimeInput className="w-full" value={closesAt} onChange={setClosesAt} showPicker={false} />
+            <JalaliDateTimeInput className="w-full" value={closesAt} onChange={setClosesAt} />
           </label>
         </div>
 

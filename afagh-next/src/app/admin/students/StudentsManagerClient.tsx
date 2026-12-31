@@ -31,15 +31,8 @@ import {
  type ProfileDraft,
 } from './profile/profile-draft';
 
-import { doPrintTranscript } from '@/components/print-transcript';
+import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import { formatJalaliDateTime } from '@/lib/calendar';
-
-export { doPrintTranscript };
-
-/**
- * چاپ مستقیم همان نمای روی صفحه (WYSIWYG) — پیاده‌سازی در
- * `@/components/print-transcript` است تا کارنامهٔ مالی هم همان رفتار را داشته باشد.
- */
 
 /**
  * میان‌برهای «امور اساتید و آموزش» — فقط مسیر‌های واقعیِ ثبت‌شده در
@@ -170,6 +163,9 @@ export default function StudentsManagerClient(props: {
  const [staffQuery, setStaffQuery] = useState('');
  const [staffTotal, setStaffTotal] = useState<number | null>(null);
  const staffRequestedRef = useRef(false);
+ // اسکرول جدول نتیجه به دید کاربر بعد از جستجو (نتیجه زیر فولد گم نشود)
+ const staffTableWrapRef = useRef<HTMLDivElement | null>(null);
+ const studentsTableWrapRef = useRef<HTMLDivElement | null>(null);
  const [searchQuery, setSearchQuery] = useState<string>(props.pagination?.q ?? '');
  const [toastMsg, setToastMsg] = useState<string>('');
  /* دیالوگ تأییدِ استایل‌دار به‌جای `window.confirm` بومی — برای عملیات
@@ -881,6 +877,36 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  const staffTable = useClientTable(staffQueryFiltered, STAFF_COLS);
  const filteredStaff = staffTable.visible;
 
+ // نتیجهٔ جستجو را به دید بیاور: اگر جدول زیر فولد بود، بالای جدول اسکرول کن
+ // (گزارش کاربر: «میاره بعد پایین صفحه گم میشه» — ردیف زیر viewport می‌افتاد).
+ useEffect(() => {
+   if (!staffQuery.trim() || staffLoading || filteredStaff.length === 0) return;
+   const el = staffTableWrapRef.current;
+   if (!el) return;
+   const r = el.getBoundingClientRect();
+   if (r.top > window.innerHeight * 0.55) {
+     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+   }
+   // فقط وقتی عبارت جستجو تثبیت شد (پایان debounce/واکشی)؛ تغییر طول نتایج هم کافی است
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [staffQuery, staffLoading, filteredStaff.length]);
+
+ // هر تغییر فیلتر/جست‌وجوی دانشجویان (چیپ وضعیت، مقطع، فیلتر ستون، جست‌وجو) جدول نتیجه را به دید می‌آورد
+ useEffect(() => {
+   const hasQuery = Boolean(
+     (pg?.q ?? '').trim() || (pg?.f_name ?? '').trim() || (pg?.f_code ?? '').trim() ||
+     (pg?.f_major ?? '').trim() || (pg?.f_year ?? '').trim() ||
+     (pg?.status && pg.status !== 'ALL') || Number(pg?.degree ?? 0) !== 0,
+   );
+   if (!hasQuery) return;
+   const el = studentsTableWrapRef.current;
+   if (!el) return;
+   const r = el.getBoundingClientRect();
+   if (r.top > window.innerHeight * 0.55) {
+     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+   }
+ }, [pg]);
+
  return (
  <div className="space-y-4 font-sans text-xs text-slate-900">
  
@@ -893,7 +919,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </span>
  <button
  onClick={() => setMainView('students')}
- className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+ className={`min-h-[44px] px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
  mainView === 'students' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200'
  }`}
  >
@@ -903,7 +929,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
 
  <button
  onClick={() => setMainView('professors')}
- className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+ className={`min-h-[44px] px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
  mainView === 'professors' ? 'bg-indigo-600 text-white shadow' : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200'
  }`}
  >
@@ -913,7 +939,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
 
  <button
  onClick={() => setMainView('quick_menu')}
- className={`px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
+ className={`min-h-[44px] px-3 py-1.5 rounded-lg font-bold transition-all flex items-center gap-1.5 ${
  mainView === 'quick_menu' ? 'bg-amber-600 text-white shadow' : 'bg-slate-700/80 hover:bg-slate-700 text-slate-200'
  }`}
  >
@@ -943,7 +969,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="flex flex-wrap items-center gap-1 border-b border-slate-400 pb-1 text-slate-800">
  <button
  onClick={() => setStuTab('list')}
- className={`px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
+ className={`min-h-[44px] px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
  stuTab === 'list' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
@@ -952,7 +978,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </button>
  <button
  onClick={() => setStuTab('info_combined')}
- className={`px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
+ className={`min-h-[44px] px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
  stuTab === 'info_combined' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
@@ -961,7 +987,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </button>
  <button
  onClick={() => setStuTab('transcript')}
- className={`px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
+ className={`min-h-[44px] px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
  stuTab === 'transcript' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-emerald-50 border-transparent hover:bg-emerald-100 text-emerald-900'
  }`}
  >
@@ -972,7 +998,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <button
  type="button"
  onClick={() => router.push(`/admin/finance/student/${currentStudent.id}`)}
- className="px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors bg-emerald-50 border-transparent hover:bg-emerald-100 text-emerald-900"
+ className="min-h-[44px] px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors bg-emerald-50 border-transparent hover:bg-emerald-100 text-emerald-900"
  >
  
  <span aria-hidden="true">📄</span> کارنامهٔ مالی
@@ -1093,24 +1119,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </>
  )}
  {transcript && transcript.length > 0 && (
- <button
- onClick={() => doPrintTranscript('landscape', { bw: printOptions.printBw !== false })}
- className="px-2.5 py-1 rounded-lg text-2xs font-bold bg-emerald-700 text-white hover:bg-emerald-800"
- title="چاپ کارنامه در کاغذ افقی (فرمت سما: ۳ نیمسال کنار هم)"
- >
- 
- <span aria-hidden="true">🖨️</span> چاپ افقی
- </button>
- )}
- {transcript && transcript.length > 0 && (
- <button
- onClick={() => doPrintTranscript('portrait', { bw: printOptions.printBw !== false })}
- className="px-2.5 py-1 rounded-lg text-2xs font-bold bg-teal-700 text-white hover:bg-teal-800"
- title="چاپ کارنامه در کاغذ عمودی (نیمسال‌ها زیر هم)"
- >
- 
- <span aria-hidden="true">🖨️</span> چاپ عمودی
- </button>
+ <PrintTranscriptButton orientation="landscape" bw={printOptions.printBw !== false} />
  )}
  {transcript && transcript.length > 0 && (
  <ExportWordButton
@@ -1120,6 +1129,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  className="rounded-lg bg-sky-700 px-2.5 py-1 text-2xs font-bold text-white hover:bg-sky-800"
  />
  )}
+
  </div>
  {props.issuerName && (
  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-slate-200 pt-1.5 text-3xs text-slate-600">
@@ -1241,7 +1251,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <tbody>
  {transcript.map((r, i) => (
  <tr key={i} className="border-b border-slate-200 hover:bg-slate-50">
- <td className="p-1.5 font-mono" dir="ltr">{r.termCode}</td>
+ <th scope="row" className="p-1.5 font-mono text-right font-normal" dir="ltr">{r.termCode}</th>
  <td className="p-1.5 font-mono" dir="ltr">{r.courseCode}</td>
  <td className="p-1.5" dir="auto">{r.courseTitle}</td>
  <td className="p-1.5 text-center font-mono">{r.units ?? '—'}</td>
@@ -1310,11 +1320,11 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  placeholder="جستجو: نام و نام خانوادگی (حتی با هم)، شماره دانشجویی یا کد ملی..."
  value={searchQuery}
  onChange={e => setSearchQuery(e.target.value)}
- className="w-full max-w-md bg-slate-50 border border-slate-300 rounded px-3 py-1.5 text-xs"
+ className="w-full max-w-md min-h-[44px] bg-slate-50 border border-slate-300 rounded px-3 py-1.5 text-xs"
  />
- <button type="submit" className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded">جستجو</button>
+ <button type="submit" className="min-h-[44px] px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded">جستجو</button>
  {(pg?.q || pg?.status !== 'ALL' || (pg?.degree ?? 0) > 0 || pg?.sort || pg?.f_code || pg?.f_name || pg?.f_nc || pg?.f_major || pg?.f_year) && (
- <button type="button" onClick={clearStuFilters} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs rounded"><span aria-hidden="true">✖</span> پاک‌سازی فیلتر</button>
+ <button type="button" onClick={clearStuFilters} className="min-h-[44px] px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs rounded"><span aria-hidden="true">✖</span> پاک‌سازی فیلتر</button>
  )}
  <span className="text-xs text-slate-500 mr-auto">{(pg?.total ?? props.students.length).toLocaleString('fa-IR')} پرونده</span>
  </form>
@@ -1322,7 +1332,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200">
  <button
  onClick={() => { setBulkOpen(true); setBulkScope('student'); setBulkPass(''); }}
- className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold"
+ className="min-h-[44px] px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold"
  title="تعیین یک رمز واحد برای همهٔ دانشجویان/اساتید فعال وب (فقط مدیر سیستم)"
  >
  
@@ -1334,12 +1344,12 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  {/* چیپ‌های وضعیت — در موبایل پنهان پنهان شده می‌شود */}
  <div className="flex flex-wrap items-center gap-1.5 text-2xs">
  <div className="hidden flex-wrap items-center gap-1.5 md:flex">
- <button onClick={() => nav({ status: 'ALL' })} className={`px-2.5 py-1 rounded-full border font-bold ${(!pg || pg.status === 'ALL') ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 border-slate-300 hover:bg-slate-100'}`}>
+ <button onClick={() => nav({ status: 'ALL' })} className={`inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-full border font-bold ${(!pg || pg.status === 'ALL') ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 border-slate-300 hover:bg-slate-100'}`}>
  همه ({(props.statusCounts ?? []).reduce((a, c) => a + c.n, 0).toLocaleString('fa-IR')})
  </button>
  {(props.statusCounts ?? []).map(c => (
  <button key={c.status} onClick={() => nav({ status: c.status })} title={c.status}
- className={`px-2.5 py-1 rounded-full border font-bold ${pg?.status === c.status ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 border-slate-300 hover:bg-slate-100'}`}>
+ className={`inline-flex min-h-[36px] items-center px-2.5 py-1 rounded-full border font-bold ${pg?.status === c.status ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 border-slate-300 hover:bg-slate-100'}`}>
  {studentStatusFa(c.status)} <span className="opacity-70">({c.n.toLocaleString('fa-IR')})</span>
  </button>
  ))}
@@ -1347,24 +1357,26 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <select
  value={pg?.degree ?? 0}
  onChange={e => nav({ degree: e.target.value })}
- className="mr-auto bg-slate-50 border border-slate-300 rounded px-2 py-1 text-2xs"
+ className="min-h-[44px] mr-auto bg-slate-50 border border-slate-300 rounded px-2 py-1 text-2xs"
  >
  <option value={0}>همه مقاطع</option>
  {(props.degrees ?? []).map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
  </select>
  </div>
 
+
+
  <div className="flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
  <button
  onClick={applyStuFilters}
- className="min-h-8 px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded"
+ className="min-h-[44px] px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded"
  >
  اعمال فیلتر ستون‌ها
  </button>
  <span className="text-3xs text-slate-500">فیلتر هر ستون با نوشتن و Enter هم اعمال می‌شود.</span>
  </div>
 
- <div className="mc-desktop overflow-x-auto border border-slate-300 rounded">
+ <div ref={studentsTableWrapRef} style={{ scrollMarginTop: 'calc(var(--app-header-h, 72px) + 8px)' }} className="mc-desktop overflow-x-auto border border-slate-300 rounded">
  <table className="dt-head w-full min-w-[760px] table-fixed text-right text-xs rt rt--scroll">
  <caption className="sr-only">فهرست دانشجویان</caption>
    <colgroup>
@@ -1380,7 +1392,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <tr className="bg-slate-100">
  <ServerTh label="شماره دانشجویی" sortKey="studentCode" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('studentCode')} filter={stuFilters.f_code} onFilter={v => setStuFilters(f => ({ ...f, f_code: v }))} onApply={applyStuFilters} />
  <ServerTh label="نام و نام خانوادگی" sortKey="name" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('name')} filter={stuFilters.f_name} onFilter={v => setStuFilters(f => ({ ...f, f_name: v }))} onApply={applyStuFilters} />
- <ServerTh label="کد ملی" sortKey="nc" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('nc')} filter={stuFilters.f_nc} onFilter={v => setStuFilters(f => ({ ...f, f_nc: v }))} onApply={applyStuFilters} />
+ <ServerTh label="کد ملی" filter={stuFilters.f_nc} onFilter={v => setStuFilters(f => ({ ...f, f_nc: v }))} onApply={applyStuFilters} filterPlaceholder="۱۰ رقم دقیق" />
  <ServerTh label="رشته" sortKey="major" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('major')} filter={stuFilters.f_major} onFilter={v => setStuFilters(f => ({ ...f, f_major: v }))} onApply={applyStuFilters} />
  <ServerTh label="مقطع" sortKey="degree" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('degree')} />
  <ServerTh label="سال ورود" sortKey="year" activeKey={stuSortKey || null} dir={(stuSortDir as 'asc' | 'desc') ?? 'asc'} onSort={() => toggleStuSort('year')} filter={stuFilters.f_year} onFilter={v => setStuFilters(f => ({ ...f, f_year: v }))} onApply={applyStuFilters} />
@@ -1390,11 +1402,11 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <tbody>
  {props.students.map((s) => (
  <tr key={s.id} className="border-b border-slate-200 hover:bg-slate-50">
-  <td className="p-2 font-mono font-bold whitespace-nowrap tabular-nums" dir="ltr">
+  <th scope="row" className="p-2 font-mono font-bold whitespace-nowrap tabular-nums" dir="ltr">
     <button type="button" onClick={() => void openStudent(s.id)} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" title="نمایش پرونده">
       {s.studentCode}
     </button>
-  </td>
+  </th>
  <td className="p-2 font-bold truncate" dir="auto" title={`${s.firstName} ${s.lastName}`.trim()}>{s.firstName} {s.lastName}</td>
  <td className="p-2 font-mono whitespace-nowrap tabular-nums" dir="ltr">{s.nationalCode}</td>
  <td className="p-2 truncate" dir="auto" title={s.majorName || ''}>{s.majorName}</td>
@@ -1420,11 +1432,13 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
   <MobileCardList<StudentItem>
   rows={props.students}
   columns={[
-  { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (s) => `${s.firstName} ${s.lastName}`.trim() || '—' },
-  { key: 'studentCode', label: 'شماره دانشجویی', subtitle: true, render: (s) => (
-    <button type="button" onClick={() => void openStudent(s.id)} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" dir="ltr">
-      {s.studentCode || '—'}
+  { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (s) => (
+    <button type="button" onClick={() => void openStudent(s.id)} className="inline-flex min-h-[44px] items-center text-right font-black text-indigo-900 underline-offset-4 hover:underline">
+      {`${s.firstName} ${s.lastName}`.trim() || '—'}
     </button>
+  ) },
+  { key: 'studentCode', label: 'شماره دانشجویی', subtitle: true, render: (s) => (
+    <span className="tabular-nums font-bold text-slate-600">{s.studentCode || '—'}</span>
   ) },
   ]}
   getKey={(s) => s.id}
@@ -1435,9 +1449,9 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  {/* صفحه‌بندی */}
  {pg && pg.totalPages > 1 && (
  <div className="flex items-center justify-center gap-2 text-xs">
- <button disabled={pg.page <= 1} onClick={() => nav({ page: String(pg.page - 1) })} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50">قبلی <span aria-hidden="true">▶</span></button>
+ <button disabled={pg.page <= 1} onClick={() => nav({ page: String(pg.page - 1) })} className="min-h-[44px] min-w-[44px] px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50">قبلی <span aria-hidden="true">▶</span></button>
  <span className="font-bold text-slate-700">صفحه {pg.page.toLocaleString('fa-IR')} از {pg.totalPages.toLocaleString('fa-IR')}</span>
- <button disabled={pg.page >= pg.totalPages} onClick={() => nav({ page: String(pg.page + 1) })} className="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50"><span aria-hidden="true">◀</span> بعدی</button>
+ <button disabled={pg.page >= pg.totalPages} onClick={() => nav({ page: String(pg.page + 1) })} className="min-h-[44px] min-w-[44px] px-3 py-1.5 bg-white border border-slate-300 rounded font-bold disabled:opacity-40 hover:bg-slate-50"><span aria-hidden="true">◀</span> بعدی</button>
  </div>
  )}
  <p className="text-3xs text-slate-400 text-center">ناوبری پرونده (قبلی/بعدی) در محدوده همین صفحه (۵۰ رکورد) است — برای پرونده خاص، جست‌وجو کنید.</p>
@@ -1466,7 +1480,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  setProfTab('list');
  })();
  }}
- className={`px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
+ className={`min-h-[44px] px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
  profTab === 'list' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
@@ -1475,7 +1489,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </button>
  <button
  onClick={() => setProfTab('info_combined')}
- className={`px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
+ className={`min-h-[44px] px-3 py-1.5 font-bold rounded-t-md border-t border-x transition-colors ${
  profTab === 'info_combined' ? 'bg-white border-slate-400 text-indigo-950 shadow-sm' : 'bg-slate-300 border-transparent hover:bg-slate-100'
  }`}
  >
@@ -1547,18 +1561,27 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  placeholder="جستجو بر اساس کد پرسنلی، کد ملی یا نام استاد..."
  value={staffQuery}
  onChange={e => { setStaffQuery(e.target.value); setStaffVisible(100); }}
- className="w-full max-w-md bg-slate-50 border border-slate-300 rounded px-3 py-1.5 text-xs"
+ className="w-full max-w-md min-h-[44px] bg-slate-50 border border-slate-300 rounded px-3 py-1.5 text-xs"
  />
  <div className="flex items-center gap-2">
- <select value={staffTypeFilter} onChange={e => { setStaffTypeFilter(e.target.value); setStaffVisible(100); }} className="bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-xs">
+ {/* فیلتر سمت به‌صورت منوی جمع‌شونده — فقط وقتی لازم است باز می‌شود تا ردیف کنترل‌ها جا نگیرد */}
+ <details className="relative">
+ <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 rounded bg-slate-50 border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 [&::-webkit-details-marker]:hidden">
+ فیلتر سمت‌ها: {{ ALL: 'همه', EDU: 'استاد / هیئت علمی', ADMIN: 'کارشناس / اداری', OTHER: 'سایر سمت‌ها' }[staffTypeFilter] ?? 'همه'}
+ <span aria-hidden="true">▾</span>
+ </summary>
+ <div className="absolute inset-inline-start-0 top-full z-30 mt-1 min-w-[190px] rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+ <select value={staffTypeFilter} onChange={e => { setStaffTypeFilter(e.target.value); setStaffVisible(100); }} className="min-h-[44px] w-full bg-slate-50 border border-slate-300 rounded px-2 py-1.5 text-xs" aria-label="فیلتر بر اساس سمت">
  <option value="ALL">همهٔ سمت‌ها</option>
  <option value="EDU">استاد / هیئت علمی</option>
  <option value="ADMIN">کارشناس / اداری</option>
  <option value="OTHER">سایر سمت‌ها</option>
  </select>
+ </div>
+ </details>
  <button
  onClick={() => { setCsf({ nc: '', fn: '', ln: '', father: '', bcn: '', gender: '', mobile: '', email: '', code: '', type: '' }); setCreateStaffMsg(''); setCreateStaffOpen(true); }}
- className="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold whitespace-nowrap"
+ className="min-h-[44px] px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold whitespace-nowrap"
  >
  ＋ استاد / کارمند جدید
  </button>
@@ -1566,7 +1589,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  </div>
  </div>
 
- <div className="mc-desktop overflow-x-auto border border-slate-300 rounded">
+ <div ref={staffTableWrapRef} style={{ scrollMarginTop: 'calc(var(--app-header-h, 72px) + 8px)' }} className="mc-desktop overflow-x-auto border border-slate-300 rounded">
  <table className="dt-head w-full min-w-[900px] table-fixed text-right text-xs rt rt--scroll">
  <caption className="sr-only">فهرست استادان و کارکنان</caption>
    <colgroup>
@@ -1596,11 +1619,11 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  <tbody>
    {filteredStaff.slice(0, staffVisible).map((st, idx) => (
   <tr key={st.id} className="border-b border-slate-200 hover:bg-slate-50">
-  <td className="p-2 font-mono font-bold whitespace-nowrap" dir="ltr">
+  <th scope="row" className="p-2 font-mono font-bold whitespace-nowrap" dir="ltr">
     <button type="button" onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" title="نمایش پرونده">
       {st.staffCode}
     </button>
-  </td>
+  </th>
  <td className="p-2 font-bold break-words" dir="auto">{st.firstName} {st.lastName}</td>
  <td className="p-2 font-mono whitespace-nowrap" dir="ltr">{st.nationalCode}</td>
  <td className="p-2" dir="auto">{st.departmentName && st.departmentName !== '—' ? st.departmentName : '—'}</td>
@@ -1616,11 +1639,13 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
   <MobileCardList<StaffItem>
   rows={filteredStaff.slice(0, staffVisible)}
   columns={[
-  { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (st) => `${st.firstName} ${st.lastName}`.trim() || '—' },
-  { key: 'staffCode', label: 'کد استاد', subtitle: true, render: (st) => (
-    <button type="button" onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))} className="inline-flex min-h-[44px] items-center font-mono font-bold text-indigo-800 underline-offset-2 hover:underline" dir="ltr">
-      {st.staffCode || '—'}
+  { key: 'name', label: 'نام و نام خانوادگی', title: true, render: (st) => (
+    <button type="button" onClick={() => void selectStaff(staffList.findIndex(x => x.id === st.id))} className="inline-flex min-h-[44px] items-center text-right font-black text-indigo-900 underline-offset-4 hover:underline">
+      {`${st.firstName} ${st.lastName}`.trim() || '—'}
     </button>
+  ) },
+  { key: 'staffCode', label: 'کد استاد', subtitle: true, render: (st) => (
+    <span className="tabular-nums font-bold text-slate-600">{st.staffCode || '—'}</span>
   ) },
   ]}
   getKey={(st) => st.id}
@@ -2011,7 +2036,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  )}
  >
  <form id="roles-form" onSubmit={handleSaveRoles} className="space-y-3 text-xs">
- <p className="text-[10.5px] text-slate-500 leading-relaxed">
+ <p className="text-xs text-slate-500 leading-relaxed">
  نقش‌های تعریف‌شده را تیک بزنید/بردارید (کارشناس مالی، کارشناس آموزش، مدیر گروه، …). برای تعریف نقش جدید به صفحهٔ{' '}
  <a href="/admin/permissions" className="font-bold text-indigo-700 underline">مدیریت سطوح دسترسی و نقش‌ها</a> بروید.
  </p>
@@ -2061,7 +2086,7 @@ getTranscript(currentStudent.id).then(r => { setTranscript(r); }).catch(e => { c
  )}
  >
  <form id="create-staff-form" onSubmit={handleCreateStaff} className="space-y-3 text-xs">
- <p className="text-[10.5px] text-slate-500 leading-relaxed">
+ <p className="text-xs text-slate-500 leading-relaxed">
  حساب کاربری ساخته می‌شود (ورود اولیه با <b>کد ملی</b> + تغییر اجباری رمز). پس از ثبت، از <b>ستون «نقش‌ها»</b> در همین صفحه یا صفحهٔ استاد و کارکنان، تخصص هر کارشناس را تعیین کنید.
  </p>
  <div className="grid grid-cols-2 gap-3">

@@ -5,6 +5,7 @@ import { db, withUserRls } from '@/db';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { calculateOfficialGpaBreakdown, getRegulationConfig } from '@/lib/regulations-engine';
 import { maskNationalCode, issueTranscriptToken, issuerUserIdOfRequest } from '@/lib/verification';
+import { decryptPii } from '@/lib/pii';
 import { getPublicBaseUrl, getSetting, getBool } from '@/lib/settings';
 import { THESIS_SETTING_KEYS } from '@/lib/thesis/types';
 import { qrSvg } from '@/lib/qr';
@@ -49,28 +50,30 @@ export default async function TranscriptView({
   // ── دانش‌آموختهٔ چندمقطعی: یک کاربر می‌تواند چند پرونده داشته باشد
   //    (کاردانی + کارشناسی + ارشد). کارنامهٔ هر مقطع باید جدا و درست بیاید،
   //    و QR هر کارنامه هم همان پرونده را در خود نهفته دارد.
-  const myRecords = await db
-    .select({
+  const myRecords = await withUserRls(user.id, (tx) =>
+    tx.select({
       id: students.id,
       studentCode: students.studentCode,
       status: students.status,
       degreeTitle: degree_level_configs.title,
       entryYear: students.entryYear,
     })
-    .from(students)
-    .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
-    .where(eq(students.userId, user.id))
-    .orderBy(desc(students.entryYear), desc(students.id));
+      .from(students)
+      .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
+      .where(eq(students.userId, user.id))
+      .orderBy(desc(students.entryYear), desc(students.id)),
+  );
 
   const sp = await searchParams;
   const wantedRecordId = Number(sp?.record ?? 0) || 0;
   let active = picked;
   if (wantedRecordId && wantedRecordId !== picked.id && myRecords.some(r => r.id === wantedRecordId)) {
-    const [alt] = await db
-      .select()
-      .from(students)
-      .where(and(eq(students.id, wantedRecordId), eq(students.userId, user.id)))
-      .limit(1);
+    const [alt] = await withUserRls(user.id, (tx) =>
+      tx.select()
+        .from(students)
+        .where(and(eq(students.id, wantedRecordId), eq(students.userId, user.id)))
+        .limit(1),
+    );
     if (alt) active = alt;
   }
   const me = active;
@@ -81,7 +84,9 @@ export default async function TranscriptView({
   const universityLogo = uniRow?.logoUrl || (await getSetting('UNIVERSITY_LOGO').catch(() => '')) || null;
   // نام دانشگاه از رکورد دانشگاه و سپس تنظیمات سراسری — هیچ نامی هاردکد نیست
   const universityTitle = uniRow?.title || (await getSetting('UNIVERSITY_NAME').catch(() => '')) || null;
-  const [identity] = await db.select({ nationalCode: users.nationalCode }).from(users).where(eq(users.id, user.id)).limit(1);
+  const [identity] = await withUserRls(user.id, (tx) =>
+    tx.select({ nationalCodeEnc: users.nationalCodeEnc }).from(users).where(eq(users.id, user.id)).limit(1),
+  );
 
   /* ── تیمِ راهنمایی (دانشجوی تحصیلات تکمیلی) ───────────────────────────
      منبعِ حقیقت: عضوهایِ فعالِ پروندهٔ راهنمایی (`thesis_supervision_members`)
@@ -117,7 +122,7 @@ export default async function TranscriptView({
   const studyTypeRaw = (me.studyType || me.tuitionType || '').trim();
   const studyTypeFa = studyTypeRaw ? COURSE_TYPE_FA[studyTypeRaw] ?? studyTypeRaw : '—';
 
-  const shownNationalCode = demo ? DEMO_STUDENT.nationalCodeFa : maskNationalCode(identity?.nationalCode);
+  const shownNationalCode = demo ? DEMO_STUDENT.nationalCodeFa : maskNationalCode(decryptPii(identity?.nationalCodeEnc));
   const shownLevel = level?.title || (demo ? DEMO_STUDENT.degreeTitle : '—');
   const shownMajor = major?.name || (demo ? DEMO_STUDENT.majorName : '—');
   const shownEntryYear = me.entryYear || (demo ? DEMO_STUDENT.entryYearFa : '—');
@@ -288,16 +293,17 @@ export default async function TranscriptView({
   const todayFa = formatJalaliDate(new Date());
 
   // ── درخواست‌های «کارنامه معتبر» دانشجو + بلوک رسمیت (فقط پس از تأیید) ──
-  const transcriptReqRows = await db
-    .select({
+  const transcriptReqRows = await withUserRls(user.id, (tx) =>
+    tx.select({
       id: student_requests.id,
       status: student_requests.status,
       trackingCode: student_requests.trackingCode,
     })
-    .from(student_requests)
-    .innerJoin(process_definitions, eq(process_definitions.id, student_requests.processId))
-    .where(and(eq(process_definitions.code, 'VALID_TRANSCRIPT'), eq(student_requests.studentId, me.id)))
-    .orderBy(desc(student_requests.id));
+      .from(student_requests)
+      .innerJoin(process_definitions, eq(process_definitions.id, student_requests.processId))
+      .where(and(eq(process_definitions.code, 'VALID_TRANSCRIPT'), eq(student_requests.studentId, me.id)))
+      .orderBy(desc(student_requests.id)),
+  );
 
   const approvedTranscriptReq = transcriptReqRows.find(r => r.status === 'APPROVED') ?? null;
   const pendingTranscriptReq = transcriptReqRows.find(r => r.status !== 'APPROVED' && r.status !== 'REJECTED') ?? null;
@@ -321,8 +327,8 @@ export default async function TranscriptView({
   // ② درخواست بازبینی برگه (پس از نهایی‌شدن نمرات) → مدیرگروه → مصحح دوم → شورای آموزشی
   const objectionCourseIds = allRows.map(r => r.id);
   const reviewRequestRows = objectionCourseIds.length
-    ? await db
-        .select({
+    ? await withUserRls(user.id, (tx) =>
+        tx.select({
           id: online_exam_review_requests.id,
           enrollmentId: online_exam_review_requests.enrollmentId,
           kind: online_exam_review_requests.kind,
@@ -335,12 +341,13 @@ export default async function TranscriptView({
           councilNote: online_exam_review_requests.councilNote,
           createdAt: online_exam_review_requests.createdAt,
         })
-        .from(online_exam_review_requests)
-        .where(and(
-          eq(online_exam_review_requests.studentId, me.id),
-          inArray(online_exam_review_requests.enrollmentId, objectionCourseIds),
-        ))
-        .orderBy(desc(online_exam_review_requests.id))
+          .from(online_exam_review_requests)
+          .where(and(
+            eq(online_exam_review_requests.studentId, me.id),
+            inArray(online_exam_review_requests.enrollmentId, objectionCourseIds),
+          ))
+          .orderBy(desc(online_exam_review_requests.id)),
+      )
     : [];
   const objectionExisting: Record<number, { objection?: ObjectionRequestState | null; review?: ObjectionRequestState | null }> = {};
   for (const q of reviewRequestRows) {
@@ -364,10 +371,12 @@ export default async function TranscriptView({
   // نهایی‌بودن نمره: ردیف ثبت‌نام FINALIZED یا ارائه مهر نهایی خورده
   const offeringIds = Array.from(new Set(allRows.map(r => r.offeringId)));
   const finalizedOfferingRows = offeringIds.length
-    ? await db
-        .select({ id: course_offerings.id })
-        .from(course_offerings)
-        .where(and(inArray(course_offerings.id, offeringIds), isNotNull(course_offerings.gradesFinalizedAt)))
+    ? await withUserRls(user.id, (tx) =>
+        tx
+          .select({ id: course_offerings.id })
+          .from(course_offerings)
+          .where(and(inArray(course_offerings.id, offeringIds), isNotNull(course_offerings.gradesFinalizedAt))),
+      )
     : [];
   const finalizedOfferingIds = new Set(finalizedOfferingRows.map(r => r.id));
   // ⏳ مهلت نگهداری برگه (آیین‌نامه: یک نیمسال) + پنجرهٔ خاص آموزش، برای هر نیمسال
@@ -450,16 +459,16 @@ export default async function TranscriptView({
             <a
               href={`/student/transcript${wantedRecordId ? `?record=${wantedRecordId}` : ''}`}
               className={view === 'all'
-                ? 'bg-slate-800 px-3 py-1.5 text-white'
-                : 'bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50'}
+                ? 'inline-flex min-h-[44px] items-center bg-slate-800 px-3 py-1.5 text-white'
+                : 'inline-flex min-h-[44px] items-center bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50'}
             >
               کارنامهٔ کل
             </a>
             <a
               href={`/student/transcript?view=term&term=${activeBucket?.termId ?? ''}${wantedRecordId ? `&record=${wantedRecordId}` : ''}`}
               className={view === 'term'
-                ? 'border-r border-slate-300 bg-slate-800 px-3 py-1.5 text-white'
-                : 'border-r border-slate-300 bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50'}
+                ? 'inline-flex min-h-[44px] items-center border-r border-slate-300 bg-slate-800 px-3 py-1.5 text-white'
+                : 'inline-flex min-h-[44px] items-center border-r border-slate-300 bg-white px-3 py-1.5 text-slate-600 hover:bg-slate-50'}
             >
               کارنامهٔ نیمسال
             </a>
@@ -471,13 +480,13 @@ export default async function TranscriptView({
               <select
                 name="term"
                 defaultValue={String(activeBucket?.termId ?? '')}
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-700"
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-700"
               >
                 {[...allTermsAsc].reverse().map(t => (
                   <option key={t.termId} value={t.termId}>{t.title}</option>
                 ))}
               </select>
-              <button type="submit" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
+              <button type="submit" className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
                 نمایش
               </button>
             </form>
@@ -694,13 +703,12 @@ export default async function TranscriptView({
         {academicYears.map(yearGroup => (
           <div key={yearGroup.academicYear} className="col-span-full space-y-3">
             {/* هدر سال تحصیلی — بلوک معادل‌سازی اول کارنامه با عنوان خودش */}
-            <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-800 text-white rounded-xl px-4 py-2.5 font-extrabold text-sm border border-indigo-700">
+            <div className="card px-4 py-2.5 font-extrabold text-sm">
               {yearGroup.academicYear === EQUIVALENCE_GROUP_YEAR ? (
-                <span><span aria-hidden="true">📚</span> {yearGroup.displayYear}</span>
+                <span>{yearGroup.displayYear}</span>
               ) : (
                 <span>
-                  
-                  <span aria-hidden="true">📅</span> سال تحصیلی{' '}
+                  سال تحصیلی{' '}
                   <bdi dir="ltr" style={{ unicodeBidi: 'isolate' }} className="font-mono">
                     {yearGroup.displayYear}
                   </bdi>
@@ -709,7 +717,7 @@ export default async function TranscriptView({
             </div>
             
             {/* ترم‌های این سال */}
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-[repeat(2,minmax(0,1fr))] 2xl:grid-cols-[repeat(3,minmax(0,1fr))] gap-4">
               {yearGroup.terms.map((termItem, idx) => {
                 let termUnits = 0;
                 let termPassed = 0;
@@ -789,7 +797,7 @@ export default async function TranscriptView({
                 });
 
                 return (
-                  <div key={`${yearGroup.academicYear}-${idx}`} className="border border-slate-700 overflow-hidden flex flex-col justify-between bg-white">
+                  <div key={`${yearGroup.academicYear}-${idx}`} className="border border-slate-700 overflow-hidden flex flex-col justify-between bg-white min-w-0">
                     <div>
                       {/* هدر نیمسال */}
                       <div className="bg-slate-200/90 px-3 py-1.5 flex items-center justify-between border-b border-slate-700 font-bold">
@@ -826,7 +834,7 @@ export default async function TranscriptView({
                     <caption className="sr-only">دروس ترم</caption>
                     <colgroup>
                       <col className="w-6" />
-                      <col className="w-[54px]" />
+                      <col className="w-[62px]" />
                       <col />
                       <col className="w-8" />
                       <col className="w-11" />
@@ -846,7 +854,7 @@ export default async function TranscriptView({
                       {rowsView.map(({ row, rIdx, totalU, gradeDisplay, resultDisplay }) => (
                           <tr key={row.id} className="border-b border-slate-200 hover:bg-slate-50">
                             <td className="p-1 border-l border-slate-200 text-center text-slate-600">{rIdx + 1}</td>
-                            <td className="p-1 border-l border-slate-200 text-center font-mono text-3xs break-all leading-tight" dir="ltr">{row.code}</td>
+                            <td className="p-1 border-l border-slate-200 text-center font-mono text-3xs break-all leading-tight tabular-nums overflow-hidden" dir="ltr">{row.code}</td>
                             <td className="p-1 border-l border-slate-200 font-semibold text-slate-900 break-words leading-snug" dir="auto">
                               {row.title}
                             </td>
@@ -895,12 +903,12 @@ export default async function TranscriptView({
                     ))}
                   </div>
 
-                <div className="bg-slate-100 p-2 border-t border-slate-700 flex items-center justify-between font-bold text-3xs text-slate-800 mt-auto">
-                  <div className="flex gap-2">
+                <div className="bg-slate-100 p-2 border-t border-slate-700 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-bold text-3xs text-slate-800 mt-auto">
+                  <div className="flex flex-wrap gap-x-2 gap-y-0.5">
                     <span>اخذ: <b className="font-mono">{termUnits}</b></span>
                     <span>گذرانده: <b className="text-emerald-800 font-mono">{termPassed}</b></span>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-x-2 gap-y-0.5">
                     <span>مؤثر: <b className="font-mono">{termEffectiveUnits}</b></span>
                     <span>معدل: <b className="text-slate-950 font-mono">{termGpa}</b></span>
                   </div>
@@ -1063,7 +1071,7 @@ export default async function TranscriptView({
                 درخواست کارنامهٔ معتبر شما در حال بررسی است (کد رهگیری: <span className="font-mono" dir="ltr">{pendingTranscriptReq.trackingCode}</span>). پس از تأیید کارشناس، رمز تایید در همین صفحه نمایش داده می‌شود.
               </div>
             ) : null}
-            <a href="/student/requests" className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold shadow">
+            <a href="/student/requests" className="inline-flex min-h-[44px] items-center gap-1 px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold shadow">
               
               <span aria-hidden="true">📨</span> درخواست کارنامه معتبر (با QR)
             </a>

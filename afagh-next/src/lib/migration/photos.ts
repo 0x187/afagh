@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { staff, students, users } from '@/db/schema';
 import { unzip } from './xlsx';
 import { putArchiveObject } from '@/lib/objectStore';
+import { decryptPii } from '@/lib/pii';
 import {
   PHOTO_EXT, extOf, planPhotoImport,
   type PhotoEntry, type PhotoPerson, type PhotoPlan,
@@ -42,12 +43,12 @@ export async function photoPeople(scope: PhotoScope): Promise<PhotoPerson[]> {
   const wantStudent = scope === 'all' || scope === 'student';
 
   const map = new Map<number, PhotoPerson>();
-  const add = (u: { id: number; firstName: string; lastName: string; nationalCode: string; photoFileName: string | null; photoKey: string | null }) => {
+  const add = (u: { id: number; firstName: string; lastName: string; nationalCodeEnc: string | null; photoFileName: string | null; photoKey: string | null }) => {
     if (!map.has(u.id)) {
       map.set(u.id, {
         userId: u.id,
         fullName: `${u.firstName} ${u.lastName}`.trim(),
-        nationalCode: u.nationalCode,
+        nationalCode: decryptPii(u.nationalCodeEnc),
         photoFileName: u.photoFileName,
         codes: [],
         hasPhoto: !!u.photoKey,
@@ -59,7 +60,7 @@ export async function photoPeople(scope: PhotoScope): Promise<PhotoPerson[]> {
   if (wantStaff) {
     const rows = await db.select({
       id: users.id, firstName: users.firstName, lastName: users.lastName,
-      nationalCode: users.nationalCode, photoFileName: users.photoFileName, photoKey: users.photoKey,
+      nationalCodeEnc: users.nationalCodeEnc, photoFileName: users.photoFileName, photoKey: users.photoKey,
       staffCode: staff.staffCode, staffType: staff.staffType, personnelNo: staff.personnelNo,
     }).from(staff).innerJoin(users, eq(users.id, staff.userId));
     for (const r of rows) {
@@ -73,7 +74,7 @@ export async function photoPeople(scope: PhotoScope): Promise<PhotoPerson[]> {
   if (wantStudent) {
     const rows = await db.select({
       id: users.id, firstName: users.firstName, lastName: users.lastName,
-      nationalCode: users.nationalCode, photoFileName: users.photoFileName, photoKey: users.photoKey,
+      nationalCodeEnc: users.nationalCodeEnc, photoFileName: users.photoFileName, photoKey: users.photoKey,
       studentCode: students.studentCode,
     }).from(students).innerJoin(users, eq(users.id, students.userId));
     for (const r of rows) {

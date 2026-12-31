@@ -54,7 +54,7 @@ export default async function LessonPlanPage({
       <PanelHero
         tone="indigo"
         icon="📋"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="طرح درس"
         subtitle="تدوین طرح درس نیمسال، اهداف، منابع، جلسات و وزن‌بندی ارزیابی دروس شما"
       />

@@ -54,7 +54,7 @@ ok(/فیلتر‌های بالا/.test(client), 'راهنمای «اول فیل�
 console.log('\n— ۲) چاپ: سند ایزوله، نه overlay ثابت —');
 ok(!/window\.print\(\)/.test(client), 'ReportsClient مستقیماً window.print نمیزند');
 ok((client.match(/<ReportPrint/g) ?? []).length === 1, 'فقط یک دکمه/کامپوننت چاپ رندر میشود (تکراری حذف شد)');
-ok(/printReportDocument\(orientation\)/.test(printComp), 'دکمهٔ چاپ از printReportDocument استفاده میکند');
+ok(/printReportDocument\(paperOrientation\)/.test(printComp) && /<PrintStudio/.test(printComp), 'چاپ از استودیو با printReportDocument (جهت انتخاب‌شده) انجام می‌شود');
 ok(/from '@\/lib\/print-report'/.test(printComp), 'ReportPrint به ماژول ایزولهٔ چاپ وصل است');
 ok(!/report-print-overlay/.test(printCompCode), 'overlay قدیمی position:fixed حذف شده است');
 ok(!/print:p-6mm|print:mb-6mm/.test(printCompCode), 'کلاسهای نامعتبر Tailwind (print:p-6mm) حذف شدهاند');

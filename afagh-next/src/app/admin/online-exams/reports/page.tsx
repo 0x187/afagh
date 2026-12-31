@@ -146,12 +146,12 @@ export default async function OnlineExamMonitorReportsPage({
               <tbody>
                 {listRes.rows.map(e => (
                   <tr key={e.id} className={`border-b border-slate-100 hover:bg-slate-50 ${examId === e.id ? 'bg-sky-50/60' : ''}`}>
-                    <td className="p-2.5 font-bold text-slate-800">
+                    <th scope="row" className="p-2.5 font-bold text-slate-800 text-right">
                       {e.title}
                       <div className="text-2xs font-normal text-slate-400">
                         {e.startAt ? formatJalaliDateTime(e.startAt) : 'بدون زمان شروع'}
                       </div>
-                    </td>
+                    </th>
                     <td className="p-2.5 text-2xs text-slate-600">
                       {e.courseTitle}{e.courseCode ? ` (${e.courseCode})` : ''} · گروه {e.groupNumber}
                     </td>

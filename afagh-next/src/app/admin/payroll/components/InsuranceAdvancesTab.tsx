@@ -103,9 +103,9 @@ export default function InsuranceAdvancesTab({ state, api }: Props) {
  <tbody>
  {profFinancialSettings.map(prof => (
  <tr key={prof.staffId} className="border-b border-slate-100 hover:bg-slate-50 transition">
- <td className="p-3 font-mono font-bold text-slate-600" dir="ltr">
+ <th scope="row" className="p-3 font-mono font-bold text-slate-600" dir="ltr">
  {prof.staffCode}
- </td>
+ </th>
  <td className="p-3 font-black text-slate-900">{prof.name}</td>
  <td className="p-3 text-center font-mono font-black text-indigo-950">
  {faNum(prof.daysTaughtCount)} روز کارکرد
@@ -172,7 +172,7 @@ export default function InsuranceAdvancesTab({ state, api }: Props) {
  <span className="font-bold text-amber-700">
  {faNum(prof.advanceAmountApproved.toLocaleString('fa-IR'))} ريال
  </span>
- <span className="block text-[9px] text-slate-500 font-sans">
+ <span className="block text-[12px] text-slate-500 font-sans">
  {prof.advanceStatus === 'PAID' ? 'پرداخت شده (آماده کسر در تسویه)' : 'تایید شده'}
  </span>
  </div>

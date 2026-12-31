@@ -6,6 +6,10 @@
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
+		# سیاست قاب/ضدکلیک‌جکینگ (هماهنگ و صریح با next.config.mjs در هر دو لایه اعمال می‌شود):
+		# قاب‌بندی فقط هم‌مبدأ مجاز است. جاسازی cross-origin از دامنهٔ واسط یا هر دامنهٔ خارجی
+		# عمداً بسته است؛ بازکردنش نیازمند تغییر هماهنگ در Caddy و next.config.mjs همراه با
+		# allow-list صریح است (هرگز wildcard `*` نه در frame-ancestors و نه در X-Frame-Options).
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		# حذف هدر Server که توسط سرور بالادستی (Next.js/Reverse Proxy) ارسال میشود تا اطلاعات بنر سرور افشا نشود
@@ -20,6 +24,8 @@
 		# شدهاند و object-src 'none' است و frame-ancestors 'self' دارد، سطح حمله محدود میماند.
 		# برنامه QR را بهصورت SVG با dangerouslySetInnerHTML رندر میکند و تصاویر را از blob:/data: میخواند؛
 		# به همین دلیل img-src شامل data: و blob: شده است. همهچیز same-origin سرو میشود.
+		# توجه: این هدر CSP بالادستی (next.config.mjs) را بازنویسی می‌کند؛ هر دو CSP باید
+		# `frame-ancestors 'self'` داشته باشند تا سیاست قاب بین لایه‌ها واگرا نشود.
 		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
 
 		# --- Permissions-Policy ---

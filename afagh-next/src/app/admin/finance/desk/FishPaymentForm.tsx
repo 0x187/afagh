@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { recordLedgerAction } from '../actions';
 import { toJalaliDisplay } from '@/lib/shamsi';
 import JalaliDateTimeField from '@/components/JalaliDateTimeField';
+import PrintButton from '@/components/PrintButton';
 
 const fa = (n: number) => Number(n || 0).toLocaleString('fa-IR');
 
@@ -150,10 +151,7 @@ export default function FishPaymentForm(props: {
             <p className="mt-3 text-center text-3xs text-slate-400">این رسید پس از ثبت در دفتر مالی صادر شده است.</p>
           </div>
           <div className="flex justify-center print:hidden">
-            <button type="button" onClick={() => window.print()} className="rounded-lg bg-slate-700 hover:bg-slate-800 px-4 py-1.5 text-xs font-bold text-white">
-              
-              <span aria-hidden="true">🖨️</span> چاپ رسید #{receipt.ledgerId}
-            </button>
+            <PrintButton cloneSelector=".desk-receipt-print" />
           </div>
         </>
       )}
@@ -195,7 +193,7 @@ export default function FishPaymentForm(props: {
         </label>
         <label className={labelCls}>
           تاریخ واریز
-          <JalaliDateTimeField name="depositDate" defaultValue={today ? `${today}T00:00` : ''} withTime={false} showPicker={false} className="w-full" />
+          <JalaliDateTimeField name="depositDate" defaultValue={today ? `${today}T00:00` : ''} withTime={false} className="w-full" />
         </label>
         <label className={labelCls}>
           مبلغ (ریال) *

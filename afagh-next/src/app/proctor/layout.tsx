@@ -1,3 +1,4 @@
+import HeaderHeightSync from '@/components/HeaderHeightSync';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireRole, endCurrentSession, healFreshSessionActivity } from '@/lib/auth';
@@ -53,7 +54,7 @@ export default async function ProctorLayout({ children }: { children: React.Reac
 
   return (
     <div className="app-page min-h-screen bg-slate-100">
-      <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md print:hidden">
+      <header className="sticky top-0 z-40 bg-slate-900 text-white shadow-md print:hidden"><HeaderHeightSync />
         <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             {/* رزروِ جای دکمهٔ منوی شناور (MobilePortalNav: fixed top-3 right-3)

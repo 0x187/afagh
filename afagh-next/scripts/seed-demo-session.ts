@@ -25,6 +25,7 @@ import {
   degree_level_configs, educational_regulations, majors, departments,
 } from '@/db/schema';
 import { hashPassword, DEMO_ACCOUNTS } from '@/lib/auth';
+import { piiUserFields, userNcBlindIndex } from '@/lib/pii';
 
 const DEMO_PASSWORD = process.env.AFAGH_DEMO_PASSWORD;
 if (!DEMO_PASSWORD) {
@@ -38,11 +39,13 @@ async function ensureUser(nc: string): Promise<string> {
   const a = DEMO_ACCOUNTS[nc];
   if (!a) throw new Error(`حساب دمو ${nc} در DEMO_ACCOUNTS نیست`);
 
-  let [u] = await db.select().from(users).where(eq(users.nationalCode, nc)).limit(1);
+  const ncBlind = userNcBlindIndex(nc);
+  const blindRows = ncBlind ? await db.select().from(users).where(eq(users.nationalCodeBlindIndex, ncBlind)).limit(1) : [];
+  let [u] = blindRows;
   if (!u) {
     const passwordHash = await hashPassword(DEMO_PASSWORD!);
     [u] = await db.insert(users).values({
-      nationalCode: nc,
+      ...piiUserFields(nc),
       firstName: a.firstName,
       lastName: a.lastName,
       passwordHash,

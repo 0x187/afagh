@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { notify, askConfirm } from '@/lib/ui-feedback';
 import Modal from '@/components/ui/Modal';
+import SubHeader from '@/components/SubHeader';
 
 const faNum = (v: unknown) => Number(v ?? 0).toLocaleString('fa-IR');
 
@@ -119,22 +120,20 @@ export default function WelfareClient() {
   return (
     <div className="space-y-4" dir="rtl">
       {/* ── سربرگ premium ── */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🤝</span> صندوق رفاه دانشجویان</h1>
-            <p className="mt-1 text-xs text-emerald-50/90">
-              صندوق‌ها به‌عنوان مفهوم جدا + انتساب هر وام به یک صندوق (پوشش شکاف سما)
-            </p>
-          </div>
+      <SubHeader
+        titleLevel={1}
+        title="صندوق رفاه دانشجویان"
+        subtitle="صندوق‌ها به‌عنوان مفهوم جدا + انتساب هر وام به یک صندوق (پوشش شکاف سما)"
+        controls={(
           <button
+            type="button"
             onClick={() => setModal({})}
-            className="rounded-lg border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-black backdrop-blur transition hover:bg-white/25"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-black text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
           >
             ＋ صندوق جدید
           </button>
-        </div>
-      </div>
+        )}
+      />
 
       <div className="card">
         <h2 className="font-bold text-slate-800 mb-2 text-sm">صندوق‌ها</h2>
@@ -195,13 +194,13 @@ export default function WelfareClient() {
         </div>
       </div>
 
-      <div className="card overflow-x-auto">
+      <div className="card rt-wrap">
         <h2 className="font-bold text-slate-800 mb-2 text-sm">
           {selectedTitle} ({faNum(loanTotal)})
         </h2>
-        <table className="w-full min-w-[760px] text-xs rt">
+        <table className="w-full min-w-[760px] text-xs rt dt-head">
           <caption className="sr-only">وام‌های متقاضیان</caption>
-          <thead className="sticky top-0 z-10 bg-white">
+          <thead className="bg-white">
             <tr className="border-b border-slate-200 text-slate-500">
               <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">دانشجو</th>
               <th scope="col" className="whitespace-nowrap py-2 px-2 text-start">پرداخت‌کننده</th>
@@ -214,10 +213,10 @@ export default function WelfareClient() {
           <tbody>
             {loans.map((l) => (
               <tr key={l.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50/70">
-                <td className="py-2 px-2">
-                  <div className="font-medium text-slate-800">{l.studentName}</div>
-                  <div className="text-2xs text-slate-500">{l.studentCode}</div>
-                </td>
+                <th scope="row" className="py-2 px-2 text-right font-normal">
+                    <div className="font-medium text-slate-800">{l.studentName}</div>
+                    <div className="text-2xs text-slate-500">{l.studentCode}</div>
+                  </th>
                 <td className="whitespace-nowrap py-2 px-2 text-start">{l.lender}</td>
                 <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(l.amount)}</td>
                 <td className="whitespace-nowrap py-2 px-2 text-end tabular-nums" dir="ltr">{faNum(l.installments)}</td>

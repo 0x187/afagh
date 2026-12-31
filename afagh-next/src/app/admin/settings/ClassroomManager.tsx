@@ -688,7 +688,7 @@ export default function ClassroomManager({ rooms, faculties, departments }: { ro
  }`}
  >
  <span className="truncate">{h.label}</span>
- <span className={`shrink-0 text-[9px] leading-none ${sortKey === h.key ? 'opacity-100' : 'opacity-30'}`}>
+ <span className={`shrink-0 text-[12px] leading-none ${sortKey === h.key ? 'opacity-100' : 'opacity-30'}`}>
  {sortKey === h.key ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
  </span>
  </button>

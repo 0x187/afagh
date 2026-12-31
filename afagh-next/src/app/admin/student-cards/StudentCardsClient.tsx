@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -142,7 +142,7 @@ export default function StudentCardsClient({
  className="flex-1 min-w-52 rounded-xl border border-slate-300 p-2 text-xs"
  />
  {query && (
- <button onClick={() => setQuery('')} className="rounded-lg border border-slate-300 px-2 py-1 text-3xs font-bold text-slate-600">
+ <button onClick={() => setQuery('')} className="rounded-lg border border-slate-300 min-h-[36px] px-2 py-1 text-3xs font-bold text-slate-600">
  پاک‌کردن
  </button>
  )}
@@ -164,10 +164,10 @@ export default function StudentCardsClient({
  <tbody>
  {rows.map(r => (
  <tr key={r.studentId} className="border-t border-slate-200 hover:bg-slate-50">
- <td className="p-2.5">
+ <th scope="row" className="p-2.5 font-normal">
  <div className="font-bold text-slate-900">{r.fullName}</div>
  <div className="text-3xs text-slate-500">{r.degreeLevel ?? '—'} · {r.majorName ?? 'بدون رشته'}</div>
- </td>
+ </th>
  <td className="p-2.5 font-mono font-bold" dir="ltr">{r.studentCode}</td>
  <td className="p-2.5">
  <span className={`rounded-lg border px-2 py-0.5 text-3xs font-bold ${r.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-300'}`}>
@@ -200,7 +200,7 @@ export default function StudentCardsClient({
  onChange={e => setChoice(c => ({ ...c, [r.studentId]: e.target.value }))}
  disabled={busy === r.studentId}
  title="طراحی کارت برای صدور/تمدید"
- className="max-w-36 rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-3xs font-bold text-slate-700"
+ className="max-w-36 rounded-lg border border-slate-300 bg-white min-h-[36px] px-1.5 py-1 text-3xs font-bold text-slate-700"
  >
  {designs.map(d => (
  <option key={d.id} value={d.id}>{d.title}</option>
@@ -212,7 +212,7 @@ export default function StudentCardsClient({
  onClick={() =>
  run(r.studentId, () => issueCardAction(r.studentId, false, designFor(r)), `کارت «${r.fullName}» صادر/تمدید شد.`)
  }
- className="rounded-lg bg-indigo-700 px-2.5 py-1 text-3xs font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+ className="rounded-lg bg-indigo-700 min-h-[36px] px-2.5 py-1 text-3xs font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
  >
  {r.card ? 'تمدید' : 'صدور کارت'}
  </button>
@@ -223,14 +223,14 @@ export default function StudentCardsClient({
  onClick={() =>
  run(r.studentId, () => issueCardAction(r.studentId, true, designFor(r)), 'توکن جدید ساخته شد؛ کارت قبلی از اعتبار افتاد.')
  }
- className="rounded-lg border border-slate-300 px-2 py-1 text-3xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+ className="rounded-lg border border-slate-300 min-h-[36px] px-2 py-1 text-3xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
  >
  تعویض توکن
  </button>
  <Link prefetch={false}
  href={`/admin/student-cards/card/${r.studentId}`}
  target="_blank"
- className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-3xs font-bold text-emerald-800 hover:bg-emerald-100"
+ className="rounded-lg border border-emerald-300 bg-emerald-50 min-h-[36px] px-2 py-1 text-3xs font-bold text-emerald-800 hover:bg-emerald-100"
  >
  
  <span aria-hidden="true">🖨</span> چاپ کارت (QR)
@@ -238,7 +238,7 @@ export default function StudentCardsClient({
  <Link prefetch={false}
  href={`/id/${r.card.token}`}
  target="_blank"
- className="rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-3xs font-bold text-indigo-800 hover:bg-indigo-100"
+ className="rounded-lg border border-indigo-300 bg-indigo-50 min-h-[36px] px-2 py-1 text-3xs font-bold text-indigo-800 hover:bg-indigo-100"
  >
  
  تست گیت <span aria-hidden="true">↗</span>
@@ -246,14 +246,14 @@ export default function StudentCardsClient({
  <button
  disabled={busy === r.studentId}
  onClick={() => run(r.studentId, () => revokeCardAction(r.studentId, 'LOST'), 'کارت مفقود اعلام شد.')}
- className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-3xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+ className="rounded-lg border border-amber-300 bg-amber-50 min-h-[36px] px-2 py-1 text-3xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
  >
  مفقودی
  </button>
  <button
  disabled={busy === r.studentId}
  onClick={() => run(r.studentId, () => revokeCardAction(r.studentId, 'REVOKED'), 'کارت باطل شد.')}
- className="rounded-lg border border-rose-300 bg-rose-50 px-2 py-1 text-3xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+ className="rounded-lg border border-rose-300 bg-rose-50 min-h-[36px] px-2 py-1 text-3xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
  >
  ابطال
  </button>
@@ -281,7 +281,7 @@ export default function StudentCardsClient({
  <Link prefetch={false}
  href={pageHref(page - 1)}
  aria-disabled={page <= 1}
- className={`rounded-lg border px-3 py-1 ${page <= 1 ? 'pointer-events-none border-slate-200 text-slate-400' : 'border-slate-300 hover:bg-slate-100'}`}
+ className={`rounded-lg border min-h-[36px] px-3 py-1 ${page <= 1 ? 'pointer-events-none border-slate-200 text-slate-400' : 'border-slate-300 hover:bg-slate-100'}`}
  >
  ← قبلی
  </Link>
@@ -289,7 +289,7 @@ export default function StudentCardsClient({
  <Link prefetch={false}
  href={pageHref(page + 1)}
  aria-disabled={page >= totalPages}
- className={`rounded-lg border px-3 py-1 ${page >= totalPages ? 'pointer-events-none border-slate-200 text-slate-400' : 'border-slate-300 hover:bg-slate-100'}`}
+ className={`rounded-lg border min-h-[36px] px-3 py-1 ${page >= totalPages ? 'pointer-events-none border-slate-200 text-slate-400' : 'border-slate-300 hover:bg-slate-100'}`}
  >
  بعدی →
  </Link>

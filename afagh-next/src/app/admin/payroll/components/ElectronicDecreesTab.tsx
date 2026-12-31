@@ -86,7 +86,7 @@ export default function ElectronicDecreesTab({ state, api }: Props) {
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-emerald-600 text-white shadow-xs">
  ✓ امضا شده با OTP
  </span>
- <div className="text-[9px] text-slate-500 font-mono mt-0.5">{decree.signedAt}</div>
+ <div className="text-[12px] text-slate-500 font-mono mt-0.5">{decree.signedAt}</div>
  </div>
  ) : (
  <span className="px-2.5 py-0.5 rounded-full text-3xs font-black bg-amber-500 text-slate-950">

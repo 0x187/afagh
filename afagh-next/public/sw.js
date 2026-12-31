@@ -11,10 +11,15 @@
 const CACHE = 'afagh-static-v2';
 const OFFLINE = '/offline.html';
 
+// F-P2-3: فراخوانی خودکار skipWaiting حذف شد — SW تازه نباید بی‌اطلاع، تبِ باز با باندلِ
+// کهنه را تحت کنترل بگیرد. VersionGuard پس از تشخیص نسخهٔ جدید، پیام
+// SKIP_WAITING میفرستد و سپس صفحه بازخوانی میشود تا HTML و JS هم‌نسخه شوند.
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll([OFFLINE])).then(() => self.skipWaiting())
-  );
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE])));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

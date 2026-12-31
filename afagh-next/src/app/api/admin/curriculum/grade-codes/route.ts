@@ -5,6 +5,13 @@ import { curriculum_courses, curriculum_versions } from '@/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { assertCsrf } from '@/lib/security';
+import { z } from 'zod';
+import { parseJsonBody } from '@/lib/api-validation';
+
+const gradeCodesPatchSchema = z.object({
+  passGradeStatusCode: z.union([z.string(), z.number(), z.null()]).optional(),
+  failGradeStatusCode: z.union([z.string(), z.number(), z.null()]).optional(),
+}).loose();
 
 
 export async function PATCH(req: NextRequest) {
@@ -20,13 +27,11 @@ export async function PATCH(req: NextRequest) {
   if (!Number.isSafeInteger(versionId) || versionId <= 0 || !Number.isSafeInteger(courseId) || courseId <= 0) {
     return NextResponse.json({ ok: false, error: 'شناسه نسخه یا درس نامعتبر است.' }, { status: 400 });
   }
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const { passGradeStatusCode, failGradeStatusCode } = (body ?? {}) as Record<string, unknown>;
+  const parsed = await parseJsonBody(req, gradeCodesPatchSchema, {
+    message: 'بدنهٔ درخواست نامعتبر است.',
+  });
+  if (!parsed.ok) return parsed.response;
+  const { passGradeStatusCode, failGradeStatusCode } = parsed.data;
 
   // نگهبان دانشگاه: نسخهٔ دانشگاه دیگر قابل ویرایش نیست (NULL = سراسری، مجاز).
   const uni = await getCurrentUniversity().catch(() => null);

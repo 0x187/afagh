@@ -37,7 +37,7 @@
 | `schedule` | هفتگی، شنبه‌ها ۰۳:۳۰ UTC |
 | `workflow_dispatch` | اجرای دستی از تب Actions |
 
-سه جاب مستقل:
+شش جاب مستقل (سه جاب نخست مسدودکننده و سه جاب جدید برای لایهٔ امنیتی آزمون):
 
 1. **`secret-scan` — Gitleaks**
    کل تاریخچهٔ گیت (`fetch-depth: 0`) را برای کلید/توکن/رمز لو‌رفته اسکن می‌کند.
@@ -53,6 +53,20 @@
 3. **`typecheck` — تایپ‌چک**
    اگر اسکریپت `typecheck` در `afagh-next/package.json` موجود باشد
    (`npm run typecheck` = `tsc --noEmit`) اجرا می‌شود، وگرنه مستقیم `npx tsc --noEmit`.
+4. **`static-guard` — گارد استاتیک آزمون و امنیت (مسدودکننده)**
+   `npm run security:guard` ← `scripts/security-guard.mjs` شاهدهای S01/S03/S04/S05/S06/S07/S08/S14
+   را بررسی می‌کند (راز در باندل، گارد Server Actions، عدم اجرای پویا، SQL پارامتری،
+   محرمانگی بانک سؤالات، یکپارچگی تلاش، هدرها و CSRF/احراز API آزمون)؛ سپس
+   `tests/arch-edge-headers.test.ts`، `tests/security-exam-headers.test.ts` و
+   `tests/security-batch2-guards.test.ts` (نگهبان کدی S09–S17) اجرا می‌شوند.
+   سند ۲۰ تستی: `docs/SECURITY-TEST-CHECKLIST-20.md`؛ پروب دینامیک نشستها:
+   `npm run security:probe` (فقط خواندنی تا `PROBE_WRITE=1` صریحاً داده نشود).
+5. **`sast-semgrep` — SAST (warn-only)** و **`trivy-scan` — HIGH/CRITICAL (warn-only)**
+   برای دور نخست یافتهها را بدون قفل ناگهانی انتشار جمع‌آوری می‌کنند؛ خروجی Semgrep
+   به‌صورت SARIF آپلود می‌شود.
+   > هم‌زمان `scripts/audit-actions.mjs` به گاردهای واگذارشدهٔ پرتال متقاضی
+   > (`readApplicantSession` / `verifyApplicantAccess` / …) و اکشن صرفاً نمایشی
+   > `readApplicantFlash` شناخت پیدا کرد تا مثبت کاذب، CI اصلی را قرمز نکند.
 
 > نکته: `ci.yml` نیز ممیزی وابستگی دارد اما از اسکریپت مقاوم
 > `scripts/ci-audit.mjs` استفاده می‌کند که در برابر قطعی endpoint رجیستری npm
@@ -159,6 +173,11 @@ npm audit --omit=dev --audit-level=high   # دروازهٔ مسدودکننده
 
 # تایپ‌چک
 npm run typecheck
+
+# گارد استاتیک Batch 1 (S01/S03/S04/S05/S06/S07/S08/S14)
+npm run security:guard
+npx tsx tests/arch-edge-headers.test.ts
+npx tsx tests/security-exam-headers.test.ts
 ```
 
 ---

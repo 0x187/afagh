@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
+import { jalaliFieldToIso, isoToJalaliField } from '@/lib/jalali-field';
 import { toGregorian, toJalaliFromDate } from '@/lib/calendar';
 import { normalizeExamDate } from '@/lib/shamsi';
 import {
@@ -146,7 +148,7 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  <tbody>
  {filtered.map(r => (
  <tr key={r.offeringId} className="border-t border-slate-100">
- <td className="p-2"><b>{r.code}</b> {r.title}<div className="text-3xs text-slate-500">{r.professorName}</div></td>
+ <th scope="row" className="p-2 font-normal"><b>{r.code}</b> {r.title}<div className="text-3xs text-slate-500">{r.professorName}</div></th>
  <td className="p-2 text-center">{r.groupNumber}</td>
  <td className="p-2 text-center">{r.capacity}</td>
  <td className="p-2 text-center">{r.enrolledCount}</td>
@@ -200,7 +202,7 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  title="از تخصیصِ اتاق به ارث رسیده — برای تغییر، در صفحهٔ «تخصیص کارشناس به اتاق‌ها» عوض کنید"
  >
  {experts.find(x => x.userId === id)?.name ?? `#${id}`}
- <span className="text-[9px] font-black opacity-70">اتاق</span>
+ <span className="text-[12px] font-black opacity-70">اتاق</span>
  </span>
  ))}
  <select
@@ -263,16 +265,18 @@ export default function OfferingEditorClient({ terms }: { terms: { id: number; t
  </div>
  <div className="flex flex-wrap items-center gap-2">
  <p className="text-xs font-bold text-slate-600">امتحان:</p>
- <input
- type="text"
- dir="ltr"
- value={draft.exam?.date ?? ''}
- onChange={e => setDraft({ ...draft, exam: draft.exam ? { ...draft.exam, date: e.target.value } : { id: null, date: e.target.value, start: '', end: '' } })}
- placeholder="۱۴۰۵/۱۱/۱۰"
- title="تاریخ شمسی — مثلاً ۱۴۰۵/۱۱/۱۰"
- className={sel + ' w-32 ' + (draft.exam?.date && !jalaliInputToStored(draft.exam.date) ? 'border-rose-400 bg-rose-50' : '')}
- />
- <span className="text-3xs font-bold text-slate-500">شمسی</span>
+ <div className="w-44">
+            <JalaliDateTimeInput
+              value={draft.exam?.date ? jalaliFieldToIso(draft.exam.date, '00:00') : ''}
+              onChange={iso => {
+                const jalali = iso ? (isoToJalaliField(iso).date) : '';
+                setDraft({ ...draft, exam: draft.exam ? { ...draft.exam, date: jalali } : { id: null, date: jalali, start: '', end: '' } });
+              }}
+              withTime={false}
+              className={draft.exam?.date && !jalaliInputToStored(draft.exam.date) ? '[&_input]:border-rose-400 [&_input]:bg-rose-50' : ''}
+            />
+          </div>
+          <span className="text-3xs font-bold text-slate-500">شمسی</span>
  <input type="time" value={draft.exam?.start ?? ''} onChange={e => setDraft({ ...draft, exam: draft.exam ? { ...draft.exam, start: e.target.value } : { id: null, date: '', start: e.target.value, end: '' } })} className={sel} />
  <input type="time" value={draft.exam?.end ?? ''} onChange={e => setDraft({ ...draft, exam: draft.exam ? { ...draft.exam, end: e.target.value } : { id: null, date: '', start: '', end: e.target.value } })} className={sel} />
  {draft.exam && draft.exam.date && (

@@ -7,6 +7,7 @@ import type { GradingCourseOffering } from '../types';
 import { faNum } from '../types';
 import type { GradesDispatch } from '../gradesReducer';
 import { flashToast } from '../gradesReducer';
+import PrintButton from '@/components/PrintButton';
 
 interface CertificateTabProps {
   offering: GradingCourseOffering;
@@ -48,12 +49,7 @@ export default function CertificateTab({ offering, termTitle, professorName, uni
           </div>
         </div>
         <div className="flex items-center gap-2 print:hidden">
-          <button
-            onClick={() => window.print()}
-            className="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow flex items-center gap-1.5"
-          >
-            <span><span aria-hidden="true">🖨️</span> چاپ و ذخیره صورت‌جلسه (PDF)</span>
-          </button>
+          <PrintButton />
           {!offering.isArchived ? (
             <button
               onClick={handleArchive}

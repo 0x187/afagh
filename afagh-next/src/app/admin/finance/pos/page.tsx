@@ -2,6 +2,7 @@ import { requireRole } from '@/lib/auth';
 import { getPosTerminals, getPosTransactions } from '@/lib/pos-actions';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { POS_ENTRY_MODE_FA, POS_TXN_STATUS_FA, POS_TXN_TYPE_FA, posLabel } from '@/lib/pos-labels';
+import SubHeader from '@/components/SubHeader';
 import PosTerminalClient from './PosTerminalClient';
 import { formatJalaliDateTime } from '@/lib/calendar';
 
@@ -22,14 +23,11 @@ export default async function PosPage() {
   return (
     <div className="space-y-4" dir="rtl">
       {/* ── سربرگ premium ── */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🏧</span> مدیریت ترمینال‌های POS (پرداخت حضوری)</h1>
-            <p className="mt-1 text-xs text-emerald-50/90">ثبت پرداخت کارت‌خوان فیزیکی، ویدی تراکنش، گزارش‌های روزانه</p>
-          </div>
-        </div>
-      </div>
+      <SubHeader
+        titleLevel={1}
+        title={<><span aria-hidden="true">🏧</span> مدیریت ترمینال‌های POS (پرداخت حضوری)</>}
+        subtitle="ثبت پرداخت کارت‌خوان فیزیکی، ویدی تراکنش، گزارش‌های روزانه"
+      />
 
       {/* Terminals Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 print:hidden">
@@ -66,7 +64,7 @@ export default async function PosPage() {
             <tbody>
               {recentTxns.map((tx) => (
                 <tr key={tx.id} className="border-b border-slate-50 hover:bg-slate-50">
-                  <td className="py-2 font-mono text-slate-700">{tx.stan}</td>
+                  <th scope="row" className="py-2 font-mono text-slate-700 font-normal">{tx.stan}</th>
                   <td className="py-2 font-mono text-slate-600">{tx.rrn ?? '—'}</td>
                   <td className="py-2 font-bold text-slate-800">{fa(Number(tx.amount))} ریال</td>
                   <td className="py-2">

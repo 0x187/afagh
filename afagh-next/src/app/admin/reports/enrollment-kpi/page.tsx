@@ -10,6 +10,7 @@ import {
   type EnrollmentKpiFilters,
   type EnrollmentKpiRow,
 } from '@/lib/enrollment-kpi-core';
+import SubHeader from '@/components/SubHeader';
 
 export const dynamic = 'force-dynamic';
 
@@ -315,32 +316,15 @@ export default async function EnrollmentKpiPage({
 
   return (
     <div dir="rtl" className="space-y-4 sm:space-y-5">
-      {/* ═══ سربرگ ═══ */}
-      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
-                KPI آمار ثبت‌نام ترم
-              </span>
-              <span className="text-xs text-indigo-200">{university.title}</span>
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight"><span aria-hidden="true">📊</span> آمار ثبت‌نام ترم</h1>
-            <p className="mt-1 text-xs text-indigo-200 font-bold leading-relaxed">
-              {termLabel} · {fa(summary.total)} ثبت‌نام · {fa(summary.uniqueStudents)} دانشجو ·{' '}
-              {fa(summary.uniqueOfferings)} ارائه
-              {activeFilterCount > 0 ? ` · ${fa(activeFilterCount)} فیلتر فعال` : ''}
-            </p>
-          </div>
-          <Link
-            href="/admin/reports"
-            prefetch={false}
-            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-xs shadow-md transition"
-          >
-            ← بازگشت به مرکز گزارش‌ها
-          </Link>
-        </div>
-      </div>
+      <SubHeader
+        titleLevel={1}
+        eyebrow={<>{'KPI آمار ثبت‌نام ترم · '}{university.title}</>}
+        title={<><span aria-hidden="true">📊</span> آمار ثبت‌نام ترم</>}
+        subtitle={<>{termLabel} · {fa(summary.total)} ثبت‌نام · {fa(summary.uniqueStudents)} دانشجو · {fa(summary.uniqueOfferings)} ارائه{activeFilterCount > 0 ? ` · ${fa(activeFilterCount)} فیلتر فعال` : ''}</>}
+        actions={[
+          { shortLabel: '← بازگشت', fullLabel: '← بازگشت به مرکز گزارش‌ها', href: '/admin/reports', tone: 'secondary' },
+        ]}
+      />
 
       {/* ═══ فیلترها ═══ */}
       <form
@@ -526,7 +510,7 @@ export default async function EnrollmentKpiPage({
               <tbody>
                 {table.map((r) => (
                   <tr key={r.key} className="text-center hover:bg-slate-50 transition">
-                    <td className="p-2.5 border border-slate-200 text-right font-extrabold text-slate-800">{r.facultyName}</td>
+                    <th scope="row" className="p-2.5 border border-slate-200 text-right font-extrabold text-slate-800">{r.facultyName}</th>
                     <td className="p-2.5 border border-slate-200 text-right font-bold text-slate-700">{r.majorName}</td>
                     <td className="p-2.5 border border-slate-200 font-bold text-slate-700">{r.degreeTitle}</td>
                     <td className="p-2.5 border border-slate-200 font-extrabold text-slate-900">{fa(r.total)}</td>

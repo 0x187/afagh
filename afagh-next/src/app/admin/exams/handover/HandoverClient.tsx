@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import VerifyQrBlock from '@/components/VerifyQrBlock';
+import SubHeader from '@/components/SubHeader';
 import { examFinalizeHandoverAction } from '@/lib/exam-actions';
 
 export interface ChainSession {
@@ -73,13 +74,12 @@ export default function HandoverClient({
 
  return (
  <div className="space-y-4" dir="rtl">
- <div className="overflow-hidden rounded-2xl border border-slate-800/20 bg-gradient-to-l from-slate-900 via-slate-800 to-indigo-900 p-4 text-white shadow-lg">
- <h1 className="text-lg font-black"><span aria-hidden="true">🧾</span> زنجیرهٔ تحویل اوراق امتحان</h1>
- <p className="mt-1 text-xs text-slate-200/90">
- مراقب → مخزن (QR) · نهایی‌سازی مخزن · مخزن → استاد (QR) · استاد → بایگانی (QR، شرط پرداخت حق‌الزحمهٔ تصحیح).
- هر QR کوتاه‌مدت است و تحویل‌گیرنده با هویت خودش آن را تأیید می‌کند.
- </p>
- </div>
+ <SubHeader
+ titleLevel={1}
+ printHidden={false}
+ title={<><span aria-hidden="true">🧾</span> زنجیرهٔ تحویل اوراق امتحان</>}
+ subtitle="مراقب → مخزن (QR) · نهایی‌سازی مخزن · مخزن → استاد (QR) · استاد → بایگانی (QR، شرط پرداخت حق‌الزحمهٔ تصحیح). هر QR کوتاه‌مدت است و تحویل‌گیرنده با هویت خودش آن را تأیید می‌کند."
+ />
 
  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-300 bg-white p-3">
  <label className="text-2xs font-bold text-slate-700">
@@ -87,7 +87,7 @@ export default function HandoverClient({
  <select
  value={termId}
  onChange={e => { window.location.href = `/admin/exams/handover?term=${e.target.value}`; }}
- className="mt-1 block min-w-[220px] rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+ className="mt-1 block min-w-[220px] rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs"
  >
  {terms.map(t => <option key={t.id} value={t.id}>{t.title} ({t.termCode}){t.isActive ? ' — فعال' : ''}</option>)}
  </select>
@@ -130,7 +130,7 @@ export default function HandoverClient({
  <tbody>
  {sessions.map(s => (
  <tr key={s.sessionId} className="border-b border-slate-100">
- <td className="p-2.5 text-center font-mono font-black text-slate-700">{faNum(s.sessionId)}</td>
+ <th scope="row" className="p-2.5 text-center font-mono font-black text-slate-700">{faNum(s.sessionId)}</th>
  <td className="p-2.5 text-center text-slate-600">
  <span className="block font-mono">{faNum(s.examDate)}</span>
  <span className="block text-3xs text-slate-400" dir="ltr">{s.time}</span>
@@ -145,7 +145,7 @@ export default function HandoverClient({
  type="button"
  disabled={pending || !s.hallId}
  onClick={() => void makeQr(`تحویل اوراق سالن ${s.hallName} به مخزن`, `step=VAULT&sessionId=${s.sessionId}&hallId=${s.hallId ?? 0}`)}
- className="rounded-lg bg-indigo-700 px-2 py-1 text-3xs font-black text-white hover:bg-indigo-800 disabled:opacity-40"
+ className="rounded-lg bg-indigo-700 min-h-[36px] px-2 py-1 text-3xs font-black text-white hover:bg-indigo-800 disabled:opacity-40"
  >
  QR تحویل به مخزن
  </button>
@@ -153,7 +153,7 @@ export default function HandoverClient({
  type="button"
  disabled={pending}
  onClick={() => void makeQr(`نهایی‌سازی تحویل جلسه ${s.sessionId}`, `step=FINALIZE&sessionId=${s.sessionId}`)}
- className="mr-1 rounded-lg border border-slate-300 px-2 py-1 text-3xs font-black text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+ className="mr-1 rounded-lg border border-slate-300 min-h-[36px] px-2 py-1 text-3xs font-black text-slate-700 hover:bg-slate-100 disabled:opacity-40"
  >
  QR نهایی‌سازی
  </button>
@@ -161,7 +161,7 @@ export default function HandoverClient({
  type="button"
  disabled={pending}
  onClick={() => finalize(s)}
- className="mr-1 rounded-lg bg-slate-800 px-2 py-1 text-3xs font-black text-white hover:bg-slate-900 disabled:opacity-40"
+ className="mr-1 rounded-lg bg-slate-800 min-h-[36px] px-2 py-1 text-3xs font-black text-white hover:bg-slate-900 disabled:opacity-40"
  >
  نهایی‌سازی
  </button>
@@ -190,10 +190,10 @@ export default function HandoverClient({
  <tbody>
  {deliveries.map(d => (
  <tr key={d.deliveryId} className="border-b border-slate-100">
- <td className="p-2.5">
+ <th scope="row" className="p-2.5 text-right font-normal">
  <span className="font-black text-indigo-950">{d.courseCode}</span>
  <span className="block text-3xs text-slate-500">{d.courseTitle}</span>
- </td>
+ </th>
  <td className="p-2.5 font-bold text-slate-800">{d.professorName}</td>
  <td className="p-2.5 text-center">
  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-3xs font-black text-slate-700">{d.status}</span>
@@ -209,7 +209,7 @@ export default function HandoverClient({
  <button
  type="button"
  onClick={() => void makeQr(`بازگشت اوراق ${d.courseCode} به بایگانی`, `step=ARCHIVE&offeringId=${d.offeringId}`)}
- className="rounded-lg bg-emerald-700 px-2 py-1 text-3xs font-black text-white hover:bg-emerald-800"
+ className="rounded-lg bg-emerald-700 min-h-[36px] px-2 py-1 text-3xs font-black text-white hover:bg-emerald-800"
  >
  QR تحویل به بایگانی
  </button>
@@ -217,7 +217,7 @@ export default function HandoverClient({
  <button
  type="button"
  onClick={() => void makeQr(`تحویل اوراق ${d.courseCode} به استاد`, `step=INSTRUCTOR&offeringId=${d.offeringId}`)}
- className="mr-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-3xs font-black text-indigo-800 hover:bg-indigo-100"
+ className="mr-1 rounded-lg border border-indigo-300 bg-indigo-50 min-h-[36px] px-2 py-1 text-3xs font-black text-indigo-800 hover:bg-indigo-100"
  >
  QR تحویل به استاد
  </button>

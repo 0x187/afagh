@@ -143,6 +143,102 @@ export function normalizeEventType(type: unknown): string {
   return t in EVENT_WEIGHTS ? t : 'OTHER';
 }
 
+/**
+ * انواع رخدادی که مرورگر دانشجو مجاز است گزارش کند.
+ *
+ * رخدادهای سیستمی/مراقبی (`FORCE_SUBMIT`, `PROCTOR_NOTE`, `TIME_EXTENDED`,
+ * `SEB_OK`, `SEB_QUIT_ROTATED`, `JOIN`, `SUBMIT`, `PROCTOR_VOID`, `DEVICE_CHANGE`
+ * و `SEB_MISMATCH`) فقط سرور یا اکشن احرازشدهٔ مراقب می‌تواند ثبت کند؛ وگرنه
+ * دانشجو می‌تواند تاریخچهٔ مراقبت را آلوده یا ظاهر آزمون را تغییر دهد.
+ */
+export const CLIENT_ALLOWED_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'TAB_BLUR', 'WINDOW_BLUR', 'TAB_FOCUS', 'COPY_ATTEMPT', 'CUT_ATTEMPT', 'PASTE_ATTEMPT',
+  'CONTEXT_MENU', 'PRINT_ATTEMPT', 'DRAG_ATTEMPT', 'SELECT_ATTEMPT', 'FULLSCREEN_EXIT',
+  'NETWORK_LOSS', 'WEBCAM_OFF', 'WEBCAM_DENIED', 'FACE_ABSENT', 'EXTENDED_DISPLAY',
+  'DEVTOOLS_HINT', 'MULTI_SESSION', 'SEB_QUIT_ATTEMPT', 'RESUME', 'HEARTBEAT', 'OTHER',
+]);
+
+export const MAX_CLIENT_EVENTS_PER_BATCH = 20;
+const MAX_EVENT_PAYLOAD_CHARS = 2_000;
+
+export interface PreparedClientEvents {
+  /** حداکثر ۲۰ ردیف آمادهٔ درج — شامل رخداد سروری DEVICE_CHANGE در صورت نیاز. */
+  rows: { attemptId: number; type: string; severity: EventSeverity; payloadJson: Record<string, unknown> | null }[];
+  /** اگر اولین قید دستگاه در همین دسته بود، این هش باید روی تلاش ذخیره شود. */
+  deviceHashToBind: string | null;
+}
+
+const cleanEventPayload = (payload: unknown): Record<string, unknown> | null => {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  try {
+    const s = JSON.stringify(payload);
+    if (s.length > MAX_EVENT_PAYLOAD_CHARS) return { truncated: true };
+    return JSON.parse(s) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * آماده‌سازی دستهٔ رخداد دانشجو با سقف سخت ۲۰ روی **کل** رخدادهای خروجی.
+ *
+ * رفع باگ قبلی: حلقهٔ `deviceHash` روی کل آرایهٔ ورودی (حتی ۱۵ هزار رخداد) چرخ
+ * می‌زد و هر اختلاف هش یک ردیف DEVICE_CHANGE اضافه به لیست می‌کرد؛ نتیجه صدها
+ * ردیف درج‌شده با وجود `.slice(0, 20)` بود.
+ */
+export function prepareClientEventBatch(
+  rawEvents: unknown,
+  attemptId: number,
+  currentDeviceHash: string | null,
+): PreparedClientEvents {
+  const input = Array.isArray(rawEvents) ? rawEvents.slice(0, 200) : [];
+  const rows: PreparedClientEvents['rows'] = [];
+  const candidateHashes: string[] = [];
+  let bound = currentDeviceHash;
+  let firstNewHash: string | null = null;
+
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const e = raw as { type?: unknown; payload?: unknown };
+    if (typeof e.type !== 'string') continue;
+    const normalized = normalizeEventType(e.type);
+    if (!CLIENT_ALLOWED_EVENT_TYPES.has(normalized)) continue;
+
+    const payload = cleanEventPayload(e.payload);
+    const rawDevice = payload?.deviceHash;
+    if (typeof rawDevice === 'string') {
+      const h = rawDevice.trim().toLowerCase().slice(0, 64);
+      if (/^[a-f0-9]{16,64}$/.test(h)) {
+        candidateHashes.push(h);
+        if (!bound) {
+          bound = h;
+          firstNewHash = h;
+        }
+      }
+    }
+    if (rows.length < MAX_CLIENT_EVENTS_PER_BATCH) {
+      rows.push({ attemptId, type: normalized, severity: severityFor(normalized), payloadJson: payload });
+    }
+  }
+
+  // اگر دستگاهی غیر از دستگاهِ قیدشده دیده شد، فقط یک DEVICE_CHANGE معتبر بساز
+  // و کل خروجی را به ۲۰ ردیف محدود نگه‌دار.
+  const lastBound = currentDeviceHash ?? firstNewHash;
+  const changedTo = candidateHashes.find(h => lastBound && h !== lastBound);
+  if (changedTo) {
+    const row = {
+      attemptId,
+      type: 'DEVICE_CHANGE',
+      severity: severityFor('DEVICE_CHANGE'),
+      payloadJson: { from: (lastBound ?? '').slice(0, 8), to: changedTo.slice(0, 8) },
+    };
+    if (rows.length < MAX_CLIENT_EVENTS_PER_BATCH) rows.push(row);
+    else rows[rows.length - 1] = row;
+  }
+
+  return { rows, deviceHashToBind: firstNewHash };
+}
+
 export interface IntegrityEvent {
   type: string;
   severity?: string;

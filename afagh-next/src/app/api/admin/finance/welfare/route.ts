@@ -9,6 +9,7 @@ import { createLogger } from '@/lib/logger';
 import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/university-scope';
 import { z } from 'zod';
 import { assertCsrf } from '@/lib/security';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 
 export const dynamic = 'force-dynamic';
@@ -119,7 +120,9 @@ export async function POST(req: NextRequest) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsedBody.ok) return parsedBody.response;
+    const body = parsedBody.data;
 
     // انتساب صندوق به وام موجود
     if (body?.action === 'assign-loan') {
@@ -223,7 +226,9 @@ export async function PATCH(req: NextRequest) {
     if (!Number.isSafeInteger(id) || id <= 0) {
       return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
     }
-    const parsed = fundSchema.partial().safeParse(await req.json());
+    const parsedBody = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsedBody.ok) return parsedBody.response;
+    const parsed = fundSchema.partial().safeParse(parsedBody.data);
     if (!parsed.success) {
       return NextResponse.json({ error: 'invalid_body', details: parsed.error.flatten() }, { status: 400 });
     }

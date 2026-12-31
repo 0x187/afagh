@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import PrintButton from '@/components/PrintButton';
+import SubHeader from '@/components/SubHeader';
 import { requireRole } from '@/lib/auth';
 import { getFinanceWorklist, listFinanceFilterOptions } from '@/lib/finance-engine';
 import { getCurrentUniversity } from '@/lib/university-scope';
@@ -199,47 +200,38 @@ export default async function FinanceWorklistPage(props: {
 
   const inputCls =
     'rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500';
-  const toolsCtaCls =
-    'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/25';
 
   return (
     <div className="space-y-4" dir="rtl">
       {/* ── سربرگ premium ── */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-5 text-white shadow-lg print:hidden">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🗂️</span> کارتابل کارشناس مالی</h1>
-            <p className="mt-1 text-xs text-emerald-50/90">
-              فهرست کامل دانشجویان با ماندهٔ مالی — فیلتر رشته، مقطع و ورودی؛ ورود مستقیم به کارنامهٔ مالی هر دانشجو
-            </p>
-            {/* دامنهٔ فعال: دانشگاه × نیمسال — تا معلوم باشد اعداد متعلق به کدام بازه‌اند */}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
-                
-                <span aria-hidden="true">🏛️</span> {currentUniversity ? currentUniversity.title : 'بدون دانشگاه'}
+      <SubHeader
+        titleLevel={1}
+        title={<><span aria-hidden="true">🗂️</span> کارتابل کارشناس مالی</>}
+        subtitle="فهرست کامل دانشجویان با ماندهٔ مالی — فیلتر رشته، مقطع و ورودی؛ ورود مستقیم به کارنامهٔ مالی هر دانشجو"
+        meta={(
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-2xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+              <span aria-hidden="true">🏛️</span> {currentUniversity ? currentUniversity.title : 'بدون دانشگاه'}
+            </span>
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-2xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              title="همهٔ اعداد این صفحه فقط از این نیمسال خوانده می‌شوند"
+            >
+              <span aria-hidden="true">🗓</span> {scopeTermTitle ?? 'همهٔ نیمسال‌ها'}
+            </span>
+            {scopeAll && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-2xs font-bold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                شاملِ فارغ‌التحصیلان و غیرفعال‌ها
               </span>
-              <span
-                className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold"
-                title="همهٔ اعداد این صفحه فقط از این نیمسال خوانده می‌شوند"
-              >
-                
-                <span aria-hidden="true">🗓</span> {scopeTermTitle ?? 'همهٔ نیمسال‌ها'}
-              </span>
-              {scopeAll && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/25 px-2.5 py-0.5 text-2xs font-bold text-amber-50">
-                  شاملِ فارغ‌التحصیلان و غیرفعال‌ها
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link prefetch={false} href="/admin/c/fin" className={toolsCtaCls}>
-              
-              <span aria-hidden="true">🧰</span> ابزار‌های مالی
-            </Link>
-          </div>
-        </div>
-      </div>
+            )}
+          </span>
+        )}
+        controls={(
+          <Link prefetch={false} href="/admin/c/fin" className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+            <span aria-hidden="true">🧰</span> ابزار‌های مالی
+          </Link>
+        )}
+      />
 
       {/* ── ابزار‌های سریع مالی ──
           پیش‌تر این ابزار‌ها فقط پشتِ صفحهٔ /admin/c/fin بودند و کارشناس مالی
@@ -301,10 +293,10 @@ export default async function FinanceWorklistPage(props: {
           </label>
 
           <div className="flex items-end gap-2">
-            <button type="submit" className="rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3 py-1.5 text-xs font-medium text-white shadow-sm">
+            <button type="submit" className="rounded-lg bg-emerald-700 hover:bg-emerald-800 min-h-[36px] px-3 py-1.5 text-xs font-medium text-white shadow-sm">
               نمایش
             </button>
-            <Link prefetch={false} href="/admin/finance" className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+            <Link prefetch={false} href="/admin/finance" className="rounded-lg bg-slate-100 hover:bg-slate-200 min-h-[36px] px-3 py-1.5 text-xs font-medium text-slate-700">
               پاک‌کردن
             </Link>
           </div>
@@ -333,11 +325,11 @@ export default async function FinanceWorklistPage(props: {
                   <span className="text-xs font-bold text-slate-500">ریال</span>
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-2xs">
-                  <div className="rounded-lg bg-slate-50 px-2 py-1.5">
+                  <div className="rounded-lg bg-slate-50 min-h-[36px] px-2 py-1.5">
                     <p className="text-slate-500">{onlyDebtors ? 'دانشجوی بدهکار' : 'دانشجوی فیلتر‌شده'}</p>
                     <p className="mt-0.5 font-black tabular-nums text-slate-800" dir="ltr">{fa(count)}</p>
                   </div>
-                  <div className="rounded-lg bg-rose-50/60 px-2 py-1.5">
+                  <div className="rounded-lg bg-rose-50/60 min-h-[36px] px-2 py-1.5">
                     <p className="text-rose-700/80">بدهکار</p>
                     <p className="mt-0.5 font-black tabular-nums text-rose-700" dir="ltr">{fa(summary.debtorCount)}</p>
                   </div>
@@ -383,7 +375,7 @@ export default async function FinanceWorklistPage(props: {
           </div>
 
           {/* ── فهرست دانشجویان ── */}
-          <div className="card">
+          <div className="card print-area">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <div className="min-w-0">
                 <h2 className="font-bold text-slate-800">
@@ -424,7 +416,7 @@ export default async function FinanceWorklistPage(props: {
                   <Link prefetch={false}
                     href={buildFinanceHref(sp, effPage - 1)}
                     aria-disabled={effPage <= 1}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                    className={`rounded-lg min-h-[36px] px-3 py-1.5 text-xs font-bold ${
                       effPage <= 1
                         ? 'pointer-events-none bg-slate-100 text-slate-400'
                         : 'bg-emerald-700 text-white hover:bg-emerald-800'
@@ -441,7 +433,7 @@ export default async function FinanceWorklistPage(props: {
                         prefetch={false}
                         href={buildFinanceHref(sp, p)}
                         aria-current={p === effPage ? 'page' : undefined}
-                        className={`min-w-[30px] rounded-lg px-2 py-1.5 text-center text-xs font-bold ${
+                        className={`min-w-[30px] rounded-lg min-h-[36px] px-2 py-1.5 text-center text-xs font-bold ${
                           p === effPage
                             ? 'bg-slate-800 text-white'
                             : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -454,7 +446,7 @@ export default async function FinanceWorklistPage(props: {
                   <Link prefetch={false}
                     href={buildFinanceHref(sp, effPage + 1)}
                     aria-disabled={effPage >= pageCount}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                    className={`rounded-lg min-h-[36px] px-3 py-1.5 text-xs font-bold ${
                       effPage >= pageCount
                         ? 'pointer-events-none bg-slate-100 text-slate-400'
                         : 'bg-emerald-700 text-white hover:bg-emerald-800'

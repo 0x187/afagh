@@ -815,9 +815,9 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
       />
       )}
 
-      {/* نوار عملیات چسبان: اجرا / Excel / چاپ — درست بعد از تب‌ها و جستوجو و قبل از فیلتر‌ها */}
+      {/* نوار عملیات: اجرا / Excel / چاپ — در دسکتاپ چسبان (lg)، در موبایل در جریان عادی صفحه تا روی محتوا شناور نماند */}
       {singleReport && !card?.soon && (
-        <div className="sticky top-[var(--app-header-h)] z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-2 shadow-md backdrop-blur print:hidden">
+        <div className="lg:sticky lg:top-[var(--app-header-h)] z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-white/95 px-3 py-2 shadow-md backdrop-blur print:hidden">
           <span className="ml-1 hidden max-w-56 truncate text-2xs font-extrabold text-slate-600 sm:inline">
             {card?.title ?? 'گزارش'}
           </span>
@@ -1529,10 +1529,10 @@ export default function ReportsClient({ opts, initialUniversityId, allowedKinds,
                 {res.summary && <span className="font-normal text-slate-600">{res.summary}</span>}
               </span>
             </div>
-            <div className="overflow-x-auto rt-wrap">
-              <table className="w-full min-w-[720px] text-right text-xs rt rt--scroll">
+            <div className="rt-wrap">
+              <table className="w-full min-w-[720px] text-right text-xs rt rt--scroll dt-head">
                 <caption className="sr-only">نتیجهٔ گزارش انتخاب‌شده</caption>
-                <thead className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 sticky top-0 z-20">
+                <thead className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700">
                   <tr>
                     {(() => {
                       const firstIdIdx = shownColumns.findIndex(sc => isIdentityColumn(sc.key));

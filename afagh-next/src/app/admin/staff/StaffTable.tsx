@@ -212,7 +212,7 @@ export default function StaffTable({
  const myRoles = userRoleIds[r.userId] ?? [];
  return (
  <tr key={r.userId} className={'border-t ' + (r.active === 1 ? 'border-slate-100' : 'border-slate-100 opacity-55') + (heads.has(r.userId) ? ' bg-teal-50' : '')}>
- <td className="p-2 font-medium truncate" dir="auto" title={`${r.name} ${r.family}`.trim()}>{r.name} {r.family}</td>
+ <th scope="row" className="p-2 font-medium truncate" dir="auto" title={`${r.name} ${r.family}`.trim()}>{r.name} {r.family}</th>
  <td className="p-2 font-mono whitespace-nowrap tabular-nums" dir="ltr">{r.staffCode}</td>
  <td className="p-2 truncate" dir="auto" title={r.dept ?? ''}>{r.dept ?? '—'}</td>
  <td className="p-2 truncate" dir="auto" title={r.rank ?? r.type ?? ''}>{r.rank ?? r.type ?? '—'}</td>
@@ -337,7 +337,7 @@ export default function StaffTable({
  />
  <span className="font-bold">{r.title || r.code}</span>
  {!r.title && <span className="text-slate-400 text-3xs">({r.code})</span>}
- {r.code === 'ADMIN' && <span className="text-[9px] text-amber-700 mr-auto">مدیر ارشد</span>}
+ {r.code === 'ADMIN' && <span className="text-[12px] text-amber-700 mr-auto">مدیر ارشد</span>}
  </label>
  ))}
  </div>

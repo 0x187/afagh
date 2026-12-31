@@ -2,28 +2,15 @@
  * تبدیل تاریخ میلادی/ایزو به شمسی برای نمایش (با اعداد فارسی).
  * اگر ورودی از قبل شمسی باشد دست‌نخورده برمی‌گردد.
  */
-import { toGregorian, toJalaliFromDate } from './calendar';
+import { formatJalaliDate, toGregorian, toJalaliFromDate } from './calendar';
 
 export function toShamsi(dStr: string | null | undefined): string {
   if (!dStr) return '—';
   const s = String(dStr);
   if (s.startsWith('13') || s.startsWith('14') || s.startsWith('۱۳') || s.startsWith('۱۴')) {
-    return s;
+    return formatJalaliDate(s);
   }
-  try {
-    const d = new Date(s);
-    if (isNaN(d.getTime())) return s;
-    // ⚠ timeZone اجباری است: بدون آن، خروجی به منطقهٔ زمانی **سرور** وابسته است
-    // و بین 00:00 تا 03:30 به وقت تهران، روزِ اشتباه نشان داده میشود.
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone: 'Asia/Tehran',
-    }).format(d);
-  } catch {
-    return s;
-  }
+  return formatJalaliDate(s);
 }
 
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
@@ -126,13 +113,8 @@ export function examDateColumnValue(v: unknown): string | null {
  * • ورودی **شمسی** («1405-10-22»، «۱۴۰۵/۱۰/۲۲») ⇒ همان است که هست (با ارقام فارسی).
  * • ورودی **میلادی** (`2027-01-18` یا `Date`/timestamp) ⇒ تبدیل به شمسی.
  * • نامعتبر/خالی ⇒ '—' — هرگز `new Date('1405-10-22')` (سالِ میلادیِ ۱۴۰۵!) نمیسازد.
- *
- * ⚠ کپی‌های قدیمیِ `jdate` بدون این گارد، برچسب شمسی را سالِ میلادی میپنداشتند
- * و تاریخِ کاملاً غلط (یا '—') نشان میدادند.
  */
 export function toJalaliDisplay(v: string | Date | null | undefined): string {
   if (v == null || v === '') return '—';
-  const j = normalizeExamDate(v instanceof Date ? v : String(v).trim());
-  if (!j) return '—';
-  return j.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  return formatJalaliDate(v);
 }

@@ -30,7 +30,7 @@ export default async function SaminPage({ searchParams }: { searchParams: Promis
  return (
  <div className="space-y-4">
  <div className="card">
- <h2 className="font-bold text-sm">هاب ثمین — ارسال به سازمان امور دانشجویان</h2>
+ <h1 className="font-bold text-sm">هاب ثمین — ارسال به سازمان امور دانشجویان</h1>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  هر دانشگاه با کلید خودش ارسال می‌شود. ابتدا داده آن دانشگاه را در <b>انتقال داده</b> تبدیل کنید، سپس اینجا با
  <b> entity_code=1000 (دانشجو)</b> به ثمین بفرستید. رهگیری با <code>trace_id</code>.

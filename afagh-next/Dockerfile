@@ -42,9 +42,9 @@ ENV NODE_ENV=production \
 # اما «مهاجرتِ بدون پشتیبانِ بی‌صدا» رخ نمی‌دهد، چون گیتِ ران‌تایم
 # AFAGH_REQUIRE_BACKUP=1 با نبودِ pg_dump استقرار را fail-closed متوقف می‌کند
 # (backup-db.mjs).
-# 🔜 پیگیری (known follow-up): این استیج عمداً USER غیر-root ندارد، چون باید روی
-#    ولوم‌های root-owned یعنی /backups و /secrets بنویسد؛ افزودن کاربر غیر-root
-#    نیازمند بازطراحی مالکیت/دسترسی این ولوم‌هاست.
+# 🔒 این استیج غیر-root اجرا می‌شود (B-P1-4): کاربر اختصاصی afaghmig با UID/GID
+#    ۱۰۰۰۱ مالک ولوم‌های /backups و /secrets است؛ جزئیات و chownِ یک‌بارهٔ ولوم‌های
+#    قدیمی در انتهای این استیج مستند شده است.
 RUN set -eux; \
     apt-get update || true; \
     apt-get install -y --no-install-recommends ca-certificates curl gnupg || true; \
@@ -73,6 +73,32 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# ── کاربر غیر-root برای migrator (B-P1-4) ──
+# migrator تنها روی دو ولوم ماندگار می‌نویسد: /backups (پشتیبان پیش از مهاجرت،
+# راستی‌آزمایی، credential حساب admin) و /secrets (cron.env production توسط seed-base).
+# بقیهٔ /app (scripts، node_modules، drizzle، src/db) فقط خوانده می‌شود.
+# • ولوم‌های named تازه (afagh_backups / afagh_cron_secrets) هنگام نخستین mount،
+#   مالکیت دایرکتوری ایمیج (10001:10001) را به ارث می‌برند و با USER afaghmig کار می‌کنند.
+# • برای استقرارهای موجود که ولوم‌ها root-ownedاند، یک بار chown لازم است:
+#     docker run --rm -v afagh_backups:/backups -v afagh_cron_secrets:/secrets \
+#       alpine sh -c 'chown -R 10001:10001 /backups /secrets'
+# • خودِ دایرکتوری /app به afaghmig تعلق می‌گیرد تا create-admin.mjs (فراخوانی
+#   deploy-debian.sh) بتواند فایل موقت credential را در cwd بنویسد؛ محتوای /app
+#   (اسکریپت‌ها و node_modules) فقط خواندنی می‌ماند.
+# • چرا بدون `chmod -R a+rX /app`؟ خروجی `npm ci` و `COPY` با umask ۰۲۲ ساخته
+#   می‌شود (فایل‌ها ۰۶۴۴ و دایرکتوری‌ها ۰۷۵۵ ⇒ همه‌جا خواندنی/قابل‌عبور برای
+#   afaghmig). `chmod -R` روی صدها هزار فایل node_modules در overlayfs سرور کند
+#   (~۷ دقیقه) طول می‌کشید بدون آنکه مجوزی را واقعاً عوض کند؛ حذف آن بیلد
+#   migrator را چند دقیقه سریع‌تر می‌کند. اگر روزی فایلی با مجوز محدود وارد
+#   ایمیج شد، migrator در همان گام اول با خطای خواندن متوقف می‌شود (fail-fast).
+# • no-new-privileges + cap_drop: ALL در compose هم فعال است؛ حذف root از این استیج
+#   سطح حملهٔ مهاجرت/پشتیبان را به حداقل می‌رساند.
+RUN groupadd --gid 10001 afaghmig \
+ && useradd --uid 10001 --gid afaghmig --no-create-home --shell /usr/sbin/nologin afaghmig \
+ && mkdir -p /backups /secrets \
+ && chown -R afaghmig:afaghmig /backups /secrets \
+ && chown afaghmig:afaghmig /app
+USER afaghmig
 # ترتیب (P0-2 و P0-3 — بازبینی پروداکشن):
 #   مهاجرت نسخه‌دار (که نخستین کارش پشتیبان fail-closed است) → پچ‌ها → دادهٔ پایه
 #   → سید کدهای سهام (وابسته به دانشکده‌های seed-base) → سخت‌سازی و RLS → راستی‌آزمایی پشتیبان.
@@ -82,13 +108,19 @@ COPY . .
 #   · با همان مسیری که CI تست می‌کند فرق داشت. از این دور، پروداکشن دقیقاً همان
 #   scripts/migrate-db.mjs را می‌زند که CI می‌زند (drizzle/*.sql با دفتر مهاجرت).
 # اگر هر مرحله شکست بخورد، exit-code غیرصفر → اپ (depends_on مخصوص) استارت نمی‌شود.
+# B-P1-4 (fail-stop): شش گام با `set -e` و exit-code سخت اجرا می‌شوند؛ گام ۱ پیش از
+#   هر تغییر اسکیما پشتیبان fail-closed می‌گیرد (AFAGH_REQUIRE_BACKUP=1) و گام ۶
+#   صحت همان پشتیبان را راستی‌آزمایی می‌کند. اسکریپت‌های apply-patches.mjs و
+#   hardening.mjs خطاها را process.exit(1) می‌کنند؛ چون patches.sql عمداً فاقد
+#   CREATE INDEX CONCURRENTLY است (تراکنش واحد)، هیچ پوشش psql --single-transaction
+#   اضافی لازم/مجاز نیست. شکست هر گام = توقف استقرار (بی‌صدا عبور نمی‌کند).
 CMD ["sh", "-c", "set -e; \
   echo '=== گام ۱/۶: پشتیبان + مهاجرت نسخه‌دار (drizzle/*.sql) ==='; node scripts/migrate-db.mjs; \
   echo '=== گام ۲/۶: پچ‌های اسکیما ==='; node scripts/apply-patches.mjs; \
   echo '=== گام ۳/۶: دادهٔ پایه ==='; node scripts/seed-base.mjs; \
   echo '=== گام ۴/۶: سید کدهای سهام (بعد از دانشکده‌ها — وگرنه saham_institute_codes_facultyId_fkey می‌شکند) ==='; node scripts/seed-saham-codes.mjs; \
   echo '=== گام ۵/۶: سخت‌سازی و RLS ==='; node scripts/hardening.mjs; \
-  echo '=== گام ۶/۶: راستی‌آزمایی پشتیبان ==='; node scripts/verify-backup.mjs || echo '⚠ راستی‌آزمایی پشتیبان غیربحرانی — ادامه…'; \
+  echo '=== گام ۶/۶: راستی‌آزمایی پشتیبان (fail-stop) ==='; node scripts/verify-backup.mjs; \
   echo '=== ✅ migrator با موفقیت تمام شد ==='"]
 
 # ── بیلد ──
@@ -107,7 +139,7 @@ ARG AFAGH_DEMO_LOCK=1
 # RUM/CWV (مرحلهٔ ۴): NEXT_PUBLIC_* توسط Next در باندل جایگذاری میشود، پس
 # فعالسازی باید در زمان build باشد. پیشفرض 0 = هیچ سنجهای جمع نمیشود؛
 # با 1، جمعآورنده فقط route/lcp/cls/inp/mobile/ts را بیصدا به /api/perf میفرستد.
-ARG NEXT_PUBLIC_RUM_ENABLED=0
+ARG NEXT_PUBLIC_RUM_ENABLED=1
 ENV NODE_ENV=production \
     NEXT_PUBLIC_AFAGH_DEMO_LOCK=${AFAGH_DEMO_LOCK} \
     NEXT_PUBLIC_RUM_ENABLED=${NEXT_PUBLIC_RUM_ENABLED} \
@@ -117,7 +149,8 @@ ENV NODE_ENV=production \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # تایپ‌چک داخل ایمیج اجرا نمی‌شود (حافظه‌بر است و در CI/توسعه با npm run typecheck انجام می‌شود)
-RUN npm run build ${NEXT_BUILD_ARGS}
+# کش .next/cache بین بیلدها می‌ماند (BuildKit) — دیپلوی‌های بعدی سریع‌ترند
+RUN --mount=type=cache,target=/app/.next/cache npm run build ${NEXT_BUILD_ARGS}
 
 # ── اجرا ──
 FROM base AS runner

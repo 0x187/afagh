@@ -245,7 +245,7 @@ export default function PosTerminalClient({ terminal, universityId }: Props) {
                 <tbody>
                   {history.map((tx: any) => (
                     <tr key={tx.id} className="border-b border-slate-50 hover:bg-slate-50">
-                      <td className="py-1 font-mono text-slate-700">{tx.stan}</td>
+                      <th scope="row" className="py-1 font-mono text-slate-700 font-normal">{tx.stan}</th>
                       <td className="py-1 font-bold text-slate-800">{fa(Number(tx.amount))}</td>
                       <td className="py-1">
                         <span className={`inline-block px-1 py-0.5 rounded text-2xs font-medium ${

@@ -149,31 +149,45 @@ export default function OfficialTranscriptView({
  }
  return faStr(r.gradeValue);
  };
- const termCell = (t: TermGroup) => (
+ const termCell = (t: TermGroup) => {
+ const showTermEdit = Boolean(canEditTermStatus && onEditTermStatus);
+ const termTitleText = termDisplayTitle(t.termCode, t.termTitle);
+ const termStatusText = t.termStatusTitle?.trim() || '—';
+ const openTermEdit = () => onEditTermStatus?.(t.termCode, t.termTitle, t.termStatusTitle ?? null);
+ return (
  <section key={t.termCode} className="term-block min-w-0">
- <div className="bg-slate-100 border-b border-slate-300 px-1 py-1 font-extrabold text-3xs text-center">
- {canEditTermStatus && onEditTermStatus ? (
-   <button type="button" className="underline decoration-dotted underline-offset-2 hover:text-indigo-800 print:no-underline" onClick={() => onEditTermStatus(t.termCode, t.termTitle, t.termStatusTitle ?? null)} title="تغییر وضعیت این نیمسال">
-    {termDisplayTitle(t.termCode, t.termTitle)}
-   </button>
-  ) : termDisplayTitle(t.termCode, t.termTitle)}
- <span className="block font-normal text-slate-700">وضعیت نیمسال: {canEditTermStatus && onEditTermStatus ? (
-   <button type="button" className="font-bold underline decoration-dotted underline-offset-2 hover:text-indigo-800 print:no-underline" onClick={() => onEditTermStatus(t.termCode, t.termTitle, t.termStatusTitle ?? null)} title="تغییر وضعیت این نیمسال">
-    {t.termStatusTitle || '?'}
-   </button>
-  ) : (t.termStatusTitle || '—')} · <b className={t.probation ? 'text-red-700' : 'text-emerald-700'}>{t.probation ? 'مشروط' : 'عادی'}</b></span>
+ <div className="tr-term-head bg-slate-100 border-b border-slate-300 px-1 py-1 font-extrabold text-3xs text-center">
+ {/* عنوان و وضعیت نیمسال باید متنِ واقعی باشند، نه فقط متنِ دکمه:
+     استودیو چاپ هنگام ساخت کلون همهٔ دکمه‌ها را حذف می‌کند و اگر عنوان
+     داخل دکمه باشد، در پیش‌نمایش/چاپ اثری از نام نیمسال نمی‌ماند. دکمهٔ
+     ویرایش فقط آیکون است و در کلون/چاپ حذف می‌شود. */}
+ <div className="flex items-center justify-center gap-1">
+ <span className="tr-term-title">{termTitleText}</span>
+ {showTermEdit && (
+ <button
+ type="button"
+ className="inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded text-[12px] font-normal text-indigo-700 hover:bg-indigo-100"
+ onClick={openTermEdit}
+ title="تغییر وضعیت این نیمسال"
+ aria-label={`تغییر وضعیت ${termTitleText}`}
+ >
+ <span aria-hidden="true">✏️</span>
+ </button>
+ )}
  </div>
- <table className="tr-term-table w-full text-[9px] rt rt--scroll" style={{ tableLayout: 'fixed' }}>
+ <span className="block font-normal text-slate-700">وضعیت نیمسال: <b className="font-bold">{termStatusText}</b> · <b className={t.probation ? 'text-red-700' : 'text-emerald-700'}>{t.probation ? 'مشروط' : 'عادی'}</b></span>
+ </div>
+ <table className="tr-term-table w-full text-[12px] rt rt--scroll" style={{ tableLayout: 'fixed' }}>
  <caption className="sr-only">دروس ترم</caption>
  <colgroup>
- {/* کدِ درس باید یک‌خطی بماند: با ۱۵٪، کدِ ۷ رقمی می‌شکست و ردیف
- دوخطی می‌شد (شکایت کاربر). ۲٪ از «وضع» و ۱٪ از «نام» به کد
- منتقل شد؛ «نام» هم ۳٪ پهن‌تر شد تا عنوان کمتر بشکند. */}
- <col style={{ width: '17%' }} />
- <col style={{ width: '41%' }} />
- <col style={{ width: '10%' }} />
- <col style={{ width: '15%' }} />
- <col style={{ width: '17%' }} />
+ {/* پهنای ستون‌ها در صفحه با متغیرهای CSS تنظیم می‌شود (کد ۲۲٪ تا کد
+ ۶–۷ رقمی یک‌خطی بماند و ستون نمره هم برای «۱۴٫۲۵» جا داشته باشد).
+ fallback همان چیدمان فشردهٔ چاپ است: ۱۷٪/۴۱٪/۱۰٪/۱۵٪/۱۷٪. */}
+ <col style={{ width: 'var(--tr-col-code, 17%)' }} />
+ <col style={{ width: 'var(--tr-col-name, 41%)' }} />
+ <col style={{ width: 'var(--tr-col-units, 10%)' }} />
+ <col style={{ width: 'var(--tr-col-grade, 15%)' }} />
+ <col style={{ width: 'var(--tr-col-status, 17%)' }} />
  </colgroup>
  <thead>
  <tr className="border-b border-slate-300 text-slate-500">
@@ -194,21 +208,21 @@ export default function OfficialTranscriptView({
  }}
  title={canEditGrades && onEditGrade ? 'برای ویرایش یا ثبت نمره کلیک کنید' : undefined}
  >
- <td className="whitespace-nowrap p-1 font-mono text-center text-[8px]" dir="ltr">{faDigits(r.courseCode)}</td>
- <td className={`tr-course-title p-1 leading-[1.12] ${(r.courseTitle || '').length > 18 ? 'text-[8px] break-words' : ''}`}>
+ <td className="whitespace-nowrap p-1 font-mono text-center text-[12px]" dir="ltr">{faDigits(r.courseCode)}</td>
+ <td className={`tr-course-title p-1 leading-[1.12] ${(r.courseTitle || '').length > 18 ? 'text-[12px] break-words' : ''}`}>
  {r.courseTitle}
  {r._excludedByRegulation && (
- <span className="block text-[7px] text-amber-600 font-bold">({r._excludedByRegulation} اعمال شد)</span>
+ <span className="block text-xs text-amber-600 font-bold">({r._excludedByRegulation} اعمال شد)</span>
  )}
  </td>
  <td className="p-1 text-center font-mono">{r.units == null ? '—' : faStr(r.units, 1)}</td>
  <td className="tr-grade-cell p-1 text-center font-mono font-bold whitespace-nowrap">{gradeCell(r)}</td>
- <td className="p-1 text-center text-[8px]">{statusCell(r)}</td>
+ <td className="p-1 text-center text-[12px]">{statusCell(r)}</td>
  </tr>
  ))}
  </tbody>
  </table>
- <div className="tr-term-footer border-t-2 border-slate-400 text-[9px] px-1 py-1 space-y-0.5 bg-slate-50">
+ <div className="tr-term-footer border-t-2 border-slate-400 text-[12px] px-1 py-1 space-y-0.5 bg-slate-50">
  {/* سطر ۱ — برچسب «نیمسال» hanging است و سطر عمداً nowrap: قبلاً این سطر
      در ستونِ یک‌سوم صفحه دو خط می‌شد و جدول را می‌شکست. */}
  <p className="tr-term-sum">
@@ -221,6 +235,7 @@ export default function OfficialTranscriptView({
  </div>
  </section>
  );
+ };
 
  return (
  <div dir="rtl" className="tr-root tr-unverified-root relative border-2 border-slate-700 text-slate-900 bg-white">
@@ -241,7 +256,7 @@ export default function OfficialTranscriptView({
  </div>
  {/* آرم در وسط، نام دانشگاه زیرِ آن (درخواست کاربر) */}
  <div className="flex flex-1 flex-col items-center">
- {printOptions.showLogo ? (logoUrl ? <img src={logoUrl} alt="آرم دانشگاه" className="max-h-16 max-w-16 object-contain" /> : <span className="text-[9px] text-slate-400 border border-dashed border-slate-300 rounded p-1">آرم دانشگاه</span>) : null}
+ {printOptions.showLogo ? (logoUrl ? <img src={logoUrl} alt="آرم دانشگاه" className="max-h-16 max-w-16 object-contain" /> : <span className="text-[12px] text-slate-400 border border-dashed border-slate-300 rounded p-1">آرم دانشگاه</span>) : null}
  <p className="mt-1 text-center text-3xs">موسسه آموزش عالی غیرانتفاعی - غیردولتی آفاق</p>
  </div>
  {/* عکس دانشجو — چپ‌چین در انتهای سربرگ. کادرِ ۳×۴ِ ثابت با
@@ -269,7 +284,7 @@ export default function OfficialTranscriptView({
  {printOptions.unverified && (
  <div className="tr-unverified-band flex flex-wrap items-center justify-between gap-2 border-b-2 border-rose-700 bg-rose-50 px-3 py-1 text-2xs font-black text-rose-950">
  <span><span aria-hidden="true">⚠️</span> نسخهٔ غیرقابل استناد — فاقد اعتبار اداری (بدون رمز تایید)</span>
- <span className="shrink-0 text-[9px] font-bold text-rose-800">واترمارک فعال است</span>
+ <span className="shrink-0 text-[12px] font-bold text-rose-800">واترمارک فعال است</span>
  </div>
  )}
  </td></tr>
@@ -284,7 +299,7 @@ export default function OfficialTranscriptView({
  {/* راهنمای کد وضع نمره — فقط اگر تیک سما روشن و کدی در کارنامه استفاده شده باشد */}
  {printOptions.showLegend && statusLegend.size > 0 && (
  <tr><td className="tr-doc-cell">
- <div className="border-t-2 border-slate-700 px-3 py-1.5 text-[9px] bg-slate-50 leading-relaxed">
+ <div className="border-t-2 border-slate-700 px-3 py-1.5 text-[12px] bg-slate-50 leading-relaxed">
  <b>توضیح وضع نمرات:</b>{' '}
  {[...statusLegend.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([code, title]) => (
  <span key={code} className="inline-block ml-3">
@@ -319,9 +334,9 @@ export default function OfficialTranscriptView({
  </div>
  )}
  {printOptions.thesisQualitative && (
- <p className="text-slate-500 text-[9px]">توضیح: نمرهٔ دروس پایان‌نامه/رساله به‌صورت کیفی درج شده است ({thesisLegend(summary.passGrade)}).</p>
+ <p className="text-slate-500 text-[12px]">توضیح: نمرهٔ دروس پایان‌نامه/رساله به‌صورت کیفی درج شده است ({thesisLegend(summary.passGrade)}).</p>
  )}
- <p className="text-center text-slate-500 text-[9px]">سیستم مدیریت آموزش دانشگاه‌ها — آفاق · شماره دانشجویی <b className="font-mono">{faDigits(student.studentCode)}</b> · تاریخ تهیه <b className="font-mono">{faDigits(todayJalali())}</b></p>
+ <p className="text-center text-slate-500 text-[12px]">سیستم مدیریت آموزش دانشگاه‌ها — آفاق · شماره دانشجویی <b className="font-mono">{faDigits(student.studentCode)}</b> · تاریخ تهیه <b className="font-mono">{faDigits(todayJalali())}</b></p>
  {/* جدول وضعیت دروس گذرانده — در فضای خالیِ پانوشت کنارِ QR (درخواست کاربر) */}
  {printOptions.showBreakdown && (
  <div className="tr-breakdown border-t border-slate-300 pt-1">
@@ -399,7 +414,7 @@ export default function OfficialTranscriptView({
  </div>
  )}
    {issuerName && (
-   <div className="mt-2 border-t border-slate-300 px-2 py-1 text-[8px] text-slate-600 print:text-black">
+   <div className="mt-2 border-t border-slate-300 px-2 py-1 text-[12px] text-slate-600 print:text-black">
     چاپ/صدور توسط: <span className="font-bold">{issuerName}</span>{issuerRole ? ` — ${issuerRole}` : ''} · سامانهٔ آفاق
    </div>
   )}

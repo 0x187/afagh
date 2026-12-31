@@ -11,6 +11,7 @@ import {
   mapStatusToPublicStage,
   normalizeTrackingCode,
 } from '@/lib/track-request-core';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,15 +25,7 @@ const RATE_LIMIT_WINDOW_SEC = 10 * 60;
 
 function formatFaDateTime(d: Date | null): string {
   if (!d) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Tehran',
-    }).format(d);
-  } catch {
-    return d.toISOString().slice(0, 16).replace('T', ' ');
-  }
+  return formatJalaliDateTime(d);
 }
 
 export default async function TrackRequestPage({

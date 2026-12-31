@@ -4,6 +4,7 @@ import { actionFail } from '@/lib/error-engine';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { db } from '@/db';
+import { decryptPii, piiUserFields, userNcBlindIndex } from '@/lib/pii';
 import { academic_terms, course_offerings, courses, educational_regulations, enrollments, legacy_code_maps, legacy_grades, roles, staff, student_term_states, students, term_status_types, universities, user_roles, users, sessions, signature_otps, doc_sign_otps, grade_submission_otps } from '@/db/schema';
 import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { hashPassword, requireRole } from '@/lib/auth';
@@ -697,8 +698,14 @@ export async function createStaffExpertAction(input: {
   const uni = await getCurrentUniversity().catch(() => null);
   if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
   try {
+    const ncBlind = userNcBlindIndex(nc);
     const existingUser = await db.select({ id: users.id }).from(users)
-      .where(and(eq(users.nationalCode, nc), or(eq(users.universityId, uni.id), isNull(users.universityId))))
+      .where(and(
+        ncBlind
+          ? eq(users.nationalCodeBlindIndex, ncBlind)
+          : sql`1 = 0`,
+        or(eq(users.universityId, uni.id), isNull(users.universityId)),
+      ))
       .limit(1);
 
     let userId: number;
@@ -730,7 +737,7 @@ export async function createStaffExpertAction(input: {
       const passwordHash = await hashPassword(tempPassword);
       const [u] = await db.insert(users).values({
         universityId: uni.id,
-        nationalCode: nc, firstName: fn, lastName: ln,
+        ...piiUserFields(nc), firstName: fn, lastName: ln,
         fatherName: String(input.fatherName || '').trim() || null,
         birthCertNo: String(input.birthCertNo || '').trim() || null,
         gender: String(input.gender || '').trim() || null,
@@ -1194,16 +1201,15 @@ export async function updateStudentProfileAction(
       }
     }
     const userSet: Record<string, unknown> = {};
-    // ── نام و کد ملی روی users هستند و کد ملی یکتاست؛ پیش از نوشتن چک شود ──
+    // ── نام و کد ملی روی users هستند؛ یک شخص می‌تواند چند حساب داشته باشد
+    // (دانشجو ← استاد، چند مقطع) پس تکراری بودن کد ملی خطا نیست — فقط قالب چک می‌شود ──
     if ('nationalCode' in patch) {
       const nc = clean((patch as Record<string, unknown>).nationalCode, 10);
       if (nc !== undefined && nc !== null && !/^\d{10}$/.test(nc)) {
         return { ok: false, error: 'کد ملی باید ۱۰ رقم باشد.' };
       }
       if (nc) {
-        const dup = await db.select({ id: users.id }).from(users)
-          .where(and(eq(users.nationalCode, nc), ne(users.id, row.userId))).limit(1);
-        if (dup.length) return { ok: false, error: 'این کد ملی برای کاربر دیگری ثبت شده است.' };
+        Object.assign(userSet, piiUserFields(nc));
       }
     }
     if ('birthDate' in patch) {
@@ -1213,7 +1219,7 @@ export async function updateStudentProfileAction(
       }
     }
     const us = [
-      ['firstName', 100], ['lastName', 100], ['nationalCode', 10], ['birthDate', 20],
+      ['firstName', 100], ['lastName', 100], ['birthDate', 20],
       ['fatherName', 100], ['birthCertNo', 20], ['placeOfBirth', 150], ['placeOfIssue', 150],
       ['gender', 10], ['mobile', 11], ['email', 150], ['postalCode', 10], ['address', 300],
       ['passportNumber', 20], ['nationality', 10],
@@ -1323,9 +1329,10 @@ export async function updateStaffProfileAction(
   if (!staffId || !patch || typeof patch !== 'object') return { ok: false, error: 'شناسهٔ پرونده یا مقادیر نامعتبر است.' };
   const uni = await getCurrentUniversity().catch(() => null);
   if (!uni) return { ok: false, error: 'دانشگاه فعال نامشخص است.' };
-  const [row] = await db.select({ userId: staff.userId, universityId: staff.universityId, nationalCode: users.nationalCode })
+  const [rowRaw] = await db.select({ userId: staff.userId, universityId: staff.universityId, nationalCodeEnc: users.nationalCodeEnc })
     .from(staff).leftJoin(users, eq(users.id, staff.userId)).where(eq(staff.id, staffId)).limit(1);
-  if (!row) return { ok: false, error: 'پرونده یافت نشد.' };
+  if (!rowRaw) return { ok: false, error: 'پرونده یافت نشد.' };
+  const row = { ...rowRaw, nationalCode: decryptPii(rowRaw.nationalCodeEnc) };
   if (row.universityId !== null && row.universityId !== uni.id) {
     return { ok: false, error: 'پرونده متعلق به دانشگاه دیگری است.' };
   }
@@ -1350,7 +1357,7 @@ export async function updateStaffProfileAction(
         // اگر کاربر کد را دست نزده (حتی کد‌های قدیمی SA/SS/…)، بدون اعتبارسنجی
         // رد می‌شویم تا ویرایش بقیهٔ فیلد‌ها (موبایل و…) قفل نشود.
         if (!/^\d{10}$/.test(nc)) return { ok: false, error: 'کد ملی باید ۱۰ رقم باشد.' };
-        userSet.nationalCode = nc;
+        Object.assign(userSet, piiUserFields(nc));
       }
     }
     if ('birthDate' in patch) {

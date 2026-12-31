@@ -186,7 +186,7 @@ console.log('\n— گاردهای ایستا: دامنهٔ دانشگاهی و �
   ok(/nationalId: nidFromCookie/.test(page) && !/nationalId:\s*sp\.nationalId/.test(page), 'کد ملی فقط از کوکی خوانده می‌شود نه پارامتر URL');
   ok(/SEARCH_NID_FILTER_COOKIE/.test(page) && /SEARCH_NID_FILTER_COOKIE/.test(actions), 'نام کوکی مشترک است');
   ok(/httpOnly:\s*true/.test(actions) && /maxAge:\s*15 \* 60/.test(actions), 'کوکی کد ملی HttpOnly و کوتاه‌مدت است');
-  ok(/maskNationalCode\(r\.nationalCode\)/.test(page), 'کد ملی در نتایج پوشانده می‌شود');
+  ok(/maskNationalCode\(decryptPii\(r\.nationalCodeEnc\)\)/.test(page), 'کد ملی در نتایج پوشانده می‌شود');
   ok(/maskNationalCode\(nidFromCookie\)/.test(page), 'خلاصهٔ فیلتر کد ملی هم پوشانده می‌شود');
   ok(/maxLength=\{MAX_QUERY_LENGTH\}/.test(page) && /PAGE_SIZE/.test(page), 'محدودیت طول و صفحه‌بندی در صفحه استفاده شده');
   ok(/\/admin\/search/.test(page) && /prefetch=\{false\}/.test(page), 'لینک‌های صفحه بدون prefetch هستند');

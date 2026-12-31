@@ -21,9 +21,16 @@ import { db } from '@/db';
 import { escapeLikeChars, toEnDigits } from '@/lib/persian-search';
 import { formatReportCell } from '@/lib/report-format';
 import { maskBirthCert, maskMobile, maskNationalCode } from '@/lib/pii-mask';
+import { blindIndex, decryptPii, isPiiCiphertext, normalizePiiValue, USERS_NC_CONTEXT } from '@/lib/pii';
 
 const SENSITIVE_PII_MASKERS: Record<string, (v: unknown) => string> = {
-  nationalcode: maskNationalCode,
+  // مقدار ستون کد ملی در کاتالوگ Enc است؛ قبل از ماسک رمزگشایی می‌شود
+  nationalcode: (v) => {
+    if (typeof v === 'string' && isPiiCiphertext(v)) {
+      try { return maskNationalCode(decryptPii(v)); } catch { return maskNationalCode(v); }
+    }
+    return maskNationalCode(v);
+  },
   mobile: maskMobile,
   payermobile: maskMobile,
   birthcertno: maskBirthCert,
@@ -329,6 +336,19 @@ function buildWhere(source: ReportSource, config: SavedReportConfig, universityI
     const raw = Array.isArray(f.value) ? f.value : [String(f.value ?? '')];
     const vals = raw.map(v => String(v ?? '').trim()).filter(v => v !== '');
     if (!vals.length) continue;
+
+    // کد ملی: فیلتر فقط دقیق با شاخص کور (نمایش از Enc)؛ like/جزئی روی مقدار رمزشده معنا ندارد
+    if (field.key === 'nationalCode') {
+      const blinds = vals
+        .map(v => normalizePiiValue(v))
+        .filter(v => v !== '')
+        .map(v => { try { return blindIndex(v, USERS_NC_CONTEXT); } catch { return null; } })
+        .filter((b): b is string => b !== null);
+      if (f.op === 'eq' && blinds.length) conds.push(sql`u."nationalCodeBlindIndex" = ${blinds[0]}`);
+      else if (f.op === 'in' && blinds.length) conds.push(sql`u."nationalCodeBlindIndex" IN (${sql.join(blinds.map(b => sql`${b}`), sql`, `)})`);
+      else conds.push(sql`1 = 0`);
+      continue;
+    }
 
     switch (f.op) {
       case 'like': {

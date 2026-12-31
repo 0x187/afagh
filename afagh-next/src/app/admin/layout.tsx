@@ -1,3 +1,4 @@
+import HeaderHeightSync from '@/components/HeaderHeightSync';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { eq } from 'drizzle-orm';
@@ -24,7 +25,6 @@ import UserAvatar from '@/components/UserAvatar';
 import AdminBackBar from '@/components/AdminBackBar';
 import { ADMIN_MODULES, canSeeModule } from '@/lib/admin-modules';
 import RoleTour from '@/components/tour/RoleTour';
-import DensityToggle from '@/components/ui/DensityToggle';
 import AdminShortcuts from './AdminShortcuts';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -185,7 +185,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  >
  <TermSwitcher terms={termScope.terms} selectedId={termScope.selectedId} />
  </div>
-      <DensityToggle variant="header" />
       <AdminShortcuts />
 
  </>
@@ -196,7 +195,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  روشن در پایین اضافه می‌کند تا سربرگ روی هر رنگِ دانشگاه از بدنهٔ
  صفحه جدا دیده شود؛ رنگِ پایه همان توکنِ دانشگاه است و دست‌نخورده
  می‌ماند. */}
- <header className={`app-header ${th.header} text-white transition-colors sticky top-0 z-40 print:hidden`}>
+ <header className={`app-header ${th.header} text-white transition-colors sticky top-0 z-40 print:hidden`}><HeaderHeightSync />
  {/*
  هدرِ دو‌ردیفیِ صریح (همان الگوی کارتابل استاد):
  ردیف ۱ — [جای دکمهٔ شناور «منو»] + هویت + ابزار‌ها
@@ -237,7 +236,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  )}
  <UserAvatar userId={user.id} hasPhoto={!!photoRow?.photoKey} name={user.name} className="w-9 h-9 shrink-0" fallbackClass="bg-indigo-600" />
  <div className="min-w-0">
- <Link href={homeHref} prefetch={false} title={`بازگشت به ${shellTitleMobile}`} className="block hover:opacity-90 transition-opacity">
+ <Link href={homeHref} prefetch={false} title={`بازگشت به ${shellTitleMobile}`} className="flex min-h-[44px] items-center hover:opacity-90 transition-opacity">
  <p className="truncate font-extrabold text-sm tracking-wide">
  <span className="sm:hidden">{shellTitleMobile}</span>
  <span className="hidden sm:inline">{shellTitleDesktop}</span>

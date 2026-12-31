@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/Toast';
 import {
@@ -258,44 +259,31 @@ export default function AdminShortCoursesClient({
  </div>
  )}
 
- {/* Header Banner */}
- <div className="bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-3xl p-6 shadow-xl border border-indigo-800/50 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
- <div>
- <div className="flex items-center gap-2 mb-1">
- <span className="px-2.5 py-0.5 rounded-full text-2xs font-black bg-amber-400 text-slate-950">
- آموزش‌های آزاد و بوت‌کمپ‌ها
- </span>
- <span className="text-xs text-indigo-300">مدیریت دوره‌های تخصصی و گواهینامه‌ها</span>
- </div>
- <h1 className="text-xl font-black">
- دوره‌های کوتاه‌مدت
- </h1>
- <p className="text-xs text-indigo-200 mt-1">
- مدیریت دوره‌ها، ثبت‌نام و صدور گواهی
- </p>
- </div>
-
- <div className="flex items-center gap-2">
- <Link prefetch={false}
- href="/open-courses"
- target="_blank"
- className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-lg transition flex items-center gap-1.5"
- >
- <span><span aria-hidden="true">🌐</span> مشاهده کاتالوگ عمومی</span>
- <span><span aria-hidden="true">↗</span></span>
- </Link>
- <Link prefetch={false}
- href="/verify-certificate"
- target="_blank"
- className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition"
- >
- 
- <span aria-hidden="true">🔍</span> سامانه استعلام مدارک
- </Link>
- </div>
- </div>
-
- {/* KPI Stats Cards */}
+       <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        eyebrow={<span className="inline-flex flex-wrap items-center gap-2"><span className="px-2.5 py-0.5 rounded-full text-2xs font-black bg-amber-100 text-amber-800">آموزش‌های آزاد و بوت‌کمپ‌ها</span><span className="text-xs text-slate-500">مدیریت دوره‌های تخصصی و گواهینامه‌ها</span></span>}
+        title="دوره‌های کوتاه‌مدت"
+        subtitle="مدیریت دوره‌ها، ثبت‌نام و صدور گواهی"
+        controls={<>
+          <Link prefetch={false}
+            href="/open-courses"
+            target="_blank"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-black text-xs shadow-sm transition"
+          >
+            <span><span aria-hidden="true">🌐</span> مشاهده کاتالوگ عمومی</span>
+            <span><span aria-hidden="true">↗</span></span>
+          </Link>
+          <Link prefetch={false}
+            href="/verify-certificate"
+            target="_blank"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition"
+          >
+            <span aria-hidden="true">🔍</span> سامانه استعلام مدارک
+          </Link>
+        </>}
+      />
+{/* KPI Stats Cards */}
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
  <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-1">
  <span className="text-xs text-slate-500 font-bold"><span aria-hidden="true">📚</span> دوره‌های فعال</span>

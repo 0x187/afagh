@@ -42,8 +42,8 @@ console.log('\nقالب NUMBER دست‌نخورده می‌ماند (تعداد
 eq('۱۲۳۴۵ به‌عنوان NUMBER', formatReportCell(12345, 'NUMBER'), '۱۲,۳۴۵');
 eq('۱۲۳۴۵ به‌عنوان YEAR', formatReportCell(12345, 'YEAR'), '۱۲۳۴۵');
 
-console.log('\nقالب MONEY بدون تغییر');
-eq('۱٬۰۰۰ ریال', formatReportCell(1000, 'MONEY'), '۱,۰۰۰ ریال');
+console.log('\nقالب MONEY — گروه‌بندی با ارقام فارسی، واحد در هدر جدول (کامیت 7058017d)');
+eq('۱,۰۰۰ بدون تکرار ریال در هر سلول', formatReportCell(1000, 'MONEY'), '۱,۰۰۰');
 
 console.log(`\n${fail === 0 ? '✅' : '❌'} ${pass} موفق، ${fail} ناموفق\n`);
 if (fail > 0) process.exit(1);

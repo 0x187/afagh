@@ -126,7 +126,7 @@ export default function CoursesTab() {
  : badge.tone === 'blue' ? 'bg-sky-100 text-sky-900' : 'bg-amber-100 text-rose-700';
  return (
  <div
- className={`mt-1 text-[9px] font-extrabold leading-tight rounded px-1 py-0.5 ${toneCls}`}
+ className={`mt-1 text-[12px] font-extrabold leading-tight rounded px-1 py-0.5 ${toneCls}`}
  title={warns.map(dependencyWarningText).join('\n')}
  >
  {badge.icon} {badge.label}
@@ -283,7 +283,7 @@ export default function CoursesTab() {
  title={rowBusy ? 'در حال ذخیره…' : undefined}
  className={`${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}${rowBusy ? ' opacity-60' : ''}`}
  >
- <td className="p-2 border border-slate-200 text-center text-slate-500 font-bold">{rowBusy ? <><span aria-hidden="true">{"⏳"}</span></> : faNum(idx + 1)}</td>
+ <th scope="row" className="p-2 border border-slate-200 text-center text-slate-500 font-bold">{rowBusy ? <><span aria-hidden="true">{"⏳"}</span></> : faNum(idx + 1)}</th>
  <td className="p-2 border border-slate-200 font-mono text-center font-bold text-indigo-900">{c.code}</td>
  <td className="p-2 border border-slate-200 font-extrabold text-right">{c.title}</td>
  <td className="p-2 border border-slate-200 text-center font-black">{faNum(c.units)}</td>
@@ -306,7 +306,7 @@ export default function CoursesTab() {
  {/* منبعِ پیش‌فرضِ نقش، «نوع درس» بانک است؛ اگر دستی عوض شده، زرد می‌شود */}
  {c.courseType && (
  <div
- className={`mt-0.5 text-[9px] font-bold ${roleFromBankType(c.courseType) === c.roleType ? 'text-slate-400' : 'text-amber-700'}`}
+ className={`mt-0.5 text-[12px] font-bold ${roleFromBankType(c.courseType) === c.roleType ? 'text-slate-400' : 'text-amber-700'}`}
  title="نوع درس در بانک — نقش پیش‌فرض از همین گرفته می‌شود"
  >
  بانک: {c.courseType}
@@ -466,7 +466,7 @@ export default function CoursesTab() {
  const short = target != null && r.units < target;
  return (
  <tr key={r.role} className={`text-center ${short ? 'bg-amber-50' : ''}`}>
- <td className="p-2 border border-slate-200 font-extrabold">{roleLabel(r.role)}</td>
+ <th scope="row" className="p-2 border border-slate-200 font-extrabold">{roleLabel(r.role)}</th>
  <td className="p-2 border border-slate-200 font-black">{faNum(r.count)}</td>
  <td className={`p-2 border border-slate-200 font-black ${short ? 'text-amber-700' : ''}`}>
  {faNum(r.units)}{short && ` (کسری ${faNum(target - r.units)})`}
@@ -476,7 +476,7 @@ export default function CoursesTab() {
  );
  })}
  <tr className="text-center bg-indigo-50 font-black">
- <td className="p-2 border border-indigo-200">جمع کل</td>
+ <th scope="row" className="p-2 border border-indigo-200">جمع کل</th>
  <td className="p-2 border border-indigo-200">
  {faNum(isCourseList ? detail.courses.length : detail.courses.length - (unassignedCourses?.length ?? 0))} درس
  {!isCourseList && (unassignedCourses?.length ?? 0) > 0 && (

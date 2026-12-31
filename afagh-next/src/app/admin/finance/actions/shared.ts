@@ -1,6 +1,8 @@
 import { revalidatePath } from 'next/cache';
 import { eq, isNull, or } from 'drizzle-orm';
 import { safeRials } from '@/lib/money';
+import { requireStudentScope } from '@/lib/security';
+import { getStudentFinance, type StudentFinanceDetail } from '@/lib/finance-engine/student-detail';
 
 export const FINANCE = ['ADMIN', 'FINANCE_EXPERT', 'FINANCE'];
 export const clean = (v: unknown): string | null => {
@@ -65,6 +67,31 @@ export async function requireStudentUni(
     return { ok: false, error: 'دانشجو متعلق به دانشگاه دیگری است.' };
   }
   return { ok: true, uniId: uni.id };
+}
+
+/**
+ * 🔒 F5 (ممیزی مالی): خواندن پروندهٔ مالی دانشجو در مسیر ادمین، دقیقاً همان
+ * گاردهای سطح-شیء اکشن‌های نوشتن را اعمال می‌کند:
+ *   ۱) requireStudentScope — مرزدانشگاه + حوزهٔ سازمانی (department/faculty)،
+ *      با استثناء صریح ADMIN و fail-closed در دادهٔ ناقص؛
+ *   ۲) requireStudentUni — تطبیق با دانشگاه فعال.
+ * همهٔ صفحات/APIهای خواندن صورت‌حساب مالی ادمین باید از این هلپر عبور کنند
+ * (به‌جای فراخوانی مستقیم getStudentFinance). نقش‌های مجاز طبق requireRole
+ * در لایهٔ فراخواننده حفظ می‌شوند.
+ */
+export async function getStudentFinanceForActor(
+  studentId: number,
+): Promise<
+  | { ok: true; finance: StudentFinanceDetail; uniId: number }
+  | { ok: false; error: string }
+> {
+  const sc = await requireStudentScope(studentId);
+  if (!sc.ok) return sc;
+  const su = await requireStudentUni(studentId);
+  if (!su.ok) return su;
+  const finance = await getStudentFinance(studentId, { universityId: su.uniId });
+  if (!finance) return { ok: false, error: 'پروندهٔ مالی یافت نشد.' };
+  return { ok: true, finance, uniId: su.uniId };
 }
 
 /** رکورد مرجع/مالی باید متعلق به دانشگاه فعال (یا سراسری) باشد */

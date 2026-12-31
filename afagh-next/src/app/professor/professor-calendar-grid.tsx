@@ -6,6 +6,7 @@ import { PROFESSOR_GRID_DAYS } from '@/lib/professor-week-grid';
 import {
   layoutProfessorCalendarDay,
   professorCalendarDayIndex,
+  professorCalendarDayWeights,
   professorCalendarHourLabels,
   PROFESSOR_CALENDAR_END_MINUTES,
   PROFESSOR_CALENDAR_START_MINUTES,
@@ -92,31 +93,35 @@ export type ProfessorCalendarPlaceMode = 'room' | 'professor';
 function ProfessorCalendarCard({
   e,
   showCode,
+  showBuilding,
   doorPrint,
   printCount,
   placeMode,
   title,
+  showTime,
 }: {
   e: ProfessorCalendarEntry;
   showCode: boolean;
+  showBuilding: boolean;
   doorPrint: boolean;
   printCount: boolean;
   placeMode: ProfessorCalendarPlaceMode;
   title: string;
+  showTime: boolean;
 }) {
   const byPlace = placeMode === 'professor'
     ? (e.professorName ? `👤 ${e.professorName}` : '👤 استاد ثبت نشده')
     : (e.roomName ? `🏛️ ${e.roomName}` : '🏛️ سالن ثبت نشده');
   const placeTitle = placeMode === 'professor'
     ? (e.professorName ? `استاد: ${e.professorName}` : 'استاد ثبت نشده')
-    : (e.roomName ? `${e.roomName}${e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
+    : (e.roomName ? `${e.roomName}${showBuilding && e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
   const hideProfessorPill = placeMode === 'professor';
   return (
     <Link
       href={`/professor/attendance?offeringId=${e.id}`}
       prefetch={false}
       title={`${title} — ورود به حضور و غیاب و امور کلاس`}
-      className={`prof-week-card block h-full overflow-hidden p-1.5 rounded-lg border text-right shadow-xs leading-4 transition hover:brightness-[0.98] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+      className={`prof-week-card ${doorPrint ? 'prof-door-card ' : ''}block h-full overflow-hidden p-1.5 rounded-lg border text-right shadow-xs leading-4 transition hover:brightness-[0.98] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
         e.courseType === 'عملی'
           ? 'bg-amber-50 border-amber-300 text-amber-950'
           : 'bg-indigo-50 border-indigo-200 text-indigo-950'
@@ -132,7 +137,6 @@ function ProfessorCalendarCard({
                 {e.weekType === 'BOTH' ? <span className="prof-door-wk">فرد و زوج</span> : null}
               </div>
               <div className="prof-door-prof">{e.professorName || '—'}</div>
-              <div className="prof-door-time"><span dir="ltr">{professorCalendarEntryTime(e)}</span></div>
               {printCount && e.enrolledCount != null ? (
                 <div className="prof-door-count"><span aria-hidden="true">👥</span> {faNum(e.enrolledCount)}{e.capacity != null ? `/${faNum(e.capacity)}` : ''}</div>
               ) : null}
@@ -143,47 +147,49 @@ function ProfessorCalendarCard({
               <div className="prof-print-meta text-[5.8pt] leading-[1.15] truncate">
                 {showCode ? `${e.code} · ` : ''}گروه {professorCalendarEntryGroup(e)}{printCount && e.enrolledCount != null ? ` · 👥 ${faNum(e.enrolledCount)}${e.capacity != null ? `/${faNum(e.capacity)}` : ''}` : ''}
               </div>
-              <div className="prof-print-meta text-[5.8pt] leading-[1.15] truncate">{professorCalendarEntryTime(e)} · {placeTitle}{e.weekType === 'EVEN' ? ' · هفته زوج' : e.weekType === 'ODD' ? ' · هفته فرد' : e.weekType === 'BOTH' ? ' · زوج و فرد' : ''}</div>
+              <div className="prof-print-meta text-[5.8pt] leading-[1.15] truncate">{placeTitle}{e.weekType === 'EVEN' ? ' · هفته زوج' : e.weekType === 'ODD' ? ' · هفته فرد' : e.weekType === 'BOTH' ? ' · زوج و فرد' : ''}</div>
               {e.professorName && !hideProfessorPill ? <div className="prof-print-teacher text-[5.8pt] font-bold leading-[1.15] text-black truncate">استاد: {e.professorName}</div> : null}
             </>
           )}
         </div>
-        <div className="prof-week-title print:hidden font-extrabold text-2xs text-slate-900 leading-5 truncate" title={e.title}>
+        <div className="prof-week-title prof-week-screen font-extrabold text-2xs text-slate-900 leading-5 truncate" title={e.title}>
           {e.title}
         </div>
-        <div className="prof-week-code print:hidden font-mono text-3xs font-bold text-indigo-900 whitespace-nowrap truncate" title={showCode ? `${e.code} · گروه ${professorCalendarEntryGroup(e)}` : `گروه ${professorCalendarEntryGroup(e)}`}>
+        <div className="prof-week-code prof-week-screen font-mono text-3xs font-bold text-indigo-900 whitespace-nowrap truncate" title={showCode ? `${e.code} · گروه ${professorCalendarEntryGroup(e)}` : `گروه ${professorCalendarEntryGroup(e)}`}>
           {showCode ? `${e.code} · ` : ''}گروه {professorCalendarEntryGroup(e)}{e.enrolledCount != null ? ` · 👥 ${faNum(e.enrolledCount)}${e.capacity != null ? `/${faNum(e.capacity)}` : ''}` : ''}
         </div>
-        <div className="prof-week-essential print:hidden text-3xs font-mono font-bold text-slate-600 whitespace-nowrap">
-          {professorCalendarEntryTime(e)}
-        </div>
+        {showTime ? (
+          <div className="prof-week-essential prof-week-screen text-3xs font-mono font-bold text-slate-600 whitespace-nowrap">
+            {professorCalendarEntryTime(e)}
+          </div>
+        ) : null}
         <div
-          className="prof-week-essential print:hidden text-3xs font-bold text-slate-700 whitespace-nowrap truncate"
+          className="prof-week-essential prof-week-screen text-3xs font-bold text-slate-700 whitespace-nowrap truncate"
           title={placeTitle}
         >
-          {byPlace}{placeMode === 'room' && e.buildingName ? <span className="prof-week-detail"> · {e.buildingName}</span> : null}
+          {byPlace}{placeMode === 'room' && showBuilding && e.buildingName ? <span className="prof-week-detail"> · {e.buildingName}</span> : null}
         </div>
         {e.merged && (
-          <div className="prof-week-badge print:hidden mt-0.5 inline-block px-1.5 py-0.5 rounded bg-teal-100 text-teal-950 font-bold border border-teal-300 text-3xs whitespace-nowrap">
+          <div className="prof-week-badge prof-week-screen mt-0.5 inline-block px-1.5 py-0.5 rounded bg-teal-100 text-teal-950 font-bold border border-teal-300 text-3xs whitespace-nowrap">
             
             <span aria-hidden="true">🔗</span> کلاس ادغامی
           </div>
         )}
         {e.professorName && !hideProfessorPill ? (
           <div
-            className="prof-week-detail print:hidden mt-0.5 px-1 py-0.5 rounded bg-slate-100 text-slate-800 text-3xs font-bold border border-slate-200 leading-4 truncate"
+            className="prof-week-detail prof-week-screen mt-0.5 px-1 py-0.5 rounded bg-slate-100 text-slate-800 text-3xs font-bold border border-slate-200 leading-4 truncate"
             title={`استاد: ${e.professorName}`}
           >
             استاد: {e.professorName}
           </div>
         ) : null}
         {e.isCoTaught && (
-          <div className="prof-week-detail print:hidden mt-0.5 px-1 py-0.5 rounded bg-purple-100 text-purple-900 text-3xs font-bold border border-purple-200 leading-4 truncate" title={e.coPartnerName ? `مشترک · ${e.coPartnerName}` : 'مشترک'}>
+          <div className="prof-week-detail prof-week-screen mt-0.5 px-1 py-0.5 rounded bg-purple-100 text-purple-900 text-3xs font-bold border border-purple-200 leading-4 truncate" title={e.coPartnerName ? `مشترک · ${e.coPartnerName}` : 'مشترک'}>
             
             <span aria-hidden="true">👥</span> مشترک{e.coPartnerName ? ` · ${e.coPartnerName}` : ''}
           </div>
         )}
-        <div className="print:hidden flex items-center justify-between gap-1 text-3xs pt-0.5 mt-0.5 border-t border-slate-200/60">
+        <div className="prof-week-screen flex items-center justify-between gap-1 text-3xs pt-0.5 mt-0.5 border-t border-slate-200/60">
           <span className="prof-week-detail font-bold text-slate-600 whitespace-nowrap">
             {e.enrolledCount != null ? `👥 ${faNum(e.enrolledCount)}/${faNum(e.capacity)}` : <><span aria-hidden="true">{"👥"}</span></>}
           </span>
@@ -193,24 +199,28 @@ function ProfessorCalendarCard({
   );
 }
 
-export default function ProfessorCalendarGrid({ entries, placeMode = 'room', showCode = true, doorPrint = false, printCount = false, orientation = 'days-columns' }: {
+export default function ProfessorCalendarGrid({ entries, placeMode = 'room', showCode = true, showBuilding = true, doorPrint = false, printCount = false, orientation = 'days-columns', showTime = true }: {
   entries: ProfessorCalendarEntry[];
   placeMode?: ProfessorCalendarPlaceMode;
   /** چاپ/نمایش کد درس — برای سردر کلاس‌ها پیش‌فرض خاموش است تا خوانایی بالا برود */
   showCode?: boolean;
+  /** نمایش نام ساختمان/دانشکده در کنار نام کلاس (کارتابل دانشجو خاموش) */
+  showBuilding?: boolean;
   /** چاپ پوستری درب کلاس (مثل تابلوی قدیم): عنوان / «گروه + ساعت» / «استاد: نام» — بدون تعداد نفرات */
   doorPrint?: boolean;
   /** نمایش تعداد دانشجو در چاپ (انتخابی کاربر؛ پیش‌فرض خاموش تا چاپ شلوغ نشود) */
   printCount?: boolean;
   /** مدل الف (روز در ستون) یا مدل ب (روز در سطر) */
   orientation?: ProfessorCalendarOrientation;
+  /** نمایش بازهٔ ساعت روی بلوک (پیش‌فرض روشن؛ برای زمانی که سرتیتر ساعت کافی است) */
+  showTime?: boolean;
 }) {
   const placeTitle = (e: ProfessorCalendarEntry) =>
     placeMode === 'professor'
       ? (e.professorName ? `استاد: ${e.professorName}` : 'استاد ثبت نشده')
-      : (e.roomName ? `${e.roomName}${e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
+      : (e.roomName ? `${e.roomName}${showBuilding && e.buildingName ? ` · ${e.buildingName}` : ''}` : 'سالن ثبت نشده');
   const cardTitle = (e: ProfessorCalendarEntry) =>
-    `${e.title} — ${e.code} · ${professorCalendarEntryTime(e)} · ${placeTitle(e)}`;
+    `${e.title}${showCode ? ` — ${e.code}` : ''} · ${professorCalendarEntryTime(e)} · ${placeTitle(e)}`;
   const byDay: ProfessorCalendarEntry[][] = Array.from({ length: PROFESSOR_GRID_DAYS.length }, () => []);
   for (const e of entries) {
     const d = professorCalendarDayIndex(e.dayOfWeek);
@@ -227,10 +237,12 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
     <ProfessorCalendarCard
       e={e}
       showCode={showCode}
+      showBuilding={showBuilding}
       doorPrint={doorPrint}
       printCount={printCount}
       placeMode={placeMode}
       title={cardTitle(e)}
+      showTime={showTime}
     />
   );
 
@@ -238,14 +250,14 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
    * مدل ب: ساعت روی محور افقی (راست→چپ در RTL) و هر روز یک سطر.
    * اسپنِ زمانی همان `topPercent/heightPercent`ِ layoutProfessorCalendarDay است
    * که این‌جا افقی می‌شود و اسپنِ هم‌پوشانی (`leftPercent/widthPercent`) عمودی.
-   * اگر چند کلاس هم‌زمان در یک روز باشد، همهٔ سطر‌ها به اندازهٔ بیشترین تعداد
-   * هم‌پوشانی بلند می‌شوند تا کارت‌ها روی هم نیفتند.
+   * اگر چند کلاس هم‌زمان در یک روز باشد، فقط همان روز بلندتر می‌شود (به تعداد
+   * هم‌پوشانی‌اش) تا کارت‌ها روی هم نیفتند و روزهای خلو‌ت‌تر بی‌دلیل کش نیایند.
    */
-  const rowUnits = Math.max(
-    1,
-    ...placed.map(list => list.reduce((m, p) => Math.max(m, p.columnCount), 0)),
-  );
-  const bTemplate = `88px repeat(${HOUR_ROWS}, minmax(0, 1fr))`;
+  const dayWeights = professorCalendarDayWeights(placed);
+  const bTemplate = `64px repeat(${HOUR_ROWS}, minmax(0, 1fr))`;
+  // مدل الف: ستونِ هر روز به همان نسبتِ وزنِ روز پهن‌تر/باریک‌تر می‌شود تا
+  // سانس‌های هم‌پوشانِ یک روز هم‌خوانا بمانند (سرستون و بدنه یک الگو دارند).
+  const aTemplate = `56px ${dayWeights.map(w => `${w}fr`).join(' ')}`;
   const hourHeader = Array.from({ length: HOUR_ROWS }, (_, h) => `${String(h + PROFESSOR_CALENDAR_START_MINUTES / 60).padStart(2, '0')}:00`);
 
   const weekLegend = (hasEven || hasOdd || hasBoth) && (
@@ -260,13 +272,13 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
 
   return (
     <div className="space-y-3">
-      <style>{'.prof-week-card{container-type:inline-size}.prof-week-card .prof-week-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[data-narrow="true"] .prof-week-card{padding:4px !important;line-height:1.3 !important}[data-narrow="true"] .prof-week-title{font-size:10px !important}[data-narrow="true"] .prof-week-code{font-size:9px !important}[data-narrow="true"] .prof-week-essential{font-size:9px !important}[data-narrow="true"] .prof-week-detail{display:none !important}@container (max-width:150px){.prof-week-detail{display:none}.prof-week-title{font-size:10px}.prof-week-code{font-size:9px}.prof-week-essential{font-size:9px}}'}</style>
+      <style>{'.prof-week-card{container-type:inline-size}.prof-week-card .prof-week-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}[data-narrow="true"] .prof-week-card{padding:4px;line-height:1.3}[data-narrow="true"] .prof-week-title{font-size:10px}[data-narrow="true"] .prof-week-code{font-size:9px}[data-narrow="true"] .prof-week-essential{font-size:9px}[data-narrow="true"] .prof-week-detail{display:none}@container (max-width:150px){.prof-week-detail{display:none}.prof-week-title{font-size:10px}.prof-week-code{font-size:9px}.prof-week-essential{font-size:9px}}'}</style>
       {weekLegend}
 
       <div className="prof-week-scroll overflow-x-auto rounded-2xl border border-slate-200">
         {orientation === 'days-rows' ? (
           /* ─── مدل ب: سطر‌ها روز، ستون‌ها ساعت ─── */
-          <div className="prof-cal-b min-w-[1100px]" dir="rtl" style={{ '--cal-row': '76px' } as CSSProperties}>
+          <div className="prof-cal-b" dir="rtl" style={{ '--cal-row': '76px' } as CSSProperties}>
             <div className="grid sticky top-0 z-20 bg-slate-900 text-white text-center" style={{ gridTemplateColumns: bTemplate }}>
               <div className="p-2 border border-slate-800 font-extrabold bg-slate-900 text-2xs">روز / ساعت</div>
               {hourHeader.map(h => (
@@ -293,7 +305,7 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
                 <div
                   className="relative border-l border-t border-slate-200 bg-white"
                   style={{
-                    height: `calc(var(--cal-row) * ${rowUnits})`,
+                    height: `calc(var(--cal-row) * ${dayWeights[dayIdx] ?? 1})`,
                     gridColumn: `2 / span ${HOUR_ROWS}`,
                   }}
                 >
@@ -345,8 +357,8 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
           </div>
         ) : (
           /* ─── مدل الف (پیش‌فرض): ستون‌ها روز، سطر‌ها ساعت ─── */
-          <div className="prof-cal min-w-[960px]" dir="rtl" style={{ '--cal-hour': '56px' } as CSSProperties}>
-            <div className="prof-cal-head grid sticky top-0 z-20 bg-slate-900 text-white text-center" style={{ gridTemplateColumns: '56px repeat(7, minmax(0, 1fr))' }}>
+          <div className="prof-cal" dir="rtl" style={{ '--cal-hour': '56px' } as CSSProperties}>
+            <div className="prof-cal-head grid sticky top-0 z-20 bg-slate-900 text-white text-center" style={{ gridTemplateColumns: aTemplate }}>
               <div className="prof-cal-sticky prof-cal-gutter-head sticky right-0 z-30 p-2 border border-slate-800 font-extrabold bg-slate-900 text-2xs">ساعت</div>
               {PROFESSOR_GRID_DAYS.map(day => (
                 <div key={day} className="prof-cal-day-head p-2 border border-slate-800 font-extrabold text-xs whitespace-nowrap bg-slate-900">
@@ -355,7 +367,7 @@ export default function ProfessorCalendarGrid({ entries, placeMode = 'room', sho
               ))}
             </div>
 
-            <div className="prof-cal-body grid" style={{ gridTemplateColumns: '56px repeat(7, minmax(0, 1fr))' }}>
+            <div className="prof-cal-body grid" style={{ gridTemplateColumns: aTemplate }}>
               <div className="prof-cal-sticky prof-cal-gutter sticky right-0 z-10 bg-white border-l border-slate-200">
                 <div className="relative w-full" style={{ height: `calc(var(--cal-hour) * ${HOUR_ROWS})` }}>
                   {HOUR_LABELS.map((label, i) => (

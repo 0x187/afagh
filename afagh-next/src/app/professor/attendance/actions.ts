@@ -2,7 +2,7 @@
 
 import { and, eq, inArray, max, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { db } from '@/db';
+import { db, withUserRls } from '@/db';
 import {
   class_sessions, classrooms, course_offerings, enrollments, offering_professors, professor_class_attendance,
   schedules, student_class_attendance,
@@ -216,15 +216,15 @@ export async function generateOfferingSessionsAction(offeringId: number): Promis
     }
     if (!owned) return { ok: false, error: 'شما استاد این درس نیستید.' };
 
-    const classRows = await db
-      .select({ id: schedules.id })
-      .from(schedules)
-      .where(and(
-        eq(schedules.offeringId, oid),
-        eq(schedules.scheduleType, 'CLASS'),
-        sql`${schedules.dayOfWeek} is not null`,
-      ))
-      .limit(1);
+    const classRows = await withUserRls(user.id, (tx) =>
+      tx.select({ id: schedules.id })
+        .from(schedules)
+        .where(and(
+          eq(schedules.offeringId, oid),
+          eq(schedules.scheduleType, 'CLASS'),
+          sql`${schedules.dayOfWeek} is not null`,
+        ))
+        .limit(1));
     if (classRows.length === 0) {
       return { ok: false, error: 'برای این درس زمان‌بندی هفتگی (CLASS) ثبت نشده است؛ با ادارهٔ آموزش هماهنگ کنید.' };
     }

@@ -2,7 +2,7 @@
 
 import { and, eq, sql } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
-import { db } from '@/db';
+import { db, withUserRls } from '@/db';
 import { course_offerings, professor_availabilities, professor_availability_notes, schedules } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { getTimeSlots } from '@/lib/schedule-config';
@@ -39,8 +39,8 @@ export async function loadAvailabilityAction(termId: number): Promise<{ ok: bool
     if (rows.length === 0) {
       // پیش‌پُر از برنامهٔ مصوب: در ترمی که چارت تصویب شده، زنگهایی که استاد
       // کلاس دارد باید از اول «ترجیحی» باشند — نه عدمِ حضور (درخواست ۱۴۰۵/۰۸/۲۸).
-      const blocks = await db
-        .select({ dayOfWeek: schedules.dayOfWeek, startTime: schedules.startTime, endTime: schedules.endTime })
+      const blocks = await withUserRls(user.id, (tx) =>
+        tx.select({ dayOfWeek: schedules.dayOfWeek, startTime: schedules.startTime, endTime: schedules.endTime })
         .from(schedules)
         .innerJoin(course_offerings, eq(course_offerings.id, schedules.offeringId))
         .where(and(
@@ -48,7 +48,7 @@ export async function loadAvailabilityAction(termId: number): Promise<{ ok: bool
           eq(course_offerings.termId, Number(termId)),
           eq(course_offerings.professorId, me.id),
           sql`${schedules.dayOfWeek} is not null`,
-        ));
+        )));
       scheduledBlocks = blocks.length;
       const seen = new Set<string>();
       for (const b of blocks) {

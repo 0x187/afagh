@@ -6,7 +6,8 @@ import { useRef } from 'react';
 export const DOOR_DETAIL_COOKIE = 'door_sign_detail';
 
 /**
- * انتخابِ «جزئیات کارت سردر» — سه حالت.
+ * انتخابِ «جزئیات کارت سردر» — دو حالت (ساعت روی کارت چاپ نمی‌شود چون جایگاه
+ * کارت روی محور زمان آن را نشان می‌دهد).
  *
  * چرا کلاینت است و چرا خودش فرم را می‌فرستد:
  * ۱) قبلاً این select فقط یک فیلدِ فرمِ GET بود؛ تا «نمایش» زده نمی‌شد هیچ
@@ -16,7 +17,7 @@ export const DOOR_DETAIL_COOKIE = 'door_sign_detail';
  * حالتِ پیش‌فرض برمی‌گشت — یعنی «در چاپ اعمال نمی‌شد». حالا انتخاب در کوکی
  * ذخیره می‌شود و صفحه در نبودِ `d` از کوکی می‌خواند.
  */
-export default function DoorSignDetailSelect({ value }: { value: '' | '1' | '2' }) {
+export default function DoorSignDetailSelect({ value }: { value: '' | '1' }) {
  const ref = useRef<HTMLSelectElement>(null);
  return (
  <label className="text-xs font-bold">جزئیات کارت سردر
@@ -32,8 +33,7 @@ export default function DoorSignDetailSelect({ value }: { value: '' | '1' | '2' 
  }}
  className="block mt-1 border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"
  >
- <option value="">نام درس + استاد + ساعت (کامل)</option>
- <option value="2">نام درس + استاد (بدون ساعت)</option>
+ <option value="">نام درس + استاد</option>
  <option value="1">فقط نام درس (درشت‌ترین فونت)</option>
  </select>
  </label>

@@ -66,7 +66,7 @@ export default async function VerifyEnrollmentPage({ params }: { params: Promise
       <header className="sticky top-0 z-40 mb-4 w-full border-b border-slate-800 bg-slate-950 py-3 print:hidden">
         <p className="text-sm font-black text-white">تأییدیهٔ انتخاب واحد دانشگاه آفاق</p>
       </header>
-      <div className="w-full max-w-2xl space-y-5 rounded-3xl border border-emerald-900/60 bg-slate-900 p-6 shadow-2xl">
+      <div className="print-area w-full max-w-2xl space-y-5 rounded-3xl border border-emerald-900/60 bg-slate-900 p-6 shadow-2xl">
         {/* سربرگ */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">

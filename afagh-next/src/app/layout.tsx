@@ -12,7 +12,7 @@ import { ConfirmProvider } from '@/components/ui/Confirm';
 
 export const metadata: Metadata = {
   title: 'سامانه جامع آفاق',
-  description: 'کالبد Next.js + PostgreSQL — سه داشبورد ایزوله',
+  description: 'سامانه جامع آفاق — پورتال‌های مدیریت، استاد، دانشجو، مدیر گروه، نظارت و فارغ‌التحصیلان بر بستر Next.js و PostgreSQL',
   applicationName: 'آفاق',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'آفاق', statusBarStyle: 'default' },
@@ -63,8 +63,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PwaInstallPrompt />
         {/* تشخیص «باندل کهنه» بعد از هر deploy — بدون آن، دکمه‌ها بی‌صدا کار نمی‌کنند */}
         <VersionGuard />
-        {/* سنجهٔ میدانی تجربهٔ کاربر (LCP/INP/CLS) — پیش‌فرض خاموش است و فقط
-            با NEXT_PUBLIC_RUM_ENABLED=1 دادهٔ بی‌نام میفرستد. */}
+        {/* سنجهٔ میدانی تجربهٔ کاربر (LCP/INP/CLS) — جمع‌آوری تدریجی بی‌نام (F-P1-6):
+            پیش‌فرض آرگومان بیلد ایمیج ۱ است و کد فقط با NEXT_PUBLIC_RUM_ENABLED=1
+            فعال می‌شود؛ برای خاموش‌سازی صریح، NEXT_PUBLIC_RUM_ENABLED=0 بدهید. */}
         <RumCollector />
         {/* لایهٔ بازخورد سراسری: توست (جانشین alert) و دیالوگ تأیید (جانشین
             confirm) — پوشش‌دهندهٔ همهٔ صفحات و همهٔ کارتابل‌ها هستند. */}

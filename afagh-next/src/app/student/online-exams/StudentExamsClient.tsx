@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import NotificationBell from '@/components/notifications/NotificationBell';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { StudentExamRow } from '@/lib/online-exam-attempt-engine';
@@ -9,7 +10,6 @@ import { EXAM_TYPE_LABELS, STATUS_LABELS } from '@/lib/online-exam-labels';
 import { askConfirm } from '@/lib/ui-feedback';
 import { createObjectionAction, createReviewRequestAction } from './actions';
 import { reviewStatusLabel } from '@/lib/grade-objection-core';
-import NotificationBell from '@/components/notifications/NotificationBell';
 
 export default function StudentExamsClient({ rows }: { rows: StudentExamRow[] }) {
   const router = useRouter();
@@ -79,7 +79,7 @@ const conditionBadges = (r: StudentExamRow) => (
         </span>
       );
     }
-    if (r.status === 'PUBLISHED' && r.attemptsUsed < r.attemptsAllowed) {
+    if ((r.status === 'PUBLISHED' || r.status === 'RUNNING') && r.attemptsUsed < r.attemptsAllowed) {
       if (r.lockdownLevel !== 'NONE') {
         return (
           <Link prefetch={false} href={preflight}
@@ -142,7 +142,10 @@ const conditionBadges = (r: StudentExamRow) => (
 
   return (
     <div className="space-y-4" dir="rtl">
-      <div className="flex items-center justify-end">
+      {/* زنگ درون‌صفحه‌ای فقط زیر lg: سربرگ دسکتاپ (`hidden lg:flex` در layout) زنگ خودش را دارد
+          و نمایش هم‌زمان این دو بود که دو دکمهٔ «اعلان‌ها» را روی هم می‌آورد (F-P0-6).
+          زنگ شیت موبایل (StudentNav) هم فقط هنگام باز بودن منوی مودال سوار می‌شود. */}
+      <div className="flex items-center justify-end lg:hidden">
         <NotificationBell variant="panel" />
       </div>
 
@@ -225,7 +228,7 @@ const conditionBadges = (r: StudentExamRow) => (
       </div>
 
       <p className="text-xs sm:text-sm text-slate-400">
-        وضعیت آزمون‌ها: {STATUS_LABELS.PUBLISHED} یعنی باز است؛ پس از شروع، صفحه را ببندید و دوباره باز کنید، پاسخ‌ها ذخیره شده‌اند.
+        وضعیت آزمون‌ها: {STATUS_LABELS.PUBLISHED} یعنی باز است؛ حتی اگر صفحه را ببندید و دوباره باز کنید، پاسخ‌های ثبت‌شده حفظ می‌شوند.
       </p>
 
       {/* مودال اعتراض به نمره / درخواست بازبینی */}

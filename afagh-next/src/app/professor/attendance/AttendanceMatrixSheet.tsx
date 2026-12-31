@@ -1,4 +1,4 @@
-import type { AttendanceCourseOffering } from './ProfessorAttendanceClient';
+import type { AttendanceCourseOffering, StudentInfo } from './ProfessorAttendanceClient';
 
 const faNum = (n: unknown) => (n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]));
 
@@ -20,15 +20,27 @@ export default function AttendanceMatrixSheet({
   termTitle,
   offering,
   todayJalali,
+  students,
+  totalStudents,
 }: {
   professor: { name: string; staffCode: string; academicRank?: string };
   termTitle: string;
   offering: AttendanceCourseOffering;
   todayJalali: string;
+  /**
+   * فهرست دانشجویان **همان** ترتیب/فیلتری که بالای صفحه اعمال شده (درخواست
+   * کاربر): پیش‌تر این برگه همیشه `offering.students` را با ترتیب طبیعیِ
+   * ثبت‌نام رندر می‌کرد یعنی «نام خانوادگی» و جست‌وجو/فیلتر وضعیت روی چاپ
+   * اثری نداشت. اگر داده نشود به ترتیب خودِ عرضه برمی‌گردد.
+   */
+  students?: StudentInfo[];
+  /** تعداد کل دانشجویان عرضه (برای سربرگ چاپی حتی وقتی فیلتر فعال است). */
+  totalStudents?: number;
 }) {
   const sessions = offering.sessions;
-  const students = offering.students;
-  if (!students.length || !sessions.length) return null;
+  const list = students ?? offering.students;
+  const total = totalStudents ?? offering.students.length;
+  if (!offering.students.length || !sessions.length) return null;
 
   return (
     <div className="transcript-print-area tr-root overflow-x-auto bg-white border-2 border-slate-800 shadow-sm text-xs text-slate-800">
@@ -47,7 +59,7 @@ export default function AttendanceMatrixSheet({
                   <span className="text-left">نیمسال: {termTitle || '—'} · گروه {faNum(offering.groupNumber)}</span>
                 </div>
                 <p className="mt-0.5 text-3xs text-slate-500">
-                  محل و زمان: {offering.roomName || '—'} · {offering.scheduleTime || '—'} · تعداد جلسات: {faNum(sessions.length)} · تعداد دانشجو: {faNum(students.length)}
+                  محل و زمان: {offering.roomName || '—'} · {offering.scheduleTime || '—'} · تعداد جلسات: {faNum(sessions.length)} · تعداد دانشجو: {faNum(total)}{list.length !== total ? ` (نمایش فعلی: ${faNum(list.length)})` : ''}
                 </p>
               </div>
             </td>
@@ -76,7 +88,7 @@ export default function AttendanceMatrixSheet({
                     {sessions.map(s => (
                       <th scope="col" key={s.id} className="border border-slate-300 px-0.5 py-1">
                         {faNum(s.sessionNo)}
-                        <span className="block font-normal text-[8px] text-slate-500">{s.sessionDate}</span>
+                        <span className="block font-normal text-[12px] text-slate-500">{s.sessionDate}</span>
                       </th>
                     ))}
                     <th scope="col" className="border border-slate-300 px-1 py-1">حاضر</th>
@@ -85,7 +97,14 @@ export default function AttendanceMatrixSheet({
                   </tr>
                 </thead>
                 <tbody>
-                  {students.map((st, i) => {
+                  {list.length === 0 && (
+                    <tr className="border-t border-slate-200">
+                      <td colSpan={6 + sessions.length} className="border border-slate-200 px-2 py-3 text-center text-slate-500">
+                        دانشجویی با جست‌وجو/فیلتر فعلی یافت نشد.
+                      </td>
+                    </tr>
+                  )}
+                  {list.map((st, i) => {
                     const cells = sessions.map(s => s.studentStatuses[st.id]?.status ?? null);
                     const present = cells.filter(c => c === 'PRESENT' || c === 'LATE').length;
                     const absent = cells.filter(c => c === 'ABSENT').length;

@@ -1,10 +1,12 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import {
   courses, course_offerings, enrollments, exam_attendances, exam_halls, exam_sessions,
   invigilators, majors, seat_allocations, students, users,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
+import { formatJalaliTime } from '@/lib/calendar';
 import ProctorExamAttendanceClient, { type ProctorSessionData } from './ProctorExamAttendanceClient';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +44,7 @@ export default async function ProctorPage() {
         studentCode: students.studentCode,
         fullName: users.firstName,
         lastName: users.lastName,
-        nationalCode: users.nationalCode,
+        nationalCodeEnc: users.nationalCodeEnc,
         majorName: majors.name,
         courseCode: courses.code,
         courseTitle: courses.title,
@@ -87,14 +89,14 @@ export default async function ProctorPage() {
         blockKey: r.blockKey ?? '',
         studentName: `${r.fullName} ${r.lastName}`.trim(),
         studentCode: r.studentCode,
-        nationalCodeMasked: r.nationalCode ? r.nationalCode.slice(0, 3) + '******' + r.nationalCode.slice(-1) : '—',
+        nationalCodeMasked: (() => { const nc = decryptPii(r.nationalCodeEnc) || ''; return nc ? nc.slice(0, 3) + '******' + nc.slice(-1) : '—'; })(),
         majorTitle: r.majorName ?? '—',
         courseCode: r.courseCode,
         courseTitle: r.courseTitle,
         isPresent: r.isPresent === 1,
         checkInMethod: r.checkInMethod ?? null,
         hasTemporaryPermit: r.hasTemporaryPermit === 1,
-        checkInTime: r.checkInTime ? r.checkInTime.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : null,
+        checkInTime: r.checkInTime ? formatJalaliTime(r.checkInTime) : null,
       })),
     });
   }

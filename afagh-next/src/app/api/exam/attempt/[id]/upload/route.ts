@@ -8,10 +8,13 @@ import {
 } from '@/db/schema';
 import { getSessionUser, getStudentByUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
-import { ensureBucket, putArchiveObject } from '@/lib/objectStore';
+import { ensureBucket, putArchiveObject, removeArchiveObject } from '@/lib/objectStore';
 import { examFileUrl } from '@/lib/exam-file-url';
 import { auditChain } from '@/lib/audit-chain';
 import { checkRunAccess } from '@/lib/online-exam-proctor';
+import { rateLimit } from '@/lib/rateLimit';
+import { readBodyWithLimit } from '@/lib/api-validation';
+import { matchesUploadMagic, maxMultipartBodyBytes, orphanAnswerKeysToRemove } from '@/lib/online-exam-wave1-policy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,9 +47,22 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return examError('VALIDATION', { message: 'شناسهٔ تلاش نامعتبر است.', nextStep: 'صفحهٔ آزمون را تازه‌سازی کنید و دوباره تلاش کنید.', code: 'VALIDATION', status: 400 });
     }
 
+    const rl = await rateLimit(`exam:upload:u${user.id}`, 20, 60);
+    if (!rl.ok) {
+      return NextResponse.json({ ok: false, error: 'تعداد آپلودها بیش از حد مجاز است؛ چند دقیقه دیگر تلاش کنید.', retryAfterSec: rl.retryAfterSec }, {
+        status: 429,
+        headers: { 'Retry-After': String(rl.retryAfterSec) },
+      });
+    }
+
+    // سقف حجم بدنه پیش از arrayBuffer (حتی با Content-Length دروغ) اعمال می‌شود.
+    const rawRes = await readBodyWithLimit(req, maxMultipartBodyBytes(MAX_BYTES));
+    if (!rawRes.ok) {
+      return NextResponse.json({ ok: false, error: rawRes.error }, { status: rawRes.status });
+    }
     // آپلود فایل تشریحی هم کانال اجراست ⇒ همان گارد SEB.
     // بدنهٔ multipart بایت دودویی دارد؛ برای HMAC باید خام بماند (نه رشته).
-    const raw = Buffer.from(await req.arrayBuffer());
+    const raw = rawRes.buffer;
     const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
@@ -66,7 +82,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return examError("زمان پاسخ‌دهی تمام شده است.", { message: "زمان پاسخ‌دهی تمام شده است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
 
-    const form = await new Response(raw, {
+    const form = await new Response(new Uint8Array(raw), {
       headers: { 'content-type': req.headers.get('content-type') ?? '' },
     }).formData();
     const file = form.get('file');
@@ -106,10 +122,23 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (buf.length === 0) {
       return examError("فایل خالی است.", { message: "فایل خالی است.", nextStep: 'دوباره تلاش کنید. اگر مشکل ادامه داشت با مراقب تماس بگیرید.', status: 400 });
     }
+    if (!matchesUploadMagic(buf, ext)) {
+      return examError("محتوای فایل با فرمت اعلام‌شده سازگار نیست.", {
+        message: 'محتوای فایل با فرمت اعلام‌شده سازگار نیست؛ فایل واقعی (تصویر/PDF/Word) را انتخاب کنید.',
+        nextStep: 'فایل را دوباره ذخیره یا اسکن کنید و بارگذاری کنید.', status: 400,
+      });
+    }
 
     await ensureBucket();
     const key = `exam-answers/${attemptId}/${aq.id}/${randomUUID()}.${ext}`;
     await putArchiveObject(key, buf, mime);
+
+    // پاک‌سازی اشیا یتیم: فایل‌های قبلیِ پیوست همین پاسخ که در answerJson فعلی ثبت
+    // شده بودند و دیگر استفاده نمی‌شوند از MinIO حذف می‌شوند (خطا = فقط لاگ).
+    const oldKeys = orphanAnswerKeysToRemove(aq.answerJson, attemptId, aq.id, key);
+    for (const oldKey of oldKeys) {
+      await removeArchiveObject(oldKey).catch(() => undefined);
+    }
     // لینک از طریق اپ سرو می‌شود (میزبان داخلی MinIO از مرورگر باز نمیشود).
     const url = examFileUrl(key);
 

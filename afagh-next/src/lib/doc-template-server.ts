@@ -13,6 +13,7 @@ import 'server-only';
  */
 import { and, asc, eq, isNull, or, sql, desc } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import {
   academic_terms, degree_level_configs, doc_template_defs, issued_degrees, majors,
   student_requests, students, users,
@@ -370,7 +371,7 @@ async function loadStudentDoc(studentId: number, universityId: number | null) {
   const [row] = await db.select({
     studentCode: students.studentCode, entryYear: students.entryYear, status: students.status,
     universityId: students.universityId, currentTermNo: students.currentTermNo,
-    firstName: users.firstName, lastName: users.lastName, nationalCode: users.nationalCode,
+    firstName: users.firstName, lastName: users.lastName, nationalCodeEnc: users.nationalCodeEnc,
     majorName: majors.name, degreeTitle: degree_level_configs.title,
   }).from(students)
     .innerJoin(users, eq(users.id, students.userId))
@@ -444,10 +445,11 @@ export async function buildDocVars(input: DocDataInput): Promise<{
     const loaded = await loadStudentDoc(input.studentId, input.universityId);
     if (!loaded) throw new Error('دانشجو یافت نشد یا به دانشگاه فعال تعلق ندارد.');
     const s = loaded.row;
+    const nationalCode = decryptPii(s.nationalCodeEnc) || '';
     const certNo = input.certificateNumber?.trim() || await latestCertificateNumber(input.studentId);
     Object.assign(base, {
       fullName: `${s.firstName} ${s.lastName}`.trim(),
-      nationalCodeMasked: String(s.nationalCode ?? '').replace(/^(\d{3})\d{4}(\d{3})$/, '$1****$2'),
+      nationalCodeMasked: String(nationalCode).replace(/^(\d{3})\d{4}(\d{3})$/, '$1****$2'),
       studentCode: faDigits(s.studentCode),
       major: s.majorName ?? '—',
       degree: s.degreeTitle ?? '—',

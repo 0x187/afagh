@@ -6,6 +6,7 @@ import { audit_logs, document_requests, student_documents } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { assertSameOrigin } from '@/lib/security';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,9 @@ export async function POST(req: NextRequest) {
   if (!user || (!user.roles.includes('ADMIN') && !user.roles.includes('ARCHIVE_EXPERT'))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
-  const body = await req.json().catch(() => null);
+  const parsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
   const docId = Number(body?.docId);
   const decision = body?.decision === 'REJECTED' ? 'REJECTED' : 'VERIFIED';
   const reason = typeof body?.reason === 'string' ? body.reason.slice(0, 500) : null;

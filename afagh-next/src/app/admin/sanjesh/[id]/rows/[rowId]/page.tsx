@@ -7,6 +7,7 @@ import { requireRole } from '@/lib/auth';
 import { getScopedFile } from '@/lib/sanjesh/access';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { SanjeshSteps } from '../../../_ui';
+import { decryptPii } from '@/lib/pii';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,7 +61,7 @@ export default async function SanjeshRowDetailPage({
  داوطلب ردیف {row.rowNo.toLocaleString('fa-IR')} — {row.fullName ?? 'بدون نام'}
  </h1>
  <p className="text-2xs text-slate-500" dir="ltr">
- nationalCode={row.nationalCode ?? '—'} · applicantNo={row.applicantNo ?? '—'} · uniqueId={row.uniqueId ?? '—'} · hash=
+ nationalCode={decryptPii(row.nationalCodeEnc) ?? '---'} · applicantNo={row.applicantNo ?? '—'} · uniqueId={row.uniqueId ?? '—'} · hash=
  {row.rowHash ?? '—'}
  </p>
  </header>

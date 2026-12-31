@@ -3,6 +3,14 @@ import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { ALLOWED } from '@/lib/online-exam-access';
 import { getAttemptForGrading, saveManualGrade } from '@/lib/online-exam-grading-engine';
+import { z } from 'zod';
+import { parseJsonBody } from '@/lib/api-validation';
+
+const manualGradeBodySchema = z.object({
+  aqId: z.union([z.number(), z.string().regex(/^-?\d+(\.\d+)?$/)]),
+  score: z.union([z.number(), z.string().regex(/^-?\d+(\.\d+)?$/)]),
+  comment: z.string().max(4000).nullish(),
+}).loose();
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,7 +40,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   }
   try {
     const { id, attemptId } = await ctx.params;
-    const body = await req.json();
+    const parsed = await parseJsonBody(req, manualGradeBodySchema, {
+      message: 'شناسه یا نمره نامعتبر است.',
+    });
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const aqId = Number(body?.aqId);
     const score = Number(body?.score);
     const comment = typeof body?.comment === 'string' ? body.comment : null;

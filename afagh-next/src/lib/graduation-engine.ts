@@ -10,6 +10,7 @@ import {
   thesis_progress, thesis_progress_reports, defense_jury_pools, defense_sessions, irandoc_logs, staff, classrooms,
 } from '@/db/schema';
 import { getBool, getNumber, getSetting, isThesisDegreeCode, SETTING_BY_KEY } from '@/lib/settings';
+import { normalizeScanStatusFilter, type GraduationScanStatusFilter } from '@/lib/graduation-scan-schedule';
 import { examDateColumnValue } from '@/lib/shamsi';
 import { effectiveDocTemplate } from '@/lib/doc-template-server';
 import { degreeTypeToKind } from '@/lib/doc-template';
@@ -18,6 +19,7 @@ import { executeIrandocCheck } from '@/lib/api-integrations';
 import { ssrfFetch } from '@/lib/ssrf-guard';
 import { isSafeLinkUrl } from '@/lib/safe-url';
 import { createLogger } from '@/lib/logger';
+import { decryptPii } from '@/lib/pii';
 import { deliveriesForUser, notifyUserMultichannel } from '@/lib/messaging';
 import { getRegulationConfig } from '@/lib/regulations-engine';
 import { aggregateAuditTranscript } from '@/lib/gpa-aggregation';
@@ -31,6 +33,7 @@ import { comprehensiveExamGraduationReasons, thesisQualitativeGraduationReasons 
 import {
   loadAuditStudentRow, loadCourseEquivalenceRows, loadCurriculumRequirementRows, loadGradedEnrollments,
 } from '@/lib/graduation/graduation-queries';
+import { formatJalaliDate } from '@/lib/calendar';
 
 // ═══════════════════════════════════════════════════════════════════
 //  موتور فارغ‌التحصیلی «رویدادمحور» (Zero-Touch Graduation)
@@ -372,12 +375,21 @@ export type ScanResult = {
   opinions: { studentCode: string; fullName: string; status: string; note: string }[];
 };
 
+export type { GraduationScanStatusFilter } from '@/lib/graduation-scan-schedule';
+
+export type GraduationScanOptions = {
+  studentIds?: number[];
+  majorId?: number;
+  status?: GraduationScanStatusFilter;
+  force?: boolean;
+};
+
 /**
  * پویش خودکار (Job پس‌زمینه).
  * برای هر دانشجوی فعال، تطبیق سرفصل اجرا می‌شود؛ هرکس شرایط را داشته باشد
  * پرونده‌اش **بدون دخالت خودش** باز می‌شود و به کارتابل مدیر گروه می‌رود.
  */
-export async function runGraduationScan(opts: { studentIds?: number[]; majorId?: number; force?: boolean } = {}): Promise<ScanResult> {
+export async function runGraduationScan(opts: GraduationScanOptions = {}): Promise<ScanResult> {
   const enabled = await getBool('GRAD_AUTO_SCAN');
   const res: ScanResult = { scanned: 0, opened: 0, alreadyOpen: 0, notEligible: 0, opinions: [] };
   if (!enabled && !opts.force) {
@@ -385,9 +397,14 @@ export async function runGraduationScan(opts: { studentIds?: number[]; majorId?:
     return res;
   }
 
-  const conds = [inArray(students.status, ['ACTIVE', 'PENDING_GRADUATION'])];
+  const statusFilter = normalizeScanStatusFilter(opts.status);
+  const statusCond = statusFilter === 'ALL'
+    ? inArray(students.status, ['ACTIVE', 'PENDING_GRADUATION'])
+    : eq(students.status, statusFilter);
+
+  const conds = [statusCond];
   if (opts.studentIds?.length) conds.push(inArray(students.id, opts.studentIds));
-  if (opts.majorId) conds.push(eq(students.majorId, opts.majorId));
+  if (opts.majorId && Number.isFinite(opts.majorId) && opts.majorId > 0) conds.push(eq(students.majorId, opts.majorId));
   const list = await db.select({ id: students.id }).from(students).where(and(...conds));
 
   const existing = new Map(
@@ -547,7 +564,7 @@ export async function runIrandoc(auditId: number, params?: { trackingCode?: stri
   }
 
   const [stu] = await db.select({
-    userId: students.userId, nationalCode: users.nationalCode, studentCode: students.studentCode,
+    userId: students.userId, nationalCodeEnc: users.nationalCodeEnc, studentCode: students.studentCode,
   }).from(students).innerJoin(users, eq(users.id, students.userId)).where(eq(students.id, a.studentId)).limit(1);
 
   const tracking = params?.trackingCode?.trim() || a.irandocTrackingCode || '';
@@ -555,13 +572,14 @@ export async function runIrandoc(auditId: number, params?: { trackingCode?: stri
   const title = params?.thesisTitle?.trim() || a.thesisTitle || 'پایان‌نامه';
   const configuredThreshold = await maxSimilarityThreshold();
 
+  const stuNc = decryptPii(stu?.nationalCodeEnc) || '';
   const r = await executeIrandocCheck({
-    nationalCode: stu?.nationalCode ?? '', trackingCode: tracking,
+    nationalCode: stuNc, trackingCode: tracking,
     thesisTitle: title, maxAllowedThreshold: configuredThreshold,
   });
 
   // خطای سرویس/نبود کد ملی هرگز «رد» ثبت نمی‌شود؛ پرونده در انتظار بررسی کارشناس می‌ماند.
-  const inconclusive = !stu?.nationalCode
+  const inconclusive = !stuNc
     || r.status === 'FAILED'
     || r.decision === 'MANUAL_REVIEW'
     || !Number.isFinite(r.similarityPercentage);
@@ -915,7 +933,7 @@ export async function issueDegree(input: {
   }
   const [s] = await db.select({
     studentCode: students.studentCode, entryYear: students.entryYear,
-    firstName: users.firstName, lastName: users.lastName, nationalCode: users.nationalCode,
+    firstName: users.firstName, lastName: users.lastName, nationalCodeEnc: users.nationalCodeEnc,
     majorName: majors.name, degreeTitle: degree_level_configs.title,
     universityId: students.universityId,
   }).from(students)
@@ -962,7 +980,7 @@ export async function issueDegree(input: {
 
   const snapshot = {
     fullName: `${s.firstName} ${s.lastName}`,
-    nationalCodeMasked: s.nationalCode.replace(/^(\d{3})\d{4}(\d{3})$/, '$1****$2'),
+    nationalCodeMasked: String(decryptPii(s.nationalCodeEnc) || '').replace(/^(\d{3})\d{4}(\d{3})$/, '$1****$2'),
     studentCode: s.studentCode, major: s.majorName, degree: s.degreeTitle,
     gpa: a.gpa, passedUnits: a.passedUnits, entryYear: s.entryYear,
     issuedAtIso: new Date().toISOString(), degreeType: input.degreeType,
@@ -1012,7 +1030,7 @@ export async function requestMinistryCode(auditId: number) {
     throw new Error('ابتدا دانشجو باید در سامانهٔ سجاد درخواست کد صحت ثبت و کد رهگیری را در پرونده وارد کند.');
   }
   const [s] = await db.select({
-    studentCode: students.studentCode, nationalCode: users.nationalCode,
+    studentCode: students.studentCode, nationalCodeEnc: users.nationalCodeEnc,
     firstName: users.firstName, lastName: users.lastName,
   }).from(students).innerJoin(users, eq(users.id, students.userId)).where(eq(students.id, a.studentId)).limit(1);
 
@@ -1029,7 +1047,7 @@ export async function requestMinistryCode(auditId: number) {
         method: 'POST', signal: ctrl.signal,
         headers: { 'content-type': 'application/json', authorization: `Bearer ${await getSetting('IRANDOC_TOKEN')}` },
         body: JSON.stringify({
-          national_id: s.nationalCode, student_code: s.studentCode,
+          national_id: decryptPii(s.nationalCodeEnc), student_code: s.studentCode,
           full_name: `${s.firstName} ${s.lastName}`, request_code: a.sajjadRequestCode ?? null,
         }),
       }, { settingKey: 'SAJJAD_BASE_URL' });
@@ -1277,13 +1295,14 @@ export async function submitThesisTitleAndSupervisor(input: {
   let priorTracking = '', priorSim = 0, priorStatus = 'SKIPPED';
   try {
     const [stu] = await db.select({
-      nationalCode: users.nationalCode,
+      nationalCodeEnc: users.nationalCodeEnc,
     }).from(students).innerJoin(users, eq(users.id, students.userId))
       .where(eq(students.id, tp.studentId)).limit(1);
 
-    if (stu?.nationalCode) {
+    const stuNcTitle = decryptPii(stu?.nationalCodeEnc) || '';
+    if (stuNcTitle) {
       const r = await executeIrandocCheck({
-        nationalCode: stu.nationalCode,
+        nationalCode: stuNcTitle,
         trackingCode: '', // prior check doesn't need tracking code
         thesisTitle: input.titleFa,
         maxAllowedThreshold: await maxSimilarityThreshold(),
@@ -1413,14 +1432,15 @@ export async function submitProposal(input: {
   let reason: string | null = IRANDOC_INCONCLUSIVE_MSG;
   let usedThreshold = configuredThreshold;
   try {
-    const [stu] = await db.select({ nationalCode: users.nationalCode })
+    const [stu] = await db.select({ nationalCodeEnc: users.nationalCodeEnc })
       .from(students).innerJoin(users, eq(users.id, students.userId))
       .where(eq(students.id, tp.studentId)).limit(1);
-    if (!stu?.nationalCode) {
+    const stuNc = decryptPii(stu?.nationalCodeEnc) || '';
+    if (!stuNc) {
       log.warn('proposal_similarity_no_national_code', { auditId: input.auditId });
     } else {
       const r = await executeIrandocCheck({
-        nationalCode: stu.nationalCode,
+        nationalCode: stuNc,
         trackingCode: '',
         thesisTitle: tp.titleFa,
         maxAllowedThreshold: configuredThreshold,
@@ -1602,7 +1622,7 @@ export async function evaluateDefenseGates(auditId: number): Promise<{ gates: De
       gates.push({
         code: 'POST_DEFENSE_CORRECTION_OVERDUE',
         level: 'block',
-        message: `اصلاحات پس از دفاع: مهلت سهماههٔ ثبت اصلاحات به پایان رسیده است (سررسید: ${deadline.toLocaleDateString('fa-IR-u-ca-persian')}).`,
+        message: `اصلاحات پس از دفاع: مهلت سهماههٔ ثبت اصلاحات به پایان رسیده است (سررسید: ${formatJalaliDate(deadline)}).`,
         overridableByExpert: true,
       });
     } else {
@@ -1942,7 +1962,7 @@ export async function runFinalIrandocCheck(input: {
   if (!trackingCode) throw new Error('کد رهگیری استعلام نهایی ایرانداک را وارد کنید.');
 
   const [stu] = await db.select({
-    nationalCode: users.nationalCode,
+    nationalCodeEnc: users.nationalCodeEnc,
   }).from(students).innerJoin(users, eq(users.id, students.userId))
     .where(eq(students.id, tp.studentId)).limit(1);
 
@@ -1956,15 +1976,16 @@ export async function runFinalIrandocCheck(input: {
   let usedThreshold = configuredThreshold;
 
   try {
+    const stuNcFinal = decryptPii(stu?.nationalCodeEnc) || '';
     const r = await executeIrandocCheck({
-      nationalCode: stu?.nationalCode ?? '',
+      nationalCode: stuNcFinal,
       trackingCode,
       thesisTitle: title,
       maxAllowedThreshold: configuredThreshold,
     });
     const sim = Number(r.similarityPercentage);
     // خطای سرویس/نبود کد ملی/درخواست بررسی دستی: نتیجهٔ قطعی ثبت نمی‌شود (fail-closed)
-    const inconclusive = !stu?.nationalCode
+    const inconclusive = !stuNcFinal
       || r.status === 'FAILED'
       || r.decision === 'MANUAL_REVIEW'
       || !Number.isFinite(r.similarityPercentage);

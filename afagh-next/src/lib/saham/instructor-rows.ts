@@ -7,6 +7,7 @@ import {
 } from './saham-maps';
 import { mapSahamClosed } from './codes';
 import { sahamBirthYear } from './student-rows';
+import { decryptPii } from '@/lib/pii';
 
 /**
  * گزارش آموزشگران سهام (3-TeachingStaff.xlsx) — ۳۷ ستون.
@@ -64,6 +65,7 @@ export interface RawInstructor {
   fatherName: string | null;
   gender: string | null;
   nationalCode: string;
+  nationalCodeEnc: string | null;
   birthCertNo: string | null;
   birthYear: string | null;
   birthProvince: string | null;
@@ -117,7 +119,7 @@ export async function fetchSahamInstructors(
       us."lastName"                 AS "lastName",
       us."fatherName"               AS "fatherName",
       us."gender"                   AS "gender",
-      us."nationalCode"             AS "nationalCode",
+      us."nationalCodeEnc"          AS "nationalCodeEnc",
       us."birthCertNo"              AS "birthCertNo",
       to_char(us."birthDate", 'YYYY-MM-DD') AS "birthYear",
       COALESCE(st."birthProvince", '') AS "birthProvince",
@@ -181,7 +183,7 @@ export function toSahamInstructorRow(
     r.lastName ?? '',
     r.fatherName ?? '',
     m('gender', r.gender),
-    r.nationalCode ?? '',
+    decryptPii(r.nationalCodeEnc) || '',
     r.birthCertNo ?? '',
     sahamBirthYear(r.birthYear),
     r.birthProvince ?? '',

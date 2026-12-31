@@ -77,14 +77,15 @@ function BoardHeader({ logoUrl, title, meta }: {
  return (
  <>
  {/* چاپ: تک‌سطر داخل جعبهٔ سربرگ استاندارد */}
- <div className="prof-week-print-head hidden print:block">
- <div style={{ display: 'flex', alignItems: 'center', gap: '4mm' }}>
+ <div className="prof-week-print-head schedule-print-head hidden print:block">
+ <div className="schedule-print-row">
  {logoUrl && (
- <img src={logoUrl} alt="" width={53} height={53} style={{ height: '11mm', width: 'auto', display: 'block' }} />
+ // eslint-disable-next-line @next/next/no-img-element
+ <img src={logoUrl} alt="" className="schedule-print-logo" />
  )}
  <div style={{ minWidth: 0 }}>
- <div className="font-extrabold truncate">{title}</div>
- <div className="truncate">{meta}</div>
+ <div className="schedule-print-title font-extrabold truncate">{title}</div>
+ <div className="schedule-print-line truncate">{meta}</div>
  </div>
  </div>
  </div>
@@ -92,7 +93,7 @@ function BoardHeader({ logoUrl, title, meta }: {
  {/* صفحه: یک سطر، بدون شلوغی */}
  <div className="print:hidden flex items-center gap-2 pb-2 mb-1 border-b border-slate-200 overflow-hidden">
  {logoUrl && <img src={logoUrl} alt="ارم دانشگاه" className="h-8 w-8 shrink-0 object-contain" />}
- <h2 className="text-sm font-black text-slate-900 truncate shrink-0 max-w-[46%]">{title}</h2>
+ <h1 className="text-sm font-black text-slate-900 truncate shrink-0 max-w-[46%]">{title}</h1>
  <span className="text-slate-300 shrink-0">|</span>
  <p className="text-2xs font-bold text-slate-500 truncate">{meta}</p>
  </div>
@@ -354,18 +355,18 @@ export default async function WeeklyBoardPage({ searchParams }: {
  const printCount = sp.count === '1';
  const mono = sp.mono === '1';
  const model = sp.model === 'B' ? 'B' : 'A';
- /* حالتِ جزئیاتِ کارتِ سردر — سه حالتِ صریح (درخواست کاربر):
+ /* حالتِ جزئیاتِ کارتِ سردر — دو حالتِ صریح (درخواست کاربر):
  ۱) فقط نام درس (+ زوج/فرد) → ?d=1
- ۲) نام درس + استاد → ?d=2
- ۳) نام درس + استاد + ساعت → پیش‌فرض (همان رفتارِ قبلی)
- «زوج/فرد» در هر سه حالت چاپ می‌شود و به این انتخاب ربطی ندارد.
+ ۲) نام درس + استاد → پیش‌فرض
+ ساعتِ شروع/پایان روی کارت چاپ نمی‌شود چون جایگاه کارت روی محور زمان آن را
+ نشان می‌دهد. «زوج/فرد» در هر دو حالت چاپ می‌شود و به این انتخاب ربطی ندارد.
 
  ⚠️ چرا کوکی هم خوانده می‌شود: انتخاب در URL می‌ماند، ولی مسیر‌های چاپی
  (`?print=door`، تبِ دیگر، پنجرهٔ چاپِ تازه، آدرسِ ذخیره‌شده) پارامتر `d`
  را با خود نمی‌برند و به پیش‌فرض برمی‌گشتند — یعنی «حالت در چاپ اعمال
  نمی‌شد». حالا اگر `d` در آدرس نبود، آخرین انتخابِ کاربر از کوکی می‌آید. */
  const dRaw = sp.d ?? (await cookies()).get(DOOR_DETAIL_COOKIE)?.value ?? '';
- const detail: DoorSignDetail = dRaw === '1' ? 'title' : dRaw === '2' ? 'prof' : 'full';
+ const detail: DoorSignDetail = dRaw === '1' ? 'title' : 'prof';
  // فقط کلاس‌های «فعال» در انتخاب‌گر می‌آیند. فعال/غیرفعال‌کردن کلاس ربطی به سردر
  // کلاسی ندارد و جای آن صفحهٔ تنظیمات است (بخش «داده‌های پایه»).
  const termId = Number(sp.term) || 0;
@@ -726,7 +727,7 @@ export default async function WeeklyBoardPage({ searchParams }: {
  {([['board', '🗓 تابلوی کلاس‌ها'], ['prof', '👨‍🏫 برنامهٔ استاد'], ['student', '🎓 برنامهٔ دانشجو']] as const).map(([v, t]) => (
  <a
  key={v}
- href={`/admin/weekly-board?term=${term?.id ?? ''}&tab=${v}${showCode ? '&code=1' : ''}${titleParam ? `&title=${titleParam}` : ''}${genderParam ? `&gender=${genderParam}` : ''}${printCount ? '&count=1' : ''}${model === 'B' ? '&model=B' : ''}${detail === 'title' ? '&d=1' : detail === 'prof' ? '&d=2' : ''}&from=${hourAxis.from}&to=${hourAxis.to}`}
+ href={`/admin/weekly-board?term=${term?.id ?? ''}&tab=${v}${showCode ? '&code=1' : ''}${titleParam ? `&title=${titleParam}` : ''}${genderParam ? `&gender=${genderParam}` : ''}${printCount ? '&count=1' : ''}${model === 'B' ? '&model=B' : ''}${detail === 'title' ? '&d=1' : ''}&from=${hourAxis.from}&to=${hourAxis.to}`}
  className={`rounded-xl px-4 py-2 text-sm font-black ${tab === v ? 'bg-teal-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
  >
  {t}
@@ -801,7 +802,7 @@ export default async function WeeklyBoardPage({ searchParams }: {
  <option value="B">مدل ب — روز‌ها سطر (زمان ستون)</option>
  </FilterSelect>
  </label>
- <DoorSignDetailSelect value={detail === 'title' ? '1' : detail === 'prof' ? '2' : ''} />
+ <DoorSignDetailSelect value={detail === 'title' ? '1' : ''} />
  <label className="text-xs font-bold">محور زمان از
  <FilterSelect name="from" defaultValue={String(hourAxis.from)} className="block mt-1 border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
  {FROM_HOURS.map(h => <option key={h} value={h}>{faDigits(h)}:۰۰</option>)}

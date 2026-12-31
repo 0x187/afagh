@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { db } from '@/db';
 import { z } from 'zod';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import { eq, sql, and } from 'drizzle-orm';
 import { teaching_role_defs, offering_payroll_extras } from '@/db/schema-payroll-plus';
 import { createLogger } from '@/lib/logger';
@@ -33,7 +34,9 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
     const id = badId((await ctx.params).id);
     if (id == null) return NextResponse.json({ ok: false, error: 'شناسهٔ نامعتبر است.' }, { status: 400 });
 
-    const parsed = patchSchema.safeParse(await req.json());
+    const raw = await parseJsonBody(req, jsonObjectSchema);
+    if (!raw.ok) return raw.response;
+    const parsed = patchSchema.safeParse(raw.data);
     if (!parsed.success) {
       return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.', details: parsed.error.flatten() }, { status: 400 });
     }

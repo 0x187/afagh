@@ -13,6 +13,7 @@ import {
  type UserRoleValidityUser,
 } from './actions';
 import { askConfirm } from '@/lib/ui-feedback';
+import SubHeader from '@/components/SubHeader';
 
 const faNum = (n: any) =>
  n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
@@ -308,34 +309,16 @@ export default function AdminPermissionsClient({
  </div>
  )}
 
- {/* Header Banner */}
- <div className="bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-3xl p-6 shadow-xl border border-indigo-800/50 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
- <div>
- <div className="flex items-center gap-2 mb-1">
- <span className="px-2.5 py-0.5 rounded-full text-2xs font-black bg-amber-400 text-slate-950">
- امنیت و کنترل دسترسی
- </span>
- <span className="text-xs text-indigo-300">
- {faNum(roles.length)} نقش واقعی · {faNum(permissions.length)} مجوز · {faNum(totalGrants)} تخصیص
- </span>
- </div>
- <h1 className="text-xl font-black">
- دسترسی‌ها و نقش‌ها
- </h1>
- <p className="text-xs text-indigo-200 mt-1">
- مدیریت نقش‌ها، مجوز‌ها و تخصیص دسترسی
- </p>
- </div>
+       <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        eyebrow={<span className="inline-flex flex-wrap items-center gap-2"><span className="px-2.5 py-0.5 rounded-full text-2xs font-black bg-amber-100 text-amber-800">امنیت و کنترل دسترسی</span><span className="text-xs text-slate-500">{faNum(roles.length)} نقش واقعی · {faNum(permissions.length)} مجوز · {faNum(totalGrants)} تخصیص</span></span>}
+        title="دسترسی‌ها و نقش‌ها"
+        subtitle="مدیریت نقش‌ها، مجوز‌ها و تخصیص دسترسی"
+        actions={[{ shortLabel: '+ نقش جدید', fullLabel: '+ تعریف نقش سازمانی جدید', onClick: () => setIsCreatingRole(!isCreatingRole), tone: 'primary' }]}
+      />
 
- <button
- onClick={() => setIsCreatingRole(!isCreatingRole)}
- className="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-lg transition flex items-center gap-1.5"
- >
- <span>+ تعریف نقش سازمانی جدید</span>
- </button>
- </div>
-
- {/*
+{/*
  نوار «ذخیره» — همیشه در دسترس (`fixed` پایین صفحه).
 
  پیش‌تر `sticky top-2 z-20` بود و هدرِ چسبانِ شاخهٔ مدیریت
@@ -502,7 +485,7 @@ export default function AdminPermissionsClient({
  <button
  key={cat}
  onClick={() => setSelectedCategory(cat)}
- className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+ className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
  selectedCategory === cat ? 'bg-indigo-900 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
  }`}
  >
@@ -536,7 +519,7 @@ export default function AdminPermissionsClient({
  return (
  <th scope="col" key={r.id} className={`sticky top-0 z-30 p-3 text-center min-w-[120px] ${changed ? 'bg-amber-700' : 'bg-slate-900'}`}>
  <div className="font-black">{r.title}</div>
- <div className="text-3xs text-slate-200 mt-0.5">
+ <div className="text-xs text-slate-200 mt-0.5">
  
  <span aria-hidden="true">👤</span> {faNum(r.userCount)} کاربر
  {r.isSystem ? <span className="ms-1 text-amber-200">· سیستمی</span> : null}
@@ -713,7 +696,7 @@ export default function AdminPermissionsClient({
  </td>
  <td className="p-3 align-top">
  <span
- className={`px-2 py-1 rounded-lg text-3xs font-black whitespace-nowrap ${
+ className={`min-h-[36px] px-2 py-1 rounded-lg text-3xs font-black whitespace-nowrap ${
  statusTone[r.statusLabel] ?? 'bg-slate-100 text-slate-700'
  }`}
  >

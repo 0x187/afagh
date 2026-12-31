@@ -38,6 +38,15 @@ const ROOT = path.join(process.cwd(), 'src/app');
 // می‌کند (نقش یا مجوز ریزدانه) و باید در همین لیست باشد.
 const GUARDS = /requireRole\(|requireRoleOrPermission\(|requireDepHead\(|requireMigrationAdmin\(|requirePlatformAdmin\(|assertAdmin\(|assertPlatformAdmin\(|getSessionUser\(|requireStudentScope\(|assertServerActionOrigin\(/;
 
+// گاردهای واگذارشده به لایهٔ سرویس (پرتال متقاضی): خودِ اکشن مستقیم
+// requireRole صدا نمی‌زند، اما به تابعی واگذار می‌کند که یا نشست متقاضی را
+// می‌خواند/تنظیم می‌کند یا دروازهٔ OTP + rate-limit را اجرا می‌کند.
+// منبع: src/lib/applicant-portal-server.ts
+const DELEGATED_GUARDS = /readApplicantSession\(|verifyApplicantAccess\(|requestApplicantAccess\(|clearApplicantSessionCookie\(/;
+
+// اکشن‌های عمومی بی‌خطر (فقط خواندن پیام flash کوکی، بدون دادهٔ کاربر)
+const PUBLIC_EXPORTS = new Set(['applicant/actions.ts::readApplicantFlash']);
+
 // مسیرهای عمومی عمدی (نیاز به گارد ندارند) — با دلیل
 const PUBLIC_FILES = [
   'login/actions.ts',             // ورود/تغییر رمز: خودِ login گارد داخلی دارد + origin guard
@@ -98,7 +107,7 @@ function localHelpers(src) {
 
   const names = new Set();
   for (const [name, body] of bodies) {
-    if (GUARDS.test(body) || /getStudentByUser\(|getStaffByUser\(/.test(body)) names.add(name);
+    if (GUARDS.test(body) || DELEGATED_GUARDS.test(body) || /getStudentByUser\(|getStaffByUser\(/.test(body)) names.add(name);
   }
   // helperای که فقط helper دیگری را صدا میزند (مثل guardDossier → guard) هم گارددار است.
   for (let round = 0; round < 3; round++) {
@@ -151,7 +160,7 @@ for (const f of files) {
 const guardedNames = new Set();
 
 function isGuarded(body, helpers) {
-  if (GUARDS.test(body)) return true;
+  if (GUARDS.test(body) || DELEGATED_GUARDS.test(body)) return true;
   if (helpers.some((h) => new RegExp(`\\b${h}\\s*\\(`).test(body))) return true;
   for (const g of guardedNames) {
     if (new RegExp(`\\b${g}\\s*\\(`).test(body)) return true;
@@ -180,6 +189,7 @@ for (const p of publicSeen) console.log(`  ⚪ عمومی (سفید): ${p}`);
 for (const u of units) {
   for (const ex of u.exports) {
     scanned++;
+    if (PUBLIC_EXPORTS.has(`${u.relApp}::${ex.name}`)) continue;
     if (!guardedNames.has(ex.name)) problems.push(`${u.relApp} → ${ex.name}()`);
   }
 }

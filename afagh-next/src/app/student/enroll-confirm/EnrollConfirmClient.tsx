@@ -2,6 +2,7 @@
 
 import { verifyEntry, refCodeOf } from '@/lib/verify-url';
 import { formatJalaliDate, formatJalaliDateTime } from '@/lib/calendar';
+import PrintButton from '@/components/PrintButton';
 
 // (تایپ محلی — عمداً از @/lib/verification ایمپورت نمی‌شود چون آن ماژول server-only است)
 interface EnrollConfirmData {
@@ -33,11 +34,6 @@ type OkData = EnrollConfirmData;
 const faNum = (n: unknown) =>
   n === null || n === undefined ? '—' : String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
-const FA_MONTHS = [
-  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
-];
-
 /**
  * تاریخ امتحان: «1405-11-03» → «۳ بهمن ۱۴۰۵».
  * اگر مقدار میلادی ISO باشد، با Intl به شمسی تبدیل می‌شود؛ در غیر این صورت
@@ -45,22 +41,9 @@ const FA_MONTHS = [
  */
 function formatExamDate(raw?: string | null): string {
   const s = String(raw ?? '').trim();
-  if (!s || s === '—') return '—';
-  const m = /^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/.exec(s);
-  if (!m) return faNum(s);
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  const d = Number(m[3]);
-  // سال‌های ۱۲۰۰–۱۶۰۰ شمسی‌اند (میلادی ۲۰۲۶ خارج از این بازه است)
-  if (y >= 1200 && y <= 1600) {
-    const month = FA_MONTHS[mo - 1];
-    return month ? `${faNum(d)} ${month} ${faNum(y)}` : faNum(`${y}/${mo}/${d}`);
-  }
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  if (Number.isNaN(dt.getTime())) return faNum(s);
-  return new Intl.DateTimeFormat('fa-IR', {
-    year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC',
-  }).format(dt);
+  if (!s || s === '—' || s === '-') return '—';
+  // فرمت واحد گزارش: «۱۴۰۵/۰۹/۱۵» (تقویم تهران) — بدون نام ماه
+  return formatJalaliDate(s);
 }
 
 /**
@@ -115,17 +98,11 @@ export default function EnrollConfirmClient(props: {
         <div className="text-xs text-slate-600">
           تأییدیهٔ انتخاب واحد <b>{termTitle}</b> — معتبر تا {expiresAt ? formatJalaliDate(expiresAt) : '—'}
         </div>
-        <button
-          onClick={() => window.print()}
-          className="min-h-11 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 self-start sm:self-auto"
-        >
-          
-          <span aria-hidden="true">🖨️</span> چاپ تأییدیه
-        </button>
+        <PrintButton />
       </div>
 
       {/* برگهٔ تأییدیه */}
-      <div className="enroll-confirm-sheet rounded-2xl border-2 border-slate-800 bg-white p-5 print:border-black print:rounded-none">
+      <div className="print-area enroll-confirm-sheet rounded-2xl border-2 border-slate-800 bg-white p-5 print:border-black print:rounded-none">
         {/* سربرگ رسمی: ارم + نام دانشگاه + واحد آموزشی */}
         <div className="border-b-2 border-slate-800 pb-3 text-center">
           <div className="flex items-center justify-center gap-3">
@@ -165,7 +142,7 @@ export default function EnrollConfirmClient(props: {
           ))}
         </div>
 
-        <div className="enroll-confirm-scroll overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
+        <div className="mc-desktop enroll-confirm-scroll overflow-x-auto -mx-1 px-1 sm:mx-0 sm:px-0">
         <table className="w-full md:min-w-[680px] text-right text-xs rt">
               <caption className="sr-only">جدول تأییدیه انتخاب واحد</caption>
           <colgroup>
@@ -215,6 +192,50 @@ export default function EnrollConfirmClient(props: {
             </tr>
           </tfoot>
         </table>
+        </div>
+
+        {/* نمای کارتیِ موبایل — همان دروسِ جدول بالا؛ جدول رسمی برای دسکتاپ/چاپ دست‌نخورده */}
+        <div className="mc-list" aria-label="دروس انتخاب واحد">
+          {data.courses.length === 0 ? (
+            <div className="mc-empty">درسی در این نیمسال انتخاب نشده است.</div>
+          ) : data.courses.map((c, i) => (
+            <div key={i} className="mc-card">
+              <div className="mc-card__head">
+                <div className="mc-card__head-main">
+                  <p className="mc-card__title" dir="auto">{c.courseTitle}</p>
+                  <p className="mc-card__subtitle">
+                    کد درس: <span className="font-mono" dir="ltr">{c.courseCode}</span>
+                  </p>
+                </div>
+              </div>
+              <div className="mc-card__body">
+                <div className="mc-field">
+                  <span className="mc-field__label">واحد</span>
+                  <span className="mc-field__value font-mono font-bold">{faNum(c.units)}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">گروه</span>
+                  <span className="mc-field__value font-mono">{faNum(c.groupNumber)}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">تاریخ امتحان</span>
+                  <span className="mc-field__value">{formatExamDate(c.examDate)}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">ساعت امتحان</span>
+                  <span className="mc-field__value font-mono" dir="ltr">{formatExamTime(c.examTime)}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">استاد</span>
+                  <span className="mc-field__value">{c.professorName ?? '—'}</span>
+                </div>
+                <div className="mc-field">
+                  <span className="mc-field__label">وضعیت</span>
+                  <span className="mc-field__value font-bold">{ENROLL_STATUS_FA[c.status] ?? c.status}</span>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">

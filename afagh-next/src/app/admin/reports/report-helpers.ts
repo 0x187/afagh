@@ -9,6 +9,7 @@ import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search'
 import { parseCodeList } from '@/lib/code-list';
 import { isRealUniversityId } from '@/lib/university-scope';
 import { applyExtraLabels, extraSelectList, resolveRosterExtraColumns } from './report-extra-sql';
+import { decryptPii, isPiiCiphertext, usersNcSearchBlind } from '@/lib/pii';
 
 export const PER = 50;
 
@@ -207,16 +208,18 @@ export function studentWhere(f: ReportFilters, alias = 's') {
     )`);
   }
   if (f.nationalCode) {
-    // کد‌های ذخیره‌شده انگلیسی‌اند؛ ارقام فارسی ورودی نرمال می‌شود تا کد‌های SA/SS هم پیدا شوند.
-    // فرار ٪ _ \ تا wildcard تزریقی معنا نگیرد (با ESCAPE '\').
-    const like = `%${escapeLikeChars(toEnDigits(String(f.nationalCode)))}%`;
-    c.push(sql`u."nationalCode" ILIKE ${like} ESCAPE '\\'`);
+    // فیلتر کد ملی فقط دقیقِ ۱۰ رقمی با شاخص کور (روی Enc جستجوی جزئی ممکن نیست)
+    const blind = usersNcSearchBlind(String(f.nationalCode));
+    c.push(blind ? sql`u."nationalCodeBlindIndex" = ${blind}` : sql`1 = 0`);
   }
   if (f.q) {
     const like = `%${escapeLikeChars(toEnDigits(String(f.q)))}%`;
     // نام و نام خانوادگی با هم («علی رضایی»)، هر ترتیبی، و پسوندِ فامیل
     const nameCond = fullNameCond(sql`u."firstName"`, sql`u."lastName"`, String(f.q)) ?? sql`1 = 0`;
-    c.push(sql`(${a}."studentCode" ILIKE ${like} ESCAPE '\\' OR ${nameCond} OR u."nationalCode" ILIKE ${like} ESCAPE '\\')`);
+    const qBlind = usersNcSearchBlind(String(f.q));
+    c.push(qBlind
+      ? sql`(${a}."studentCode" ILIKE ${like} ESCAPE '\\' OR ${nameCond} OR u."nationalCodeBlindIndex" = ${qBlind})`
+      : sql`(${a}."studentCode" ILIKE ${like} ESCAPE '\\' OR ${nameCond})`);
   }
   return c;
 }
@@ -264,14 +267,20 @@ export async function paged(
   const total = Number(cnt.rows[0]?.n ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / per));
   const safe = Math.min(page, totalPages);
-  const rows = safe === page
+  const rawRows = safe === page
     ? firstData.rows
     : (await db.execute<Record<string, unknown>>(dataSql(safe))).rows;
+  // ستون nc از Enc می‌آید؛ پاکت رمز را پیش از نمایش رمزگشایی کن
+  const rows = rawRows.map((x) => {
+    const nc = x.nc;
+    if (typeof nc !== 'string' || !isPiiCiphertext(nc)) return x;
+    try { return { ...x, nc: decryptPii(nc) }; } catch { return x; }
+  });
   return { columns, rows, total, page: safe, per, totalPages };
 }
 
 export const STU_FROM = sql`FROM students s JOIN users u ON u.id = s."userId" LEFT JOIN majors m ON m.id = s."majorId" LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId" LEFT JOIN faculties fc ON fc.id = m."facultyId" LEFT JOIN departments dp ON dp.id = m."departmentId"`;
-export const STU_COLS = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCode" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st`;
+export const STU_COLS = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCodeEnc" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st`;
 
 export async function studentListReport(
   columns: ReportColumn[],

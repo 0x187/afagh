@@ -25,5 +25,5 @@ export default async function EduExpertAssignPage({
  const termId = Number(sp.term) || undefined;
  const init = await getEduExpertAssignInit(termId);
 
- return <EduExpertAssignClient init={init} />;
+ return (<><h1 className="sr-only">تخصیص کارشناس آموزش به کلاس‌ها</h1><EduExpertAssignClient init={init} /></>);
 }

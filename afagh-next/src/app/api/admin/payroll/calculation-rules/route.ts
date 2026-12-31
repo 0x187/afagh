@@ -7,6 +7,7 @@ import { payroll_calculation_rules } from '@/db/schema';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { validateFormula } from '@/lib/payroll-formula';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 /** شکل پایه (بدون اعتبارسنجی متقابل) — تا بتوان روی آن `.partial()` زد. */
 export const calculationRuleBaseSchema = z.object({
@@ -62,8 +63,9 @@ export async function POST(req: NextRequest) {
   if (csrf) return csrf;
   try {
     const user = await requireRole(['ADMIN']);
-    const rawBody = await req.json();
-    const result = calculationRuleSchema.safeParse(rawBody);
+    const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!rawParsed.ok) return rawParsed.response;
+    const result = calculationRuleSchema.safeParse(rawParsed.data);
     if (!result.success) {
       return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.' }, { status: 400 });
     }

@@ -8,6 +8,7 @@ import { appendAudit } from '@/lib/audit';
 import { createLogger } from '@/lib/logger';
 import { getCurrentUniversity, universityEq } from '@/lib/university-scope';
 import { z } from 'zod';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import { assertCsrf, requireStudentUniversity } from '@/lib/security';
 import { escapeLikeChars } from '@/lib/persian-search';
 
@@ -177,7 +178,9 @@ export async function POST(req: NextRequest) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    const parsed = createSchema.safeParse(await req.json());
+    const raw = await parseJsonBody(req, jsonObjectSchema);
+    if (!raw.ok) return raw.response;
+    const parsed = createSchema.safeParse(raw.data);
     if (!parsed.success) {
       return NextResponse.json({ error: 'invalid_body', details: parsed.error.flatten() }, { status: 400 });
     }
@@ -253,7 +256,9 @@ export async function PATCH(req: NextRequest) {
     if (!Number.isSafeInteger(id) || id <= 0) {
       return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
     }
-    const parsed = patchSchema.safeParse(await req.json());
+    const raw = await parseJsonBody(req, jsonObjectSchema);
+    if (!raw.ok) return raw.response;
+    const parsed = patchSchema.safeParse(raw.data);
     if (!parsed.success) {
       return NextResponse.json({ error: 'invalid_body', details: parsed.error.flatten() }, { status: 400 });
     }

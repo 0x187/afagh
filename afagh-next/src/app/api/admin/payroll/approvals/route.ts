@@ -4,6 +4,7 @@ import {
   rejectStatement, returnStatement, settleApproved, type ApprovalOp,
 } from '@/lib/payroll-approvals';
 import { assertCsrf } from '@/lib/security';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 // ─────────────────────────────────────────────────────────────────
 //  زنجیرهٔ تأیید فیش حق‌التدریس — نقطهٔ اتصال کلاینت (LivePayrollClient)
@@ -35,7 +36,9 @@ export async function POST(req: NextRequest) {
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
   try {
-    const body = await req.json().catch(() => ({}));
+    const parsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const op = body?.op as ApprovalOp;
     if (!OPS.includes(op)) {
       return NextResponse.json({ ok: false, error: 'عملیات نامعتبر است.' }, { status: 400 });

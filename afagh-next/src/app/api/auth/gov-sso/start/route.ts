@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { beginGovSso } from '@/lib/gov-sso';
+import { beginGovSso, GOV_PKCE_COOKIE, GOV_PKCE_TTL_SEC } from '@/lib/gov-sso';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,5 +16,14 @@ export async function GET(req: Request) {
   if ('error' in started) {
     return NextResponse.redirect(new URL('/login', url.origin));
   }
-  return NextResponse.redirect(started.url);
+  const res = NextResponse.redirect(started.url);
+  // PKCE verifier فقط در کوکی httpOnly می‌رود تا callback در تبادل code از آن استفاده کند
+  res.cookies.set(GOV_PKCE_COOKIE, started.pkceVerifier, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/api/auth/gov-sso',
+    maxAge: GOV_PKCE_TTL_SEC,
+    secure: url.origin.startsWith('https'),
+  });
+  return res;
 }

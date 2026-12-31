@@ -54,7 +54,7 @@ export default function CatalogTab() {
  const st = STATUS_UI[v.status] ?? { label: v.status, cls: 'bg-slate-200 text-slate-800' };
  return (
  <tr key={v.id} className={`text-center transition ${selectedVersionId === v.id ? 'bg-indigo-50' : 'hover:bg-slate-50'}`}>
- <td className="p-2.5 border border-slate-200 font-mono font-black text-indigo-900">{v.versionCode}</td>
+ <th scope="row" className="p-2.5 border border-slate-200 font-mono font-black text-indigo-900">{v.versionCode}</th>
  <td className="p-2.5 border border-slate-200 font-bold text-slate-800 text-right">{v.title}</td>
  <td className="p-2.5 border border-slate-200">{faNum(v.entryYearFrom)}{v.entryYearTo ? `–${faNum(v.entryYearTo)}` : ' به بعد'}</td>
  <td className="p-2.5 border border-slate-200 font-extrabold">{faNum(v.totalRequiredUnits)}</td>

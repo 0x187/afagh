@@ -2,12 +2,14 @@
 
 import { actionFail } from '@/lib/error-engine';
 import { revalidatePath } from 'next/cache';
-import { eq, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { clearance_departments } from '@/db/schema';
+import { clearance_departments, majors, students } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { assertSafeUrl } from '@/lib/ssrf-guard';
-import { getCurrentUniversity } from '@/lib/university-scope';
+import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
+import { saveSettingsWithAudit } from '@/lib/settings-audit';
+import { normalizeHHMM, normalizeScanStatusFilter, type GraduationScanStatusFilter } from '@/lib/graduation-scan-schedule';
 import {
   advanceDossier, approveByHead, assertDossierTenant, getDossier, holdDossier, issueDegree, listDossiers,
   markDelivered, pipelineStats, requestMinistryCode, runAutoClearance, runGraduationScan,
@@ -33,19 +35,83 @@ async function guardDossier(auditId: number) {
 
 const fail = (e: unknown) => actionFail(e, { message: 'خطای نامشخص' });
 
-export async function scanAction(force?: boolean) {
+/** بررسی وجود رشته و تعلق آن به دانشگاه فعال (۰ = همهٔ رشته‌ها). */
+async function assertMajorInScope(majorId: number): Promise<void> {
+  if (!Number.isFinite(majorId) || majorId <= 0) return;
+  const uni = await getCurrentUniversity().catch(() => null);
+  const [m] = await db.select({ id: majors.id, universityId: majors.universityId })
+    .from(majors).where(eq(majors.id, Math.floor(majorId))).limit(1);
+  if (!m) throw new Error('رشتهٔ انتخاب‌شده یافت نشد.');
+  if (isRealUniversityId(uni?.id) && m.universityId !== null && m.universityId !== uni!.id) {
+    throw new Error('این رشته متعلق به دانشگاه دیگری است.');
+  }
+}
+
+export type ScanActionInput = {
+  force?: boolean;
+  majorId?: number;
+  status?: GraduationScanStatusFilter | string;
+};
+
+/**
+ * اجرای دستی پویش با فیلتر اختیاری (وضعیت دانشجو + رشته).
+ * بدون فیلتر = رفتار پیشین (همهٔ فعال + در انتظار فارغ‌التحصیلی).
+ */
+export async function scanAction(input: ScanActionInput | boolean = {}) {
   await guard();
   try {
-    const res = await runGraduationScan({ force });
+    const opts: ScanActionInput = typeof input === 'boolean' ? { force: input } : input;
+    const majorIdNum = Number(opts.majorId ?? 0);
+    const majorId = Number.isFinite(majorIdNum) && majorIdNum > 0 ? Math.floor(majorIdNum) : undefined;
+    if (majorId) await assertMajorInScope(majorId);
+    const status = normalizeScanStatusFilter(typeof opts.status === 'string' ? opts.status : undefined);
+    const res = await runGraduationScan({ force: opts.force === true, majorId, status });
     revalidatePath('/admin/graduation');
-    return { ok: true as const, ...res };
+    return { ok: true as const, filters: { status, majorId: majorId ?? 0 }, ...res };
+  } catch (e) { return fail(e); }
+}
+
+/**
+ * ذخیرهٔ زمان‌بندی شبانهٔ پویش خودکار: ساعت اجرا (به وقت تهران) + فیلتر پیش‌فرض کرون.
+ * فقط کلیدهای غیرمحرمانهٔ GRAD_SCAN_* نوشته می‌شوند و در «یک تراکنش» با ممیزی ثبت می‌گردند
+ * (`saveSettingsWithAudit`)؛ تغییر بلافاصله اعمال می‌شود و نیازی به ری‌استارت scheduler نیست
+ * چون دروازهٔ پنجرهٔ زمانی سمت اپ است.
+ */
+export async function saveGradScanScheduleAction(input: { dailyAt: string; status: string; majorId: number }) {
+  const user = await guard();
+  try {
+    const dailyAt = normalizeHHMM(input.dailyAt ?? '');
+    if (!dailyAt) return { ok: false as const, error: 'ساعت اجرا معتبر نیست؛ به شکل ۲۳:۵۹ وارد کنید.' };
+    const status = normalizeScanStatusFilter(input.status);
+    const majorIdNum = Number(input.majorId ?? 0);
+    if (!Number.isFinite(majorIdNum) || majorIdNum < 0) return { ok: false as const, error: 'شناسهٔ رشته نامعتبر است.' };
+    const majorId = Math.floor(majorIdNum);
+    await assertMajorInScope(majorId);
+    await saveSettingsWithAudit({
+      GRAD_SCAN_DAILY_AT: dailyAt,
+      GRAD_SCAN_FILTER_STATUS: status,
+      GRAD_SCAN_FILTER_MAJOR_ID: String(majorId),
+    }, user.id);
+    revalidatePath('/admin/graduation');
+    revalidatePath('/admin/settings');
+    return { ok: true as const, dailyAt, status, majorId };
   } catch (e) { return fail(e); }
 }
 
 export async function scanStudentAction(studentIdsCsv: string) {
   await guard();
   try {
-    const ids = studentIdsCsv.split(/[,\s]+/).map(Number).filter(n => Number.isFinite(n) && n > 0);
+    const parsed = studentIdsCsv.split(/[,\s]+/).map(Number).filter(n => Number.isFinite(n) && n > 0);
+    let ids = [...new Set(parsed.map(n => Math.floor(n)))].slice(0, 500);
+    if (!ids.length) return { ok: false as const, error: 'شناسهٔ دانشجویی معتبری وارد نشد.' };
+    // دامنهٔ دانشگاه فعال: فقط دانشجوهای همین دانشگاه پویش شوند (fail-closed هم‌سبک پرونده‌ها)
+    const uni = await getCurrentUniversity().catch(() => null);
+    if (isRealUniversityId(uni?.id)) {
+      const rows = await db.select({ id: students.id }).from(students)
+        .where(and(inArray(students.id, ids), eq(students.universityId, uni!.id)));
+      ids = rows.map(r => r.id);
+      if (!ids.length) return { ok: false as const, error: 'هیچ دانشجویی از دانشگاه فعال با این شناسه‌ها یافت نشد.' };
+    }
     const res = await runGraduationScan({ studentIds: ids, force: true });
     revalidatePath('/admin/graduation');
     return { ok: true as const, ...res };

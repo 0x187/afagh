@@ -190,11 +190,11 @@ export default function DepartmentsClient({
  <tbody>
  {tbl.visible.map(d => (
  <tr key={d.id} className={'border-t border-slate-100 ' + (d.isActive ? '' : 'opacity-50')}>
- <td className="p-2.5" dir="ltr">
+ <th scope="row" className="p-2.5 text-right font-normal" dir="ltr">
  {d.code
  ? <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-slate-700">{d.code}</span>
  : <span className="text-3xs text-amber-600">بدون کد</span>}
- </td>
+ </th>
  <td className="p-2.5">
  <span className="font-bold text-slate-800">{d.name}</span>
  {!d.isActive && <span className="mr-1 rounded bg-slate-200 px-1 text-3xs">غیرفعال</span>}

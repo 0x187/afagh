@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { SESSION_COOKIE, SESSION_COOKIE_HOST, isSessionTokenShape } from './lib/session-cookie-policy';
 
 /**
  * پروکسی لبه (جانشین middleware در Next.js 16) — در این لایه فقط «شکل» نشست
  * قابل تشخیص است، نه اعتبار و نه نقش.
  *
  * چه چیزهایی اینجا قابل دانستن است:
- *  • وجود/نبودِ کوکی `token` و قالب آن (۶۴ کاراکتر hex کوچک = خروجی
- *    randomBytes(32).toString('hex') در issueSessionFor).
+ *  • وجود/نبودِ یکی از دو نام کوکی نشست (`__Host-afagh_session` با اولویت، یا
+ *    `token` قدیمی) و قالب هر دو (۶۴ کاراکتر hex کوچک = خروجی
+ *    randomBytes(32).toString('hex') در issueSessionFor). این dual-read در لبه
+ *    مستقل از گیت است تا هم نشست‌های فعلی و هم نشست‌های مهاجر معتبر بمانند.
  *  • مسیر درخواست (req.nextUrl.pathname).
  *
  * چه چیزهایی اینجا قابل دانستن نیست — و نباید حدس زده شود:
@@ -54,10 +57,14 @@ export function proxy(req: NextRequest) {
   }
 
   // ۳) مسیر‌های محافظت‌شده: فقط وجود و قالب کوکی. اعتبار/نقش/پرچم رمز اینجا نه.
-  const token = req.cookies.get('token')?.value;
+  //    هر دو نام کوکی پذیرفته می‌شوند (اولویت نمایشی با __Host- است؛ لبه فقط
+  //    شکل را می‌سنجد و انتخاب نهایی توکن در readSessionToken سمت سرور انجام می‌شود).
+  const hostToken = req.cookies.get(SESSION_COOKIE_HOST)?.value;
+  const legacyToken = req.cookies.get(SESSION_COOKIE)?.value;
   // توکنِ معتبر همیشه hex کوچک است؛ حرف بزرگ هرگز در DB تطبیق نمی‌خورد و
   // ردکردنش در لبه فقط یک رفت‌وبرگشت DB را حذف می‌کند.
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) {
+  const hasValidCookie = isSessionTokenShape(hostToken) || isSessionTokenShape(legacyToken);
+  if (!hasValidCookie) {
     const url = req.nextUrl.clone();
     url.pathname = '/login';
     // پارامتر‌های کوئریِ مسیر محافظت‌شده را دور بریز تا `next` تکراری/کهنه نماند.
@@ -69,4 +76,7 @@ export function proxy(req: NextRequest) {
   return NextResponse.next();
 }
 
+// نکتهٔ `/messenger`: صفحهٔ پیام‌رسان یک ابزار بین‌پورتالی (cross-portal) با گارد
+// اختصاصی `getSessionUser()` در خودِ صفحه است و layout نقش‌دار ندارد؛ با این حال
+// عمداً در matcher پروکسی باقی می‌ماند تا در سطح لبه نیز fail-closed محافظت شود.
 export const config = { matcher: ['/student/:path*', '/professor/:path*', '/admin/:path*', '/group-manager/:path*', '/proctor/:path*', '/messenger/:path*', '/alumni/:path*'] };

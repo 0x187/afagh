@@ -11,6 +11,10 @@
 import { shuffleWithSeed } from '@/lib/online-exam-core';
 import { parseLevelCuts } from '@/lib/online-exam-levels';
 import { toGregorian, toJalali } from '@/lib/calendar';
+import { normalizeExamDate, toLatinDigits } from '@/lib/shamsi';
+import { normalizeQuestionMedia } from '@/lib/question-media';
+import { GRADE_SYNC_MODES, type GradeSyncMode } from '@/lib/online-exam-grade-sync';
+import { EXAM_TYPES, GRADING_METHODS, LOCKDOWN_LEVELS } from '@/lib/online-exam-types';
 import type {
   AnswerKey, DeliveryMode, ExamType, GradingMethod, GradingMode, LevelCut, LockdownLevel,
   QuestionBehaviour, QuestionOption, QuestionSnapshot, QuestionType, ResultPolicy,
@@ -69,6 +73,8 @@ export function formatJalaliInput(input: Date | null | undefined): string {
 
 export interface ExamSettingsInput {
   title: string;
+  /** توضیحات / راهنمای آزمون — در صفحهٔ اول آزمون برای دانشجو نمایش داده می‌شود. */
+  description?: string;
   examType: ExamType;
   deliveryMode: DeliveryMode;
   structureMode: StructureMode;
@@ -88,9 +94,12 @@ export interface ExamSettingsInput {
   allowReviewBeforeSubmit: boolean;
   lockdownLevel: LockdownLevel;
   webcamRequired: boolean;
+  /** فاصلهٔ عکس وب‌کم (ثانیه) — ۳۰ تا ۶۰۰؛ پیش‌فرض ۹۰. */
+  webcamIntervalSeconds?: number;
   resultPolicy: ResultPolicy;
   reviewPolicy: string;
   gradeComponent: string;
+  gradeSyncMode: GradeSyncMode;
   requireEduApproval: boolean;
   reviewMatrix: ReviewMatrix;
   /** برش‌های تعیین سطح (اختیاری) — در کارنامه اثر ندارد. */
@@ -106,11 +115,84 @@ export interface ExamSettingsResult {
   levelCuts: LevelCut[];
 }
 
+/**
+ * زمان شروع ذخیره‌شده در جدول برنامه‌ریزی (schedules با scheduleType='EXAM') → متن شمسی.
+ * ستون `schedules.examDate` برچسبِ شمسی است (`1405-10-20` / `1405/10/20`) هرچند دادهٔ قدیمی میلادی هم دارد؛
+ * `normalizeExamDate` هر دو را می‌شناسد تا تاریخ شمسی دوباره به میلادی تبدیل نشود (باگ سال ۷۸۴).
+ */
+export function plannedStartText(examDate: string | null | undefined, startTime: string | null | undefined): string | null {
+  if (!examDate || !startTime) return null;
+  const jDate = normalizeExamDate(examDate);
+  const t = /^(\d{1,2}):(\d{2})/.exec(toLatinDigits(String(startTime).trim()));
+  if (!jDate || !t) return null;
+  const hour = Number(t[1]);
+  const minute = Number(t[2]);
+  if (hour > 23 || minute > 59) return null;
+  return `${jDate} ${pad2(hour)}:${t[2]}`;
+}
+
+/** انواع آزمون رسمیِ پیش‌فرض (قابل تغییر از تنظیمات مدیر) — یک‌بار، هم‌زمان و با پایان خودکار از مدت. */
+export const DEFAULT_FORMAL_EXAM_TYPES = ['FINAL', 'MIDTERM'] as const;
+
+/** رشتهٔ تنظیمات («FINAL,MIDTERM» یا «پایان‌ترم») → فهرست کدهای معتبر نوع آزمون. */
+export function parseFormalExamTypes(raw: string | null | undefined): ExamType[] {
+  const valid = new Set<string>(EXAM_TYPES);
+  const out: ExamType[] = [];
+  for (const token of String(raw ?? '').split(/[,،;|\s]+/).map(s => s.trim()).filter(Boolean)) {
+    const upper = token.toUpperCase();
+    if (valid.has(upper)) {
+      if (!out.includes(upper as ExamType)) out.push(upper as ExamType);
+      continue;
+    }
+    // پذیرش نام فارسی نوع آزمون هم بی‌ضرر است
+    const faMap: Record<string, ExamType> = {
+      'کوییز': 'QUIZ', 'میان‌ترم': 'MIDTERM', 'پایان‌ترم': 'FINAL', 'جبرانی': 'MAKEUP',
+      'تعیین سطح': 'PLACEMENT', 'تمرینی': 'PRACTICE', 'جامع': 'COMPREHENSIVE', 'مهارتی': 'SKILLS',
+    };
+    const mapped = faMap[token];
+    if (mapped && !out.includes(mapped)) out.push(mapped);
+  }
+  return out;
+}
+
+/** آیا این نوع آزمون مشمول قواعد قفل (رسمی) است؟ */
+export function isFormalExamType(
+  examType: string,
+  formalTypes: readonly string[] = DEFAULT_FORMAL_EXAM_TYPES,
+): boolean {
+  return formalTypes.includes(examType);
+}
+
+/** برای آزمون‌های رسمی، تلاش/شیوهٔ تحویل/زمان پایان را بر اساس قواعد ثابت نرمال می‌کند. */
+export function normalizeFormalExamSettings(
+  input: ExamSettingsInput,
+  formalTypes: readonly string[] = DEFAULT_FORMAL_EXAM_TYPES,
+): ExamSettingsInput {
+  if (!isFormalExamType(input.examType, formalTypes)) return input;
+  const startAt = parseJalaliDateTime(input.startAtText);
+  const duration = Number(input.durationMinutes);
+  // پایان فقط وقتی خالی باشد از «شروع + مدت» پیش‌پر می‌شود؛ مقدار واردشدهٔ استاد محترم است.
+  let endAtText = input.endAtText;
+  if (!endAtText.trim() && startAt && Number.isFinite(duration) && duration > 0) {
+    endAtText = formatJalaliInput(new Date(startAt.getTime() + duration * 60_000));
+  }
+  return {
+    ...input,
+    attemptsAllowed: 1,
+    deliveryMode: 'SCHEDULED',
+    endAtText,
+  };
+}
+
 export function validateExamSettings(input: ExamSettingsInput): ExamSettingsResult {
   const errors: string[] = [];
   const title = (input.title ?? '').trim();
   if (title.length < 3) errors.push('عنوان آزمون باید حداقل ۳ نویسه باشد.');
   if (title.length > 200) errors.push('عنوان آزمون بیش از ۲۰۰ نویسه است.');
+  if (!(EXAM_TYPES as readonly string[]).includes(String(input.examType))) errors.push('نوع آزمون نامعتبر است.');
+  if (!(LOCKDOWN_LEVELS as readonly string[]).includes(String(input.lockdownLevel))) errors.push('سطح نظارت نامعتبر است.');
+  if (!(GRADING_METHODS as readonly string[]).includes(String(input.gradingMethod))) errors.push('روش نمره‌دهی نامعتبر است.');
+  if (!(GRADE_SYNC_MODES as readonly string[]).includes(String(input.gradeSyncMode))) errors.push('حالت هم‌گام‌سازی کارنامه نامعتبر است.');
 
   const duration = Number(input.durationMinutes);
   if (!Number.isFinite(duration) || duration < 1 || duration > 600) errors.push('مدت آزمون باید بین ۱ تا ۶۰۰ دقیقه باشد.');
@@ -118,9 +200,11 @@ export function validateExamSettings(input: ExamSettingsInput): ExamSettingsResu
   if (!Number.isFinite(grace) || grace < 0 || grace > 600) errors.push('مهلت تحمل شبکه باید بین ۰ تا ۶۰۰ ثانیه باشد.');
   const attempts = Number(input.attemptsAllowed);
   if (!Number.isFinite(attempts) || attempts < 1 || attempts > 20) errors.push('تعداد تلاش باید بین ۱ تا ۲۰ باشد.');
+  // رانر فعلی هر بار یک سؤال نمایش می‌دهد (صفحه‌بندی چندسؤالی پیاده نشده است)؛
+  // مقدار ذخیره‌شده باید دقیقاً ۱ باشد تا تنظیمات با رفتار واقعی هم‌خوان بماند.
   const perPage = Number(input.questionsPerPage);
-  if (!Number.isFinite(perPage) || perPage < 1 || perPage > 50) errors.push('تعداد سؤال در هر صفحه باید بین ۱ تا ۵۰ باشد.');
-  if (input.passScore != null && (Number(input.passScore) < 0 || Number(input.passScore) > 20)) {
+  if (!Number.isFinite(perPage) || perPage !== 1) errors.push('در نسخهٔ فعلی هر صفحه یک سؤال نمایش داده می‌شود؛ «سؤال در هر صفحه» باید ۱ باشد.');
+  if (input.passScore != null && (!Number.isFinite(Number(input.passScore)) || Number(input.passScore) < 0 || Number(input.passScore) > 20)) {
     errors.push('نمرهٔ قبولی باید بین ۰ تا ۲۰ باشد.');
   }
 
@@ -169,6 +253,8 @@ export interface BankItemLike {
   answerKeyJson: unknown;
   explanation: string | null;
   partialCreditMode: string | null;
+  negativeScore?: string | number | null;
+  mediaJson?: unknown;
 }
 
 export interface BankOptionLike {
@@ -197,6 +283,8 @@ export function buildQuestionSnapshot(item: BankItemLike, options: readonly Bank
     answerKey: (item.answerKeyJson as AnswerKey | null) ?? null,
     explanation: item.explanation,
     partialCreditMode: (item.partialCreditMode as QuestionSnapshot['partialCreditMode']) ?? 'PROPORTIONAL',
+    negativeScore: Math.max(0, Number(item.negativeScore ?? 0) || 0),
+    media: normalizeQuestionMedia(item.mediaJson),
   };
 }
 
@@ -217,7 +305,49 @@ export interface PoolRuleInput {
   difficultyMin?: number | null;
   difficultyMax?: number | null;
   drawCount: number;
+  scoreEach?: number;
   drawMode?: 'FIXED' | 'PER_STUDENT';
+}
+
+/** یک سؤال واجد شرایطِ استخر که در لحظهٔ انتشار با snapshot خودش منجمد شده است. */
+export interface FrozenPoolItem {
+  id: number;
+  type: string;
+  difficulty: number | null;
+  topicTags: string | null;
+  courseId: number | null;
+  snapshot: QuestionSnapshot;
+}
+
+export interface FrozenPoolSnapshot {
+  ownerStaffId: number | null;
+  frozenAt: string;
+  items: FrozenPoolItem[];
+}
+
+/**
+ * خواندن امن `frozenPoolJson` از DB — ساختار نامعتبر ⇒ آرایهٔ خالی (نه throw در میان آزمون).
+ */
+export function parseFrozenPoolItems(raw: unknown): FrozenPoolItem[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const list = (raw as { items?: unknown }).items;
+  if (!Array.isArray(list)) return [];
+  const out: FrozenPoolItem[] = [];
+  for (const x of list) {
+    if (!x || typeof x !== 'object') continue;
+    const o = x as Partial<FrozenPoolItem>;
+    if (typeof o.id !== 'number' || !Number.isInteger(o.id) || o.id <= 0) continue;
+    if (typeof o.type !== 'string' || !o.snapshot || typeof o.snapshot !== 'object') continue;
+    out.push({
+      id: o.id,
+      type: o.type,
+      difficulty: typeof o.difficulty === 'number' ? o.difficulty : null,
+      topicTags: typeof o.topicTags === 'string' ? o.topicTags : null,
+      courseId: typeof o.courseId === 'number' ? o.courseId : null,
+      snapshot: o.snapshot as QuestionSnapshot,
+    });
+  }
+  return out;
 }
 
 const tagsOf = (s: string | null | undefined): string[] =>
@@ -260,15 +390,26 @@ export interface PublishCheckInput {
   startAt: Date | null;
   endAt: Date | null;
   durationMinutes: number;
+  /** نمرهٔ کل مطلوب (مجموع بارم) — ۰ یا undefined = بدون بررسی. */
+  targetTotalScore?: number;
 }
 
 export function publishReadiness(input: PublishCheckInput): string[] {
   const errors: string[] = [];
+  const poolScore = input.pools.reduce((s, p) => s + p.rule.drawCount * Number(p.rule.scoreEach ?? 0), 0);
   if (input.questionsCount === 0 && input.pools.length === 0) errors.push('هیچ سؤالی انتخاب نشده است.');
-  if (input.totalScore <= 0 && input.questionsCount > 0) errors.push('مجموع بارم سؤال‌ها باید بیشتر از صفر باشد.');
+  if (input.totalScore <= 0 && poolScore <= 0 && (input.questionsCount > 0 || input.pools.length > 0)) {
+    errors.push('مجموع بارم سؤال‌ها باید بیشتر از صفر باشد.');
+  }
+  if (input.targetTotalScore && input.targetTotalScore > 0 && (input.questionsCount > 0 || input.pools.length > 0)) {
+    const expected = input.totalScore + poolScore;
+    if (Math.abs(expected - input.targetTotalScore) > 0.001) {
+      errors.push(`مجموع بارم آزمون (${expected}) با نمرهٔ کل (${input.targetTotalScore}) برابر نیست؛ بارم سؤال‌ها را در بخش سؤال‌ها اصلاح کنید.`);
+    }
+  }
   for (const p of input.pools) {
     if (p.eligibleCount < p.rule.drawCount) {
-      errors.push(`استخر «${p.rule.tagFilter || 'بدون برچسب'}» فقط ${p.eligibleCount} سؤال واجد شرایط دارد؛ ${p.rule.drawCount} لازم است.`);
+      errors.push(`قاعدهٔ انتخاب تصادفی «${p.rule.tagFilter || 'بدون برچسب'}» فقط ${p.eligibleCount} سؤال واجد شرایط دارد؛ ${p.rule.drawCount} لازم است.`);
     }
   }
   if (input.startAt && input.endAt) {

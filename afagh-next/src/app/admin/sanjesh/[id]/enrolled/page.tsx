@@ -7,6 +7,7 @@ import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getScopedFile } from '@/lib/sanjesh/access';
 import { Counter, Flash, SanjeshSteps } from '../../_ui';
+import { decryptPii } from '@/lib/pii';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,12 +27,12 @@ export default async function SanjeshEnrolledPage({
  const file = await getScopedFile(fileId, uniScope?.id ?? null);
  if (!file) return <div className="p-6 text-sm text-red-600">فایل یافت نشد.</div>;
 
- const staged = await db
+ const stagedRaw = await db
  .select({
  id: admissions_staging.id,
  rowNo: admissions_staging.rowNo,
  fullName: admissions_staging.fullName,
- nationalCode: admissions_staging.nationalCode,
+ nationalCodeEnc: admissions_staging.nationalCodeEnc,
  studentId: admissions_staging.studentId,
  status: admissions_staging.status,
  onboardingStatus: admissions_staging.onboardingStatus,
@@ -45,6 +46,7 @@ export default async function SanjeshEnrolledPage({
  .orderBy(asc(admissions_staging.rowNo))
  .limit(500);
 
+ const staged = stagedRaw.map((r) => ({ ...r, nationalCode: decryptPii(r.nationalCodeEnc) }));
  const withCode = staged.filter((s) => s.studentCode ?? s.assignedStudentCode).length;
 
  return (

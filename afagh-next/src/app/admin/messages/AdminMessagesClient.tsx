@@ -11,14 +11,11 @@ import {
   type MessageCenterAudience,
 } from '@/lib/message-center-core';
 import type { AdminMessagesPage } from '@/lib/message-center';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 function formatFa(iso: string | null): string {
   if (!iso) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatJalaliDateTime(iso);
 }
 
 const AUDIENCE_LABEL: Record<string, string> = Object.fromEntries(

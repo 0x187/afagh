@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { isIdle, isSessionLocked, resolveIdleTimeoutMinutes, setSessionLock, touchActivity } from '@/lib/session-lock';
 import { assertCsrf } from '@/lib/security';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +37,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, locked: false, timeoutMin });
   }
 
-  let active = false;
-  try {
-    const body = (await req.json()) as { active?: unknown } | null;
-    active = body?.active === true;
-  } catch { /* بدنهٔ خالی = پرسش وضعیت */ }
+  // بدنهٔ خالی = پرسش وضعیت؛ JSON خراب یا غیرشیء = ۴۰۰ ساختاریافته
+  const parsed = await parseJsonBody(req, jsonObjectSchema, { allowEmptyBody: true });
+  if (!parsed.ok) return parsed.response;
+  const active = parsed.data.active === true;
 
   if (active) {
     await touchActivity(user.id).catch(() => {});

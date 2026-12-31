@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
-import { db } from '@/db';
+import { db, withUserRls } from '@/db';
 import {
   academic_terms,
   classrooms,
@@ -125,8 +125,8 @@ export async function GET() {
               .where(inArray(staff.id, professorIds))
           : Promise.resolve([] as { staffId: number; firstName: string | null; lastName: string | null }[]),
         offeringIds.length > 0
-          ? db
-              .select({
+          ? withUserRls(user.id, (tx) =>
+              tx.select({
                 offeringId: schedules.offeringId,
                 scheduleType: schedules.scheduleType,
                 weekPattern: schedules.weekPattern,
@@ -140,7 +140,8 @@ export async function GET() {
               .from(schedules)
               .innerJoin(course_offerings, eq(course_offerings.id, schedules.offeringId))
               .leftJoin(classrooms, eq(classrooms.id, schedules.roomId))
-              .where(and(eq(course_offerings.termId, term.id), inArray(schedules.offeringId, offeringIds)))
+              .where(and(eq(course_offerings.termId, term.id), inArray(schedules.offeringId, offeringIds))),
+            )
           : Promise.resolve(
               [] as {
                 offeringId: number;

@@ -61,9 +61,9 @@ export default async function SanjeshTemplatesPage({
  <tbody>
  {templates.map((t) => (
  <tr key={t.key} className="border-t border-slate-100 odd:bg-white even:bg-slate-50/60 dark:odd:bg-slate-800 dark:even:bg-slate-900">
- <td className="p-2 font-mono text-slate-700" dir="ltr">
+ <th scope="row" className="p-2 font-mono text-slate-700 font-normal" dir="ltr">
  {t.key}
- </td>
+ </th>
  <td className="p-2 text-slate-700">{t.title}</td>
  <td className="p-2 text-slate-600" dir="ltr">
  {t.examKind}

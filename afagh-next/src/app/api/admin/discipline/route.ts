@@ -22,6 +22,7 @@ import { requireRole, getSessionUser } from '@/lib/auth';
 import { appendAudit } from '@/lib/audit';
 import { createLogger } from '@/lib/logger';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import {
 
   DISCIPLINE_DECISIONS, DISCIPLINE_STATUSES, DISCIPLINE_PAGE_SIZE,
@@ -185,13 +186,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'دسترسی غیرمجاز' }, { status: 401 });
   }
 
-  let raw: unknown;
-  try {
-    raw = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const parsed = createSchema.safeParse(raw);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = createSchema.safeParse(rawParsed.data);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.' }, { status: 400 });
   }
@@ -264,13 +261,9 @@ export async function PATCH(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get('id') || 0);
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ ok: false, error: 'شناسه پرونده نامعتبر است.' }, { status: 400 });
 
-  let raw: unknown;
-  try {
-    raw = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const parsed = updateSchema.safeParse(raw);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = updateSchema.safeParse(rawParsed.data);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.' }, { status: 400 });
   }

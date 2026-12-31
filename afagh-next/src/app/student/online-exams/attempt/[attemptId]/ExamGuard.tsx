@@ -80,17 +80,68 @@ export default function ExamGuard({
    *  off ↔ denied افکت را تکرار و صدها رخداد HIGH می‌ساخت. */
   const webcamDeniedRef = useRef(false);
 
-  const postEvents = useCallback(async (events: { type: string; payload?: Record<string, unknown> }[]) => {
-    if (events.length === 0) return;
+  // صف تلاش مجدد رخدادها: در برابر ۴۲۹ و قطعی شبکه رخدادها از دست نمی‌روند و
+  // به‌جای سیلِ تکرار فوری، با مهلتِ Retry-After دوباره فرستاده می‌شوند.
+  const eventQueueRef = useRef<{ type: string; payload?: Record<string, unknown> }[]>([]);
+  const eventSendingRef = useRef(false);
+  const eventRetryTimerRef = useRef<number | null>(null);
+  const retryDelayMsRef = useRef(5_000);
+
+  const drainEventQueue: () => Promise<void> = useCallback(async () => {
+    if (eventSendingRef.current || eventQueueRef.current.length === 0) return;
+    if (eventRetryTimerRef.current) {
+      window.clearTimeout(eventRetryTimerRef.current);
+      eventRetryTimerRef.current = null;
+    }
+    const batch = eventQueueRef.current.slice(0, 20);
+    eventSendingRef.current = true;
+    let delayMs = 0;
     try {
-      await fetch(`/api/exam/attempt/${attemptId}/events`, {
+      const res = await fetch(`/api/exam/attempt/${attemptId}/events`, {
         method: 'POST',
         keepalive: true,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ events }),
+        body: JSON.stringify({ events: batch }),
       });
-    } catch { /* آفلاین — رخداد بعدی جبران می‌کند */ }
+      if (res.status === 429 || res.status >= 500) {
+        let ra = Number(res.headers.get('retry-after') ?? 0);
+        try {
+          const j = await res.clone().json();
+          if (typeof j?.retryAfterSec === 'number') ra = j.retryAfterSec;
+        } catch { /* بدنهٔ JSON نیست */ }
+        delayMs = ra > 0 ? Math.min(60_000, Math.max(3_000, ra * 1000)) : retryDelayMsRef.current;
+        retryDelayMsRef.current = Math.min(60_000, retryDelayMsRef.current * 2);
+      } else {
+        // ۲۰۰ (پذیرفته) یا ۴۰۰ (نامعتبر — حذف بستهٔ خراب تا صف مسدود نشود)
+        eventQueueRef.current.splice(0, batch.length);
+        retryDelayMsRef.current = 5_000;
+        if (eventQueueRef.current.length > 0 && res.status !== 400) {
+          window.setTimeout(() => { void drainEventQueue(); }, 100);
+        }
+      }
+    } catch {
+      delayMs = retryDelayMsRef.current;
+      retryDelayMsRef.current = Math.min(60_000, retryDelayMsRef.current * 2);
+    } finally {
+      eventSendingRef.current = false;
+      if (delayMs > 0 && eventQueueRef.current.length > 0) {
+        eventRetryTimerRef.current = window.setTimeout(() => {
+          eventRetryTimerRef.current = null;
+          void drainEventQueue();
+        }, delayMs);
+      }
+    }
   }, [attemptId]);
+
+  const postEvents = useCallback(async (events: { type: string; payload?: Record<string, unknown> }[]) => {
+    if (events.length === 0) return;
+    eventQueueRef.current.push(...events.slice(0, 20));
+    if (eventQueueRef.current.length > 200) {
+      // سقف حافظهٔ صف — قدیمی‌ترین رخدادهای کم‌اهمیت در سیل بی‌نهایت حذف می‌شوند
+      eventQueueRef.current.splice(0, eventQueueRef.current.length - 200);
+    }
+    void drainEventQueue();
+  }, [drainEventQueue]);
 
   const capture = useCallback(async (trigger: 'PERIODIC' | 'EVENT') => {
     const video = videoRef.current;
@@ -133,8 +184,16 @@ export default function ExamGuard({
   useEffect(() => {
     aliveRef.current = true;
     void deviceHash().then(h => { deviceRef.current = h; }).catch(() => undefined);
-    return () => { aliveRef.current = false; };
-  }, []);
+    const flushHidden = () => {
+      if (document.visibilityState === 'hidden') void drainEventQueue();
+    };
+    document.addEventListener('visibilitychange', flushHidden);
+    return () => {
+      aliveRef.current = false;
+      document.removeEventListener('visibilitychange', flushHidden);
+      if (eventRetryTimerRef.current) window.clearTimeout(eventRetryTimerRef.current);
+    };
+  }, [drainEventQueue]);
 
   // ── بلاک ورودی ──
   useEffect(() => {

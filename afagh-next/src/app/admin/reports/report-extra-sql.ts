@@ -21,7 +21,7 @@ export type ResolvedExtraColumn = ExtraColumnDef & { expr: Sql };
 /** عبارت SQL (بدون alias) هر کلید اختیاری */
 const SQL_EXPR: Record<string, Sql> = {
   // ── users ──
-  nc: sql`u."nationalCode"`,
+  nc: sql`u."nationalCodeEnc"`,
   fatherName: sql`u."fatherName"`,
   gender: sql`u.gender`,
   mobile: sql`u.mobile`,

@@ -135,7 +135,7 @@ export async function run(kind: string, f: Filters): Promise<ReportResult | null
         ...studentWhere(f),
         sql`(s."samaStatusCode" IN ('4', '14') OR s."studyingMode" IN ('2', '8'))`,
       ];
-      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCode" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st, s."samaStatusCode" AS sama, s."studyingMode" AS mode`;
+      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCodeEnc" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st, s."samaStatusCode" AS sama, s."studyingMode" AS mode`;
       const r = await paged(
         [
           { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
@@ -274,7 +274,7 @@ export async function run(kind: string, f: Filters): Promise<ReportResult | null
         LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
         LEFT JOIN alumni_profiles ap ON ap."studentId" = s.id`;
       const conds = [...studentWhere(f), sql`s.status = 'GRADUATED'`, sql`ap.id IS NULL`];
-      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCode" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s."graduateDate" AS gdate`;
+      const cols = sql`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCodeEnc" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s."graduateDate" AS gdate`;
       const r = await paged(
         [
           { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },

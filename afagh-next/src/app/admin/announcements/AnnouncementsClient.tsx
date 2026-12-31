@@ -2,8 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 import { adminDeleteAnnouncementAction, adminSaveAnnouncementAction } from './actions';
 import { ANNOUNCEMENT_AUDIENCES, type AnnouncementAudience, type AnnouncementDto } from '@/lib/announcements-core';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return '';
@@ -15,11 +17,7 @@ function toLocalInput(iso: string | null): string {
 
 function formatFa(iso: string | null): string {
   if (!iso) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatJalaliDateTime(iso);
 }
 
 type FormState = {
@@ -177,22 +175,18 @@ export default function AnnouncementsClient({ items }: { items: AnnouncementDto[
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-slate-600">زمان شروع نمایش</span>
-            <input
-              type="datetime-local"
+            <JalaliDateTimeInput
               value={form.startsAt}
-              onChange={e => setForm(f => ({ ...f, startsAt: e.target.value }))}
-              className={inputCls}
-              dir="ltr"
+              onChange={v => setForm(f => ({ ...f, startsAt: v }))}
+              className="w-full"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-slate-600">زمان پایان نمایش</span>
-            <input
-              type="datetime-local"
+            <JalaliDateTimeInput
               value={form.endsAt}
-              onChange={e => setForm(f => ({ ...f, endsAt: e.target.value }))}
-              className={inputCls}
-              dir="ltr"
+              onChange={v => setForm(f => ({ ...f, endsAt: v }))}
+              className="w-full"
             />
           </label>
         </div>

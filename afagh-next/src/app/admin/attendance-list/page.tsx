@@ -401,7 +401,7 @@ export default async function AttendanceListPage({ searchParams }: { searchParam
  </tr>
  </tbody>
  </table>
- <PrintIssuerFooter issuer={issuer} className="mt-1 border-t border-slate-300 pt-1 text-[8px] text-slate-600 print:text-black" />
+ <PrintIssuerFooter issuer={issuer} className="mt-1 border-t border-slate-300 pt-1 text-[12px] text-slate-600 print:text-black" />
  </div>
  )}
  </div>

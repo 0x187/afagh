@@ -89,7 +89,7 @@ const SCHEDULE_JOINS = `LEFT JOIN LATERAL (
 const STUDENT_FIELDS: ReportField[] = [
   { key: 'studentCode', title: 'شمارهٔ دانشجویی', sql: `s."studentCode"`, type: 'text', filterable: true, ops: ['eq', 'like'], groupable: true },
   { key: 'studentName', title: 'نام دانشجو', sql: `u."firstName" || ' ' || u."lastName"`, type: 'text', filterable: true, ops: ['like'] },
-  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCode"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
+  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCodeEnc"`, type: 'text', filterable: true, ops: ['eq', 'in', 'isnull', 'notnull'] },
   { key: 'gender', title: 'جنسیت', sql: `CASE WHEN u.gender = 'MALE' THEN 'مرد' WHEN u.gender = 'FEMALE' THEN 'زن' ELSE COALESCE(u.gender, '—') END`, type: 'text', filterable: true, ops: ['eq'], options: GENDER_OPTIONS, groupable: true },
   { key: 'mobile', title: 'موبایل', sql: `u.mobile`, type: 'text', filterable: true, ops: ['eq', 'like'] },
   { key: 'fatherName', title: 'نام پدر', sql: `u."fatherName"`, type: 'text', filterable: true, ops: ['like'] },
@@ -125,7 +125,7 @@ const PROFESSOR_FIELDS: ReportField[] = [
   { key: 'staffCode', title: 'کد استاد', sql: `st."staffCode"`, type: 'text', filterable: true, ops: ['eq', 'like'], groupable: true },
   { key: 'professorName', title: 'نام استاد', sql: `u."firstName" || ' ' || u."lastName"`, type: 'text', filterable: true, ops: ['like'] },
   { key: 'title', title: 'لقب', sql: `st.title`, type: 'text', filterable: true, ops: ['like'], groupable: true },
-  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCode"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
+  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCodeEnc"`, type: 'text', filterable: true, ops: ['eq', 'in', 'isnull', 'notnull'] },
   { key: 'mobile', title: 'موبایل', sql: `u.mobile`, type: 'text', filterable: true, ops: ['eq', 'like'] },
   { key: 'phone', title: 'تلفن ثابت', sql: `st.phone`, type: 'text', filterable: true, ops: ['eq', 'like'] },
   { key: 'email', title: 'ایمیل', sql: `u.email`, type: 'text', filterable: true, ops: ['like'] },

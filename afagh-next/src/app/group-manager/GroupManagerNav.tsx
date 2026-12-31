@@ -43,6 +43,17 @@ const BOTTOM_TABS: { href: string; label: string }[] = [
   { href: '/group-manager/classrooms', label: 'کلاس‌ها' },
 ];
 
+/* پرتکرارهای شیت مدیر گروه — همان الگوی استاد/دانشجو: پنج مقصدِ باقی‌مانده
+   بیرونِ نوار پایین (خانه و درخواست‌های مهلت‌دار) بالای فهرست می‌نشینند؛
+   آیکون از `ITEMS` می‌آید و `MobilePortalNav` آن‌ها را از فهرست حذف می‌کند. */
+const PINNED_QUICK = [
+  { href: '/group-manager', label: 'خانه' },
+  { href: '/group-manager/bypass', label: 'بدون پیش‌نیاز' },
+  { href: '/group-manager/grants', label: 'تخصیص درس' },
+  { href: '/group-manager/equivalence', label: 'معادل‌سازی' },
+  { href: '/group-manager/compensatory', label: 'جبرانی' },
+];
+
 export default function GroupManagerNav({
   roles,
   permissionCount = 0,
@@ -87,6 +98,7 @@ export default function GroupManagerNav({
     <MobilePortalNav
       surface="group-manager"
       items={ITEMS}
+      pinned={PINNED_QUICK}
       bottomTabs={BOTTOM_TABS}
       mobileTools={mobileTools}
       help={{ href: '/help/group-manager', label: 'راهنمای مدیر گروه' }}

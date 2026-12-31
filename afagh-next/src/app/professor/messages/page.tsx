@@ -34,7 +34,7 @@ export default async function ProfessorMessagesPage({
       <PanelHero
         tone="indigo"
         icon="✉️"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="صندوق پیام‌ها"
         subtitle="خواندن و پاسخ به پیام‌های دریافتی از دانشجویان، همکاران و مدیریت"
       />

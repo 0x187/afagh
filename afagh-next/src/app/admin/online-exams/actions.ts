@@ -7,22 +7,25 @@ import { redirect } from 'next/navigation';
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  academic_terms, course_offerings, courses, online_exam_defs, online_exam_offerings,
+  academic_terms, course_offerings, courses, online_exam_attempts, online_exam_defs, online_exam_offerings,
   online_exam_pool_rules,
-  online_exam_questions, online_exam_sections, question_bank_items, question_bank_options,
+  online_exam_questions, online_exam_sections, question_bank_items, question_bank_options, schedules,
 } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { ALLOWED, PRIVILEGED, examContentLockedForPrivileged, isPrivileged, loadExamForUser, offeringOfProfessor, resolveExamUniversityId } from '@/lib/online-exam-access';
+import { ALLOWED, PRIVILEGED, examContentLockedForPrivileged, isPrivileged, loadExamForUser, offeringOfProfessor, resolveExamBankOwnerStaffId, resolveExamUniversityId } from '@/lib/online-exam-access';
 import { canActOnUniversity, getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { auditChain } from '@/lib/audit-chain';
 import { canTransitionExamStatus, isExamEditableStatus } from '@/lib/online-exam-status';
 import { copyTargetError, remapPoolGroupId, remapSectionId } from '@/lib/online-exam-copy-core';
 import { normalizeBankQuestion, type BankQuestionInput } from '@/lib/question-bank-core';
 import {
-  buildQuestionSnapshot, parseJalaliDateTime, pickPoolCandidates, poolEligible,
-  publishReadiness, validateExamSettings, type ExamSettingsInput, type PoolCandidate,
+  buildQuestionSnapshot, normalizeFormalExamSettings, parseFormalExamTypes,
+  parseFrozenPoolItems, pickPoolCandidates, plannedStartText, poolEligible, publishReadiness, validateExamSettings,
+  type ExamSettingsInput, type FrozenPoolSnapshot, type PoolCandidate,
 } from '@/lib/online-exam-builder';
-import type { AnswerKey, ExamType } from '@/lib/online-exam-types';
+import { getSetting } from '@/lib/settings';
+import { finalizeExamOpenAttempts } from '@/lib/online-exam-attempt-engine';
+import type { AnswerKey, ExamType, QuestionSnapshot } from '@/lib/online-exam-types';
 
 type Ok<T = Record<string, unknown>> = { ok: true } & T;
 type Result<T = Record<string, unknown>> = Ok<T> | { ok: false; error: string };
@@ -34,7 +37,7 @@ const fail = (e: unknown): { ok: false; error: string } => ({
 
 const assertEditable = (status: string) => {
   if (!isExamEditableStatus(status)) {
-    throw new Error('آزمون منتشرشده قابل ویرایش نیست؛ ابتدا انتشار را لغو کنید.');
+    throw new Error('فقط آزمون در وضعیت پیش‌نویس قابل ویرایش است؛ برای تغییر، ابتدا انتشار را لغو کنید.');
   }
 };
 
@@ -120,52 +123,165 @@ export async function createExamAction(input: { offeringId: number; title: strin
 
 // ─────────────────────────── تنظیمات ───────────────────────────
 
+/** تداخل زمانی با آزمون‌های فعال دیگر همان ترم فقط روی ارائهٔ مشترک
+ *  (استاد مشترک روی ارائه‌های موازی جداگانه مانع کپی آزمون به گروه‌های موازی نیست). */
+async function findExamTimeConflict(
+  examId: number, termId: number, startAt: Date, endAt: Date,
+): Promise<{ id: number; title: string } | null> {
+  const res = await db.execute(sql`
+    select d.id, d.title
+    from "online_exam_defs" d
+    where d.id <> ${examId}
+      and d."termId" = ${termId}
+      and d.status in ('PUBLISHED', 'PENDING_APPROVAL')
+      and d."startAt" is not null and d."endAt" is not null
+      and d."startAt" < ${endAt} and d."endAt" > ${startAt}
+      and exists (
+        select 1 from "online_exam_offerings" eo1
+        join "online_exam_offerings" eo2 on eo2."offeringId" = eo1."offeringId"
+        where eo1."examId" = ${examId} and eo2."examId" = d.id
+      )
+    order by d."startAt"
+    limit 1
+  `);
+  const row = res.rows?.[0] as { id?: unknown; title?: unknown } | undefined;
+  return row ? { id: Number(row.id), title: String(row.title ?? '') } : null;
+}
+
+/** قواعد مشترک مدت/پنجرهٔ آزمون رسمی و تداخل زمانی — هم در ذخیرهٔ تنظیمات و هم در انتشار/تأیید اجرا می‌شود. */
+async function validateExamWindowPolicy(input: {
+  examId: number; termId: number; examType: string; deliveryMode: string; durationMinutes: number;
+  startAt: Date | null; endAt: Date | null; formalTypes: string[]; maxDuration: number;
+}): Promise<string | null> {
+  if ((input.deliveryMode === 'SCHEDULED' || input.formalTypes.includes(input.examType)) && (!input.startAt || !input.endAt)) {
+    return 'برای آزمون هم‌زمان، شروع و پایان الزامی است.';
+  }
+  if (input.formalTypes.includes(input.examType)) {
+    if (Number(input.durationMinutes) > input.maxDuration) {
+      return `مدت آزمون رسمی نباید بیش از ${input.maxDuration} دقیقه باشد.`;
+    }
+    if (input.startAt && input.endAt && (input.endAt.getTime() - input.startAt.getTime()) / 60_000 > input.maxDuration) {
+      return `فاصلهٔ شروع تا پایان آزمون رسمی نباید بیش از ${input.maxDuration} دقیقه باشد.`;
+    }
+  }
+  if (input.endAt && input.endAt.getTime() <= Date.now()) {
+    return 'تاریخ پایان آزمون گذشته است؛ پیش از انتشار، پنجرهٔ آزمون را به‌روزرسانی کنید.';
+  }
+  if (input.startAt && input.endAt) {
+    const conflict = await findExamTimeConflict(input.examId, input.termId, input.startAt, input.endAt);
+    if (conflict) return `زمان انتخابی با آزمون «${conflict.title}» تداخل دارد.`;
+  }
+  return null;
+}
+
 export async function saveExamSettingsAction(examId: number, input: ExamSettingsInput): Promise<Result> {
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
     assertEditable(exam.status);
 
-    const v = validateExamSettings(input);
+    const formalTypes = parseFormalExamTypes(await getSetting('ONLINE_EXAM_FORMAL_TYPES'));
+    // استاد نمی‌تواند با تغییر نوع آزمون رسمی، قفل‌های رسمی را دور بزند (فقط مدیر تغییر می‌دهد).
+    if (!isPrivileged(user) && (formalTypes.includes(exam.examType as ExamType) || formalTypes.includes(input.examType as ExamType)) && input.examType !== exam.examType) {
+      return { ok: false, error: 'نوع آزمون رسمی و تبدیل به رسمی فقط توسط مدیر قابل تغییر است.' };
+    }
+    const planningTypes = parseFormalExamTypes(await getSetting('ONLINE_EXAM_PLANNING_TYPES'));
+    let effectiveInput: ExamSettingsInput = input;
+    if (planningTypes.includes(input.examType) && !input.startAtText.trim()) {
+      // زمان شروع از جدول برنامه‌ریزی امتحانات همان درس (schedules.scheduleType='EXAM')
+      const [slot] = await db.select({ examDate: schedules.examDate, startTime: schedules.startTime })
+        .from(schedules)
+        .where(and(eq(schedules.offeringId, exam.offeringId), eq(schedules.scheduleType, 'EXAM')))
+        .orderBy(asc(schedules.id))
+        .limit(1);
+      const planned = plannedStartText(slot?.examDate, slot?.startTime);
+      if (planned) effectiveInput = { ...effectiveInput, startAtText: planned };
+    }
+    const normalized = normalizeFormalExamSettings(effectiveInput, formalTypes);
+    const v = validateExamSettings(normalized);
     if (!v.ok) return { ok: false, error: v.errors.join(' ') };
+
+    const maxDuration = Number(await getSetting('ONLINE_EXAM_MAX_DURATION_MINUTES')) || 120;
+    const windowError = await validateExamWindowPolicy({
+      examId: exam.id, termId: exam.termId, examType: normalized.examType, deliveryMode: normalized.deliveryMode,
+      durationMinutes: normalized.durationMinutes, startAt: v.startAt, endAt: v.endAt,
+      formalTypes, maxDuration,
+    });
+    if (windowError) return { ok: false, error: windowError };
+
+    // نظارت (و وب‌کمِ وابسته) در آزمون رسمی فقط توسط مدیر قابل تغییر است
+    const keepLockdown = formalTypes.includes(normalized.examType) && !isPrivileged(user);
+    const finalLockdown = keepLockdown ? exam.lockdownLevel : normalized.lockdownLevel;
+    const finalWebcam = keepLockdown ? exam.webcamRequired === 1 : normalized.webcamRequired;
+    const finalWebcamInterval = keepLockdown
+      ? (exam.webcamIntervalSeconds ?? 90)
+      : Math.min(600, Math.max(30, Math.round(Number(normalized.webcamIntervalSeconds ?? 90))));
 
     await db.transaction(async (tx) => {
       await tx.update(online_exam_defs).set({
-        title: input.title.trim(),
-        examType: input.examType,
-        deliveryMode: input.deliveryMode,
-        structureMode: input.structureMode,
-        gradingMode: input.gradingMode,
-        questionBehaviour: input.questionBehaviour,
-        gradingMethod: input.gradingMethod,
+        title: normalized.title.trim(),
+        description: (normalized.description ?? '').trim() || null,
+        examType: normalized.examType,
+        deliveryMode: normalized.deliveryMode,
+        structureMode: normalized.structureMode,
+        gradingMode: normalized.gradingMode,
+        questionBehaviour: normalized.questionBehaviour,
+        gradingMethod: normalized.gradingMethod,
         startAt: v.startAt,
         endAt: v.endAt,
-        durationMinutes: Math.round(input.durationMinutes),
-        graceSeconds: Math.round(input.graceSeconds),
-        attemptsAllowed: Math.round(input.attemptsAllowed),
-        passScore: input.passScore == null ? null : String(input.passScore),
-        shuffleQuestions: input.shuffleQuestions ? 1 : 0,
-        shuffleOptions: input.shuffleOptions ? 1 : 0,
-        questionsPerPage: Math.round(input.questionsPerPage),
-        allowBackwardNav: input.allowBackwardNav ? 1 : 0,
-        allowReviewBeforeSubmit: input.allowReviewBeforeSubmit ? 1 : 0,
-        lockdownLevel: input.lockdownLevel,
-        webcamRequired: input.webcamRequired ? 1 : 0,
-        requireProctor: input.lockdownLevel === 'NONE' ? 0 : 1,
-        resultPolicy: input.resultPolicy,
-        reviewPolicy: input.reviewPolicy,
-        reviewMatrix: input.reviewMatrix,
-        gradeComponent: input.gradeComponent,
-        requireEduApproval: input.requireEduApproval ? 1 : 0,
+        durationMinutes: Math.round(normalized.durationMinutes),
+        // مهلت شبکه و جزء کارنامه فقط توسط مدیر/کارشناس ارشد قابل تغییر است
+        graceSeconds: isPrivileged(user) ? Math.round(normalized.graceSeconds) : exam.graceSeconds,
+        attemptsAllowed: Math.round(normalized.attemptsAllowed),
+        passScore: normalized.passScore == null ? null : String(normalized.passScore),
+        shuffleQuestions: normalized.shuffleQuestions ? 1 : 0,
+        shuffleOptions: normalized.shuffleOptions ? 1 : 0,
+        // رانر تک‌سؤالی است؛ مقدار همیشه ۱ ذخیره می‌شود تا با رفتار واقعی یکی باشد.
+        questionsPerPage: 1,
+        allowBackwardNav: normalized.allowBackwardNav ? 1 : 0,
+        allowReviewBeforeSubmit: normalized.allowReviewBeforeSubmit ? 1 : 0,
+        lockdownLevel: finalLockdown,
+        webcamRequired: finalWebcam ? 1 : 0,
+        webcamIntervalSeconds: finalWebcamInterval,
+        requireProctor: finalLockdown === 'NONE' ? 0 : 1,
+        resultPolicy: normalized.resultPolicy,
+        reviewPolicy: normalized.reviewPolicy,
+        reviewMatrix: normalized.reviewMatrix,
+        gradeComponent: isPrivileged(user) ? normalized.gradeComponent : exam.gradeComponent,
+        // حالت هم‌گام‌سازی کارنامه فقط توسط نقش مجاز مدیریتی قابل تغییر است
+        gradeSyncMode: isPrivileged(user) ? normalized.gradeSyncMode : exam.gradeSyncMode,
+        // قفل «نیاز به تأیید آموزش» فقط توسط نقش مجاز مدیریتی قابل تغییر است
+        requireEduApproval: isPrivileged(user) ? (normalized.requireEduApproval ? 1 : 0) : exam.requireEduApproval,
         levelCuts: v.levelCuts.length ? v.levelCuts : null,
         updatedAt: new Date(),
       }).where(eq(online_exam_defs.id, examId));
       await auditChain(tx, user.id, 'ONLINE_EXAM_SETTINGS', 'online_exam_defs', examId, {
-        title: input.title.trim(), lockdownLevel: input.lockdownLevel,
+        title: normalized.title.trim(), lockdownLevel: finalLockdown,
       });
     });
 
     revalidatePath('/admin/online-exams');
+    revalidatePath(`/admin/online-exams/${examId}`);
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** ذخیرهٔ توضیحات/راهنمای صفحهٔ اول آزمون از داخل موتور طرح سؤال. */
+export async function saveExamInstructionsAction(examId: number, description: string): Promise<Result> {
+  try {
+    const user = await requireRole(ALLOWED);
+    const exam = await loadExamForUser(user, examId);
+    assertEditable(exam.status);
+    const text = (description ?? '').trim().slice(0, 4000) || null;
+    await db.transaction(async (tx) => {
+      await tx.update(online_exam_defs).set({ description: text, updatedAt: new Date() })
+        .where(eq(online_exam_defs.id, examId));
+      await auditChain(tx, user.id, 'ONLINE_EXAM_INSTRUCTIONS', 'online_exam_defs', examId, {
+        hasInstructions: text != null,
+      });
+    });
     revalidatePath(`/admin/online-exams/${examId}`);
     return { ok: true };
   } catch (e) {
@@ -185,10 +301,17 @@ export async function saveSectionAction(examId: number, input: {
     const title = (input.title ?? '').trim();
     if (title.length < 1) return { ok: false, error: 'عنوان بخش خالی است.' };
 
+    const timeLimit = input.timeLimitMinutes == null || input.timeLimitMinutes === 0
+      ? null : Math.round(Number(input.timeLimitMinutes));
+    if (timeLimit != null && (!Number.isFinite(timeLimit) || timeLimit < 1)) {
+      return { ok: false, error: 'زمان بخش باید عددی مثبت باشد.' };
+    }
     if (input.id) {
-      await db.update(online_exam_sections)
-        .set({ title, timeLimitMinutes: input.timeLimitMinutes ?? null })
-        .where(and(eq(online_exam_sections.id, input.id), eq(online_exam_sections.examId, examId)));
+      const updated = await db.update(online_exam_sections)
+        .set({ title, timeLimitMinutes: timeLimit })
+        .where(and(eq(online_exam_sections.id, input.id), eq(online_exam_sections.examId, examId)))
+        .returning({ id: online_exam_sections.id });
+      if (!updated.length) return { ok: false, error: 'بخش پیدا نشد.' };
       revalidatePath(`/admin/online-exams/${examId}`);
       return { ok: true, id: input.id };
     }
@@ -215,6 +338,16 @@ export async function deleteSectionAction(id: number): Promise<Result> {
     if (!sec) return { ok: false, error: 'بخش پیدا نشد.' };
     const exam = await loadExamForUser(user, sec.examId);
     assertEditable(exam.status);
+    // جلوگیری از حذف بی‌خبر قواعد استخر وابسته به بخش
+    const [rules] = await db.select({ count: sql<number>`count(*)::int` })
+      .from(online_exam_pool_rules)
+      .where(eq(online_exam_pool_rules.sectionId, id));
+    if (Number(rules?.count ?? 0) > 0) {
+      return { ok: false, error: 'این بخش دارای قاعدهٔ استخر است؛ ابتدا قاعده را حذف کنید.' };
+    }
+    await db.update(online_exam_questions)
+      .set({ sectionId: null })
+      .where(eq(online_exam_questions.sectionId, id));
     await db.delete(online_exam_sections).where(eq(online_exam_sections.id, id));
     revalidatePath(`/admin/online-exams/${sec.examId}`);
     return { ok: true };
@@ -228,6 +361,13 @@ export async function deleteSectionAction(id: number): Promise<Result> {
 export async function addExamQuestionsAction(examId: number, questionIds: number[]): Promise<Result<{ added: number }>> {
   try {
     const user = await requireRole(ALLOWED);
+    // سیاست امنیتی سؤال‌ها: مدیر/کارشناس متن بانک استاد را نمی‌بیند و نباید بتواند
+    // با شناسهٔ حدس‌زده‌شده سؤالِ بانک خصوصی استاد دیگر را به آزمون بی‌افزاید (IDOR).
+    if (isPrivileged(user)) {
+      return { ok: false, error: 'افزودن سؤال بانک فقط توسط استاد و از بانک خودش امکان‌پذیر است (سیاست امنیتی سؤال‌ها).' };
+    }
+    const staff = await getStaffByUser(user.id);
+    if (!staff) return { ok: false, error: 'پروندهٔ استاد پیدا نشد.' };
     const exam = await loadExamForUser(user, examId);
     assertEditable(exam.status);
     const examUniversityId = await resolveExamUniversityId(exam);
@@ -238,12 +378,13 @@ export async function addExamQuestionsAction(examId: number, questionIds: number
       .from(question_bank_items)
       .where(and(
         inArray(question_bank_items.id, ids),
+        eq(question_bank_items.ownerStaffId, staff.id),
         ne(question_bank_items.status, 'RETIRED'),
         examUniversityId != null
           ? or(eq(question_bank_items.universityId, examUniversityId), isNull(question_bank_items.universityId))
           : undefined,
       ));
-    if (items.length === 0) return { ok: false, error: 'سؤال معتبری پیدا نشد.' };
+    if (items.length === 0) return { ok: false, error: 'سؤال معتبری در بانک شما پیدا نشد.' };
 
     const existing = await db.select({ questionId: online_exam_questions.questionId })
       .from(online_exam_questions)
@@ -291,8 +432,9 @@ export async function createExamQuestionAction(examId: number, input: BankQuesti
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
     assertEditable(exam.status);
-    const staff = isPrivileged(user) ? null : await getStaffByUser(user.id);
-    if (!isPrivileged(user) && !staff) return { ok: false, error: 'پروندهٔ استاد پیدا نشد.' };
+    // 🔒 سیاست امنیتی سؤال‌ها: ساختن سؤال فقط برای استاد است و متعلق به خودش ثبت می‌شود.
+    const staff = await getStaffByUser(user.id);
+    if (!staff) return { ok: false, error: 'ایجاد سؤال فقط برای استاد در دسترس است (سیاست امنیتی سؤال‌ها).' };
 
     const normalized = normalizeBankQuestion(input);
     if (!normalized.ok) return { ok: false, error: normalized.error };
@@ -315,7 +457,7 @@ export async function createExamQuestionAction(examId: number, input: BankQuesti
       const [item] = await tx.insert(question_bank_items).values({
         universityId: examUniversityId ?? null,
         courseId: offering?.courseId ?? null,
-        ownerStaffId: staff?.id ?? null,
+        ownerStaffId: staff.id,
         type: normalized.type,
         stem: (input.stem ?? '').trim(),
         stemFormat: 'MARKDOWN',
@@ -379,7 +521,16 @@ export async function updateExamQuestionAction(id: number, patch: {
       if (!Number.isFinite(patch.score) || patch.score < 0) return { ok: false, error: 'بارم نامعتبر است.' };
       set.score = String(patch.score);
     }
-    if (patch.sectionId !== undefined) set.sectionId = patch.sectionId;
+    if (patch.sectionId !== undefined) {
+      if (patch.sectionId != null) {
+        const [sec] = await db.select({ id: online_exam_sections.id })
+          .from(online_exam_sections)
+          .where(and(eq(online_exam_sections.id, patch.sectionId), eq(online_exam_sections.examId, row.examId)))
+          .limit(1);
+        if (!sec) return { ok: false, error: 'بخش انتخاب‌شده به این آزمون تعلق ندارد.' };
+      }
+      set.sectionId = patch.sectionId;
+    }
     if (patch.order != null) set.order = Math.round(patch.order);
     if (Object.keys(set).length === 0) return { ok: true };
 
@@ -409,7 +560,7 @@ export async function removeExamQuestionAction(id: number): Promise<Result> {
 // ─────────────────────────── استخر ───────────────────────────
 
 export async function savePoolRuleAction(examId: number, input: {
-  id?: number; tagFilter?: string | null; typeFilter?: string | null;
+  id?: number; tagFilter?: string | null; typeFilter?: string | null; sectionId?: number | null;
   difficultyMin?: number | null; difficultyMax?: number | null;
   drawCount: number; scoreEach: number; drawMode?: 'FIXED' | 'PER_STUDENT';
 }): Promise<Result<{ id: number }>> {
@@ -418,15 +569,21 @@ export async function savePoolRuleAction(examId: number, input: {
     const exam = await loadExamForUser(user, examId);
     assertEditable(exam.status);
     const count = Math.round(Number(input.drawCount));
-    if (!Number.isFinite(count) || count < 1 || count > 200) return { ok: false, error: 'تعداد سؤال استخر باید بین ۱ تا ۲۰۰ باشد.' };
+    if (!Number.isFinite(count) || count < 1 || count > 200) return { ok: false, error: 'تعداد سؤال انتخاب تصادفی باید بین ۱ تا ۲۰۰ باشد.' };
     const score = Number(input.scoreEach);
-    if (!Number.isFinite(score) || score < 0) return { ok: false, error: 'بارم هر سؤال استخر نامعتبر است.' };
+    if (!Number.isFinite(score) || score < 0) return { ok: false, error: 'بارم هر سؤال انتخاب تصادفی نامعتبر است.' };
     if (input.difficultyMin != null && input.difficultyMax != null && input.difficultyMin > input.difficultyMax) {
       return { ok: false, error: 'بازهٔ سختی نامعتبر است.' };
     }
 
+    if (input.sectionId != null) {
+      const [sec] = await db.select({ id: online_exam_sections.id }).from(online_exam_sections)
+        .where(and(eq(online_exam_sections.id, input.sectionId), eq(online_exam_sections.examId, examId))).limit(1);
+      if (!sec) return { ok: false, error: 'بخش انتخاب‌شده به این آزمون تعلق ندارد.' };
+    }
     const values = {
       examId,
+      sectionId: input.sectionId ?? null,
       tagFilter: (input.tagFilter ?? '').trim() || null,
       typeFilter: (input.typeFilter ?? '').trim() || null,
       difficultyMin: input.difficultyMin ?? null,
@@ -437,13 +594,13 @@ export async function savePoolRuleAction(examId: number, input: {
     };
 
     if (input.id) {
-      await db.update(online_exam_pool_rules).set(values)
+      await db.update(online_exam_pool_rules).set({ ...values, frozenPoolJson: null })
         .where(and(eq(online_exam_pool_rules.id, input.id), eq(online_exam_pool_rules.examId, examId)));
       revalidatePath(`/admin/online-exams/${examId}`);
       return { ok: true, id: input.id };
     }
     const [row] = await db.insert(online_exam_pool_rules).values(values).returning({ id: online_exam_pool_rules.id });
-    if (!row) throw new Error('ایجاد قاعدهٔ استخر ناموفق بود.');
+    if (!row) throw new Error('ایجاد قاعدهٔ انتخاب تصادفی ناموفق بود.');
     revalidatePath(`/admin/online-exams/${examId}`);
     return { ok: true, id: row.id };
   } catch (e) {
@@ -455,7 +612,7 @@ export async function deletePoolRuleAction(id: number): Promise<Result> {
   try {
     const user = await requireRole(ALLOWED);
     const [row] = await db.select({ examId: online_exam_pool_rules.examId }).from(online_exam_pool_rules).where(eq(online_exam_pool_rules.id, id)).limit(1);
-    if (!row) return { ok: false, error: 'قاعدهٔ استخر پیدا نشد.' };
+    if (!row) return { ok: false, error: 'قاعدهٔ انتخاب تصادفی پیدا نشد.' };
     const exam = await loadExamForUser(user, row.examId);
     assertEditable(exam.status);
     await db.delete(online_exam_pool_rules).where(eq(online_exam_pool_rules.id, id));
@@ -468,127 +625,326 @@ export async function deletePoolRuleAction(id: number): Promise<Result> {
 
 // ─────────────────────────── انتشار ───────────────────────────
 
-export async function publishExamAction(examId: number): Promise<Result<{ questions: number; totalScore: number }>> {
+type ExamTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * هستهٔ مشترک انتشار و تأیید: ماده‌سازی استخرهای FIXED، ساخت snapshot همهٔ سؤال‌ها و اعتبارسنجی آمادگی انتشار.
+ * هم `publishExamAction` و هم `approveExamAction` از این تابع داخل تراکنش استفاده می‌کنند تا
+ * هیچ مسیری بدون snapshot یا بدون کنترل بارم به وضعیت PUBLISHED نرسد.
+ */
+async function materializeAndValidateExam(
+  tx: ExamTx,
+  exam: { id: number; startAt: Date | null; endAt: Date | null; durationMinutes: number },
+  ctx: { targetTotalScore: number; examUniversityId: number | null; poolOwnerStaffId: number | null },
+): Promise<{ questions: number; totalScore: number }> {
+  const examId = exam.id;
+  const pools = await tx.select().from(online_exam_pool_rules).where(eq(online_exam_pool_rules.examId, examId));
+
+  // ۱) پاک‌کردن سؤال‌های استخریِ قبلی (انتشار مجدد پس از لغو)
+  await tx.delete(online_exam_questions)
+    .where(and(eq(online_exam_questions.examId, examId), sql`${online_exam_questions.poolGroupId} is not null`));
+
+  // ۲) بررسی کفایت استخرها و ماده‌سازی FIXED — فقط از بانکِ استادِ مالکِ آزمون
+  // (هرگز از بانک خصوصی همکاران؛ بدون مالک معتبر = بدون کاندیدا)
+  const candidates: PoolCandidate[] = await tx.select({
+    id: question_bank_items.id,
+    type: question_bank_items.type,
+    difficulty: question_bank_items.difficulty,
+    topicTags: question_bank_items.topicTags,
+    courseId: question_bank_items.courseId,
+  }).from(question_bank_items).where(and(
+    eq(question_bank_items.ownerStaffId, ctx.poolOwnerStaffId ?? -1),
+    ne(question_bank_items.status, 'RETIRED'),
+    ctx.examUniversityId != null
+      ? or(eq(question_bank_items.universityId, ctx.examUniversityId), isNull(question_bank_items.universityId))
+      : undefined,
+  ));
+
+  const usedIds = new Set<number>(
+    (await tx.select({ questionId: online_exam_questions.questionId })
+      .from(online_exam_questions)
+      .where(eq(online_exam_questions.examId, examId)))
+      .map(r => r.questionId)
+      .filter((x): x is number => x != null),
+  );
+  // اول استخرهای FIXED ماده‌سازی شوند تا استخرهای PER_STUDENT فقط سؤال‌های ثابتِ نهایی را مستثنی کنند
+  const orderedPools = [...pools].sort((a, b) =>
+    (a.drawMode === 'FIXED' ? 0 : 1) - (b.drawMode === 'FIXED' ? 0 : 1) || a.id - b.id);
+  const fixedUsedIds = new Set(usedIds);
+  const deferredPools: { rule: { drawCount: number; scoreEach: number; tagFilter?: string | null }; eligibleCount: number }[] = [];
+  const deferredEligible = new Map<number, PoolCandidate[]>();
+
+  for (const p of orderedPools) {
+    const rule = {
+      tagFilter: p.tagFilter, typeFilter: p.typeFilter,
+      difficultyMin: p.difficultyMin, difficultyMax: p.difficultyMax,
+      drawCount: p.drawCount,
+    };
+    if (p.drawMode !== 'FIXED') {
+      // قواعد «هر دانشجو جداگانه»: مجموعهٔ واجدشرایط و snapshot آن‌ها منجمد می‌شود
+      // تا ویرایش بعدی بانک، آزمون منتشرشده را تغییر ندهد.
+      const eligible = poolEligible(candidates, rule, fixedUsedIds);
+      if (eligible.length < p.drawCount) {
+        throw new Error(`قاعدهٔ «${p.tagFilter || 'بدون برچسب'}» فقط ${eligible.length} سؤال واجد شرایط دارد؛ ${p.drawCount} لازم است.`);
+      }
+      deferredPools.push({
+        rule: { tagFilter: p.tagFilter, drawCount: p.drawCount, scoreEach: Number(p.scoreEach ?? 0) },
+        eligibleCount: eligible.length,
+      });
+      deferredEligible.set(p.id, eligible);
+      continue;
+    }
+
+    const eligible = poolEligible(candidates, rule, usedIds);
+    if (eligible.length < p.drawCount) {
+      throw new Error(`قاعدهٔ «${p.tagFilter || 'بدون برچسب'}» فقط ${eligible.length} سؤال واجد شرایط دارد؛ ${p.drawCount} لازم است.`);
+    }
+
+    const picked = pickPoolCandidates(candidates, rule, `exam:${examId}:pool:${p.id}`, usedIds);
+    const [maxRow] = await tx.select({ max: sql<number>`coalesce(max(${online_exam_questions.order}), -1)` })
+      .from(online_exam_questions).where(eq(online_exam_questions.examId, examId));
+    let order = Number(maxRow?.max ?? -1);
+    for (const q of picked) {
+      order++;
+      usedIds.add(q.id);
+      fixedUsedIds.add(q.id);
+      await tx.insert(online_exam_questions).values({
+        examId,
+        questionId: q.id,
+        order,
+        score: String(Number(p.scoreEach)),
+        poolGroupId: `pool:${p.id}`,
+      });
+    }
+  }
+
+  // جلوگیری از استخرهای هم‌پوشان که انتشار را پاس می‌کنند ولی شروع هر دانشجو را می‌شکنند:
+  // مجموع قرعه‌ها نباید از اجتماع کاندیداهای دردسترس بیشتر باشد (شرط لازم و در عمل کافی).
+  const deferredEntries = [...deferredEligible.entries()];
+  const drawByPoolId = new Map(orderedPools.map(p => [p.id, Number(p.drawCount)]));
+  const labelByPoolId = new Map(orderedPools.map(p => [p.id, p.tagFilter || 'بدون برچسب']));
+  const unionAll = new Set<number>();
+  let totalDraws = 0;
+  for (const [poolId, list] of deferredEntries) {
+    totalDraws += drawByPoolId.get(poolId) ?? 0;
+    list.forEach(c => unionAll.add(c.id));
+  }
+  if (unionAll.size < totalDraws) {
+    throw new Error('استخرهای «هر دانشجو جداگانه» هم‌پوشان‌اند و تعداد سؤال‌های یکتای کافی برای قرعهٔ هم‌زمان همهٔ قواعد وجود ندارد.');
+  }
+  for (let i = 0; i < deferredEntries.length; i++) {
+    for (let j = i + 1; j < deferredEntries.length; j++) {
+      const [idA, listA] = deferredEntries[i]!;
+      const [idB, listB] = deferredEntries[j]!;
+      const union = new Set([...listA, ...listB].map(c => c.id));
+      if (union.size < (drawByPoolId.get(idA) ?? 0) + (drawByPoolId.get(idB) ?? 0)) {
+        throw new Error(`دو قاعدهٔ استخر «${labelByPoolId.get(idA)}» و «${labelByPoolId.get(idB)}» هم‌پوشان‌اند و گروهٔ یکتای کافی برای قرعهٔ جداگانه ندارند.`);
+      }
+    }
+  }
+
+  // ۳) snapshot همهٔ سؤال‌های ثابت + سؤال‌های منجمدشدهٔ استخرهای PER_STUDENT
+  const rows = await tx.select().from(online_exam_questions).where(eq(online_exam_questions.examId, examId));
+  const allItemIds = [...new Set<number>([
+    ...rows.map(r => r.questionId).filter((x): x is number => x != null),
+    ...[...deferredEligible.values()].flat().map(c => c.id),
+  ])];
+  const items = allItemIds.length
+    ? await tx.select().from(question_bank_items).where(inArray(question_bank_items.id, allItemIds))
+    : [];
+  const opts = allItemIds.length
+    ? await tx.select().from(question_bank_options).where(inArray(question_bank_options.questionId, allItemIds)).orderBy(asc(question_bank_options.order))
+    : [];
+  const itemById = new Map(items.map(i => [i.id, i]));
+  const optsByQ = new Map<number, typeof opts>();
+  for (const o of opts) {
+    const list = optsByQ.get(o.questionId) ?? [];
+    list.push(o);
+    optsByQ.set(o.questionId, list);
+  }
+  const snapshotOf = (id: number): QuestionSnapshot => {
+    const item = itemById.get(id);
+    if (!item) throw new Error('یکی از سؤال‌های آزمون در بانک پیدا نشد.');
+    return buildQuestionSnapshot(item, optsByQ.get(id) ?? []);
+  };
+
+  let totalScore = 0;
+  for (const r of rows) {
+    const snapshot = snapshotOf(r.questionId as number);
+    await tx.update(online_exam_questions)
+      .set({ snapshotJson: snapshot })
+      .where(eq(online_exam_questions.id, r.id));
+    totalScore += Number(r.score ?? 0);
+    await tx.update(question_bank_items)
+      .set({ usageCount: sql`${question_bank_items.usageCount} + 1`, lastUsedAt: new Date() })
+      .where(eq(question_bank_items.id, r.questionId as number));
+  }
+
+  // ذخیرهٔ استخر منجمد PER_STUDENT روی قاعدهٔ استخر
+  const nowIso = new Date().toISOString();
+  for (const [poolId, list] of deferredEligible) {
+    const frozen: FrozenPoolSnapshot = {
+      ownerStaffId: ctx.poolOwnerStaffId,
+      frozenAt: nowIso,
+      items: list.map(c => ({ ...c, snapshot: snapshotOf(c.id) })),
+    };
+    await tx.update(online_exam_pool_rules)
+      .set({ frozenPoolJson: frozen })
+      .where(eq(online_exam_pool_rules.id, poolId));
+  }
+
+  // ۴) آمادگی نهایی
+  const errors = publishReadiness({
+    questionsCount: rows.length,
+    totalScore,
+    pools: deferredPools,
+    startAt: exam.startAt,
+    endAt: exam.endAt,
+    durationMinutes: exam.durationMinutes,
+    targetTotalScore: ctx.targetTotalScore,
+  });
+  if (errors.length) throw new Error(errors.join(' '));
+
+  return { questions: rows.length, totalScore };
+}
+
+/**
+ * اعتبارسنجی آزمون در انتظار تأیید «بدون» بازنویسی snapshot از بانک زنده.
+ *
+ * مسئلهٔ پیش‌تر: approveExamAction همان تابع انتشار را صدا می‌زد که سؤال‌های
+ * استخری FIXED را دوباره می‌ساخت و snapshot همهٔ سؤال‌ها را از بانکِ زندهٔ لحظهٔ
+ * تأیید بازنویسی می‌کرد — بنابراین نسخهٔ تغییرکردهٔ بانک پس از تأیید می‌نشست و
+ * usageCount هم دو بار شمرده می‌شد. اینجا فقط snapshotهای موجود و استخرهای
+ * منجمدشده اعتبارسنجی می‌شوند (و اگر آزمون قدیمیِ پیش از این اصلاح باشد، فقط
+ * استخر منجمدِ خالیِ آن یک‌بار ساخته می‌شود، بدون دست خوردن به snapshot ثابت‌ها).
+ */
+async function validateFrozenExam(
+  tx: ExamTx,
+  exam: { id: number; startAt: Date | null; endAt: Date | null; durationMinutes: number },
+  ctx: { targetTotalScore: number; examUniversityId: number | null; poolOwnerStaffId: number | null },
+): Promise<{ questions: number; totalScore: number }> {
+  const examId = exam.id;
+  const rows = await tx.select().from(online_exam_questions).where(eq(online_exam_questions.examId, examId));
+  for (const r of rows) {
+    if (!r.snapshotJson || typeof r.snapshotJson !== 'object') {
+      throw new Error('سنپ‌شات یکی از سؤال‌ها ساخته نشده است؛ آزمون را به پیش‌نویس برگردانید و دوباره ارسال کنید.');
+    }
+  }
+
+  const pools = await tx.select().from(online_exam_pool_rules).where(eq(online_exam_pool_rules.examId, examId));
+  const deferredPools: { rule: { drawCount: number; scoreEach: number; tagFilter?: string | null }; eligibleCount: number }[] = [];
+  const usedIds = new Set<number>(rows.map(r => r.questionId).filter((x): x is number => x != null));
+
+  // فقط در صورت نیاز (آزمون PENDING_APPROVAL ثبت‌شده پیش از مهاجرت) کاندیداهای بانک مالک خوانده می‌شوند
+  const needsFallback = pools.some(p => p.drawMode !== 'FIXED' && parseFrozenPoolItems(p.frozenPoolJson).length === 0);
+  const bankCandidates: PoolCandidate[] = needsFallback
+    ? await tx.select({
+      id: question_bank_items.id,
+      type: question_bank_items.type,
+      difficulty: question_bank_items.difficulty,
+      topicTags: question_bank_items.topicTags,
+      courseId: question_bank_items.courseId,
+    }).from(question_bank_items).where(and(
+      eq(question_bank_items.ownerStaffId, ctx.poolOwnerStaffId ?? -1),
+      ne(question_bank_items.status, 'RETIRED'),
+      ctx.examUniversityId != null
+        ? or(eq(question_bank_items.universityId, ctx.examUniversityId), isNull(question_bank_items.universityId))
+        : undefined,
+    ))
+    : [];
+
+  for (const p of pools) {
+    if (p.drawMode === 'FIXED') continue;
+    const frozenItems = parseFrozenPoolItems(p.frozenPoolJson);
+    if (frozenItems.length > 0) {
+      deferredPools.push({
+        rule: { tagFilter: p.tagFilter, drawCount: p.drawCount, scoreEach: Number(p.scoreEach ?? 0) },
+        eligibleCount: frozenItems.length,
+      });
+      continue;
+    }
+    const rule = {
+      tagFilter: p.tagFilter, typeFilter: p.typeFilter,
+      difficultyMin: p.difficultyMin, difficultyMax: p.difficultyMax,
+      drawCount: p.drawCount,
+    };
+    const eligible = poolEligible(bankCandidates, rule, usedIds);
+    if (eligible.length < p.drawCount) {
+      throw new Error(`قاعدهٔ «${p.tagFilter || 'بدون برچسب'}» فقط ${eligible.length} سؤال واجد شرایط در بانک استاد دارد؛ ${p.drawCount} لازم است.`);
+    }
+    deferredPools.push({
+      rule: { tagFilter: p.tagFilter, drawCount: p.drawCount, scoreEach: Number(p.scoreEach ?? 0) },
+      eligibleCount: eligible.length,
+    });
+    for (const c of eligible) usedIds.add(c.id);
+  }
+
+  const errors = publishReadiness({
+    questionsCount: rows.length,
+    totalScore: rows.reduce((s, r) => s + Number(r.score ?? 0), 0),
+    pools: deferredPools,
+    startAt: exam.startAt,
+    endAt: exam.endAt,
+    durationMinutes: exam.durationMinutes,
+    targetTotalScore: ctx.targetTotalScore,
+  });
+  if (errors.length) throw new Error(errors.join(' '));
+
+  return {
+    questions: rows.length,
+    totalScore: rows.reduce((s, r) => s + Number(r.score ?? 0), 0),
+  };
+}
+
+/** مالک بانکِ استخر برای انتشار/تأیید: استاد اصلی ارائه یا (برای استاد بازیگر) خودش. */
+async function resolvePoolOwnerForAction(
+  exam: { id?: number | null; offeringId: number; createdByUserId?: number | null },
+  actorStaffId: number | null,
+): Promise<number | null> {
+  // سیاست چنداستاده در resolveExamBankOwnerStaffId تعریف شده است: سازندهٔ استادِ
+  // همین درس، وگرنه استاد اصلی ارائه. actorStaffId فقط آخرین fallback است.
+  return (await resolveExamBankOwnerStaffId(exam)) ?? actorStaffId;
+}
+
+export async function publishExamAction(examId: number): Promise<Result<{ questions: number; totalScore: number; status: string }>> {
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
-    if (!isExamEditableStatus(exam.status)) return { ok: false, error: 'این آزمون قبلاً منتشر شده است.' };
+    if (!isExamEditableStatus(exam.status)) {
+      return { ok: false, error: 'فقط آزمون در وضعیت پیش‌نویس قابل انتشار است؛ برای ویرایش، ابتدا انتشار را لغو کنید.' };
+    }
     assertEditable(exam.status);
     const examUniversityId = await resolveExamUniversityId(exam);
+    const targetTotalScore = Number(await getSetting('ONLINE_EXAM_TARGET_TOTAL_SCORE')) || 0;
+    const formalTypes = parseFormalExamTypes(await getSetting('ONLINE_EXAM_FORMAL_TYPES'));
+    const maxDuration = Number(await getSetting('ONLINE_EXAM_MAX_DURATION_MINUTES')) || 120;
+    // کنترل سقف مدت و تداخل روی مقادیر نهایی DB پیش از انتشار (حتی اگر ذخیرهٔ قدیمی این قواعد را نداشته باشد)
+    const windowError = await validateExamWindowPolicy({
+      examId: exam.id, termId: exam.termId, examType: exam.examType, deliveryMode: exam.deliveryMode,
+      durationMinutes: exam.durationMinutes, startAt: exam.startAt, endAt: exam.endAt,
+      formalTypes, maxDuration,
+    });
+    if (windowError) return { ok: false, error: windowError };
+
+    const actorStaff = isPrivileged(user) ? null : await getStaffByUser(user.id);
+    const poolOwnerStaffId = await resolvePoolOwnerForAction(exam, actorStaff?.id ?? null);
 
     const result = await db.transaction(async (tx) => {
-      const pools = await tx.select().from(online_exam_pool_rules).where(eq(online_exam_pool_rules.examId, examId));
-
-      // ۱) پاک‌کردن سؤال‌های استخریِ قبلی (انتشار مجدد پس از لغو)
-      await tx.delete(online_exam_questions)
-        .where(and(eq(online_exam_questions.examId, examId), sql`${online_exam_questions.poolGroupId} is not null`));
-
-      // ۲) بررسی کفایت استخرها (همهٔ حالت‌ها) و ماده‌سازی استخرهای FIXED
-      const candidates: PoolCandidate[] = await tx.select({
-        id: question_bank_items.id,
-        type: question_bank_items.type,
-        difficulty: question_bank_items.difficulty,
-        topicTags: question_bank_items.topicTags,
-        courseId: question_bank_items.courseId,
-      }).from(question_bank_items).where(and(
-        ne(question_bank_items.status, 'RETIRED'),
-        examUniversityId != null
-          ? or(eq(question_bank_items.universityId, examUniversityId), isNull(question_bank_items.universityId))
-          : undefined,
-      ));
-
-      const usedIds = new Set<number>(
-        (await tx.select({ questionId: online_exam_questions.questionId })
-          .from(online_exam_questions)
-          .where(eq(online_exam_questions.examId, examId)))
-          .map(r => r.questionId)
-          .filter((x): x is number => x != null),
-      );
-
-      for (const p of pools) {
-        const rule = {
-          tagFilter: p.tagFilter, typeFilter: p.typeFilter,
-          difficultyMin: p.difficultyMin, difficultyMax: p.difficultyMax,
-          drawCount: p.drawCount,
-        };
-        const eligible = poolEligible(candidates, rule, usedIds);
-        if (eligible.length < p.drawCount) {
-          throw new Error(`استخر «${p.tagFilter || 'بدون برچسب'}» فقط ${eligible.length} سؤال واجد شرایط دارد؛ ${p.drawCount} لازم است.`);
-        }
-        if (p.drawMode !== 'FIXED') continue;
-
-        const picked = pickPoolCandidates(candidates, rule, `exam:${examId}:pool:${p.id}`, usedIds);
-        const [maxRow] = await tx.select({ max: sql<number>`coalesce(max(${online_exam_questions.order}), -1)` })
-          .from(online_exam_questions).where(eq(online_exam_questions.examId, examId));
-        let order = Number(maxRow?.max ?? -1);
-        for (const q of picked) {
-          order++;
-          usedIds.add(q.id);
-          await tx.insert(online_exam_questions).values({
-            examId,
-            questionId: q.id,
-            order,
-            score: String(Number(p.scoreEach)),
-            poolGroupId: `pool:${p.id}`,
-          });
-        }
-      }
-
-      // ۳) snapshot همهٔ سؤال‌ها
-      const rows = await tx.select().from(online_exam_questions).where(eq(online_exam_questions.examId, examId));
-      const qIds = rows.map(r => r.questionId).filter((x): x is number => x != null);
-      const items = qIds.length
-        ? await tx.select().from(question_bank_items).where(inArray(question_bank_items.id, qIds))
-        : [];
-      const opts = qIds.length
-        ? await tx.select().from(question_bank_options).where(inArray(question_bank_options.questionId, qIds)).orderBy(asc(question_bank_options.order))
-        : [];
-      const itemById = new Map(items.map(i => [i.id, i]));
-      const optsByQ = new Map<number, typeof opts>();
-      for (const o of opts) {
-        const list = optsByQ.get(o.questionId) ?? [];
-        list.push(o);
-        optsByQ.set(o.questionId, list);
-      }
-
-      let totalScore = 0;
-      for (const r of rows) {
-        const item = r.questionId != null ? itemById.get(r.questionId) : null;
-        if (!item) throw new Error('یکی از سؤال‌های آزمون در بانک پیدا نشد.');
-        const snapshot = buildQuestionSnapshot(item, optsByQ.get(item.id) ?? []);
-        await tx.update(online_exam_questions)
-          .set({ snapshotJson: snapshot })
-          .where(eq(online_exam_questions.id, r.id));
-        totalScore += Number(r.score ?? 0);
-        await tx.update(question_bank_items)
-          .set({ usageCount: sql`${question_bank_items.usageCount} + 1`, lastUsedAt: new Date() })
-          .where(eq(question_bank_items.id, item.id));
-      }
-
-      // ۴) آمادگی نهایی
-      const errors = publishReadiness({
-        questionsCount: rows.length,
-        totalScore,
-        pools: [],
-        startAt: exam.startAt,
-        endAt: exam.endAt,
-        durationMinutes: exam.durationMinutes,
-      });
-      if (errors.length) throw new Error(errors.join(' '));
-
+      const out = await materializeAndValidateExam(tx, exam, { targetTotalScore, examUniversityId, poolOwnerStaffId });
       const needsApproval = exam.requireEduApproval === 1 && !isPrivileged(user);
+      const nextStatus = needsApproval ? 'PENDING_APPROVAL' : 'PUBLISHED';
       await tx.update(online_exam_defs).set({
-        status: needsApproval ? 'PENDING_APPROVAL' : 'PUBLISHED',
+        status: nextStatus,
         publishedAt: needsApproval ? null : new Date(),
-        publishedByUserId: needsApproval ? null : user.id,
+        // ارسال‌کننده برای تأیید ثبت می‌شود و در تأیید مدیر بازنویسی نمی‌شود.
+        publishedByUserId: user.id,
         updatedAt: new Date(),
       }).where(eq(online_exam_defs.id, examId));
 
       await auditChain(tx, user.id, 'ONLINE_EXAM_PUBLISH', 'online_exam_defs', examId, {
-        questions: rows.length, totalScore, status: needsApproval ? 'PENDING_APPROVAL' : 'PUBLISHED',
+        questions: out.questions, totalScore: out.totalScore, status: nextStatus,
       });
-
-      return { questions: rows.length, totalScore };
+      return { ...out, status: nextStatus };
     });
 
     revalidatePath('/admin/online-exams');
@@ -599,7 +955,7 @@ export async function publishExamAction(examId: number): Promise<Result<{ questi
   }
 }
 
-export async function unpublishExamAction(examId: number): Promise<Result> {
+export async function unpublishExamAction(examId: number): Promise<Result<{ finalized: number }>> {
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
@@ -608,15 +964,24 @@ export async function unpublishExamAction(examId: number): Promise<Result> {
     if (!canTransitionExamStatus(exam.status, 'DRAFT')) {
       return { ok: false, error: 'این آزمون منتشر نشده است.' };
     }
+    const [participation] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(online_exam_attempts)
+      .where(and(eq(online_exam_attempts.examId, examId), sql`${online_exam_attempts.startedAt} is not null`));
+    if ((participation?.n ?? 0) > 0 && !user.roles.includes('ADMIN')) {
+      return { ok: false, error: 'حداقل یک دانشجو در این آزمون شرکت کرده است؛ لغو انتشار فقط توسط مدیر امکان‌پذیر است.' };
+    }
     await db.transaction(async (tx) => {
       await tx.update(online_exam_defs).set({
         status: 'DRAFT', publishedAt: null, publishedByUserId: null, updatedAt: new Date(),
       }).where(eq(online_exam_defs.id, examId));
       await auditChain(tx, user.id, 'ONLINE_EXAM_UNPUBLISH', 'online_exam_defs', examId, {});
     });
+    // ⏰ آزمون به پیش‌نویس برمی‌گردد؛ تلاش‌های باز نباید ادامه پیدا کنند.
+    const { finalized } = await finalizeExamOpenAttempts(examId, 'FORCED');
     revalidatePath('/admin/online-exams');
     revalidatePath(`/admin/online-exams/${examId}`);
-    return { ok: true };
+    return { ok: true, finalized };
   } catch (e) {
     return fail(e);
   }
@@ -630,11 +995,30 @@ export async function approveExamAction(examId: number): Promise<Result> {
     if (exam.status !== 'PENDING_APPROVAL' || !canTransitionExamStatus(exam.status, 'PUBLISHED')) {
       return { ok: false, error: 'این آزمون در انتظار تأیید نیست.' };
     }
+    const examUniversityId = await resolveExamUniversityId(exam);
+    const targetTotalScore = Number(await getSetting('ONLINE_EXAM_TARGET_TOTAL_SCORE')) || 0;
+    const formalTypes = parseFormalExamTypes(await getSetting('ONLINE_EXAM_FORMAL_TYPES'));
+    const maxDuration = Number(await getSetting('ONLINE_EXAM_MAX_DURATION_MINUTES')) || 120;
+    const windowError = await validateExamWindowPolicy({
+      examId: exam.id, termId: exam.termId, examType: exam.examType, deliveryMode: exam.deliveryMode,
+      durationMinutes: exam.durationMinutes, startAt: exam.startAt, endAt: exam.endAt,
+      formalTypes, maxDuration,
+    });
+    if (windowError) return { ok: false, error: windowError };
+    const poolOwnerStaffId = await resolvePoolOwnerForAction(exam, null);
     await db.transaction(async (tx) => {
+      // قفل ردیف آزمون تا لغو انتشار هم‌زمان با تأیید رقابت نکند
+      const [locked] = await tx.select({ status: online_exam_defs.status })
+        .from(online_exam_defs).where(eq(online_exam_defs.id, examId)).for('update').limit(1);
+      if (!locked || locked.status !== 'PENDING_APPROVAL') throw new Error('این آزمون دیگر در انتظار تأیید نیست.');
+      // انجماد تأیید: snapshot و استخر منجمدِ نسخهٔ استاد بازنویسی نمی‌شوند
+      const out = await validateFrozenExam(tx, exam, { targetTotalScore, examUniversityId, poolOwnerStaffId });
       await tx.update(online_exam_defs).set({
-        status: 'PUBLISHED', publishedAt: new Date(), publishedByUserId: user.id, updatedAt: new Date(),
+        status: 'PUBLISHED', publishedAt: new Date(), publishedByUserId: exam.publishedByUserId ?? user.id, updatedAt: new Date(),
       }).where(eq(online_exam_defs.id, examId));
-      await auditChain(tx, user.id, 'ONLINE_EXAM_APPROVE', 'online_exam_defs', examId, {});
+      await auditChain(tx, user.id, 'ONLINE_EXAM_APPROVE', 'online_exam_defs', examId, {
+        questions: out.questions, totalScore: out.totalScore,
+      });
     });
     revalidatePath('/admin/online-exams');
     revalidatePath(`/admin/online-exams/${examId}`);
@@ -644,7 +1028,7 @@ export async function approveExamAction(examId: number): Promise<Result> {
   }
 }
 
-export async function closeExamAction(examId: number): Promise<Result> {
+export async function closeExamAction(examId: number): Promise<Result<{ finalized: number }>> {
   try {
     const user = await requireRole(ALLOWED);
     const exam = await loadExamForUser(user, examId);
@@ -656,9 +1040,11 @@ export async function closeExamAction(examId: number): Promise<Result> {
         .where(eq(online_exam_defs.id, examId));
       await auditChain(tx, user.id, 'ONLINE_EXAM_CLOSE', 'online_exam_defs', examId, {});
     });
+    // ⏰ بستن آزمون یعنی هیچ تلاشی باز نمی‌ماند: همهٔ IN_PROGRESS با دلیل FORCED نهایی و تصحیح می‌شوند.
+    const { finalized } = await finalizeExamOpenAttempts(examId, 'FORCED');
     revalidatePath('/admin/online-exams');
     revalidatePath(`/admin/online-exams/${examId}`);
-    return { ok: true };
+    return { ok: true, finalized };
   } catch (e) {
     return fail(e);
   }

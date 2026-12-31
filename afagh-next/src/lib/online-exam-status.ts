@@ -43,9 +43,14 @@ export function canTransitionExamStatus(from: string, to: ExamStatus): boolean {
   return EXAM_STATUS_TRANSITIONS[from].includes(to);
 }
 
-/** وضعیت‌های قابل ویرایش (ساخت/تنظیمات/سؤال) — همان DRAFT و PENDING_APPROVAL. */
+/**
+ * وضعیت‌های قابل ویرایش (ساخت/تنظیمات/سؤال) — فقط DRAFT.
+ * آزمون در انتظار تأیید (PENDING_APPROVAL) snapshotها را در لحظهٔ انتشار گرفته است و
+ * باید منجمد بماند تا تأیید مدیر دقیقاً همان نسخهٔ بررسی‌شده را منتشر کند؛ برای ویرایش
+ * باید ابتدا «لغو انتشار» شود و به DRAFT برگردد.
+ */
 export function isExamEditableStatus(status: string): boolean {
-  return status === 'DRAFT' || status === 'PENDING_APPROVAL';
+  return status === 'DRAFT';
 }
 
 /** آزمون در دسترس دانشجو برای شروع/شرکت است؟ (PUBLISHED یا RUNNING) */

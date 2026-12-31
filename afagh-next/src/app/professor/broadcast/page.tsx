@@ -15,7 +15,7 @@ export default async function ProfBroadcastPage() {
       <PanelHero
         tone="indigo"
         icon="📣"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="پیام به دانشجویان"
         subtitle="فقط به کلاس‌هایی که خودتان درس می‌دهید. پیام در صندوق پورتال همهٔ ثبت‌نام‌شدگان می‌رود و اگر پیام‌رسان وصل کرده باشند، همان‌جا هم می‌گیرند."
       />

@@ -8,6 +8,7 @@ import { getCurrentUniversity } from '@/lib/university-scope';
 import { getScopedFile } from '@/lib/sanjesh/access';
 import { fileCounters } from '@/lib/sanjesh/ingest';
 import { runMatchAction, setRowStatusAction } from '../../actions';
+import { blindIndex, decryptPii, normalizePiiValue } from '@/lib/pii';
 import { Counter, Flash, SanjeshSteps } from '../../_ui';
 
 export const dynamic = 'force-dynamic';
@@ -52,8 +53,16 @@ export default async function SanjeshRowsPage({
  const conds = [eq(sanjesh_file_rows.fileId, fileId)];
  if (q) {
  const like = `%${q}%`;
- const cond = or(
- ilike(sanjesh_file_rows.nationalCode, like),
+ const qNorm = normalizePiiValue(q);
+ const qBlind = /^\d{10}$/.test(qNorm) ? blindIndex(qNorm, 'sanjesh_file_rows.nationalCode') : null;
+ const cond = qBlind
+ ? or(
+ eq(sanjesh_file_rows.nationalCodeBlindIndex, qBlind),
+ ilike(sanjesh_file_rows.fullName, like),
+ ilike(sanjesh_file_rows.applicantNo, like),
+ ilike(sanjesh_file_rows.uniqueId, like),
+ )
+ : or(
  ilike(sanjesh_file_rows.fullName, like),
  ilike(sanjesh_file_rows.applicantNo, like),
  ilike(sanjesh_file_rows.uniqueId, like),
@@ -154,8 +163,8 @@ export default async function SanjeshRowsPage({
  </td>
  <td className="p-2 text-slate-700">{r.fullName ?? '—'}</td>
  <td className="p-2 tabular-nums text-slate-600" dir="ltr">
- {r.nationalCode ?? '—'}
- {!r.nationalCodeValid && r.nationalCode && <span className="ms-1 text-3xs text-red-600">(نامعتبر)</span>}
+ {decryptPii(r.nationalCodeEnc) ?? '—'}
+ {!r.nationalCodeValid && decryptPii(r.nationalCodeEnc) && <span className="ms-1 text-3xs text-red-600">(نامعتبر)</span>}
  </td>
  <td className="p-2 tabular-nums text-slate-600" dir="ltr">
  {r.applicantNo ?? '—'}

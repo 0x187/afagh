@@ -14,7 +14,7 @@ import { appendAudit } from '@/lib/audit';
 import { createLogger } from '@/lib/logger';
 import { sendSms } from '@/lib/messaging';
 import { newOtpCode, otpDigest, otpEqual } from '@/lib/otp';
-import { blindIndex, decryptPii, encryptPii } from '@/lib/pii';
+import { ADMISSIONS_STAGING_NC_CONTEXT, blindIndex, decryptPii, encryptPii } from '@/lib/pii';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 import {
   APPLICANT_COOKIE_NAME,
@@ -151,7 +151,10 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
     return { ok: false, error: 'تعداد درخواستها بیش از حد مجاز است. چند دقیقهٔ دیگر دوباره تلاش کنید.' };
   }
 
-  const blind = blindIndex(nationalCode, STAGING_NC_CONTEXT);
+  // Keep both blind arms for dual-context history (legacy sanjesh_file_rows.nationalCode + admissions_staging.nationalCode).
+  // Raw nationalCode/mobile columns removed (0191); backfill completed.
+  const blindLegacy = blindIndex(nationalCode, STAGING_NC_CONTEXT);
+  const blindStaging = blindIndex(nationalCode, ADMISSIONS_STAGING_NC_CONTEXT);
   const uniIds = await activeUniversityIds();
   if (!uniIds.length) return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
 
@@ -159,17 +162,16 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
     .select({
       id: admissions_staging.id,
       universityId: admissions_staging.universityId,
-      nationalCode: admissions_staging.nationalCode,
       nationalCodeEnc: admissions_staging.nationalCodeEnc,
       fullName: admissions_staging.fullName,
-      mobile: admissions_staging.mobile,
+      mobileEnc: admissions_staging.mobileEnc,
     })
     .from(admissions_staging)
     .where(and(
       inArray(admissions_staging.universityId, uniIds),
       or(
-        eq(admissions_staging.nationalCodeBlindIndex, blind),
-        eq(admissions_staging.nationalCode, nationalCode),
+        eq(admissions_staging.nationalCodeBlindIndex, blindLegacy),
+        eq(admissions_staging.nationalCodeBlindIndex, blindStaging),
       ),
     ))
     .orderBy(admissions_staging.id)
@@ -182,8 +184,9 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
   }
 
   const staging = candidates[0];
+  const stagingMobile = decryptPii(staging.mobileEnc);
   if (!staging.universityId) return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
-  if (!staging.mobile) {
+  if (!stagingMobile) {
     log.info('access_request_no_mobile', { stagingId: staging.id });
     return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
   }
@@ -212,7 +215,7 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
         portalCode,
         nationalCodeEnc: encryptPii(nationalCode),
         nationalCodeBlindIndex: ncBlind,
-        mobileEnc: encryptPii(staging.mobile),
+        mobileEnc: staging.mobileEnc,
         fullName: staging.fullName ?? null,
         formJson: {},
         completedSteps: [],
@@ -253,7 +256,7 @@ export async function requestApplicantAccess(nationalCodeRaw: unknown): Promise<
     return id!;
   });
 
-  const recipient = normalizeSmsRecipient(staging.mobile);
+  const recipient = normalizeSmsRecipient(stagingMobile);
   if (!recipient) {
     log.warn('access_otp_invalid_recipient', { submissionId: savedId });
     return { ok: true, message: APPLICANT_GENERIC_ACCESS_MESSAGE };
@@ -466,15 +469,15 @@ async function expectedFieldsFor(
     .limit(1);
   if (!staging) return {};
 
+  // raw nationalCode/mobile removed (0191); backfill completed for staging.
   const storedNc =
     decryptPii(submission.nationalCodeEnc) ||
     decryptPii(staging.nationalCodeEnc) ||
-    staging.nationalCode ||
     '';
   return {
     nationalCode: storedNc,
     fullName: staging.fullName ?? submission.fullName ?? null,
-    mobile: decryptPii(submission.mobileEnc) || staging.mobile || null,
+    mobile: decryptPii(submission.mobileEnc) || decryptPii(staging.mobileEnc) || null,
     majorId: staging.mappedMajorId ?? null,
     entryYear: staging.entryYear ?? null,
     degreeLevelId: staging.degreeLevelId ?? null,

@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import { usePlanning } from '../PlanningProvider';
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 import { faNum, PHASE_LABELS, AUTO_SCHEDULE_MODELS } from '../planning-core';
 import type { ProgramShiftType } from '../types';
 
@@ -51,73 +52,54 @@ export default function PlanningHeader() {
  }, [cohorts, selectedProgramId]);
 
  return (
- <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50 space-y-4">
- 
- {/* Title Bar */}
- <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
- <div>
- <div className="flex items-center gap-2 mb-1 flex-wrap">
- <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
- {isDeptScope ? 'کارتابل برنامه‌ریزی دپارتمان' : 'سامانه جامع چیدمان متمرکز دانشگاهی'}
- </span>
- <span className="text-xs text-indigo-200">{currentTerm?.title ?? 'نیمسال تعریف‌نشده'}</span>
- <span className="text-3xs px-2 py-0.5 rounded-full bg-indigo-700/60 text-indigo-100 font-bold mr-2">
- فاز: {PHASE_LABELS[currentPhase] ?? currentPhase}{isLoadingWorkspace ? ' — در حال بارگذاری…' : ''}
- </span>
- </div>
- <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight">
- 
- <span aria-hidden="true">🗓️</span> {isDeptScope ? 'برنامه‌ریزی درسی هوشمند دپارتمان' : 'کارتابل یکپارچه برنامه‌ریزی درسی و چیدمان متمرکز مدیر گروه'}
- </h1>
- {isDeptScope && (
- <p className="mt-1 text-2xs sm:text-xs text-indigo-200 font-bold">
- داده‌ها فقط دپارتمان‌های تحت مدیریت شما را نشان می‌دهد — گذار فاز و تولید جلسات ترم در اختیار مدیر آموزش است.
- </p>
- )}
- </div>
+ <div className="space-y-4">
+      <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        eyebrow={<span className="inline-flex flex-wrap items-center gap-2"><span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-100 text-amber-800">{isDeptScope ? 'کارتابل برنامه‌ریزی دپارتمان' : 'سامانه جامع نیمسال مجتمع دانشگاهی'}</span><span className="text-xs text-slate-500">{currentTerm?.title ?? 'نیمسال تعریف‌نشده'}</span><span className="text-3xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">فاز: {PHASE_LABELS[currentPhase] ?? currentPhase}{isLoadingWorkspace ? ' — در حال بارگذاری…' : ''}</span></span>}
+        title={<span className="flex items-center gap-2"><span aria-hidden="true">🗓️</span>{isDeptScope ? 'برنامه‌ریزی درسی هوشمند دپارتمان' : 'کارتابل یکپارچه برنامه‌ریزی درسی و نیمسال مجتمع مدیر گروه'}</span>}
+        subtitle={isDeptScope ? 'داده‌ها فقط دپارتمان‌های تحت مدیریت شما را نشان می‌دهد — گذار فاز و تولید جلسات ترم در اختیار مدیر آموزش است.' : undefined}
+        controls={<>
+          {!isDeptScope && (
+            <button
+              onClick={() => setActiveMainTab('DEPT_ROOMS')}
+              className="flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-extrabold text-xs shadow-md transition transform active:scale-95"
+            >
+              <span><span aria-hidden="true">🏛️</span> مدیریت سهمیهٔ سالن‌ها</span>
+            </button>
+          )}
+          <button
+            onClick={reloadWorkspace}
+            disabled={isLoadingWorkspace}
+            className="flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md transition transform active:scale-95 disabled:opacity-50"
+          >
+            <span>{isLoadingWorkspace ? <><span aria-hidden="true">{"⏳"}</span>{" در حال بازخوانی…"}</> : <><span aria-hidden="true">{"📥"}</span>{" بازخوانی کارتابل از سرور"}</>}</span>
+          </button>
+          <Link prefetch={false}
+            href={isDeptScope ? '/group-manager' : '/admin/exams'}
+            className="inline-flex min-h-[44px] items-center px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-700 to-indigo-800 hover:from-indigo-800 hover:to-indigo-900 text-white font-extrabold text-xs border border-indigo-500/50 flex items-center gap-1.5 shadow-md transition"
+          >
+            <span>{isDeptScope ? '← بازگشت به کارتابل مدیر گروه' : <><span aria-hidden="true">{"📝"}</span>{" ماژول مدیریت و تخصیص امتحانات ←"}</>}</span>
+          </Link>
+          {!isDeptScope && (
+            <Link prefetch={false}
+              href="/admin/curriculum"
+              className="inline-flex min-h-[44px] items-center px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition"
+            >
+              <span aria-hidden="true">📚</span> چارت کلی دانشگاه
+            </Link>
+          )}
+        </>}
+      />
 
- <div className="flex flex-wrap items-center gap-2">
- {!isDeptScope && (
- <button
- onClick={() => setActiveMainTab('DEPT_ROOMS')}
- className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-extrabold text-xs shadow-md transition transform active:scale-95"
- >
- <span><span aria-hidden="true">🏛️</span> مدیریت سهمیهٔ سالن‌ها</span>
- </button>
- )}
- <button
- onClick={reloadWorkspace}
- disabled={isLoadingWorkspace}
- className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold text-xs sm:text-sm shadow-md transition transform active:scale-95 disabled:opacity-50"
- >
- <span>{isLoadingWorkspace ? <><span aria-hidden="true">{"⏳"}</span>{" در حال بازخوانی…"}</> : <><span aria-hidden="true">{"📥"}</span>{" بازخوانی کارتابل از سرور"}</>}</span>
- </button>
- <Link prefetch={false}
- href={isDeptScope ? '/group-manager' : '/admin/exams'}
- className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-700 to-indigo-800 hover:from-indigo-800 hover:to-indigo-900 text-white font-extrabold text-xs border border-indigo-500/50 flex items-center gap-1.5 shadow-md transition"
- >
- <span>{isDeptScope ? '← بازگشت به کارتابل مدیر گروه' : <><span aria-hidden="true">{"📝"}</span>{" ماژول مدیریت و تخصیص امتحانات ←"}</>}</span>
- </Link>
- {!isDeptScope && (
- <Link prefetch={false}
- href="/admin/curriculum"
- className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
- >
- 
- <span aria-hidden="true">📚</span> چارت کلی دانشگاه
- </Link>
- )}
- </div>
- </div>
-
- {/* Global Context Bar */}
- <div className="bg-white/10 backdrop-blur-md p-3.5 rounded-xl border border-white/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+      {/* Global Context Bar */}
+ <div className="card !p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 text-xs">
  <div>
- <label className="text-indigo-200 font-bold block mb-1">۱. نیمسال تحصیلی:</label>
+ <label className="text-slate-600 font-bold block mb-1">۱. نیمسال تحصیلی:</label>
  <select
  value={selectedTermId}
  onChange={e => setSelectedTermId(Number(e.target.value))}
- className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-2.5 py-2 font-bold focus:ring-2 focus:ring-amber-400"
+ className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-2 font-bold focus:ring-2 focus:ring-amber-400"
  >
  {terms.map(t => (
  <option key={t.id} value={t.id}>{t.title}</option>
@@ -126,11 +108,11 @@ export default function PlanningHeader() {
  </div>
 
  <div>
- <label className="text-indigo-200 font-bold block mb-1">۲. رشته و گروه آموزشی:</label>
+ <label className="text-slate-600 font-bold block mb-1">۲. رشته و گروه آموزشی:</label>
  <select
  value={selectedProgramId}
  onChange={e => setSelectedProgramId(Number(e.target.value))}
- className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-2.5 py-2 font-bold focus:ring-2 focus:ring-amber-400"
+ className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-2 font-bold focus:ring-2 focus:ring-amber-400"
  >
  {programs.map(p => (
  <option key={p.id} value={p.id}>{p.title} ({p.code}) — {(p as any).groupName ?? p.facultyName}</option>
@@ -139,11 +121,11 @@ export default function PlanningHeader() {
  </div>
 
  <div>
- <label className="text-indigo-200 font-bold block mb-1">۳. نیمسال ورود (دانشجویان در حال تحصیل):</label>
+ <label className="text-slate-600 font-bold block mb-1">۳. نیمسال ورود (دانشجویان در حال تحصیل):</label>
  <select
  value={selectedCohortId}
  onChange={e => setSelectedCohortId(e.target.value)}
- className="w-full bg-slate-900/90 text-white border border-indigo-400/50 rounded-lg px-2.5 py-2 font-bold focus:ring-2 focus:ring-amber-400"
+ className="w-full bg-white text-slate-800 border border-slate-300 rounded-lg px-2.5 py-2 font-bold focus:ring-2 focus:ring-amber-400"
  >
  <option value="ALL">کلیه نیمسال‌های ورود</option>
  {visibleCohorts.map(c => (
@@ -186,7 +168,7 @@ export default function PlanningHeader() {
  </div>
 
  <div>
- <label className="text-indigo-200 font-bold block mb-1">۵. نمای هفته (زوج / فرد):</label>
+ <label className="text-slate-600 font-bold block mb-1">۵. نمای هفته (زوج / فرد):</label>
  <div className="grid grid-cols-3 gap-1 bg-slate-900/90 p-1 rounded-lg border border-indigo-400/50">
  <button
  onClick={() => setSelectedWeekFilter('ALL_VIEW')}

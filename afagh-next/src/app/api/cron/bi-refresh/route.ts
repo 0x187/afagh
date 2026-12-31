@@ -7,8 +7,14 @@ import { createLogger } from '@/lib/logger';
 import { clientIp, guardedRateLimit } from '@/lib/rateLimit';
 import { db } from '@/db';
 import { appendAudit } from '@/lib/audit';
+import { z } from 'zod';
+import { parseQueryParams } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
+
+export const biRefreshQuerySchema = z.object({
+  termId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+});
 
 const log = createLogger({ mod: 'cron.bi-refresh' });
 const ACTION = 'CRON_BI_REFRESH';
@@ -66,10 +72,17 @@ export async function POST(req: NextRequest) {
   const auth = await authorize(req);
   if (!auth.ok) return auth.res;
 
-  const termIdParam = Number(req.nextUrl.searchParams.get('termId') ?? 0);
+  // احراز هویت fail-closed بالاتر حفظ شده است؛ درخواست‌های بدون بدنه همچنان معتبرند
+  // و فقط termId ارسالی در query اعتبارسنجی می‌شود (مقادیر نامعتبر دیگر بی‌صدا کل کش را بازسازی نمی‌کنند).
+  const queryParsed = parseQueryParams(req.nextUrl.searchParams, biRefreshQuerySchema, {
+    repeated: 'last',
+    message: 'پارامتر شناسهٔ ترم معتبر نیست.',
+  });
+  if (!queryParsed.ok) return queryParsed.response;
+  const termIdParam = queryParsed.data.termId;
   const started = Date.now();
   try {
-    const result = await refreshAllBiCaches(Number.isFinite(termIdParam) && termIdParam > 0 ? termIdParam : undefined);
+    const result = await refreshAllBiCaches(termIdParam);
     const durationMs = Date.now() - started;
     log.info('cron_bi_refresh_done', { ...result, durationMs });
     if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });

@@ -275,7 +275,7 @@ export default function EnrollmentApprovalsClient() {
  <tr><td colSpan={9} className="p-6 text-center text-slate-400">{view === 'active' ? 'درخواست در انتظاری یافت نشد.' : 'موردی در بایگانی یافت نشد.'}</td></tr>
  ) : displayedRows.map((r) => (
  <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50">
- <td className="p-2 text-slate-500">{r.id}</td>
+ <th scope="row" className="p-2 text-slate-500 font-normal">{r.id}</th>
  <td className="p-2 font-medium">{r.studentName || '—'}</td>
  <td className="p-2 font-mono text-xs">{r.studentCode || '—'}</td>
  <td className="p-2 max-w-[220px] truncate" title={r.note || ''}>

@@ -224,7 +224,7 @@ export default function RolesClient(props: {
  <tbody>
  {roles.map(r => (
  <tr key={r.id} className="border-b border-slate-100">
- <td className="p-2 font-mono text-xs" dir="ltr">{r.code}</td>
+ <th scope="row" className="p-2 font-mono text-xs font-normal" dir="ltr">{r.code}</th>
  <td className="p-2 font-bold">
  {editingId === r.id
  ? <input value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} className={inputCls} />
@@ -385,7 +385,7 @@ export default function RolesClient(props: {
  <tbody>
  {assigned.map(a => (
  <tr key={a.assignmentId} className="border-b border-slate-100">
- <td className="p-2 font-bold">{a.title} <span className="font-mono text-xs text-slate-500" dir="ltr">({a.code})</span></td>
+ <th scope="row" className="p-2 font-bold">{a.title} <span className="font-mono text-xs text-slate-500" dir="ltr">({a.code})</span></th>
  <td className="p-2 text-center">{a.dutyUnits == null ? '—' : a.dutyUnits}</td>
  <td className="p-2 text-center">{a.reductionUnits}</td>
  <td className="p-2 text-center">{a.isTeaching ? 'بله' : 'خیر'}</td>

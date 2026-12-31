@@ -5,6 +5,11 @@ import { clientIp } from '@/lib/rateLimit';
 import { startAttempt } from '@/lib/online-exam-attempt-engine';
 import { checkStartAccess } from '@/lib/online-exam-proctor';
 import { presentError } from '@/lib/error-engine';
+import { z } from 'zod';
+import { parseJsonBody, readBodyWithLimit } from '@/lib/api-validation';
+import { rateLimit } from '@/lib/rateLimit';
+
+const startBodySchema = z.object({ examId: z.coerce.number().int().positive() }).loose();
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,10 +33,20 @@ export async function POST(req: NextRequest) {
   if (csrf) return csrf;
 
   try {
-    const raw = await req.text();
-    const body = raw ? JSON.parse(raw) : {};
-    const examId = Number(body?.examId);
-    if (!Number.isFinite(examId) || examId <= 0) {
+    const rl = await rateLimit(`exam:start:u${user.id}`, 20, 60);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { ok: false, error: 'تعداد درخواست‌های شروع بیش از حد مجاز است؛ لطفاً کمی صبر کنید.', retryAfterSec: rl.retryAfterSec },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } },
+      );
+    }
+    const rawRes = await readBodyWithLimit(req, 64 * 1024);
+    if (!rawRes.ok) {
+      return NextResponse.json({ ok: false, error: rawRes.error }, { status: rawRes.status });
+    }
+    const raw = rawRes.buffer.toString('utf8');
+    const parsed = await parseJsonBody(req, startBodySchema, { rawText: raw, allowEmptyBody: true });
+    if (!parsed.ok) {
       return jerr('VALIDATION', {
         message: 'شناسهٔ آزمون نامعتبر است.',
         nextStep: 'صفحهٔ آزمون‌ها را تازه‌سازی کنید و دوباره تلاش کنید.',
@@ -39,6 +54,7 @@ export async function POST(req: NextRequest) {
         status: 400,
       });
     }
+    const examId = Number(parsed.data.examId);
 
     const access = await checkStartAccess(examId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {

@@ -124,7 +124,7 @@ export default function RegulationsClient(props: {
  <tbody>
  {rows.map(r => (
  <tr key={r.id} className="border-b border-slate-100">
- <td className="p-2 font-mono text-xs" dir="ltr">{r.code}</td>
+ <th scope="row" className="p-2 font-mono text-xs font-normal" dir="ltr">{r.code}</th>
  <td className="p-2 font-bold">
  {r.title}
  {r.description ? <div className="text-2xs font-normal text-slate-500">{r.description}</div> : null}

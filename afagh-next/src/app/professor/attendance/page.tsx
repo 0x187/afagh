@@ -50,7 +50,7 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
     const demoName = user.name || DEMO_ATTENDANCE_PROFESSOR_FALLBACK_NAME;
     return (
       <div className="space-y-3">
-      <PanelHero tone="indigo" icon="📋" eyebrow="کارتابل استاد" title="حضور و غیاب کلاسی" subtitle="ثبت حضور و غیاب جلسات، جلسات جبرانی و مدیریت کلاس‌های نیمسال جاری" />
+      <PanelHero tone="indigo" icon="📋" eyebrow={undefined} title="حضور و غیاب کلاسی" subtitle="ثبت حضور و غیاب جلسات، جلسات جبرانی و مدیریت کلاس‌های نیمسال جاری" />
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
@@ -346,7 +346,7 @@ export default async function ProfessorAttendancePage({ searchParams }: { search
 
   return (
     <div className="space-y-3">
-      <PanelHero tone="indigo" icon="📋" eyebrow="کارتابل استاد" title="حضور و غیاب کلاسی" subtitle="ثبت حضور و غیاب جلسات، جلسات جبرانی و مدیریت کلاس‌های نیمسال جاری" />
+      <PanelHero tone="indigo" icon="📋" eyebrow={undefined} title="حضور و غیاب کلاسی" subtitle="ثبت حضور و غیاب جلسات، جلسات جبرانی و مدیریت کلاس‌های نیمسال جاری" />
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">

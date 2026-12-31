@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 import { useRouter } from 'next/navigation';
 import { formatJalaliDateTime } from '@/lib/calendar';
 import { TERM_WINDOW_AUDIENCES, TERM_WINDOW_KIND_LABELS, TERM_WINDOW_KINDS } from '@/lib/term-windows-core';
@@ -238,12 +239,12 @@ export default function TermWindowsClient({ universityName, terms, selectedTermI
 
             <label className="text-sm">
               <div className="mb-1 text-gray-600">شروع</div>
-              <input type="datetime-local" className="border rounded-lg px-3 py-2 w-full" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} />
+              <JalaliDateTimeInput className="w-full" value={form.startsAt} onChange={(v) => setForm({ ...form, startsAt: v })} />
             </label>
 
             <label className="text-sm">
               <div className="mb-1 text-gray-600">پایان</div>
-              <input type="datetime-local" className="border rounded-lg px-3 py-2 w-full" value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} />
+              <JalaliDateTimeInput className="w-full" value={form.endsAt} onChange={(v) => setForm({ ...form, endsAt: v })} />
             </label>
           </div>
 
@@ -296,7 +297,7 @@ export default function TermWindowsClient({ universityName, terms, selectedTermI
                 {windows.map((w) => (
                   <tr key={w.id} className="border-t align-top">
                     <td className="px-4 py-3 whitespace-nowrap">{KIND_LABELS[w.kind] ?? w.kind}</td>
-                    <td className="px-4 py-3">{w.title}</td>
+                    <th scope="row" className="px-4 py-3 font-normal text-right">{w.title}</th>
                     <td className="px-4 py-3 whitespace-nowrap">{AUDIENCE_LABELS[w.audience] ?? w.audience}</td>
                     <td className="px-4 py-3 whitespace-nowrap" title={new Date(w.startsAt).toLocaleString('fa-IR')}>{formatJalaliDateTime(w.startsAt)}</td>
                     <td className="px-4 py-3 whitespace-nowrap" title={new Date(w.endsAt).toLocaleString('fa-IR')}>{formatJalaliDateTime(w.endsAt)}</td>

@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { students, users } from '@/db/schema';
 import { DEMO_ACCOUNTS, isDemoMode } from './auth';
+import { decryptPii } from '@/lib/pii';
 
 export type DemoAccountKind = 'PROFESSOR' | 'STUDENT' | 'STAFF' | 'ADMIN' | 'OTHER';
 
@@ -28,11 +29,11 @@ export async function demoKindForUser(userId: number): Promise<DemoAccountKind |
   if (!isDemoMode()) return null;
   try {
     const [u] = await db
-      .select({ nationalCode: users.nationalCode })
+      .select({ nationalCodeEnc: users.nationalCodeEnc })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    return demoAccountKind(u?.nationalCode);
+    return demoAccountKind(decryptPii(u?.nationalCodeEnc) || undefined);
   } catch {
     return null;
   }
@@ -50,12 +51,12 @@ export async function isDemoStudentRecord(studentId: number): Promise<boolean> {
   if (!isDemoMode()) return false;
   try {
     const [row] = await db
-      .select({ nationalCode: users.nationalCode })
+      .select({ nationalCodeEnc: users.nationalCodeEnc })
       .from(students)
       .innerJoin(users, eq(users.id, students.userId))
       .where(and(eq(students.id, studentId)))
       .limit(1);
-    return demoAccountKind(row?.nationalCode) === 'STUDENT';
+    return demoAccountKind(decryptPii(row?.nationalCodeEnc) || undefined) === 'STUDENT';
   } catch {
     return false;
   }

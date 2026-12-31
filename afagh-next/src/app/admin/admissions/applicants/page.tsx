@@ -11,6 +11,7 @@ import {
 import { decryptPii } from '@/lib/pii';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { reviewApplicantSubmissionAction } from './actions';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,11 +40,7 @@ const ERROR_FA: Record<string, string> = {
 
 function formatFa(date: Date | null): string {
   if (!date) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
-  } catch {
-    return date.toISOString().slice(0, 16).replace('T', ' ');
-  }
+  return formatJalaliDateTime(date);
 }
 
 export default async function AdminApplicantReviewPage({
@@ -82,8 +79,8 @@ export default async function AdminApplicantReviewPage({
       submittedAt: applicant_submissions.submittedAt,
       reviewedAt: applicant_submissions.reviewedAt,
       stagingFullName: admissions_staging.fullName,
-      stagingNationalCode: admissions_staging.nationalCode,
-      stagingMobile: admissions_staging.mobile,
+      stagingNationalCodeEnc: admissions_staging.nationalCodeEnc,
+      stagingMobileEnc: admissions_staging.mobileEnc,
     })
     .from(applicant_submissions)
     .leftJoin(
@@ -98,8 +95,8 @@ export default async function AdminApplicantReviewPage({
     .limit(200);
 
   const items = rows.map((row) => {
-    const nationalCode = decryptPii(row.nationalCodeEnc) || row.stagingNationalCode || '';
-    const mobile = decryptPii(row.mobileEnc) || row.stagingMobile || '';
+    const nationalCode = decryptPii(row.nationalCodeEnc) || decryptPii(row.stagingNationalCodeEnc) || ''; // raw NC removed (0191)
+    const mobile = decryptPii(row.mobileEnc) || decryptPii(row.stagingMobileEnc) || '';
     const reviewStatus = normalizeApplicantReviewStatus(row.reviewStatus);
     return {
       id: row.id,

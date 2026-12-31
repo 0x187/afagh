@@ -58,6 +58,28 @@
   font-weight: 900;
   src: url('/fonts/vazirmatn-900.woff2') format('woff2');
 }
+/* فونت‌های جایگزینِ قابل انتخاب در استودیو چاپ (فایل‌ها از قبل در public/fonts) */
+@font-face {
+  font-family: 'Shabnam';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('/fonts/shabnam-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Shabnam';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('/fonts/shabnam-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Sahel';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('/fonts/sahel-bold.woff2') format('woff2');
+}
 
 @tailwind base;
 @tailwind components;
@@ -74,11 +96,15 @@ body { @apply bg-slate-100 text-slate-800 font-sans; }
    اگر عنصری پهن‌تر از عرضِ صفحه باشد، در RTL کل صفحه به‌سمت چپ جابه‌جا و
    «نیمه‌خالی/بُرش‌خورده» دیده می‌شد (مثلاً جدولِ هفتگیِ ۹۶۰px یا نوارِ کنترلِ هدر).
    این قاعده فقط در موبایل فعال است (سایدبارِ چسبانِ دسکتاپ دست‌نخورده می‌ماند) و
-   از overflow-x:hidden استفاده می‌کند تا هیچ اسکرولِ افقیِ سراسری نماند.
-   ⚠️ عمداً `screen` دارد: در چاپ، `overflow-x:hidden` روی body محتوای پهن را
-   می‌بُرد و ستون‌های جدول‌های چاپی از کاغذ بیرون می‌زدند. */
+   از overflow-x استفاده می‌کند تا هیچ اسکرولِ افقیِ سراسری نماند.
+   ⚠️ عمداً `screen` دارد: در چاپ، سرریز روی body محتوای پهن را
+   می‌بُرد و ستون‌های جدول‌های چاپی از کاغذ بیرون می‌زدند.
+   `clip` به‌جای `hidden`: روی html/body مقدار hidden در برخی موبایل‌ها
+   اسکرول‌کانتینر می‌سازد و `position:sticky` فرزندان (سربرگ چسبان پروفایل)
+   را می‌شکند؛ clip چنین کانتینری نمی‌سازد. hidden به‌عنوان پشتیبانِ
+   مرورگرهای بدون clip می‌ماند. */
 @media screen and (max-width: 768px) {
-  html, body { overflow-x: hidden; max-width: 100%; }
+  html, body { overflow-x: hidden; overflow-x: clip; max-width: 100%; }
   /* گاردِ همه‌شمولِ فرم‌ها: هیچ ورودی‌ای در موبایل نباید از ظرفش پهن‌تر شود.
      صفحه‌های فرم (پذیرش، پروندهٔ دانشجو، تنظیمات و…) هرکدام مارک‌آپ دستی
      دارند؛ این قاعده تضمین می‌کند عرض ثابت یا min-width داخلشان صفحه را
@@ -95,8 +121,10 @@ body { @apply bg-slate-100 text-slate-800 font-sans; }
   --bg-tertiary: #f8fafc;     /* slate-50 */
   --bg-muted: #e2e8f0;        /* slate-200 */
   --t-900: #0f172a; --t-800: #1e293b; --t-700: #334155; --t-600: #475569; --t-500: #64748b;
-  --t-400: #94a3b8; --t-300: #cbd5e1; --t-200: #e2e8f0; --t-100: #f1f5f9;
-  --b-100: #f1f5f9; --b-200: #e2e8f0; --b-300: #cbd5e1; --b-400: #94a3b8;
+  /* --t-400 روشن: #94a3b8 روی سفید فقط ~۲٫۶:۱ بود؛ #64748b به ~۴٫۸:۱ (≥۴٫۵:۱) می‌رسد */
+  --t-400: #64748b; --t-300: #cbd5e1; --t-200: #e2e8f0; --t-100: #f1f5f9;
+  /* --b-400 روشن: مرز ورودی‌ها باید ≥۳:۱ باشد؛ #7d8da8 روی سفید ~۳٫۴:۱ */
+  --b-100: #f1f5f9; --b-200: #e2e8f0; --b-300: #cbd5e1; --b-400: #7d8da8;
   --header-bg: #0f172a;       /* slate-900 */
   --header-text: #ffffff;
   /* ── توکن ارتفاع سربرگ چسبان (منبع واحد، نقشهٔ دسکتاپ P1-1) ──
@@ -129,8 +157,10 @@ body { @apply bg-slate-100 text-slate-800 font-sans; }
   --bg-tertiary: #1e293b;     /* slate-800 */
   --bg-muted: #334155;        /* slate-700 */
   --t-900: #f8fafc; --t-800: #f1f5f9; --t-700: #e2e8f0; --t-600: #cbd5e1; --t-500: #94a3b8;
-  --t-400: #64748b; --t-300: #cbd5e1; --t-200: #e2e8f0; --t-100: #f1f5f9;
-  --b-100: #334155; --b-200: #334155; --b-300: #475569; --b-400: #64748b;
+  /* --t-400 تاریک: #64748b روی slate-800 فقط ~۳٫۱:۱ بود؛ #94a3b8 به ~۵٫۷:۱ می‌رسد */
+  --t-400: #94a3b8; --t-300: #cbd5e1; --t-200: #e2e8f0; --t-100: #f1f5f9;
+  /* --b-200 تاریک: مرز کارت/ورودی روی slate-800 باید ≥۳:۱ باشد (#64748b ≈ ۳٫۱:۱؛ قبلاً #334155 ≈ ۱٫۴:۱) */
+  --b-100: #334155; --b-200: #64748b; --b-300: #475569; --b-400: #64748b;
   --header-bg: #020617;       /* slate-950 */
   --header-text: #f8fafc;
   --accent-bg: #1e3a5f;       /* blue-900 */
@@ -141,17 +171,16 @@ body { @apply bg-slate-100 text-slate-800 font-sans; }
 /* Apply CSS variables to common elements */
 body { background-color: var(--bg-primary); color: var(--t-800); }
 .card { background-color: var(--bg-secondary); border-color: var(--b-200); }
-input, select, textarea { background-color: var(--bg-secondary); color: var(--t-800); border-color: var(--b-200); }
+input, select, textarea { background-color: var(--bg-secondary); color: var(--t-800); border-color: var(--b-400); }
 input:focus, select:focus, textarea:focus { border-color: var(--accent-text); box-shadow: 0 0 0 2px var(--accent-bg); }
 /* پس‌زمینه‌ها */
 .bg-white { background-color: var(--bg-secondary) !important; }
 .bg-slate-50 { background-color: var(--bg-tertiary) !important; }
 .bg-slate-100 { background-color: var(--bg-primary) !important; }
-.bg-slate-200 { background-color: var(--bg-muted) !important; }
-.bg-slate-300 { background-color: var(--bg-muted) !important; }
+.bg-slate-200, .bg-slate-300 { background-color: var(--bg-muted) !important; }
 .bg-slate-900 { background-color: var(--header-bg) !important; }
 /* متن‌های خاکستری */
-.text-slate-900 { color: var(--t-900) !important; }
+.text-slate-900, .text-black { color: var(--t-900) !important; }
 .text-slate-800 { color: var(--t-800) !important; }
 .text-slate-700 { color: var(--t-700) !important; }
 .text-slate-600 { color: var(--t-600) !important; }
@@ -161,66 +190,113 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
 .text-slate-200 { color: var(--t-200) !important; }
 .text-slate-100 { color: var(--t-100) !important; }
 .text-white { color: var(--header-text) !important; }
-.text-black { color: var(--t-900) !important; }
 /* مرزها */
 .border-slate-100 { border-color: var(--b-100) !important; }
 .border-slate-200 { border-color: var(--b-200) !important; }
 .border-slate-300 { border-color: var(--b-300) !important; }
-.border-slate-400 { border-color: var(--b-400) !important; }
-.border-slate-500 { border-color: var(--b-400) !important; }
+.border-slate-400, .border-slate-500 { border-color: var(--b-400) !important; }
 .border-slate-800 { border-color: #475569 !important; }
 /* ورودی/انتخابِ غیرفعال: تیلویند پس‌زمینهٔ روشنِ slate-100 می‌دهد که در
    دارک‌مود با متنِ روشن ناخوانا می‌شود (مثل سازندهٔ آزمونِ منتشرشده). */
-.dark .disabled\:bg-slate-100:disabled { background-color: #334155 !important; color: var(--t-700); }
-.dark .disabled\:bg-slate-50:disabled { background-color: #1e293b !important; color: var(--t-600); }
-.dark .disabled\:bg-slate-200:disabled { background-color: #475569 !important; }
+.dark .disabled\:bg-slate-100:disabled { background-color: #334155; color: var(--t-700); }
+.dark .disabled\:bg-slate-50:disabled { background-color: #1e293b; color: var(--t-600); }
+.dark .disabled\:bg-slate-200:disabled,
+.dark .hover\:bg-slate-200:hover,
+.dark .hover\:bg-slate-700:hover,
+.dark .hover\:bg-gray-200:hover { background-color: #475569; }
 /* متن‌های رنگی تیره ⇒ در دارک‌مود روشن‌تر */
-.dark .text-emerald-700, .dark .text-emerald-800 { color: #6ee7b7 !important; }
-.dark .text-emerald-600 { color: #34d399 !important; }
-.dark .text-indigo-700, .dark .text-indigo-800 { color: #a5b4fc !important; }
-.dark .text-indigo-900 { color: #e0e7ff !important; }
-.dark .text-indigo-600 { color: #818cf8 !important; }
-.dark .text-amber-700, .dark .text-amber-800 { color: #fcd34d !important; }
-.dark .text-amber-600 { color: #fbbf24 !important; }
-.dark .text-rose-700, .dark .text-rose-800 { color: #fda4af !important; }
+.dark .text-emerald-700, .dark .text-emerald-800,
+.dark .text-emerald-900, .dark .text-emerald-950,
+.dark .hover\:text-emerald-700:hover { color: #6ee7b7; }
+.dark .text-emerald-600 { color: #34d399; }
+.dark .text-indigo-700, .dark .text-indigo-800,
+.dark .hover\:text-indigo-900:hover,
+.dark .text-indigo-950 { color: #a5b4fc; }
+.dark .text-indigo-900 { color: #e0e7ff; }
+.dark .text-indigo-600 { color: #818cf8; }
+.dark .text-amber-700, .dark .text-amber-800,
+.dark .text-amber-900, .dark .text-amber-950 { color: #fcd34d; }
+.dark .text-amber-600 { color: #fbbf24; }
+.dark .text-rose-700, .dark .text-rose-800,
+.dark .text-rose-900, .dark .text-rose-950 { color: #fda4af; }
 .dark .text-rose-600 { color: #fb7185 !important; }
-.dark .text-red-700, .dark .text-red-800 { color: #fca5a5 !important; }
-.dark .text-red-600 { color: #f87171 !important; }
-.dark .text-sky-700, .dark .text-sky-800 { color: #7dd3fc !important; }
-.dark .text-blue-700 { color: #93c5fd !important; }
-.dark .text-purple-700, .dark .text-purple-800 { color: #c4b5fd !important; }
-.dark .text-teal-700, .dark .text-teal-800 { color: #5eead4 !important; }
-.dark .text-orange-700 { color: #fdba74 !important; }
-.dark .text-green-800 { color: #86efac !important; }
-.dark .text-cyan-800 { color: #67e8f9 !important; }
+.dark .text-red-700, .dark .text-red-800,
+.dark .text-red-900, .dark .text-red-950 { color: #fca5a5; }
+.dark .text-red-600 { color: #f87171; }
+.dark .text-sky-700, .dark .text-sky-800,
+.dark .text-sky-900, .dark .text-sky-950 { color: #7dd3fc; }
+.dark .text-blue-700,
+.dark .text-blue-900 { color: #93c5fd; }
+.dark .text-purple-700, .dark .text-purple-800,
+.dark .text-purple-900, .dark .text-purple-950,
+.dark .text-violet-700, .dark .text-violet-800, .dark .text-violet-900 { color: #c4b5fd; }
+.dark .text-teal-700, .dark .text-teal-800,
+.dark .text-teal-900, .dark .text-teal-950 { color: #5eead4; }
+.dark .text-orange-700,
+.dark .text-orange-900, .dark .text-orange-950 { color: #fdba74; }
+.dark .text-green-800,
+.dark .text-green-900, .dark .text-green-950 { color: #86efac; }
+.dark .text-cyan-800,
+.dark .text-cyan-900 { color: #67e8f9; }
 /* ایندیگو در دارک‌مود روشن‌تر برای کنتراست */
-.dark .bg-indigo-700 { background-color: #3b82f6 !important; }
-.dark .hover\:bg-indigo-600:hover { background-color: #2563eb !important; }
+.dark .bg-indigo-700 { background-color: #3b82f6; }
+.dark .hover\:bg-indigo-600:hover { background-color: #2563eb; }
 /* هاورهای روشن ⇒ تیره در دارک‌مود */
-.dark .hover\:bg-slate-50:hover { background-color: #1e293b !important; }
-.dark .hover\:bg-slate-100:hover { background-color: #334155 !important; }
-.dark .hover\:bg-slate-200:hover { background-color: #475569 !important; }
-.dark .hover\:bg-indigo-50:hover { background-color: #312e81 !important; }
-.dark .hover\:bg-indigo-100:hover { background-color: #3730a3 !important; }
-.dark .hover\:bg-emerald-50:hover { background-color: #064e3b !important; }
-.dark .hover\:bg-emerald-200:hover { background-color: #065f46 !important; }
-.dark .hover\:bg-amber-100:hover { background-color: #78350f !important; }
-.dark .hover\:bg-amber-200:hover { background-color: #92400e !important; }
-.dark .hover\:bg-rose-100:hover { background-color: #881337 !important; }
-.dark .hover\:bg-red-100:hover { background-color: #7f1d1d !important; }
-.dark .hover\:bg-slate-700:hover { background-color: #475569 !important; }
-.dark .hover\:bg-slate-800:hover { background-color: #334155 !important; }
-.dark .hover\:bg-slate-900:hover { background-color: #1e293b !important; }
-.dark .hover\:bg-indigo-800:hover { background-color: #4f46e5 !important; }
-.dark .hover\:bg-indigo-950:hover { background-color: #3730a3 !important; }
-.dark .hover\:bg-emerald-700:hover { background-color: #10b981 !important; }
-.dark .hover\:bg-emerald-800:hover { background-color: #059669 !important; }
-.dark .hover\:bg-amber-700:hover { background-color: #f59e0b !important; }
-.dark .hover\:bg-rose-700:hover { background-color: #f43f5e !important; }
-.dark .hover\:text-slate-900:hover { color: #f1f5f9 !important; }
-.dark .hover\:text-indigo-900:hover { color: #a5b4fc !important; }
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-900:hover,
+.dark .bg-white\/60, .dark .bg-white\/90,
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50\/60,
+.dark .bg-slate-50\/70,
+.dark .bg-gray-50,
+.dark .bg-gray-100,
+.dark .bg-gray-50\/70, .dark .bg-gray-50\/80, .dark .bg-gray-100\/70, .dark .bg-gray-100\/80,
+.dark .bg-slate-50\/95,
+.dark .focus\:bg-white:focus { background-color: #1e293b; }
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-slate-800:hover,
+.dark .bg-slate-100\/60, .dark .bg-slate-100\/70, .dark .bg-slate-100\/80,
+.dark .bg-gray-200,
+.dark .hover\:bg-gray-50:hover,
+.dark .hover\:bg-gray-100:hover,
+.dark .bg-slate-100\/95 { background-color: #334155; }
+.dark .hover\:bg-indigo-50:hover,
+.dark .bg-indigo-100,
+.dark .bg-indigo-50\/80 { background-color: #312e81; }
+.dark .hover\:bg-indigo-100:hover,
+.dark .hover\:bg-indigo-950:hover,
+.dark .bg-indigo-200 { background-color: #3730a3; }
+.dark .hover\:bg-emerald-50:hover,
+.dark .bg-emerald-100,
+.dark .bg-emerald-50\/80,
+.dark .bg-emerald-100\/70 { background-color: #064e3b; }
+.dark .hover\:bg-emerald-200:hover,
+.dark .bg-emerald-200,
+.dark .hover\:bg-emerald-100:hover { background-color: #065f46; }
+.dark .hover\:bg-amber-100:hover,
+.dark .bg-amber-100,
+.dark .bg-amber-50\/80,
+.dark .hover\:bg-amber-50:hover { background-color: #78350f; }
+.dark .hover\:bg-amber-200:hover,
+.dark .bg-amber-200 { background-color: #92400e; }
+.dark .hover\:bg-rose-100:hover,
+.dark .bg-rose-100,
+.dark .bg-rose-50\/80,
+.dark .hover\:bg-rose-50:hover { background-color: #881337; }
+.dark .hover\:bg-red-100:hover,
+.dark .bg-red-100,
+.dark .bg-red-50\/80,
+.dark .hover\:bg-red-50:hover { background-color: #7f1d1d; }
+.dark .hover\:bg-indigo-800:hover { background-color: #4f46e5; }
+.dark .hover\:bg-emerald-700:hover { background-color: #10b981; }
+.dark .hover\:bg-emerald-800:hover { background-color: #059669; }
+.dark .hover\:bg-amber-700:hover { background-color: #f59e0b; }
+.dark .hover\:bg-rose-700:hover { background-color: #f43f5e; }
+.dark .hover\:text-slate-900:hover,
+.dark .text-gray-900,
+.dark .text-gray-800 { color: #f1f5f9; }
 /* دکمه ثانویه در دارک‌مود */
-.dark .btn-ghost { background-color: #334155 !important; color: #e2e8f0 !important; }
+.dark .btn-ghost { background-color: #334155; color: #e2e8f0; }
 
 /* ─────────────────────────────────────────────────────────────
    دارک‌مود — پس‌زمینه‌های رنگیِ روشن (tintها) + متن‌های تیرهٔ ۹۰۰
@@ -230,176 +306,136 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
    حالا هر tint روشن به پلهٔ تیرهٔ متناظر می‌رود و متن ۹۰۰ نیز روشن.
    ───────────────────────────────────────────────────────────── */
 /* ── خاکستری/سفید نیمه‌شفاف و tintهای پرکاربرد با opacity ── */
-.dark .bg-white\/70, .dark .bg-white\/80, .dark .bg-white\/50, .dark .bg-white\/60, .dark .bg-white\/90 { background-color: #1e293b !important; }
-.dark .bg-slate-50\/50 { background-color: #1e293b !important; }
-.dark .bg-slate-50\/60 { background-color: #1e293b !important; }
-.dark .bg-slate-50\/70 { background-color: #1e293b !important; }
-.dark .bg-slate-100\/60, .dark .bg-slate-100\/70, .dark .bg-slate-100\/80 { background-color: #334155 !important; }
 
 /* ── متن‌های تیره ۹۰۰/۹۵۰ ⇒ روشن در دارک ── */
-.dark .text-emerald-900, .dark .text-emerald-950 { color: #6ee7b7 !important; }
-.dark .text-indigo-900, .dark .text-indigo-950 { color: #a5b4fc !important; }
-.dark .text-amber-900, .dark .text-amber-950 { color: #fcd34d !important; }
-.dark .text-rose-900, .dark .text-rose-950 { color: #fda4af !important; }
-.dark .text-red-900, .dark .text-red-950 { color: #fca5a5 !important; }
-.dark .text-sky-900, .dark .text-sky-950 { color: #7dd3fc !important; }
-.dark .text-blue-900 { color: #93c5fd !important; }
-.dark .text-purple-900, .dark .text-purple-950 { color: #c4b5fd !important; }
-.dark .text-teal-900, .dark .text-teal-950 { color: #5eead4 !important; }
-.dark .text-orange-900, .dark .text-orange-950 { color: #fdba74 !important; }
-.dark .text-green-900, .dark .text-green-950 { color: #86efac !important; }
-.dark .text-cyan-900 { color: #67e8f9 !important; }
-.dark .text-yellow-900 { color: #fde047 !important; }
-.dark .text-lime-900 { color: #bef264 !important; }
-.dark .text-fuchsia-900, .dark .text-fuchsia-950 { color: #f0abfc !important; }
-.dark .text-pink-900, .dark .text-pink-950 { color: #f9a8d4 !important; }
+.dark .text-yellow-900 { color: #fde047; }
+.dark .text-lime-900 { color: #bef264; }
+.dark .text-fuchsia-900, .dark .text-fuchsia-950 { color: #f0abfc; }
+.dark .text-pink-900, .dark .text-pink-950 { color: #f9a8d4; }
 
 /* ── tintهای روشن (۵۰/۱۰۰/۲۰۰) ⇒ پله‌های تیرهٔ متناظر ── */
-.dark .bg-emerald-50 { background-color: #022c22 !important; }
-.dark .bg-emerald-100 { background-color: #064e3b !important; }
-.dark .bg-emerald-200 { background-color: #065f46 !important; }
-.dark .bg-emerald-50\/50 { background-color: rgba(6, 78, 59, 0.6) !important; }
-.dark .bg-emerald-50\/60 { background-color: rgba(6, 78, 59, 0.7) !important; }
-.dark .bg-emerald-50\/70 { background-color: rgba(6, 78, 59, 0.8) !important; }
-.dark .bg-emerald-50\/80 { background-color: #064e3b !important; }
-.dark .bg-emerald-100\/70 { background-color: #064e3b !important; }
+.dark .bg-emerald-50 { background-color: #022c22; }
+.dark .bg-emerald-50\/50 { background-color: rgba(6, 78, 59, 0.6); }
+.dark .bg-emerald-50\/60,
+.dark .hover\:bg-emerald-50\/60:hover { background-color: rgba(6, 78, 59, 0.7); }
+.dark .bg-emerald-50\/70 { background-color: rgba(6, 78, 59, 0.8); }
 
 .dark .bg-indigo-50 { background-color: #1e1b4b !important; }
-.dark .bg-indigo-100 { background-color: #312e81 !important; }
-.dark .bg-indigo-200 { background-color: #3730a3 !important; }
-.dark .bg-indigo-50\/50 { background-color: rgba(49, 46, 129, 0.6) !important; }
-.dark .bg-indigo-50\/60 { background-color: rgba(49, 46, 129, 0.7) !important; }
-.dark .bg-indigo-50\/70 { background-color: rgba(49, 46, 129, 0.8) !important; }
-.dark .bg-indigo-50\/80 { background-color: #312e81 !important; }
+.dark .bg-indigo-50\/50 { background-color: rgba(49, 46, 129, 0.6); }
+.dark .bg-indigo-50\/60 { background-color: rgba(49, 46, 129, 0.7); }
+.dark .bg-indigo-50\/70 { background-color: rgba(49, 46, 129, 0.8); }
 
-.dark .bg-amber-50 { background-color: #451a03 !important; }
-.dark .bg-amber-100 { background-color: #78350f !important; }
-.dark .bg-amber-200 { background-color: #92400e !important; }
-.dark .bg-amber-50\/50 { background-color: rgba(120, 53, 15, 0.6) !important; }
-.dark .bg-amber-50\/60 { background-color: rgba(120, 53, 15, 0.7) !important; }
-.dark .bg-amber-50\/70 { background-color: rgba(120, 53, 15, 0.8) !important; }
-.dark .bg-amber-50\/80 { background-color: #78350f !important; }
+.dark .bg-amber-50 { background-color: #451a03; }
+.dark .bg-amber-50\/50 { background-color: rgba(120, 53, 15, 0.6); }
+.dark .bg-amber-50\/60 { background-color: rgba(120, 53, 15, 0.7); }
+.dark .bg-amber-50\/70 { background-color: rgba(120, 53, 15, 0.8); }
 
-.dark .bg-rose-50 { background-color: #4c0519 !important; }
-.dark .bg-rose-100 { background-color: #881337 !important; }
-.dark .bg-rose-200 { background-color: #9f1239 !important; }
-.dark .bg-rose-50\/50 { background-color: rgba(136, 19, 55, 0.6) !important; }
-.dark .bg-rose-50\/60 { background-color: rgba(136, 19, 55, 0.7) !important; }
-.dark .bg-rose-50\/70 { background-color: rgba(136, 19, 55, 0.8) !important; }
-.dark .bg-rose-50\/80 { background-color: #881337 !important; }
+.dark .bg-rose-50 { background-color: #4c0519; }
+.dark .bg-rose-200,
+.dark .hover\:bg-rose-200:hover { background-color: #9f1239; }
+.dark .bg-rose-50\/50 { background-color: rgba(136, 19, 55, 0.6); }
+.dark .bg-rose-50\/60 { background-color: rgba(136, 19, 55, 0.7); }
+.dark .bg-rose-50\/70 { background-color: rgba(136, 19, 55, 0.8); }
 
-.dark .bg-red-50 { background-color: #450a0a !important; }
-.dark .bg-red-100 { background-color: #7f1d1d !important; }
-.dark .bg-red-200 { background-color: #991b1b !important; }
-.dark .bg-red-50\/50 { background-color: rgba(127, 29, 29, 0.6) !important; }
-.dark .bg-red-50\/60 { background-color: rgba(127, 29, 29, 0.7) !important; }
-.dark .bg-red-50\/70 { background-color: rgba(127, 29, 29, 0.8) !important; }
-.dark .bg-red-50\/80 { background-color: #7f1d1d !important; }
+.dark .bg-red-50 { background-color: #450a0a; }
+.dark .bg-red-200 { background-color: #991b1b; }
+.dark .bg-red-50\/50 { background-color: rgba(127, 29, 29, 0.6); }
+.dark .bg-red-50\/60 { background-color: rgba(127, 29, 29, 0.7); }
+.dark .bg-red-50\/70 { background-color: rgba(127, 29, 29, 0.8); }
 
-.dark .bg-sky-50 { background-color: #082f49 !important; }
-.dark .bg-sky-100 { background-color: #0c4a6e !important; }
-.dark .bg-sky-200 { background-color: #075985 !important; }
-.dark .bg-sky-50\/70 { background-color: #0c4a6e !important; }
+.dark .bg-sky-50 { background-color: #082f49; }
+.dark .bg-sky-100,
+.dark .bg-sky-50\/70 { background-color: #0c4a6e; }
+.dark .bg-sky-200 { background-color: #075985; }
 
-.dark .bg-blue-50 { background-color: #172554 !important; }
-.dark .bg-blue-100 { background-color: #1e3a8a !important; }
-.dark .bg-blue-200 { background-color: #1e40af !important; }
-.dark .bg-blue-50\/70 { background-color: #1e3a8a !important; }
+.dark .bg-blue-50 { background-color: #172554; }
+.dark .bg-blue-100,
+.dark .bg-blue-50\/70 { background-color: #1e3a8a; }
+.dark .bg-blue-200 { background-color: #1e40af; }
 
-.dark .bg-purple-50 { background-color: #2e1065 !important; }
-.dark .bg-purple-100 { background-color: #4c1d95 !important; }
-.dark .bg-purple-200 { background-color: #6d28d9 !important; }
-.dark .bg-purple-50\/70 { background-color: #4c1d95 !important; }
+.dark .bg-purple-50,
+.dark .bg-violet-50 { background-color: #2e1065; }
+.dark .bg-purple-100,
+.dark .bg-purple-50\/70,
+.dark .bg-violet-100 { background-color: #4c1d95; }
+.dark .bg-purple-200 { background-color: #6d28d9; }
 
-.dark .bg-teal-50 { background-color: #042f2e !important; }
-.dark .bg-teal-100 { background-color: #134e4a !important; }
-.dark .bg-teal-200 { background-color: #0f766e !important; }
-.dark .bg-teal-50\/70 { background-color: #134e4a !important; }
+.dark .bg-teal-50 { background-color: #042f2e; }
+.dark .bg-teal-100,
+.dark .bg-teal-50\/70 { background-color: #134e4a; }
+.dark .bg-teal-200 { background-color: #0f766e; }
 
-.dark .bg-orange-50 { background-color: #431407 !important; }
-.dark .bg-orange-100 { background-color: #7c2d12 !important; }
-.dark .bg-orange-200 { background-color: #9a3412 !important; }
+.dark .bg-orange-50 { background-color: #431407; }
+.dark .bg-orange-100 { background-color: #7c2d12; }
+.dark .bg-orange-200 { background-color: #9a3412; }
 
-.dark .bg-green-50 { background-color: #052e16 !important; }
-.dark .bg-green-100 { background-color: #14532d !important; }
-.dark .bg-green-200 { background-color: #166534 !important; }
+.dark .bg-green-50 { background-color: #052e16; }
+.dark .bg-green-100 { background-color: #14532d; }
+.dark .bg-green-200 { background-color: #166534; }
 
-.dark .bg-cyan-50 { background-color: #083344 !important; }
-.dark .bg-cyan-100 { background-color: #164e63 !important; }
-.dark .bg-cyan-200 { background-color: #155e75 !important; }
+.dark .bg-cyan-50 { background-color: #083344; }
+.dark .bg-cyan-100 { background-color: #164e63; }
+.dark .bg-cyan-200 { background-color: #155e75; }
 
-.dark .bg-yellow-50 { background-color: #422006 !important; }
-.dark .bg-yellow-100 { background-color: #713f12 !important; }
-.dark .bg-yellow-200 { background-color: #854d0e !important; }
+.dark .bg-yellow-50 { background-color: #422006; }
+.dark .bg-yellow-100 { background-color: #713f12; }
+.dark .bg-yellow-200 { background-color: #854d0e; }
 
-.dark .bg-lime-50 { background-color: #1a2e05 !important; }
-.dark .bg-lime-100 { background-color: #365314 !important; }
-.dark .bg-lime-200 { background-color: #4d7c0f !important; }
+.dark .bg-lime-50 { background-color: #1a2e05; }
+.dark .bg-lime-100 { background-color: #365314; }
+.dark .bg-lime-200 { background-color: #4d7c0f; }
 
-.dark .bg-fuchsia-50 { background-color: #4a044e !important; }
-.dark .bg-fuchsia-100 { background-color: #701a75 !important; }
+.dark .bg-fuchsia-50 { background-color: #4a044e; }
+.dark .bg-fuchsia-100 { background-color: #701a75; }
 /* ── ایست‌های گرادیان سفید (from-white / to-slate-50/100) ──
    background-image گرادیان روی background-colorِ remapشده می‌نشیند، پس بدون
    این نگاشت کارت‌های `bg-gradient-to-b from-white to-slate-100` در دارک‌مود
    سفید می‌ماندند درحالی‌که متنشان روشن می‌شد (متن نامرئی). */
 .dark .from-white {
-  --tw-gradient-from: #1e293b var(--tw-gradient-from-position) !important;
-  --tw-gradient-to: rgb(30 41 59 / 0) var(--tw-gradient-to-position) !important;
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+  --tw-gradient-from: #1e293b var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(30 41 59 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
 }
 .dark .to-slate-50 {
-  --tw-gradient-to: #1e293b var(--tw-gradient-to-position) !important;
+  --tw-gradient-to: #1e293b var(--tw-gradient-to-position);
 }
 .dark .to-slate-100 {
-  --tw-gradient-to: #0f172a var(--tw-gradient-to-position) !important;
+  --tw-gradient-to: #0f172a var(--tw-gradient-to-position);
 }
-.dark .bg-fuchsia-200 { background-color: #a21caf !important; }
+.dark .bg-fuchsia-200 { background-color: #a21caf; }
 
-.dark .bg-pink-50 { background-color: #500724 !important; }
-.dark .bg-pink-100 { background-color: #831843 !important; }
-.dark .bg-pink-200 { background-color: #9d174d !important; }
+.dark .bg-pink-50 { background-color: #500724; }
+.dark .bg-pink-100 { background-color: #831843; }
+.dark .bg-pink-200 { background-color: #9d174d; }
 
 /* ── مرزهای رنگی روشن ⇒ تیره در دارک ── */
-.dark .border-emerald-200 { border-color: #065f46 !important; }
-.dark .border-emerald-300 { border-color: #047857 !important; }
-.dark .border-indigo-200 { border-color: #3730a3 !important; }
-.dark .border-indigo-300 { border-color: #4338ca !important; }
-.dark .border-amber-200 { border-color: #92400e !important; }
-.dark .border-amber-300 { border-color: #b45309 !important; }
-.dark .border-rose-200 { border-color: #9f1239 !important; }
-.dark .border-rose-300 { border-color: #be123c !important; }
+.dark .border-emerald-200 { border-color: #065f46; }
+.dark .border-emerald-300 { border-color: #047857; }
+.dark .border-indigo-200 { border-color: #3730a3; }
+.dark .border-indigo-300 { border-color: #4338ca; }
+.dark .border-amber-200 { border-color: #92400e; }
+.dark .border-amber-300 { border-color: #b45309; }
+.dark .border-rose-200 { border-color: #9f1239; }
+.dark .border-rose-300 { border-color: #be123c; }
 .dark .border-red-200 { border-color: #991b1b !important; }
-.dark .border-red-300 { border-color: #b91c1c !important; }
-.dark .border-sky-200 { border-color: #075985 !important; }
-.dark .border-blue-200 { border-color: #1e40af !important; }
-.dark .border-purple-200 { border-color: #6d28d9 !important; }
-.dark .border-teal-200 { border-color: #0f766e !important; }
-.dark .border-orange-200 { border-color: #9a3412 !important; }
+.dark .border-red-300 { border-color: #b91c1c; }
+.dark .border-sky-200 { border-color: #075985; }
+.dark .border-blue-200 { border-color: #1e40af; }
+.dark .border-purple-200,
+.dark .border-violet-200 { border-color: #6d28d9; }
+.dark .border-teal-200 { border-color: #0f766e; }
+.dark .border-orange-200 { border-color: #9a3412; }
 
 /* ── رد شدنی برای دارک: هاور/فعال tintها ── */
-.dark .hover\:bg-indigo-50:hover { background-color: #312e81 !important; }
-.dark .hover\:bg-emerald-50:hover { background-color: #064e3b !important; }
-.dark .hover\:bg-amber-50:hover { background-color: #78350f !important; }
-.dark .hover\:bg-rose-50:hover { background-color: #881337 !important; }
-.dark .hover\:bg-red-50:hover { background-color: #7f1d1d !important; }
 
 /* ── gray (به‌جای slate در برخی کامپوننت‌ها) در دارک ── */
-.dark .bg-gray-50 { background-color: #1e293b !important; }
-.dark .bg-gray-100 { background-color: #1e293b !important; }
-.dark .bg-gray-200 { background-color: #334155 !important; }
-.dark .bg-gray-50\/70, .dark .bg-gray-50\/80, .dark .bg-gray-100\/70, .dark .bg-gray-100\/80 { background-color: #1e293b !important; }
-.dark .text-gray-900 { color: #f1f5f9 !important; }
-.dark .text-gray-800 { color: #f1f5f9 !important; }
-.dark .text-gray-700 { color: #e2e8f0 !important; }
-.dark .text-gray-600 { color: #cbd5e1 !important; }
-.dark .text-gray-500 { color: #94a3b8 !important; }
-.dark .text-gray-400 { color: #64748b !important; }
-.dark .border-gray-200 { border-color: #334155 !important; }
-.dark .border-gray-300 { border-color: #475569 !important; }
-.dark .border-gray-100 { border-color: #334155 !important; }
-.dark .hover\:bg-gray-50:hover { background-color: #334155 !important; }
-.dark .hover\:bg-gray-100:hover { background-color: #334155 !important; }
-.dark .hover\:bg-gray-200:hover { background-color: #475569 !important; }
+.dark .text-gray-700 { color: #e2e8f0; }
+.dark .text-gray-600 { color: #cbd5e1; }
+.dark .text-gray-500 { color: #94a3b8; }
+.dark .text-gray-400 { color: #64748b; }
+.dark .border-gray-200,
+.dark .border-gray-100 { border-color: #334155; }
+.dark .border-gray-300 { border-color: #475569; }
 
 /* ─────────────────────────────────────────────────────────────
     دارک‌مود — ایست‌های گرادیان کارت‌های KPI/داک مالی
@@ -407,45 +443,34 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
     انتهای گرادیان روشن می‌ماند ولی متنِ remapشده روشن می‌شود
     («متن نامرئی»). انتهای روشن ⇒ پلهٔ تیرهٔ همان خانواده.
     ───────────────────────────────────────────────────────────── */
-.dark .to-white { --tw-gradient-to: #1e293b var(--tw-gradient-to-position) !important; }
-.dark .from-slate-50 { --tw-gradient-from: #1e293b var(--tw-gradient-from-position) !important; }
-.dark .from-rose-50 { --tw-gradient-from: #4c0519 var(--tw-gradient-from-position) !important; }
-.dark .from-violet-50 { --tw-gradient-from: #2e1065 var(--tw-gradient-from-position) !important; }
-.dark .from-indigo-50 { --tw-gradient-from: #1e1b4b var(--tw-gradient-from-position) !important; }
-.dark .from-emerald-50 { --tw-gradient-from: #022c22 var(--tw-gradient-from-position) !important; }
-.dark .from-amber-50 { --tw-gradient-from: #451a03 var(--tw-gradient-from-position) !important; }
-.dark .from-sky-50 { --tw-gradient-from: #082f49 var(--tw-gradient-from-position) !important; }
-.dark .from-rose-100 { --tw-gradient-from: #881337 var(--tw-gradient-from-position) !important; }
-.dark .from-emerald-100 { --tw-gradient-from: #064e3b var(--tw-gradient-from-position) !important; }
-.dark .to-emerald-50\/60 { --tw-gradient-to: #022c22 var(--tw-gradient-to-position) !important; }
-.dark .to-indigo-50\/60 { --tw-gradient-to: #1e1b4b var(--tw-gradient-to-position) !important; }
-.dark .to-violet-50\/60 { --tw-gradient-to: #2e1065 var(--tw-gradient-to-position) !important; }
-.dark .to-slate-50\/60 { --tw-gradient-to: #1e293b var(--tw-gradient-to-position) !important; }
-.dark .to-amber-50\/60 { --tw-gradient-to: #451a03 var(--tw-gradient-to-position) !important; }
-.dark .to-sky-50\/60 { --tw-gradient-to: #082f49 var(--tw-gradient-to-position) !important; }
-.dark .to-teal-50\/60 { --tw-gradient-to: #042f2e var(--tw-gradient-to-position) !important; }
-.dark .to-rose-50\/60 { --tw-gradient-to: #4c0519 var(--tw-gradient-to-position) !important; }
+.dark .to-white,
+.dark .to-slate-50\/60 { --tw-gradient-to: #1e293b var(--tw-gradient-to-position); }
+.dark .from-slate-50 { --tw-gradient-from: #1e293b var(--tw-gradient-from-position); }
+.dark .from-rose-50 { --tw-gradient-from: #4c0519 var(--tw-gradient-from-position); }
+.dark .from-violet-50 { --tw-gradient-from: #2e1065 var(--tw-gradient-from-position); }
+.dark .from-indigo-50 { --tw-gradient-from: #1e1b4b var(--tw-gradient-from-position); }
+.dark .from-emerald-50 { --tw-gradient-from: #022c22 var(--tw-gradient-from-position); }
+.dark .from-amber-50 { --tw-gradient-from: #451a03 var(--tw-gradient-from-position); }
+.dark .from-sky-50 { --tw-gradient-from: #082f49 var(--tw-gradient-from-position); }
+.dark .from-rose-100 { --tw-gradient-from: #881337 var(--tw-gradient-from-position); }
+.dark .from-emerald-100 { --tw-gradient-from: #064e3b var(--tw-gradient-from-position); }
+.dark .to-emerald-50\/60 { --tw-gradient-to: #022c22 var(--tw-gradient-to-position); }
+.dark .to-indigo-50\/60 { --tw-gradient-to: #1e1b4b var(--tw-gradient-to-position); }
+.dark .to-violet-50\/60 { --tw-gradient-to: #2e1065 var(--tw-gradient-to-position); }
+.dark .to-amber-50\/60 { --tw-gradient-to: #451a03 var(--tw-gradient-to-position); }
+.dark .to-sky-50\/60 { --tw-gradient-to: #082f49 var(--tw-gradient-to-position); }
+.dark .to-teal-50\/60 { --tw-gradient-to: #042f2e var(--tw-gradient-to-position); }
+.dark .to-rose-50\/60 { --tw-gradient-to: #4c0519 var(--tw-gradient-to-position); }
 
 /* ── دارک‌مود: variantهای پس‌زمینه/هاور که نگاشت پایه نمی‌پوشاند
       (کلاس variant اسم جدا دارد: `.bg-slate-50\/95` از `.bg-slate-50` متمایز است) ── */
-.dark .bg-slate-50\/95 { background-color: #1e293b !important; }
-.dark .bg-slate-100\/95 { background-color: #334155 !important; }
-.dark .hover\:bg-emerald-50\/40:hover { background-color: rgba(6, 78, 59, 0.5) !important; }
-.dark .hover\:bg-emerald-50\/60:hover { background-color: rgba(6, 78, 59, 0.7) !important; }
-.dark .hover\:bg-emerald-100:hover { background-color: #065f46 !important; }
-.dark .focus\:bg-white:focus { background-color: #1e293b !important; }
-.dark .hover\:text-emerald-700:hover { color: #6ee7b7 !important; }
+.dark .hover\:bg-emerald-50\/40:hover { background-color: rgba(6, 78, 59, 0.5); }
 
 /* ── دارک‌مود: خانوادهٔ violet (جای purple گذاشته شده بود) + مرزهای جاافتادهٔ کاشی‌ها ── */
-.dark .text-violet-700, .dark .text-violet-800, .dark .text-violet-900 { color: #c4b5fd !important; }
-.dark .bg-violet-50 { background-color: #2e1065 !important; }
-.dark .bg-violet-100 { background-color: #4c1d95 !important; }
-.dark .bg-violet-200 { background-color: #5b21b6 !important; }
-.dark .border-violet-200 { border-color: #6d28d9 !important; }
-.dark .border-violet-300 { border-color: #7c3aed !important; }
-.dark .border-sky-300 { border-color: #0284c7 !important; }
-.dark .border-teal-300 { border-color: #0d9488 !important; }
-.dark .hover\:bg-rose-200:hover { background-color: #9f1239 !important; }
+.dark .bg-violet-200 { background-color: #5b21b6; }
+.dark .border-violet-300 { border-color: #7c3aed; }
+.dark .border-sky-300 { border-color: #0284c7; }
+.dark .border-teal-300 { border-color: #0d9488; }
 
 /* کارتِ پایه — پرکاربردترین سطحِ سامانه (۴۰۰+ کاربرد).
    ⚠ باگِ رفع‌شده: `@apply bg-white` رنگِ **ثابتِ سفید** تولید می‌کرد و چون این
@@ -460,6 +485,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
   box-shadow: var(--ui-shadow-2);
 }
 .btn { @apply inline-flex items-center justify-center gap-1 rounded-xl px-4 py-2 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed; }
+/* کف لمسی دسکتاپ برای همهٔ دکمه‌های استاندارد (حتی با !py-1 در محل مصرف) */
+.btn { min-height: 36px; }
 .btn-primary { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
 .btn-ghost { @apply btn bg-slate-100 text-slate-700 hover:bg-slate-200; }
 .badge { @apply inline-block rounded-full px-2.5 py-0.5 text-xs font-medium; }
@@ -506,16 +533,25 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
 }
 /* حلقهٔ فوکوسِ .input عمداً داخل @layer components تعریف شد (بالاتر). */
 
-/* ── کف تایپوگرافی دسکتاپ (نقشهٔ دسکتاپ P1-2) ──
-   پله‌های `text-2xs` (۱۲px) و `text-3xs` (۱۱px) عادتِ موبایل‌اند؛ در
-   دسکتاپ جا هست و کنترل‌های ستادی (برچسب/دکمهٔ فیلتر گزارش‌ها و…)
-   نباید با ریزنویسی پیش‌فرض بیایند. پس فقط روی صفحه (`screen`) و فقط
-   در `lg+` (≥۱۰۲۴px) و فقط داخل پوستهٔ پرتال‌ها (`.app-page`) این دو
-   پله یک پله بالا می‌آیند: 2xs⇒۱۳px و 3xs⇒۱۲px. موبایل و چاپ
-   دست‌نخورده‌اند؛ سرستون‌های کمکیِ جدول‌ها با 3xs در دسکتاپ حداکثر
-   ۱۲px می‌شوند (همان سقفِ مجازِ معیار پذیرش). */
+/* SC 2.4.11 Focus Not Obscured: هنگام اسکرول به عنصر متمرکز، ارتفاع سربرگ
+   چسبان + حاشیهٔ امن رزرو می‌شود تا هدر روی فوکوس را نپوشاند (فقط صفحه). */
+@media screen {
+  html { scroll-padding-top: calc(var(--app-header-h, 6.5rem) + 0.5rem); }
+}
+
+/* ── کف تایپوگرافی (P1-2 دسکتاپ + P1-1 موبایل + F-P1-2) ──
+   پله‌های `text-2xs` و `text-3xs` هر دو ۱۲px (۰٫۷۵rem) هستند تا هیچ متن UI
+   در صفحه زیر ۱۲px نرود؛ حتی صفحاتی که کلاس `.app-page` ندارند.
+   در دسکتاپ (`lg+`) `.app-page .text-2xs` یک پله بالا می‌آید (۱۳px).
+   چاپ دست‌نخورده است. بدون نشانِ اهمیت (نگهبان P0-4). */
+@media screen {
+  body .text-3xs { font-size: 0.75rem; }
+}
 @media screen and (min-width: 1024px) {
   .app-page .text-2xs { font-size: 0.8125rem; }
+  .app-page .text-3xs { font-size: 0.75rem; }
+}
+@media screen and (max-width: 1023.98px) {
   .app-page .text-3xs { font-size: 0.75rem; }
 }
 
@@ -533,26 +569,27 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent-text); bo
     position: sticky;
     top: var(--app-header-h);
     z-index: 30;
-    background-color: inherit;
+    background-color: var(--bg-tertiary, #f8fafc);
     box-shadow: inset 0 -2px 0 var(--b-300, #cbd5e1);
   }
-}
-
-/* ── تراکم جدول (فشرده/راحت) — فقط صفحه و فقط عرض ≥۷۶۹px ──
-   دکمهٔ `DensityToggle` ویژگی `data-table-density="compact"` را روی <html>
-   می‌گذارد یا برمی‌دارد. فقط روی نمایشگر اعمال می‌شود تا: (۱) کارت‌های
-   ریسپانسیوِ موبایل (`table.rt` در عرض کمتر) با پدینگ پایه بمانند و
-   (۲) چاپ دست‌نخورده بماند. این CSS بدون لایه و بعد از `@tailwind utilities`
-   است و انتخابگرش (`html[...] body table td`) از یوتیلیتی‌های پدینگِ
-   تک‌کلاسی (`p-2` و…) ویژه‌تر است، پس بدون `!important` برنده می‌شود؛
-   `transition: none` هم جلوی انیمیشنِ کش‌آمدنِ ردیف هنگام جابه‌جایی را
-   می‌گیرد تا ارتفاعِ تازه یک‌جا بنشیند. */
-@media screen and (min-width: 769px) {
-  html[data-table-density="compact"] body table th,
-  html[data-table-density="compact"] body table td {
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
-    transition: none;
+  /* تثبیت آبشاری (F-P0-4): قواعد سرستونِ جداول `rt` در mobile-tables.css با
+     specificity بالاتر (۰٫۲٫۴) و ترتیب بارگذاریِ بعدی تعریف می‌شوند؛ این انتخابگر
+     بدون نشانِ اهمیت و با وزن ۰٫۲٫۵ هر رقیبِ غیرمستثنی را شکست می‌دهد تا `top: 0`
+     یا `z-index: 5` هرگز بر قرارداد `.dt-head` غالب نشود. پس‌زمینهٔ صریح هم لازم
+     است چون ارث‌بریِ مستقیمِ پس‌زمینه از `<tr>` بی‌رنگ (مثل `/admin/audit`)
+     پس‌زمینهٔ شفاف به سلول‌های چسبان می‌داد و ردیف‌ها زیر سرستون دیده می‌شدند. */
+  body table.dt-head[class] > thead > tr > th {
+    position: sticky;
+    top: var(--app-header-h);
+    z-index: 30;
+    background-color: var(--bg-tertiary, #f8fafc);
+  }
+  /* ظرف اسکرول افقی (جدول‌های پهنِ min-w): سرستون به همین ظرف می‌چسبد و آفستِ
+     هدر، آن را از ابتدا به‌اندازهٔ ارتفاع هدر جابه‌جا و روی ردیف اول می‌انداخت
+     (ردیف اول زیر سرستون قایم می‌شد). این ظرف عمودی اسکرول نمی‌شود، پس top:0
+     سرستون را سر جای طبیعی‌اش نگه می‌دارد. */
+  body div.overflow-x-auto:has(> table[class*="min-w-"]) table.dt-head[class] > thead > tr > th {
+    top: 0;
   }
 }
 
@@ -627,24 +664,26 @@ table td {
    ───────────────────────────────────────────────────────────── */
 @media print {
   @page { size: A4 portrait; margin: 10mm 8mm; }
-  html, body { background: #ffffff !important; color: #000000 !important; }
   header, footer, nav, aside, [role="navigation"], button, .print\:hidden { display: none !important; }
+  /* وقتی صفحه ناحیهٔ چاپ صریح دارد، بلوک‌های هم‌سطحِ اصلی که آن را دربر ندارند پنهان شوند
+     تا بنر/کارت‌های داشبورد در PDF چاپی نشت نکنند. */
+  body:has(.print-area) main > :not(.print-area):not(:has(.print-area)) { display: none !important; }
   .print-area {
-    display: block !important;
-    position: absolute !important;
-    left: 0 !important; top: 0 !important; width: 100% !important;
-    margin: 0 !important; box-shadow: none !important; background: #fff !important;
+    display: block;
+    position: absolute;
+    left: 0; top: 0; width: 100% !important;
+    margin: 0; box-shadow: none; background: #fff !important;
   }
   /* ── چاپ WYSIWYG کارنامه: کپی ایزوله در ریشهٔ body چاپ می‌شود تا
      چیدمان پنهانِ بقیهٔ صفحه صفحهٔ خالی نسازد ── */
   #transcript-print-root { display: none; }
   body.printing-transcript > *:not(#transcript-print-root) { display: none !important; }
   body.printing-transcript #transcript-print-root {
-    display: block !important;
-    margin: 0 !important; background: #fff !important;
+    display: block;
+    margin: 0; background: #fff;
   }
   body.printing-transcript #transcript-print-root .transcript-print-area {
-    margin: 0 !important; border-radius: 0 !important;
+    margin: 0; border-radius: 0;
     print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   /* جدول سند کارنامه: سربرگ thead در همهٔ صفحات چاپ تکرار می‌شود */
@@ -707,14 +746,9 @@ table td {
   .transcript-print-area .tr-term-sum > .tr-hang-label {
     flex: 0 0 auto; margin-inline-start: -6pt; font-weight: 800;
   }
-  /* ── دکمه‌های ویرایشِ درون کارنامه در چاپ باید متن‌شان چاپ شود، نه حذف:
-     قاعدهٔ سراسری «button { display:none }» در چاپ، عنوان نیمسال و وضعیت را
-     (که دکمه‌اند) کامل حذف می‌کرد و کارنامه بدون عنوان نیمسال چاپ می‌شد ── */
-  .transcript-print-area button {
-    display: inline !important;
-    font: inherit; color: inherit; background: none; border: 0;
-    padding: 0; margin: 0; text-decoration: none; cursor: auto;
-  }
+  /* عنوان و وضعیت نیمسال متن معمولیِ داخل span هستند (نه متنِ دکمه)؛
+     بنابراین قاعدهٔ سراسری پنهان‌کردن دکمه‌ها در چاپ و حذف دکمه‌ها در کلونِ
+     استودیو چاپ، نام نیمسال را از بین نمی‌برد. دکمهٔ ویرایش فقط آیکون است. */
   .transcript-print-area .tr-breakdown { break-inside: avoid; page-break-inside: avoid; }
   /* ── چاپ عمودی: همان ۳ ستونه ولی فشرده‌تر تا در عرض بگنجد ── */
   body.printing-portrait .transcript-print-area .tr-root { font-size: 8pt; }
@@ -931,13 +965,27 @@ table td {
   .prof-week-print .prof-cal-day { background: #ffffff !important; border: 1pt solid #000 !important; }
   .prof-week-print .prof-cal-hour-line { border-top: 0.5pt solid #000 !important; }
   .prof-week-print .prof-cal-half-line { border-top: 0.5pt dashed #666 !important; }
-  .prof-week-print .prof-week-card {
+  /* ── مدل ب (روز در سطر، ساعت در ستون) — همان مدلی که کارتابل استاد/دانشجو استفاده می‌کند ── */
+  /* ارتفاع سطرِ چاپی باید جای چهار سطر متن کارت (عنوان/کد/مکان/استاد) را بدهد؛
+     ۴۰px باعث می‌شد متن کارت‌ها در پیش‌نمایش و چاپ بریده/روی هم بیفتد. ۶۶px با
+     فونت‌های فشردهٔ زیر بدون سرریز در یک برگ A4 افقی جا می‌شود. */
+  .prof-week-print .prof-cal-b { width: 100% !important; min-width: 0 !important; --cal-row: 66px !important; break-inside: avoid !important; page-break-inside: avoid !important; }
+  .prof-week-print .prof-cal-b .sticky { position: static !important; }
+  .prof-week-print .prof-cal-b > .grid { width: 100% !important; }
+  .prof-week-print .prof-cal-b > .grid:first-child { background: #fff !important; color: #000 !important; }
+  .prof-week-print .prof-cal-b > .grid:first-child > div { position: static !important; background: #fff !important; color: #000 !important; border: 1pt solid #000 !important; font-size: 6.5pt !important; font-weight: 800 !important; padding: 1pt 1pt !important; white-space: nowrap !important; }
+  .prof-week-print .prof-cal-b > .grid:not(:first-child) > div:first-child { position: static !important; background: #fff !important; color: #000 !important; border: 1pt solid #000 !important; font-size: 7pt !important; font-weight: 800 !important; padding: 1pt 2pt !important; }
+  .prof-week-print .prof-cal-b > .grid:not(:first-child) > div:last-child { border: 1pt solid #000 !important; background: #fff !important; overflow: visible !important; }
+  .prof-week-print .prof-cal-b .prof-cal-hour-line,
+  .prof-week-print .prof-cal-b .border-s { border-color: #000 !important; }
+  /* specificity سه‌کلاسی تا قاعدهٔ درون‌خطیِ [data-narrow] (دوکلاسی) در چاپ مغلوب شود */
+  .prof-week-print .prof-cal-b .prof-week-card {
     border: 1pt solid #000 !important;
     background: #ffffff !important;
     color: #000000 !important;
     box-shadow: none !important;
     border-radius: 3pt !important;
-    padding: 1.5pt 2.5pt !important;
+    padding: 0.75pt 1.5pt !important;
     font-size: 6.5pt !important;
     line-height: 1.2 !important;
     overflow: hidden !important;
@@ -949,6 +997,9 @@ table td {
     box-sizing: border-box !important;
   }
   .prof-week-print .prof-week-card > div { background: transparent !important; color: #000000 !important; border-color: #000 !important; width: 100% !important; }
+  /* بخش‌های صرفاً صفحه‌نمایشی کارت کلاس در چاپ پنهان‌اند (نسخهٔ چاپیِ .prof-print-inner جای آن‌هاست).
+     عمداً با کلاس اختصاصی است نه print:hidden تا پاک‌سازیِ کلونِ استودیو چاپ آن‌ها را حذف نکند و پیش‌نمایش خالی نماند. */
+  .prof-week-screen { display: none !important; }
   .prof-week-print .prof-print-inner {
     display: flex !important;
     flex-direction: column !important;
@@ -959,9 +1010,9 @@ table td {
     height: 100% !important;
     min-height: 0 !important;
   }
-  .prof-week-print .prof-print-title { font-size: 8.5pt !important; line-height: 1.15 !important; font-weight: 800 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
-  .prof-week-print .prof-print-meta { font-size: 5.8pt !important; line-height: 1.15 !important; font-weight: 600 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
-  .prof-week-print .prof-print-teacher { font-size: 5.8pt !important; line-height: 1.15 !important; font-weight: 700 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+  .prof-week-print .prof-print-title { font-size: 7pt !important; line-height: 1.1 !important; font-weight: 800 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+  .prof-week-print .prof-print-meta { font-size: 5pt !important; line-height: 1.1 !important; font-weight: 600 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
+  .prof-week-print .prof-print-teacher { font-size: 5pt !important; line-height: 1.1 !important; font-weight: 700 !important; word-break: break-word !important; overflow-wrap: anywhere !important; }
   .prof-week-print .prof-week-badge { border: 1pt solid #000 !important; background: #ffffff !important; color: #000000 !important; font-weight: 800 !important; box-shadow: none !important; }
   .prof-week-print .prof-week-legend { border: 1pt solid #000 !important; border-radius: 4pt !important; padding: 2pt 4pt !important; margin-bottom: 3pt !important; color: #000000 !important; background: #ffffff !important; font-size: 8pt !important; }
   .prof-week-print .prof-week-print-head { display: block !important; direction: rtl !important; border: 1.5pt solid #000 !important; border-radius: 6pt !important; padding: 3pt 6pt !important; margin-bottom: 4pt !important; font-size: 8.5pt !important; line-height: 1.45 !important; color: #000000 !important; background: #ffffff !important; }
@@ -1073,19 +1124,16 @@ table td {
     font-size: 0.56em !important; color: #b45309 !important; font-weight: 800 !important;
     vertical-align: 0.14em !important; white-space: nowrap !important;
   }
-  .prof-door-print .prof-door-prof,
-  .prof-door-print .prof-door-time {
+  .prof-door-print .prof-door-prof {
     font-size: min(20cqh, 9cqi, 9.5pt) !important; line-height: 1.1 !important;
     display: none !important; white-space: nowrap !important; max-width: 100% !important;
     overflow: hidden !important; text-overflow: ellipsis !important;
   }
   .prof-door-print .prof-door-prof { font-weight: 400 !important; color: #1f2937 !important; }
-  .prof-door-print .prof-door-time { font-weight: 800 !important; color: #111827 !important; }
   .prof-door-print .prof-door-count { font-size: min(18cqh, 8cqi, 8pt) !important; display: none !important; color: #374151 !important; }
 
   /* پله‌های اولویت */
   @container (min-height: 9mm)  { .prof-door-print .prof-door-prof  { display: block !important; } }
-  @container (min-height: 15mm) { .prof-door-print .prof-door-time  { display: block !important; } }
   @container (min-height: 24mm) { .prof-door-print .prof-door-count { display: block !important; } }
   @container (max-width: 22mm)  { .prof-door-print .prof-door-prof  { display: none !important; } }
 
@@ -1177,7 +1225,7 @@ table td {
    لمسِ روان می‌گیرند تا هیچ داشبوردی از عرض بیرون نزند.
    ───────────────────────────────────────────────────────────── */
 @media screen and (max-width: 640px) {
-  table { font-size: 0.72rem; }
+  table { font-size: 0.75rem; }
   th, td { padding-left: 0.4rem; padding-right: 0.4rem; }
   .overflow-x-auto, .overflow-auto { -webkit-overflow-scrolling: touch; }
 }
@@ -1203,7 +1251,28 @@ table td {
     border-inline-start: 0;
     border-top: 2px solid #334155;
   }
-  .transcript-print-area .tr-term-table { font-size: 11px; }
+  .transcript-print-area .tr-term-table { font-size: 12px; }
+}
+
+/* ── کارنامه رسمی در صفحه: پهنای ستون‌ها برای کد ۶–۷ رقمی و نمرهٔ اعشاری ──
+   در کارت‌های سه‌ستونهٔ دسکتاپ، ۱۷٪ برای «۱۱۵۱۰۱» (۴۰px) کافی نبود و کد
+   در ستون بعدی سرریز می‌کرد؛ «واحد» و «نمره» هم جا نمی‌شدند. ستون کد به
+   ۲۲٪ و نمره به ۱۶٪ می‌رسد و فاصلهٔ افقی سلول‌ها به ۲px کم می‌شود.
+   چاپ از fallback همان متغیرها در OfficialTranscriptView استفاده می‌کند
+   (۱۷/۴۱/۱۰/۱۵/۱۷) تا چیدمان فشردهٔ A4 دست‌نخورده بماند. */
+@media screen {
+  .transcript-print-area .tr-term-table {
+    --tr-col-code: 22%;
+    --tr-col-name: 35%;
+    --tr-col-units: 11%;
+    --tr-col-grade: 16%;
+    --tr-col-status: 16%;
+  }
+  .transcript-print-area .tr-term-table th,
+  .transcript-print-area .tr-term-table td {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
 }
 
 /* ─── سازگاری مرورگرها (فایرفاکس / سافاری / آیفون) ───
@@ -1345,7 +1414,7 @@ html {
 
    ⚠ قواعد این بلوک:
      ۱) فقط متغیرِ جدید اضافه می‌کند؛ هیچ متغیرِ قبلی را بازنویسی نمی‌کند.
-     ۲) `!important` فقط جایی که باید بر یوتیلیتی‌های `!important`دارِ بالا غلبه کند.
+     ۲) نشانِ اهمیت فقط جایی که باید بر یوتیلیتی‌های پرچم‌دارِ بالا غلبه کند.
      ۳) همه‌چیز داخل `@media screen` است تا **چاپ** دست‌نخورده بماند.
    ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -1387,7 +1456,7 @@ html {
   --ui-page: #0a101c;
   --ui-page-2: #0d1524;
   /* عمداً برابر با `--bg-secondary` تیره (#1e293b): خیلی از کارت‌ها کلاس
-     `card bg-white` دارند و `bg-white` با `!important` رنگِ `--bg-secondary`
+     `card bg-white` دارند و `bg-white` با نشانِ اهمیت رنگِ `--bg-secondary`
      را می‌گذارد؛ اگر اینجا رنگِ دیگری بود، دو کارتِ کنارِ هم دو تیرهٔ متفاوت
      می‌گرفتند. */
   --ui-card: #1e293b;
@@ -1419,8 +1488,8 @@ html {
      تیلویند روی همان عنصر است) دست‌نخورده بماند. */
   .app-page {
     /* رنگِ بومِ یکسان برای هر چهار کارتابل — رنگِ برندِ هر کارتابل در سربرگ
-       و کارت‌ها می‌ماند، نه در پس‌زمینهٔ صفحه. `!important` لازم است چون
-       یوتیلیتی‌های `bg-*` بالاتر در همین فایل `!important` دارند. */
+       و کارت‌ها می‌ماند، نه در پس‌زمینهٔ صفحه. نشانِ اهمیت لازم است چون
+       یوتیلیتی‌های `bg-*` بالاتر در همین فایل پرچم‌داراند. */
     background-color: var(--ui-page) !important;
     background-image: var(--ui-glow);
     background-repeat: no-repeat;
@@ -1430,9 +1499,15 @@ html {
   /* ── ۲) سربرگِ کارتابل ──────────────────────────────────────────────────
      یک درخششِ ملایم از بالا + خطِ موییِ روشن در پایین. روی هر رنگی
      (ایندیگو/سبز/فیروزه‌ای/صورتی/نارنجی) کار می‌کند چون با شفافیتِ سفید
-     ساخته شده، نه با رنگِ ثابت. */
+     ساخته شده، نه با رنگِ ثابت.
+     ⚠️ عمداً هیچ `position` این‌جا اعلام نمی‌شود: سربرگ‌های پرتال با کلاس
+     تیلویند `sticky top-0 z-40` چسبان‌اند و این بلوک در خروجیِ کامپایل‌شده
+     بعد از یوتیلیتی‌ها می‌نشیند؛ هر `position: relative` این‌جا چسبندگی را
+     خنثی می‌کرد و هدر هنگام اسکرول می‌رفت، درحالی‌که نوارهای چسبانِ داخلی
+     (سرستون جدول، هویت پرونده) با آفستِ ارتفاع هدر شناور می‌ماندند و روی
+     محتوا سُر می‌خوردند. `isolation: isolate` به‌تنهایی بافتِ انباشتِ لازم
+     برای `::before` را می‌سازد و خودِ `sticky` هم جای لنگرِ مطلقِ آن است. */
   .app-header {
-    position: relative;
     isolation: isolate;
     border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     box-shadow: 0 10px 30px -20px rgba(2, 6, 23, 0.65);
@@ -1491,7 +1566,7 @@ html {
   }
   .ui-section-sub {
     font-weight: 700;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     line-height: 1.6;
     color: var(--ui-text-soft);
   }
@@ -1538,7 +1613,7 @@ html {
   .ui-btn-danger { background-color: #e11d48; color: #fff; }
   .ui-btn-danger:hover:not(:disabled) { background-color: #be123c; }
 
-  .ui-btn-sm { height: 1.75rem; padding: 0 0.625rem; font-size: 0.6875rem; border-radius: 0.4375rem; }
+  .ui-btn-sm { height: 1.75rem; padding: 0 0.625rem; font-size: 0.75rem; border-radius: 0.4375rem; }
 
   /* ── ۶) چیپِ وضعیت ──────────────────────────────────────────────────────*/
   .ui-chip {
@@ -1550,7 +1625,7 @@ html {
     border: 1px solid var(--ui-stroke);
     background-color: var(--ui-sunken);
     color: var(--ui-text-soft);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.5;
     white-space: nowrap;
@@ -1609,55 +1684,33 @@ html {
    توجه: سفیدِ کم‌شفافیت (bg-white/5 … bg-white/25) عمداً دست‌نخورده است —
    idiom خودِ حالتِ تیره است و باید همان بماند.
    ═══════════════════════════════════════════════════════════════════════════ */
-.dark .bg-amber-100\/60 { background-color: rgba(120, 53, 15, 0.6) !important; }
-.dark .bg-amber-50\/30 { background-color: rgba(120, 53, 15, 0.3) !important; }
-.dark .bg-amber-50\/40 { background-color: rgba(120, 53, 15, 0.4) !important; }
-.dark .bg-amber-50\/95 { background-color: #78350f !important; }
-.dark .bg-emerald-100\/60 { background-color: rgba(6, 78, 59, 0.6) !important; }
-.dark .bg-emerald-100\/80 { background-color: #064e3b !important; }
-.dark .bg-emerald-50\/10 { background-color: rgba(6, 78, 59, 0.1) !important; }
-.dark .bg-emerald-50\/30 { background-color: rgba(6, 78, 59, 0.3) !important; }
-.dark .bg-emerald-50\/40 { background-color: rgba(6, 78, 59, 0.4) !important; }
-.dark .bg-gray-50\/60 { background-color: rgba(30, 41, 59, 0.6) !important; }
-.dark .bg-indigo-50\/30 { background-color: rgba(49, 46, 129, 0.3) !important; }
-.dark .bg-indigo-50\/40 { background-color: rgba(49, 46, 129, 0.4) !important; }
-.dark .bg-rose-100\/60 { background-color: rgba(136, 19, 55, 0.6) !important; }
-.dark .bg-rose-100\/80 { background-color: #881337 !important; }
-.dark .bg-rose-50\/30 { background-color: rgba(136, 19, 55, 0.3) !important; }
-.dark .bg-sky-50\/30 { background-color: rgba(12, 74, 110, 0.3) !important; }
-.dark .bg-sky-50\/50 { background-color: rgba(12, 74, 110, 0.5) !important; }
-.dark .bg-sky-50\/60 { background-color: rgba(12, 74, 110, 0.6) !important; }
-.dark .bg-slate-200\/60 { background-color: rgba(51, 65, 85, 0.6) !important; }
-.dark .bg-slate-200\/70 { background-color: rgba(51, 65, 85, 0.7) !important; }
-.dark .bg-slate-200\/80 { background-color: #334155 !important; }
-.dark .bg-slate-200\/90 { background-color: #334155 !important; }
-.dark .bg-slate-50\/30 { background-color: rgba(30, 41, 59, 0.3) !important; }
-.dark .bg-slate-50\/80 { background-color: #1e293b !important; }
-.dark .bg-white\/50 { background-color: #1e293b !important; }
-.dark .bg-white\/70 { background-color: #1e293b !important; }
-.dark .bg-white\/80 { background-color: #1e293b !important; }
-.dark .bg-white\/95 { background-color: #1e293b !important; }
+.dark .bg-amber-100\/60 { background-color: rgba(120, 53, 15, 0.6); }
+.dark .bg-amber-50\/30 { background-color: rgba(120, 53, 15, 0.3); }
+.dark .bg-amber-50\/40 { background-color: rgba(120, 53, 15, 0.4); }
+.dark .bg-amber-50\/95 { background-color: #78350f; }
+.dark .bg-emerald-100\/60 { background-color: rgba(6, 78, 59, 0.6); }
+.dark .bg-emerald-100\/80 { background-color: #064e3b; }
+.dark .bg-emerald-50\/10 { background-color: rgba(6, 78, 59, 0.1); }
+.dark .bg-emerald-50\/30 { background-color: rgba(6, 78, 59, 0.3); }
+.dark .bg-emerald-50\/40 { background-color: rgba(6, 78, 59, 0.4); }
+.dark .bg-gray-50\/60 { background-color: rgba(30, 41, 59, 0.6); }
+.dark .bg-indigo-50\/30 { background-color: rgba(49, 46, 129, 0.3); }
+.dark .bg-indigo-50\/40 { background-color: rgba(49, 46, 129, 0.4); }
+.dark .bg-rose-100\/60 { background-color: rgba(136, 19, 55, 0.6); }
+.dark .bg-rose-100\/80 { background-color: #881337; }
+.dark .bg-rose-50\/30 { background-color: rgba(136, 19, 55, 0.3); }
+.dark .bg-sky-50\/30 { background-color: rgba(12, 74, 110, 0.3); }
+.dark .bg-sky-50\/50 { background-color: rgba(12, 74, 110, 0.5); }
+.dark .bg-sky-50\/60 { background-color: rgba(12, 74, 110, 0.6); }
+.dark .bg-slate-200\/60 { background-color: rgba(51, 65, 85, 0.6); }
+.dark .bg-slate-200\/70 { background-color: rgba(51, 65, 85, 0.7); }
+.dark .bg-slate-200\/80, .dark .bg-slate-200\/90 { background-color: #334155; }
+.dark .bg-slate-50\/30 { background-color: rgba(30, 41, 59, 0.3); }
+/* bg-slate-50/80 و bg-white/95 پایین‌تر در فایل هم (دقیقاً) تکرار شده بودند؛ نسخهٔ زودتر حذف شد */
+.dark .bg-white\/50, .dark .bg-white\/70, .dark .bg-white\/80 { background-color: #1e293b; }
 
-/* گونه‌های hover/focus/md با opacity — همان پلهٔ تیرهٔ خانواده */
-.dark .hover\:amber-100\/60:hover { background-color: rgba(120, 53, 15, 0.6) !important; }
-.dark .hover\:amber-50\/50:hover { background-color: rgba(120, 53, 15, 0.5) !important; }
-.dark .hover\:emerald-100\/60:hover { background-color: rgba(6, 78, 59, 0.6) !important; }
-.dark .hover\:emerald-50\/40:hover { background-color: rgba(6, 78, 59, 0.4) !important; }
-.dark .hover\:emerald-50\/50:hover { background-color: rgba(6, 78, 59, 0.5) !important; }
-.dark .hover\:emerald-50\/60:hover { background-color: rgba(6, 78, 59, 0.6) !important; }
-.dark .hover\:gray-50\/60:hover { background-color: rgba(30, 41, 59, 0.6) !important; }
-.dark .hover\:indigo-50\/40:hover { background-color: rgba(49, 46, 129, 0.4) !important; }
-.dark .hover\:indigo-50\/50:hover { background-color: rgba(49, 46, 129, 0.5) !important; }
-.dark .hover\:indigo-50\/60:hover { background-color: rgba(49, 46, 129, 0.6) !important; }
-.dark .hover\:rose-100\/60:hover { background-color: rgba(136, 19, 55, 0.6) !important; }
-.dark .hover\:rose-50\/50:hover { background-color: rgba(136, 19, 55, 0.5) !important; }
-.dark .hover\:sky-50\/50:hover { background-color: rgba(12, 74, 110, 0.5) !important; }
-.dark .hover\:slate-100\/80:hover { background-color: #334155 !important; }
-.dark .hover\:slate-50\/60:hover { background-color: rgba(30, 41, 59, 0.6) !important; }
-.dark .hover\:slate-50\/70:hover { background-color: rgba(30, 41, 59, 0.7) !important; }
-.dark .hover\:slate-50\/80:hover { background-color: #1e293b !important; }
-.dark .hover\:white\/80:hover { background-color: #1e293b !important; }
-.dark .md\:indigo-50\/50 { background-color: rgba(49, 46, 129, 0.5) !important; }
+/* گونه‌های hover با opacity که پیشوند bg- نداشتند (مثل hover:amber-100/60) حذف شدند:
+   هیچ مصرفی در markup ندارند (کلاس‌های واقعی hover:bg-… هستند) — selector مرده بودند. */
 
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -1691,6 +1744,76 @@ html {
    ریشه» انجام میشود.
    ═══════════════════════════════════════════════════════════════════════ */
 
+/* ── سربرگ فشردهٔ برنامهٔ هفتگی (چاپ واقعی + پیش‌نمایش استودیو) ──
+   قواعد اندازهٔ چاپ داخل @media print هستند و در پیش‌نمایش استودیو اعمال
+   نمی‌شوند؛ این کلاس‌ها اندازهٔ عنوان، توضیح و متادیتا و ارم دانشگاه را در
+   هر دو حالت کوچک و هماهنگ نگه می‌دارند. */
+.schedule-print-head { direction: rtl; color: #000; line-height: 1.4; }
+.schedule-print-head .schedule-print-row { display: flex; align-items: center; gap: 6pt; }
+.schedule-print-head .schedule-print-logo { display: block; width: 24pt; height: 24pt; max-width: none; flex: 0 0 auto; object-fit: contain; }
+.schedule-print-head .schedule-print-title { font-size: 9pt; font-weight: 800; line-height: 1.3; }
+.schedule-print-head .schedule-print-line { font-size: 7.5pt; font-weight: 600; line-height: 1.4; }
+.schedule-print-head .schedule-print-meta { font-size: 7pt; font-weight: 600; line-height: 1.5; color: #000; }
+
+/* ── پیش‌نمایش استودیو چاپ: سند با چگالی چاپ رندر می‌شود تا در یک برگ جا شود ──
+   برای جدول هفتگی یعنی ارتفاع سطر چاپی (۴۴px به‌جای ۵۶px صفحه) و نسخهٔ چاپی
+   کارت‌ها (.prof-print-inner) با شکست خط، به‌جای نسخهٔ صفحه‌نمایشی.
+   پوستر سردر (.prof-door-card) از این swap مستثناست و همان نمای صفحه را نشان می‌دهد. */
+.print-studio-sheet .prof-cal { --cal-hour: 44px !important; }
+/* همان ارتفاع سطرِ چاپ (۶۶px) تا متن داخل کارت‌ها بدون بریدگی/هم‌پوشانی دیده شود */
+.print-studio-sheet .prof-cal-b { --cal-row: 66px !important; }
+/* پیش‌نمایش استودیو باید مثل خروجی چاپ روشن و کم‌مصرف باشد: زمینه‌های تیره و رنگی
+   سرستون، برچسب روز، کارت‌ها و نشان‌ها در پیش‌نمایش هم سفید با متن مشکی می‌شوند.
+   قواعد سراسری تم (مثل .bg-slate-900 و .text-slate-900) با اولویت بالا از متغیرها
+   استفاده می‌کنند؛ پس متغیرها را روی همین محدودهٔ جدول بازنویسی می‌کنیم تا بدون
+   افزودن اولویت جدید، همان قواعد مهم هم سفید/مشکی شوند.
+   پوستر سردر (.prof-door-card) و سند پوستر (.ds-sheet) از این قاعده مستثنا هستند. */
+.print-studio-sheet .prof-cal,
+.print-studio-sheet .prof-cal-b,
+.print-studio-sheet .prof-week-legend {
+  --bg-primary: #fff;
+  --bg-secondary: #fff;
+  --bg-tertiary: #fff;
+  --bg-muted: #fff;
+  --t-900: #000;
+  --t-800: #000;
+  --t-700: #000;
+  --t-600: #000;
+  --t-500: #000;
+  --t-400: #000;
+  --t-300: #000;
+  --t-200: #000;
+  --t-100: #000;
+  --b-100: #000;
+  --b-200: #000;
+  --b-300: #000;
+  --b-400: #000;
+  --header-bg: #fff;
+  --header-text: #000;
+}
+.print-studio-sheet .prof-week-legend { background: #fff; color: #000; border: 1pt solid #000; border-radius: 4pt; padding: 2pt 4pt; }
+.print-studio-sheet .prof-week-legend .prof-week-badge { background: #fff; color: #000; border-color: #000; }
+.print-studio-sheet .prof-cal-b > .grid:first-child { background: #fff; color: #000; }
+.print-studio-sheet .prof-cal-b > .grid:first-child > div { background: #fff; color: #000; border-color: #000; }
+.print-studio-sheet .prof-cal-b > .grid:not(:first-child) > div:first-child { background: #fff; color: #000; border-color: #000; }
+.print-studio-sheet .prof-cal-b > .grid:not(:first-child) > div:last-child { background: #fff; border-color: #000; }
+.print-studio-sheet .prof-week-card:not(.prof-door-card) .prof-week-screen { display: none !important; }
+.print-studio-sheet .prof-week-card:not(.prof-door-card) { padding: 1px 2px; transition: none; background: #fff; color: #000; border-color: #000; box-shadow: none; }
+.print-studio-sheet .prof-week-card:not(.prof-door-card) > div { background: transparent; color: #000; border-color: #000; }
+.print-studio-sheet .prof-week-card:not(.prof-door-card) .prof-print-inner {
+  display: flex !important; flex-direction: column; justify-content: center;
+  height: 100%; min-height: 0; text-align: right;
+}
+.print-studio-sheet .prof-print-title { font-size: 7pt; line-height: 1.1; font-weight: 800; word-break: break-word; overflow-wrap: anywhere; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
+.print-studio-sheet .prof-print-meta { font-size: 5pt; line-height: 1.1; word-break: break-word; overflow-wrap: anywhere; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
+.print-studio-sheet .prof-print-teacher { font-size: 5pt; line-height: 1.1; font-weight: 700; overflow: visible !important; white-space: normal !important; text-overflow: clip !important; }
+/* پوستر سردر برگهٔ کامل A4 با حاشیهٔ صفر است (.ds-sheet با ابعاد ذاتی 297×210mm).
+   در استودیو نباید فقط «جعبه» را کوچک کرد (کارت‌ها/متن‌های mm/pt داخلش کوچک نمی‌شدند و بریده/له می‌شدند):
+   کل برگه با یک زومِ یکنواخت مقیاس می‌خورد تا ارتفاعش ارتفاع قابل‌چاپ برگه (794−60=734px) شود.
+   نسبت 734/794 ≈ 0.9245؛ ابعاد ذاتی 297×210mm حفظ می‌شود تا هندسهٔ fitTitlePt و شمارش صفحه درست بماند.
+   زومِ واکنشیِ خودِ پوستر (@media screen) هم خنثی می‌شود تا اندازه‌گیری صفحه‌ها دقیق باشد. */
+.print-studio-sheet .ds-sheet { zoom: 0.9245 !important; width: 297mm !important; height: 210mm !important; max-width: none !important; aspect-ratio: auto !important; }
+
 /* الگو فقط منبعِ کلون است؛ روی نمایشگر دیده نمیشود */
 .report-print-template { display: none; }
 #report-print-root .report-print-template { display: block; }
@@ -1709,7 +1832,7 @@ html {
   padding: 0 !important;
   background: #ffffff !important;
   color: #000000 !important;
-  font-family: Vazirmatn, Tahoma, sans-serif !important;
+  font-family: var(--print-font-family, Vazirmatn, Tahoma, sans-serif) !important;
   direction: rtl;
   visibility: hidden;
   z-index: -1;
@@ -1905,7 +2028,7 @@ html {
     padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
-    font-family: Vazirmatn, Tahoma, sans-serif !important;
+    font-family: var(--print-font-family, Vazirmatn, Tahoma, sans-serif) !important;
     direction: rtl;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
@@ -2232,7 +2355,7 @@ html {
 /* --------------------------------------------------------------------------
    Desktop UX audit (appended) — focus ring, dark-mode gaps.
    Scoped/safe: no existing rules removed.
-   (دو قاعدهٔ الحاقیِ پیشین حذف شدند: کف تایپوگرافی با `!important` — نقشهٔ
+   (دو قاعدهٔ الحاقیِ پیشین حذف شدند: کف تایپوگرافی با نشانِ اهمیت — نقشهٔ
     دسکتاپ P0-4، قاعدهٔ مرجع همان بلوک `.app-page` در خط ۵۱۷ است — و قاعدهٔ
     مردهٔ `data-density` — P0-2.)
    -------------------------------------------------------------------------- */
@@ -2254,21 +2377,224 @@ html {
 /* placeholders: ensure readable on dark inputs/areas */
 .dark input::placeholder, .dark textarea::placeholder { color: #94a3b8; opacity: 1; }
 /* divide utilities (border-color on children) not covered by .border-* rules */
-.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
-.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155 !important; }
-.dark .divide-slate-300 > :not([hidden]) ~ :not([hidden]) { border-color: #475569 !important; }
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]), .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: #334155; }
+.dark .divide-slate-300 > :not([hidden]) ~ :not([hidden]) { border-color: #475569; }
 /* common missing bg-white opacity variants */
-.dark .bg-white\/95 { background-color: #1e293b !important; }
-.dark .bg-white\/40 { background-color: rgba(30, 41, 59, 0.4) !important; }
-.dark .bg-white\/30 { background-color: rgba(30, 41, 59, 0.3) !important; }
-.dark .bg-white\/20 { background-color: rgba(30, 41, 59, 0.2) !important; }
+.dark .bg-white\/95 { background-color: #1e293b; }
+.dark .bg-white\/40 { background-color: rgba(30, 41, 59, 0.4); }
+.dark .bg-white\/30 { background-color: rgba(30, 41, 59, 0.3); }
+.dark .bg-white\/20 { background-color: rgba(30, 41, 59, 0.2); }
 /* slate-50/100 with opacity used in some panels */
-.dark .bg-slate-50\/80 { background-color: #1e293b !important; }
-.dark .bg-slate-200\/50 { background-color: rgba(51, 65, 85, 0.5) !important; }
+.dark .bg-slate-50\/80 { background-color: #1e293b; }
+.dark .bg-slate-200\/50 { background-color: rgba(51, 65, 85, 0.5); }
 /* ring color on dark for common slate rings */
-.dark .ring-slate-200 { --tw-ring-color: #475569 !important; }
-.dark .ring-slate-300 { --tw-ring-color: #64748b !important; }
+.dark .ring-slate-200 { --tw-ring-color: #475569; }
+.dark .ring-slate-300 { --tw-ring-color: #64748b; }
 
 /* D) قاعدهٔ مردهٔ `data-density` حذف شد (نقشهٔ دسکتاپ P0-2): تنها سازوکار
       تراکم، `data-table-density` و قاعدهٔ بالا (۵۴۶-۵۵۳) است؛ نسخهٔ محلیِ
       DensityToggle با کلید/ویژگی متفاوت حذف و همه به نسخهٔ مشترک وصل شدند. */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   E) قاعدهٔ کلی «سربرگ فرعی کارتابل‌ها» (مبنا: کارتابل استاد / SubHeader.tsx)
+   ─────────────────────────────────────────────────────────────────────────
+   تمامی صفحاتِ همهٔ نقش‌ها از یک سربرگ فرعی روشن پیروی می‌کنند:
+   ۱) سربرگ اصلی = PanelHeroِ روشن (eyebrow/title/subtitle/stats).
+   ۲) سربرگ فرعی = `.cartable-header` (یا مؤلفهٔ <SubHeader>) — کارتِ روشن،
+      بدون گرادینت تیره/backdrop-blur، متن خوانا در روشن و تاریک.
+   ۳) دکمه/انتخابگر داخل سربرگ فرعی حداقل ۴۴px ارتفاع لمسی داشته باشد.
+   این قاعدهٔ واحد، بنرهای گرادینتی قدیمی را هم بدون بازنویسی ساختارشان
+   یکدست می‌کند و فقط روی «صفحه» اعمال می‌شود (چاپ دست‌نخورده می‌ماند).
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media screen {
+  .cartable-header {
+    background: var(--bg-secondary) !important;
+    background-image: none !important;
+    color: var(--t-900) !important;
+    border: 1px solid var(--b-200) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+    backdrop-filter: none !important;
+  }
+  .cartable-header :is(h1, h2, h3, h4, strong, b):not(:where([class*="bg-"], button[class*="bg-"] *, a[class*="bg-"] *, [role="button"][class*="bg-"] *)) { color: var(--t-900) !important; }
+  /* `div` هم شامل باشد: متنِ سفیدِ روی div (مثل text-white بدون پس‌زمینه) روی کارتِ
+     روشن نامرئی می‌شد (نسبت ۱:۱)؛ divهای رنگی با bg- مستثنا می‌مانند.
+     دو اصلاحِ ریشه‌ای (F-P0-1 / F-P0-2):
+     ۱) معاف‌سازیِ `text-emerald`/`text-rose`/`text-amber` حذف شد: کلاس‌هایی مثل
+        `text-emerald-50/90` (پاراگرافِ میز کار مالی) روی کارت سفیدِ نرم‌شده با نسبت
+        ۱٫۰۵:۱ نامرئی بودند. متنِ بنر در هر دو تم با `--t-700` خواناست.
+     ۲) فرزندانِ دکمه/پیوندِ رنگی (`button[class*="bg-"]` و ...) از اجبارِ متن تیره
+        مستثنی شدند تا `<span>` داخل دکمهٔ `bg-indigo-600` متنِ سفیدِ خود را حفظ کند
+        (پیش‌تر `--t-700` روی indigo-600 نسبت ۱٫۶۵:۱ می‌داد). `:where` درون `:not`
+        وزنِ انتخابگر را صفر نگه می‌دارد تا رقابتِ specificity ایجاد نشود. */
+  .cartable-header :is(div, p, span, label, li, small):not(:where([class*="bg-"], button[class*="bg-"] *, a[class*="bg-"] *, [role="button"][class*="bg-"] *)) {
+    color: var(--t-700) !important;
+  }
+  /* دکمه/پیوند شفافِ قدیمی روی تیره → دکمهٔ روشنِ استاندارد ۴۴px؛ اما دکمهٔ رنگی
+     (primary/فعال مثل bg-teal-800 و bg-sky-600) دست‌نخورده می‌ماند تا حالت
+     فعال/اقدام اصلی تخت و خاکستری نشود. استثناءها در یک `:where()` واحد گروه شده‌اند
+     تا وزنِ انتخابگر صفر بماند (به‌جای زنجیرهٔ ۲۵ `:not()` با وزنِ انباشته). */
+  .cartable-header :is(button, a):not(:where(
+    [class*="bg-indigo"], [class*="bg-amber"], [class*="bg-emerald"], [class*="bg-rose"],
+    [class*="bg-teal"], [class*="bg-sky"], [class*="bg-blue"], [class*="bg-violet"],
+    [class*="bg-purple"], [class*="bg-cyan"], [class*="bg-red"], [class*="bg-green"],
+    [class*="bg-orange"], [class*="bg-yellow"], [class*="bg-pink"], [class*="bg-fuchsia"],
+    [class*="bg-lime"], [class*="bg-slate-700"], [class*="bg-slate-800"], [class*="bg-slate-900"],
+    [class*="bg-gray-"], [class*="bg-zinc-"], [class*="bg-neutral-"], [class*="bg-stone-"]
+  )) {
+    background-color: var(--bg-tertiary) !important;
+    color: var(--t-800) !important;
+    border-color: var(--b-200) !important;
+    min-height: 44px;
+  }
+  /* دکمه‌های رنگیِ حفظ‌شده هم کف لمسی ۴۴px می‌گیرند (فقط button، نه پیوندهای متنی) */
+  .cartable-header button { min-height: 44px; }
+  .cartable-header :is(select, input) { min-height: 44px; }
+  /* کاشی آمار قدیمی داخل بنر */
+  .cartable-header [class*="bg-white/"]:not(button):not(a) {
+    background-color: var(--bg-tertiary) !important;
+    border-color: var(--b-200) !important;
+  }
+  .cartable-header [class*="border-white/"],
+  .cartable-header [class*="border-indigo-"],
+  .cartable-header [class*="border-emerald-"],
+  .cartable-header [class*="border-teal-"],
+  .cartable-header [class*="border-red-"],
+  .cartable-header [class*="border-amber-"] { border-color: var(--b-200) !important; }
+  .cartable-header [class*="text-indigo-200"],
+  .cartable-header [class*="text-indigo-300"],
+  .cartable-header [class*="text-slate-200"],
+  .cartable-header [class*="text-slate-300"],
+  .cartable-header [class*="text-emerald-100"],
+  .cartable-header [class*="text-emerald-200"],
+  .cartable-header [class*="text-teal-100"],
+  .cartable-header [class*="text-teal-200"],
+  .cartable-header [class*="text-amber-100"],
+  .cartable-header [class*="text-amber-200"],
+  .cartable-header [class*="text-red-200"],
+  .cartable-header [class*="text-emerald-300"],
+  .cartable-header [class*="text-rose-300"],
+  .cartable-header [class*="text-amber-300"] { color: var(--t-600) !important; }
+  /* رنگ‌های وضعیت ۳۰۰ در دارک با توکنِ متن خوانا پوشش داده می‌شوند؛
+     تمام قواعد `.dark .cartable-header` داخل `@media screen` می‌مانند تا
+     چاپ تحت تأثیر نگاشتِ دارک قرار نگیرد. */
+  .dark .cartable-header [class*="text-emerald-300"],
+  .dark .cartable-header [class*="text-rose-300"],
+  .dark .cartable-header [class*="text-amber-300"] { color: var(--t-700) !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   تنظیمات سراسری استودیو چاپ — خانواده/اندازهٔ قلم، اندازهٔ کاغذ و مقیاس
+   متغیرهای --print-font-family و --print-font-scale را print-settings.ts
+   هنگام باز بودن استودیو روی :root می‌گذارد. این بلوک فقط با انتخابگرهای
+   اختصاصی‌تر (بدون اولویت تازه) پیش‌نمایش و خروجی چاپ را هم‌گام می‌کند.
+   ═══════════════════════════════════════════════════════════════════════ */
+.print-studio-sheet,
+.print-studio-sheet .transcript-print-area .tr-root,
+.print-studio-sheet .report-print-template,
+.print-studio-sheet .report-print-template .rp-doc {
+  font-family: var(--print-font-family, 'Vazirmatn', Tahoma, sans-serif);
+}
+
+/* پیش‌نمایش کارنامه در استودیو: مقیاس قلم انتخاب‌شده روی متن‌های ۱۲px */
+.print-studio-sheet .transcript-print-area .tr-root,
+.print-studio-sheet .transcript-print-area .tr-term-table,
+.print-studio-sheet .transcript-print-area .tr-info-grid {
+  font-size: calc(12px * var(--print-font-scale, 1));
+}
+.print-studio-sheet .transcript-print-area :is(.text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+  font-size: calc(12px * var(--print-font-scale, 1));
+}
+
+/* پیش‌نمایش گزارش در استودیو: قالب گزارش روی نمایشگر پنهان است و قواعدش با
+   #report-print-root محدودند؛ اینجا نسخهٔ قابل‌مشاهدهٔ همان چیدمان را می‌دهیم
+   تا پیش‌نمایش گزارش هم با قلم/مقیاس/کاغذ انتخاب‌شده دیده شود. */
+.print-studio-sheet .report-print-template {
+  display: block;
+  direction: rtl;
+  color: #000;
+  background: #fff;
+}
+.print-studio-sheet .report-print-template .rp-doc { width: 100%; line-height: 1.5; }
+.print-studio-sheet .report-print-template .rp-head { border-bottom: 1px solid #111; padding-bottom: 6pt; margin-bottom: 8pt; }
+.print-studio-sheet .report-print-template .rp-head-row { display: flex; align-items: center; gap: 8pt; }
+.print-studio-sheet .report-print-template .rp-logo { width: 40pt; height: 40pt; flex: 0 0 auto; object-fit: contain; display: block; }
+.print-studio-sheet .report-print-template .rp-brand-block { min-width: 0; }
+.print-studio-sheet .report-print-template .rp-brand { font-size: calc(15px * var(--print-font-scale, 1)); font-weight: 800; }
+.print-studio-sheet .report-print-template .rp-system { font-size: calc(10px * var(--print-font-scale, 1)); color: #444; margin-top: 1pt; }
+.print-studio-sheet .report-print-template .rp-title { font-size: calc(19px * var(--print-font-scale, 1)); font-weight: 800; margin: 5pt 0 2pt; }
+.print-studio-sheet .report-print-template .rp-sub { font-size: calc(11px * var(--print-font-scale, 1)); color: #333; }
+.print-studio-sheet .report-print-template .rp-meta { display: flex; justify-content: space-between; gap: 8pt; font-size: calc(11px * var(--print-font-scale, 1)); margin-top: 6pt; }
+.print-studio-sheet .report-print-template .rp-watermark { display: none; }
+.print-studio-sheet .report-print-template table.rp-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: calc(11px * var(--print-font-scale, 1)); }
+.print-studio-sheet .report-print-template table.rp-table th,
+.print-studio-sheet .report-print-template table.rp-table td {
+  border: 1px solid #777; padding: 3pt 4pt; text-align: right; vertical-align: top;
+  overflow-wrap: anywhere; word-break: normal; line-height: 1.4;
+  font-size: calc(11px * var(--print-font-scale, 1));
+}
+.print-studio-sheet .report-print-template table.rp-table th { background: #f0f0f0; font-weight: 800; }
+.print-studio-sheet .report-print-template .rp-summary { margin-top: 8pt; padding-top: 4pt; border-top: 1px solid #111; font-weight: 700; }
+.print-studio-sheet .report-print-template .rp-page-foot { display: none; }
+
+/* خروجی چاپ کارنامه و گزارش: مقیاس قلم و خانوادهٔ فونت انتخاب‌شده */
+@media print {
+  body { font-family: var(--print-font-family, 'Vazirmatn', Tahoma, sans-serif); }
+
+  .transcript-print-area .tr-root,
+  #report-print-root {
+    font-family: var(--print-font-family, 'Vazirmatn', Tahoma, sans-serif);
+  }
+  /* مقیاس چاپ واقعی (مشابه Chrome): درصد/برازش برای جا کردن محتوا در کاغذ */
+  .print-area { zoom: var(--print-scale, 1); }
+  #transcript-print-root .transcript-print-area { zoom: var(--print-scale, 1); }
+  .transcript-print-area .tr-root { font-size: calc(9pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-info-grid { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-term-table,
+  .transcript-print-area .tr-term-table th,
+  .transcript-print-area .tr-term-table td { font-size: calc(8pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-term-footer { font-size: calc(8pt * var(--print-font-scale, 1)); }
+  .transcript-print-area .tr-term-sum { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+  .transcript-print-area :is(.text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(9pt * var(--print-font-scale, 1));
+  }
+  .transcript-print-area .tr-term-table :is(th, td, .text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(8pt * var(--print-font-scale, 1));
+  }
+
+  body.printing-portrait .transcript-print-area .tr-root { font-size: calc(8pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-info-grid { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-term-table,
+  body.printing-portrait .transcript-print-area .tr-term-table th,
+  body.printing-portrait .transcript-print-area .tr-term-table td { font-size: calc(7pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-term-footer { font-size: calc(7pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area .tr-term-sum { font-size: calc(7pt * var(--print-font-scale, 1)); }
+  body.printing-portrait .transcript-print-area :is(.text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(8pt * var(--print-font-scale, 1));
+  }
+  body.printing-portrait .transcript-print-area .tr-term-table :is(th, td, .text-3xs, .text-2xs, .text-xs, .text-\[12px\]) {
+    font-size: calc(7pt * var(--print-font-scale, 1));
+  }
+
+}
+
+/* اندازهٔ قلم گزارش هم روی ریشهٔ اندازه‌گیری (نمایشگر) و هم چاپ اعمال می‌شود
+   تا صفحه‌بندی بر اساس ارتفاع واقعی قلمِ چاپی تقسیم شود. */
+#report-print-root .rp-doc { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
+/* مقیاس چاپ واقعی گزارش (مشابه Chrome): بدنه/پاصفحه کوچک می‌شود تا در برگ جا شود. */
+#report-print-root .rp-page-body,
+#report-print-root .rp-page-foot { zoom: var(--print-scale, 1); }
+#report-print-root .rp-brand { font-size: calc(11pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-system { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-title { font-size: calc(14pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-sub { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-meta { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-head-repeat .rp-brand { font-size: calc(9pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-head-repeat .rp-title { font-size: calc(11pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-head-repeat .rp-sub { font-size: calc(7pt * var(--print-font-scale, 1)); }
+#report-print-root table.rp-table { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root table.rp-table th,
+#report-print-root table.rp-table td { font-size: calc(8pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-summary { font-size: calc(8.5pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-sign { font-size: calc(7.5pt * var(--print-font-scale, 1)); }
+#report-print-root .rp-page-num { font-size: calc(8pt * var(--print-font-scale, 1)); }

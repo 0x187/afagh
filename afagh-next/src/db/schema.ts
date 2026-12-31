@@ -1,8 +1,18 @@
 // ══════════════════════════════════════════════════════════════════════
-//  آفاق ERP — کالبد Drizzle/PostgreSQL — نگاشت مستقیم ۱:۱ از schema.sql فاز صفر
-//  تولیدشده خودکار (۷۳ جدول)؛ نام ستون‌ها عیناً حفظ شده تا مهاجرت دادهٔ
-//  SQLite→PG مستقیم باشد. لایهٔ سخت‌سازی (ایندکس/پارتیشن/RLS — سند §۲۰۹۳–۲۲۴۰)
-//  → src/db/pg-hardening.sql
+//  آفاق ERP — کالبد Drizzle/PostgreSQL — نگاشت ۱:۱ از کالبد فاز صفر + تکمیلی‌ها
+//  شمارش واقعی (اندازه‌گیری‌شده در 2026-12-24):
+//    • همین فایل (schema.ts): 260 جدول pgTable
+//    • 8 قطعهٔ schema-*.ts (schema-council, discipline, dorm, enrollment-approvals,
+//      payroll-plus, timecontrol, warnings, welfare): 25 جدول pgTable
+//    • مجموع جداول Drizzle: 285 جدول (نام‌های جدول یکتا؛ schema.ts این قطعه‌ها را
+//      re-export نمی‌کند، ولی drizzle.config.ts هر دو را در schema دارد)
+//    • patches.sql: 9 دستور CREATE TABLE (هر 9 مورد هم‌پوشان با همین 285 جدول) و
+//      121 دستور ALTER TABLE برای افزودن ستون/قیدهای تکمیلی؛ بنابراین جدولِ
+//      «فقط-در-patches» وجود ندارد (اما document_verify_codes و
+//      student_course_tuition_overrides فعلاً CREATE TABLE در drizzle/*.sql یا
+//      patches.sql ندارند و باید در مهاجرت افزایشی آینده اضافه شوند).
+//  لایهٔ سخت‌سازی (ایندکس/پارتیشن/RLS — سند §۲۰۹۳–۲۲۴۰) → src/db/pg-hardening.sql
+//  مهاجرت پروداکشن: scripts/migrate-db.mjs (drizzle/*.sql) → apply-patches.mjs، نه push.
 // ══════════════════════════════════════════════════════════════════════
 import { pgTable, serial, bigserial, integer, bigint, smallint, varchar, text, timestamp, date, time, numeric, jsonb, boolean, unique, uniqueIndex, primaryKey, index, check, customType, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
@@ -36,17 +46,14 @@ export const persons = pgTable('persons', {
   canonicalFirstName: varchar('canonicalFirstName', { length: 100 }),
   canonicalLastName: varchar('canonicalLastName', { length: 100 }),
   canonicalFatherName: varchar('canonicalFatherName', { length: 100 }),
-  canonicalNationalCode: varchar('canonicalNationalCode', { length: 10 }),
-  // ── PII (کد ملی) ── نسخهٔ رمزشدهٔ AES-256-GCM + شاخص کور برای جست‌وجوی برابری
-  // منبع حقیقت همچنان ستون plaintext است تا زمان cutover کامل (فاز بعد).
+  // ── PII (کد ملی) ── نسخهٔ رمزشدهٔ AES-256-GCM + شاخص کور؛ ستون خام در مهاجرت 0188 حذف شد
   canonicalNationalCodeEnc: text('canonicalNationalCodeEnc'),
   canonicalNationalCodeBlindIndex: text('canonicalNationalCodeBlindIndex'),
   canonicalBirthDate: date('canonicalBirthDate'),
   createdAt: timestamp('createdAt').defaultNow(),
   updatedAt: timestamp('updatedAt').defaultNow(),
 }, (t) => [
-  unique('uq_persons_national_code').on(t.canonicalNationalCode),
-  index('idx_persons_nc_blind').on(t.canonicalNationalCodeBlindIndex),
+  uniqueIndex('uq_persons_nc_blind_uni').on(t.canonicalNationalCodeBlindIndex).where(sql`"canonicalNationalCodeBlindIndex" IS NOT NULL`),
 ]);
 
 export const person_source_identities = pgTable('person_source_identities', {
@@ -55,7 +62,6 @@ export const person_source_identities = pgTable('person_source_identities', {
   universityId: integer('universityId').notNull().references((): AnyPgColumn => universities.id),
   studentId: integer('studentId').references((): AnyPgColumn => students.id),
   sourceStudentCode: varchar('sourceStudentCode', { length: 50 }).notNull(),
-  sourceNationalCode: varchar('sourceNationalCode', { length: 10 }),
   sourceNationalCodeEnc: text('sourceNationalCodeEnc'),
   sourceNationalCodeBlindIndex: text('sourceNationalCodeBlindIndex'),
   sourceFirstName: varchar('sourceFirstName', { length: 100 }),
@@ -74,7 +80,6 @@ export const person_source_identities = pgTable('person_source_identities', {
 }, (t) => [
   unique('uq_person_source_identity').on(t.universityId, t.sourceStudentCode),
   index('idx_person_source_identity_person').on(t.personId),
-  index('idx_person_source_identity_national').on(t.sourceNationalCode),
   index('idx_psi_source_nc_blind').on(t.sourceNationalCodeBlindIndex),
   index('idx_person_source_identity_student').on(t.studentId),
 ]);
@@ -87,10 +92,8 @@ export const identity_resolution_reviews = pgTable('identity_resolution_reviews'
   resolution: varchar('resolution', { length: 40 }).notNull(),
   matchMethod: varchar('matchMethod', { length: 60 }),
   confidence: numeric('confidence', { precision: 5, scale: 4 }),
-  sourceNationalCode: varchar('sourceNationalCode', { length: 10 }),
   sourceNationalCodeEnc: text('sourceNationalCodeEnc'),
   sourceNationalCodeBlindIndex: text('sourceNationalCodeBlindIndex'),
-  candidateNationalCode: varchar('candidateNationalCode', { length: 10 }),
   candidateNationalCodeEnc: text('candidateNationalCodeEnc'),
   candidateNationalCodeBlindIndex: text('candidateNationalCodeBlindIndex'),
   sourceStudentCode: varchar('sourceStudentCode', { length: 50 }),
@@ -112,7 +115,7 @@ export const identity_resolution_reviews = pgTable('identity_resolution_reviews'
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   personId: integer('personId').references(() => persons.id),
-  nationalCode: varchar('nationalCode', { length: 10 }).notNull(), // یکتا نیست: هویت = (دانشگاه + شماره دانشجویی)؛ یک شخص می‌تواند در دو دانشگاه دو حساب با یک کد ملی داشته باشد
+  // ستون خام nationalCode در مهاجرت 0187 حذف شد (cutover کامل PII)؛ هویت فقط با Enc/BlindIndex
   nationalCodeEnc: text('nationalCodeEnc'),
   nationalCodeBlindIndex: text('nationalCodeBlindIndex'),
   firstName: varchar('firstName', { length: 100 }).notNull(),
@@ -154,9 +157,8 @@ export const users = pgTable('users', {
   universityId: integer('universityId').references((): AnyPgColumn => universities.id),
   createdAt: timestamp('createdAt').defaultNow()
 }, (t) => ({
-  // هویت حساب = (کد ملی + دانشگاه)؛ NULLها (ثبت‌نام ناقص) از یکتایی مستثنا هستند
-  uqNcUni: unique('uq_users_nc_uni').on(t.nationalCode, t.universityId),
-  uqNcBlind: index('idx_users_nc_blind').on(t.nationalCodeBlindIndex, t.universityId),
+  // جستجوی هویت = (شاخص کور کد ملی + دانشگاه)؛ غیر یکتا (چند حساب برای یک شخص وجود دارد)
+  idxNcBlindUni: index('idx_users_nc_blind_uni').on(t.nationalCodeBlindIndex, t.universityId),
 }));
 
 export const user_roles = pgTable('user_roles', {
@@ -386,7 +388,6 @@ export const sanjesh_file_rows = pgTable('sanjesh_file_rows', {
   rawLine: text('rawLine').notNull(),
   /** { fields: {targetField: value}, columns: {"1": "…"}, meta: {…} } */
   dataJson: jsonb('dataJson').notNull(),
-  nationalCode: varchar('nationalCode', { length: 10 }),
   nationalCodeEnc: text('nationalCodeEnc'),
   nationalCodeBlindIndex: text('nationalCodeBlindIndex'),
   nationalCodeValid: boolean('nationalCodeValid').notNull().default(false),
@@ -403,7 +404,6 @@ export const sanjesh_file_rows = pgTable('sanjesh_file_rows', {
 }, (t) => [
   unique('uq_sanjesh_file_rows').on(t.fileId, t.rowNo),
   index('idx_sanjesh_file_rows_file').on(t.fileId),
-  index('idx_sanjesh_file_rows_nc').on(t.nationalCode),
   index('idx_sanjesh_file_rows_nc_blind').on(t.nationalCodeBlindIndex),
   index('idx_sanjesh_file_rows_status').on(t.matchStatus),
   index('idx_sanjesh_file_rows_hash').on(t.fileId, t.rowHash),
@@ -429,7 +429,6 @@ export const sanjesh_value_maps = pgTable('sanjesh_value_maps', {
 
 export const admissions_staging = pgTable('admissions_staging', {
   id: serial('id').primaryKey(),
-  nationalCode: varchar('nationalCode', { length: 10 }).notNull(),
   nationalCodeEnc: text('nationalCodeEnc'),
   nationalCodeBlindIndex: text('nationalCodeBlindIndex'),
   rawSanjeshData: text('rawSanjeshData'),
@@ -437,7 +436,7 @@ export const admissions_staging = pgTable('admissions_staging', {
   status: varchar('status', { length: 20 }).default('pending'),
   userId: integer('userId').references(() => users.id),
   fullName: varchar('fullName', { length: 150 }),
-  mobile: varchar('mobile', { length: 11 }),
+  mobileEnc: text('mobileEnc'),
   entryYear: integer('entryYear'),
   degreeLevelId: integer('degreeLevelId').references(() => degree_level_configs.id),
   quotaType: varchar('quotaType', { length: 50 }).default('NORMAL'),
@@ -5041,6 +5040,8 @@ export const online_exam_pool_rules = pgTable('online_exam_pool_rules', {
   drawCount: integer('drawCount').notNull(),
   scoreEach: numeric('scoreEach', { precision: 6, scale: 2 }).notNull().default('1'),
   drawMode: varchar('drawMode', { length: 20 }).notNull().default('PER_STUDENT'),
+  /** استخر بستهٔ PER_STUDENT که هنگام انتشار از بانک مالک منجمد می‌شود (شناسه + فراداده + snapshot). */
+  frozenPoolJson: jsonb('frozenPoolJson'),
 }, (t) => [
   index('idx_oepr_exam').on(t.examId, t.sectionId),
 ]);
@@ -5114,6 +5115,8 @@ export const online_exam_attempt_questions = pgTable('online_exam_attempt_questi
   renderOptionsJson: jsonb('renderOptionsJson'),
   answerJson: jsonb('answerJson'),
   answerUpdatedAt: timestamp('answerUpdatedAt', { withTimezone: true }),
+  /** شمارهٔ توالی یکنواخت پاسخ برای جلوگیری از بازنویسی نسخهٔ کهنه در سطح DB. */
+  answerSeq: integer('answerSeq').notNull().default(0),
   autoScore: numeric('autoScore', { precision: 6, scale: 2 }),
   manualScore: numeric('manualScore', { precision: 6, scale: 2 }),
   finalScore: numeric('finalScore', { precision: 6, scale: 2 }),
@@ -5171,6 +5174,25 @@ export const online_exam_grade_syncs = pgTable('online_exam_grade_syncs', {
   uniqueIndex('uq_oegs_exam_enrollment_component').on(t.examId, t.enrollmentId, t.component),
   index('idx_oegs_exam_status').on(t.examId, t.status),
   index('idx_oegs_enrollment').on(t.enrollmentId),
+]);
+
+/**
+ * تسهیلات زمان آزمون برای یک دانشجو (مثلاً ۲۵٪ زمان اضافه).
+ * هنگام شروع هر تلاش خوانده و درصد مؤثر روی همان تلاش snapshot می‌شود؛
+ * تغییر بعدی فقط بر تلاش‌های بعدی اثر دارد.
+ */
+export const online_exam_accommodations = pgTable('online_exam_accommodations', {
+  id: serial('id').primaryKey(),
+  examId: integer('examId').notNull().references(() => online_exam_defs.id, { onDelete: 'cascade' }),
+  studentId: integer('studentId').notNull().references(() => students.id, { onDelete: 'cascade' }),
+  extraTimePercent: smallint('extraTimePercent').notNull().default(0),
+  reason: text('reason'),
+  grantedByUserId: integer('grantedByUserId').references((): AnyPgColumn => users.id),
+  createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex('uq_oea_accommodation').on(t.examId, t.studentId),
+  index('idx_oea_accommodation_exam').on(t.examId),
 ]);
 
 /** هر بار انتشار نتیجه برای دانشجوها — ردّ حسابرسی قابل ارجاع. */

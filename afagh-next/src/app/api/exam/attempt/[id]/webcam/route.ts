@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { examError } from '../../../_lib';
 import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
-import { clientIp, guardedRateLimit } from '@/lib/rateLimit';
+import { rateLimit } from '@/lib/rateLimit';
+import { readBodyWithLimit } from '@/lib/api-validation';
 import { checkRunAccess, saveWebcamShot } from '@/lib/online-exam-proctor';
 
 export const runtime = 'nodejs';
@@ -23,9 +24,6 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
 
-  const rl = await guardedRateLimit(`exam:webcam:${await clientIp()}`, 20, 60);
-  if (!rl.ok) return NextResponse.json({ ok: false, error: rl.error }, { status: 429 });
-
   try {
     const { id } = await ctx.params;
     const attemptId = Number(id);
@@ -33,13 +31,25 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return examError('VALIDATION', { message: 'شناسهٔ تلاش نامعتبر است.', nextStep: 'صفحهٔ آزمون را تازه‌سازی کنید و دوباره تلاش کنید.', code: 'VALIDATION', status: 400 });
     }
 
-    const raw = Buffer.from(await req.arrayBuffer());
+    const rl = await rateLimit(`exam:webcam:u${user.id}:a${attemptId}`, 30, 60);
+    if (!rl.ok) {
+      return NextResponse.json({ ok: false, error: 'تعداد تصاویر بیش از حد مجاز است؛ تصویر بعدی به‌صورت خودکار گرفته می‌شود.', retryAfterSec: rl.retryAfterSec }, {
+        status: 429,
+        headers: { 'Retry-After': String(rl.retryAfterSec) },
+      });
+    }
+
+    const rawBody = await readBodyWithLimit(req, 1024 * 1024);
+    if (!rawBody.ok) {
+      return NextResponse.json({ ok: false, error: rawBody.error }, { status: rawBody.status });
+    }
+    const raw = rawBody.buffer;
     const access = await checkRunAccess(user.id, attemptId, { headers: req.headers, url: req.url, body: raw });
     if (!access.ok) {
       return NextResponse.json({ ok: false, error: access.error, reason: access.reason }, { status: access.status });
     }
 
-    const form = await new Response(raw, {
+    const form = await new Response(new Uint8Array(raw), {
       headers: { 'content-type': req.headers.get('content-type') ?? '' },
     }).formData();
     const file = form.get('file');

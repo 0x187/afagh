@@ -8,7 +8,7 @@ STAMP := $(shell date +%Y-%m-%d_%H-%M)
 
 .DEFAULT_GOAL := help
 .PHONY: help up up-https build build-lowmem rebuild down stop restart logs logs-all ps health \
-        migrate backup verify-backup drill copy-backups-to-host restore restore-dump admin \
+        migrate backup verify-backup drill copy-backups-to-host backup-offsite restore restore-dump admin \
         psql redis-cli shell update fresh clean env check-env swap mem
 
 help: ## نمایش همین راهنما
@@ -76,12 +76,13 @@ health: ## بررسی سلامت سامانه
 	@$(DC) ps
 	@echo -n "  HTTP /login → "; curl -s -o /dev/null -w "%{http_code}\n" http://$${APP_BIND:-127.0.0.1}:$${APP_PORT:-8080}/login
 
-migrate: ## اجرای دوبارهٔ مهاجرت دیتابیس (بعد از تغییر schema)
+migrate: ## اجرای دوبارهٔ مهاجرت دیتابیس (بعد از تغییر schema) + تازه‌سازی کلیدهای scheduler
 	$(DC) run --rm migrator
+	$(DC) restart scheduler
 
-backup: ## پشتیبان فشرده + امضای sha256 در volume ماندگار (afagh_backups)
+backup: ## پشتیبان فشرده + امضای sha256 + کپی خودکار به میزبان/خارج از سرور
 	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups -e AFAGH_BACKUP_KEEP=$${AFAGH_BACKUP_KEEP:-14} migrator node scripts/backup-db.mjs
-	@echo "✓ پشتیبان در volume afagh_backups — برای بردن به بیرون: make copy-backups-to-host"
+	@$(MAKE) --no-print-directory backup-offsite
 
 verify-backup: ## راستی‌آزمایی آخرین پشتیبان (sha256 + pg_restore --list)
 	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator node scripts/verify-backup.mjs
@@ -91,12 +92,35 @@ drill: ## DR drill: بازگردانی پشتیبان در دیتابیس موق
 
 copy-backups-to-host: ## کپی پشتیبان‌ها از volume به دیسک میزبان (برای NAS/آفلاین)
 	@mkdir -p $${DEST:-backups}
-	@$(DC) run --rm --no-deps migrator sh -c 'cd /backups && tar cf - .' | tar xf - -C $${DEST:-backups}
+	@bash -o pipefail -c '$(DC) run --rm --no-deps migrator sh -c "cd /backups && tar cf - ." | tar xf - -C $${DEST:-backups}'
+	@test -n "$$(ls -A $${DEST:-backups})" || (echo "❌ مقصد $${DEST:-backups} خالی است — کپی پشتیبان ناموفق بود" ; exit 1)
 	@echo "✓ پشتیبان‌ها در $${DEST:-backups}/ (حداقل یکی را بیرون از سرور نگه دارید)"
+
+backup-offsite: copy-backups-to-host ## کپی به میزبان + rsync/scp به OFFSITE_SSH (OFFSITE_REQUIRED=1 = fail-fast)
+	@if [ -n "$${OFFSITE_SSH:-}" ]; then \
+	  echo "→ همگام‌سازی پشتیبان به $${OFFSITE_SSH} …"; \
+	  if command -v rsync >/dev/null 2>&1; then \
+	    rsync -az "$${DEST:-backups}/" "$${OFFSITE_SSH}/"; \
+	  else \
+	    scp -r "$${DEST:-backups}/." "$${OFFSITE_SSH}/"; \
+	  fi; \
+	  rc=$$?; \
+	  if [ "$$rc" -ne 0 ]; then \
+	    if [ "$${OFFSITE_REQUIRED:-0}" = "1" ]; then \
+	      echo "❌ همگام‌سازی خارج از سرور شکست خورد (OFFSITE_REQUIRED=1) — پشتیبان خارجی تازه نشد" ; exit 1; \
+	    else \
+	      echo "⚠ همگام‌سازی خارج از سرور شکست خورد (غیربحرانی؛ با OFFSITE_REQUIRED=1 fail-fast می‌شود)" ; \
+	    fi; \
+	  else \
+	    echo "✓ پشتیبان خارج از سرور به $${OFFSITE_SSH} همگام شد" ; \
+	  fi; \
+	else \
+	  echo "✓ OFFSITE_SSH تنظیم نشده — فقط کپی محلی در $${DEST:-backups}/ (برای DR خارج از سرور OFFSITE_SSH=user@host:/path بگذارید)"; \
+	fi
 
 restore: ## بازگردانی پشتیبانِ plain SQL:  make restore FILE=backups/afagh_....sql
 	@test -n "$(FILE)" || (echo "استفاده: make restore FILE=backups/afagh_....sql" ; exit 1)
-	cat $(FILE) | $(DC) exec -T postgres psql -U afagh -d afagh_db
+	$(DC) exec -T postgres psql -v ON_ERROR_STOP=1 -U afagh -d afagh_db < $(FILE)
 	@echo "✓ بازگردانی انجام شد — پس از آن make verify-backup و ری‌استارت app را بزنید"
 
 restore-dump: ## بازگردانی پشتیبان فشرده (dump):  make restore-dump FILE=backups/afagh_....dump
@@ -105,7 +129,7 @@ restore-dump: ## بازگردانی پشتیبان فشرده (dump):  make rest
 	@echo "✓ بازگردانی dump انجام شد"
 
 admin: ## ساخت/چرخش حساب مدیر اولیه (رمز تصادفی + تغییر اجباری در اولین ورود)
-	$(DC) run --rm --no-deps migrator node scripts/create-admin.mjs --show
+	$(DC) run --rm --no-deps -e AFAGH_CREDENTIAL_FILE=/backups/.afagh-admin-credential migrator node scripts/create-admin.mjs --show
 
 psql: ## کنسول تعاملی PostgreSQL
 	$(DC) exec postgres psql -U afagh -d afagh_db

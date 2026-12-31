@@ -15,8 +15,8 @@ export interface AnalysisRow {
   correct: boolean | null;
   /** نمرهٔ کل همان تلاش — برای شاخص تمایز */
   attemptTotal: number;
-  /** گزینهٔ انتخابی (فقط MCQ/TF) برای تحلیل دistractor */
-  selected?: string;
+  /** گزینه(های) انتخابی (فقط MCQ/TF) برای تحلیل distractor */
+  selected?: string | readonly string[];
 }
 
 export interface ItemStat {
@@ -68,7 +68,8 @@ export function analyzeItems(rows: readonly AnalysisRow[]): ItemStat[] {
 
     const optionCounts: Record<string, number> = {};
     for (const r of answeredRows) {
-      if (r.selected) optionCounts[r.selected] = (optionCounts[r.selected] ?? 0) + 1;
+      const selected = Array.isArray(r.selected) ? r.selected : (r.selected ? [r.selected] : []);
+      for (const s of selected) if (s) optionCounts[s] = (optionCounts[s] ?? 0) + 1;
     }
 
     const avg = answeredRows.length

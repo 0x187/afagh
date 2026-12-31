@@ -187,7 +187,7 @@ export default function TuitionTab({ sourceCode, formulas, runs, financialCount 
  <tbody>
  {summary.worst.map((w, i) => (
  <tr key={i} className="border-t border-slate-100">
- <td className="p-2 font-mono" dir="ltr">{w.studentCode}</td>
+ <th scope="row" className="p-2 font-mono font-normal" dir="ltr">{w.studentCode}</th>
  <td className="p-2">{w.termCode}</td>
  <td className="p-2">{fmt(w.legacy)}</td>
  <td className="p-2">{fmt(w.computed)}</td>
@@ -213,7 +213,7 @@ export default function TuitionTab({ sourceCode, formulas, runs, financialCount 
  {formulas.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-slate-400">هنوز فرمولی وارد نشده.</td></tr>}
  {formulas.map(f => (
  <tr key={f.id} className="border-t border-slate-100">
- <td className="p-2 font-mono" dir="ltr">{f.formulaCode}</td>
+ <th scope="row" className="p-2 font-mono font-normal" dir="ltr">{f.formulaCode}</th>
  <td className="p-2">{f.title}</td>
  <td className="p-2">{f.termCode}</td>
  <td className="p-2">{f.degreeCode}</td>
@@ -237,7 +237,7 @@ export default function TuitionTab({ sourceCode, formulas, runs, financialCount 
  {runs.length === 0 && <tr><td colSpan={10} className="p-4 text-center text-slate-400">هنوز مقایسه‌ای اجرا نشده.</td></tr>}
  {runs.map(r => (
  <tr key={r.id} className="border-t border-slate-100">
- <td className="p-2 font-mono">{r.id}</td>
+ <th scope="row" className="p-2 font-mono font-normal">{r.id}</th>
  <td className="p-2">{r.termCode || 'همه'}</td>
  <td className="p-2">{fmt(r.tolerance)}</td>
  <td className="p-2">{fmt(r.totalRows ?? 0)}</td>

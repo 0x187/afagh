@@ -478,9 +478,14 @@ export async function listPoolShifts(termId: number, facultyId?: number) {
  * (نسخهٔ برنامهٔ درسیِ ورودی/رشته) شامل درس است، منهای پاس‌شده‌ها (نمرهٔ قطعی ≥ ۱۰
  * روی هر کد هم‌ارز). خروجی به تفکیک دانشکده + تعداد گروه پیشنهادی.
  */
-export async function forecastCourseDemand(courseId: number, standardCapacity = 40) {
+export async function forecastCourseDemand(courseId: number, standardCapacity = 40, universityId?: number) {
   const [course] = await db.select().from(courses).where(eq(courses.id, courseId)).limit(1);
   if (!course) throw new Error('درس یافت نشد.');
+  // Optional university scoping: when a real universityId is provided, only that
+  // university's active students and passed offerings contribute to the demand.
+  const hasUni = typeof universityId === 'number' && Number.isFinite(universityId) && universityId > 0;
+  const studentUniFilter = hasUni ? sql`and s."universityId" = ${universityId}` : sql``;
+  const offeringUniFilter = hasUni ? sql`and o."universityId" = ${universityId}` : sql``;
 
   let memberIds: number[] = [courseId];
   if (course.clusterId) {
@@ -499,7 +504,7 @@ export async function forecastCourseDemand(courseId: number, standardCapacity = 
       and s."entryYear" between cv."entryYearFrom" and coalesce(cv."entryYearTo", 9999)
       and cv."status" in ('PUBLISHED','ARCHIVED')
     join curriculum_courses sc on sc."curriculumVersionId" = cv.id
-    where s.status = 'ACTIVE' and sc."courseId" in (${memberIn})
+    where s.status = 'ACTIVE' and sc."courseId" in (${memberIn}) ${studentUniFilter}
   `);
   const needingRows = (needing.rows as { studentId: number; facultyId: number | null }[]);
   const needingSet = new Set(needingRows.map(r => Number(r.studentId)));
@@ -514,7 +519,7 @@ export async function forecastCourseDemand(courseId: number, standardCapacity = 
     join course_offerings o on o.id = e."offeringId"
     where o."courseId" in (${memberIn})
       and e."gradeStatus" = 'FINALIZED' and e."gradeValue" >= 10
-      and e."studentId" in (${needingIn})
+      and e."studentId" in (${needingIn}) ${offeringUniFilter}
   `);
   const passedSet = new Set((passed.rows as { studentId: number }[]).map(r => Number(r.studentId)));
 

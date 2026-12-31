@@ -1,6 +1,8 @@
 # بخش ۱ — بنیان، احراز هویت و لایه داده (Foundation, Auth, Data)
 
 > دامنه: استک، چیدمان ریپو، دیتابیس، احراز هویت/نشست، چنددانشگاهی و اسکوپ ترم، سیستم تنظیمات و قراردادهای کدنویسی. هر گزاره به کدی که واقعاً خوانده شده ارجاع دارد (`فایل:خط`). مواردی که تأیید نشدند با «تأییدنشده» مشخص‌اند.
+>
+> **یادداشت به‌روزرسانی (۲۰۲۶-۱۲-۲۴):** ارجاعات `فایل:خط` بدنهٔ این سند مربوط به عکس‌گرفته‌شدهٔ ۱۴۰۵/۰۷/۲۱اند و برای ردیابی تاریخی حفظ شده‌اند. تغییرات پس از آن (مهاجرت کوکی `__Host-afagh_session`، dual-read در `proxy.ts`، کش نشست ۳ ثانیه‌ای + ابطال Redis Pub/Sub، اجراکنندهٔ کشف تست `scripts/run-tests.mjs`، تکه‌های `schema-*.ts`، و audit پوشش RLS) در [`ARCHITECTURE.md`](../ARCHITECTURE.md) و [`2026-12-24-audit-remediation-status.md`](2026-12-24-audit-remediation-status.md) با ارجاع به درخت کاری جاری ثبت شده‌اند و بر بدنهٔ تاریخی این فصل مقدم‌اند.
 
 ## ۱. استک و چیدمان ریپو
 
@@ -234,7 +236,7 @@ flowchart LR
 | `rateLimit.ts` | `peekRateLimit`/`hitRateLimit`/`progressiveDelay` (مصرف در `auth.ts:10,399-407`) |
 | `secret-guard.ts` | `assertProdSecrets` پیش از ساخت استخر (`db/index.ts:24`) |
 | `base-data.ts` | `ensureBaseReferenceData` برای بذر idempotent (مصرف در `auth.ts:209`) |
-| `permissions-enforcer.ts` + `permissions-catalog.ts/json` | اجرای مجوزهای细粒度 و ابطال کش پس از اعطای نقش (`auth.ts:300`) |
+| `permissions-enforcer.ts` + `permissions-catalog.ts/json` | اجرای مجوزهای ریزدانه و ابطال کش پس از اعطای نقش (`auth.ts:300`) |
 | `verification.ts` | `signToken`/`verifyTokenSignature` برای انتخاب حساب (`auth.ts:485,511`) |
 | `logger.ts` | لاگر ماژولار (`createLogger({mod:'auth'})` در `auth.ts:493`) |
 | `demo-accounts.ts` / `demo-*-data.ts` | داده نمایشی جدا از `DEMO_ACCOUNTS` اصلی (نام فایل) |

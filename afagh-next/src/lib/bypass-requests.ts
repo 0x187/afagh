@@ -22,6 +22,7 @@ import {
   type BypassRequestRow,
   type BypassStatus,
 } from '@/lib/bypass-labels';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export {
   BYPASS_KIND_LABEL,
@@ -142,11 +143,7 @@ async function notify(userIds: number[], eventCode: string, text: string): Promi
 
 function faDate(d: Date | null | undefined): string {
   if (!d) return '-';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' }).format(d);
-  } catch {
-    return d.toISOString();
-  }
+  return formatJalaliDateTime(d);
 }
 
 const requestSelect = {

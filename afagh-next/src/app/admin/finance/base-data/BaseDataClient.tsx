@@ -1,9 +1,11 @@
 'use client';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { notify, askConfirm } from '@/lib/ui-feedback';
 import { faId } from '@/lib/calendar';
 import { ENTITIES, type EntitySpec, type FieldSpec } from '@/lib/finance-base/entities';
+import SubHeader from '@/components/SubHeader';
 
 const faNum = (v: unknown) => Number(v ?? 0).toLocaleString('fa-IR');
 const fmtMoney = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : faNum(v));
@@ -150,22 +152,20 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
   return (
     <div className="space-y-4" dir="rtl">
       {/* ── سربرگ ── */}
-      <div className="overflow-hidden rounded-2xl border border-indigo-900/20 bg-gradient-to-l from-indigo-700 via-slate-800 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🗂️</span> دادهٔ پایهٔ مالی</h1>
-            <p className="mt-1 text-xs text-indigo-50/90">
-              ورود داده برای گزارش‌های سود و زیان، ترازنامه، پیمانکاری، VAT، انبار، هزینه و حقوقی
-            </p>
-          </div>
+      <SubHeader
+        titleLevel={1}
+        title="دادهٔ پایهٔ مالی"
+        subtitle="ورود داده برای گزارش‌های سود و زیان، ترازنامه، پیمانکاری، VAT، انبار، هزینه و حقوقی"
+        controls={(
           <button
+            type="button"
             onClick={openCreate}
-            className="rounded-lg border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-black backdrop-blur transition hover:bg-white/25"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-black text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
           >
             ＋ ردیف جدید
           </button>
-        </div>
-      </div>
+        )}
+      />
 
       {/* ── تبِ موجودیت‌ها ── */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -178,7 +178,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
               setPayload(null);
               setFormOpen(false);
             }}
-            className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+            className={`shrink-0 rounded-lg border min-h-[36px] px-3 py-1.5 text-xs font-bold transition ${
               active === e.key
                 ? 'border-indigo-500 bg-indigo-50 text-indigo-800'
                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -217,13 +217,13 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
             <button
               onClick={submit}
               disabled={busy}
-              className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-black text-white transition hover:bg-indigo-700 disabled:opacity-50"
+              className="rounded-lg bg-indigo-600 min-h-[36px] px-4 py-1.5 text-xs font-black text-white transition hover:bg-indigo-700 disabled:opacity-50"
             >
               {editing ? 'ذخیرهٔ تغییرات' : 'ثبت'}
             </button>
             <button
               onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-slate-300 px-4 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 min-h-[36px] px-4 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               انصراف
             </button>
@@ -235,7 +235,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
       )}
 
       {/* ── جدول ── */}
-      <div className="card overflow-x-auto">
+      <div className="card rt-wrap">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-800">
             {spec.icon} {spec.title}
@@ -248,7 +248,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
               <button
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40"
+                className="rounded border border-slate-300 min-h-[36px] px-2 py-1 disabled:opacity-40"
               >
                 قبلی
               </button>
@@ -258,7 +258,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
               <button
                 disabled={page >= pages}
                 onClick={() => setPage((p) => Math.min(pages, p + 1))}
-                className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40"
+                className="rounded border border-slate-300 min-h-[36px] px-2 py-1 disabled:opacity-40"
               >
                 بعدی
               </button>
@@ -276,9 +276,10 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
             </div>
           </div>
         ) : (
-          <table className="w-full min-w-[720px] text-xs rt">
+          <div className="rt-wrap">
+          <table className="w-full min-w-[720px] text-xs rt dt-head">
             <caption className="sr-only">{spec.title}</caption>
-            <thead className="sticky top-0 z-10">
+            <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
                 <th scope="col" className="px-2 py-2 text-right font-bold">#</th>
                 {spec.list.map((c) => (
@@ -292,17 +293,17 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
             <tbody>
               {payload.rows.map((row) => (
                 <tr key={String(row.id)} className="border-b border-slate-100 transition-colors hover:bg-slate-50/70">
-                  <td className="whitespace-nowrap px-2 py-1.5 text-end tabular-nums text-slate-400" dir="ltr">{faId(String(row.id))}</td>
+                  <th scope="row" className="whitespace-nowrap min-h-[36px] px-2 py-1.5 text-end font-normal tabular-nums text-slate-400" dir="ltr">{faId(String(row.id))}</th>
                   {spec.list.map((c) => (
-                    <td key={c} className="whitespace-nowrap px-2 py-1.5 text-slate-800">
+                    <td key={c} className="whitespace-nowrap min-h-[36px] px-2 py-1.5 text-slate-800">
                       {cellText(spec, c, row, refs)}
                     </td>
                   ))}
-                  <td className="px-2 py-1.5 text-center">
+                  <td className="min-h-[36px] px-2 py-1.5 text-center">
                     <div className="inline-flex items-center gap-1">
                       <button
                         onClick={() => openEdit(row)}
-                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded px-2 py-1 text-indigo-700 hover:bg-indigo-50"
+                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded min-h-[36px] px-2 py-1 text-indigo-700 hover:bg-indigo-50"
                         title="ویرایش"
                       >
                         
@@ -310,7 +311,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
                       </button>
                       <button
                         onClick={() => remove(row)}
-                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded px-2 py-1 text-rose-700 hover:bg-rose-50"
+                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded min-h-[36px] px-2 py-1 text-rose-700 hover:bg-rose-50"
                         title="حذف"
                       >
                         
@@ -322,6 +323,7 @@ export default function BaseDataClient({ initialEntity }: { initialEntity?: stri
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
     </div>
@@ -344,7 +346,7 @@ function FieldInput({
   terms: Opt[];
 }) {
   const cls =
-    'w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none';
+    'w-full rounded-lg border border-slate-300 bg-white min-h-[36px] px-2 py-1.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none';
 
   const label = (
     <label className="mb-1 block text-2xs font-bold text-slate-600">
@@ -411,7 +413,7 @@ function FieldInput({
       />
     );
   } else if (field.kind === 'date') {
-    control = <input type="date" className={cls} value={value} onChange={(e) => onChange(e.target.value)} />;
+    control = <JalaliDateTimeInput className="w-full" value={value ? `${value}T00:00` : ''} onChange={(v) => onChange(v.slice(0,10))} withTime={false} />;
   } else if (field.kind === 'money' || field.kind === 'number') {
     // مبلغ = ریالِ صحیح ⇒ فقط رقم. عدد (مثل نرخ VAT) ⇒ یک ممیز مجاز است.
     const isMoney = field.kind === 'money';

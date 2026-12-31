@@ -424,7 +424,7 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
         <tbody>
           {rows.map((q) => (
             <tr key={q.id} className="border-t">
-              <td className="p-3">{q.supervisorName ?? '—'}{q.isLegacy && <span className="mr-2 text-xs text-amber-600">(قدیمی)</span>}</td>
+              <th scope="row" className="p-3 text-right font-normal">{q.supervisorName ?? '—'}{q.isLegacy && <span className="mr-2 text-xs text-amber-600">(قدیمی)</span>}</th>
               <td className="p-3">{q.majorName ?? '—'}</td>
               <td className="p-3 text-center">
                 {/* سال = شناسه؛ بدون جداکنندهٔ هزارگان (۱٬۴۰۵ ≠ ۱۴۰۵) و با ظاهرِ متمایز از ستون‌های مبلغ */}
@@ -595,10 +595,10 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
               <tbody>
                 {visibleRequests.map((r) => (
                   <tr key={r.id} className="border-t">
-                    <td className="p-3">
+                    <th scope="row" className="p-3 text-right font-normal">
                       <div className="font-medium">{r.studentName}</div>
                       <div className="text-xs text-slate-500">{r.studentCode} {r.majorName ? `• ${r.majorName}` : ''}</div>
-                    </td>
+                    </th>
                     <td className="p-3">{r.supervisorName ?? '—'}</td>
                     <td className="p-3">{r.titleFa ?? '—'}</td>
                     <td className="p-3 text-center"><span className="px-2 py-1 rounded bg-slate-100 text-xs">{STATUS[r.status] ?? r.status}</span></td>
@@ -679,10 +679,10 @@ export default function ThesisQuotasClient({ initial, onPropose, onReview, onAdj
                   const pct = coveragePercent(c);
                   return (
                     <tr key={`${c.majorId}-${c.entryYear}`} className={`border-t ${selected ? 'bg-emerald-50/70' : ''}`}>
-                      <td className="p-3">
+                      <th scope="row" className="p-3 text-right font-normal">
                         <div className="font-medium">{m?.name ?? '—'}</div>
                         {m?.majorCode ? <div className="text-xs text-slate-500">کد رشته: {m.majorCode}</div> : null}
-                      </td>
+                      </th>
                       <td className="p-3 text-center">
                         <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-extrabold tracking-wide text-slate-800">
                           {formatYearFa(c.entryYear)}

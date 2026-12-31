@@ -25,6 +25,7 @@ export default function Modal({
   children,
   footer,
   size = 'md',
+  dismissable = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,11 +33,14 @@ export default function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  /** با کلیک روی پرده یا Escape بسته نشود (فرم‌های حساس با دادهٔ ازدست‌رفتنی)؛
+      دکمهٔ ✕ و دکمه‌های داخل فرم همچنان کار می‌کنند. */
+  dismissable?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   /* دام فوکوس + Escape + قفل اسکرول + بازگردانی فوکوس — مشترک با شیت‌های
      ناوبری (useFocusTrap). پیش‌تر همین منطق این‌جا به‌صورت دستی بود. */
-  useFocusTrap(box, open, onClose);
+  useFocusTrap(box, open, dismissable ? onClose : undefined);
 
   if (!open) return null;
 
@@ -45,7 +49,7 @@ export default function Modal({
   return (
     <div
       className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4 animate-in fade-in print:hidden"
-      onClick={onClose}
+      onClick={dismissable ? onClose : undefined}
     >
       <div
         ref={box}

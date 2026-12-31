@@ -23,6 +23,7 @@ import { useToast } from '@/components/ui/Toast';
 import { BYPASS_KIND_LABEL, BYPASS_STATUS_LABEL, type BypassRequestRow } from '@/lib/bypass-labels';
 import { askConfirm } from '@/lib/ui-feedback';
 import { presentError } from '@/lib/error-engine';
+import SubHeader from '@/components/SubHeader';
 import { formatJalaliDateTime } from '@/lib/calendar';
 
 export type ClassScheduleItem = {
@@ -223,7 +224,7 @@ function TempWeeklySchedule({ cart }: { cart: CartItem[] }) {
                   {faNum(e.start)}–{faNum(e.end)}
                 </p>
                 <p className="leading-4 mt-0.5">{e.title}</p>
-                {e.room && <p className="text-[9px] text-slate-500 mt-0.5"><span aria-hidden="true">🏛️</span> {e.room}</p>}
+                {e.room && <p className="text-[12px] text-slate-500 mt-0.5"><span aria-hidden="true">🏛️</span> {e.room}</p>}
               </div>
             ))}
           </div>
@@ -919,48 +920,30 @@ export default function EnrollClient(props: {
       )}
 
       {/* کلاس آنلاین — همیشه در دسترس (حتی خارج از زمان انتخاب واحد) */}
-      <Link prefetch={false}
-        href="/student/virtual-classes"
-        className="card !p-4 bg-gradient-to-r from-sky-900 via-blue-900 to-slate-900 text-white rounded-2xl border-0 shadow-lg flex flex-wrap items-center justify-between gap-3 no-underline"
-      >
-        <div>
-          <h3 className="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
-            <span><span aria-hidden="true">💻</span></span>
-            <span>کلاس آنلاین و جلسات وبینار LMS</span>
-          </h3>
-          <p className="text-xs text-sky-200 mt-0.5">
-            ورود مستقیم به کلاس‌های مجازی BigBlueButton و پیگیری جلسات امروزِ دروس شما
-          </p>
-        </div>
-        <span className="bg-sky-500 hover:bg-sky-400 text-sky-950 font-black text-xs px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 inline-flex items-center gap-1.5">
-          <span><span aria-hidden="true">🚪</span></span>
-          <span>ورود به کلاس آنلاین</span>
-        </span>
-      </Link>
+      <SubHeader
+        eyebrow="کارتابل دانشجو"
+        title="کلاس آنلاین و جلسات وبینار LMS"
+        subtitle="ورود مستقیم به کلاس‌های مجازی BigBlueButton و پیگیری جلسات امروزِ دروس شما"
+        actions={[{ shortLabel: 'ورود', fullLabel: 'ورود به کلاس آنلاین', href: '/student/virtual-classes', tone: 'primary' }]}
+      />
 
       {/* دکمه انتخاب هوشمند و سریع از روی چارت — فقط در زمان باز‌بودن پنجرهٔ انتخاب واحد */}
       {windowOpen && (
-        <div className="card !p-4 bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white rounded-2xl border-0 shadow-lg flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
-              <span aria-hidden="true">🤖</span>
-              <span>انتخاب واحد هوشمند بر اساس چارت سرفصل و کنترل تداخل</span>
-            </h3>
-            <p className="text-xs text-emerald-200 mt-0.5">
-              سیستم فقط <b>دروس باقی‌ماندهٔ چارت (تیک‌نخورده / پاس‌نشده) و متناسب با ترم ورودی شما</b> را برمی‌دارد و با بررسی تمام گروه‌های موازی، گروه‌های دارای ظرفیت و <b>فاقد تداخل کلاسی و امتحانی</b> را در سبد شما می‌چیند؛ واحدهای ثبت‌شده و درخواست‌های باز نیز در سقف واحد حساب می‌شوند.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+        <SubHeader
+          title="انتخاب واحد هوشمند بر اساس چارت سرفصل و کنترل تداخل"
+          subtitle="سیستم فقط دروس باقی‌ماندهٔ چارت (تیک‌نخورده / پاس‌نشده) و متناسب با ترم ورودی شما را برمی‌دارد و با بررسی تمام گروه‌های موازی، گروه‌های دارای ظرفیت و فاقد تداخل کلاسی و امتحانی را در سبد شما می‌چیند؛ واحدهای ثبت‌شده و درخواست‌های باز نیز در سقف واحد حساب می‌شوند."
+          controls={(
             <button
+              type="button"
               onClick={autoFill}
               disabled={busy || isBlockedCommission || !windowOpen}
-              className="bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-xs px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 disabled:opacity-50 inline-flex items-center gap-1.5"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
             >
               <span aria-hidden="true">⚡</span>
               <span>چیدمان خودکار دروس ترم (بدون تداخل)</span>
             </button>
-          </div>
-        </div>
+          )}
+        />
       )}
 
       {/* ✅ پیشنهاد چیدمان هوشمند: ثبت موقت در سبد + تأیید ثبت کلی با یک دکمه */}

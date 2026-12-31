@@ -23,6 +23,52 @@ export type NavItem = {
 };
 export type NavGroup = { key: string; title: string; items: NavItem[] };
 
+/* ── رجیستریِ کانونیِ شش پرتال و مسیرهای ابزارِ فراپرتال (F-P2-1) ───────────── */
+
+/**
+ * شش پرتال رسمی سامانه و مسیرِ ریشهٔ هر کدام — منبع واحدِ حقیقت برای نگاشت پرتال↔مسیر.
+ * ناوبریِ مدیریت اختصاصی است (`AdminNav`) ولی `/admin` یکی از همین شش پرتال است.
+ */
+export const PORTAL_ROUTES = {
+  admin: '/admin',
+  professor: '/professor',
+  'group-manager': '/group-manager',
+  student: '/student',
+  proctor: '/proctor',
+  alumni: '/alumni',
+} as const;
+
+export type PortalKey = keyof typeof PORTAL_ROUTES;
+
+/** فهرستِ تایپ‌شدهٔ شش پرتال به همراه مسیرِ ریشه و عنوانِ فارسی */
+export const PORTALS: ReadonlyArray<{ key: PortalKey; route: (typeof PORTAL_ROUTES)[PortalKey]; title: string }> = [
+  { key: 'admin', route: PORTAL_ROUTES.admin, title: 'مدیریت' },
+  { key: 'professor', route: PORTAL_ROUTES.professor, title: 'استاد' },
+  { key: 'group-manager', route: PORTAL_ROUTES['group-manager'], title: 'مدیر گروه' },
+  { key: 'student', route: PORTAL_ROUTES.student, title: 'دانشجو' },
+  { key: 'proctor', route: PORTAL_ROUTES.proctor, title: 'مراقب' },
+  { key: 'alumni', route: PORTAL_ROUTES.alumni, title: 'دانش‌آموخته' },
+];
+
+/**
+ * مسیرهای ابزارِ «فراپرتال» که زیرِ layout یک پرتال خاص نیستند، ولی محافظت‌شده‌اند:
+ * در `matcher` پراکسی لبه (`proxy.ts`) هستند (بررسی وجود و قالب کوکی نشست) و صفحهٔ
+ * خودشان نیز با `getSessionUser()` گارد مستقل دارند.
+ * توجه: `/change-password` عمداً در این فهرست و در `matcher` نیست؛ کاربرِ در انتظارِ
+ * تغییر رمز باید بدون حلقه به آن برسد (`NEVER_BLOCK` در `proxy.ts`).
+ */
+export const CROSS_PORTAL_UTILITY_ROUTES = ['/messenger'] as const;
+
+/**
+ * قاعدهٔ صریحِ رندر برای شش پرتال (`force-dynamic`):
+ * صفحات شش پرتال دادهٔ نشست/نقش/وضعیتِ لحظه‌ای کاربر را نشان می‌دهند و باید
+ * `export const dynamic = 'force-dynamic'` داشته باشند (هم‌راستا با `staleTimes.dynamic=0`).
+ * استثنای مستند: ریشهٔ `/group-manager` خودش داده‌ای رندر نمی‌کند و فقط `redirect`
+ * به تبِ پیش‌فرض `/group-manager/courses` است (و مقصدِ ریدایرکت نیز پویاست).
+ */
+export const PORTAL_RENDER_DYNAMIC_RULE = 'force-dynamic' as const;
+
+/** پنج سطح ناوبریِ `PortalNav` (همهٔ پرتال‌ها به‌جز مدیریت که `AdminNav` دارد) */
 export type PortalSurface = 'professor' | 'group-manager' | 'student' | 'proctor' | 'alumni';
 
 export type PortalTheme = {
@@ -155,7 +201,7 @@ export const STUDENT_GROUPS: NavGroup[] = [
     title: 'آموزش',
     items: [
       { href: '/student', label: 'داشبورد هوشمند', icon: '📊', exact: true },
-      { href: '/student/schedule', label: 'برنامه هفتگی و آزمون', icon: '📅' },
+      { href: '/student/schedule', label: 'برنامه هفتگی', icon: '📅' },
       { href: '/student/exam-card', label: 'کارت آزمون و صندلی', icon: '📇' },
       { href: '/student/online-exams', label: 'آزمون آنلاین', icon: '🧪' },
     ],
@@ -193,7 +239,6 @@ export const STUDENT_GROUPS: NavGroup[] = [
       { href: '/student/polls', label: 'نظرسنجی و انتخابات', icon: '🗳️' },
   { href: '/student/rank', label: 'رتبه و مقایسهٔ معدل', icon: '🏆' },
   { href: '/student/welfare', label: 'خدمات رفاهی', icon: '🤝' },
-      { href: '/student/access', label: 'دسترسی‌ها و قواعد من', icon: '🔐' },
       { href: '/student/documents', label: 'مدارک و بایگانی', icon: '📁' },
       { href: '/student/virtual-classes', label: 'کلاس آنلاین و LMS', icon: '💻' },
       { href: '/student/chart', label: 'چارت مصوب سرفصل', icon: '🗺️' },

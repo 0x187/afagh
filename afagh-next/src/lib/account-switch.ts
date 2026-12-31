@@ -1,12 +1,13 @@
 'use server';
 
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii, userNcBlindIndex } from '@/lib/pii';
 import { staff, students, universities, users } from '@/db/schema';
 import { getSessionUser, issueSessionFor, verifyPassword } from '@/lib/auth';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 import { assertServerActionOrigin } from '@/lib/security';
-import { STAFF_NC_MAP } from '@/lib/staff-nc-map.generated';
+import { legacyCodesForNc, legacyNcForCode } from '@/lib/staff-nc-legacy';
 
 export type SiblingAccount = {
   kind: 'staff' | 'student';
@@ -15,28 +16,43 @@ export type SiblingAccount = {
   universityTitle: string | null;
 };
 
-const NC_TO_CODES = new Map<string, string[]>();
-for (const [code, nc] of Object.entries(STAFF_NC_MAP)) {
-  const arr = NC_TO_CODES.get(nc);
-  if (arr) arr.push(code);
-  else NC_TO_CODES.set(nc, [code]);
-}
+type PersonLinkage = {
+  /** Blind Index‌های منتسب به شخص (ستون دیتابیس + مشتق‌شده از کد ملی خودش و legacy) */
+  blinds: Set<string>;
+  /** کد ملی‌های legacyِ منتسب (برای گسترش کدها از مسیر فایل سمت سرور، اگر باشد) */
+  legacyNcs: Set<string>;
+};
 
-/** همهٔ کدملی‌های منتسب به یک کاربر: کدملی خودش + کدملیِ فایل برای کد‌های پرسنلی‌اش */
-async function personNCs(userId: number): Promise<Set<string>> {
-  const out = new Set<string>();
+/**
+ * پیوند هم‌شخصی یک کاربر بر پایهٔ Blind Index — کد ملی خام فقط در حافظهٔ سرور
+ * برای مشتق‌سازی Blind مصرف می‌شود و هرگز برنمی‌گردد/ذخیره نمی‌شود.
+ * منابع: Blind Index خود حساب، کد ملی خود حساب (اگر Enc باشد)، و کد ملی
+ * legacyِ کدهای پرسنلی او (فایل سمت سرور، اگر پیکربندی شده باشد).
+ */
+async function personLinkage(userId: number): Promise<PersonLinkage> {
+  const blinds = new Set<string>();
+  const legacyNcs = new Set<string>();
   const [u] = await db
-    .select({ nationalCode: users.nationalCode })
+    .select({ nationalCodeEnc: users.nationalCodeEnc, blind: users.nationalCodeBlindIndex })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-  if (u?.nationalCode) out.add(u.nationalCode.trim());
+  if (u?.blind) blinds.add(u.blind);
+  const uNc = decryptPii(u?.nationalCodeEnc)?.trim() || '';
+  if (/^\d{10}$/.test(uNc)) {
+    const b = userNcBlindIndex(uNc);
+    if (b) blinds.add(b);
+  }
   const sts = await db.select({ staffCode: staff.staffCode }).from(staff).where(eq(staff.userId, userId));
   for (const s of sts) {
-    const nc = STAFF_NC_MAP[s.staffCode.trim()];
-    if (nc) out.add(nc);
+    const nc = legacyNcForCode(s.staffCode.trim());
+    if (nc) {
+      legacyNcs.add(nc);
+      const b = userNcBlindIndex(nc);
+      if (b) blinds.add(b);
+    }
   }
-  return out;
+  return { blinds, legacyNcs };
 }
 
 async function describeUser(id: number): Promise<SiblingAccount | null> {
@@ -83,17 +99,29 @@ async function describeUser(id: number): Promise<SiblingAccount | null> {
 export async function getSiblingAccounts(): Promise<SiblingAccount[]> {
   const me = await getSessionUser();
   if (!me) return [];
-  const ncs = await personNCs(me.id);
-  if (!ncs.size) return [];
-  const ncList = [...ncs];
+  const linkage = await personLinkage(me.id);
+  if (!linkage.blinds.size && !linkage.legacyNcs.size) return [];
+  const ncBlinds = [...linkage.blinds];
 
   const byNc = await db
     .select({ id: users.id })
     .from(users)
-    .where(and(inArray(users.nationalCode, ncList), eq(users.isActive, 1)));
+    .where(and(
+      ncBlinds.length ? inArray(users.nationalCodeBlindIndex, ncBlinds) : sql`1 = 0`,
+      eq(users.isActive, 1),
+    ));
 
+  // کدهای هم‌شخص: از مسیر legacy (اگر فایل سمت سرور هست) و از دیتابیس (حساب‌های هم‌Blind)
   const codes = new Set<string>();
-  for (const nc of ncList) for (const c of NC_TO_CODES.get(nc) ?? []) codes.add(c);
+  for (const nc of linkage.legacyNcs) for (const c of legacyCodesForNc(nc)) codes.add(c);
+  if (ncBlinds.length) {
+    const dbStaff = await db
+      .select({ code: staff.staffCode })
+      .from(staff)
+      .innerJoin(users, eq(users.id, staff.userId))
+      .where(inArray(users.nationalCodeBlindIndex, ncBlinds));
+    for (const r of dbStaff) if (r.code) codes.add(r.code);
+  }
   const byStaff =
     codes.size > 0
       ? await db
@@ -136,8 +164,8 @@ export async function switchAccountAction(
   const clean = String(code || '').trim();
   if (!clean || !password) return { ok: false, error: 'کد و رمز را وارد کنید.' };
 
-  const myNCs = await personNCs(me.id);
-  if (!myNCs.size) return { ok: false, error: 'حساب دیگری برای شما ثبت نشده است.' };
+  const myLinkage = await personLinkage(me.id);
+  if (!myLinkage.blinds.size && !myLinkage.legacyNcs.size) return { ok: false, error: 'حساب دیگری برای شما ثبت نشده است.' };
 
   // کاربر مقصد را فقط از روی کد پیدا می‌کنیم (userId از کلاینت نمی‌پذیریم)
   const target =
@@ -162,11 +190,11 @@ export async function switchAccountAction(
   if (!target || !target.isActive) return { ok: false, error: 'حساب مقصد یافت نشد یا غیرفعال است.' };
   if (target.id === me.id) return { ok: false, error: 'همین حساب فعال است.' };
 
-  // پیوند هم‌شخصی باید برقرار باشد (کدملی مشترک) — وگرنه جابه‌جایی ممنوع
-  const targetNCs = await personNCs(target.id);
+  // پیوند هم‌شخصی باید برقرار باشد (Blind Index مشترک) — وگرنه جابه‌جایی ممنوع
+  const targetLinkage = await personLinkage(target.id);
   let linked = false;
-  for (const nc of targetNCs) {
-    if (myNCs.has(nc)) {
+  for (const b of targetLinkage.blinds) {
+    if (myLinkage.blinds.has(b)) {
       linked = true;
       break;
     }

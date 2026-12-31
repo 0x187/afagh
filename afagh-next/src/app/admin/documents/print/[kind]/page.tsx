@@ -40,7 +40,7 @@ export default async function StudentDocPrintPage(props: {
 
   return (
     <div className="p-3 sm:p-4 space-y-3" dir="rtl">
-      <div className="card p-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="card p-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
           <h1 className="text-sm font-black text-slate-800">{meta.title}</h1>
           <p className="text-2xs text-slate-500 font-bold mt-0.5">{meta.hint}</p>
@@ -84,7 +84,7 @@ async function StudentDocBody({ kind, studentId, uniId }: { kind: string; studen
 
   return (
     <>
-      <div className="card p-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="card p-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div className="text-2xs text-slate-600 font-bold">
           {vars.fullName} — {vars.studentCode} · {vars.major} · {vars.termTitle}
           <span className="text-slate-400"> · قالب: {isDocx ? 'ورد' : def.source === 'DEFAULT' ? 'پیش‌فرض' : 'تعریف‌شده'}</span>
@@ -105,14 +105,14 @@ async function StudentDocBody({ kind, studentId, uniId }: { kind: string; studen
       </div>
 
       {isDocx ? (
-        <div className="card p-4 text-2xs text-slate-600 leading-6">
+        <div className="card p-4 text-2xs text-slate-600 leading-6 print:hidden">
           قالب این سند فایل ورد است؛ با «دانلود Word» فایل پرشده را بگیرید و از Word چاپ/PDF بگیرید.
         </div>
       ) : (
-        <div className="transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }}>
+        <div className="print-area transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }}>
           <div dangerouslySetInnerHTML={{ __html: html }} />
           {/* صادرکنندهٔ نسخه — داخل ناحیهٔ چاپی تا روی کاغذ بیاید */}
-          <PrintIssuerFooter issuer={issuer} className="border-t border-slate-300 px-4 py-1 text-[8px] text-slate-600 print:text-black" />
+          <PrintIssuerFooter issuer={issuer} className="border-t border-slate-300 px-4 py-1 text-[12px] text-slate-600 print:text-black" />
         </div>
       )}
     </>

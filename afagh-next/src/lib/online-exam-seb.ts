@@ -209,18 +209,19 @@ export function verifySebRequest(input: SebRequestInput): SebVerifyResult {
     };
   }
 
-  // ── تحملِ نسخه‌های SEB ──
+  // ── تحملِ نسخه‌های SEB در URL ──
   // برخی نسخه‌ها URL را با query امضا می‌کنند و برخی بدون آن. پذیرش هر دو
   // صورت، «آیا این درخواست از SEB است» را تضعیف نمی‌کند (کلید هنوز لازم است)
   // ولی از ردِ نادرستِ دانشجو در نسخه‌های مختلف جلوگیری می‌کند.
   //
-  // بدنه هم همین‌طور: SEB 3.x هش را روی «URL + بدنه» می‌سازد، ولی بعضی نسخه‌ها/
-  // حالت‌ها بدنه را در هش نمی‌آورند (و درخواست‌های GET بدنه‌ای ندارند). هر دو
-  // پذیرفته می‌شود؛ در هر حالت بدون examKey ساختن هش ممکن نیست، پس این تحمل
-  // قفل را تضعیف نمی‌کند — فقط از ردِ نادرستِ درخواست معتبر جلوگیری می‌کند.
+  // 🔒 اما دربارهٔ بدنه سخت‌گیرانه‌ایم: اگر درخواست بدنه دارد، امضا باید روی
+  // همان بدنه باشد. پذیرش امضای «بدنهٔ خالی» برای درخواستِ بدنه‌دار یعنی
+  // مهاجم می‌تواند بدنهٔ دلخواه را با امضای یک درخواست GET بازپخش کند
+  // (حملات replay/cross-endpoint). درخواست‌های بدون بدنه (GET/ضربان) فقط با
+  // امضای بدنهٔ خالی معتبرند.
   const candidates = [input.url, input.url.split('?')[0] ?? input.url];
-  const bodies: SebRequestBody[] = [''];
-  if (input.body !== undefined && input.body.length > 0) bodies.unshift(input.body);
+  const hasBody = input.body !== undefined && input.body.length > 0;
+  const bodies: SebRequestBody[] = hasBody ? [input.body as SebRequestBody] : [''];
   const requestOk = candidates.some(c =>
     bodies.some(b => base64Equal(providedRequest, computeRequestHash(examKey, c, b))),
   );
@@ -266,6 +267,16 @@ export interface SebConfigInput {
 /**
  * تولید plist نسخهٔ ۳ SEB. فقط مسیرهای لازم باز است و خروج بدون گذرواژه ممکن نیست.
  * `browserExamKey` همان `examKey` است تا هش درخواست‌ها با سرور بخواند.
+ *
+ * ⚠ دربارهٔ افشای کلید: پروتکل SEB کلیدهای `configKey` و `browserExamKey` را
+ * در خود فایل کانفیگ (روی دستگاه دانشجو) لازم دارد؛ این «راز سرور» نیست و
+ * نمی‌توان آن را از دانشجو پنهان کرد. امنیت واقعی از سه چیز می‌آید:
+ *   ۱) کلیدها به‌ازای هر آزمون مشتق می‌شوند و در DB فقط هش‌شان می‌نشیند؛
+ *   ۲) هر درخواست باید HMAC همان URL + بدنهٔ همان درخواست را داشته باشد
+ *      (پس امضای یک درخواست برای درخواست دیگر قابل استفاده نیست)؛
+ *   ۳) تخطی از قرارداد (هدر ناهمخوان/غایب) سمت سرور رخداد و شمارنده می‌سازد
+ *      و در حالت «اجبار SEB» مسدود می‌شود.
+ * با چرخش `AFAGH_SEB_SECRET` همهٔ کانفیگ‌های قدیمی بی‌اعتبار می‌شوند.
  */
 export function buildSebConfigXml(input: SebConfigInput): string {
   const { configKey, examKey } = deriveExamKeys(input.examId, input.secret ?? sebSecret());
@@ -287,9 +298,16 @@ export function buildSebConfigXml(input: SebConfigInput): string {
   lines.push(plistString('browserExamKey', examKey));
 
   lines.push(plistString('hashedAdminPassword', hashKey(unknownAdminPassword)));
-  lines.push(plistBool('allowQuit', true));
-  lines.push(plistString('hashedQuitPassword', input.hashedQuitPassword ?? ''));
-  lines.push(plistString('quitURLConfirmMessage', input.quitMessage ?? 'خروج از آزمون فقط با گذرواژهٔ مراقب ممکن است.'));
+  // 🔒 خروج فقط وقتی باز است که گذرواژهٔ خروج (هش) واقعاً وجود داشته باشد.
+  // پیش‌تر allowQuit=true با hashedQuitPassword خالی صادر می‌شد؛ در SEB هش خالی
+  // یعنی «بدون گذرواژه» و دانشجو می‌توانست بدون دخالت مراقب از آزمون خارج شود.
+  const quitHash = (input.hashedQuitPassword ?? '').trim();
+  const canQuit = quitHash.length > 0;
+  lines.push(plistBool('allowQuit', canQuit));
+  if (canQuit) {
+    lines.push(plistString('hashedQuitPassword', quitHash));
+    lines.push(plistString('quitURLConfirmMessage', input.quitMessage ?? 'خروج از آزمون فقط با گذرواژهٔ مراقب ممکن است.'));
+  }
   lines.push(plistString('quitURL', ''));
 
   // ── بستن مسیرهای فرار ──

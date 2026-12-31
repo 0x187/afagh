@@ -72,7 +72,7 @@ export default async function ProfessorPerformancePage({ embedded = false }: { e
         <PanelHero
           tone="indigo"
           icon="📈"
-          eyebrow="کارتابل استاد"
+          eyebrow={undefined}
           title="کارنامهٔ عملکرد"
           subtitle={
             <>
@@ -91,6 +91,12 @@ export default async function ProfessorPerformancePage({ embedded = false }: { e
               <span className={`rounded-full px-2.5 py-0.5 text-2xs font-bold ${badgeTone}`}>{perf.badge.title}</span>
             </>
           }
+          stats={[
+            { label: 'میانگین زمان رسیدگی', value: perf.desk.mttrHours == null ? '—' : `${fa(perf.desk.mttrHours)} ساعت`, tone: 'text-slate-900 dark:text-slate-100' },
+            { label: 'پایبندی به مهلت', value: perf.desk.slaOnTimePercent == null ? '—' : `${fa(perf.desk.slaOnTimePercent)}٪`, tone: perf.desk.slaOnTimePercent != null && perf.desk.slaOnTimePercent >= perf.desk.slaTarget ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300' },
+            { label: 'مختومهٔ این ماه', value: `${fa(perf.desk.resolvedThisMonth)}`, tone: 'text-indigo-700 dark:text-indigo-300' },
+            { label: 'رضایت مراجعان', value: perf.desk.csat == null ? '—' : `★ ${fa(perf.desk.csat)}`, tone: 'text-amber-600 dark:text-amber-300' },
+          ]}
         >
           <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-2 text-center ring-1 ring-inset ring-slate-200/60 dark:border-slate-700 dark:bg-slate-800/70 dark:ring-slate-700/70">
             <span className="block text-3xs font-bold text-slate-500">رتبهٔ ارزشیابی در میان اساتید دارای کلاس</span>
@@ -99,35 +105,12 @@ export default async function ProfessorPerformancePage({ embedded = false }: { e
             </p>
             <p className="text-3xs text-emerald-700 dark:text-emerald-300">
               {perf.peers.responseRank
-                ? `سرعت پاسخگویی به پرونده‌ها: مقام ${fa(perf.peers.responseRank)} از ${fa(perf.peers.responders)}`
+                ? `سرعت پاسخگویی: مقام ${fa(perf.peers.responseRank)} از ${fa(perf.peers.responders)}`
                 : 'پروندهٔ مختومه‌ای برای سنجش سرعت پاسخگویی ندارید'}
             </p>
           </div>
         </PanelHero>
       )}
-      {/* KPIها */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Kpi
-          icon="⚡" value={fa(perf.desk.mttrHours) + ' ساعت'} title="میانگین زمان رسیدگی به پرونده‌ها"
-          sub={perf.peers.avgMttrHours != null ? `میانگین همکاران: ${fa(perf.peers.avgMttrHours)} ساعت` : 'دادهٔ مقایسه‌ای نداریم'}
-        />
-        <Kpi
-          icon="⏱️" value={`${fa(perf.desk.slaOnTimePercent)}٪`} title="پایبندی به مهلت پاسخگویی"
-          sub={perf.desk.slaBreached > 0 ? `${fa(perf.desk.slaBreached)} مورد نقض/ارجاع` : 'بدون نقض مهلت'}
-          tone={perf.desk.slaOnTimePercent != null && perf.desk.slaOnTimePercent >= perf.desk.slaTarget ? 'text-emerald-700' : 'text-rose-700'}
-        />
-        <Kpi
-          icon="📦" value={`${fa(perf.desk.resolvedThisMonth)} پرونده`} title="مختومه‌شدهٔ این ماه"
-          sub={perf.desk.growthPercent != null
-            ? `${perf.desk.growthPercent >= 0 ? '↑' : '↓'} ${fa(Math.abs(perf.desk.growthPercent))}٪ نسبت به ماه قبل (${fa(perf.desk.resolvedPrevMonth)})`
-            : `ماه قبل: ${fa(perf.desk.resolvedPrevMonth)}`}
-        />
-        <Kpi
-          icon="⭐" value={`★ ${fa(perf.desk.csat)}`} title="رضایت مراجعان"
-          sub={perf.desk.reviews > 0 ? `بر پایهٔ ${fa(perf.desk.reviews)} نظر ثبت‌شده` : 'نظری ثبت نشده است'}
-          tone="text-amber-500"
-        />
-      </div>
 
       {/* تدریس، جلسات، نمرات */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -181,38 +164,38 @@ export default async function ProfessorPerformancePage({ embedded = false }: { e
             خط عمودی تیره روی هر نوار، میانگین واقعی {fa(perf.peers.count)} استاد دارای کلاس در همین ترم است.
             {perf.evaluation.respondents > 0 ? ` نمرهٔ ارزشیابی شما از ${fa(perf.evaluation.respondents)} پاسخ دانشجویی محاسبه شده است.` : ''}
           </p>
-          <Link prefetch={false} href="/professor/performance-evaluation?tab=evaluation" className="inline-block rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800">
+          <Link prefetch={false} href="/professor/performance-evaluation?tab=evaluation" className="inline-flex min-h-[44px] items-center rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800">
             
             <span aria-hidden="true">📈</span> کارنامهٔ تفصیلی ارزشیابی
           </Link>
         </div>
 
         {/* پاداش بهره‌وری — وقتی واجد شرایط نیست جمع می‌شود (بازخورد کاربر) */}
-        <details className="card group rounded-2xl border border-slate-800 bg-slate-900 p-4 text-white shadow-sm" open={perf.incentive.eligible}>
+        <details className="card group rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" open={perf.incentive.eligible}>
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-            <h2 className="flex min-w-0 items-center gap-2 text-sm font-black text-amber-400">
+            <h2 className="flex min-w-0 items-center gap-2 text-sm font-black text-amber-600 dark:text-amber-400">
               <span aria-hidden="true">🏆</span>
               <span className="truncate">مشوق بهره‌وری آموزشی</span>
             </h2>
-            <span className={`shrink-0 text-xs font-bold ${perf.incentive.eligible ? 'text-emerald-400' : 'text-slate-400'}`}>
+            <span className={`shrink-0 text-xs font-bold ${perf.incentive.eligible ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>
               {perf.incentive.eligible ? `✓ واجد ${fa(perf.incentive.percent)}٪` : '✗ واجد شرایط نیستید'}
             </span>
           </summary>
           <div className="mt-3 space-y-3">
-            <p className="text-xs leading-relaxed text-slate-300">
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               طبق تنظیمات سامانه، اساتیدی که هم‌زمان پایبندی به مهلت پاسخگویی بالای {fa(perf.desk.slaTarget)}٪، نمرهٔ ارزشیابی
               بالای {fa(perf.evaluation.evalTarget)}، نرخ برگزاری جلسات بالای {fa(perf.sessions.holdTarget)}٪ و
               نمرهٔ ثبت‌نشدهٔ صفر داشته باشند، مشمول {fa(perf.incentive.percent)}٪ ضریب ترجیحی در حق‌الزحمهٔ پایان‌ترم می‌شوند.
             </p>
             <ul className="space-y-1 text-xs">
               {(perf.incentive.eligible ? ['همهٔ شاخص‌ها در محدودهٔ هدف هستند'] : perf.incentive.reasons).map((r) => (
-                <li key={r} className={perf.incentive.eligible ? 'text-emerald-400' : 'text-amber-300'}>
+                <li key={r} className={perf.incentive.eligible ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-300'}>
                   {perf.incentive.eligible ? '✓' : '•'} {r}
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
-              <span className={`text-xs font-bold ${perf.incentive.eligible ? 'text-emerald-400' : 'text-slate-400'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 dark:border-slate-700">
+              <span className={`text-xs font-bold ${perf.incentive.eligible ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}`}>
                 {perf.incentive.eligible ? `✓ واجد دریافت ${fa(perf.incentive.percent)}٪ ضریب ترجیحی` : '✗ فعلاً واجد شرایط نیستید'}
               </span>
               <Link prefetch={false} href="/professor/finance-documents" className="inline-flex min-h-[44px] items-center rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-extrabold text-white shadow hover:bg-indigo-700">

@@ -1,4 +1,5 @@
 'use client';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 
 import { useState } from 'react';
 import { reviewUnfinalizeAction } from '../actions';
@@ -75,13 +76,7 @@ export default function UnfinalizeReviewClient({ requestId, currentStage, canFin
  className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-2xs"
  />
  {(currentStage === 'REVIEWED' || canFinalApprove) && (
- <input
- type="date"
- value={extendTo}
- onChange={e => setExtendTo(e.target.value)}
- title="تمدید مهلت اختصاصی ثبت نمره (اختیاری، نمایشی)"
- className="w-full bg-white border border-slate-300 rounded px-2 py-1 text-2xs"
- />
+ <JalaliDateTimeInput value={extendTo ? `${extendTo}T00:00` : ''} onChange={(v) => setExtendTo(v.slice(0,10))} withTime={false} className="w-full" />
  )}
  {needStepUp && (
  <div className="flex gap-1">

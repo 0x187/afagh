@@ -8,6 +8,8 @@
  * امنیت: بدون احراز هویت است (خطا ممکن است قبل از ورود رخ دهد) و هیچ دادهٔ
  * شخصی نمی‌پذیرد؛ طول فیلد‌ها بریده می‌شود تا لاگ با spam پر نشود.
  */
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
+
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
@@ -20,7 +22,9 @@ function clip(v: unknown): string {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as { message?: unknown; stack?: unknown; url?: unknown; where?: unknown };
+    const parsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsed.ok) return new Response(null, { status: 204 });
+    const body = parsed.data;
     console.error(
       JSON.stringify({
         level: 'error',

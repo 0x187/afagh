@@ -19,9 +19,9 @@ export default async function ProfVirtualClassesPage() {
       <PanelHero
         tone="indigo"
         icon="📡"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="کلاس‌های مجازی"
-        subtitle={<>فقط کلاس‌های <b>نیم‌سال انتخاب‌شده در سوئیچر بالا</b> نمایش داده می‌شوند. برای هر ارائه یک کلاس آنلاین تعریف کنید؛ «شروع جلسه» اتاق مدیریت جلسه را برای شما باز می‌کند.</>}
+        subtitle="تعریف و شروع کلاس مجازی ارائه‌های این نیم‌سال"
         stats={[
           { label: 'کل کلاس‌های این نیمسال', value: fa(rows.length), tone: 'text-slate-900 dark:text-slate-100' },
           { label: 'تعریف‌شده', value: fa(definedCount), tone: 'text-emerald-700 dark:text-emerald-300' },

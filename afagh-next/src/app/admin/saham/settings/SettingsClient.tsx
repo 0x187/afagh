@@ -138,7 +138,7 @@ export default function SettingsClient({ universities, faculties, initialCodes, 
  )}
  {uniCodes.map(r => (
  <tr key={r.id} className="border-t border-slate-200">
- <td className="p-2.5 font-bold">{r.title}</td>
+ <th scope="row" className="p-2.5 font-bold">{r.title}</th>
  <td className="p-2.5 font-mono" dir="ltr">{r.code}</td>
  <td className="p-2.5">{provName(r.provinceCode)}{r.cityCode ? ` / ${cityName(r.provinceCode, r.cityCode)}` : ''}</td>
  <td className="p-2.5">{r.isDefault === 1 ? <><span aria-hidden="true">{"⭐"}</span></> : '—'}</td>

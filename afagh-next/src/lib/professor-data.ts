@@ -350,9 +350,14 @@ export const getProfessorMergedClasses = cache(async (
   return { scheduleRows, uniqueScheduleRows, mergeSlotsById, mergeSharedKeys, mergedClassGroups };
 });
 
-export function mergedDisplayTitle(primaryTitle: string, codes: string[]): string {
-  const uniq = [...new Set(codes)];
-  return `${primaryTitle} (کلاس ادغامی: ${uniq.join('، ')})`;
+/**
+ * عنوان نمایشی کلاس ادغامی: فقط عنوان اصلی درس را برمی‌گرداند.
+ * کدهای کلاس‌های ادغامی جای دیگری (ستون/خط کد درس با « / ») نمایش داده
+ * می‌شوند؛ درج دوبارهٔ کدها در عنوان باعث تکرار کد در کارت‌ها و جدول‌ها
+ * می‌شد.
+ */
+export function mergedDisplayTitle(primaryTitle: string, _codes?: string[]): string {
+  return primaryTitle;
 }
 
 export type MergeableOffering = {

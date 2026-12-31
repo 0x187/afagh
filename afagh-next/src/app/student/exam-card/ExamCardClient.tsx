@@ -3,8 +3,11 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import type { ExamCardData } from '@/lib/verification';
+import SubHeader from '@/components/SubHeader';
 import QrSvg from '@/components/QrSvg';
 import { submitCourseEvaluationAction } from './actions';
+import { formatJalaliDate } from '@/lib/calendar';
+import PrintButton from '@/components/PrintButton';
 
 // ==========================================
 // INTERFACES & TYPES
@@ -58,19 +61,9 @@ interface Props {
 function toShamsi(dStr: string | null | undefined): string {
   if (!dStr) return '—';
   if (dStr.startsWith('13') || dStr.startsWith('14') || dStr.startsWith('۱۴') || dStr.startsWith('۱۳')) {
-    return dStr;
+    return formatJalaliDate(dStr);
   }
-  try {
-    const d = new Date(dStr);
-    if (isNaN(d.getTime())) return dStr;
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(d);
-  } catch {
-    return dStr;
-  }
+  return formatJalaliDate(dStr);
 }
 
 export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTicketBlocked, card, ticketQr, demo = false, universityLogoUrl, evaluationWindow }: Props) {
@@ -146,51 +139,27 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
   return (
     <div className="space-y-4">
       {/* Top Banner */}
-      <div className="card bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white p-5 rounded-2xl shadow-md border border-emerald-700/50 print:hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-600 flex items-center justify-center text-3xl shadow-inner">
-              
-              <span aria-hidden="true">📇</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-black text-lg sm:text-xl tracking-tight">
-                  دریافت کارت ورود به جلسه و بررسی شرایط ارزشیابی
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-slate-950 shadow-xs">
-                  {card?.termTitle ?? '—'}
-                </span>
-              </div>
-              <p className="text-xs text-emerald-200 mt-1">
-                صدور کارت ورود به جلسه مشروط به تسویه مالی و تکمیل ارزشیابی اساتید و کیفیت امکانات کلاس‌ها می‌باشد
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+      <SubHeader
+        eyebrow="کارتابل دانشجو"
+        titleLevel={1}
+        title="دریافت کارت ورود به جلسه و بررسی شرایط ارزشیابی"
+        subtitle="صدور کارت ورود به جلسه مشروط به تسویه مالی و تکمیل ارزشیابی اساتید و کیفیت امکانات کلاس‌ها می‌باشد"
+        meta={<span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-black text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">{card?.termTitle ?? '—'}</span>}
+        controls={(
+          <>
             <span
-              className={`px-3 py-1.5 rounded-xl font-extrabold text-xs shadow-xs flex items-center gap-1.5 ${
+              className={`inline-flex min-h-[44px] items-center rounded-xl px-3 py-1.5 font-extrabold text-xs shadow-xs ${
                 isCardUnlocked
                   ? 'bg-emerald-500 text-white animate-pulse'
                   : 'bg-amber-500/90 text-slate-950'
               }`}
             >
-              <span>{isCardUnlocked ? '✓ کارت صادر و فعال شد' : <><span aria-hidden="true">{"🔒"}</span>{" کارت قفل است"}</>}</span>
+              {isCardUnlocked ? '✓ کارت صادر و فعال شد' : 'کارت قفل است'}
             </span>
-            {isCardUnlocked && (
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-bold text-white ring-1 ring-white/25 transition hover:bg-white/25"
-              >
-                <span aria-hidden="true">🖨️</span>
-                <span>چاپ کارت</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+
+          </>
+        )}
+      />
 
       {/* Toast Alert */}
       {toastMessage && (
@@ -247,7 +216,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
               <div className="rounded-xl border border-rose-300 bg-rose-50 p-2.5 text-2xs font-bold leading-5 text-rose-900">
                 پرداخت از طریق امور مالی دانشگاه انجام و در دفتر کل ثبت می‌شود؛ پس از ثبت تراکنش، این مرحله به‌صورت
                 خودکار سبز می‌شود. برای پیگیری، درخواست «تسویهٔ مالی» ثبت کنید.
-                <Link prefetch={false} href="/student/requests" className="mt-1 block text-rose-700 underline">ثبت درخواست تسویه ←</Link>
+                <Link prefetch={false} href="/student/requests" className="mt-1 inline-flex min-h-[44px] items-center text-rose-700 underline">ثبت درخواست تسویه ←</Link>
               </div>
             )}
           </div>
@@ -365,7 +334,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
                     type="button"
                     disabled
                     title={evaluationWindow?.message ?? 'زمان ارزشیابی برای این ترم تعیین نشده است — تا تعیین مهلت، دکمهٔ ارزشیابی قفل است.'}
-                    className="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-500 font-black text-xs border border-slate-300 cursor-not-allowed flex items-center gap-1.5"
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-500 font-black text-xs border border-slate-300 cursor-not-allowed flex items-center gap-1.5"
                   >
                     <span><span aria-hidden="true">🔒</span> ارزشیابی قفل است</span>
                   </button>
@@ -385,7 +354,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
                         anonymousFeedback: '',
                       });
                     }}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-slate-950 font-black text-xs shadow-xs transition flex items-center gap-1.5"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-slate-950 font-black text-xs shadow-xs transition flex items-center gap-1.5"
                   >
                     <span><span aria-hidden="true">📝</span> شروع ارزشیابی استاد و کلاس</span>
                   </button>
@@ -400,7 +369,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
       {isCardUnlocked ? (
         <div
           id="exam-card-print-area"
-          className="card space-y-4 border-2 border-emerald-600 shadow-xl bg-white p-6 rounded-3xl animate-in fade-in zoom-in-95 print:border-2 print:border-black print:rounded-none print:shadow-none print:p-4 print:m-0"
+          className="print-area card space-y-4 border-2 border-emerald-600 shadow-xl bg-white p-6 rounded-3xl animate-in fade-in zoom-in-95 print:border-2 print:border-black print:rounded-none print:shadow-none print:p-4 print:m-0"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-slate-800 pb-3">
             <div className="flex items-center gap-3">
@@ -422,12 +391,7 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
             </div>
 
             <div className="flex items-center gap-2 print:hidden">
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs shadow flex items-center gap-1.5 transition active:scale-95"
-              >
-                <span><span aria-hidden="true">🖨️</span> چاپ و ذخیره کارت (PDF)</span>
-              </button>
+              <PrintButton />
             </div>
           </div>
 
@@ -514,11 +478,11 @@ export default function ExamCardClient({ user, publicBaseUrl, examTicket, examTi
                   <span className="text-3xs text-slate-400">QR در دسترس نیست</span>
                 )
               ) : (
-                <div className="flex h-[75px] w-[75px] flex-col items-center justify-center rounded-lg border border-amber-500/60 bg-amber-950/40 text-center text-[8px] font-bold leading-3 text-amber-200">
+                <div className="flex h-[75px] w-[75px] flex-col items-center justify-center rounded-lg border border-amber-500/60 bg-amber-950/40 text-center text-[12px] font-bold leading-3 text-amber-200">
                   کارت صادر<br />نشده
                 </div>
               )}
-              <span className="text-[9px] font-mono font-bold text-slate-700 block mt-0.5">{card?.studentCode ?? '—'}</span>
+              <span className="text-[12px] font-mono font-bold text-slate-700 block mt-0.5">{card?.studentCode ?? '—'}</span>
             </div>
           </div>
 

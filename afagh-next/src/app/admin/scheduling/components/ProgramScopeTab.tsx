@@ -142,7 +142,7 @@ export default function ProgramScopeTab() {
  }`}
  >
  {s.complete ? <><span aria-hidden="true">{"✅"}</span></> : <><span aria-hidden="true">{"⏳"}</span></>} {label}
- <span className="block text-[9px] font-bold opacity-80">
+ <span className="block text-[12px] font-bold opacity-80">
  {s.total > s.courses ? `${faNum(s.courses)} درس · ${faNum(s.total)} گروه` : `${faNum(s.courses)} درس`}
  </span>
  </button>

@@ -155,7 +155,7 @@ export default function CheckClient({
         <Link prefetch={false} href="/student/online-exams" className="text-sm text-slate-500 hover:underline">← آزمون‌ها</Link>
         <h1 className="mt-1 text-lg font-black text-slate-900">{exam.title}</h1>
         <p className="text-sm text-slate-500">
-          {exam.courseTitle} · {exam.durationMinutes} دقیقه · سطح نظارت: <b>{policy.level}</b>
+          {exam.courseTitle} · {exam.durationMinutes} دقیقه · سطح نظارت: <b>{{ NONE: 'بدون نظارت', BASIC: 'نظارت پایه', STRICT: 'نظارت سخت' }[policy.level] ?? policy.level}</b>
         </p>
       </div>
 
@@ -176,7 +176,7 @@ export default function CheckClient({
           </p>
           <a href={`/api/exam/seb-config?exam=${exam.id}`}
             download
-            className="mt-2 inline-block rounded-lg bg-indigo-700 px-3 py-2 text-sm font-bold text-white">
+            className="mt-2 inline-flex min-h-[44px] items-center rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">
             دریافت فایل پیکربندی مرورگر امن
           </a>
         </div>
@@ -217,7 +217,13 @@ export default function CheckClient({
           <video ref={videoRef} muted playsInline className={`mt-2 h-32 w-44 rounded-lg bg-slate-900 object-cover ${cameraOn ? '' : 'hidden'}`} />
           {cameraError && <p className="mt-1 text-sm text-rose-700">{cameraError}</p>}
           <label className="mt-3 flex items-start gap-2 text-sm text-slate-800">
-            <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5" />
+            <input type="checkbox" checked={consent} onChange={e => {
+              setConsent(e.target.checked);
+              try {
+                if (e.target.checked) sessionStorage.setItem('afagh-webcam-consent', '1');
+                else sessionStorage.removeItem('afagh-webcam-consent');
+              } catch { /* ignore */ }
+            }} className="mt-0.5" />
             <span>
               رضایت می‌دهم در طول آزمون تصویر وب‌کم من به‌صورت دوره‌ای ثبت شود و فقط برای بررسی تخلف استفاده شود.
               می‌دانم رد کردن دسترسی دوربین به‌معنی ثبت رخداد و بررسی توسط مراقب است.

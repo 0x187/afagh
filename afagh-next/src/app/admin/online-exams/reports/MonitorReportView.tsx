@@ -90,7 +90,7 @@ export default function MonitorReportView({ report }: { report: MonitorReport })
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-slate-500">
           <span>شروع: {exam.startAt ? formatJalaliDateTime(exam.startAt) : '—'}</span>
           <span>پایان: {exam.endAt ? formatJalaliDateTime(exam.endAt) : '—'}</span>
-          <span>سؤال‌های آزمون: {exam.questionCount}{exam.poolRuleCount > 0 ? ` + ${exam.poolRuleCount} قاعدهٔ استخر` : ''}</span>
+          <span>سؤال‌های آزمون: {exam.questionCount}{exam.poolRuleCount > 0 ? ` + ${exam.poolRuleCount} قاعدهٔ انتخاب تصادفی` : ''}</span>
           <span>تولید گزارش: {formatJalaliDateTime(report.generatedAt)}</span>
           <a href={`/api/admin/online-exams/${exam.id}/report`} target="_blank" rel="noreferrer"
             className="font-bold text-sky-700 hover:underline">
@@ -165,7 +165,7 @@ export default function MonitorReportView({ report }: { report: MonitorReport })
               <tbody>
                 {absentees.map(a => (
                   <tr key={a.studentId} className="border-b border-slate-100">
-                    <td className="p-2 font-bold text-slate-800">{a.studentName || '—'}</td>
+                    <th scope="row" className="p-2 font-bold text-slate-800">{a.studentName || '—'}</th>
                     <td className="p-2 text-slate-600">{a.studentCode}</td>
                     <td className="p-2">
                       <span className={`rounded px-1.5 py-0.5 font-bold ${a.reason === 'VOIDED' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}>
@@ -206,10 +206,10 @@ export default function MonitorReportView({ report }: { report: MonitorReport })
               {rows.map(r => (
                 <tr key={r.studentId}
                   className={`border-b border-slate-100 align-top ${r.issues.length > 0 ? 'bg-amber-50/50' : !r.present ? 'bg-slate-50' : ''}`}>
-                  <td className="p-2 font-bold text-slate-800">
+                  <th scope="row" className="p-2 font-bold text-slate-800">
                     {r.studentName || '—'}
                     {r.attemptNo != null && r.attemptNo > 1 && <span className="mr-1 text-slate-400">(تلاش {r.attemptNo})</span>}
-                  </td>
+                  </th>
                   <td className="p-2 text-slate-600">{r.studentCode}</td>
                   <td className="p-2">
                     <span className={`rounded px-1.5 py-0.5 font-bold ${attemptStatusClass(r.status)}`}>

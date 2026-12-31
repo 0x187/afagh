@@ -45,7 +45,7 @@ export default async function HelpLandingPage(props: { searchParams: Promise<{ t
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-4 rounded-3xl border border-indigo-700/50 bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 p-6 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div className="flex flex-col gap-4 rounded-3xl border border-indigo-700/50 cartable-header p-6 text-white shadow-xl sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
             <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-slate-950">مرکز راهنمای سامانه دانشگاهی آفاق</span>
             <h1 className="mt-2 text-xl font-black sm:text-3xl"><span aria-hidden="true">📖</span> راهنمای قدم‌به‌قدم، مخصوص نقش شما</h1>

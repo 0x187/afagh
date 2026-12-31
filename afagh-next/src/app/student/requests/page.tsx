@@ -11,6 +11,7 @@ import {
   users,
 } from '@/db/schema';
 import { db, withUserRls } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope } from '@/lib/term-scope';
 import { getSetting } from '@/lib/settings';
@@ -33,7 +34,7 @@ export default async function StudentRequestsPage({ searchParams }: { searchPara
 
   const [major] = me.majorId ? await db.select().from(majors).where(eq(majors.id, me.majorId)).limit(1) : [null];
   const [level] = me.degreeLevelId ? await db.select().from(degree_level_configs).where(eq(degree_level_configs.id, me.degreeLevelId)).limit(1) : [null];
-  const [identity] = await db.select({ nationalCode: users.nationalCode }).from(users).where(eq(users.id, user.id)).limit(1);
+  const [identity] = await db.select({ nationalCodeEnc: users.nationalCodeEnc }).from(users).where(eq(users.id, user.id)).limit(1);
 
   // دریافت فرآیند‌های فعال سیستم
   const rawProcesses = await db
@@ -106,8 +107,34 @@ export default async function StudentRequestsPage({ searchParams }: { searchPara
       .orderBy(desc(student_requests.id))
   );
 
-  const allLogs = await db.select().from(request_step_logs);
-  const allCheckpoints = await db.select().from(request_parallel_checkpoints);
+  // ایزولاسیون: لاگ‌ها و چک‌پوینت‌ها فقط برای درخواست‌های همین دانشجو خوانده می‌شوند
+  const allLogs = await db
+    .select({
+      id: request_step_logs.id,
+      requestId: request_step_logs.requestId,
+      actorRole: request_step_logs.actorRole,
+      action: request_step_logs.action,
+      note: request_step_logs.note,
+      assignedAt: request_step_logs.assignedAt,
+      completedAt: request_step_logs.completedAt,
+      durationMinutes: request_step_logs.durationMinutes,
+      slaStatus: request_step_logs.slaStatus,
+    })
+    .from(request_step_logs)
+    .innerJoin(student_requests, eq(student_requests.id, request_step_logs.requestId))
+    .where(eq(student_requests.studentId, me.id));
+  const allCheckpoints = await db
+    .select({
+      id: request_parallel_checkpoints.id,
+      requestId: request_parallel_checkpoints.requestId,
+      departmentCode: request_parallel_checkpoints.departmentCode,
+      departmentTitle: request_parallel_checkpoints.departmentTitle,
+      isCleared: request_parallel_checkpoints.isCleared,
+      notes: request_parallel_checkpoints.notes,
+    })
+    .from(request_parallel_checkpoints)
+    .innerJoin(student_requests, eq(student_requests.id, request_parallel_checkpoints.requestId))
+    .where(eq(student_requests.studentId, me.id));
 
   const scope = await getTermScope(me.universityId);
   const selectedTerm = scope.selectedId
@@ -168,12 +195,13 @@ export default async function StudentRequestsPage({ searchParams }: { searchPara
 
   return (
     <div className="space-y-3">
+      <h1 className="sr-only">درخواست‌های من</h1>
       <StudentRequestsClient
         student={{
           id: me.id,
           name: user.name,
           studentCode: me.studentCode,
-          nationalCode: identity?.nationalCode ?? null,
+          nationalCode: decryptPii(identity?.nationalCodeEnc) || null,
           majorName: major?.name || '—',
           degreeTitle: level?.title || '—',
         }}

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { academic_terms, teaching_term_rates } from '@/db/schema';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 /**
  * نرخ ساعتی حق‌التدریس هر ترم (مهاجرت ۰۱۵۴).
@@ -87,8 +88,9 @@ export async function POST(req: NextRequest) {
     const termId = await currentTermId();
     if (!termId) return NextResponse.json({ ok: false, error: 'ترم جاری مشخص نیست.' }, { status: 400 });
 
-    const body = await req.json().catch(() => null);
-    const parsed = termRateSchema.safeParse(body);
+    const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!rawParsed.ok) return rawParsed.response;
+    const parsed = termRateSchema.safeParse(rawParsed.data);
     if (!parsed.success) {
       return NextResponse.json({ ok: false, error: parsed.error.issues[0]?.message ?? 'داده نامعتبر است.' }, { status: 400 });
     }

@@ -3,6 +3,7 @@ import { inArray } from 'drizzle-orm';
 import { toJalaliFromDate } from '@/lib/calendar';
 import { db } from '@/db';
 import { system_settings } from '@/db/schema';
+import { decryptPii, encryptPii, isPiiCiphertext } from '@/lib/pii';
 
 // ════════════════════════════════════════════════════════════════════
 //  پیکربندی متمرکز سامانه — هیچ مقداری در کد هارد‌کد نیست
@@ -48,6 +49,7 @@ export const SETTING_GROUPS = [
   'حضور و غیاب کلاس‌ها',
   'ساعت کلاس و برنامه‌ریزی',
   'امضاکنندگان فرم‌ها و اسناد',
+  'آزمون آنلاین',
   'طراحی کارت دانشجو',
   'زیرساخت (فقط ENV)',
 ] as const;
@@ -210,6 +212,14 @@ export const SETTING_DEFS: SettingDef[] = [
 
   // ── فارغ‌التحصیلی و صدور مدارک ──
   { key: 'GRAD_AUTO_SCAN', env: 'GRAD_AUTO_SCAN', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'شروع خودکار پروندهٔ فارغ‌التحصیلی', type: 'boolean', default: 'true', help: 'با قطعی‌شدن آخرین نمره، پرونده بدون درخواست دانشجو باز می‌شود' },
+  { key: 'GRAD_SCAN_DAILY_AT', env: 'GRAD_SCAN_DAILY_AT', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'ساعت اجرای خودکار پویش روزانه (HH:MM)', type: 'text', default: '02:30', help: 'پویش زمان‌بندی‌شده فقط نزدیک این ساعت (به وقت سرور، منطقهٔ زمانی Asia/Tehran) اجرا می‌شود تا در ساعات کاری سامانه را سنگین نکند. نمونه: 02:30' },
+  { key: 'GRAD_SCAN_FILTER_STATUS', env: 'GRAD_SCAN_FILTER_STATUS', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'دامنهٔ وضعیت دانشجو در پویش خودکار', type: 'select', default: 'ALL', options: [
+    { value: 'ALL', label: 'فعال + در انتظار فارغ‌التحصیلی (پیش‌فرض)' },
+    { value: 'ACTIVE', label: 'فقط دانشجویان فعال' },
+    { value: 'PENDING_GRADUATION', label: 'فقط در انتظار فارغ‌التحصیلی' },
+  ], help: 'پویش زمان‌بندی‌شده (کرون) فقط این گروه را بررسی می‌کند؛ پویش دستی از صفحهٔ فارغ‌التحصیلی می‌تواند فیلتر جداگانه داشته باشد.' },
+  { key: 'GRAD_SCAN_FILTER_MAJOR_ID', env: 'GRAD_SCAN_FILTER_MAJOR_ID', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'محدودیت رشته در پویش خودکار (شناسهٔ رشته)', type: 'number', default: '0', help: '۰ = همهٔ رشته‌ها. برای محدود کردن پویش زمان‌بندی‌شده به یک رشته، شناسهٔ رشته را وارد کنید (از صفحهٔ فارغ‌التحصیلی هم قابل انتخاب است).' },
+  { key: 'GRAD_SCAN_LAST_RUN_DATE', env: 'GRAD_SCAN_LAST_RUN_DATE', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'تاریخ آخرین اجرای شبانهٔ پویش (داخلی)', type: 'text', default: '', hidden: true, help: 'داخلی: تاریخ شبِ آخرین اجرای موفق کرون؛ جلوی اجرای تکراری پویش سنگین در یک شب را می‌گیرد.' },
   { key: 'GRAD_MIN_GPA', env: 'GRAD_MIN_GPA', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'حداقل معدل کل برای فراغت', type: 'number', default: '12' },
   { key: 'GRAD_THESIS_DEGREE_CODES', env: 'GRAD_THESIS_DEGREE_CODES', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'مقاطع دارای پایان‌نامه', type: 'text', default: 'MS,PHD', help: 'کد مقاطعی که استعلام ایرانداک برایشان الزامی است (با ویرگول). کارشناسی ارشد و دکتری به‌صورت پیش‌فرض و مستقل از این مقدار الزامی‌اند؛ این کلید فقط مقطع دیگری را اضافه می‌کند (MSC/MA/MENG هم معادل ارشد شناخته می‌شوند)' },
   { key: 'GRAD_IRANDOC_MAX_SIMILARITY', env: 'GRAD_IRANDOC_MAX_SIMILARITY', group: 'فارغ‌التحصیلی و صدور مدارک', label: 'سقف مجاز همانندجویی (٪)', type: 'number', default: '20' },
@@ -228,10 +238,17 @@ export const SETTING_DEFS: SettingDef[] = [
   /* فاز ۵/۶: بدون ثبت در این فهرست، `getSetting` برای کلید ناشناخته پرتاب میکند
      و مسیر پاکسازی وبکم حتی با وجود ردیف در DB با ۵۰۰ میشکست. */
   { key: 'EXAM_WEBCAM_CRON_SECRET', env: 'EXAM_WEBCAM_CRON_SECRET', group: 'آزمون آنلاین', label: 'کلید پاکسازی تصاویر وبکم آزمون', type: 'secret', default: '', help: 'هدر x-cron-secret برای POST /api/cron/exam-webcam-purge — حذف تصاویر قدیمیتر از ۳۰ روز' },
+  { key: 'ONLINE_EXAM_FINALIZE_CRON_SECRET', env: 'ONLINE_EXAM_FINALIZE_CRON_SECRET', group: 'آزمون آنلاین', label: 'کلید خاتمهٔ خودکار تلاش‌های سررسیدشدهٔ آزمون', type: 'secret', default: '', help: 'هدر x-cron-secret برای POST /api/cron/online-exam-finalize — نهایی‌سازی تلاش IN_PROGRESS که مهلتش (با مهلت شبکه) گذشته است' },
   /* مهاجرت ۰۱۶۴: حق‌التدریس اصلاحِ مصحح دوم — هنگام تخصیص اسنپ‌شات میشود؛
      0 = غیرفعال (ادمین میتواند هر زمان خاموش کند). */
   { key: 'EXAM_REVIEW_GRADER_PAY_HOURS', env: 'AFAGH_EXAM_REVIEW_GRADER_PAY_HOURS', group: 'آزمون آنلاین', label: 'ساعت حق‌التدریس اصلاحِ مصحح دوم بازبینی', type: 'number', default: '2', help: 'ساعت حق‌التدریسِ ثبتشده هنگام تخصیص مصحح دوم برای بازبینی برگه؛ 0 = غیرفعال' },
   { key: 'ONLINE_EXAM_DASHBOARD_SHOW', env: 'AFAGH_ONLINE_EXAM_DASHBOARD_SHOW', group: 'آزمون آنلاین', label: 'نمایش دکمهٔ آزمون آنلاین در داشبورد استاد و دانشجو', type: 'boolean', default: '1', help: 'با خاموش کردن، لینک ورود به آزمون آنلاین از صفحهٔ اصلی کارتابل استاد و دانشجو پنهان می‌شود (منوی کامل همچنان قابل استفاده است).' },
+  { key: 'ONLINE_EXAM_FORMAL_TYPES', env: 'AFAGH_ONLINE_EXAM_FORMAL_TYPES', group: 'آزمون آنلاین', label: 'انواع آزمون با قواعد قفل (رسمی)', type: 'text', default: 'FINAL,MIDTERM', help: 'کد انواع آزمون با ویرگول: QUIZ, MIDTERM, FINAL, MAKEUP, PLACEMENT, PRACTICE, COMPREHENSIVE, SKILLS. برای این انواع: تعداد تلاش=۱، شیوهٔ تحویل هم‌زمان و زمان پایان خودکار از مدت. خالی = هیچ نوعی قفل نمی‌شود.' },
+  { key: 'ONLINE_EXAM_PLANNING_TYPES', env: 'AFAGH_ONLINE_EXAM_PLANNING_TYPES', group: 'آزمون آنلاین', label: 'انواع آزمونی که زمان شروعشان از جدول برنامه‌ریزی پیش‌پر شود', type: 'text', default: 'FINAL', help: 'کد انواع آزمون با ویرگول (مثلاً FINAL یا FINAL,MIDTERM). برای این انواع، زمان شروع از جدول برنامه‌ریزی امتحانات همان درس پیش‌پر می‌شود و استاد می‌تواند آن را ویرایش کند. خالی = غیرفعال (زمان دستی).' },
+  { key: 'ONLINE_EXAM_MAX_DURATION_MINUTES', env: 'AFAGH_ONLINE_EXAM_MAX_DURATION_MINUTES', group: 'آزمون آنلاین', label: 'حداکثر مدت آزمون رسمی (دقیقه)', type: 'number', default: '120', help: 'فاصلهٔ شروع تا پایان آزمون‌های رسمی (پایان‌ترم/میان‌ترم) نباید از این مقدار بیشتر باشد.' },
+  { key: 'ONLINE_EXAM_TARGET_TOTAL_SCORE', env: 'AFAGH_ONLINE_EXAM_TARGET_TOTAL_SCORE', group: 'آزمون آنلاین', label: 'نمرهٔ کل آزمون (مجموع بارم سؤالات)', type: 'number', default: '20', help: 'مجموع بارم سؤالات آزمون باید برابر این مقدار باشد؛ در غیر این صورت در بخش سؤالات هشدار داده می‌شود و انتشار انجام نمی‌شود. ۰ = بدون بررسی.' },
+  { key: 'ONLINE_EXAM_STRICT_SEB_REQUIRED', env: 'AFAGH_ONLINE_EXAM_STRICT_SEB_REQUIRED', group: 'آزمون آنلاین', label: 'اجبار مرورگر امن (SEB) در آزمون‌های با قفل STRICT', type: 'boolean', default: '1', help: '۱ (پیش‌فرض/امن) = آزمون‌های STRICT بدون هدرهای معتبر SEB مسدود می‌شوند (دانشجو باید با Safe Exam Browser و فایل پیکربندی وارد شود). ۰ = فقط رخداد ناهم‌خوانی ثبت می‌شود و دسترسی ادامه می‌یابد (fallback سازگاری موبایل/استثنا). عدم تطابق کلید/امضای SEB در هر دو حالت مسدود است.' },
+  { key: 'ONLINE_EXAM_WEBCAM_RETENTION_DAYS', env: 'AFAGH_ONLINE_EXAM_WEBCAM_RETENTION_DAYS', group: 'آزمون آنلاین', label: 'مدت نگهداشت تصاویر وب‌کم آزمون (روز)', type: 'number', default: '30', help: 'تصاویر وب‌کم بعد از این تعداد روز به‌صورت خودکار پاک می‌شوند (cron پاکسازی). عدد کمتر = حریم خصوصی بیشتر. روی تصاویر جدید اعمال می‌شود؛ تصاویر ثبت‌شده قبلی تاریخ انقضای خود را نگه می‌دارند.' },
   { key: 'SCHED_WARN_CHANNELS', env: 'SCHED_WARN_CHANNELS', group: 'پیامک و ربات‌های پیام‌رسان', label: 'کانال‌های ارسال هشدار زمان‌بندی‌شده', type: 'text', default: '', help: 'با ویرگول (INAPP,SMS,TELEGRAM,BALE,EITAA,SOROUSH,IGAP)؛ خالی = همهٔ کانال‌های فعال' },
   { key: 'GREET_TERM_CHANNELS', env: 'GREET_TERM_CHANNELS', group: 'پیامک و ربات‌های پیام‌رسان', label: 'کانال‌های تبریک شروع ترم', type: 'text', default: 'INAPP', help: 'پیش‌فرض فقط داخل‌پورتال (بدون هزینهٔ پیامک برای ارسال انبوه)' },
   { key: 'GREET_BIRTHDAY_TEXT', env: 'GREET_BIRTHDAY_TEXT', group: 'پیامک و ربات‌های پیام‌رسان', label: 'متن تبریک تولد', type: 'textarea', default: '🎂 {name} عزیز، تولدت مبارک! دانشگاه آفاق برایت سالی سرشار از موفقیت آرزو می‌کند.', help: '{name} = نام کوچک؛ اگر نام ثبت نباشد «دوست عزیز» گذاشته می‌شود' },
@@ -482,6 +499,35 @@ function envOf(def: SettingDef): string | undefined {
   return v === undefined || v === '' ? undefined : v;
 }
 
+/** آیا این تنظیم از نوع secret است؟ (رمزنگاری در حالت استراحت برای همین‌هاست) */
+export function isSecretDef(def: SettingDef | undefined): def is SettingDef {
+  return def?.type === 'secret';
+}
+
+export function encryptSettingValue(def: SettingDef, value: string): string {
+  if (!isSecretDef(def)) return value;
+  if (!value) return value;
+  if (isPiiCiphertext(value)) return value;
+  return encryptPii(value);
+}
+
+/**
+ * Decrypt a DB-stored setting value for secret defs.
+ * - legacy plaintext: returned as-is (transparent migration on next save)
+ * - ciphertext: decrypted; on any decrypt failure treat as missing (never leak ciphertext)
+ */
+export function decryptSettingValue(def: SettingDef, value: string): string | undefined {
+  if (!isSecretDef(def)) return value;
+  if (!value) return value;
+  if (!isPiiCiphertext(value)) return value; // legacy plaintext
+  try {
+    return decryptPii(value);
+  } catch (err) {
+    console.warn(`[settings] failed to decrypt secret setting "${def.key}"; treating as missing`, err);
+    return undefined;
+  }
+}
+
 /** مقدار یک تنظیم با ترتیب دیتابیس ← ENV ← پیش‌فرض */
 export async function getSetting(key: string): Promise<string> {
   const def = SETTING_BY_KEY[key];
@@ -489,7 +535,11 @@ export async function getSetting(key: string): Promise<string> {
   if (def.envOnly) return envOf(def) ?? def.default;
   const rows = await dbSettings();
   const fromDb = rows[key];
-  if (fromDb !== undefined && fromDb !== '') return fromDb;
+  if (fromDb !== undefined && fromDb !== '') {
+    const decoded = decryptSettingValue(def, fromDb);
+    if (decoded !== undefined && decoded !== '') return decoded;
+    // decrypted to empty/missing (corrupt/tampered in prod) -> fall back to env/default
+  }
   return envOf(def) ?? def.default;
 }
 
@@ -579,7 +629,8 @@ export async function resolveAllSettings(): Promise<ResolvedSetting[]> {
   const rows = await dbSettings();
   return SETTING_DEFS.filter(def => !def.hidden).map(def => {
     const env = envOf(def);
-    const dbv = def.envOnly ? undefined : rows[def.key];
+    const rawDbv = def.envOnly ? undefined : rows[def.key];
+    const dbv = rawDbv !== undefined && rawDbv !== '' ? decryptSettingValue(def, rawDbv) : undefined;
     const source: SettingSource = dbv !== undefined && dbv !== '' ? 'db' : env !== undefined ? 'env' : 'default';
     const value = source === 'db' ? (dbv as string) : source === 'env' ? (env as string) : def.default;
     return { ...def, value, source, envValue: env ?? null, hasEnv: env !== undefined };
@@ -597,10 +648,11 @@ export async function saveSettings(entries: Record<string, string>): Promise<num
     if (def.type === 'select' && def.options?.length && !def.options.some(o => o.value === value)) {
       value = def.default;
     }
+    const storedValue = encryptSettingValue(def, value);
     await db
       .insert(system_settings)
-      .values({ key, value })
-      .onConflictDoUpdate({ target: system_settings.key, set: { value } });
+      .values({ key, value: storedValue })
+      .onConflictDoUpdate({ target: system_settings.key, set: { value: storedValue } });
     saved++;
   }
   invalidateSettingsCache();

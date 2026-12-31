@@ -210,10 +210,10 @@ export default async function CourseFinancePage({
  )}
  </div>
 
- <div className="overflow-x-auto">
- <table className="w-full min-w-[860px] text-right text-xs rt">
+ <div className="rt-wrap">
+ <table className="w-full min-w-[860px] text-right text-xs rt dt-head">
             <caption className="sr-only">دروس و نرخ شهریهٔ متغیر</caption>
-            <thead className="sticky top-0 z-10 bg-white">
+            <thead className="bg-white">
               <tr className="border-b border-slate-200 text-slate-500">
  <th scope="col" className="whitespace-nowrap p-2 text-start">کد</th>
  <th scope="col" className="whitespace-nowrap p-2 text-start">عنوان</th>
@@ -233,7 +233,7 @@ export default async function CourseFinancePage({
  const regs = perCourse.get(Number(r.id)) ?? 0;
  return (
  <tr key={r.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
- <td className="whitespace-nowrap p-2 text-start font-mono" dir="ltr">{r.code}</td>
+ <th scope="row" className="whitespace-nowrap p-2 text-start font-mono font-normal" dir="ltr">{r.code}</th>
  <td className="p-2 text-start">{r.title}</td>
  <td className="p-2 text-start text-slate-500">{r.deptTitle ?? '—'}</td>
  <td className="whitespace-nowrap p-2 text-end font-mono tabular-nums text-slate-600" dir="ltr">

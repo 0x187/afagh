@@ -33,3 +33,4 @@ benchmarks/*.local.json
 
 # آرشیو آرتیفکتهای قدیمی ایجنتها (غیرکد — track نمیشود)
 _archive/
+.test-results/

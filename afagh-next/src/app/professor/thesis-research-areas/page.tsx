@@ -26,7 +26,7 @@ export default async function ProfessorResearchAreasPage() {
       <PanelHero
         tone="indigo"
         icon="🧭"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="حوزه‌های پژوهشی"
         subtitle="پس از تأیید سهمیه، حوزه‌های پژوهشی خود را ثبت کنید. انتخاب حوزه توسط دانشجو اختیاری است."
       />

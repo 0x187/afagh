@@ -70,7 +70,7 @@ export default async function ApplicantReceiptPage() {
           </div>
         </section>
 
-        <article className="rounded-3xl border border-slate-300 bg-white p-8 shadow-sm print:rounded-none print:border-0 print:shadow-none">
+        <article className="print-area rounded-3xl border border-slate-300 bg-white p-8 shadow-sm print:rounded-none print:border-0 print:shadow-none">
           <header className="border-b-2 border-slate-800 pb-4 text-center">
             <h1 className="text-base font-black text-slate-900">{receipt.meta.universityTitle}</h1>
             <h2 className="mt-1 text-sm font-extrabold text-indigo-900">{receipt.meta.title}</h2>

@@ -1,7 +1,8 @@
 'use server';
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { userNcBlindIndex } from '@/lib/pii';
 import { notification_templates, staff, students, users } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { sendMessenger, sendTestMessage, type Channel } from '@/lib/messaging';
@@ -78,10 +79,13 @@ export async function sendTemplateTestMessage(
 
   // ── ④ کد ملی ──
   if (raw.length === 10) {
+    const rawBlind = userNcBlindIndex(raw);
     const byNc = await db
-      .select({ id: users.id, firstName: users.firstName, lastName: users.lastName, code: users.nationalCode })
+      .select({ id: users.id, firstName: users.firstName, lastName: users.lastName })
       .from(users)
-      .where(eq(users.nationalCode, raw))
+      .where(rawBlind
+        ? eq(users.nationalCodeBlindIndex, rawBlind)
+        : sql`1 = 0`)
       .orderBy(users.id);
     if (byNc.length) return dispatchToUsers(byNc, channel as Channel, `کد ملی ${raw}`);
   }

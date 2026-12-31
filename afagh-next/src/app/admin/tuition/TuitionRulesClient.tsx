@@ -333,7 +333,7 @@ export default function TuitionRulesClient({ rules, degrees, majors, equivFixedM
  ستون «رشته» مشخص می‌کند هر فرمول به کدام رشته تعلق دارد؛ «همهٔ رشته‌ها» یعنی قاعدهٔ عمومی برای همهٔ رشته‌هاست.
  </p>
  </div>
- <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
+ <span className="rounded-lg bg-slate-100 min-h-[36px] px-2.5 py-1 text-xs font-bold text-slate-600">
  نمایش {fa(pagedRules.length)} از {fa(filteredRules.length)} قاعده (کل {fa(rules.length)})
  </span>
  </div>
@@ -413,7 +413,7 @@ export default function TuitionRulesClient({ rules, degrees, majors, equivFixedM
  const maj = majorTitle(r.majorId);
  return (
  <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50">
- <td className="p-3">{deg}</td>
+ <th scope="row" className="p-3 text-right font-normal">{deg}</th>
  <td className="p-3">
  {r.majorId
  ? <span className="font-bold text-slate-700">{maj}</span>
@@ -448,14 +448,14 @@ export default function TuitionRulesClient({ rules, degrees, majors, equivFixedM
  <button
  disabled={safePage <= 1}
  onClick={() => setPage(p => Math.max(1, p - 1))}
- className="rounded-lg border border-slate-300 px-3 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+ className="rounded-lg border border-slate-300 min-h-[36px] px-3 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
  >
  قبلی
  </button>
  <button
  disabled={safePage >= pageCount}
  onClick={() => setPage(p => Math.min(pageCount, p + 1))}
- className="rounded-lg border border-slate-300 px-3 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+ className="rounded-lg border border-slate-300 min-h-[36px] px-3 py-1 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
  >
  بعدی
  </button>

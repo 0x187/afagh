@@ -19,7 +19,9 @@ const ACTION = 'CRON_BYPASS_DEADLINES';
 //   ۲) ارجاع خودکار درخواست بی‌پاسخ از مدیر گروه به کارشناس آموزش رشته،
 //   ۳) رد خودکار درخواستی که تا پایان مهلت کارشناس تصمیم نگرفته و آزادسازی صندلی رزروشده.
 // فراخوانی فقط ماشین‌به‌ماشین: هدر x-cron-secret برابر تنظیم BYPASS_CRON_SECRET.
-// نمونهٔ crontab:  */10 * * * * curl -fsS -X POST -H "x-cron-secret: ***" http://localhost:8080/api/cron/bypass-deadlines
+// زمان‌بندی آن بر عهدهٔ سرویس scheduler است (BYPASS_DEADLINES_INTERVAL_MIN، پیش‌فرض ۱۰ دقیقه)
+// و کلیدش توسط seed-base در /secrets/cron.env و DB هم‌گام می‌شود؛ هیچ کلیدی در crontab روت
+// یا ENV کانتینرها نگهداری نمی‌شود.
 // GET فقط وضعیت است (بدون هیچ اثر جانبی)؛ اجرای واقعی فقط با POST.
 function secretMatches(header: string | null, expected: string): boolean {
   const provided = header?.trim() ?? '';

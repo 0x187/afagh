@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { examProctorClockInAction, examProctorScanAction, examProctorVerifyAction } from '@/lib/exam-actions';
+import SubHeader from '@/components/SubHeader';
 import VerifyQrBlock from '@/components/VerifyQrBlock';
 import type { ExamCheckIn } from '@/lib/exam-engine';
 
@@ -55,6 +56,7 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
         <div className="text-4xl mb-2" aria-hidden>🗓️</div>
         <p className="font-black text-slate-800">جلسهٔ امتحانی برای شما ثبت نشده است</p>
         <p className="text-xs text-slate-500 mt-2">با رسیدن نوبت مراقبت، تخصیص شما از کارتابل امتحانات به همین پنل اضافه می‌شود.</p>
+        <p className="text-xs text-slate-500 mt-1 leading-6">اگر جلسه‌ای برای شما تعیین شده ولی اینجا دیده نمی‌شود، با کارشناس آموزش دانشگاه یا مسئول برگزاری آزمون در همان دانشکده تماس بگیرید تا تخصیص مراقبت اصلاح شود.</p>
       </div>
     );
   }
@@ -175,12 +177,12 @@ export default function ProctorExamAttendanceClient({ sessions, staffName }: { s
 
   return (
     <div className="space-y-5" dir="rtl">
-      <div className="bg-gradient-to-l from-teal-950 via-teal-900 to-slate-900 rounded-3xl p-5 text-white shadow-lg">
-        <h1 className="font-black text-lg"><span aria-hidden>👁️</span> پنل مراقب امتحان — {staffName}</h1>
-        <p className="text-xs text-teal-100 mt-1">
-          {sessions.length} سالن تخصیصی · حضور و غیاب مستقیماً در سامانهٔ امتحانات ثبت می‌شود (زنجیرهٔ تحویل + ممیزی).
-        </p>
-      </div>
+      <SubHeader
+        eyebrow="کارتابل مراقب امتحان"
+        titleLevel={1}
+        title={`پنل مراقب امتحان — ${staffName}`}
+        subtitle={`${sessions.length} سالن تخصیصی · حضور و غیاب مستقیماً در سامانهٔ امتحانات ثبت می‌شود (زنجیرهٔ تحویل + ممیزی).`}
+      />
 
       {msg && (
         <div className={`rounded-xl p-3 text-center text-xs font-black shadow ${msg.error ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-100 text-emerald-900 border border-emerald-300'}`}>

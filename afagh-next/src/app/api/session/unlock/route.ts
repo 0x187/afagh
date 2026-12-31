@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyOwnPasswordCore } from '@/lib/step-up-actions';
 import { assertCsrf } from '@/lib/security';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,11 +16,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   const csrf = assertCsrf(req);
   if (csrf) return csrf;
-  let password = '';
-  try {
-    const body = (await req.json()) as { password?: unknown } | null;
-    password = String(body?.password ?? '');
-  } catch { /* بدنهٔ نامعتبر */ }
+  const parsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!parsed.ok) return parsed.response;
+  const password = String(parsed.data.password ?? '');
 
   if (!password) return NextResponse.json({ ok: false, error: 'رمز عبور را وارد کنید.' }, { status: 400 });
 

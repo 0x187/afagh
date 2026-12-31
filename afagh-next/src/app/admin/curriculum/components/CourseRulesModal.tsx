@@ -88,7 +88,7 @@ function CoursePicker({
  onClick={() => onToggle(c.code)}
  className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-right hover:bg-slate-50 text-2xs font-bold ${on ? rowSelCls : ''}`}
  >
- <span className={`w-3.5 h-3.5 shrink-0 rounded border ${on ? 'bg-indigo-700 border-indigo-700 text-white' : 'border-slate-300'} text-[9px] leading-3 text-center`}>
+ <span className={`w-3.5 h-3.5 shrink-0 rounded border ${on ? 'bg-indigo-700 border-indigo-700 text-white' : 'border-slate-300'} text-[12px] leading-3 text-center`}>
  {on ? '✓' : ''}
  </span>
  <span className="font-mono text-indigo-900 shrink-0">{c.code}</span>

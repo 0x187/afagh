@@ -46,7 +46,7 @@ const base: ExamSettingsInput = {
   webcamRequired: false,
   resultPolicy: 'AFTER_PUBLISH',
   reviewPolicy: 'AFTER_CLOSE',
-  gradeComponent: 'FINAL',
+  gradeComponent: 'FINAL', gradeSyncMode: 'REPORT_ONLY',
   requireEduApproval: false,
   reviewMatrix: { closed: ['MARKS', 'CORRECT_ANSWER'] },
   levelCuts: [],
@@ -154,6 +154,25 @@ eq('استخر ناکافی', publishReadiness({
 eq('سالم', publishReadiness({
   questionsCount: 5, totalScore: 10, pools: [],
   startAt: new Date('2026-01-01T05:30:00Z'), endAt: new Date('2026-01-01T07:30:00Z'), durationMinutes: 90,
+}), []);
+const tStart = new Date('2026-01-01T05:30:00Z');
+const tEnd = new Date('2026-01-01T07:30:00Z');
+eq('مجموع بارم ۱۸ با نمرهٔ کل ۲۰ ناهماهنگ است', publishReadiness({
+  questionsCount: 5, totalScore: 18, pools: [], targetTotalScore: 20,
+  startAt: tStart, endAt: tEnd, durationMinutes: 90,
+}).some(e => e.includes('برابر نیست') && e.includes('20')), true);
+eq('مجموع بارم ۲۰ با نمرهٔ کل ۲۰ سالم است', publishReadiness({
+  questionsCount: 5, totalScore: 20, pools: [], targetTotalScore: 20,
+  startAt: tStart, endAt: tEnd, durationMinutes: 90,
+}), []);
+eq('نمرهٔ کل ۰ = بدون بررسی', publishReadiness({
+  questionsCount: 5, totalScore: 12, pools: [], targetTotalScore: 0,
+  startAt: tStart, endAt: tEnd, durationMinutes: 90,
+}), []);
+eq('قاعدهٔ انتخاب تصادفی در مجموع بارم حساب می‌شود (10 + 5×2 = 20)', publishReadiness({
+  questionsCount: 5, totalScore: 10, targetTotalScore: 20,
+  pools: [{ rule: { tagFilter: 'ریاضی', drawCount: 5, scoreEach: 2 }, eligibleCount: 20 }],
+  startAt: tStart, endAt: tEnd, durationMinutes: 90,
 }), []);
 
 console.log(`\nنتیجه: ${pass} موفق، ${fail} ناموفق`);

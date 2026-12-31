@@ -3,15 +3,16 @@ import { redirect } from 'next/navigation';
 import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  academic_terms, course_offerings, courses, online_exam_pool_rules, online_exam_questions,
-  online_exam_sections, question_bank_items, question_bank_options,
+  academic_terms, course_offerings, courses, departments, online_exam_pool_rules, online_exam_questions,
+  online_exam_sections, question_bank_items, question_bank_options, schedules, staff as staffTable, users,
 } from '@/db/schema';
+import { getSetting } from '@/lib/settings';
 import { getStaffByUser, requireRole } from '@/lib/auth';
-import { ALLOWED, examContentLockedForPrivileged, isPrivileged, loadExamForUser, resolveExamUniversityId } from '@/lib/online-exam-access';
-import { formatJalaliInput } from '@/lib/online-exam-builder';
+import { ALLOWED, examContentLockedForPrivileged, isPrivileged, loadExamForUser, resolveExamBankOwnerStaffId, resolveExamUniversityId } from '@/lib/online-exam-access';
+import { formatJalaliInput, parseFormalExamTypes, plannedStartText } from '@/lib/online-exam-builder';
 import { normalizeLevelCuts } from '@/lib/online-exam-levels';
 import { groupConsecutiveByCourse, isMergedOfferingKey } from '@/lib/online-exam-copy-core';
-import type { ReviewMatrix } from '@/lib/online-exam-types';
+import type { QuestionSnapshot, ReviewMatrix } from '@/lib/online-exam-types';
 import { copyExamFormAction, linkOfferingFormAction, listLinkTargetOfferings, unlinkOfferingFormAction } from '../actions';
 import ExamBuilderClient from './ExamBuilderClient';
 
@@ -33,6 +34,16 @@ export default async function ExamBuilderPage({ params, searchParams }: {
   } catch (e) {
     redirect('/admin/online-exams?error=' + encodeURIComponent(e instanceof Error ? e.message : 'دسترسی مجاز نیست.'));
   }
+
+  // سیاست چنداستاده: استخر تصادفی از بانک کدام استاد کشیده می‌شود؟ (سازندهٔ استادِ
+  // همین درس، وگرنه استاد اصلی ارائه) — نامش را در مرحلهٔ استخرها نشان می‌دهیم.
+  const bankOwnerStaffId = await resolveExamBankOwnerStaffId(exam).catch(() => null);
+  const [bankOwnerRow] = bankOwnerStaffId
+    ? await db.select({ name: sql<string>`trim(concat(${users.firstName}, ' ', ${users.lastName}))` })
+      .from(staffTable).innerJoin(users, eq(users.id, staffTable.userId))
+      .where(eq(staffTable.id, bankOwnerStaffId)).limit(1)
+    : [];
+  const bankOwnerName = bankOwnerRow?.name?.trim() || null;
 
   const [info] = await db
     .select({
@@ -88,7 +99,33 @@ export default async function ExamBuilderPage({ params, searchParams }: {
   // قدیمی با universityId=NULL کل بانک سایر دانشگاه‌ها را نشان می‌دهند.
   const examUniversityId = await resolveExamUniversityId(exam);
 
-  const bank = await db
+  // زمان برنامه‌ریزی‌شدهٔ امتحان این درس (schedules.scheduleType='EXAM') + سیاست‌های قفل از تنظیمات مدیر
+  const [plannedSlot] = await db
+    .select({ examDate: schedules.examDate, startTime: schedules.startTime })
+    .from(schedules)
+    .where(and(eq(schedules.offeringId, exam.offeringId), eq(schedules.scheduleType, 'EXAM')))
+    .orderBy(asc(schedules.id))
+    .limit(1);
+  const plannedStart = plannedStartText(plannedSlot?.examDate, plannedSlot?.startTime);
+  const formalTypes = parseFormalExamTypes(await getSetting('ONLINE_EXAM_FORMAL_TYPES'));
+  const planningTypes = parseFormalExamTypes(await getSetting('ONLINE_EXAM_PLANNING_TYPES'));
+  const maxDurationMinutes = Number(await getSetting('ONLINE_EXAM_MAX_DURATION_MINUTES')) || 120;
+  const targetTotalScore = Number(await getSetting('ONLINE_EXAM_TARGET_TOTAL_SCORE')) || 0;
+
+  // فهرست دروس (همراه کد گروه) برای پیشنهاد کد درسِ قابل تایپ در موتور طرح سؤال
+  const courseRows = await db
+    .select({ id: courses.id, code: courses.code, title: courses.title, groupCode: departments.departmentCode })
+    .from(courses)
+    .leftJoin(departments, eq(departments.id, courses.departmentId))
+    .where(examUniversityId != null
+      ? or(eq(courses.universityId, examUniversityId), isNull(courses.universityId))
+      : undefined)
+    .orderBy(asc(courses.title))
+    .limit(2000);
+
+  // 🔒 در وضعیت قفل محتوا (contentLocked) متن سؤال‌های بانک هم اصلاً به کلاینت ارسال نمی‌شود؛
+  // و طبق سیاست امنیتی سؤال‌ها، مدیر/کارشناس (بدون پروندهٔ استاد) فهرست بانک را اصلاً نمی‌گیرد.
+  const bank = contentLocked || !staff ? [] : await db
     .select({
       id: question_bank_items.id,
       type: question_bank_items.type,
@@ -180,7 +217,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
   }));
   const linkedIds = new Set(linked.map(l => l.id));
   // اتصال/قطع گروه فقط پیش از انتشار/اجرا مجاز است (هم‌راستا با assertEditable).
-  const linkEditable = exam.status === 'DRAFT' || exam.status === 'PENDING_APPROVAL';
+  const linkEditable = exam.status === 'DRAFT';
   // مقصدهای کپی: همان فهرستِ اتصال (همان ترم/دانشگاه، فعال، غیر از ارائه‌های همین آزمون)
   const copyGroups = linkGroups;
 
@@ -197,48 +234,37 @@ export default async function ExamBuilderPage({ params, searchParams }: {
         </div>
       )}
 
-      {/* ابزارهای گروه‌دهی — دسترسی مستقیم، بدون گشتن تا انتهای صفحه */}
+      {/* ابزارهای گروه‌دهی — هدر فرعی صفحه؛ توضیحات تکراری حذف شده است */}
       <nav dir="rtl" className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2">
         <span className="px-1 text-2xs font-black text-slate-700">ابزارهای گروه‌دهی:</span>
         <a href="#linked-groups"
           className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-2xs font-bold text-emerald-800 hover:bg-emerald-100">
-          
-          <span aria-hidden="true">🧩</span> گروه‌های این آزمون ({linked.length})
+          <span aria-hidden="true">🧩</span> گروه‌های آزمون ({linked.length})
         </a>
         {linkGroups.length > 0 && (
           <a href="#link-exam"
             className="rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-2xs font-bold text-indigo-800 hover:bg-indigo-100">
-            
-            <span aria-hidden="true">🔗</span> آزمون مشترک (یک آزمون، چند گروه)
+            <span aria-hidden="true">🔗</span> افزودن گروه (آزمون مشترک)
           </a>
         )}
         {!contentLocked && copyGroups.length > 0 && (
           <a href="#copy-exam"
             className="rounded-lg border border-sky-300 bg-sky-50 px-2 py-1 text-2xs font-bold text-sky-800 hover:bg-sky-100">
-            
-            <span aria-hidden="true">📋</span> کپی آزمون (زمان/گروه دیگر)
+            <span aria-hidden="true">📋</span> کپی آزمون
           </a>
         )}
         {contentLocked && (
-          <span className="px-1 text-2xs text-amber-700">
-            کپی آزمون تا پایان امتحان برای مدیر/کارشناس مجاز نیست.
-          </span>
+          <span className="px-1 text-2xs text-amber-700">کپی تا پایان امتحان مجاز نیست.</span>
         )}
       </nav>
 
       <section id="linked-groups" dir="rtl" className="scroll-mt-24 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3">
         <h2 className="text-xs font-black text-emerald-900">
-          
-          <span aria-hidden="true">🧩</span> گروه‌های این آزمون ({linked.length})
+          <span aria-hidden="true">🧩</span> گروه‌های آزمون ({linked.length})
           {linked.length > 1 && <span className="mr-1 font-bold text-emerald-700">— آزمون مشترک</span>}
         </h2>
-        <p className="mt-0.5 text-2xs text-slate-600">
-          سؤال، بارم و زمان برای همهٔ این گروه‌ها یکی است؛ هر دانشجو از گروه خودش در همین آزمون شرکت می‌کند.
-        </p>
         {!linkEditable && (
-          <p className="mt-1 text-2xs font-bold text-amber-700">
-            این آزمون منتشر شده است؛ افزودن یا حذف گروه فقط در وضعیت «پیش‌نویس» یا «در انتظار تأیید» ممکن است.
-          </p>
+          <p className="mt-1 text-2xs font-bold text-amber-700">پس از انتشار، تغییر گروه‌ها فقط پیش از شروع و توسط مدیر ممکن است.</p>
         )}
         <div className="mt-2 flex flex-wrap gap-2">
           {linked.map(l => (
@@ -262,17 +288,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
       </section>
       {siblings.length > 0 && (
         <section dir="rtl" className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3">
-          <h2 className="text-xs font-black text-indigo-900"><span aria-hidden="true">🔗</span> دروس ادغامی و گروههای همدرسِ این ترم</h2>
-          <p className="mt-0.5 text-2xs text-slate-600">
-            برای دروس ادغامی/هم‌جلسه، گروه را به همین آزمون «متصل» کنید تا با یک آزمون مشترک شرکت کنند — بدون کپی و بدون آزمون دوم.
-          </p>
-          {!contentLocked && linkEditable && linkGroups.length > 0 && (
-            <a href="#link-exam"
-              className="mt-2 inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-2xs font-bold text-sky-800 hover:bg-sky-50">
-              
-              <span aria-hidden="true">🔗</span> رفتن به مدیریت گروه‌های آزمون
-            </a>
-          )}
+          <h2 className="text-xs font-black text-indigo-900"><span aria-hidden="true">🔗</span> دروس ادغامی و گروه‌های همدرس</h2>
           <div className="mt-2 flex flex-wrap gap-2">
             {siblings.map(s => (
               <div key={s.id} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-2xs">
@@ -310,11 +326,18 @@ export default async function ExamBuilderPage({ params, searchParams }: {
       )}
       <ExamBuilderClient
       canApprove={isPrivileged(user)}
+      bankOwnerName={bankOwnerName}
       contentLocked={contentLocked}
       canPreview={!isPrivileged(user)}
+      formalTypes={formalTypes}
+      planningTypes={planningTypes}
+      plannedStart={plannedStart}
+      maxDurationMinutes={maxDurationMinutes}
+      targetTotalScore={targetTotalScore}
       exam={{
         id: exam.id,
         title: exam.title,
+        description: exam.description,
         status: exam.status,
         examType: exam.examType,
         deliveryMode: exam.deliveryMode,
@@ -335,10 +358,12 @@ export default async function ExamBuilderPage({ params, searchParams }: {
         allowReviewBeforeSubmit: exam.allowReviewBeforeSubmit === 1,
         lockdownLevel: exam.lockdownLevel,
         webcamRequired: exam.webcamRequired === 1,
+        webcamIntervalSeconds: exam.webcamIntervalSeconds ?? 90,
         resultPolicy: exam.resultPolicy,
         reviewPolicy: exam.reviewPolicy,
         reviewMatrix: (exam.reviewMatrix as ReviewMatrix | null) ?? {},
         gradeComponent: exam.gradeComponent,
+        gradeSyncMode: exam.gradeSyncMode,
         requireEduApproval: exam.requireEduApproval === 1,
         courseTitle: info ? `${info.courseTitle} — گروه ${info.groupNumber}` : '—',
         termTitle: info?.termTitle ?? '—',
@@ -347,25 +372,35 @@ export default async function ExamBuilderPage({ params, searchParams }: {
         levelCuts: normalizeLevelCuts(exam.levelCuts).slice().sort((a, b) => a.minPercent - b.minPercent),
       }}
       sections={sections.map(s => ({ id: s.id, title: s.title, timeLimitMinutes: s.timeLimitMinutes, order: s.order }))}
-      questions={questions.map(q => ({
-        id: q.id,
-        questionId: q.questionId,
-        sectionId: q.sectionId,
-        order: q.order,
-        score: Number(q.score ?? 0),
-        poolGroupId: q.poolGroupId,
-        type: contentLocked ? '🔒' : (q.type ?? '—'),
-        stem: contentLocked ? '' : (q.stem ?? '—'),
-        hasSnapshot: q.snapshotJson != null,
-        options: contentLocked || q.questionId == null ? [] : (optsByQ.get(q.questionId) ?? []).map(o => ({
-          label: o.label ?? '', body: o.body, isCorrect: o.isCorrect === 1,
-        })),
-      }))}
+      questions={questions.map(q => {
+        // اگر snapshot ساخته شده است، متن و گزینه‌ها از snapshot قفل‌شده نمایش داده
+        // می‌شوند نه از بانک زنده؛ تا سازنده با متن واقعیِ آزمونِ منتشرشده مواجه باشد.
+        const snap = (q.snapshotJson as QuestionSnapshot | null) ?? null;
+        return {
+          id: q.id,
+          questionId: q.questionId,
+          sectionId: q.sectionId,
+          order: q.order,
+          score: Number(q.score ?? 0),
+          poolGroupId: q.poolGroupId,
+          type: contentLocked ? '🔒' : (snap?.type ?? q.type ?? '—'),
+          stem: contentLocked ? '' : (snap?.stem ?? q.stem ?? '—'),
+          hasSnapshot: q.snapshotJson != null,
+          options: contentLocked
+            ? []
+            : snap?.options?.length
+              ? snap.options.map(o => ({ label: o.label ?? '', body: o.body, isCorrect: o.isCorrect === true }))
+              : (q.questionId == null ? [] : (optsByQ.get(q.questionId) ?? []).map(o => ({
+                label: o.label ?? '', body: o.body, isCorrect: o.isCorrect === 1,
+              }))),
+        };
+      })}
       pools={pools.map(p => ({
         id: p.id, tagFilter: p.tagFilter, typeFilter: p.typeFilter,
         difficultyMin: p.difficultyMin, difficultyMax: p.difficultyMax,
         drawCount: p.drawCount, scoreEach: Number(p.scoreEach ?? 0), drawMode: p.drawMode,
       }))}
+      courses={courseRows}
       bank={bank.map(b => ({
         id: b.id, type: b.type, stem: b.stem, difficulty: b.difficulty,
         topicTags: b.topicTags, defaultScore: Number(b.defaultScore ?? 1), courseId: b.courseId,
@@ -378,10 +413,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           <input type="hidden" name="examId" value={examId} />
           <div className="md:col-span-2">
             <div className="text-xs font-black text-slate-800"><span aria-hidden="true">🔗</span> افزودن گروه به این آزمون (مشترک)</div>
-            <p className="mt-1 text-2xs leading-5 text-slate-500">
-              آزمون یکی می‌ماند و گروه انتخاب‌شده هم در همین آزمون شرکت می‌کند — بدون ساخت آزمون جدید.
-              فقط تا پیش از انتشار/اجرا امکان‌پذیر است.
-            </p>
+            <p className="mt-1 text-2xs leading-5 text-slate-500">گروه انتخاب‌شده در همین آزمون شرکت می‌کند؛ فقط پیش از انتشار.</p>
           </div>
           <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
             گروه/درس (همان ترم)
@@ -391,7 +423,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
                 <optgroup key={g.courseTitle} label={g.courseTitle}>
                   {g.offerings.map(o => (
                     <option key={o.id} value={o.id}>
-                      {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}گروه {o.groupNumber}
+                      {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}{g.courseTitle} — گروه {o.groupNumber}
                     </option>
                   ))}
                 </optgroup>
@@ -412,11 +444,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           <input type="hidden" name="examId" value={examId} />
           <div className="md:col-span-1">
             <div className="text-xs font-black text-slate-800"><span aria-hidden="true">📋</span> کپی آزمون به گروه/درس دیگر</div>
-            <p className="mt-1 text-2xs leading-5 text-slate-500">
-              کل آزمون — سؤال‌ها با همان بارم‌بندی، بخش‌ها و استخر تصادفی — در ارائهٔ دیگری
-              به‌صورت <b>پیش‌نویس</b> ساخته می‌شود (زمان/تاریخ را بعداً تنظیم کنید).
-              مناسب: همان درس با جلسهٔ دیگر، یا درس دیگری با محتوای یکسان.
-            </p>
+            <p className="mt-1 text-2xs leading-5 text-slate-500">کپی پیش‌نویس با همان سؤال‌ها و بارم؛ زمان را بعداً تنظیم کنید.</p>
           </div>
           <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
             ارائهٔ مقصد (همان ترم)
@@ -426,7 +454,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
                 <optgroup key={g.courseTitle} label={g.courseTitle}>
                   {g.offerings.map(o => (
                     <option key={o.id} value={o.id}>
-                      {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}گروه {o.groupNumber}
+                      {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}{g.courseTitle} — گروه {o.groupNumber}
                     </option>
                   ))}
                 </optgroup>
@@ -435,7 +463,7 @@ export default async function ExamBuilderPage({ params, searchParams }: {
           </label>
           <label className="block text-2xs font-bold text-slate-600 md:col-span-1">
             عنوان کپی (اختیاری)
-            <input name="title" maxLength={200} placeholder={exam.title}
+            <input name="title" maxLength={200} placeholder="خالی بماند = همان عنوان آزمون"
               className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
           </label>
           <button type="submit"

@@ -1,4 +1,5 @@
 'use client';
+import SubHeader from '@/components/SubHeader';
 
 /**
  * StatementsCartableTab — کارتابل فیش‌های حق‌التدریس اساتید
@@ -42,48 +43,46 @@ export default function StatementsCartableTab({ state, api }: Props) {
  </div>
  </div>
 
- {/* Payment Policy Selector Banner */}
- <div className="p-3.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
- <div className="space-y-0.5">
- <span className="text-amber-300 font-bold block"><span aria-hidden="true">⚖️</span> شیوه و خط‌مشی پرداخت حق‌التدریس دانشگاه:</span>
- <p className="text-indigo-200 text-2xs">
- {paymentPolicy === 'FULL_TERM_END'
- ? 'سیاست فعلی: پرداخت ۱۰۰٪ حق‌التدریس در پایان ترم پس از تایید نمرات و تحویل فیزیکی اوراق به بایگانی'
- : 'سیاست فعلی: پرداخت ۳ مرحله‌ای در طول ترم (۲۰٪ پس از جلسه ۴ + ۳۰٪ پس از میان‌ترم + ۵۰٪ تسویه نهایی بایگانی)'}
- </p>
- </div>
+       {/* Payment Policy Selector Banner */}
+      <SubHeader
+        printHidden={false}
+        eyebrow={<span className="flex items-center gap-1.5 font-bold text-slate-700"><span aria-hidden="true">⚖️</span> شیوه و خط‌مشی پرداخت حق‌التدریس دانشگاه:</span>}
+        subtitle={paymentPolicy === 'FULL_TERM_END'
+          ? 'سیاست فعلی: پرداخت ۱۰۰٪ حق‌التدریس در پایان ترم پس از تایید نمرات و تحویل فیزیکی اوراق به بایگانی'
+          : 'سیاست فعلی: پرداخت ۳ مرحله‌ای در طول ترم (۲۰٪ پس از جلسه ۴ + ۳۰٪ پس از میان‌ترم + ۵۰٪ تسویه نهایی بایگانی)'}
+        controls={
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+            <button
+              onClick={() => {
+                setPaymentPolicy('FULL_TERM_END');
+                showToast('سیاست پرداخت به «۱۰۰٪ یکجا در پایان ترم» تغییر یافت.');
+              }}
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                paymentPolicy === 'FULL_TERM_END'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-white'
+              }`}
+            >
+              پرداخت یکجا پایان ترم
+            </button>
+            <button
+              onClick={() => {
+                setPaymentPolicy('MILESTONE_INSTALLMENTS');
+                showToast('سیاست پرداخت به «اقساطی ۳ مرحله‌ای در طول ترم با شروط جلسات» تغییر یافت.');
+              }}
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                paymentPolicy === 'MILESTONE_INSTALLMENTS'
+                  ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
+                  : 'text-slate-600 hover:bg-white'
+              }`}
+            >
+              پرداخت اقساطی چندمرحله‌ای
+            </button>
+          </div>
+        }
+      />
 
- <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl border border-white/15 shrink-0">
- <button
- onClick={() => {
- setPaymentPolicy('FULL_TERM_END');
- showToast('سیاست پرداخت به «۱۰۰٪ یکجا در پایان ترم» تغییر یافت.');
- }}
- className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
- paymentPolicy === 'FULL_TERM_END'
- ? 'bg-indigo-600 text-white shadow-xs'
- : 'text-slate-300 hover:text-white'
- }`}
- >
- پرداخت یکجا پایان ترم
- </button>
- <button
- onClick={() => {
- setPaymentPolicy('MILESTONE_INSTALLMENTS');
- showToast('سیاست پرداخت به «اقساطی ۳ مرحله‌ای در طول ترم با شروط جلسات» تغییر یافت.');
- }}
- className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
- paymentPolicy === 'MILESTONE_INSTALLMENTS'
- ? 'bg-amber-400 text-slate-950 font-black shadow-xs'
- : 'text-slate-300 hover:text-white'
- }`}
- >
- پرداخت اقساطی چندمرحله‌ای
- </button>
- </div>
- </div>
-
- {/* Filter & Search Bar */}
+{/* Filter & Search Bar */}
  <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
  <div className="flex flex-wrap items-center gap-3">
  <div className="flex items-center gap-1.5">
@@ -194,7 +193,7 @@ export default function StatementsCartableTab({ state, api }: Props) {
  {rec.netAmount.toLocaleString('fa-IR')}
  </td>
  <td className="p-2.5 text-center">
- <div className="flex flex-col gap-0.5 text-[9px] font-bold">
+ <div className="flex flex-col gap-0.5 text-[12px] font-bold">
  <span className={rec.gradesFinalized ? 'text-emerald-700' : 'text-rose-600'}>
  {rec.gradesFinalized ? '✓ نمرات نهایی' : <><span aria-hidden="true">{"⚠️"}</span>{" نمرات باز"}</>}
  </span>

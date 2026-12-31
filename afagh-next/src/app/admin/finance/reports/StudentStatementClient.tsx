@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, LineElement, PointElement } from 'chart.js';
 import { saveAs } from 'file-saver';
 import FinancialTranscript from '@/components/FinancialTranscript';
-import { doPrintTranscript } from '@/components/print-transcript';
+import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
+import SubHeader from '@/components/SubHeader';
 import { formatJalaliDateTime } from '@/lib/calendar';
 
 ChartJS.register(ArcElement, Tooltip, Legend, CategoryScale, LinearScale, BarElement, Title, LineElement, PointElement);
@@ -209,8 +210,7 @@ export default function StudentStatementClient({
     setExporting(null);
   };
 
-  /** چاپ: همان منطق کارنامهٔ تحصیلی (کپی ایزولهٔ .transcript-print-area + A4) */
-  const printStatement = () => doPrintTranscript('landscape');
+  /** چاپ: دکمهٔ استاندارد چاپ کارنامه (استودیو + کپی ایزولهٔ .transcript-print-area + A4) */
 
   if (loading) return <div className="card p-6 text-center text-slate-500"><span aria-hidden="true">⏳</span> در حال بارگذاری صورت حساب...</div>;
 
@@ -233,42 +233,36 @@ export default function StudentStatementClient({
   return (
     <div className="space-y-4" dir="rtl">
       {/* ── سربرگ premium ── */}
-      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-l from-slate-800 via-indigo-900 to-indigo-700 p-4 text-white shadow-lg print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-base font-black sm:text-lg"><span aria-hidden="true">📄</span> صورت‌حساب مالی — {studentName}</h1>
-            <p className="mt-1 text-2xs text-indigo-100/90">
-              شمارهٔ دانشجویی: <span dir="ltr" className="font-mono">{studentCode}</span> — ۹ مشخصهٔ سما (ثابت/متغیر/پرداختی/تخفیف ثابت/متغیر/موضوعی + و − /بنیاد/وام)
-            </p>
-          </div>
+      <SubHeader
+        titleLevel={1}
+        title={`صورت‌حساب مالی — ${studentName}`}
+        subtitle={<>شمارهٔ دانشجویی: <span dir="ltr" className="font-mono">{studentCode}</span> — ۹ مشخصهٔ سما (ثابت/متغیر/پرداختی/تخفیف ثابت/متغیر/موضوعی + و − /بنیاد/وام)</>}
+        controls={(
           <div className="flex flex-wrap gap-2">
-            <button onClick={printStatement} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm">
-              
-              <span aria-hidden="true">🖨️</span> چاپ / PDF رسمی
-            </button>
+            <PrintTranscriptButton orientation="landscape" />
             <button
               onClick={() => setViewMode(v => v === 'table' ? 'chart' : 'table')}
-              className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50"
             >
               {viewMode === 'table' ? <><span aria-hidden="true">{"📊"}</span>{" نمودار روند"}</> : <><span aria-hidden="true">{"📊"}</span>{" بستن نمودار"}</>}
             </button>
             <button
               onClick={exportCSV}
               disabled={exporting === 'csv'}
-              className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
             >
               {exporting === 'csv' ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📥"}</span>{" CSV"}</>}
             </button>
             <button
               onClick={exportText}
               disabled={exporting === 'txt'}
-              className="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
             >
               {exporting === 'txt' ? <><span aria-hidden="true">{"⏳"}</span>{"…"}</> : <><span aria-hidden="true">{"📥"}</span>{" متن"}</>}
             </button>
           </div>
-        </div>
-      </div>
+        )}
+      />
 
       {/* ── نوار KPI خلاصه ── */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5 print:hidden">

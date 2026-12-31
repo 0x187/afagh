@@ -26,6 +26,7 @@ import { sql } from 'drizzle-orm';
 import * as schema from '@/db/schema';
 import { processQueuedSubmit, claimSeatsBatch } from '@/lib/enroll-engine/submit';
 import { offeringVisible } from '@/lib/offering-targeting';
+import { piiUserFields } from '@/lib/pii';
 import {
   capacityWarning, classroomOwnedBy, detectScheduleConflicts, findDuplicateOffering,
   listClassroomsForUniversity, professorInUniversity, readClassroom,
@@ -105,7 +106,7 @@ async function seed() {
   // کاربران
   for (let i = 0; i < 10; i++) {
     await db.insert(schema.users).values({
-      id: U0 + i, nationalCode: String(U0 + i).slice(-9), firstName: 'استاد' + i, lastName: 'تست',
+      id: U0 + i, ...piiUserFields(String(U0 + i).slice(-9)), firstName: 'استاد' + i, lastName: 'تست',
       passwordHash: 'x', isActive: 1,
     }).onConflictDoNothing();
   }
@@ -155,7 +156,7 @@ async function seed() {
   // دانشجویان
   const mkStudent = async (id: number, deg: number, major: number | null, year: number, scope: string) => {
     const uid = U0 + 10 + Number(String(id).slice(-2));
-    await db.insert(schema.users).values({ id: uid, nationalCode: String(uid).slice(-9), firstName: 'دانشجو' + scope, lastName: 'تست', passwordHash: 'x', isActive: 1 }).onConflictDoNothing();
+    await db.insert(schema.users).values({ id: uid, ...piiUserFields(String(uid).slice(-9)), firstName: 'دانشجو' + scope, lastName: 'تست', passwordHash: 'x', isActive: 1 }).onConflictDoNothing();
     await db.insert(schema.students).values({
       id, userId: uid, studentCode: 'GM1-' + scope, degreeLevelId: deg, majorId: major, entryYear: year,
       regulationId: REG_ID, status: 'ACTIVE', universityId: MY_UNI,

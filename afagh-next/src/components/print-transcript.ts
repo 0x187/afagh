@@ -1,5 +1,7 @@
 'use client';
 
+import { getActivePrintSettings, paperCssSize } from '@/lib/print-settings';
+
 /**
  * منطق مشترک چاپ اسناد رسمی (کارنامهٔ تحصیلی و کارنامهٔ مالی).
  *
@@ -29,7 +31,13 @@ export function doPrintTranscript(
   pageStyle.id = 'transcript-page-size';
   // حاشیهٔ عمودی عمداً کم است تا فضای کاغذ به جدول برسد (پاصفحهٔ شمارهٔ صفحه ~۵mm می‌خواهد)
   const margins = orientation === 'portrait' ? '8mm 7mm 11mm 7mm' : '8mm 10mm 13mm 10mm';
-  const size = orientation === 'portrait' ? 'A4 portrait' : 'A4 landscape';
+  // اندازهٔ کاغذ انتخاب‌شده در استودیو (پیش‌فرض A4): رشتهٔ A4 برای هر دو جهت
+  // عیناً حفظ شده تا قرارداد چاپ A4 دست‌نخورده بماند؛ سایر اندازه‌ها از نقشهٔ
+  // استاندارد CSS خوانده می‌شوند.
+  const active = getActivePrintSettings();
+  const size = active.paperSize === 'A4'
+    ? (orientation === 'portrait' ? 'A4 portrait' : 'A4 landscape')
+    : paperCssSize(active.paperSize, orientation);
   /**
    * ⚠ `@page` باید در سطحِ بالا باشد، نه داخلِ `@media print`.
    * قاعدهٔ گروهی (`@page` داخل `@media`) از نظر مشخصات CSS نامعتبر است و

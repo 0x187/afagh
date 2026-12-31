@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
+import SubHeader from '@/components/SubHeader';
 import { confirmProfessorAttendanceAction, markClassHeldAction } from './actions';
 
 export interface ManualRow {
@@ -103,14 +104,12 @@ export default function ManualAttendanceClient({
 
  return (
  <div className="space-y-4" dir="rtl">
- <div className="overflow-hidden rounded-2xl border border-indigo-900/20 bg-gradient-to-l from-indigo-800 via-indigo-700 to-slate-900 p-4 text-white shadow-lg">
- <h1 className="text-lg font-black"><span aria-hidden="true">🧑‍🏫</span> حضور و تشکیل کلاس — تأیید دستی کارشناس</h1>
- <p className="mt-1 text-xs text-indigo-50/90">
- دو کار در یک صفحه: (۱) <b>تیک «تشکیل کلاس»</b> به‌صورت زنده — همان چیزی که استاد در کارتابل خودش
- می‌زند و مبنای شمارش جلسات برگزارشده در حق‌الزحمه است؛ (۲) <b>تأیید دستی حضور استاد</b> وقتی سامانهٔ
- اثر انگشت ثبت نکرده (روش ثبت: «تأیید دستی کارشناس» + یادداشت و هویت تأییدکننده در ممیزی).
- </p>
- </div>
+ <SubHeader
+   eyebrow="کارتابل مدیریت"
+   titleLevel={1}
+   title="حضور و تشکیل کلاس — تأیید دستی کارشناس"
+   subtitle={<>دو کار در یک صفحه: (۱) <b>تیک «تشکیل کلاس»</b> به‌صورت زنده — همان چیزی که استاد در کارتابل خودش می‌زند و مبنای شمارش جلسات برگزارشده در حق‌الزحمه است؛ (۲) <b>تأیید دستی حضور استاد</b> وقتی سامانهٔ اثر انگشت ثبت نکرده (روش ثبت: «تأیید دستی کارشناس» + یادداشت و هویت تأییدکننده در ممیزی).</>}
+ />
 
  <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-300 bg-white p-3">
  <label className="text-2xs font-bold text-slate-700">
@@ -118,7 +117,7 @@ export default function ManualAttendanceClient({
  <select
  value={termId}
  onChange={e => { window.location.href = `/admin/attendance-manual?term=${e.target.value}`; }}
- className="mt-1 block min-w-[220px] rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+ className="mt-1 block min-w-[220px] rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs"
  >
  {terms.map(t => (
  <option key={t.id} value={t.id}>
@@ -129,7 +128,7 @@ export default function ManualAttendanceClient({
  </label>
  <label className="text-2xs font-bold text-slate-700">
  جست‌وجو (درس/استاد/تاریخ)
- <input value={q} onChange={e => setQ(e.target.value)} className="mt-1 block w-56 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+ <input value={q} onChange={e => setQ(e.target.value)} className="mt-1 block w-56 rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" />
  </label>
  <label className="flex items-center gap-1 pb-2 text-2xs font-bold text-slate-700">
  <input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} />
@@ -169,7 +168,7 @@ export default function ManualAttendanceClient({
  <tr key={r.sessionId} className={`border-b border-slate-100 ${recorded ? 'bg-emerald-50/40' : ''}`}>
  <td className="p-2.5 text-center font-mono font-black text-slate-700">
  {faNum(r.sessionNo)}
- {r.isMakeUp && <span className="mr-1 rounded bg-amber-100 px-1 text-[9px] font-black text-amber-800">جبرانی</span>}
+ {r.isMakeUp && <span className="mr-1 rounded bg-amber-100 px-1 text-[12px] font-black text-amber-800">جبرانی</span>}
  </td>
  <td className="p-2.5 text-center text-slate-600">
  <span className="block font-mono">{faNum(r.sessionDate)}</span>
@@ -181,7 +180,7 @@ export default function ManualAttendanceClient({
  {r.merged ? (
  <span
  title={`این کلاس از ${faNum(r.memberCount ?? 2)} عرضه تشکیل شده و ثبت روی همهٔ آن‌ها اعمال می‌شود.`}
- className="mt-0.5 inline-block rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black text-violet-800 border border-violet-200"
+ className="mt-0.5 inline-block rounded-full bg-violet-100 px-1.5 py-0.5 text-[12px] font-black text-violet-800 border border-violet-200"
  >
  
  <span aria-hidden="true">🔗</span> {r.memberTitles ?? 'کلاس ادغامی'}
@@ -198,11 +197,11 @@ export default function ManualAttendanceClient({
  {recorded
  ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-3xs font-black text-emerald-800">✓ حاضر {manual ? '(دستی)' : ''}</span>
  : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-3xs font-black text-slate-500">—</span>}
- {r.note && <span className="mt-1 block text-[9px] text-slate-500">{r.note}</span>}
+ {r.note && <span className="mt-1 block text-[12px] text-slate-500">{r.note}</span>}
  </td>
  <td className="p-2.5 text-center">
- {r.isHoliday && <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-black text-rose-800">تعطیل</span>}
- {r.isExtraSession && <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-black text-violet-800">فوق‌برنامه</span>}
+ {r.isHoliday && <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-[12px] font-black text-rose-800">تعطیل</span>}
+ {r.isExtraSession && <span className="ml-1 rounded bg-violet-100 px-1.5 py-0.5 text-[12px] font-black text-violet-800">فوق‌برنامه</span>}
  {isHeld(r) ? (
  <>
  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-3xs font-black text-emerald-800">✓ برگزار شد</span>
@@ -220,7 +219,7 @@ export default function ManualAttendanceClient({
  type="button"
  disabled={pending}
  onClick={() => markHeld(r, true)}
- className="rounded-lg bg-indigo-700 px-2.5 py-1 text-3xs font-black text-white transition hover:bg-indigo-800 disabled:opacity-40"
+ className="rounded-lg bg-indigo-700 min-h-[36px] px-2.5 py-1 text-3xs font-black text-white transition hover:bg-indigo-800 disabled:opacity-40"
  >
  تیک تشکیل کلاس
  </button>
@@ -231,7 +230,7 @@ export default function ManualAttendanceClient({
  type="button"
  disabled={pending || !r.staffId}
  onClick={() => act(r, true)}
- className="rounded-lg bg-emerald-700 px-2.5 py-1 text-3xs font-black text-white transition hover:bg-emerald-800 disabled:opacity-40"
+ className="rounded-lg bg-emerald-700 min-h-[36px] px-2.5 py-1 text-3xs font-black text-white transition hover:bg-emerald-800 disabled:opacity-40"
  >
  تأیید حضور
  </button>
@@ -240,7 +239,7 @@ export default function ManualAttendanceClient({
  type="button"
  disabled={pending}
  onClick={() => act(r, false)}
- className="mr-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-3xs font-black text-rose-800 transition hover:bg-rose-100 disabled:opacity-40"
+ className="mr-1 rounded-lg border border-rose-300 bg-rose-50 min-h-[36px] px-2.5 py-1 text-3xs font-black text-rose-800 transition hover:bg-rose-100 disabled:opacity-40"
  >
  لغو
  </button>

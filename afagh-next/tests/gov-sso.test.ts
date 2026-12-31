@@ -1,13 +1,19 @@
+import { createHash, createHmac, generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
 import {
   GOV_SSO_ENV_KEYS,
   buildAuthorizeUrl,
+  decodeJwtHeader,
   decodeJwtPayload,
   extractNationalCode,
+  generatePkceVerifier,
   govSsoConfigFrom,
+  identityFromTokenResponse,
   nationalCodeFromTokenResponse,
   normalizeNationalCode,
+  pkceChallenge,
   safeNextPath,
   tokenExchangeBody,
+  verifyJwtSignature,
 } from '../src/lib/gov-sso-core';
 
 let pass = 0;
@@ -94,10 +100,51 @@ eq('payload وسط JWT خوانده می‌شود', decodeJwtPayload(fakeJwt)?.n
 eq('JWT خراب → null', decodeJwtPayload('not-a-jwt'), null);
 eq('غیر رشته → null', decodeJwtPayload(null), null);
 
-// ── کد ملی از پاسخ تبادل توکن ──
+// ── کد ملی از پاسخ تبادل توکن (سیاست جدید: id_token فقط با امضای معتبر) ──
 eq('claim تخت پاسخ', nationalCodeFromTokenResponse({ access_token: 'x', national_code: '0012345678' }), '0012345678');
-eq('claim داخل id_token', nationalCodeFromTokenResponse({ access_token: 'x', id_token: fakeJwt }), '0012345678');
+eq('claim داخل id_tokenِ بی‌امضا بدون cfg → رد', nationalCodeFromTokenResponse({ access_token: 'x', id_token: fakeJwt }), null);
 eq('بدون کد ملی → null', nationalCodeFromTokenResponse({ access_token: 'x' }), null);
+
+// ── راستی‌آزمایی امضای id_token ──
+const nowSec = Math.floor(Date.now() / 1000);
+const b64u = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+function hs256Token(payload: Record<string, unknown>, secret: string, header: Record<string, unknown> = { alg: 'HS256', typ: 'JWT' }): string {
+  const input = `${b64u(header)}.${b64u(payload)}`;
+  return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`;
+}
+const hsPayload = { national_code: '0012345678', iss: 'https://issuer.example.gov.ir', aud: 'afagh-client', exp: nowSec + 300, iat: nowSec };
+const hsGood = hs256Token(hsPayload, 'test-secret-value-1234567890');
+eq('هدر JWT خوانده می‌شود', decodeJwtHeader(hsGood)?.alg, 'HS256');
+ok('HS256 معتبر پذیرفته می‌شود', verifyJwtSignature(hsGood, cfg!).ok === true);
+eq('HS256 با کلید اشتباه رد می‌شود', verifyJwtSignature(hsGood, { ...cfg!, clientSecret: 'wrong-secret-value-0000000000' }).ok, false);
+const noneToken = `${b64u({ alg: 'none', typ: 'JWT' })}.${b64u(hsPayload)}.`;
+eq('alg=none همیشه رد می‌شود', verifyJwtSignature(noneToken, cfg!).ok, false);
+eq('alg=none دلیل UNSUPPORTED_ALG', (verifyJwtSignature(noneToken, cfg!) as { reason?: string }).reason, 'UNSUPPORTED_ALG');
+ok('توکن منقضی رد می‌شود', verifyJwtSignature(hs256Token({ ...hsPayload, exp: nowSec - 3600 }, 'test-secret-value-1234567890'), cfg!).ok === false);
+ok('aud اشتباه رد می‌شود', verifyJwtSignature(hs256Token({ ...hsPayload, aud: 'other-client' }, 'test-secret-value-1234567890'), cfg!).ok === false);
+ok('aud بدون clientId در آرایه رد می‌شود', verifyJwtSignature(hs256Token({ ...hsPayload, aud: ['a', 'b'] }, 'test-secret-value-1234567890'), cfg!).ok === false);
+const cfgIssuer = govSsoConfigFrom({ ...goodEnv, AFAGH_GOV_SSO_ISSUER: 'https://issuer.example.gov.ir' })!;
+ok('iss برابر پیکربندی پذیرفته می‌شود', verifyJwtSignature(hsGood, cfgIssuer).ok === true);
+ok('iss ناهمسان رد می‌شود', verifyJwtSignature(hsGood, { ...cfgIssuer, issuer: 'https://evil.example' }).ok === false);
+
+// RS256 با JWKS
+const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...(publicKey.export({ format: 'jwk' }) as Record<string, unknown>), kid: 'test-key-1', alg: 'RS256', use: 'sig' };
+function rs256Token(payload: Record<string, unknown>): string {
+  const input = `${b64u({ alg: 'RS256', typ: 'JWT', kid: 'test-key-1' })}.${b64u(payload)}`;
+  const sig = cryptoSign('RSA-SHA256', Buffer.from(input), privateKey);
+  return `${input}.${sig.toString('base64url')}`;
+}
+const rsGood = rs256Token(hsPayload);
+ok('RS256 با JWKS پذیرفته می‌شود', verifyJwtSignature(rsGood, cfg!, [jwk]).ok === true);
+eq('RS256 بدون JWKS رد می‌شود (NO_KEY)', (verifyJwtSignature(rsGood, cfg!, null) as { reason?: string }).reason, 'NO_KEY');
+eq('RS256 بدون JWKS در resolver رد می‌شود', identityFromTokenResponse({ id_token: rsGood }, cfg!, null).nc, null);
+eq('RS256 معتبر در resolver کد ملی می‌دهد', identityFromTokenResponse({ id_token: rsGood }, cfg!, [jwk]).nc, '0012345678');
+const rsTampered = `${rsGood.split('.').slice(0, 2).join('.')}.${Buffer.from('forged-signature-bytes').toString('base64url')}`;
+ok('RS256 دست‌کاری‌شده رد می‌شود', verifyJwtSignature(rsTampered, cfg!, [jwk]).ok === false);
+eq('HS256 معتبر در resolver', identityFromTokenResponse({ id_token: hsGood }, cfg!).nc, '0012345678');
+eq('claim تخت بر id_token نامعتبر مقدم است', identityFromTokenResponse({ national_code: '0012345678', id_token: fakeJwt }, cfg!).nc, '0012345678');
+eq('ناهمسانی claim تخت و id_token معتبر → رد', identityFromTokenResponse({ national_code: '0098765432', id_token: hsGood }, cfg!).nc, null);
 
 // ── مسیر بازگشت امن (مانع open redirect) ──
 eq('مسیر داخلی حفظ می‌شود', safeNextPath('/professor'), '/professor');
@@ -127,6 +174,22 @@ eq('redirect_uri تطبیق دارد', body.redirect_uri, goodEnv.AFAGH_GOV_SSO_
 eq('client_id ارسال می‌شود', body.client_id, 'afagh-client');
 ok('secret در body هست و حداقل ۱۶ کاراکتر است', typeof body.client_secret === 'string' && body.client_secret.length >= 16);
 ok('secret عیناً همان مقدار env است (بدون چاپ مقدار)', body.client_secret === goodEnv.AFAGH_GOV_SSO_CLIENT_SECRET);
+
+// ── PKCE S256 ──
+const verifier = generatePkceVerifier();
+ok('verifier طول مناسب دارد', verifier.length >= 43);
+ok('verifier یکتا تولید می‌شود', generatePkceVerifier() !== verifier);
+eq('challenge برابر BASE64URL(SHA256(verifier))', pkceChallenge(verifier), createHash('sha256').update(verifier, 'utf8').digest('base64url'));
+const authUrlPkce = new URL(buildAuthorizeUrl(cfg!, 'STATE_TOKEN_VALUE', pkceChallenge(verifier)));
+eq('code_challenge در authorize URL', authUrlPkce.searchParams.get('code_challenge'), pkceChallenge(verifier));
+eq('code_challenge_method=S256', authUrlPkce.searchParams.get('code_challenge_method'), 'S256');
+eq('بدون PKCE پارامتر ارسال نمی‌شود', new URL(buildAuthorizeUrl(cfg!, 'S')).searchParams.get('code_challenge'), null);
+eq('code_verifier در تبادل', tokenExchangeBody(cfg!, 'AUTH_CODE_VALUE', verifier).code_verifier, verifier);
+eq('بدون verifier در تبادل نیست', tokenExchangeBody(cfg!, 'AUTH_CODE_VALUE').code_verifier, undefined);
+// پیکربندی JWKS/issuer اختیاری
+eq('JWKS نامعتبر → رد پیکربندی', govSsoConfigFrom({ ...goodEnv, AFAGH_GOV_SSO_JWKS_URL: 'not-a-url' }), null);
+eq('JWKS معتبر → پذیرفته و ذخیره', govSsoConfigFrom({ ...goodEnv, AFAGH_GOV_SSO_JWKS_URL: 'https://sso.example.gov.ir/jwks.json' })?.jwksUrl, 'https://sso.example.gov.ir/jwks.json');
+ok('کلید JWKS در فهرست env هست', GOV_SSO_ENV_KEYS.includes('AFAGH_GOV_SSO_JWKS_URL'));
 
 console.log(`\nنتیجه: ${pass} گذشت، ${fail} شکست`);
 if (fail > 0) process.exit(1);

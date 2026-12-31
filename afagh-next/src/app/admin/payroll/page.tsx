@@ -49,7 +49,7 @@ export default async function PayrollPage(props: { searchParams: Promise<{ tab?:
   <Link
    prefetch={false}
    href={href}
-   className={active ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}
+   className={active ? 'inline-flex min-h-[44px] items-center rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}
   >
    {label}
   </Link>
@@ -57,22 +57,23 @@ export default async function PayrollPage(props: { searchParams: Promise<{ tab?:
 
  return (
  <div className="space-y-4 p-4" dir="rtl">
+ <h1 className="sr-only">حق‌التدریس و میز کار حقوق</h1>
  <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="نمای اصلی حقوق">
-          <Link prefetch={false} href="/admin/payroll?tab=live" className={tab === 'live' ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}>محاسبهٔ واقعی</Link>
-          <Link prefetch={false} href="/admin/payroll?tab=simulator" className={(tab as string) === 'simulator' ? 'rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}>شبیه‌ساز سناریو (دادهٔ نمونه)</Link>
+          <Link prefetch={false} href="/admin/payroll?tab=live" className={tab === 'live' ? 'inline-flex min-h-[44px] items-center rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}>محاسبهٔ واقعی</Link>
+          <Link prefetch={false} href="/admin/payroll?tab=simulator" className={(tab as string) === 'simulator' ? 'inline-flex min-h-[44px] items-center rounded-lg bg-slate-800 px-3 py-1.5 text-white' : 'inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50'}>شبیه‌ساز سناریو (دادهٔ نمونه)</Link>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <p className="mb-2 text-2xs font-bold text-slate-500">بخش‌های مرتبط</p>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Link prefetch={false} href="/admin/payroll/coverage" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">پوشش فرمول‌ها</Link>
-            <Link prefetch={false} href="/admin/payroll/teaching-roles" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">نقش تدریس در درس‌ها</Link>
-            <Link prefetch={false} href="/admin/payroll/roles" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">سمت‌ها و انتساب حکمی</Link>
-            <Link prefetch={false} href="/admin/payroll/decrees" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">احکام حکومتی</Link>
-            <Link prefetch={false} href="/admin/payroll/thesis" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">حق‌الزحمه پایان‌نامه</Link>
-            <Link prefetch={false} href="/admin/payroll/regulations" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">نسخه‌های آیین‌نامه</Link>
-            <Link prefetch={false} href="/admin/payroll/exam-payments" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">پرداخت‌های امتحانی</Link>
-            <Link prefetch={false} href="/admin/payroll/objections" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">اعتراض‌ها</Link>
+            <Link prefetch={false} href="/admin/payroll/coverage" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">پوشش فرمول‌ها</Link>
+            <Link prefetch={false} href="/admin/payroll/teaching-roles" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">نقش تدریس در درس‌ها</Link>
+            <Link prefetch={false} href="/admin/payroll/roles" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">سمت‌ها و انتساب حکمی</Link>
+            <Link prefetch={false} href="/admin/payroll/decrees" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">احکام حکومتی</Link>
+            <Link prefetch={false} href="/admin/payroll/thesis" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">حق‌الزحمه پایان‌نامه</Link>
+            <Link prefetch={false} href="/admin/payroll/regulations" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">نسخه‌های آیین‌نامه</Link>
+            <Link prefetch={false} href="/admin/payroll/exam-payments" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">پرداخت‌های امتحانی</Link>
+            <Link prefetch={false} href="/admin/payroll/objections" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-700 hover:bg-slate-50">اعتراض‌ها</Link>
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import HeaderHeightSync from '@/components/HeaderHeightSync';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { eq } from 'drizzle-orm';
@@ -113,7 +114,7 @@ export default async function ProfessorLayout({ children }: { children: React.Re
 
   return (
     <div className="app-page min-h-screen bg-slate-50 print:!bg-white" dir="rtl">
-            <header className="app-header print:hidden bg-slate-900 text-white sticky top-0 z-40">
+            <header className="app-header print:hidden bg-slate-900 text-white sticky top-0 z-40"><HeaderHeightSync />
         <div className="mx-auto flex max-w-[var(--portal-shell-max)] items-center gap-2 px-3 py-3 sm:px-4">
           {/* ناحیهٔ راست: هویت/زمینه */}
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
@@ -122,20 +123,20 @@ export default async function ProfessorLayout({ children }: { children: React.Re
             <div className="flex min-w-0 items-center gap-3">
               <UserAvatar userId={user.id} hasPhoto={!!photoRow?.photoKey} name={user.name} className="w-9 h-9 shrink-0" fallbackClass="bg-indigo-500" />
               <div className="min-w-0">
-                <Link prefetch={false} href="/professor" title="بازگشت به کارتابل استاد" className="block hover:opacity-90 transition-opacity">
+                <Link prefetch={false} href="/professor" title="بازگشت به کارتابل استاد" className="flex min-h-[44px] items-center hover:opacity-90 transition-opacity">
                   <p className="font-extrabold text-sm sm:text-base truncate">
                     <span className="sm:hidden">استاد {user.name}</span>
                     <span className="hidden sm:inline">خوش آمدید استاد گرامی {user.name}</span>
                   </p>
                 </Link>
-                <p className="text-xs text-slate-300 truncate">
+                <p className="hidden text-xs text-slate-300 truncate sm:block">
                   کد پرسنلی: {me ? faNum(me.staffCode) : '—'}
                 </p>
                 <p className="hidden lg:block text-2xs text-slate-400 truncate">
                   {me?.academicRank ? `مرتبه علمی: ${me.academicRank}` : 'مرتبه علمی: —'}
                   {` · گروه: ${deptName}`}
                 </p>
-                <p className="lg:hidden text-2xs text-slate-400 truncate">
+                <p className="hidden sm:block lg:hidden text-2xs text-slate-400 truncate">
                   {me?.academicRank ? `مرتبه علمی: ${me.academicRank} · ` : ''}گروه: {deptName}
                 </p>
               </div>

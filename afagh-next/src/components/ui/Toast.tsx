@@ -64,6 +64,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {items.map(i => (
           <div
             key={i.id}
+            role={i.kind === 'error' ? 'alert' : 'status'}
             className={`pointer-events-auto flex items-start gap-2 rounded-xl border p-3 text-xs font-bold shadow-lg animate-in fade-in ${STYLE[i.kind]}`}
           >
             <span aria-hidden className="mt-0.5 shrink-0 font-black">{ICON[i.kind]}</span>
@@ -72,7 +73,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => remove(i.id)}
               aria-label="بستن پیام"
-              className="grid shrink-0 place-items-center rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
             >
               <svg aria-hidden viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
                 <path d="M6 6l12 12M18 6L6 18" />

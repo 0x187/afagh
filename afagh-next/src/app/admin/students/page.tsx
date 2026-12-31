@@ -7,16 +7,11 @@ import type { RegulationPick } from './types';
 import { currentExpertFilters, scopedMajorIds } from '@/lib/expert-scope';
 import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/university-scope';
 import { escapeLikeChars, fullNameCond, normalizeFa, normCol, toEnDigits } from '@/lib/persian-search';
+import { decryptPii, usersNcSearchBlind } from '@/lib/pii';
 import { getSetting } from '@/lib/settings';
+import { placeOfBirthDisplay } from '@/lib/place-of-birth';
 import { PRINT_FORM_ROLES } from '@/lib/print-forms-core';
 import StudentsManagerClient from './StudentsManagerClient';
-import ReportPanel from './ReportPanel';
-import {
- getStudentReportOptions,
- parseStudentReportFilters,
- reportWasRun,
- runStudentReport,
-} from './report-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -119,24 +114,33 @@ export default async function AdminStudentsPage({
  // 🔒 ٪ _ \ ورودی با escapeLikeChars خنثی می‌شوند (با ESCAPE '\') تا wildcard تزریقی معنا نگیرد.
  // نام‌ها با fullNameCond: «علی رضایی» یک‌جا، «رضایی علی» برعکس، و پسوندِ نام خانوادگی.
  const like = `%${escapeLikeChars(toEnDigits(q))}%`;
+ const qNcBlind = usersNcSearchBlind(q);
  conds.push(
  or(
  sql`${students.studentCode} ILIKE ${like} ESCAPE '\\'`,
- sql`${users.nationalCode} ILIKE ${like} ESCAPE '\\'`,
+ qNcBlind
+ ? eq(users.nationalCodeBlindIndex, qNcBlind)
+ : sql`1 = 0`,
  fullNameCond(users.firstName, users.lastName, q)!,
  )!,
  );
  }
- if (fCode) conds.push(sql`${students.studentCode} ILIKE ${`%${escapeLikeChars(fCode)}%`} ESCAPE '\\'`);
+  if (fCode) conds.push(sql`${students.studentCode} ILIKE ${`%${escapeLikeChars(toEnDigits(fCode))}%`} ESCAPE '\\'`);
  if (fName) conds.push(fullNameCond(users.firstName, users.lastName, fName)!);
- if (fNc) conds.push(sql`${users.nationalCode} ILIKE ${`%${escapeLikeChars(toEnDigits(fNc))}%`} ESCAPE '\\'`);
+ if (fNc) {
+ const fNcBlind = usersNcSearchBlind(fNc);
+ // جستجوی کد ملی فقط دقیقِ ۱۰ رقمی (تصمیم محصول)؛ عبارت جزئی نتیجه‌ای ندارد
+ if (fNcBlind) conds.push(eq(users.nationalCodeBlindIndex, fNcBlind));
+ else conds.push(sql`1 = 0`);
+ }
  if (fMajor) conds.push(sql`${normCol(majors.name)} ILIKE ${`%${escapeLikeChars(normalizeFa(fMajor))}%`} ESCAPE '\\'`);
- if (/^\d{4}$/.test(fYear)) conds.push(eq(students.entryYear, Number(fYear)));
+  const fYearEn = toEnDigits(fYear);
+  if (/^\d{4}$/.test(fYearEn)) conds.push(eq(students.entryYear, Number(fYearEn)));
  const where = conds.length ? and(...conds) : undefined;
 
  // ── مرتب‌سازی ستونی (پیش‌فرض: جدیدترین) ──
- const SORTABLE: Record<string, 'studentCode' | 'name' | 'nc' | 'major' | 'degree' | 'year' | 'status'> = {
- studentCode: 'studentCode', name: 'name', nc: 'nc', major: 'major', degree: 'degree', year: 'year', status: 'status',
+ const SORTABLE: Record<string, 'studentCode' | 'name' | 'major' | 'degree' | 'year' | 'status'> = {
+ studentCode: 'studentCode', name: 'name', major: 'major', degree: 'degree', year: 'year', status: 'status',
  };
  const [sortKeyRaw, sortDirRaw] = sortRaw.split(':');
  const sortKey = SORTABLE[sortKeyRaw] ?? null;
@@ -145,7 +149,6 @@ export default async function AdminStudentsPage({
  ? [desc(students.id)]
  : sortKey === 'studentCode' ? (sortDir === 'asc' ? [students.studentCode] : [desc(students.studentCode)])
  : sortKey === 'name' ? (sortDir === 'asc' ? [users.lastName, users.firstName] : [desc(users.lastName), desc(users.firstName)])
- : sortKey === 'nc' ? (sortDir === 'asc' ? [users.nationalCode] : [desc(users.nationalCode)])
  : sortKey === 'major' ? (sortDir === 'asc' ? [majors.name] : [desc(majors.name)])
  : sortKey === 'degree' ? (sortDir === 'asc' ? [degree_level_configs.title] : [desc(degree_level_configs.title)])
  : sortKey === 'year' ? (sortDir === 'asc' ? [students.entryYear] : [desc(students.entryYear)])
@@ -163,7 +166,7 @@ export default async function AdminStudentsPage({
  samaStatusCode: students.samaStatusCode,
  quotaType: students.quotaType,
  currentTermNo: students.currentTermNo,
- nationalCode: users.nationalCode,
+ nationalCodeEnc: users.nationalCodeEnc,
  firstName: users.firstName,
  lastName: users.lastName,
  mobile: users.mobile,
@@ -174,6 +177,8 @@ export default async function AdminStudentsPage({
  userIsActive: users.isActive,
  userId: users.id,
  placeOfBirth: users.placeOfBirth,
+ birthProvince: students.birthProvince,
+ birthCity: students.birthCity,
  placeOfIssue: users.placeOfIssue,
  nationality: users.nationality,
  photoKey: users.photoKey,
@@ -422,32 +427,6 @@ export default async function AdminStudentsPage({
 const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).limit(1);
  const roleRows = await db.select({ id: roles.id, code: roles.code, title: roles.title, isSystem: roles.isSystem }).from(roles).orderBy(roles.id);
 
- // ── گزارش‌گیری از همین فهرست (گیت‌دار: بدون rep=1 هیچ کوئری‌ای اجرا نمی‌شود) ──
- const repFilters = parseStudentReportFilters(sp as unknown as Record<string, unknown>);
- const repRan = reportWasRun(sp as unknown as Record<string, unknown>);
- const repScope = user.roles.includes('EDU_EXPERT')
- ? await scopedMajorIds(await currentExpertFilters().catch(() => null), currentUniversityId).catch(() => null)
- : null;
- const [repOptions, repResult] = await Promise.all([
- getStudentReportOptions(currentUniversityId).catch(() => ({ years: [] as number[], majorNames: [] as string[] })),
- repRan
- ? runStudentReport(
- repFilters,
- currentUniversityId,
- repScope,
- 200,
- degrees.find(d => d.id === repFilters.degreeLevelId)?.title ?? null,
- ).catch(() => null)
- : Promise.resolve(null),
- ]);
- const csvParams = new URLSearchParams();
- if (repFilters.year) csvParams.set('rep_year', String(repFilters.year));
- if (repFilters.major) csvParams.set('rep_major', repFilters.major);
- if (repFilters.degreeLevelId) csvParams.set('rep_degree', String(repFilters.degreeLevelId));
- if (repFilters.status) csvParams.set('rep_status', repFilters.status);
- if (repFilters.q) csvParams.set('rep_q', repFilters.q);
- const csvQs = csvParams.toString();
- const csvHref = `/admin/students/report${csvQs ? `?${csvQs}` : ''}`;
 
  return (
  <div className="space-y-4">
@@ -460,17 +439,6 @@ const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).l
  </div>
  </div>
 
- <ReportPanel
- years={repOptions.years}
- majorNames={repOptions.majorNames}
- degrees={degrees}
- statuses={statusCounts.map(r => ({ status: r.status, n: Number(r.n) }))}
- filters={repFilters}
- ran={repRan}
- result={repResult}
- csvHref={csvHref}
- />
-
  <StudentsManagerClient
  key={currentUniversity?.code ?? 'AFAGH'}
  setNationalCodeFilter={setStudentNationalCodeFilter}
@@ -480,7 +448,7 @@ const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).l
  students={studentRows.map(s => ({
  id: s.id,
  studentCode: s.studentCode,
- nationalCode: s.nationalCode,
+ nationalCode: decryptPii(s.nationalCodeEnc),
  firstName: s.firstName,
  lastName: s.lastName,
  mobile: s.mobile || '—',
@@ -499,7 +467,7 @@ const [head] = await db.select().from(roles).where(eq(roles.code, 'DEP_HEAD')).l
  gender: (s as unknown as { gender?: string | null }).gender ?? null,
  isActive: (s as unknown as { userIsActive?: number | null }).userIsActive ?? 1,
  userId: (s as unknown as { userId?: number | null }).userId ?? null,
- placeOfBirth: s.placeOfBirth || '—',
+ placeOfBirth: placeOfBirthDisplay(s.birthProvince, s.birthCity, s.placeOfBirth) || '—',
  placeOfIssue: s.placeOfIssue || '—',
  nationality: s.nationality || '120001',
  photoKey: s.photoKey,

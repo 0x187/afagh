@@ -1,21 +1,10 @@
+import { formatJalaliDate } from '@/lib/calendar';
+
 export const DAY_NAMES = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
 export function toShamsi(dStr: string | null | undefined): string {
   if (!dStr) return '—';
-  if (dStr.startsWith('13') || dStr.startsWith('14') || dStr.startsWith('۱۴') || dStr.startsWith('۱۳')) {
-    return dStr;
-  }
-  try {
-    const d = new Date(dStr);
-    if (isNaN(d.getTime())) return dStr;
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(d);
-  } catch {
-    return dStr;
-  }
+  return formatJalaliDate(dStr);
 }
 
 export type ProfNameRow = {

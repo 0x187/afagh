@@ -25,6 +25,7 @@ export default async function AdminReportsPage({
   const initialKind = sp?.kind && ALL_REPORT_KINDS.includes(sp.kind) ? sp.kind : undefined;
   const initialExtra = sp?.courseCode ? { courseCode: sp.courseCode } : undefined;
 
+
   return (
     <div className="space-y-4">
       <div className="card !p-4 bg-white border-slate-300 shadow-sm flex items-center justify-between">

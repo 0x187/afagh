@@ -6,9 +6,23 @@ import { jalaliDateOf } from '@/lib/scheduling-core';
 import {
  layoutProfessorCalendarDay,
  professorCalendarDayIndex,
+ professorCalendarDayShare,
+ professorCalendarDayWeights,
  type ProfessorCalendarWeekType,
 } from '@/lib/professor-calendar-layout';
 import type { ProfessorCalendarEntry } from '@/app/professor/professor-calendar-grid';
+import {
+  BODY_MM_A,
+  DOOR_SIGN_FIT_MAX_PT,
+  FIT_PT_PER_MM,
+  GRID_INNER_MM,
+  HOUR_COL_MM,
+  LABEL_COL_MM,
+  ROW_MM_B_TOTAL,
+  doorSignBadgeMetrics,
+  fitTitlePt,
+  maxTitleLines,
+} from '@/lib/door-sign-fit';
 
 /**
  * پوستر سردر کلاسی (درب اتاق) — یک برگهٔ A4 افقی، کل هفته در یک صفحه.
@@ -17,7 +31,7 @@ import type { ProfessorCalendarEntry } from '@/app/professor/professor-calendar-
  * · سربرگ: لوگو (راست) + بلوک عنوان وسط + جعبهٔ شمارهٔ اتاق + QR (چپ)
  * · برند نرمافزار زیر سربرگ (درخواست کاربر)
  * · شبکه: ۷ ستون شنبه→جمعه، محور عمودی ۰۷:۰۰→۲۰:۰۰، جداکنندهٔ عمودی مشکی
- * · کارت درس: نردبان اولویت (عنوان → استاد → ساعت) با container query
+ * · کارت درس: نردبان اولویت (عنوان → استاد) با container query
  * ابعاد برگه دقیقاً ۲۹۷×۲۱۰mm است (بدون اسکیل توسط مرورگر چاپ) تا متن بزرگ و
  * اعداد ساعت روی خطوط بنشینند — برخلاف گریدِ نمایشگر که عرضش ۹۶۰px بود و
  * هنگام چاپ فشرده می‌شد.
@@ -47,26 +61,22 @@ const WEEK_FA: Record<ProfessorCalendarWeekType, string> = {
  ALL: '',
 };
 
-/** پهنای تقریبی متن بر حسب em (حروف فارسی عریض‌تر از لاتین) */
-const emOfText = (s: string) => {
- const wide = (s.match(/[\u0600-\u06FF\uFB8A-\uFEFC]/g) ?? []).length;
- return wide * 0.54 + (s.length - wide) * 0.32;
-};
-
-/* ── سه حالتِ جزئیاتِ کارت (درخواست کاربر) ───────────────────────────────
- پیش از این، نمایشِ استاد و ساعت با container query بر پایهٔ «فضای تصادفیِ»
- هر کارت تصمیم گرفته می‌شد؛ نتیجه این بود که در یک پوستر بعضی کارت‌ها استاد
- داشتند و بعضی نه، و کاربر نمی‌توانست بگوید «این پوستر فقط نام درس باشد».
+/* ── دو حالتِ جزئیاتِ کارت (درخواست کاربر) ───────────────────────────────
+ پیش از این، نمایشِ استاد با container query بر پایهٔ «فضای تصادفیِ» هر کارت
+ تصمیم گرفته می‌شد؛ نتیجه این بود که در یک پوستر بعضی کارت‌ها استاد داشتند و
+ بعضی نه، و کاربر نمی‌توانست بگوید «این پوستر فقط نام درس باشد».
  حالا حالت صریح است و انتخابش با کاربر:
 
  ۱) title → فقط نام درس (+ برچسب زوج/فرد)
  ۲) prof → نام درس + نام استاد
- ۳) full → نام درس + استاد + ساعت (رفتار پیش‌فرضِ قبلی)
+
+ ساعتِ شروع/پایان عمداً روی کارت چاپ نمی‌شود: جایگاه کارت روی محور زمان
+ (و خطوط ساعت) بازهٔ آن را نشان می‌دهد و تکرارش فقط کارت را شلوغ می‌کرد.
 
  سهمِ ارتفاعِ عنوان (titleShare) همان چیزی است که «فونتِ هر حالت» را تعیین
- می‌کند: در حالت ۱ کلِ ارتفاعِ کارت به تیتر می‌رسد، در حالت ۳ فقط کمی بیش از
- نیمِ آن. بقیهٔ ارتفاع بین استاد و ساعت تقسیم می‌شود. */
-export type DoorSignDetail = 'title' | 'prof' | 'full';
+ می‌کند: در حالت ۱ کلِ ارتفاعِ کارت به تیتر می‌رسد، در حالت ۲ بخش عمدهٔ آن.
+ بقیهٔ ارتفاع به نام استاد می‌رسد. */
+export type DoorSignDetail = 'title' | 'prof';
 
 const DETAIL: Record<DoorSignDetail, {
  /** سهمِ ارتفاعِ کارت که به تیتر می‌رسد (۰..۱) */
@@ -81,19 +91,15 @@ const DETAIL: Record<DoorSignDetail, {
  maxPt: number;
  label: string;
 }> = {
- title: { titleShare: 1.0, maxPt: 15, label: 'فقط نام درس' },
- prof: { titleShare: 0.72, maxPt: 13, label: 'نام درس + استاد' },
- full: { titleShare: 0.56, maxPt: 11, label: 'نام درس + استاد + ساعت' },
+ title: { titleShare: 1.0, maxPt: DOOR_SIGN_FIT_MAX_PT.title, label: 'فقط نام درس' },
+ prof: { titleShare: 0.72, maxPt: DOOR_SIGN_FIT_MAX_PT.prof, label: 'نام درس + استاد' },
 };
 
-/** پهنای برچسبِ هفته بر حسب em از فونتِ تیتر — تا در محاسبهٔ fit تیتر حساب شود
- * (وگرنه برچسب به سطرِ بعد می‌رود و با line-clamp بریده می‌شود). */
-const badgeEmOf = (wt: ProfessorCalendarWeekType) => {
- const l = WEEK_FA[wt];
- if (!l) return 0;
- const scale = l.length > 4 ? 0.46 : 0.56; // برچسبِ بلند («زوج و فرد») ریزتر
- return scale * emOfText(l) + 0.6; // + پدینگِ برچسب و فاصلهٔ ۱mm
-};
+/** متریک برچسبِ هفته برای محاسبهٔ fit (متنِ کوچک‌شده + پدینگ/بوردرِ ثابت). */
+const badgeOf = (wt: ProfessorCalendarWeekType) => doorSignBadgeMetrics(WEEK_FA[wt]);
+
+/** متنِ واقعیِ تیتر در DOM: عنوان + نشانگر ادغام (🔗) — همان چیزی که باید در fit حساب شود. */
+const titleWithMerge = (title: string, merged?: boolean | null) => (merged ? `${title} 🔗` : title);
 
 /** بازهٔ پیش‌فرضِ محور زمانِ پوستر (۸→۲۰). بعضی دانشگاه‌ها کلاس‌ها را مثلاً ۸→۱۸ دارند. */
 const DEFAULT_AXIS_FROM = 8;
@@ -140,7 +146,7 @@ export interface DoorSignPrintProps {
  endHour?: number;
  /**
  * حالتِ جزئیاتِ کارت — انتخابِ کاربر، نه نتیجهٔ خودکارِ فضا:
- * 'title' فقط نام درس | 'prof' درس+استاد | 'full' درس+استاد+ساعت
+ * 'title' فقط نام درس | 'prof' درس+استاد
  */
  detail?: DoorSignDetail;
  /**
@@ -168,7 +174,7 @@ export default async function DoorSignPrint({
  model = 'A',
  startHour = DEFAULT_AXIS_FROM,
  endHour = DEFAULT_AXIS_TO,
- detail = 'full',
+ detail = 'prof',
  showCode = false,
  printCount = false,
 }: DoorSignPrintProps) {
@@ -185,6 +191,11 @@ export default async function DoorSignPrint({
  byDay[d].push(e);
  }
  const placed = byDay.map((list) => layoutProfessorCalendarDay(list, axisRange));
+ // وزنِ روزها بر اساس بیشترین هم‌پوشانیِ همان روز: سطر/ستونِ روزِ شلوغ
+ // پهن‌تر می‌شود تا کارت‌های هم‌پوشان هم‌اندازهٔ کارت‌های معمولی بمانند و
+ // عنوان/استاد درست خوانده شوند (استاندارد خوانایی کارت‌ها).
+ const dayWeights = professorCalendarDayWeights(placed);
+ const dayShares = dayWeights.map((_, d) => professorCalendarDayShare(dayWeights, d));
  // سانس‌های بیرون از بازهٔ انتخابی به لبه چسبانده می‌شوند → به کاربر خبر بدهیم
  const clippedCount = placed.reduce((s, day) => s + day.filter(p => p.clipped).length, 0);
 
@@ -307,7 +318,8 @@ export default async function DoorSignPrint({
  اولویتِ قطعی (قابل‌مذاکره نیست):
  ۱) عنوان درس + برچسبِ زوج/فرد ← همیشه دیده می‌شود
  ۲) نام استاد ← اگر فضا بود
- ۳) ساعتِ شروع–پایان ← اگر فضا بود
+ (ساعتِ شروع–پایان عمداً روی کارت چاپ نمی‌شود؛ جایگاه کارت روی محور زمان
+ آن را نشان می‌دهد.)
  برچسبِ زوج/فرد عمداً inline داخلِ .ds-t است، نه خطِ جدا: اگر خطِ خودش را
  داشت در کارتِ باریک یا کارت را بیرون می‌راند یا با line-clamp حذف می‌شد.
  هیچ اندازهٔ ثابتی برای «کارتِ کوچک / بزرگ» وجود ندارد: اندازه‌ها از ارتفاع
@@ -332,48 +344,41 @@ export default async function DoorSignPrint({
  color:#1f2937; max-width:100%; overflow:hidden; text-align:center;
  font-size:clamp(5.5pt, min(14cqh,7.5cqi), 8pt); display:none;
  -webkit-box-orient:vertical; -webkit-line-clamp:2; word-break:break-word; }
- /* ساعتِ شروع/پایان: سومِ اولویت — کوچک‌ترین و کم‌رنگ‌ترین (بالای ستون‌ها و
- روی خط‌های ساعت هم پیداست). */
- .ds-h { font-weight:500; line-height:1.1; color:#475569;
- font-size:clamp(5pt, min(11cqh,5.5cqi), 7pt); display:none; }
  /* کد درس: برچسبِ کوچکِ نشان‌دار بالای عنوان — فقط وقتی فیلترِ «کد درس» روشن
  است رندر می‌شود (پس پیش‌فرضِ نمایش همیشه روشن است). */
  .ds-code { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
  font-family:'Vazirmatn','Shabnam',Tahoma,sans-serif; font-weight:700; line-height:1.1;
  color:#3730a3; background:#e0e7ff; border:0.5pt solid #6366f1; border-radius:0.7mm;
  padding:0 1mm; font-size:clamp(6pt, min(14cqh,8cqi), 9pt); }
- /* تعداد دانشجو (👥 n/ظرفیت): زیرِ ساعت. فقط وقتی فیلترِ «تعداد دانشجو» روشن است. */
+ /* تعداد دانشجو (👥 n/ظرفیت): زیرِ نام استاد. فقط وقتی فیلترِ «تعداد دانشجو» روشن است. */
  .ds-cnt { display:block; font-weight:600; line-height:1.1; color:#0f766e;
  font-size:clamp(5pt, min(11cqh,5.5cqi), 7pt); }
 
  /* کدام سطر‌ها دیده شوند — از روی فضای واقعیِ خودِ کارت.
  هندسهٔ فعلی: هر ساعت ≈ ۱۲mm، پس ۱ ساعت ≈ ۱۲mm · ۲ ساعت ≈ ۲۴mm · ۳ ساعت ≈ ۳۶mm.
  اولویت دقیقاً همان چیزی است که گفته شد: عنوان درس هرگز قربانی نمی‌شود؛
- اول نام استاد و بعد ساعت کنار می‌روند. */
+ اگر فضا کم بود نام استاد کنار می‌رود. */
  /* ── سلسله‌مراتبِ دیده‌شدن بر پایهٔ فضای واقعیِ کارت (مدل الف) ─────────────
  اولویتِ قطعی: ۱) عنوان درس + برچسبِ زوج/فرد (inline داخل .ds-t) — همیشه
- ۲) نام استاد ۳) ساعتِ شروع–پایان. هیچ‌کدام هرگز عنوان را بیرون نمی‌رانند:
- اگر فضا کم بود استاد و بعد ساعت کنار می‌روند، نه عنوان.
+ ۲) نام استاد. هیچ‌کدام هرگز عنوان را بیرون نمی‌رانند:
+ اگر فضا کم بود استاد کنار می‌رود، نه عنوان.
  هندسهٔ مدل الف: ارتفاعِ کارت با مدتِ درس grows می‌شود (۱ ساعت ≈ ۱۲mm) و
  عرضش ستونِ روز است (≈۲۳mm؛ با سانس‌های هم‌پوشان نصف می‌شود). آستانه‌ها روی
  کانتینرِ نام‌دارِ dsa محدود شده‌اند تا قواعد مدل ب را هدف نگیرند. */
  .ds-grid .ds-card{ container-name:dsa; }
  @container dsa (min-height:11mm) and (min-width:19mm) { .ds-grid .ds-p { display:-webkit-box; } }
- @container dsa (min-height:14mm) and (min-width:22mm) { .ds-grid .ds-h { display:block; } }
  @container dsa (max-height:28mm) { .ds-grid .ds-t { -webkit-line-clamp:2; } }
  @container dsa (max-height:13mm) { .ds-grid .ds-p { display:none; } }
  @container dsa (max-width:22mm) { .ds-grid .ds-p { display:none; } }
- @container dsa (max-width:22mm) { .ds-grid .ds-h { display:none; } }
 
  /* ── حالتِ صریحِ جزئیات (انتخابِ کاربر) ──────────────────────────────────
  قواعدِ بالا می‌گویند «اگر جا بود»؛ این قواعد می‌گویند «اگر خواسته شد».
  عمداً !important دارند چون تصمیمِ کاربر باید بر تصمیمِ خودکارِ فضا مقدم
  باشد — ولی فقط برای حذف (نمایشِ اجباری نداریم؛ اگر کارت واقعاً کوچک بود
  چیزی که جا نمی‌شود نمایش داده نمی‌شود). */
- .ds-m1 .ds-p, .ds-m1 .ds-h { display:none !important; }
- .ds-m2 .ds-h { display:none !important; }
+ .ds-m1 .ds-p { display:none !important; }
  /* در حالتِ دو‌سطری، استاد سهمِ بیشتری از ارتفاع دارد → کمی درشت‌تر.
- سه کلاس نوشته شده تا بر قاعدهٔ مخصوصِ مدل ب (.ds-day-b .ds-p) هم مقدم باشد. */
+ دو کلاس نوشته شده تا بر قاعدهٔ مخصوصِ مدل ب (.ds-day-b .ds-p) هم مقدم باشد. */
  .ds-m2 .ds-card .ds-p { font-size:clamp(6pt, min(17cqh,8cqi), 9.5pt); }
 
  .ds-ft { display:flex; align-items:center; justify-content:space-between; gap:4mm; font-size:7pt; color:#334155; padding-top:1.2mm; }
@@ -434,7 +439,7 @@ export default async function DoorSignPrint({
  /* ── کارتِ مدل ب: ارتفاع ثابت (~۲۱mm = ارتفاع سطرِ روز)، عرض grows با مدتِ درس ──
  در مدل الف ارتفاع کارت با مدت grows می‌شود (۱ ساعت ≈ ۱۲mm … ۳ ساعت ≈ ۳۶mm) و
  آستانه‌های cqhِ کارت برایش کافی بود. در مدل ب هر کارت به‌اندازهٔ یک سطرِ روز
- است، پس با همان آستانه‌ها تیتر بزرگ می‌شد و سطر‌های «استاد/ساعت» از کارت بیرون
+ است، پس با همان آستانه‌ها تیتر بزرگ می‌شد و سطرِ «استاد» از کارت بیرون
  می‌زدند و با overflow:hidden بریده می‌شدند. حالا سهمِ هر سطر از عرضِ کارت
  (cqi) حساب می‌شود تا هر سه سطر جا شوند. کانتینرِ نام‌دار (dsb) تضمین می‌کند
  این قواعد فقط مدل ب را هدف بگیرند و کارت‌های مدل الف دست‌نخورده بمانند. */
@@ -444,11 +449,9 @@ export default async function DoorSignPrint({
  پایهٔ پهنای کارت و طولِ عنوان)، پس اینجا فقط line-clamp را کنترل
  می‌کنیم. هر قاعدۀ font-size اینجا مقدار inline را لغو می‌کرد. */
  .ds-day-b .ds-p{ font-size:clamp(5.5pt, min(10cqh,5cqi), 8pt); display:none; }
- .ds-day-b .ds-h{ font-size:clamp(5pt, min(8cqh,3.6cqi), 7pt); display:none; }
- /* همان اولویت: عنوان همیشه؛ استاد اگر عرض ≥ ۱۹mm؛ ساعت اگر عرض ≥ ۲۴mm */
+ /* همان اولویت: عنوان همیشه؛ استاد اگر عرض ≥ ۱۹mm */
  @container dsb (min-width:19mm){ .ds-day-b .ds-p{ display:-webkit-box; } }
- @container dsb (min-width:24mm){ .ds-day-b .ds-h{ display:block; } }
- /* line-clamp با maxTitleLines هم‌خوان است (۳/۲/۱ سطر بر اساس پهنای کارت) */
+ /* خط پایهٔ line-clamp؛ مقدار نهایی با maxTitleLines (۳/۴/۲ سطر بر اساس پهنای کارت و حالت) inline اعمال می‌شود */
  @container dsb (max-width:30mm){ .ds-day-b .ds-t{ -webkit-line-clamp:3; } }
  @container dsb (min-width:30mm) and (max-width:74mm){ .ds-day-b .ds-t{ -webkit-line-clamp:2; } }
  @container dsb (min-width:74mm){ .ds-day-b .ds-t{ -webkit-line-clamp:1; } }
@@ -528,14 +531,13 @@ export default async function DoorSignPrint({
  overflow:hidden; break-inside:avoid; page-break-inside:avoid;
  break-after:avoid; page-break-after:avoid; }
 
- /* ── سه حالتِ جزئیات باید در چاپ هم دقیقاً همان باشند ──────────────────
+ /* ── دو حالتِ جزئیات باید در چاپ هم دقیقاً همان باشند ──────────────────
  قاعده‌های .ds-m1/.ds-m2 بیرونِ این بلوک‌اند؛ ولی در چاپ، container query
  با ابعادِ کاغذ بازمحاسبه می‌شود و مرورگر می‌تواند قاعدهٔ فضایی
  (.ds-grid .ds-p { display:-webkit-box }) را دوباره برنده کند. تکرارِ
- صریحِ همین دو قاعده اینجا تضمین می‌کند خروجیِ کاغذ با پیش‌نمایشِ صفحه
+ صریحِ همین قاعده اینجا تضمین می‌کند خروجیِ کاغذ با پیش‌نمایشِ صفحه
  یکی باشد — همان چیزی که کاربر گفت «در چاپ اعمال نمی‌شود». */
- .ds-m1 .ds-p, .ds-m1 .ds-h { display:none !important; }
- .ds-m2 .ds-h { display:none !important; }
+ .ds-m1 .ds-p { display:none !important; }
  }
  `;
 
@@ -568,78 +570,18 @@ export default async function DoorSignPrint({
  }
 
  /* ── shrink-to-fit عنوان درس ────────────────────────────────────────────
- مشکل: کارتِ مدل ب باریک است (۱ ساعت ≈ ۱۸.۶mm) و عنوانِ چندکلمه‌ای مثل
- «مبانی مددکاری تجربی اجتماعی» به ۴ خط می‌شکست و با line-clamp بریده
- می‌شد. کاربر می‌خواهد عنوان «در سطر خودش» کوچک شود، نه اینکه بشکند.
+ هندسه و الگوریتم در `lib/door-sign-fit` است (تابع‌های خالص + تست واحد):
+  • پهنای واقعی کارت از گرید کم می‌شود (پدینگ اسلات/کارت + بوردر + گپ)،
+  • شکستِ سطر حریصانه روی مرز کلمه شبیه‌سازی می‌شود،
+  • 🔗 و برچسبِ زوج/فرد (توکن نشکستنی) در عرض حساب می‌شوند،
+  • ارتفاعِ باقی‌مانده پس از ردیفِ استاد (با فونت/سطر واقعی‌اش) بودجه می‌شود.
+ ابعاد جدول (۱۵۷.۵mm) از اندازه‌گیری DOM زندهٔ ۲۹۷×۲۱۰mm آمده، نه تخمین. */
+ const AXIS_MM = (GRID_INNER_MM - LABEL_COL_MM) / TOTAL_FR; // ≈۱۸.۶mm per fr
+ /** رزروِ ارتفاعِ ثابتِ کد درس/تعداد دانشجو (mm) — همان ارتفاع واقعی در CSS کارت */
+ const cardExtrasMm = (withCode: boolean, withCount: boolean) =>
+ (withCode ? 3.1 : 0) + (withCount ? 2.1 : 0);
 
- راه‌حل: CSS نمی‌تواند عرضِ متن را اندازه بگیرد، پس از قبل حساب می‌کنیم.
- عرضِ کارت از هندسهٔ گرید می‌آید (برگهٔ ۲۹۷mm − پدینگِ ۱۲mm − ستونِ
- برچسبِ ۲۴mm، تقسیم بر TOTAL_FR). سپس بزرگ‌ترین فونتِ نردبان را بر
- می‌داریم که عنوان در حداکثر maxLines سطر جا شود.
-
- عرضِ تقریبیِ هر حرف فارسی در Vazirmatn ≈ ۰.۵۴em (میانگین وزن‌دار)،
- فاصله ≈ ۰.۲۸em. این تخمین محافظه‌کارانه است: اگر واقعیت کوچک‌تر بود،
- فونت فقط کمی بزرگ‌تر می‌شود و همچنان جا دارد. */
- const SHEET_MM = 297;
- const SHEET_PAD_MM = 6 + 6; // padding افقی برگه
- const LABEL_COL_MM = 24; // ستون برچسب روز در مدل ب
- const AXIS_MM = (SHEET_MM - SHEET_PAD_MM - LABEL_COL_MM) / TOTAL_FR; // ≈۲۰mm per fr
- const CARD_PAD_MM = 0.35 * 2 + 0.9 * 2; // پدینگ افقی slot + کارت
- const PT_PER_MM = 72 / 25.4;
- const LINE_H = 1.16; // line-height مؤثر .ds-t + حاشیهٔ اطمینان
-
- /* ── ارتفاعِ واقعیِ کارت ─────────────────────────────────────────────────
- تا امروز فقط «عرض» در محاسبهٔ فونت دخیل بود؛ به همین دلیل در حالتِ
- عنوان‌تنها فونت بزرگ نمی‌شد — هنوز فکر می‌کرد استاد و ساعت هم باید جا
- شوند. حالا ارتفاعِ کارت هم از هندسهٔ برگه حساب می‌شود:
- برگه ۲۱۰mm − پدینگِ عمودی ۹ − سربرگ ۳۰ − دو خط ۲.۸ − پانویس ۸ ≈ ۱۶۰mm
- مدل الف: ۱۶۰ − سرستونِ ۸.۵ ≈ ۱۵۱.۵mm برای کلِ محور زمان.
- مدل ب : ۱۶۰ − سرستونِ ۹ ≈ ۱۵۱mm ÷ ۷ سطرِ روز ≈ ۲۱.۶mm هر روز. */
- const GRID_MM = 210 - (5 + 4) - 30 - 2.8 - 8; // ≈۱۶۰
- const BODY_MM_A = GRID_MM - 8.5; // ارتفاعِ محور در مدل الف
- const ROW_MM_B = (GRID_MM - 9) / 7; // ارتفاعِ سطرِ روز در مدل ب
- const CARD_PAD_V_MM = 0.4 * 2 + 0.5 * 2; // پدینگ عمودی slot + کارت
-
- /**
- * بزرگ‌ترین فونتِ تیتر (pt) که هم در عرض و هم در ارتفاعِ مجازِ همان حالت
- * جا شود. فرمولِ قبلی فقط عرض را می‌دید و ارتفاع را به clampِ CSS می‌سپرد؛
- * نتیجه این بود که «حالت» نمی‌توانست فونت را عوض کند. اینجا هر سه قید با
- * هم بررسی می‌شوند:
- * ۱) تعداد سطر‌ها از عرضِ کارت بیرون نزند،
- * ۲) مجموعِ ارتفاعِ سطر‌ها از سهمِ تیتر در همان حالت بیرون نزند،
- * ۳) بلندترین «کلمه» در یک سطر جا شود — وگرنه مرورگر کلمه را وسطِ حرف
- * می‌شکند (همان «مدیریت تولید» عمودی که کاربر شکایت کرد).
- */
- function fitTitlePt(
- title: string, cardWmm: number, cardHmm: number, maxLines: number,
- mode: DoorSignDetail, badgeEm: number,
- ): number {
- const innerW = Math.max(cardWmm - CARD_PAD_MM, 3) * PT_PER_MM;
- const budgetH = Math.max(cardHmm - CARD_PAD_V_MM, 3) * PT_PER_MM * DETAIL[mode].titleShare;
- const words = title.split(/\s+/).filter(Boolean);
- const widestWord = words.length ? Math.max(...words.map(emOfText)) : 1;
- // برچسبِ هفته inline داخلِ تیتر است، پس عرضش را هم حساب می‌کنیم
- // ۱.۰۶ = حاشیهٔ اطمینان برای شکستنِ سطر روی مرزِ کلمه
- const emWidth = Math.max(emOfText(title) + badgeEm, 0.6) * 1.06;
- // نردبانِ ریزِ ۰.۲۵pt از سقفِ حالت به پایین؛ اولین اندازه‌ای که جا شود برنده است
- for (let pt = DETAIL[mode].maxPt; pt >= 5; pt -= 0.25) {
- if (widestWord * pt > innerW) continue; // کلمهٔ بلندتر از سطر
- const lines = Math.ceil((emWidth * pt) / innerW);
- if (lines > maxLines) continue; // سطرِ بیشتر از مجاز
- if (lines * pt * LINE_H > budgetH) continue; // بلندتر از سهمِ ارتفاع
- return Math.round(pt * 10) / 10;
- }
- return 5;
- }
-
- /** حداکثر سطر‌های مجاز بر اساس پهنای کارت — کارتِ عریض‌تر = سطرِ کمتر.
- * در «فقط نام درس» یک سطر بیشتر مجاز است، چون ارتفاعِ استاد/ساعت آزاد شده. */
- function maxTitleLines(cardMm: number, mode: DoorSignDetail): number {
- const base = cardMm >= 74 ? 1 : cardMm >= 30 ? 2 : 3;
- return mode === 'title' ? Math.min(base + 1, 4) : base;
- }
-
- const modeClass = detail === 'title' ? 'ds-m1' : detail === 'prof' ? 'ds-m2' : 'ds-m3';
+ const modeClass = detail === 'title' ? 'ds-m1' : 'ds-m2';
 
  return (
  <div className={`ds-sheet${mono ? ' ds-mono' : ''} ${modeClass}`} dir="rtl">
@@ -683,7 +625,7 @@ export default async function DoorSignPrint({
  (چپ‌بندی از p.topPercent و عرض از p.heightPercent) و ستونِ هم‌پوشان
  عمودی (بالا از p.leftPercent و ارتفاع از p.widthPercent). منطق
  layoutProfessorCalendarDay دست‌نخورده می‌ماند. */
- <div className="ds-grid-b">
+ <div className="ds-grid-b" style={{ gridTemplateRows: `9mm ${dayWeights.map(w => `${w}fr`).join(' ')}` }}>
  <div className="ds-th-b">
  {HOURS.map((h, i) => {
  /* برچسب دقیقاً روی خطِ ساعتِ خودش می‌نشیند — همان‌جایی که لبهٔ
@@ -719,8 +661,15 @@ export default async function DoorSignPrint({
  const e = p.entry as ProfessorCalendarEntry;
  // پهنای واقعی کارت بر حسب میلی‌متر — برای shrink-to-fit عنوان
  const cardMm = (p.heightPercent / 100) * AXIS * AXIS_MM;
- const cardHmm = (p.widthPercent / 100) * ROW_MM_B;
- const lines = maxTitleLines(cardMm, detail);
+ const cardHmm = (p.widthPercent / 100) * ROW_MM_B_TOTAL * (dayShares[dayIdx] ?? 1 / 7);
+ const lines = maxTitleLines(cardMm, detail, cardHmm);
+ const titlePt = fitTitlePt(
+   titleWithMerge(e.title, e.merged), cardMm, cardHmm, lines, detail, badgeOf(e.weekType),
+   {
+     profName: e.professorName,
+     extraMm: cardExtrasMm(showCode && Boolean(e.code), printCount && (e.enrolledCount != null || e.capacity != null)),
+   },
+ );
  return (
  <div
  key={`${p.key}#${i}`}
@@ -739,12 +688,11 @@ export default async function DoorSignPrint({
  >
  <div className={`ds-card${e.courseType === 'عملی' ? ' lab' : ''}`}>
  {showCode && e.code ? <div className="ds-code">{fa(e.code)}</div> : null}
- <div className="ds-t" style={{ fontSize: `${fitTitlePt(e.title, cardMm, cardHmm, lines, detail, badgeEmOf(e.weekType))}pt`, WebkitLineClamp: lines }}>
+ <div className="ds-t" style={{ fontSize: `${titlePt}pt`, WebkitLineClamp: lines }}>
  {e.title}{e.merged ? <>{" "}<span aria-hidden="true">{"🔗"}</span></> : ''}
  <WeekBadge weekType={e.weekType} />
  </div>
  {e.professorName ? <div className="ds-p">{e.professorName}</div> : null}
- <div className="ds-h"><span dir="ltr">{fa(e.startTime)} – {fa(e.endTime)}</span></div>
  {printCount && (e.enrolledCount != null || e.capacity != null) ? (
  <div className="ds-cnt"><span dir="ltr"><span aria-hidden="true">👥</span> {fa(e.enrolledCount ?? '—')}/{fa(e.capacity ?? '—')}</span></div>
  ) : null}
@@ -757,7 +705,7 @@ export default async function DoorSignPrint({
  ))}
  </div>
  ) : (
- <div className="ds-grid">
+ <div className="ds-grid" style={{ gridTemplateColumns: `13.5mm ${dayWeights.map(w => `${w}fr`).join(' ')}` }}>
  <div className="ds-dh empty">ساعت</div>
  {PROFESSOR_GRID_DAYS.map((day, i) => (
  <div key={day} className={`ds-dh${i === 6 ? ' fri' : ''}`}>{day}</div>
@@ -794,12 +742,19 @@ export default async function DoorSignPrint({
  )}
  {dayPlaced.map((p, i) => {
  const e = p.entry as ProfessorCalendarEntry;
- // پهنای واقعی کارت: ستونِ روز ≈ (۲۸۵ − ۱۳.۵)/۷ ≈ ۳۸.۸mm،
- // ضربدر سهمِ این کارت از ستون (p.widthPercent) — برای shrink-to-fit
- const dayColMm = (SHEET_MM - SHEET_PAD_MM - 13.5) / 7;
+ // پهنای واقعی کارت: عرضِ ستونِ همین روز (سهمِ وزن‌دارِ روز از
+ // (۲۸۵ − ۱۳.۵)mm)، ضربدر سهمِ این کارت از ستون (p.widthPercent) — برای shrink-to-fit
+ const dayColMm = (GRID_INNER_MM - HOUR_COL_MM) * (dayShares[dayIdx] ?? 1 / 7);
  const cardMm = (p.widthPercent / 100) * dayColMm;
  const cardHmm = (p.heightPercent / 100) * BODY_MM_A;
- const lines = maxTitleLines(cardMm, detail);
+ const lines = maxTitleLines(cardMm, detail, cardHmm);
+ const titlePt = fitTitlePt(
+   titleWithMerge(e.title, e.merged), cardMm, cardHmm, lines, detail, badgeOf(e.weekType),
+   {
+     profName: e.professorName,
+     extraMm: cardExtrasMm(showCode && Boolean(e.code), printCount && (e.enrolledCount != null || e.capacity != null)),
+   },
+ );
  return (
  <div
  key={`${p.key}#${i}`}
@@ -816,12 +771,11 @@ export default async function DoorSignPrint({
  >
  <div className={`ds-card${e.courseType === 'عملی' ? ' lab' : ''}`}>
  {showCode && e.code ? <div className="ds-code">{fa(e.code)}</div> : null}
- <div className="ds-t" style={{ fontSize: `${fitTitlePt(e.title, cardMm, cardHmm, lines, detail, badgeEmOf(e.weekType))}pt`, WebkitLineClamp: lines }}>
+ <div className="ds-t" style={{ fontSize: `${titlePt}pt`, WebkitLineClamp: lines }}>
  {e.title}{e.merged ? <>{" "}<span aria-hidden="true">{"🔗"}</span></> : ''}
  <WeekBadge weekType={e.weekType} />
  </div>
  {e.professorName ? <div className="ds-p">{e.professorName}</div> : null}
- <div className="ds-h"><span dir="ltr">{fa(e.startTime)} – {fa(e.endTime)}</span></div>
  {printCount && (e.enrolledCount != null || e.capacity != null) ? (
  <div className="ds-cnt"><span dir="ltr"><span aria-hidden="true">👥</span> {fa(e.enrolledCount ?? '—')}/{fa(e.capacity ?? '—')}</span></div>
  ) : null}

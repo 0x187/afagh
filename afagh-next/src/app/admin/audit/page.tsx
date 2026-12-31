@@ -3,6 +3,8 @@ import { and, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { audit_logs, users } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
+import JalaliDateTimeField from '@/components/JalaliDateTimeField';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,11 +60,7 @@ const ACTION_LABELS: Record<string, string> = {
 
 function formatFa(iso: Date | null): string {
   if (!iso) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(iso);
-  } catch {
-    return iso.toISOString().slice(0, 16).replace('T', ' ');
-  }
+  return formatJalaliDateTime(iso);
 }
 
 function toInt(v: string | undefined, fallback: number) {
@@ -185,11 +183,11 @@ export default async function AdminAuditPage({
           </label>
           <label className="block text-xs">
             <span className="mb-1 block font-bold text-slate-600">از تاریخ</span>
-            <input type="date" name="from" defaultValue={fromQ} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs" dir="ltr" />
+            <JalaliDateTimeField name="from" defaultValue={fromQ ? `${fromQ}T00:00` : ''} withTime={false} className="w-full" />
           </label>
           <label className="block text-xs">
             <span className="mb-1 block font-bold text-slate-600">تا تاریخ</span>
-            <input type="date" name="to" defaultValue={toQ} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs" dir="ltr" />
+            <JalaliDateTimeField name="to" defaultValue={toQ ? `${toQ}T00:00` : ''} withTime={false} className="w-full" />
           </label>
           <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-6">
             <label className="block text-xs">
@@ -224,7 +222,7 @@ export default async function AdminAuditPage({
                 const actorName = [r.actorFirstName, r.actorLastName].filter(Boolean).join(' ').trim();
                 return (
                   <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="p-2 font-mono text-slate-500 tabular-nums">{r.id}</td>
+                    <th scope="row" className="p-2 font-mono font-normal text-slate-500 tabular-nums">{r.id}</th>
                     <td className="p-2 whitespace-nowrap text-slate-600 tabular-nums">{formatFa(r.createdAt)}</td>
                     <td className="p-2 font-bold text-slate-800">
                       {ACTION_LABELS[r.action] || r.action}

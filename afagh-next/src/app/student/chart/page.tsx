@@ -15,6 +15,7 @@ import { getStudentByUser, requireRole } from '@/lib/auth';
 import { currentTermFor } from '@/lib/terms';
 import { getTermScope } from '@/lib/term-scope';
 import { isDemoStudentUser } from '@/lib/demo-accounts';
+import SubHeader from '@/components/SubHeader';
 import TermAutoScroll from '@/components/TermAutoScroll';
 import { resolveApplicableCurriculum, type ResolvableVersion } from '@/lib/curriculum-resolution';
 import { buildEquivalenceIndex, expandPassedCourseIds } from '@/lib/course-equivalence-map';
@@ -431,7 +432,7 @@ export default async function StudentCurriculumChartPage() {
   };
 
   return (
-    <div className="student-chart-print space-y-4">
+    <div className="print-area student-chart-print space-y-4">
       <TermAutoScroll targetId={highlightAnchor} />
       {/* هدر چاپی: دانشگاه + مشخصات دانشجو (نام/نام خانوادگی، رشته، مقطع، شماره دانشجویی) — فقط روی کاغذ */}
       <div className="chart-print-header hidden print:!block border-b-2 border-slate-800 pb-2 text-center">
@@ -446,29 +447,25 @@ export default async function StudentCurriculumChartPage() {
         <div><span aria-hidden="true">☑</span> = درس گذرانده‌شده · ☐ = پاس‌نشده</div>
       </div>
       {/* هدر راهنمای چارت */}
-      <div className="card !p-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white border-0 shadow-md print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-base font-extrabold"><span aria-hidden="true">🗺️</span> چارت تحصیلی و کاتالوگ سرفصل دروس مصوب</h1>
-            <p className="text-xs text-emerald-200 mt-0.5">
-              رشته: {major?.name || '—'} — مقطع: {level?.title || '—'}
-              {versionFull
-                ? ` — نسخهٔ ${versionFull.versionCode} (${chartUnitsTotal} واحد در سرفصل${requiredUnits ? ` / ${requiredUnits} واحد الزامی` : ''})`
-                : ''}
-            </p>
-          </div>
-          {enrollOpen && (
-            <Link prefetch={false}
-              href="/student/enroll"
-              className="text-xs bg-white text-emerald-900 font-bold px-3 py-2 rounded-xl hover:bg-emerald-50 transition-colors shadow-sm inline-flex items-center gap-1.5"
-            >
-              <span><span aria-hidden="true">🛒</span></span>
-              <span>ورود به انتخاب واحد</span>
-            </Link>
-          )}
-          <PrintButton />
-        </div>
-      </div>
+      <SubHeader
+        eyebrow="کارتابل دانشجو"
+        titleLevel={1}
+        title="چارت تحصیلی و کاتالوگ سرفصل دروس مصوب"
+        subtitle={`رشته: ${major?.name || '—'} — مقطع: ${level?.title || '—'}${versionFull ? ` — نسخهٔ ${versionFull.versionCode} (${chartUnitsTotal} واحد در سرفصل${requiredUnits ? ` / ${requiredUnits} واحد الزامی` : ''})` : ''}`}
+        controls={(
+          <>
+            {enrollOpen && (
+              <Link prefetch={false}
+                href="/student/enroll"
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-800"
+              >
+                ورود به انتخاب واحد
+              </Link>
+            )}
+            <PrintButton />
+          </>
+        )}
+      />
 
       {chartRows.length > 0 && (
         <div className="card !p-3 bg-white border border-slate-200 shadow-sm print:hidden">

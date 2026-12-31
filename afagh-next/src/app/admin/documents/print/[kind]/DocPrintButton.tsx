@@ -1,12 +1,8 @@
 'use client';
 
-import { doPrintTranscript } from '@/components/print-transcript';
+import PrintTranscriptButton from '@/components/PrintTranscriptButton';
 
+/** دکمهٔ چاپ استاندارد سند — پیش‌نمایش در استودیو چاپ، چاپ با منطق کارنامه. */
 export default function DocPrintButton({ orientation }: { orientation: 'portrait' | 'landscape' }) {
-  return (
-    <button onClick={() => doPrintTranscript(orientation)} className="px-4 py-2 rounded-lg bg-indigo-800 text-white text-xs font-black">
-      
-      <span aria-hidden="true">🖨️</span> چاپ سند
-    </button>
-  );
+  return <PrintTranscriptButton orientation={orientation} label="چاپ سند" />;
 }

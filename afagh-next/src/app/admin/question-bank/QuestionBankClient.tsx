@@ -1,9 +1,13 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import QuestionAuthoringStudio from '@/components/QuestionAuthoringStudio';
+import { optionLabelByIndexFa } from '@/lib/option-labels';
 import type { QuestionType } from '@/lib/online-exam-types';
 import { askConfirm } from '@/lib/ui-feedback';
+import { examFileUrl } from '@/lib/exam-file-url';
+import { normalizeQuestionMedia, type QuestionMediaItem } from '@/lib/question-media';
 import {
   deleteQuestionAction, saveQuestionAction, setQuestionStatusAction,
   type BankQuestionInput,
@@ -25,6 +29,7 @@ type ItemProp = {
   updatedAt: string | null;
   answerKey: unknown;
   options: OptionProp[];
+  mediaJson?: unknown;
 };
 type CourseProp = { id: number; code: string; title: string };
 
@@ -47,12 +52,13 @@ type Draft = {
   difficulty: string;
   topicTags: string;
   explanation: string;
-  status: 'DRAFT' | 'APPROVED';
+  status: 'DRAFT' | 'APPROVED' | 'RETIRED';
   options: { body: string; isCorrect: boolean; matchKey: string }[];
   tf: 'TRUE' | 'FALSE';
   shortAnswers: string;
   numericAnswers: string;
   tolerance: string;
+  media: QuestionMediaItem[];
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -74,6 +80,8 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const TYPES = Object.keys(TYPE_LABELS) as QuestionType[];
+// نوع «توضیح/راهنما» فقط برای فیلتر/نمایش سؤال‌های قدیمی است؛ سؤال جدید از آن ساخته نمی‌شود
+const CREATABLE_TYPES = TYPES.filter(t => t !== 'DESCRIPTION');
 
 const n = (s: string) => s.toLowerCase().replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
 
@@ -95,6 +103,7 @@ const emptyDraft = (): Draft => ({
   shortAnswers: '',
   numericAnswers: '',
   tolerance: '0',
+  media: [],
 });
 
 function draftFrom(item: ItemProp): Draft {
@@ -109,7 +118,7 @@ function draftFrom(item: ItemProp): Draft {
     difficulty: item.difficulty ? String(item.difficulty) : '',
     topicTags: item.topicTags ?? '',
     explanation: item.explanation ?? '',
-    status: item.status === 'APPROVED' ? 'APPROVED' : 'DRAFT',
+    status: item.status === 'APPROVED' || item.status === 'RETIRED' ? item.status : 'DRAFT',
     options: item.options.length
       ? item.options.map(o => ({ body: o.body, isCorrect: o.isCorrect, matchKey: o.matchKey ?? '' }))
       : [{ body: '', isCorrect: false, matchKey: '' }, { body: '', isCorrect: false, matchKey: '' }],
@@ -117,6 +126,7 @@ function draftFrom(item: ItemProp): Draft {
     shortAnswers: k?.kind === 'TEXT' ? (k.accepted ?? []).join('|') : '',
     numericAnswers: k?.kind === 'NUMERIC' ? (k.accepted ?? []).join('|') : '',
     tolerance: k?.kind === 'NUMERIC' ? String(k.tolerance ?? 0) : '0',
+    media: normalizeQuestionMedia(item.mediaJson),
   };
 }
 
@@ -136,29 +146,86 @@ function buildAnswerKey(d: Draft) {
   return null;
 }
 
-type PreviewRow = { line: number; ok: boolean; errors: string[]; type: string | null; stem: string; options: string[] };
-type Preview = { ok: boolean; error?: string; total?: number; okCount?: number; errorCount?: number; rows?: PreviewRow[]; sheet?: string };
+type PreviewRow = { line: number; sheet?: string; ok: boolean; errors: string[]; type: string | null; stem: string; options: string[] };
+type Preview = { ok: boolean; error?: string; total?: number; okCount?: number; errorCount?: number; rows?: PreviewRow[]; sheet?: string; sheetNames?: string[] };
 
-export default function QuestionBankClient({ items, courses }: { items: ItemProp[]; courses: CourseProp[] }) {
+type InitialFilters = { q: string; type: string; course: string; status: string; difficulty: string; topic: string };
+
+export default function QuestionBankClient({
+  items, courses, allCourses, stats: serverStats, filteredTotal, initialFilters,
+}: {
+  items: ItemProp[]; courses: CourseProp[]; allCourses?: CourseProp[];
+  stats?: { total: number; approved: number; draft: number; retired: number };
+  filteredTotal?: number;
+  initialFilters?: InitialFilters;
+}) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [toast, setToast] = useState<string | null>(null);
 
-  const [q, setQ] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [courseFilter, setCourseFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [q, setQ] = useState(initialFilters?.q ?? '');
+  const [typeFilter, setTypeFilter] = useState(initialFilters?.type ?? '');
+  const [courseFilter, setCourseFilter] = useState(initialFilters?.course ?? '');
+  const [statusFilter, setStatusFilter] = useState(initialFilters?.status ?? '');
+  const [difficultyFilter, setDifficultyFilter] = useState(initialFilters?.difficulty ?? '');
+  const [topicFilter, setTopicFilter] = useState(initialFilters?.topic ?? '');
+
+  const applyFilters = (next: {
+    q?: string; type?: string; course?: string; status?: string; difficulty?: string; topic?: string;
+  }) => {
+    const p = new URLSearchParams();
+    const merged = { q, type: typeFilter, course: courseFilter, status: statusFilter, difficulty: difficultyFilter, topic: topicFilter, ...next };
+    for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
+    const qs = p.toString();
+    router.replace(qs ? `/admin/question-bank?${qs}` : '/admin/question-bank');
+  };
 
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaError, setMediaError] = useState('');
+
+  const uploadQuestionImage = async (file: File | undefined) => {
+    if (!file || !draft) return;
+    setMediaBusy(true);
+    setMediaError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/question-bank/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.key) {
+        setMediaError(data.error ?? 'بارگذاری تصویر ناموفق بود.');
+        return;
+      }
+      setDraft(d => d && d.media.length < 8 ? { ...d, media: [...d.media, { key: String(data.key), name: data.name }] } : d);
+    } catch {
+      setMediaError('بارگذاری تصویر ناموفق بود.');
+    } finally {
+      setMediaBusy(false);
+    }
+  };
 
   const [importOpen, setImportOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [studioOpen, setStudioOpen] = useState(false);
   const [importCourse, setImportCourse] = useState('');
   const [importStatus, setImportStatus] = useState<'DRAFT' | 'APPROVED'>('DRAFT');
+  const [allSheets, setAllSheets] = useState(true);
+  const [selectedSheet, setSelectedSheet] = useState('');
   const [importBusy, setImportBusy] = useState(false);
 
-  const courseTitle = (id: number | null) => (id ? courses.find(c => c.id === id)?.title ?? `#${id}` : 'عمومی');
+  useEffect(() => {
+    if (!initialFilters) return;
+    setQ(initialFilters.q);
+    setTypeFilter(initialFilters.type);
+    setCourseFilter(initialFilters.course);
+    setStatusFilter(initialFilters.status);
+    setDifficultyFilter(initialFilters.difficulty);
+    setTopicFilter(initialFilters.topic);
+  }, [initialFilters]);
+
+  const courseTitle = (id: number | null) => (id ? (courses.find(c => c.id === id) ?? allCourses?.find(c => c.id === id))?.title ?? `#${id}` : 'عمومی');
 
   const shown = useMemo(() => {
     const needle = n(q.trim());
@@ -167,17 +234,19 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
       if (courseFilter === 'general') { if (it.courseId != null) return false; }
       else if (courseFilter && String(it.courseId ?? '') !== courseFilter) return false;
       if (statusFilter && it.status !== statusFilter) return false;
+      if (difficultyFilter && String(it.difficulty ?? '') !== difficultyFilter) return false;
+      if (topicFilter && !n(it.topicTags ?? '').includes(n(topicFilter.trim()))) return false;
       if (!needle) return true;
       return n(`${it.stem} ${it.topicTags ?? ''} ${courseTitle(it.courseId)}`).includes(needle);
     });
-  }, [items, q, typeFilter, courseFilter, statusFilter]);
+  }, [items, q, typeFilter, courseFilter, statusFilter, difficultyFilter, topicFilter]);
 
-  const stats = useMemo(() => ({
+  const stats = useMemo(() => serverStats ?? ({
     total: items.length,
     approved: items.filter(i => i.status === 'APPROVED').length,
     draft: items.filter(i => i.status === 'DRAFT').length,
     retired: items.filter(i => i.status === 'RETIRED').length,
-  }), [items]);
+  }), [items, serverStats]);
 
   const save = () => {
     if (!draft) return;
@@ -197,6 +266,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
           .filter(o => o.body.trim() !== '')
           .map(o => ({ body: o.body, isCorrect: o.isCorrect, matchKey: o.matchKey || null })),
         answerKey: buildAnswerKey(draft) as BankQuestionInput['answerKey'],
+        mediaJson: draft.media,
       };
       const r = await saveQuestionAction(payload);
       if (!r.ok) { setToast(r.error); return; }
@@ -240,6 +310,8 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
       fd.append('mode', mode);
       if (importCourse) fd.append('courseId', importCourse);
       fd.append('status', importStatus);
+      fd.append('allSheets', allSheets ? '1' : '0');
+      if (!allSheets && selectedSheet) fd.append('sheet', selectedSheet);
       const res = await fetch('/api/admin/question-bank/import', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -300,9 +372,13 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
             دانلود قالب اکسل
           </a>
+          <button onClick={() => setStudioOpen(true)}
+            className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800">
+            ✏️ موتور طرح سؤال
+          </button>
           <button onClick={() => { setImportOpen(true); setPreview(null); }}
             className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100">
-            واردسازی انبوه
+            واردسازی انبوه (فایل)
           </button>
           <button onClick={() => setDraft(emptyDraft())}
             className="rounded-lg bg-sky-700 px-4 py-2 text-xs font-bold text-white hover:bg-sky-800">
@@ -333,27 +409,43 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2">
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="جستجو: متن سؤال، برچسب، درس…"
-          className="w-64 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
+        <input value={q} onChange={e => setQ(e.target.value)} onBlur={() => applyFilters({ q })}
+          onKeyDown={e => { if (e.key === 'Enter') applyFilters({ q }); }}
+          placeholder="جستجو: متن سؤال، برچسب…"
+          className="w-56 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+        <select value={typeFilter} onChange={e => { setTypeFilter(e.target.value); applyFilters({ type: e.target.value }); }}
           className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
           <option value="">همهٔ انواع</option>
           {TYPES.map(t => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
         </select>
-        <select value={courseFilter} onChange={e => setCourseFilter(e.target.value)}
+        <select value={courseFilter} onChange={e => { setCourseFilter(e.target.value); applyFilters({ course: e.target.value }); }}
           className="max-w-56 rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
-          <option value="">همهٔ درس‌ها</option>
+          <option value="">همهٔ درس‌های من</option>
           <option value="general">عمومی</option>
-          {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+          {(courses.length ? courses : (allCourses ?? [])).map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
         </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+        <select value={difficultyFilter} onChange={e => { setDifficultyFilter(e.target.value); applyFilters({ difficulty: e.target.value }); }}
+          className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+          <option value="">همهٔ سختی‌ها</option>
+          {[1, 2, 3, 4, 5].map(d => <option key={d} value={d}>سختی {d}</option>)}
+        </select>
+        <input value={topicFilter} onChange={e => setTopicFilter(e.target.value)} onBlur={() => applyFilters({ topic: topicFilter })}
+          onKeyDown={e => { if (e.key === 'Enter') applyFilters({ topic: topicFilter }); }}
+          placeholder="برچسب / موضوع" className="w-36 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+        <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); applyFilters({ status: e.target.value }); }}
           className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
           <option value="">همهٔ وضعیت‌ها</option>
           <option value="DRAFT">پیش‌نویس</option>
           <option value="APPROVED">تأییدشده</option>
           <option value="RETIRED">بازنشسته</option>
         </select>
-        <span className="text-2xs text-slate-500">{shown.length} سؤال</span>
+        <button type="button" onClick={() => {
+          setQ(''); setTypeFilter(''); setCourseFilter(''); setStatusFilter(''); setDifficultyFilter(''); setTopicFilter('');
+          router.replace('/admin/question-bank');
+        }} className="text-2xs font-bold text-sky-700 hover:underline">پاک‌کردن فیلترها</button>
+        <span className="mr-auto text-2xs text-slate-500">
+          نمایش {shown.length} از {filteredTotal ?? items.length} سؤال مطابق فیلتر
+        </span>
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
@@ -392,16 +484,16 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                 <td className="p-2.5 text-2xs text-slate-500">{it.usageCount}</td>
                 <td className="p-2.5">
                   <div className="flex flex-wrap justify-center gap-2 text-2xs">
-                    <button onClick={() => setDraft(draftFrom(it))} className="font-bold text-sky-700 hover:underline">ویرایش</button>
+                    <button onClick={() => setDraft(draftFrom(it))} className="inline-flex min-h-[36px] items-center px-1.5 font-bold text-sky-700 hover:underline">ویرایش</button>
                     {it.status !== 'APPROVED' && (
-                      <button onClick={() => setStatus(it.id, 'APPROVED')} className="font-bold text-emerald-700 hover:underline">تأیید</button>
+                      <button onClick={() => setStatus(it.id, 'APPROVED')} className="inline-flex min-h-[36px] items-center px-1.5 font-bold text-emerald-700 hover:underline">تأیید</button>
                     )}
                     {it.status !== 'RETIRED' ? (
-                      <button onClick={() => setStatus(it.id, 'RETIRED')} className="font-bold text-amber-700 hover:underline">بازنشسته</button>
+                      <button onClick={() => setStatus(it.id, 'RETIRED')} className="inline-flex min-h-[36px] items-center px-1.5 font-bold text-amber-700 hover:underline">بازنشسته</button>
                     ) : (
-                      <button onClick={() => setStatus(it.id, 'DRAFT')} className="font-bold text-slate-700 hover:underline">بازگردانی</button>
+                      <button onClick={() => setStatus(it.id, 'DRAFT')} className="inline-flex min-h-[36px] items-center px-1.5 font-bold text-slate-700 hover:underline">بازگردانی</button>
                     )}
-                    <button onClick={() => remove(it.id)} className="font-bold text-rose-700 hover:underline">حذف</button>
+                    <button onClick={() => remove(it.id)} className="inline-flex min-h-[36px] items-center px-1.5 font-bold text-rose-700 hover:underline">حذف</button>
                   </div>
                 </td>
               </tr>
@@ -427,7 +519,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                 نوع سؤال
                 <select value={draft.type} onChange={e => setDraft({ ...draft, type: e.target.value as QuestionType })}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
-                  {TYPES.map(t => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
+                  {CREATABLE_TYPES.map(t => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
                 </select>
               </label>
               <label className="block text-2xs font-bold text-slate-600">
@@ -444,15 +536,36 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                   className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
                   <option value="DRAFT">پیش‌نویس</option>
                   <option value="APPROVED">تأییدشده</option>
+                  {draft.status === 'RETIRED' && <option value="RETIRED">بازنشسته (حفظ وضعیت)</option>}
                 </select>
               </label>
             </div>
 
             <label className="mt-3 block text-2xs font-bold text-slate-600">
-              صورت سؤال
+              صورت سؤال (پشتیبانی از $فرمول$ و **پررنگ**)
               <textarea value={draft.stem} onChange={e => setDraft({ ...draft, stem: e.target.value })}
                 rows={3} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
             </label>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 text-2xs font-bold text-sky-800">
+                {mediaBusy ? 'در حال بارگذاری…' : '＋ تصویر پیوست'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={mediaBusy}
+                  onChange={e => { void uploadQuestionImage(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              <span className="text-2xs text-slate-500">JPG/PNG/WebP · تا ۲ مگابایت · حداکثر ۸ تصویر</span>
+            </div>
+            {mediaError && <p className="mt-1 text-2xs font-bold text-rose-700">{mediaError}</p>}
+            {draft.media.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {draft.media.map(m => (
+                  <div key={m.key} className="relative rounded-lg border border-slate-200 bg-slate-50 p-1">
+                    <img src={examFileUrl(m.key)} alt={m.name ?? 'تصویر سؤال'} className="h-16 w-16 rounded object-contain" />
+                    <button type="button" onClick={() => setDraft({ ...draft, media: draft.media.filter(x => x.key !== m.key) })}
+                      aria-label="حذف تصویر" className="absolute -top-2 -left-2 rounded-full bg-rose-600 px-1.5 text-2xs font-bold text-white">×</button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {showChoice && (
               <div className="mt-3">
@@ -477,9 +590,9 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                           })),
                         })}
                       />
-                      <span className="w-5 text-2xs text-slate-400">{String.fromCharCode(65 + i)}</span>
+                      <span className="w-6 text-2xs font-bold text-slate-500">{optionLabelByIndexFa(i)}</span>
                       <input value={o.body} onChange={e => updateOption(i, { body: e.target.value })}
-                        placeholder={`متن گزینه ${i + 1}`}
+                        placeholder={`متن گزینه ${optionLabelByIndexFa(i)}`}
                         className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
                       <button onClick={() => removeOption(i)} className="text-2xs text-rose-600">حذف</button>
                     </div>
@@ -617,6 +730,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                 {busy ? 'در حال ذخیره…' : 'ذخیرهٔ سؤال'}
               </button>
             </div>
+
           </div>
         </div>
       )}
@@ -631,7 +745,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
             </div>
 
             <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-2xs text-sky-900">
-              فایل اکسل (xlsx) یا CSV با ستون‌های قالب. حداکثر ۵۰۰ سؤال در هر فایل.
+              فایل اکسل (xlsx) با یک شیت برای هر نوع سؤال (شامل تشریحی)، CSV با ستون‌های قالب، یا <b>XML مودل</b> (تبدیل خودکار بدون نیاز به قالب). به‌صورت خودکار همهٔ شیت‌ها بررسی می‌شوند؛ می‌توانید تیک را بردارید و فقط یک شیت/نوع را انتخاب کنید. حداکثر ۵۰۰ سؤال در هر فایل.
               <a href="/api/admin/question-bank/template" className="mx-1 font-bold underline">دانلود قالب</a>
               — پیش از ثبت، پیش‌نمایش خطای هر سطر را نشان می‌دهد.
             </div>
@@ -639,7 +753,7 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
             <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
               <label className="block text-2xs font-bold text-slate-600 md:col-span-2">
                 فایل
-                <input type="file" accept=".xlsx,.xlsm,.csv,.txt"
+                <input type="file" accept=".xlsx,.xlsm,.csv,.txt,.xml"
                   onChange={e => { setFile(e.target.files?.[0] ?? null); setPreview(null); }}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
               </label>
@@ -651,6 +765,29 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                   {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
                 </select>
               </label>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+              <label className="flex items-center gap-2 text-2xs font-bold text-slate-700">
+                <input type="checkbox" checked={allSheets}
+                  onChange={e => { setAllSheets(e.target.checked); setPreview(null); }}
+                  className="h-3.5 w-3.5 accent-sky-700" />
+                بررسی خودکار همهٔ شیت‌ها (همهٔ سؤال‌ها)
+              </label>
+              {!allSheets && (
+                <label className="flex items-center gap-2 text-2xs font-bold text-slate-600">
+                  فقط شیت/نوع:
+                  <select value={selectedSheet}
+                    onChange={e => { setSelectedSheet(e.target.value); setPreview(null); }}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs">
+                    <option value="">شیت نخست (پیش‌فرض)</option>
+                    {(preview?.sheetNames ?? []).map(n => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+              )}
+              {!allSheets && !(preview?.sheetNames?.length) && (
+                <span className="text-2xs text-slate-500">برای دیدن فهرست شیت‌ها، «پیش‌نمایش» را بزنید.</span>
+              )}
             </div>
 
             <div className="mt-2 flex items-center gap-3">
@@ -688,16 +825,18 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
                         <th scope="col" className="p-2">سطر</th>
                         <th scope="col" className="p-2">نوع</th>
                         <th scope="col" className="p-2">صورت سؤال</th>
+                        <th scope="col" className="p-2">گزینه‌ها</th>
                         <th scope="col" className="p-2">وضعیت</th>
                         <th scope="col" className="p-2">مشکلی پیش آمد</th>
                       </tr>
                     </thead>
                     <tbody>
                       {(preview.rows ?? []).map(r => (
-                        <tr key={r.line} className="border-b border-slate-100">
-                          <td className="p-2">{r.line}</td>
+                        <tr key={`${r.sheet ?? ''}:${r.line}`} className="border-b border-slate-100">
+                          <td className="p-2">{r.sheet ? `${r.sheet}:${r.line}` : r.line}</td>
                           <td className="p-2">{r.type ? TYPE_LABELS[r.type] ?? r.type : '—'}</td>
                           <td className="max-w-xs p-2">{r.stem}</td>
+                          <td className="max-w-[200px] truncate p-2 text-slate-600">{(r.options ?? []).filter(Boolean).join(' | ') || '—'}</td>
                           <td className="p-2">
                             <span className={r.ok ? 'font-bold text-emerald-700' : 'font-bold text-rose-700'}>
                               {r.ok ? 'سالم' : 'خطا'}
@@ -713,6 +852,13 @@ export default function QuestionBankClient({ items, courses }: { items: ItemProp
             )}
           </div>
         </div>
+      )}
+      {studioOpen && (
+        <QuestionAuthoringStudio
+          courses={courses}
+          onClose={() => setStudioOpen(false)}
+          onImported={() => router.refresh()}
+        />
       )}
     </div>
   );

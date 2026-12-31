@@ -485,12 +485,12 @@ export default async function GradeObjectionsPage({
  <tbody>
  {history.map(h => (
  <tr key={h.id} className="border-b border-slate-100">
- <td className="p-2 font-bold whitespace-nowrap">
+ <th scope="row" className="p-2 font-bold whitespace-nowrap text-right">
  {h.studentName}
  <div className="font-mono text-3xs text-slate-400" dir="ltr">
  {h.studentCode ?? ''}
  </div>
- </td>
+ </th>
  <td className="p-2 text-xs text-slate-500 whitespace-nowrap">
  {h.courseTitle ?? '—'} · {h.termTitle ?? '—'}
  </td>

@@ -9,6 +9,7 @@ import {
  fixTermDriftAction,
  previewDuplicateCleanupAction,
 } from './actions';
+import { formatJalaliDate } from '@/lib/calendar';
 
 type Msg = { text: string; kind: 'ok' | 'error' } | null;
 
@@ -71,13 +72,7 @@ const fa = (n: number | null | undefined) =>
 
 const faDate = (iso: string | null) => {
  if (!iso) return '—';
- const d = new Date(iso);
- if (Number.isNaN(d.getTime())) return '—';
- try {
- return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short' }).format(d);
- } catch {
- return iso.slice(0, 10);
- }
+ return formatJalaliDate(iso);
 };
 
 function statusChip(status: string): string {
@@ -262,7 +257,7 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  <select
  value={termId}
  onChange={e => setTermId(Number(e.target.value))}
- className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+ className="rounded-md border border-slate-300 min-h-[36px] px-2 py-1 text-xs"
  disabled={pending || !terms.length}
  >
  {!terms.length && <option value={0}>ترمی ثبت نشده</option>}
@@ -276,7 +271,7 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  type="button"
  onClick={fixTerm}
  disabled={pending || !termId}
- className="rounded-md bg-slate-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+ className="rounded-md bg-slate-700 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
  >
  اصلاح کل ترم
  </button>
@@ -284,7 +279,7 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  type="button"
  onClick={fixDrift}
  disabled={pending || kpi.driftOfferings === 0}
- className="rounded-md bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+ className="rounded-md bg-amber-600 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
  >
  اصلاح همه ({fa(kpi.driftOfferings)})
  </button>
@@ -318,25 +313,25 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  const diff = row.computed - row.stored;
  return (
  <tr key={row.offeringId} className="border-t border-slate-100">
- <td className="px-2 py-1.5">
+ <th scope="row" className="min-h-[36px] px-2 py-1.5 text-right font-normal">
  <div className="font-bold text-slate-800">{row.courseTitle ?? '—'}</div>
  <div className="text-3xs text-slate-500">
  {row.courseCode ?? '—'} · شناسهٔ ارائه {fa(row.offeringId)}
  </div>
- </td>
- <td className="px-2 py-1.5">{row.termCode ?? '—'}</td>
- <td className="px-2 py-1.5 text-center">{row.groupNumber ?? '—'}</td>
- <td className="px-2 py-1.5 text-center">{fa(row.capacity)}</td>
- <td className="px-2 py-1.5 text-center font-mono">{fa(row.stored)}</td>
- <td className="px-2 py-1.5 text-center font-mono">{fa(row.computed)}</td>
+ </th>
+ <td className="min-h-[36px] px-2 py-1.5">{row.termCode ?? '—'}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center">{row.groupNumber ?? '—'}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center">{fa(row.capacity)}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center font-mono">{fa(row.stored)}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-center font-mono">{fa(row.computed)}</td>
  <td
- className={`px-2 py-1.5 text-center font-mono font-bold ${
+ className={`min-h-[36px] px-2 py-1.5 text-center font-mono font-bold ${
  diff > 0 ? 'text-emerald-700' : 'text-rose-700'
  }`}
  >
  {diff > 0 ? `+${fa(diff)}` : fa(diff)}
  </td>
- <td className="px-2 py-1.5 text-center">
+ <td className="min-h-[36px] px-2 py-1.5 text-center">
  <button
  type="button"
  onClick={fixDrift}
@@ -367,7 +362,7 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  type="button"
  onClick={runPreview}
  disabled={pending}
- className="rounded-md bg-sky-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+ className="rounded-md bg-sky-600 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50"
  >
  ۱) پیش‌نمایش پاک‌سازی
  </button>
@@ -375,7 +370,7 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  type="button"
  onClick={runApply}
  disabled={pending || !preview || preview.rowsToDrop === 0}
- className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+ className="rounded-md bg-rose-600 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
  >
  ۲) اجرای پاک‌سازی
  </button>
@@ -412,17 +407,17 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  ) : (
  duplicates.map(g => (
  <tr key={g.key} className="border-t border-slate-100 align-top">
- <td className="px-2 py-1.5">
+ <th scope="row" className="min-h-[36px] px-2 py-1.5 text-right font-normal">
  <div className="font-bold text-slate-800">{g.studentName}</div>
  <div className="text-3xs text-slate-500 font-mono">{g.studentCode ?? '—'}</div>
- </td>
- <td className="px-2 py-1.5">
+ </th>
+ <td className="min-h-[36px] px-2 py-1.5">
  <div className="font-bold text-slate-800">{g.courseTitle}</div>
  <div className="text-3xs text-slate-500">
  {g.courseCode} · ترم {g.termCode}
  </div>
  </td>
- <td className="px-2 py-1.5">
+ <td className="min-h-[36px] px-2 py-1.5">
  <div className="flex flex-wrap gap-1">
  {g.rows.map(r => (
  <span
@@ -439,7 +434,7 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  ))}
  </div>
  </td>
- <td className="px-2 py-1.5 text-3xs text-slate-600">{g.keepReason}</td>
+ <td className="min-h-[36px] px-2 py-1.5 text-3xs text-slate-600">{g.keepReason}</td>
  </tr>
  ))
  )}
@@ -474,17 +469,17 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  const dropRows = g.rows.filter(r => !r.keep);
  return (
  <tr key={`p-${g.key}`} className="border-t border-slate-100 align-top">
- <td className="px-2 py-1.5">
+ <th scope="row" className="min-h-[36px] px-2 py-1.5 text-right font-normal">
  <div className="font-bold text-slate-800">{g.studentName}</div>
  <div className="text-3xs text-slate-500 font-mono">{g.studentCode ?? '—'}</div>
- </td>
- <td className="px-2 py-1.5">
+ </th>
+ <td className="min-h-[36px] px-2 py-1.5">
  <div className="font-bold text-slate-800">{g.courseTitle}</div>
  <div className="text-3xs text-slate-500">
  {g.courseCode} · ترم {g.termCode}
  </div>
  </td>
- <td className="px-2 py-1.5">
+ <td className="min-h-[36px] px-2 py-1.5">
  {keepRows.map(r => (
  <div key={r.enrollmentId} className="text-3xs text-emerald-800">
  #{r.enrollmentId} · گروه {r.groupNumber ?? '—'} ·{' '}
@@ -494,7 +489,7 @@ export default function IntegrityClient({ universityName, scopeTermCode, kpi, dr
  </div>
  ))}
  </td>
- <td className="px-2 py-1.5">
+ <td className="min-h-[36px] px-2 py-1.5">
  {dropRows.map(r => (
  <div key={r.enrollmentId} className="text-3xs text-rose-700">
  #{r.enrollmentId} · گروه {r.groupNumber ?? '—'} ·{' '}

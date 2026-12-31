@@ -8,6 +8,7 @@ import { faSearchConds } from '@/lib/fa-list-query';
 import { targetingLabel } from '@/lib/offering-targeting';
 import OfferingsClient from './OfferingsClient';
 import JalaliDateTimeField from '@/components/JalaliDateTimeField';
+import PanelHero from '@/components/PanelHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -155,6 +156,16 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
 
  return (
  <div className="space-y-4">
+ <PanelHero
+   tone="indigo"
+   icon="🎓"
+   title="ارائه‌ها و زمان‌بندی انتخاب واحد"
+   subtitle="هدف‌گیری ارائه‌ها و پنجرهٔ انتخاب واحد ترم جاری"
+   stats={[
+     { label: 'ارائه‌های ترم', value: totalOffs.toLocaleString('fa-IR'), tone: 'text-slate-700 dark:text-slate-200' },
+     { label: 'وضعیت پنجره', value: win.open ? 'باز' : 'بسته', tone: win.open ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300', title: win.label },
+   ]}
+ />
  <div className="card space-y-3">
  <h2 className="font-bold">زمان‌بندی انتخاب واحد — {term?.title ?? 'بدون ترم'}</h2>
  <p className={'badge ' + (win.open ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700')}>{win.label}</p>
@@ -164,10 +175,10 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
  <input type="checkbox" name="isOpen" defaultChecked={!!term?.isEnrollmentOpen} className="ms-2 size-4 align-middle" />
  </label>
  <label className="text-xs text-slate-500">شروع (شمسی)
- <JalaliDateTimeField name="start" defaultValue={toLocalInput(win.start)} className="mt-1" />
+ <JalaliDateTimeField name="start" defaultValue={toLocalInput(win.start)} className="mt-1 min-h-[36px]" />
  </label>
  <label className="text-xs text-slate-500">پایان (شمسی)
- <JalaliDateTimeField name="end" defaultValue={toLocalInput(win.end)} className="mt-1" />
+ <JalaliDateTimeField name="end" defaultValue={toLocalInput(win.end)} className="mt-1 min-h-[36px]" />
  </label>
  <button className="btn-primary">ذخیرهٔ بازه</button>
  </form>

@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { document_signatures, electronic_documents } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
@@ -21,14 +21,15 @@ export default async function DocumentPage({ params }: { params: Promise<{ id: s
   const id = Number(rawId);
   const [doc] = await db.select().from(electronic_documents).where(eq(electronic_documents.id, id));
   if (!doc || !me || doc.staffId !== me.id) notFound(); // ایزولاسیون: سند دیگران دیده نمی‌شود
-  const [sig] = await db.select().from(document_signatures).where(eq(document_signatures.documentId, id));
+  const [sig] = await db.select().from(document_signatures)
+    .where(and(eq(document_signatures.documentId, id), eq(document_signatures.staffId, me.id)));
 
   return (
     <div className="space-y-4">
       <PanelHero
         tone="indigo"
         icon="📄"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="سند الکترونیک"
         subtitle={doc.title}
       />

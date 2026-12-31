@@ -274,8 +274,8 @@ export default function DeptRoomsTab() {
  {visibleRooms.map(room => {
  const grants = grantsOf(room.id);
  return (
- <div key={room.id} className="p-4 rounded-2xl border-2 border-slate-200 bg-white shadow-sm space-y-3">
- <div className="flex items-center justify-between">
+ <div key={room.id} className="min-w-0 p-4 rounded-2xl border-2 border-slate-200 bg-white shadow-sm space-y-3">
+ <div className="flex flex-wrap items-center justify-between gap-2">
  <h4 className="text-base font-extrabold text-slate-900">{room.name}</h4>
  <span className="text-3xs font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900">
  {room.roomType === 'LAB' ? 'آزمایشگاه' : room.roomType === 'GYM' ? 'سالن ورزش' : 'کلاس'}
@@ -292,7 +292,7 @@ export default function DeptRoomsTab() {
  <select
  value={manualOf(room.id).shift}
  onChange={e => patchManual(room.id, { shift: e.target.value as 'MORNING' | 'EVENING' })}
- className="border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white"
+ className="w-full min-w-0 max-w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white"
  >
  <option value="MORNING">شیفت صبح</option>
  <option value="EVENING">شیفت عصر</option>
@@ -300,7 +300,7 @@ export default function DeptRoomsTab() {
  <select
  value={manualOf(room.id).deptId}
  onChange={e => patchManual(room.id, { deptId: Number(e.target.value) })}
- className="border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white"
+ className="w-full min-w-0 max-w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white"
  >
  {departments.map(d => (
  <option key={d.id} value={d.id}>{deptLabel(d)}</option>
@@ -343,7 +343,7 @@ export default function DeptRoomsTab() {
  <select
  defaultValue={g.ownerDepartmentId}
  onChange={e => (g as any)._target = Number(e.target.value)}
- className="border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white"
+ className="w-full min-w-0 max-w-full border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white"
  >
  {departments.map(d => (
  <option key={d.id} value={d.id}>{deptLabel(d)}</option>

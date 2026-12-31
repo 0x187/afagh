@@ -13,6 +13,12 @@ import {
   maskPii,
   normalizePiiValue,
   piiKey,
+  piiUserFields,
+  userNcBlindIndex,
+  usersNcSearchBlind,
+  USERS_NC_CONTEXT,
+  PERSONS_NC_CONTEXT,
+  ADMISSIONS_STAGING_NC_CONTEXT,
 } from '../src/lib/pii';
 
 let pass = 0;
@@ -155,6 +161,23 @@ ok(maskPii('0012345678') === '001*****78', 'ماسک: سه رقم اول + پن�
 ok(maskPii('00123456789') === '001*****89', 'طول خروجی برای کد ۱۱ رقمی هم ثابت است');
 ok(maskPii('12345') === '*****', 'کد کوتاه کاملاً ماسک می‌شود');
 ok(maskPii(null) === '—' && maskPii('') === '—', 'مقدار خالی → خط تیره');
+
+console.log('\n— piiUserFields (فیلدهای PII کاربر) —');
+{
+  const f = piiUserFields('0012345678');
+  ok(USERS_NC_CONTEXT === 'users.nationalCode', 'context کاربر ثابت و قفل‌شده است');
+  ok(!!f.nationalCodeEnc && isPiiCiphertext(f.nationalCodeEnc), 'رمزِ پاکت‌دار تولید می‌شود');
+  ok(decryptPii(f.nationalCodeEnc!) === '0012345678', 'رمزگشایی فیلد کاربر درست است');
+  ok(f.nationalCodeBlindIndex === blindIndex('0012345678', USERS_NC_CONTEXT), 'شاخص کور با context کاربر ساخته می‌شود');
+  ok(Object.keys(piiUserFields('')).length === 0 && Object.keys(piiUserFields(null)).length === 0, 'مقدار خالی → بدون فیلد (spread امن)');
+  ok(Object.keys(piiUserFields(f.nationalCodeEnc!)).length === 0, 'پاکتِ ازپیش‌رمزشده رمز دوباره نمی‌شود');
+  ok(userNcBlindIndex('0012345678') === f.nationalCodeBlindIndex, 'شاخص کور جستجو با شاخص ذخیره‌شده یکی است');
+  ok(userNcBlindIndex('') === null && userNcBlindIndex(null) === null && userNcBlindIndex(f.nationalCodeEnc!) === null, 'مقدار خالی/پاکت → null (fallback خام)');
+  ok(PERSONS_NC_CONTEXT === 'persons.canonicalNationalCode' && ADMISSIONS_STAGING_NC_CONTEXT === 'admissions_staging.nationalCode', 'context جدول‌های دیگر قفل‌شده‌اند');
+  ok(blindIndex('0012345678', ADMISSIONS_STAGING_NC_CONTEXT) !== blindIndex('0012345678', 'sanjesh_file_rows.nationalCode'), 'جدایی دامنه بین context صف پذیرش و سنجش');
+  ok(usersNcSearchBlind('0012345678') === f.nationalCodeBlindIndex, 'جستجوی دقیق ۱۰رقمی شاخص کور می‌سازد');
+  ok(usersNcSearchBlind('001234') === null && usersNcSearchBlind('') === null, 'جستجوی جزئی/خالی → null (مسیر ILIKE)');
+}
 
 console.log('\n— fail-closed در پروداکشن —');
 withEnv({ NODE_ENV: 'production', [PII_KEY_ENV]: undefined }, () => {

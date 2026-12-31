@@ -234,7 +234,7 @@ export default function TermPlanTab() {
               <tbody>
                 {candidates.map(c => (
                   <tr key={c.studentId} className="border-t border-slate-100">
-                    <td className="p-2 font-bold">{c.fullName} <span className="text-slate-400 font-mono" dir="ltr">({c.studentCode})</span></td>
+                    <th scope="row" className="p-2 font-bold">{c.fullName} <span className="text-slate-400 font-mono" dir="ltr">({c.studentCode})</span></th>
                     <td className="p-2">{faNum(c.entryYear)}/{c.entryTerm ? faNum(c.entryTerm) : '—'}</td>
                     <td className="p-2"><span className={`px-2 py-0.5 rounded-full font-black ${c.coveragePercent>=90?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800'}`}>{faNum(c.coveragePercent)}٪</span></td>
                     <td className="p-2">{c.gpa == null ? '—' : faNum(c.gpa)}</td>

@@ -3,14 +3,17 @@ import { formatJalaliDateTime } from '@/lib/calendar';
 import Link from 'next/link';
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { requireRole } from '@/lib/auth';
-import { getStudentFinance, computeFormulaTuition } from '@/lib/finance-engine';
+import { computeFormulaTuition } from '@/lib/finance-engine';
+import { getStudentFinanceForActor } from '../actions/shared';
 import { computeTermTuition } from '@/lib/tuition-engine';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
+import { decryptPii, usersNcSearchBlind } from '@/lib/pii';
 import { faDigits } from '@/lib/calendar';
 import { db } from '@/db';
 import { degree_level_configs, financial_clearances, majors, student_ledger, students, users } from '@/db/schema';
 import { welfare_funds } from '@/db/schema-welfare';
+import SubHeader from '@/components/SubHeader';
 import FishPaymentForm from './FishPaymentForm';
 import ClearanceForm from './ClearanceForm';
 import LedgerRecent from './LedgerRecent';
@@ -116,7 +119,7 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
         studentCode: students.studentCode,
         firstName: users.firstName,
         lastName: users.lastName,
-        nationalCode: users.nationalCode,
+        nationalCodeEnc: users.nationalCodeEnc,
         majorTitle: majors.name,
         degreeTitle: degree_level_configs.title,
         entryYear: students.entryYear,
@@ -129,7 +132,7 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
         .where(and(
           or(
             fullNameCond(users.firstName, users.lastName, q)!,
-            sql`${users.nationalCode} ILIKE ${needle} ESCAPE '\\'`,
+            (() => { const b = usersNcSearchBlind(q); return b ? eq(users.nationalCodeBlindIndex, b) : sql`1 = 0`; })(),
             sql`${students.studentCode} ILIKE ${needle} ESCAPE '\\'`,
           ),
           uniId ? or(eq(students.universityId, uniId), isNull(students.universityId)) : undefined,
@@ -140,7 +143,7 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
         id: r.id,
         studentCode: r.studentCode,
         fullName: `${r.firstName || ''} ${r.lastName || ''}`.trim(),
-        nationalCode: r.nationalCode,
+        nationalCode: decryptPii(r.nationalCodeEnc),
         majorTitle: r.majorTitle,
         degreeTitle: r.degreeTitle,
         entryYear: r.entryYear,
@@ -158,25 +161,26 @@ export default async function FinanceDeskPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-4" dir="rtl">
       {/* سربرگ */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg sm:p-5">
-        <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">🎯</span> میز کار مالی کارشناس</h1>
-        <p className="mt-1 text-xs text-emerald-50/90">
-          با شمارهٔ دانشجویی، کد ملی یا نام جستجو کنید تا کل پروندهٔ مالی دانشجو یکجا باز شود.
-        </p>
-        <form action="/admin/finance/desk" method="get" className="mt-3 flex max-w-xl gap-2">
-          <input
-            name="q"
-            defaultValue={q}
-            placeholder="شمارهٔ دانشجویی / کد ملی / نام و نام خانوادگی…"
-            className="w-full rounded-lg border border-white/30 bg-white/95 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-white"
-            autoFocus
-          />
-          <button type="submit" className="shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-black text-emerald-800 hover:bg-emerald-50">
-            
-            <span aria-hidden="true">🔍</span> جستجو
-          </button>
-        </form>
-      </div>
+      <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        title={<><span aria-hidden="true">🎯</span> میز کار مالی کارشناس</>}
+        subtitle="با شمارهٔ دانشجویی، کد ملی یا نام جستجو کنید تا کل پروندهٔ مالی دانشجو یکجا باز شود."
+        controls={(
+          <form action="/admin/finance/desk" method="get" className="flex w-full max-w-xl gap-2">
+            <input
+              name="q"
+              defaultValue={q}
+              placeholder="شمارهٔ دانشجویی / کد ملی / نام و نام خانوادگی…"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              autoFocus
+            />
+            <button type="submit" className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-black text-white hover:bg-emerald-800">
+              <span aria-hidden="true">🔍</span> جستجو
+            </button>
+          </form>
+        )}
+      />
 
       {searchError && (
         <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">خطا در جستجو: {searchError}</p>
@@ -248,7 +252,8 @@ function SettingsTiles() {
 // ══════════════════════════════════════════════════════════════════════
 
 async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: number }) {
-  const fin = await getStudentFinance(studentId, { universityId: uniId });
+  const finRes = await getStudentFinanceForActor(studentId);
+  const fin = finRes.ok ? finRes.finance : null;
 
   if (!fin) {
     return (
@@ -265,26 +270,26 @@ async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: nu
 
   return (
     <div className="mx-auto max-w-3xl space-y-4" dir="rtl">
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-base font-black sm:text-lg"><span aria-hidden="true">💵</span> ثبت پرداخت سریع — {student.fullName}</h1>
-            <p className="mt-0.5 text-xs text-emerald-50/90">
-              {student.studentCode ? `کد دانشجویی ${student.studentCode}` : 'بدون شمارهٔ دانشجویی'}
-              {student.majorTitle ? ` — ${student.majorTitle}` : ''}
-              {student.status ? ` — وضعیت: ${student.status}` : ''}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Link prefetch={false} href="/admin/finance/desk" className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"><span aria-hidden="true">🔍</span> جستجوی جدید</Link>
-            <Link prefetch={false} href={`/admin/finance/desk?student=${studentId}`} className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"><span aria-hidden="true">📂</span> پروندهٔ کامل</Link>
-          </div>
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-          <div className="rounded-lg bg-white/10 px-3 py-2"><span className="text-3xs text-emerald-100/80">ماندهٔ بدهی: </span><span className="font-bold tabular-nums">{fa(Math.abs(totals.balance))} ریال</span></div>
-          <div className="rounded-lg bg-white/10 px-3 py-2"><span className="text-3xs text-emerald-100/80">ناخالص شهریه: </span><span className="font-bold tabular-nums">{fa(totals.charges)} ریال</span></div>
-          <div className="rounded-lg bg-white/10 px-3 py-2"><span className="text-3xs text-emerald-100/80">وصولی: </span><span className={`font-bold tabular-nums ${balanceTone}`}>{fa(totals.payments)} ریال</span></div>
-        </div>
+      <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        title={<><span aria-hidden="true">💵</span> ثبت پرداخت سریع — {student.fullName}</>}
+        subtitle={<>
+          {student.studentCode ? `کد دانشجویی ${student.studentCode}` : 'بدون شمارهٔ دانشجویی'}
+          {student.majorTitle ? ` — ${student.majorTitle}` : ''}
+          {student.status ? ` — وضعیت: ${student.status}` : ''}
+        </>}
+        controls={(
+          <>
+            <Link prefetch={false} href="/admin/finance/desk" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"><span aria-hidden="true">🔍</span> جستجوی جدید</Link>
+            <Link prefetch={false} href={`/admin/finance/desk?student=${studentId}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"><span aria-hidden="true">📂</span> پروندهٔ کامل</Link>
+          </>
+        )}
+      />
+      <div className="grid grid-cols-3 gap-2 text-xs">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60"><span className="text-3xs text-slate-500 dark:text-slate-400">ماندهٔ بدهی: </span><span className="font-bold tabular-nums text-slate-800 dark:text-slate-100">{fa(Math.abs(totals.balance))} ریال</span></div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60"><span className="text-3xs text-slate-500 dark:text-slate-400">ناخالص شهریه: </span><span className="font-bold tabular-nums text-slate-800 dark:text-slate-100">{fa(totals.charges)} ریال</span></div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60"><span className="text-3xs text-slate-500 dark:text-slate-400">وصولی: </span><span className={`font-bold tabular-nums ${balanceTone}`}>{fa(totals.payments)} ریال</span></div>
       </div>
 
       <div id="desk-payment" className="scroll-mt-4">
@@ -305,7 +310,8 @@ async function PayOnlyDesk({ studentId, uniId }: { studentId: number; uniId?: nu
 // ══════════════════════════════════════════════════════════════════════
 
 async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: number }) {
-  const fin = await getStudentFinance(studentId, { universityId: uniId });
+  const finRes = await getStudentFinanceForActor(studentId);
+  const fin = finRes.ok ? finRes.finance : null;
 
   if (!fin) {
     return (
@@ -353,35 +359,35 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
   return (
     <div className="space-y-4" dir="rtl">
       {/* سربرگ + جستجوی جدید */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        title={(
+          <span className="flex items-center gap-3">
             {student.photoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={student.photoUrl} alt={student.fullName} className="h-14 w-14 rounded-xl border border-white/40 object-cover" />
+              <img src={student.photoUrl} alt={student.fullName} className="h-12 w-12 rounded-xl border border-slate-200 object-cover dark:border-slate-700 sm:h-14 sm:w-14" />
             ) : (
-              <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-xl border border-white/40 bg-white/10 text-2xl">👤</span>
+              <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-2xl dark:border-slate-700 dark:bg-slate-800 sm:h-14 sm:w-14">👤</span>
             )}
-            <div>
-              <h1 className="text-lg font-black sm:text-xl">{student.fullName}</h1>
-              <p className="mt-0.5 text-xs text-emerald-50/90">
-                {student.studentCode ? `کد دانشجویی ${student.studentCode}` : 'بدون شمارهٔ دانشجویی'}
-                {student.nationalCode ? ` — کد ملی ${student.nationalCode}` : ''}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link prefetch={false} href="/admin/finance/desk" className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25">
-              
+            <span className="min-w-0">{student.fullName}</span>
+          </span>
+        )}
+        subtitle={<>
+          {student.studentCode ? `کد دانشجویی ${student.studentCode}` : 'بدون شمارهٔ دانشجویی'}
+          {student.nationalCode ? ` — کد ملی ${student.nationalCode}` : ''}
+        </>}
+        controls={(
+          <>
+            <Link prefetch={false} href="/admin/finance/desk" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
               <span aria-hidden="true">🔍</span> جستجوی جدید
             </Link>
-            <Link prefetch={false} href={`/admin/finance/student/${studentId}`} className="rounded-lg border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25">
-              
+            <Link prefetch={false} href={`/admin/finance/student/${studentId}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
               <span aria-hidden="true">📄</span> کارنامهٔ مالی چاپی
             </Link>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       {/* پرش سریع */}
       <nav className="card flex flex-wrap items-center gap-2 p-3 text-2xs print:hidden" aria-label="پرش به بخش">
@@ -447,7 +453,7 @@ async function StudentDesk({ studentId, uniId }: { studentId: number; uniId?: nu
           <tbody>
             {[...transcript].reverse().map((t) => (
               <tr key={t.termId} className="border-b border-slate-100 hover:bg-slate-50">
-                <td className="px-2 py-1.5 font-bold text-slate-800">{t.termTitle}</td>
+                <th scope="row" className="px-2 py-1.5 font-bold text-slate-800 text-right">{t.termTitle}</th>
                 <td className="px-2 py-1.5 text-slate-500">{t.statusTitle || '—'}</td>
                 <td className="px-2 py-1.5 tabular-nums">{fa(t.charges)}</td>
                 <td className="px-2 py-1.5 tabular-nums text-violet-700">{fa(t.discounts)}</td>

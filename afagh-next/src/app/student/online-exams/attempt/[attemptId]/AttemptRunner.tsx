@@ -5,13 +5,18 @@ import Link from 'next/link';
 import { isAnswerEmpty } from '@/lib/online-exam-attempt';
 import type { StudentAnswer } from '@/lib/online-exam-types';
 import ExamGuard from './ExamGuard';
+import AttemptReviewSheet from './AttemptReviewSheet';
 import { formatJalaliDateTime } from '@/lib/calendar';
+import { optionLabelFa } from '@/lib/option-labels';
+import { QUESTION_TYPE_LABELS } from '@/lib/online-exam-labels';
+import QuestionRichText from '@/components/exam/QuestionRichText';
 import { askConfirm } from '@/lib/ui-feedback';
 
 type Q = {
   id: number; order: number; type: string; stem: string; stemFormat?: string; score: number;
   options: { label: string; body: string }[];
   targets?: { id: string; body: string }[];
+  media?: { key: string; name?: string }[];
 };
 type LevelView = { label: string; minPercent: number; percentage: number } | null;
 type RunPolicy = {
@@ -25,12 +30,12 @@ type RunPolicy = {
 };
 type ApiState = {
   attempt: { id: number; status: string; attemptNo: number; startedAt: string; expiresAt: string; submittedAt: string | null; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; level: LevelView };
-  exam: { id: number; title: string; examType: string; durationMinutes: number; graceSeconds: number; allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean; resultPolicy: string; reviewPolicy: string };
+  exam: { id: number; title: string; description?: string | null; examType: string; durationMinutes: number; graceSeconds: number; allowBackwardNav: boolean; allowReviewBeforeSubmit: boolean; resultPolicy: string; reviewPolicy: string };
   lockdown: { policy: RunPolicy; webcamConsent: boolean; sebRequest: boolean; extendedMinutes: number; integrity: number };
   serverNow: string; remainingMs: number; graceEndsMs: number;
   questions: Q[];
   answers: Record<number, StudentAnswer>;
-  answerMeta: Record<number, { updatedAt: string | null }>;
+  answerMeta: Record<number, { updatedAt: string | null; seq?: number }>;
   resultVisible: boolean;
 };
 type DoneResult = { status: string; resultVisible: boolean; score: number | null; maxScore: number | null; percentage: number | null; passed: boolean | null; level: LevelView; needsManual: boolean };
@@ -71,7 +76,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<number, StudentAnswer>>({});
   const [idx, setIdx] = useState(0);
+  // بیشترین شمارهٔ سؤالی که دانشجو به آن رسیده — برای قفل بازگشت در allowBackwardNav=false
+  const maxReachedIdxRef = useRef(0);
   const [remaining, setRemaining] = useState(0);
+  const [sebBypassConfirm, setSebBypassConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -81,6 +89,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const [uploading, setUploading] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [consentBusy, setConsentBusy] = useState(false);
+  const [consentBlock, setConsentBlock] = useState<string | null>(null);
   // P0-E3: وضعیت صادقانهٔ ارسال — تعداد تلاشهای ناموفق submit بهجای توست زودگذر
   const [submitFail, setSubmitFail] = useState<{ attempts: number; message: string } | null>(null);
 
@@ -90,13 +99,17 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const seqRef = useRef<Record<number, number>>({});
   const atsRef = useRef<Record<number, string>>({});
   const skewRef = useRef(0);
-  const deadlineRef = useRef<number>(0);
+  /** deadline مبنای ساعت یکنواخت مرورگر (performance.now) — مقاوم در برابر دست‌کاری ساعت سیستم و پشتیبانی از تمدید مراقب. */
+  const deadlineMonoRef = useRef<number>(0);
+  const flushPromiseRef = useRef<Promise<boolean> | null>(null);
   const submittingRef = useRef(false);
   const statusRef = useRef<string>('');
   // P2-E4 (منع): بافر محلی پاسخ‌ها فقط برای آزمون‌های بدون نظارت (level=NONE)
   // مجاز است؛ در آزمون‌های BASIC/STRICT پاسخ فقط با ذخیرهٔ سرور معتبر است
   // و هیچ نسخهٔ محلیِ قابل‌بازیابی نگه داشته نمی‌شود.
   const localBufferAllowedRef = useRef(false);
+  // ترتیب ابتدایی سؤالات مرتب‌سازی فقط یک‌بار برای هر سؤال ثبت می‌شود
+  const orderingInitRef = useRef<Set<number>>(new Set());
 
   const emptyCount = useMemo(() => {
     if (!data) return 0;
@@ -114,39 +127,88 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     } catch { /* ignore */ }
   }, [lsKey]);
 
-  const flush = useCallback(async (): Promise<boolean> => {
-    const ids = [...dirtyRef.current];
-    if (ids.length === 0 || statusRef.current !== 'IN_PROGRESS') return true;
-    setSaving(true);
+  const syncDeadline = useCallback((remainingMs: number) => {
+    const safe = Math.max(0, Number(remainingMs) || 0);
+    deadlineMonoRef.current = performance.now() + safe;
+    setRemaining(safe);
+  }, []);
+
+  const runFlush = useCallback(async (): Promise<boolean> => {
     let okAll = true;
-    for (const id of ids) {
-      try {
-        const res = await fetch(`/api/exam/attempt/${attemptId}/answer`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            attemptQuestionId: id,
-            answer: answersRef.current[id] ?? { kind: 'NONE' },
-            // P1-E2: شمارهٔ توالی + زمان اقدام (ساعت سرور) برای حل تعارض سؤالبهسؤال
-            seq: seqRef.current[id] ?? 0,
-            actionAt: atsRef.current[id],
-          }),
-        });
-        const d = await res.json();
-        if (d.ok) { dirtyRef.current.delete(id); setSavedAt(d.savedAt); }
-        else if (d.code === 'STALE_ANSWER') {
-          // نسخهٔ سرور تازهتر است — از صف خارج میشود تا پخش مجدد بازنویسی نکند
-          dirtyRef.current.delete(id);
-          setToast('پاسخ محلی این سؤال کهنه بود؛ نسخهٔ ذخیره‌شدهٔ سرور حفظ شد.');
-        }
-        else { okAll = false; setToast((d.error ?? 'ذخیرهٔ پاسخ انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); }
-      } catch { okAll = false; }
+    // چند گذر کوتاه تا پاسخ‌هایی که حین ارسال بستهٔ قبلی ویرایش شده‌اند هم بروند
+    for (let pass = 0; pass < 3; pass++) {
+      const ids = [...dirtyRef.current];
+      if (ids.length === 0 || statusRef.current !== 'IN_PROGRESS') break;
+      setSaving(true);
+      let passFailed = false;
+      await Promise.all(ids.map(async (id) => {
+        const sentSeq = seqRef.current[id] ?? 0;
+        const sentAnswer = answersRef.current[id] ?? { kind: 'NONE' };
+        try {
+          const res = await fetch(`/api/exam/attempt/${attemptId}/answer`, {
+            method: 'PATCH',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              attemptQuestionId: id,
+              answer: sentAnswer,
+              seq: sentSeq,
+              actionAt: atsRef.current[id],
+            }),
+          });
+          if (res.status === 429) {
+            // سقف نرخ: بدون توست مزاحم، در تیک بعدی دوباره ارسال می‌شود
+            okAll = false; passFailed = true;
+            return;
+          }
+          const d = await res.json();
+          if (d.ok) {
+            if (typeof d.remainingMs === 'number') syncDeadline(d.remainingMs);
+            // فقط اگر کاربر حین پرواز درخواست ویرایش تازه نکرده، از صف کثیف خارج شود
+            if ((seqRef.current[id] ?? 0) === sentSeq) {
+              dirtyRef.current.delete(id);
+              setSavedAt(d.savedAt);
+            }
+          } else if (d.code === 'STALE_ANSWER') {
+            const currentSeq = seqRef.current[id] ?? 0;
+            seqRef.current[id] = Math.max(currentSeq, Number(d.serverSeq ?? 0));
+            // اگر حین پرواز ویرایش محلی تازه‌تری رخ نداده، UI هم به نسخهٔ معتبر سرور هماهنگ شود
+            if (currentSeq === sentSeq) {
+              answersRef.current = { ...answersRef.current, [id]: (d.serverAnswer as StudentAnswer | null) ?? { kind: 'NONE' } };
+              setAnswers(answersRef.current);
+              dirtyRef.current.delete(id);
+            }
+            setToast('نسخهٔ تازه‌تر سرور برای این سؤال حفظ شد.');
+          } else if (d.code === 'ATTEMPT_CLOSED') {
+            dirtyRef.current.delete(id);
+            okAll = false; passFailed = true;
+          } else {
+            okAll = false; passFailed = true;
+            const errMsg = (d.error ?? 'ذخیرهٔ پاسخ انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '');
+            // گیت وب‌کم سمت سرور: راهنمای واضح + CTA ثبت رضایت (به‌جای خطای مبهم تکراری)
+            if (typeof d.error === 'string' && d.error.includes('رضایت‌نامهٔ وب‌کم')) {
+              setConsentBlock(d.error);
+            } else {
+              setToast(errMsg);
+            }
+          }
+        } catch { okAll = false; passFailed = true; }
+      }));
+      setDirtyCount(dirtyRef.current.size);
+      persistLocal();
+      if (dirtyRef.current.size === 0 || passFailed) break;
     }
     setSaving(false);
-    setDirtyCount(dirtyRef.current.size);
-    persistLocal();
-    return okAll;
-  }, [attemptId, persistLocal]);
+    return okAll && dirtyRef.current.size === 0;
+  }, [attemptId, persistLocal, syncDeadline]);
+
+  /** قفل تک‌پروازی: فراخوانی‌های هم‌زمان flush (تیک دوره‌ای، تعویض سؤال، خروج و submit) یکدیگر را بازنویسی نمی‌کنند. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (flushPromiseRef.current) return flushPromiseRef.current;
+    const p = runFlush().finally(() => { flushPromiseRef.current = null; });
+    flushPromiseRef.current = p;
+    return p;
+  }, [runFlush]);
 
   // بارگذاری اولیه
   useEffect(() => {
@@ -157,8 +219,8 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         if (!d.ok) { setLoadErr(d.error ?? 'تلاش پیدا نشد.'); return; }
         setData(d);
         statusRef.current = d.attempt.status;
-        deadlineRef.current = Date.now() + d.remainingMs;
-        setRemaining(d.remainingMs);
+        deadlineMonoRef.current = performance.now() + Math.max(0, Number(d.remainingMs) || 0);
+        setRemaining(Math.max(0, Number(d.remainingMs) || 0));
         // P1-E2: انحراف ساعت کلاینت نسبت به سرور — زمان اقدام با ساعت سرور ثبت میشود
         skewRef.current = new Date(d.serverNow).getTime() - Date.now();
         // P2-E4: فقط آزمون بدون نظارت بافر محلی دارد؛ بافرِ کهنهٔ آزمون
@@ -170,6 +232,9 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
 
         const ans: Record<number, StudentAnswer> = { ...d.answers };
         const dirty = new Set<number>();
+        for (const q of d.questions as Q[]) {
+          seqRef.current[q.id] = Number(d.answerMeta?.[q.id]?.seq ?? 0);
+        }
         try {
           const local = JSON.parse(localStorage.getItem(lsKey) ?? 'null') as {
             answers?: Record<number, StudentAnswer>;
@@ -177,19 +242,20 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             ats?: Record<number, string>;
           } | null;
           if (localBufferAllowedRef.current && local?.answers) {
-            for (const q of d.questions) {
+            for (const q of d.questions as Q[]) {
               const server = d.answers[q.id];
               const loc = local.answers[q.id];
               const serverAt = d.answerMeta?.[q.id]?.updatedAt ?? null;
               const localAt = local.ats?.[q.id] ?? null;
-              // P1-E2: پاسخ محلی فقط وقتی بر سرور میچربد که سرور خالی باشد
-              // یا زمان اقدام محلی بیش از ۱۰ ثانیه تازهتر از آخرین ذخیرهٔ سرور باشد
-              const localNewer = !isAnswerEmpty(loc) && !!localAt
-                && (!serverAt || new Date(localAt).getTime() > new Date(serverAt).getTime() + 10_000);
+              // پاسخ محلی فقط وقتی بر سرور می‌چربد که سرور خالی باشد یا seq محلی
+              // از seq ذخیره‌شدهٔ سرور جلوتر باشد و زمان آن کهنه نباشد.
+              const localSeq = local.seqs?.[q.id] ?? 0;
+              const serverSeq = d.answerMeta?.[q.id]?.seq ?? 0;
+              const localNewer = !isAnswerEmpty(loc) && localSeq > serverSeq;
               if ((isAnswerEmpty(server) || localNewer) && !isAnswerEmpty(loc)) {
                 ans[q.id] = loc;
                 dirty.add(q.id);
-                if (local.seqs?.[q.id]) seqRef.current[q.id] = local.seqs[q.id];
+                seqRef.current[q.id] = Math.max(seqRef.current[q.id], localSeq);
                 if (localAt) atsRef.current[q.id] = localAt;
               }
             }
@@ -206,11 +272,11 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     void load();
   }, [attemptId, lsKey]);
 
-  // تایمر + ارسال خودکار
+  // تایمر + ارسال خودکار (ساعت یکنواخت performance.now — تغییر ساعت ویندوز تایمر را عقب نمی‌اندازد)
   useEffect(() => {
     const t = setInterval(() => {
-      if (deadlineRef.current <= 0) return;
-      const rem = deadlineRef.current - Date.now();
+      if (deadlineMonoRef.current <= 0) return;
+      const rem = deadlineMonoRef.current - performance.now();
       setRemaining(Math.max(0, rem));
       if (rem <= 0 && statusRef.current === 'IN_PROGRESS' && !submittingRef.current) {
         void doSubmit('TIMEOUT');
@@ -226,12 +292,39 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     return () => clearInterval(t);
   }, [flush]);
 
+  // ORDERING: ترتیب نمایش اولیه همواره به‌عنوان پاسخ ثبت شود تا اگر دانشجو آن را تأیید کرد
+  // و جابه‌جایی نکرد، صفر نگیرَد.
+  useEffect(() => {
+    if (!data || statusRef.current !== 'IN_PROGRESS') return;
+    for (const q of data.questions) {
+      if (q.type !== 'ORDERING' || !q.options.length || orderingInitRef.current.has(q.id)) continue;
+      orderingInitRef.current.add(q.id);
+      if (isAnswerEmpty(answersRef.current[q.id])) {
+        answersRef.current = {
+          ...answersRef.current,
+          [q.id]: { kind: 'ORDER', order: q.options.map(o => o.label) },
+        };
+        dirtyRef.current.add(q.id);
+        seqRef.current[q.id] = (seqRef.current[q.id] ?? 0) + 1;
+        setAnswers(answersRef.current);
+        setDirtyCount(dirtyRef.current.size);
+        persistLocal();
+      }
+    }
+  }, [data, persistLocal]);
+
   // ضربان حضور: بدون آن، دانشجویی که فقط مشغول خواندن سؤال است پس از ۴۵ ثانیه
   // در داشبورد مراقب «آفلاین» دیده می‌شد (پنجرهٔ آنلاین در listMonitor).
   useEffect(() => {
     const ping = async () => {
       if (statusRef.current !== 'IN_PROGRESS') return;
-      try { await fetch(`/api/exam/attempt/${attemptId}/heartbeat`, { method: 'POST' }); } catch { /* نوبت بعد */ }
+      try {
+        const res = await fetch(`/api/exam/attempt/${attemptId}/heartbeat`, { method: 'POST' });
+        if (!res.ok) return;
+        const d = await res.json();
+        // اگر مراقب زمان اضافه کرده باشد، تایمر کلاینت در نخستین ضربان هماهنگ می‌شود
+        if (d?.ok && typeof d.remainingMs === 'number') syncDeadline(d.remainingMs);
+      } catch { /* نوبت بعد */ }
     };
     void ping();
     // 🚀 فاز ۶: ضربان ۴۰ ثانیه — پنجرهٔ حضور سرور ۶۰ ثانیه است (حاشیهٔ ۱.۵×).
@@ -239,7 +332,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     //    بدون هیچ تغییر رفتاری قابل مشاهده برای دانشجو.
     const t = setInterval(() => { void ping(); }, 40_000);
     return () => clearInterval(t);
-  }, [attemptId]);
+  }, [attemptId, syncDeadline]);
 
   // رخداد جابه‌جایی تب — خودِ رخداد را ExamGuard می‌فرستد؛ این‌جا فقط ذخیرهٔ فوری
   useEffect(() => {
@@ -274,7 +367,14 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      await flush();
+      const flushed = await flush();
+      // ارسال دستی با پاسخ ذخیره‌نشده انجام نمی‌شود تا پاسخ آخرین لحظه از دست نرود
+      if (reason === 'MANUAL' && (!flushed || dirtyRef.current.size > 0)) {
+        const msg = 'برخی پاسخ‌های شما هنوز روی سرور ذخیره نشده‌اند؛ ارسال متوقف شد تا پاسخ‌ها از دست نروند. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.';
+        setToast(msg);
+        setSubmitFail(p => ({ attempts: (p?.attempts ?? 0) + 1, message: msg }));
+        return;
+      }
       const res = await fetch(`/api/exam/attempt/${attemptId}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -304,7 +404,11 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   const go = (i: number) => {
     if (!data) return;
     void flush();
-    setIdx(Math.max(0, Math.min(data.questions.length - 1, i)));
+    const target = Math.max(0, Math.min(data.questions.length - 1, i));
+    // سیاست «بازگشت به سؤال قبل ندارم»: هم دکمهٔ قبلی و هم پالت شماره‌ها باید قفل باشند
+    if (!data.exam.allowBackwardNav && target < maxReachedIdxRef.current) return;
+    if (target > maxReachedIdxRef.current) maxReachedIdxRef.current = target;
+    setIdx(target);
   };
 
   /** ثبت رضایت وب‌کم — سرور زمان رضایت را نگه می‌دارد؛ بدون آن هیچ عکسی پذیرفته نمی‌شود. */
@@ -320,12 +424,28 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
       const d = await res.json();
       if (!d.ok) { setToast((d.error ?? 'ثبت رضایت انجام نشد.') + (d.nextStep ? ` ${d.nextStep}` : '')); return; }
       setData(prev => (prev ? { ...prev, lockdown: { ...prev.lockdown, webcamConsent: true } } : prev));
+      setConsentBlock(null);
+      // پس از ثبت رضایت، پاسخ‌های در صف دوباره ذخیره شوند
+      void flush();
     } catch {
       setToast('ثبت رضایت انجام نشد. لطفاً دوباره تلاش کنید.');
     } finally {
       setConsentBusy(false);
     }
   };
+
+  // رضایت داده‌شده در صفحهٔ تست دستگاه را به‌صورت خودکار روی تلاش ثبت می‌کند
+  // تا دانشجو با دیوار تکراری رضایت‌نامه روبه‌رو نشود.
+  const autoConsentRef = useRef(false);
+  useEffect(() => {
+    if (autoConsentRef.current || !data || !data.lockdown.policy.webcam || data.lockdown.webcamConsent) return;
+    let agreed = false;
+    try { agreed = sessionStorage.getItem('afagh-webcam-consent') === '1'; } catch { /* ignore */ }
+    if (agreed) {
+      autoConsentRef.current = true;
+      void grantConsent();
+    }
+  }, [data, grantConsent]);
 
   if (loadErr) {
     return (
@@ -364,6 +484,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
           کد تلاش: #{attemptId} · تاریخ: {formatJalaliDateTime(new Date())}
         </div>
+        <AttemptReviewSheet attemptId={attemptId} />
         <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-sm font-bold text-white">
           بازگشت به آزمون‌ها
         </Link>
@@ -385,6 +506,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
               {data.attempt.level && <span> · سطح: <b>{data.attempt.level.label}</b></span>}
             </p>
           )}
+          <AttemptReviewSheet attemptId={attemptId} />
         </div>
         <Link prefetch={false} href="/student/online-exams" className="block rounded-lg bg-sky-700 px-4 py-2 text-center text-sm font-bold text-white">
           بازگشت به آزمون‌ها
@@ -418,20 +540,39 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             <li>داخل مرورگر امن وارد شوید و به «آزمون‌های آنلاین» برگردید.</li>
             <li>گوشی موبایل: اگر مرورگر امن ندارید، از گزینهٔ ادامه در همین مرورگر استفاده کنید.</li>
           </ol>
+          <p className="mt-3 rounded-lg border border-amber-400 bg-amber-100 px-3 py-2 text-sm font-bold leading-7 text-amber-900">
+            توجه: ادامه در همین مرورگر یعنی آزمون بدون قفل مرورگر امن برگزار می‌شود؛ خروج از صفحه و رخدادها ثبت و به استاد/مدیر آزمون گزارش می‌شود. در صورت امکان، با مرورگر امن وارد شوید.
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <a href={`/api/exam/seb-config?exam=${data.exam.id}`}
               download
-              className="inline-block rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">
+              className="inline-flex min-h-[44px] items-center rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">
               دریافت فایل پیکربندی (رایانه)
             </a>
-            <button onClick={() => { try { sessionStorage.setItem(sebBypassKey, '1'); } catch {} window.location.reload(); }}
-              className="inline-block rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white">
-              ادامه در همین مرورگر
-            </button>
+            {!sebBypassConfirm ? (
+              <button onClick={() => setSebBypassConfirm(true)}
+                className="inline-flex min-h-[44px] items-center rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white">
+                ادامه در همین مرورگر
+              </button>
+            ) : (
+              <>
+                <span className="w-full text-sm font-bold leading-7 text-amber-900">اطمینان دارید؟ بدون مرورگر امن ادامه می‌دهید؛ خروج از صفحه و رخدادها ثبت و به استاد گزارش می‌شود.</span>
+                <button onClick={() => {
+                    try { sessionStorage.setItem(sebBypassKey, '1'); } catch {} window.location.reload();
+                  }}
+                  className="inline-flex min-h-[44px] items-center rounded-lg bg-amber-600 px-4 py-2 text-sm font-bold text-white">
+                  بله، ادامه می‌دهم
+                </button>
+                <button onClick={() => setSebBypassConfirm(false)}
+                  className="inline-flex min-h-[44px] items-center rounded-lg border border-amber-500 bg-white px-4 py-2 text-sm font-bold text-amber-900">
+                  بازگشت
+                </button>
+              </>
+            )}
           </div>
         </div>
         <button onClick={() => window.location.reload()}
-          className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
+          className="flex min-h-[44px] w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
           بررسی دوباره (اگر الان داخل مرورگر امن هستید)
         </button>
         <Link prefetch={false} href="/student/online-exams" className="block text-center text-sm text-slate-500 underline">
@@ -453,7 +594,7 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
           </p>
           <ul className="mt-2 list-disc space-y-1 pr-4 text-sm">
             <li>تصاویر فقط برای مراقب و آموزش قابل مشاهده است.</li>
-            <li>پس از ۳۰ روز به‌صورت خودکار حذف می‌شوند.</li>
+            <li>پس از {Number((data.lockdown as any)?.webcamRetentionDays ?? 30)} روز به‌صورت خودکار حذف می‌شوند.</li>
             <li>هیچ تحلیل خودکار چهره یا تشخیص هویت انجام نمی‌شود؛ بازبینی انسانی است.</li>
             <li>رد کردن دسترسی دوربین، رخداد ثبت می‌کند و مراقب آن را می‌بیند.</li>
           </ul>
@@ -515,6 +656,13 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
   return (
     <ExamGuard attemptId={attemptId} policy={policy} consent={data.lockdown?.webcamConsent ?? false}>
     <div className="mx-auto max-w-3xl space-y-3 p-3 pb-4" dir="rtl">
+      {/* توضیحات/راهنمای آزمون در صفحهٔ اول (جدای از راهنمای تک‌تک سؤال‌ها) */}
+      {idx === 0 && data.exam.description?.trim() && (
+        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm leading-7 text-sky-950">
+          <div className="mb-1 font-black text-sky-900">توضیحات آزمون</div>
+          <div className="whitespace-pre-wrap">{data.exam.description}</div>
+        </div>
+      )}
       {/* هدر */}
       <div className="sticky top-0 z-10 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -536,11 +684,13 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         <div className="mt-2 flex flex-wrap gap-1">
           {data.questions.map((qq, i) => (
             <button key={qq.id} onClick={() => go(i)}
+              disabled={!data.exam.allowBackwardNav && i < maxReachedIdxRef.current}
+              title={!data.exam.allowBackwardNav && i < maxReachedIdxRef.current ? 'بازگشت به سؤال‌های قبلی در این آزمون فعال نیست' : undefined}
               className={`h-11 w-11 rounded-lg text-sm font-bold ${
                 i === idx ? 'bg-sky-700 text-white'
                   : answered(qq.id) ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-slate-100 text-slate-600'
-              }`}>
+              } disabled:cursor-not-allowed disabled:opacity-45`}>
               {i + 1}
             </button>
           ))}
@@ -564,41 +714,63 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
               : ' در این آزمون پاسخ‌ها فقط پس از ذخیره در سامانه معتبرند؛ صفحه را نبندید تا ارسال انجام شود.'}
             {dirtyCount > 0 && <b> ({dirtyCount} پاسخ در صف ارسال است.)</b>}
           </p>
-          <button onClick={() => void doSubmit('MANUAL')} disabled={submitting}
+          <button onClick={() => void doSubmit('MANUAL')} disabled={submitting || saving || dirtyCount > 0}
             className="mt-2 rounded-lg bg-rose-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-            {submitting ? 'در حال ارسال…' : 'تلاش دوباره برای ارسال'}
+            {submitting ? 'در حال ارسال…' : saving || dirtyCount > 0 ? 'در انتظار ذخیرهٔ پاسخ‌ها…' : 'تلاش دوباره برای ارسال'}
+          </button>
+        </div>
+      )}
+
+      {consentBlock && (
+        <div role="alert" className="rounded-2xl border border-indigo-300 bg-indigo-50 p-3 text-sm text-indigo-900">
+          <div className="font-black">رضایت‌نامهٔ وب‌کم ثبت نشده است</div>
+          <p className="mt-1 leading-6">{consentBlock} تا وقتی رضایت ثبت نشود، ذخیرهٔ پاسخ و ارسال نهایی انجام نمی‌شود.</p>
+          <button onClick={() => { void grantConsent(); }} disabled={consentBusy}
+            className="mt-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            {consentBusy ? 'در حال ثبت…' : 'ثبت رضایت وب‌کم و ادامه'}
           </button>
         </div>
       )}
 
       {/* سؤال */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="mb-2 text-sm text-slate-500">نوع: {q.type} · بارم: {q.score}</div>
-        <div className="whitespace-pre-wrap text-sm font-medium text-slate-900">{q.stem}</div>
+        <div className="mb-2 text-sm text-slate-500">نوع: {QUESTION_TYPE_LABELS[q.type] ?? q.type} · بارم: {q.score}</div>
+        <QuestionRichText text={q.stem} media={q.media} className="text-sm font-medium text-slate-900" />
 
         {(q.type === 'MCQ_SINGLE' || q.type === 'TRUE_FALSE') && (
           <div className="mt-3 space-y-1.5">
-            {q.options.map(o => (
-              <label key={o.label} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm hover:bg-slate-50">
-                <input type="radio" name={`q${q.id}`}
-                  checked={ans?.kind === 'CHOICE' && ans.selected[0] === o.label}
-                  onChange={() => setChoice([o.label])} />
-                <span>{o.body}</span>
-              </label>
-            ))}
+            {q.options.map((o, oi) => {
+              // برچسب نمایش همواره الف..ح بر اساس ترتیب فعلی (حتی وقتی گزینه‌ها به‌هم‌ریخته‌اند)؛
+              // مقدار ذخیره‌شده در پاسخ همان label کاننیک است.
+              // درست/غلط برچسب فارسی خودش را دارد؛ اگر متن گزینه با حرف گزینه شروع شود («الف) …») حرف تکراری چاپ نمی‌شود
+              const letter = q.type === 'TRUE_FALSE' ? '' : optionLabelFa(String.fromCharCode(65 + oi));
+              const bodyHasLetter = letter !== '' && new RegExp(`^\\s*${letter}\\s*[\\)\\]\\-\\.:،]`).test(o.body);
+              return (
+                <label key={o.label} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm hover:bg-slate-50">
+                  <input type="radio" name={`q${q.id}`}
+                    checked={ans?.kind === 'CHOICE' && ans.selected[0] === o.label}
+                    onChange={() => setChoice([o.label])} />
+                  {letter !== '' && !bodyHasLetter && <span className="min-w-7 font-bold text-slate-500">{letter}</span>}
+                  <QuestionRichText text={o.body} className="text-sm" />
+                </label>
+              );
+            })}
           </div>
         )}
 
         {q.type === 'MCQ_MULTI' && (
           <div className="mt-3 space-y-1.5">
-            {q.options.map(o => {
+            {q.options.map((o, oi) => {
               const sel = ans?.kind === 'CHOICE' ? ans.selected : [];
+              const letter = optionLabelFa(String.fromCharCode(65 + oi));
+              const bodyHasLetter = new RegExp(`^\\s*${letter}\\s*[\\)\\]\\-\\.:،]`).test(o.body);
               return (
                 <label key={o.label} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-2 text-sm hover:bg-slate-50">
                   <input type="checkbox"
                     checked={sel.includes(o.label)}
                     onChange={e => setChoice(e.target.checked ? [...sel, o.label] : sel.filter(x => x !== o.label))} />
-                  <span>{o.body}</span>
+                  {!bodyHasLetter && <span className="min-w-7 font-bold text-slate-500">{letter}</span>}
+                  <QuestionRichText text={o.body} className="text-sm" />
                 </label>
               );
             })}
@@ -722,10 +894,19 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
         ) : <span />}
         <button
           onClick={async () => {
-            if (emptyCount > 0) {
+            if (submitting || saving || dirtyCount > 0) return;
+            // اطمینان از flush آخرین تغییر قبل از نمایش دیالوگ/ارسال (جلوگیری از پاسخِ ذخیره‌نشده)
+            const flushed = await flush();
+            if (!flushed || dirtyRef.current.size > 0) {
+              setToast('پاسخ‌های شما هنوز کامل ذخیره نشده‌اند؛ چند لحظه صبر کنید و دوباره ارسال را بزنید.');
+              return;
+            }
+            if (data.exam.allowReviewBeforeSubmit) {
               const ok = await askConfirm({
-                title: 'ارسال آزمون',
-                body: `${emptyCount} سؤال بی‌پاسخ است؛ ارسال شود؟`,
+                title: 'بازبینی پیش از ارسال',
+                body: emptyCount > 0
+                  ? `${emptyCount} سؤال از ${data.questions.length} بی‌پاسخ است. پس از ارسال امکان تغییر پاسخ نیست؛ آیا ارسال شود؟`
+                  : `همهٔ ${data.questions.length} سؤال پاسخ داده شده است. پس از ارسال امکان تغییر پاسخ نیست؛ آیا ارسال شود؟`,
                 confirmText: 'ارسال آزمون',
                 danger: true,
               });
@@ -733,9 +914,10 @@ export default function AttemptRunner({ attemptId }: { attemptId: number }) {
             }
             void doSubmit('MANUAL');
           }}
-          disabled={submitting}
+          disabled={submitting || saving || dirtyCount > 0}
+          title={dirtyCount > 0 || saving ? 'ابتدا صبر کنید تا پاسخ‌ها ذخیره شوند' : undefined}
           className="rounded-lg bg-emerald-700 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
-          {submitting ? 'در حال ارسال…' : 'ارسال آزمون'}
+          {submitting ? 'در حال ارسال…' : saving || dirtyCount > 0 ? 'در انتظار ذخیره…' : 'ارسال آزمون'}
         </button>
       </div>
     </div>

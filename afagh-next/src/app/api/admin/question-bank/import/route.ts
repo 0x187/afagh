@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { course_offerings, courses, online_exam_questions, question_bank_items, question_bank_options } from '@/db/schema';
+import { course_offerings, courses, departments, online_exam_questions, question_bank_items, question_bank_options } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { ALLOWED, isPrivileged, loadExamForUser, resolveExamUniversityId } from '@/lib/online-exam-access';
+import { isExamEditableStatus } from '@/lib/online-exam-status';
+import { readBodyWithLimit } from '@/lib/api-validation';
+import { guardedRateLimit } from '@/lib/rateLimit';
 import { assertCsrf } from '@/lib/security';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { auditChain } from '@/lib/audit-chain';
@@ -28,26 +31,36 @@ export async function POST(req: NextRequest) {
   try {
     const csrf = assertCsrf(req);
     if (csrf) return csrf;
-    const form = await req.formData();
 
-    // ورودی انبوه از داخل سازندهٔ آزمون: استاد هم مجاز است، مشروط بر اینکه
-    // صاحب آن آزمون باشد. بدون examId مسیر قدیمیِ مختصِ کارشناسان باقی است.
+    // احراز و بررسی نقش پیش از خواندن بدنهٔ چندمگابایتی در حافظه
     const user = await requireRole(ALLOWED);
+    // 🔒 سیاست امنیتی سؤال‌ها: واردسازی سؤال فقط برای استاد است و سؤال‌های ساخته‌شده
+    // متعلق به خودِ استاد ثبت می‌شوند — مدیر/کارشناس سؤال استاد را نمی‌سازد و نمی‌بیند.
+    if (isPrivileged(user)) {
+      return NextResponse.json({ ok: false, error: 'واردسازی سؤال فقط برای استاد در دسترس است (سیاست امنیتی سؤال‌ها).' }, { status: 403 });
+    }
+    const staff = await getStaffByUser(user.id);
+    if (!staff) return NextResponse.json({ ok: false, error: 'پروندهٔ استاد پیدا نشد.' }, { status: 400 });
+
+    const rl = await guardedRateLimit(`exam:import:u${user.id}`, 30, 60);
+    if (!rl.ok) return NextResponse.json({ ok: false, error: rl.error }, { status: 429 });
+    const rawBody = await readBodyWithLimit(req, MAX_BYTES + 512 * 1024);
+    if (!rawBody.ok) {
+      return NextResponse.json({ ok: false, error: rawBody.error }, { status: rawBody.status });
+    }
+    const form = await new Response(new Uint8Array(rawBody.buffer), {
+      headers: { 'content-type': req.headers.get('content-type') ?? '' },
+    }).formData();
+
+    const ownerStaffId: number | null = staff.id;
     const examId = Number(form.get('examId') ?? '') || null;
     let exam: Awaited<ReturnType<typeof loadExamForUser>> | null = null;
-    let ownerStaffId: number | null = null;
     if (examId) {
       exam = await loadExamForUser(user, examId);
-      if (exam.status !== 'DRAFT' && exam.status !== 'PENDING_APPROVAL') {
-        return NextResponse.json({ ok: false, error: 'آزمون منتشرشده قابل ویرایش نیست.' }, { status: 400 });
+      // فقط DRAFT قابل ویرایش است — PENDING_APPROVAL نیز منجمد است و نباید از مسیر ایمپورت تغییر کند.
+      if (!isExamEditableStatus(exam.status)) {
+        return NextResponse.json({ ok: false, error: 'فقط آزمون در وضعیت پیش‌نویس قابل ویرایش است؛ آزمون در انتظار تأیید یا منتشرشده منجمد است.' }, { status: 400 });
       }
-      if (!isPrivileged(user)) {
-        const staff = await getStaffByUser(user.id);
-        if (!staff) return NextResponse.json({ ok: false, error: 'پروندهٔ استاد پیدا نشد.' }, { status: 400 });
-        ownerStaffId = staff.id;
-      }
-    } else if (!isPrivileged(user)) {
-      return NextResponse.json({ ok: false, error: 'دسترسی مجاز نیست.' }, { status: 403 });
     }
 
     const file = form.get('file');
@@ -62,16 +75,26 @@ export async function POST(req: NextRequest) {
     }
 
     const buf = Buffer.from(await file.arrayBuffer());
-    const parsed = parseQuestionImport(file.name, buf);
+    // پیش‌فرض: بررسی خودکار همهٔ شیت‌ها. در صورت خاموش‌کردن تیک، یا تک‌شیت
+    // انتخاب‌شده یا نخستین شیت (رفتار قدیمی) خوانده می‌شود.
+    const allSheets = String(form.get('allSheets') ?? '1') !== '0';
+    const requestedSheet = String(form.get('sheet') ?? '').trim() || undefined;
+    const parsed = parseQuestionImport(file.name, buf,
+      allSheets ? undefined : (requestedSheet ? { sheet: requestedSheet } : { firstOnly: true }));
 
     if (parsed.headerErrors.length) {
       return NextResponse.json({ ok: false, error: parsed.headerErrors.join(' '), headerErrors: parsed.headerErrors }, { status: 400 });
+    }
+    // سقف تعداد سطر پیش از پارس/اعتبارسنجی کامل سلولها اعمال میشود.
+    if (parsed.total > MAX_IMPORT_ROWS) {
+      return NextResponse.json({ ok: false, error: `فایل ${parsed.total} سطر دارد؛ حداکثر ${MAX_IMPORT_ROWS} سؤال در هر فایل مجاز است.` }, { status: 400 });
     }
 
     const mode = String(form.get('mode') ?? 'preview');
     if (mode === 'preview') {
       const rows = parsed.rows.slice(0, 200).map(r => ({
         line: r.line,
+        sheet: r.sheet,
         ok: r.ok,
         errors: r.errors,
         type: r.preview.type,
@@ -81,6 +104,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         sheet: parsed.sheet,
+        sheetNames: parsed.sheetNames,
+        allSheets,
         total: parsed.total,
         okCount: parsed.rows.filter(r => r.ok).length,
         errorCount: parsed.rows.filter(r => !r.ok).length,
@@ -94,7 +119,7 @@ export async function POST(req: NextRequest) {
         ok: false,
         error: `${bad.length} سطر خطا دارد؛ ابتدا اصلاح کنید.`,
         errorCount: bad.length,
-        rows: bad.slice(0, 100).map(r => ({ line: r.line, errors: r.errors, stem: r.preview.stem })),
+        rows: bad.slice(0, 100).map(r => ({ line: r.line, sheet: r.sheet, errors: r.errors, stem: r.preview.stem })),
       }, { status: 400 });
     }
 
@@ -119,9 +144,26 @@ export async function POST(req: NextRequest) {
     const status = overrideStatus === 'APPROVED' ? 'APPROVED' as const : overrideStatus === 'DRAFT' ? 'DRAFT' as const : null;
 
     const courseRows = await db
-      .select({ id: courses.id, code: courses.code, title: courses.title })
+      .select({ id: courses.id, code: courses.code, title: courses.title, departmentId: courses.departmentId })
       .from(courses)
       .where(universityId ? or(eq(courses.universityId, universityId), isNull(courses.universityId)) : undefined);
+    const scopedDeptIds = [...new Set(courseRows.map(c => c.departmentId).filter((x): x is number => x != null))];
+    const deptRows = scopedDeptIds.length
+      ? await db
+        .select({ id: departments.id, departmentCode: departments.departmentCode, name: departments.name })
+        .from(departments)
+        .where(inArray(departments.id, scopedDeptIds))
+      : [];
+    const deptByCode = new Map<string, Set<number>>();
+    const deptByName = new Map<string, Set<number>>();
+    for (const d of deptRows) {
+      if (d.departmentCode) {
+        const k = norm(d.departmentCode);
+        deptByCode.set(k, new Set([...(deptByCode.get(k) ?? []), d.id]));
+      }
+      const nk = norm(d.name);
+      deptByName.set(nk, new Set([...(deptByName.get(nk) ?? []), d.id]));
+    }
     const byCode = new Map(courseRows.map(c => [norm(c.code), c.id]));
     const byTitle = new Map(courseRows.map(c => [norm(c.title), c.id]));
 
@@ -140,12 +182,11 @@ export async function POST(req: NextRequest) {
     });
     const duplicateInFile = valid.length - deduped.length;
 
-    // تکرار نسبت به بانک موجود (در حالت آزمون: همان دانشگاه + آیتم‌های مشترک NULL)
-    const bankScope = exam
-      ? (universityId != null
-          ? or(eq(question_bank_items.universityId, universityId), isNull(question_bank_items.universityId))
-          : isNull(question_bank_items.universityId))
-      : (universityId ? eq(question_bank_items.universityId, universityId) : isNull(question_bank_items.universityId));
+    // تکرار فقط نسبت به بانکِ خودِ همین استاد (هرگز dedup نباید سؤال همکار دیگر را
+    // به جای ساخت سؤال خودی به آزمون استاد وصل کند).
+    const bankScope = universityId
+      ? or(eq(question_bank_items.universityId, universityId), isNull(question_bank_items.universityId))
+      : isNull(question_bank_items.universityId);
     const stems = deduped.map(q => q.stem);
     const existing = stems.length
       ? await db
@@ -153,6 +194,8 @@ export async function POST(req: NextRequest) {
         .from(question_bank_items)
         .where(and(
           bankScope,
+          eq(question_bank_items.ownerStaffId, staff.id),
+          ne(question_bank_items.status, 'RETIRED'),
           inArray(question_bank_items.stem, stems),
         ))
       : [];
@@ -166,31 +209,63 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: `حداکثر ${MAX_IMPORT_ROWS} سؤال در هر فایل.` }, { status: 400 });
     }
 
+    // حل تمام ارجاع‌های درس/گروه «پیش از» تراکنش: یک سطر نامعتبر کل فایل را بی‌نوشت رد می‌کند
+    // (commit all-or-nothing، نه ثبت خاموش سطرهای سالم و دور ریختن بقیه).
     const unresolved: { line: number; message: string }[] = [];
-    const result = await db.transaction(async (tx) => {
-      let inserted = 0;
-      const insertedIds: number[] = [];
-      for (const q of toInsert) {
-        let courseId = formCourseId;
-        if (q.courseRef) {
+    const courseIdByQ = new Map<object, number | null>();
+    for (const q of toInsert) {
+      let courseId = formCourseId;
+      if (q.courseRef) {
+        if (q.courseGroupRef) {
+          // دروس به «کد گروه» هم حساسند: هم‌کدی در گروه‌های مختلف نباید به اشتباه وصل شود
+          const deptIds = deptByCode.get(norm(q.courseGroupRef)) ?? deptByName.get(norm(q.courseGroupRef));
+          if (!deptIds?.size) {
+            unresolved.push({ line: lineOf.get(q) ?? 0, message: `کد گروه «${q.courseGroupRef}» پیدا نشد.` });
+            continue;
+          }
+          const inGroup = courseRows.filter(c => c.departmentId != null && deptIds.has(c.departmentId));
+          const key = norm(q.courseRef);
+          courseId = inGroup.find(c => norm(c.code) === key)?.id
+            ?? inGroup.find(c => norm(c.title) === key)?.id ?? null;
+          if (!courseId) {
+            unresolved.push({ line: lineOf.get(q) ?? 0, message: `درس «${q.courseRef}» در گروه «${q.courseGroupRef}» پیدا نشد.` });
+            continue;
+          }
+        } else {
           courseId = byCode.get(norm(q.courseRef)) ?? byTitle.get(norm(q.courseRef)) ?? null;
           if (!courseId) {
             unresolved.push({ line: lineOf.get(q) ?? 0, message: `درس «${q.courseRef}» پیدا نشد.` });
             continue;
           }
         }
+      }
+      courseIdByQ.set(q as object, courseId);
+    }
+    if (unresolved.length) {
+      return NextResponse.json({
+        ok: false,
+        error: `${unresolved.length} سطر به دلیل درس/گروه ناشناخته رد شد؛ هیچ سطری ثبت نشد.`,
+        unresolved: unresolved.slice(0, 100),
+      }, { status: 400 });
+    }
+
+    const result = await db.transaction(async (tx) => {
+      let inserted = 0;
+      const insertedIds: number[] = [];
+      for (const q of toInsert) {
         const [item] = await tx.insert(question_bank_items).values({
           universityId,
-          courseId,
+          courseId: courseIdByQ.get(q as object) ?? formCourseId,
           ownerStaffId: ownerStaffId,
           type: q.type,
           stem: q.stem,
           stemFormat: 'MARKDOWN',
+          mediaJson: q.media?.length ? q.media : null,
           difficulty: q.difficulty,
           topicTags: q.topicTags,
           defaultScore: String(q.score),
           negativeScore: String(q.negativeScore),
-          partialCreditMode: 'PROPORTIONAL',
+          partialCreditMode: q.partialCreditMode ?? 'PROPORTIONAL',
           answerKeyJson: q.answerKey,
           explanation: q.explanation,
           status: status ?? q.status,
@@ -230,7 +305,10 @@ export async function POST(req: NextRequest) {
           const scores = await tx
             .select({ id: question_bank_items.id, defaultScore: question_bank_items.defaultScore })
             .from(question_bank_items)
-            .where(inArray(question_bank_items.id, wantedIds));
+            .where(and(
+              inArray(question_bank_items.id, wantedIds),
+              eq(question_bank_items.ownerStaffId, staff.id),
+            ));
           const scoreById = new Map(scores.map(s => [s.id, String(s.defaultScore ?? 1)]));
           const [maxRow] = await tx
             .select({ max: sql<number>`coalesce(max(${online_exam_questions.order}), -1)` })
@@ -238,7 +316,7 @@ export async function POST(req: NextRequest) {
             .where(eq(online_exam_questions.examId, exam.id));
           let order = Number(maxRow?.max ?? -1);
           for (const id of wantedIds) {
-            if (have.has(id)) continue;
+            if (have.has(id) || !scoreById.has(id)) continue;
             order++;
             await tx.insert(online_exam_questions).values({
               examId: exam.id, questionId: id, order, score: scoreById.get(id) ?? '1',

@@ -275,7 +275,7 @@ eq('ردیف تخفیف متغیر همیشه هست (حتی صفر)',
 eq('سایر تخفیفها در ردیفِ ثابتِ خود جمع میشوند',
   fixedSummaryGrid(buildTermSummary({ ...term, discountBreakdown: [
     { key: 'TUITION_ADJUST_INC', label: 'تعدیل افزایشی (سما)', amount: 7_000, source: 'LEDGER' as const },
-  ] }, 0)).find((c) => c.label === 'سایر تخفیفها (سما)')?.value, 7_000);
+  ] }, 0)).find((c) => c.label === 'سایر تخفیف‌ها (سما)')?.value, 7_000);
 eq('ماندهٔ قبلیِ صفر ردیفِ اضافه نمисازد',
   gridEmpty.filter((c) => c.label.includes('قبلی')).length, 0);
 eq('ماندهٔ قبلیِ غیرصفر ردیف میشود',

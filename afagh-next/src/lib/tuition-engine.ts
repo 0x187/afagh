@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, desc, eq, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   academic_terms, course_modes, course_offerings, courses, enrollments, student_ledger,
@@ -33,6 +33,7 @@ import { resolveTuitionRule } from './tuition-resolver';
 import { bucketCourseUnits, tuitionAppliesForMode } from './finance-rules';
 import { getSetting } from './settings';
 import { createLogger } from './logger';
+import { appendAudit } from '@/lib/audit';
 
 type FeeRuleRow = typeof tuition_rules.$inferSelect;
 
@@ -402,8 +403,24 @@ export async function computeCourseTuitionForTerms(
 export async function chargeTermTuition(
   studentId: number,
   termId: number,
-  opts?: { includeFixed?: boolean },
-): Promise<{ charged: number; totalTuition: number }> {
+  opts?: {
+    includeFixed?: boolean;
+    referenceId?: number | null;
+    formulaTitle?: string | null;
+    actorUserId?: number | null;
+    auditAction?: string;
+  },
+): Promise<{ charged: number; totalTuition: number; ledgerId?: number | null; skipped?: 'NO_SPECIAL_RULE' | 'EXEMPT' }> {
+  // وضعیت مرخصی/انصراف: فرمولِ تعریفشده در پنل مالی، تکمنبعِ صدور فاکتور است.
+  // انصراف بدون قاعده نباید به شارژ عادی سقوط کند (بدون برداشت خودکار).
+  const { getSpecialTermStatus, resolveSpecialTermCharge, chargeLeaveWithdrawalTuition } = await import('./leave-tuition-charge');
+  if (await getSpecialTermStatus(studentId, termId)) {
+    const special = await resolveSpecialTermCharge(studentId, termId);
+    if (!special) return { charged: 0, totalTuition: 0, skipped: 'NO_SPECIAL_RULE' };
+    const res = await chargeLeaveWithdrawalTuition(studentId, termId, opts?.actorUserId);
+    return { charged: res.charged, totalTuition: res.totalTuition, ledgerId: res.ledgerId };
+  }
+
   const t = await computeTermTuition(studentId, termId, opts);
   // 🔒 منفی هرگز بی‌صدا صفر نمی‌شود: هشدار می‌ماند تا علت (تخفیف/پوششِ بیش‌ازحد) بررسی شود.
   if (t.totalTuition < 0) {
@@ -419,11 +436,12 @@ export async function chargeTermTuition(
   const subjectNote = t.subjectFeesTotal !== 0
     ? ` + موضوعی ${t.subjectFeesTotal > 0 ? '+' : ''}${t.subjectFeesTotal.toLocaleString('fa-IR')}`
     : '';
-  const desc = `شهریهٔ ترم «${term?.title ?? termId}» — ثابت ${t.fixedTuitionAfterCoeff.toLocaleString('fa-IR')} + متغیر ${t.variableTuitionAfterCoeff.toLocaleString('fa-IR')}${subjectNote}${coeffNote}`;
+  const formulaNote = opts?.formulaTitle ? ` — فرمول «${opts.formulaTitle}»` : '';
+  const desc = `شهریهٔ ترم «${term?.title ?? termId}» — ثابت ${t.fixedTuitionAfterCoeff.toLocaleString('fa-IR')} + متغیر ${t.variableTuitionAfterCoeff.toLocaleString('fa-IR')}${subjectNote}${coeffNote}${formulaNote}`;
 
-  // 🔒 اتمیک: انتخاب-قفل-به‌روزرسانی/درج در یک تراکنش واحد با FOR UPDATE تا
-  // شارژ همزمانِ یک ترم دو ردیف نسازد (بک‌استاپ: ایندکس یکتای جزئی
-  // uq_student_ledger_tuition_charge). universityId همیشه ست می‌شود.
+  // 🔒 اتمیک: قفل FOR UPDATE روی ردیف موجود + ON CONFLICT DO UPDATE هنگام درج
+  // روی ایندکس جزئی uq_student_ledger_tuition_charge (بدون catching 23505 داخل
+  // تراکنش، چون PostgreSQL پس از خطای unique تراکنش را aborted میکند).
   return db.transaction(async (tx) => {
     const [stu] = await tx.select({ universityId: students.universityId, studyingMode: students.studyingMode })
       .from(students).where(eq(students.id, studentId)).limit(1);
@@ -456,51 +474,51 @@ export async function chargeTermTuition(
           .set({ amount: '0', description: descExempt })
           .where(eq(student_ledger.id, existing.id));
       }
-      return { charged: 0, totalTuition: 0 };
+      return { charged: 0, totalTuition: 0, skipped: 'EXEMPT' };
     }
 
     // چیزی برای شارژ نیست و پیش‌تر هم شارژی ثبت نشده → هیچ کاری لازم نیست
     if (amount === 0 && !existing) return { charged: 0, totalTuition: t.totalTuition };
 
+    let ledgerId: number;
     // نکته: اگر amount صفر شد ولی شارژ قبلی وجود دارد، باید «صفر» شود.
     if (existing) {
+      ledgerId = existing.id;
       await tx.update(student_ledger)
-        .set({ amount: String(amount), description: desc })
+        .set({ amount: String(amount), description: desc, referenceId: opts?.referenceId ?? null })
         .where(eq(student_ledger.id, existing.id));
     } else {
-      try {
-        await tx.insert(student_ledger).values({
-          universityId: stu.universityId,
-          studentId,
-          termId,
-          transactionType: 'TUITION_CHARGE',
-          amount: String(amount),
-          description: desc,
-        });
-      } catch (e: any) {
-        // رقابت همزمانِ نادر (بک‌استاپ یکتا): ردیفِ برنده را به‌روز کن.
-        const msg = String(e?.message ?? e);
-        if ((e as { code?: string })?.code === '23505' || msg.toLowerCase().includes('duplicate key')) {
-          const [winner] = await tx
-            .select({ id: student_ledger.id })
-            .from(student_ledger)
-            .where(and(
-              eq(student_ledger.studentId, studentId),
-              eq(student_ledger.termId, termId),
-              eq(student_ledger.transactionType, 'TUITION_CHARGE'),
-            ))
-            .limit(1)
-            .for('update');
-          if (!winner) throw e;
-          await tx.update(student_ledger)
-            .set({ amount: String(amount), description: desc })
-            .where(eq(student_ledger.id, winner.id));
-        } else {
-          throw e;
-        }
-      }
+      const [ins] = await tx.insert(student_ledger).values({
+        universityId: stu.universityId,
+        studentId,
+        termId,
+        transactionType: 'TUITION_CHARGE',
+        amount: String(amount),
+        description: desc,
+        referenceId: opts?.referenceId ?? null,
+      }).onConflictDoUpdate({
+        target: [student_ledger.studentId, student_ledger.termId, student_ledger.transactionType],
+        targetWhere: sql`"transactionType" = 'TUITION_CHARGE'`,
+        set: { amount: String(amount), description: desc, referenceId: opts?.referenceId ?? null },
+      }).returning({ id: student_ledger.id });
+      ledgerId = ins.id;
     }
-    return { charged: amount, totalTuition: t.totalTuition };
+
+    await appendAudit(tx, {
+      actorUserId: opts?.actorUserId ?? null,
+      action: opts?.auditAction ?? 'FINANCE_TUITION_CHARGED',
+      entityType: 'student_ledger',
+      entityId: ledgerId,
+      details: JSON.stringify({
+        studentId, termId, amount,
+        referenceId: opts?.referenceId ?? null,
+        formulaTitle: opts?.formulaTitle ?? null,
+        fixedTuitionAfterCoeff: t.fixedTuitionAfterCoeff,
+        variableTuitionAfterCoeff: t.variableTuitionAfterCoeff,
+        totalTuition: t.totalTuition,
+      }),
+    });
+    return { charged: amount, totalTuition: t.totalTuition, ledgerId };
   });
 }
 

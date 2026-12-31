@@ -13,7 +13,7 @@ export default async function ProfessorThesisRequestsPage() {
       <PanelHero
         tone="indigo"
         icon="📑"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="درخواست‌های راهنمایی"
         subtitle="ظرفیت راهنمایی خود را می‌بینید؛ درخواست‌های پایان‌نامه/رساله را تأیید/رد کنید، برای اصلاح به دانشجو ارجاع دهید یا عنوان را ویرایش کنید."
       />

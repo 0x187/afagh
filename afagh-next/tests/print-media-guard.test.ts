@@ -235,5 +235,30 @@ ok(/padding:\s*0\s*!important/.test(parentReset),
 ok(/gap:\s*0\s*!important/.test(parentReset) && /max-width:\s*none\s*!important/.test(parentReset),
   'door-sign-print: فاصله و سقفِ عرضِ والدِ <main> در چاپ حذف میشود');
 
+// ── ۸) استاندارد کارت‌های برنامهٔ کلاسی (سردر + جدول هفتگی) ───────────────
+// ۸-۱) ساعتِ شروع/پایان روی کارت چاپ نمی‌شود — جایگاه کارت روی محور زمان آن را
+// نشان می‌دهد؛ نه در پوستر و نه در جدول هفتگی.
+ok(!/\.ds-h(?![\w-])/.test(doorCss) && !/className="ds-h"/.test(doorSignTsx),
+  'door-sign-print: کلاس/قاعدهٔ ساعت (.ds-h) از کارت‌ها حذف شده است');
+ok(!doorSignTsx.includes("'full'") && /type DoorSignDetail = 'title' \| 'prof';/.test(doorSignTsx),
+  'door-sign-print: حالت جزئیات فقط دو حالته است (title | prof) — ساعت حذف شد');
+ok(!doorSignTsx.includes('– {fa(e.endTime)}'),
+  'door-sign-print: متن بازهٔ ساعت روی کارت رندر نمی‌شود');
+ok(doorSignTsx.includes('professorCalendarDayWeights') && doorSignTsx.includes('professorCalendarDayShare'),
+  'door-sign-print: وزن روزها از layoutProfessorCalendarDay خوانده می‌شود');
+ok(doorSignTsx.includes('gridTemplateRows: `9mm ${dayWeights.map'),
+  'door-sign-print: مدل ب ارتفاع سطرِ هر روز را به وزن همان روز می‌دهد');
+ok(doorSignTsx.includes('gridTemplateColumns: `13.5mm ${dayWeights.map'),
+  'door-sign-print: مدل الف عرض ستونِ هر روز را به وزن همان روز می‌دهد');
+ok((doorSignTsx.match(/<WeekBadge weekType=\{e\.weekType\} \/>/g) ?? []).length >= 2,
+  'door-sign-print: نشان زوج/فرد در هر دو مدل A و B رندر می‌شود');
+const gridTsx = readFileSync(path.join(ROOT, 'src', 'app', 'professor', 'professor-calendar-grid.tsx'), 'utf8');
+ok(!gridTsx.includes('prof-door-time') && !globalsCssNoComments.includes('.prof-door-time'),
+  'جدول هفتگی: ساعت از کارت چاپی (prof-door-time) حذف شده است');
+ok(gridTsx.includes('professorCalendarDayWeights') && gridTsx.includes('calc(var(--cal-row) * ${dayWeights['),
+  'جدول هفتگی: ارتفاع سطرِ هر روز به وزن همان روز وابسته است');
+ok(/prof-print-meta[^>]*>\{placeTitle\}/.test(gridTsx),
+  'جدول هفتگی: متادیتای چاپی بدون ساعت، فقط مکان/استاد + نشان زوج‌فرد است');
+
 console.log(`\nprint-media-guard: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

@@ -98,7 +98,7 @@ for (const parts of hot) {
   const p = path.join(SRC, ...parts);
   const src = readFileSync(p, 'utf8');
   const tags = linkTags(src);
-  ok(tags.length > 0 && tags.every(t => /prefetch\s*=\s*\{\s*false\s*\}/.test(t)),
+  ok(tags.every(t => /prefetch\s*=\s*\{\s*false\s*\}/.test(t)), // صفر لینک هم قبول است (مثلاً HeaderActions که عمداً لینکی ندارد)
     `${parts.join('/')}: ${tags.length} لینک، همگی prefetch={false}`);
 }
 

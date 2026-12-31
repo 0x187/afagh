@@ -109,7 +109,7 @@ const BALANCE_LEDGER_JOIN = `LEFT JOIN LATERAL (
 const LEDGER_FIELDS: ReportField[] = [
   { key: 'studentCode', title: 'شمارهٔ دانشجویی', sql: `s."studentCode"`, type: 'text', filterable: true, ops: ['eq', 'like'], groupable: true },
   { key: 'studentName', title: 'نام دانشجو', sql: `u."firstName" || ' ' || u."lastName"`, type: 'text', filterable: true, ops: ['like'] },
-  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCode"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
+  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCodeEnc"`, type: 'text', filterable: true, ops: ['eq', 'in', 'isnull', 'notnull'] },
   { key: 'major', title: 'رشته', sql: `m.name`, type: 'text', filterable: true, ops: ['like'], groupable: true },
   { key: 'degree', title: 'مقطع', sql: `d.title`, type: 'text', filterable: true, ops: ['like'], groupable: true },
   { key: 'entryYear', title: 'سال ورود', sql: `s."entryYear"`, type: 'number', format: 'YEAR', filterable: true, ops: ['eq', 'gte', 'lte', 'between'], groupable: true },
@@ -140,7 +140,7 @@ const LEDGER_FIELDS: ReportField[] = [
 const BALANCE_FIELDS: ReportField[] = [
   { key: 'studentCode', title: 'شمارهٔ دانشجویی', sql: `s."studentCode"`, type: 'text', filterable: true, ops: ['eq', 'like'], groupable: true },
   { key: 'studentName', title: 'نام دانشجو', sql: `u."firstName" || ' ' || u."lastName"`, type: 'text', filterable: true, ops: ['like'], groupable: true },
-  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCode"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
+  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCodeEnc"`, type: 'text', filterable: true, ops: ['eq', 'in', 'isnull', 'notnull'] },
   { key: 'major', title: 'رشته', sql: `m.name`, type: 'text', filterable: true, ops: ['like'], groupable: true },
   { key: 'degree', title: 'مقطع', sql: `d.title`, type: 'text', filterable: true, ops: ['like'], groupable: true },
   { key: 'entryYear', title: 'سال ورود', sql: `s."entryYear"`, type: 'number', format: 'YEAR', filterable: true, ops: ['eq', 'gte', 'lte', 'between'], groupable: true },
@@ -169,7 +169,7 @@ const PAYMENT_FIELDS: ReportField[] = [
   { key: 'payerMobile', title: 'موبایل پرداخت‌کننده', sql: `pt."payerMobile"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
   { key: 'studentCode', title: 'شمارهٔ دانشجویی', sql: `s."studentCode"`, type: 'text', filterable: true, ops: ['eq', 'like'], groupable: true },
   { key: 'studentName', title: 'نام دانشجو', sql: `u."firstName" || ' ' || u."lastName"`, type: 'text', filterable: true, ops: ['like'] },
-  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCode"`, type: 'text', filterable: true, ops: ['eq', 'like'] },
+  { key: 'nationalCode', title: 'کد ملی', sql: `u."nationalCodeEnc"`, type: 'text', filterable: true, ops: ['eq', 'in', 'isnull', 'notnull'] },
   { key: 'major', title: 'رشته', sql: `m.name`, type: 'text', filterable: true, ops: ['like'], groupable: true },
   { key: 'termCode', title: 'نیمسال', sql: `t."termCode"`, type: 'text', filterable: true, ops: ['eq', 'in'], ref: 'terms', groupable: true },
   { key: 'description', title: 'شرح', sql: `pt.description`, type: 'text', filterable: true, ops: ['like'] },

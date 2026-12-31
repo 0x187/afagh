@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
+import SubHeader from '@/components/SubHeader';
 import { and, desc, eq, exists, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import {
@@ -18,6 +19,7 @@ import { requireRoleOrPermission } from '@/lib/permissions-enforcer';
 import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/university-scope';
 import { fullNameCond, normCol } from '@/lib/persian-search';
 import { maskNationalCode } from '@/lib/pii-mask';
+import { decryptPii, normalizePiiValue, usersNcSearchBlind } from '@/lib/pii';
 import { currentExpertFilters, scopedMajorIds, type ExpertScopeFilters } from '@/lib/expert-scope';
 import { STUDENT_STATUS_FA } from '@/lib/student-labels';
 import {
@@ -292,14 +294,20 @@ export default async function AdminAdvancedSearchPage({
           conds.push(likeCond(normCol(students.studentCode), plan.codePattern));
         }
         if (plan.nationalIdPattern) {
-          conds.push(likeCond(normCol(users.nationalCode), plan.nationalIdPattern));
+          const nidBlind = usersNcSearchBlind(plan.nationalId);
+          conds.push(nidBlind
+            ? eq(users.nationalCodeBlindIndex, nidBlind)
+            : sql`1 = 0`);
         }
 
         const qParts: SQL[] = [];
         const qName = fullNameCond(users.firstName, users.lastName, plan.q);
         if (qName) qParts.push(qName);
         if (plan.qCodePattern) qParts.push(likeCond(normCol(students.studentCode), plan.qCodePattern));
-        if (plan.qNationalIdPattern) qParts.push(likeCond(normCol(users.nationalCode), plan.qNationalIdPattern));
+        if (plan.qNationalIdPattern) {
+          const qBlind = usersNcSearchBlind(plan.q);
+          if (qBlind) qParts.push(eq(users.nationalCodeBlindIndex, qBlind));
+        }
         if (qParts.length) conds.push(qParts.length === 1 ? qParts[0] : or(...qParts)!);
 
         if (plan.facultyId !== null) conds.push(eq(majors.facultyId, plan.facultyId));
@@ -313,7 +321,7 @@ export default async function AdminAdvancedSearchPage({
             studentCode: students.studentCode,
             firstName: users.firstName,
             lastName: users.lastName,
-            nationalCode: users.nationalCode,
+            nationalCodeEnc: users.nationalCodeEnc,
             entryYear: students.entryYear,
             status: students.status,
             majorName: majors.name,
@@ -335,7 +343,7 @@ export default async function AdminAdvancedSearchPage({
           id: r.id,
           studentCode: r.studentCode,
           fullName: `${r.firstName || ''} ${r.lastName || ''}`.trim() || '—',
-          nationalCodeMasked: maskNationalCode(r.nationalCode),
+          nationalCodeMasked: maskNationalCode(decryptPii(r.nationalCodeEnc)),
           majorName: r.majorName,
           facultyName: r.facultyName,
           degreeTitle: r.degreeTitle,
@@ -436,7 +444,10 @@ export default async function AdminAdvancedSearchPage({
           )!);
         }
         if (plan.nationalIdPattern) {
-          conds.push(likeCond(normCol(users.nationalCode), plan.nationalIdPattern));
+          const nidBlind = usersNcSearchBlind(plan.nationalId);
+          conds.push(nidBlind
+            ? eq(users.nationalCodeBlindIndex, nidBlind)
+            : sql`1 = 0`);
         }
 
         const qParts: SQL[] = [];
@@ -446,7 +457,10 @@ export default async function AdminAdvancedSearchPage({
           qParts.push(likeCond(normCol(staff.staffCode), plan.qCodePattern));
           qParts.push(likeCond(normCol(staff.personnelNo), plan.qCodePattern));
         }
-        if (plan.qNationalIdPattern) qParts.push(likeCond(normCol(users.nationalCode), plan.qNationalIdPattern));
+        if (plan.qNationalIdPattern) {
+          const qBlind = usersNcSearchBlind(plan.q);
+          if (qBlind) qParts.push(eq(users.nationalCodeBlindIndex, qBlind));
+        }
         if (qParts.length) conds.push(qParts.length === 1 ? qParts[0] : or(...qParts)!);
 
         if (plan.facultyId !== null) {
@@ -465,7 +479,7 @@ export default async function AdminAdvancedSearchPage({
             personnelNo: staff.personnelNo,
             firstName: users.firstName,
             lastName: users.lastName,
-            nationalCode: users.nationalCode,
+            nationalCodeEnc: users.nationalCodeEnc,
             academicRank: staff.academicRank,
             degree: staff.degree,
             fieldMain: staff.fieldMain,
@@ -488,7 +502,7 @@ export default async function AdminAdvancedSearchPage({
           staffCode: r.staffCode,
           personnelNo: r.personnelNo,
           fullName: `${r.firstName || ''} ${r.lastName || ''}`.trim() || '—',
-          nationalCodeMasked: maskNationalCode(r.nationalCode),
+          nationalCodeMasked: maskNationalCode(decryptPii(r.nationalCodeEnc)),
           academicRank: r.academicRank,
           degree: r.degree,
           fieldMain: r.fieldMain,
@@ -581,43 +595,35 @@ export default async function AdminAdvancedSearchPage({
 
   return (
     <div dir="rtl" className="space-y-4">
-      <div className="overflow-hidden rounded-2xl border border-indigo-900/20 bg-gradient-to-l from-indigo-800 via-indigo-700 to-slate-900 p-4 text-white shadow-lg sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-lg font-black sm:text-xl">
-              <span aria-hidden>🔎</span>
-              <span>جستجوی پیشرفتهٔ یکپارچه</span>
-            </h1>
-            <p className="mt-1 text-xs leading-5 text-indigo-50/90">
-              جستجوی ترکیبی در دانشجویان، دروس و استادان — محدود به دانشگاه فعال «{uni.title}».
-            </p>
-          </div>
-          <span className="rounded-full bg-white/15 px-2.5 py-1 text-2xs font-bold ring-1 ring-inset ring-white/25">
-            {uni.title}
-          </span>
-        </div>
-
-        <nav aria-label="نوع موجودیت" className="mt-4 flex flex-wrap gap-1.5">
-          {ADVANCED_SEARCH_ENTITIES.map((entity: AdvancedSearchEntity) => {
-            const active = plan.entity === entity;
-            return (
-              <Link
-                key={entity}
-                href={hrefWith({ entity })}
-                prefetch={false}
-                aria-current={active ? 'page' : undefined}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                  active
-                    ? 'bg-white text-indigo-800 shadow-sm'
-                    : 'bg-white/10 text-white hover:bg-white/20'
-                }`}
-              >
-                {ENTITY_LABELS[entity]}
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+      <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        title={<><span aria-hidden>🔎</span> جستجوی پیشرفتهٔ یکپارچه</>}
+        subtitle={<>جستجوی ترکیبی در دانشجویان، دروس و استادان — محدود به دانشگاه فعال «{uni.title}».</>}
+        meta={<span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-2xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{uni.title}</span>}
+        controls={(
+          <nav aria-label="نوع موجودیت" className="flex flex-wrap gap-1.5">
+            {ADVANCED_SEARCH_ENTITIES.map((entity: AdvancedSearchEntity) => {
+              const active = plan.entity === entity;
+              return (
+                <Link
+                  key={entity}
+                  href={hrefWith({ entity })}
+                  prefetch={false}
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex min-h-[44px] items-center rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                    active
+                      ? 'bg-indigo-700 text-white shadow-sm'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {ENTITY_LABELS[entity]}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+      />
 
       <div className="card space-y-3 p-4">
         <form action="/admin/search" method="get" className="space-y-3">
@@ -801,11 +807,11 @@ export default async function AdminAdvancedSearchPage({
                 <tbody>
                   {studentRows.map(r => (
                     <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
-                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
+                      <th scope="row" className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
                         <Link href={`/admin/students?f_code=${encodeURIComponent(r.studentCode)}`} prefetch={false} className="text-indigo-700 hover:underline dark:text-indigo-300">
                           {r.fullName}
                         </Link>
-                      </td>
+                      </th>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.studentCode}</td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.nationalCodeMasked || '—'}</td>
                       <td className="px-3 py-2">{r.degreeTitle || '—'}</td>
@@ -836,7 +842,7 @@ export default async function AdminAdvancedSearchPage({
                 <tbody>
                   {courseRows.map(r => (
                     <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
-                      <td className="px-3 py-2 font-mono" dir="ltr">{r.code}</td>
+                      <th scope="row" className="px-3 py-2 font-mono font-normal" dir="ltr">{r.code}</th>
                       <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
                         <Link href="/admin/curriculum" prefetch={false} className="text-indigo-700 hover:underline dark:text-indigo-300">
                           {r.title}
@@ -870,11 +876,11 @@ export default async function AdminAdvancedSearchPage({
                 <tbody>
                   {professorRows.map(r => (
                     <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50">
-                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
+                      <th scope="row" className="px-3 py-2 font-bold text-slate-800 dark:text-slate-100">
                         <Link href="/admin/staff" prefetch={false} className="text-indigo-700 hover:underline dark:text-indigo-300">
                           {r.fullName}
                         </Link>
-                      </td>
+                      </th>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.staffCode}</td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.personnelNo || '—'}</td>
                       <td className="px-3 py-2 font-mono" dir="ltr">{r.nationalCodeMasked || '—'}</td>

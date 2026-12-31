@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 
 interface PlanData {
   published: boolean;
@@ -48,25 +49,12 @@ export default function PlanView({ offeringId, data }: { offeringId: number; dat
 
   return (
     <div className="space-y-5 font-sans">
-      <div className="bg-gradient-to-l from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-emerald-400 text-slate-950">
-              طرح درس منتشرشده
-            </span>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1"><span aria-hidden="true">📋</span> طرح درس ارائه‌شده توسط استاد</h1>
-            <p className="text-xs text-indigo-200 mt-1">
-              {faNum(data.sessions.length)} جلسه · جمع بارم: {faNum(weightsSum)} از ۱۰۰
-            </p>
-          </div>
-          <Link prefetch={false}
-            href="/student/schedule"
-            className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition"
-          >
-            بازگشت به برنامه هفتگی
-          </Link>
-        </div>
-      </div>
+      <SubHeader
+        eyebrow={<span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-2xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">طرح درس منتشرشده</span>}
+        title={<><span aria-hidden="true">📋</span> طرح درس ارائه‌شده توسط استاد</>}
+        meta={`${faNum(data.sessions.length)} جلسه · جمع بارم: ${faNum(weightsSum)} از ۱۰۰`}
+        actions={[{ shortLabel: 'برنامه هفتگی', fullLabel: 'بازگشت به برنامه هفتگی', icon: '←', href: '/student/schedule' }]}
+      />
 
       {(data.plan?.objectives || data.plan?.resources) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -99,7 +99,7 @@ export default async function AdminEvaluationsPage({
               <a
                 key={key}
                 href={`/admin/evaluations?tab=${key}`}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-lg min-h-[36px] px-3 py-1.5 text-xs font-bold transition ${
                   active ? 'bg-indigo-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -118,11 +118,11 @@ export default async function AdminEvaluationsPage({
           <form action={createEvaluationPeriodAction} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
             <label className="space-y-1 text-xs font-bold text-slate-700">
               <span className="block">عنوان دوره</span>
-              <input name="title" required placeholder="مثلاً ارزشیابی نیمسال ۴۰۴۲" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              <input name="title" required placeholder="مثلاً ارزشیابی نیمسال ۴۰۴۲" className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" />
             </label>
             <label className="space-y-1 text-xs font-bold text-slate-700">
               <span className="block">ترم</span>
-              <select name="termId" required defaultValue={terms[0]?.id ?? ''} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+              <select name="termId" required defaultValue={terms[0]?.id ?? ''} className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs">
                 {terms.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
               </select>
             </label>
@@ -139,7 +139,7 @@ export default async function AdminEvaluationsPage({
                 <input type="checkbox" name="isActive" defaultChecked className="rounded border-slate-300" />
                 فعال
               </label>
-              <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">
+              <button className="rounded-lg bg-indigo-800 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">
                 ساخت دوره
               </button>
             </div>
@@ -168,7 +168,7 @@ export default async function AdminEvaluationsPage({
                       const inside = p.startDate != null && p.endDate != null && now >= p.startDate && now <= p.endDate;
                       return (
                         <tr key={p.id} className="border-b last:border-0">
-                          <td className="p-2 font-bold text-slate-800">{p.title}</td>
+                          <th scope="row" className="p-2 font-bold text-slate-800">{p.title}</th>
                           <td className="p-2 text-slate-600">{p.termTitle ?? '—'}</td>
                           <td className="p-2 text-slate-600">{fmt(p.startDate)}</td>
                           <td className="p-2 text-slate-600">{fmt(p.endDate)}</td>
@@ -185,7 +185,7 @@ export default async function AdminEvaluationsPage({
                             <div className="flex gap-1">
                               <form action={toggleEvaluationPeriodAction} className="inline">
                                 <input type="hidden" name="id" value={p.id} />
-                                <button className="rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">
+                                <button className="rounded-lg bg-slate-100 min-h-[36px] px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">
                                   {p.isActive === 1 ? 'غیرفعال کن' : 'فعال کن'}
                                 </button>
                               </form>
@@ -212,18 +212,18 @@ export default async function AdminEvaluationsPage({
           <form action={createEvaluationFormAction} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
             <label className="space-y-1 text-xs font-bold text-slate-700">
               <span className="block">عنوان فرم</span>
-              <input name="title" required placeholder="مثلاً ارزشیابی استاد" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              <input name="title" required placeholder="مثلاً ارزشیابی استاد" className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" />
             </label>
             <label className="space-y-1 text-xs font-bold text-slate-700">
               <span className="block">هدف فرم</span>
-              <select name="targetType" required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+              <select name="targetType" required className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs">
                 {Object.entries(EVALUATION_TARGET_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
                 ))}
               </select>
             </label>
             <div className="flex items-end">
-              <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">ساخت فرم</button>
+              <button className="rounded-lg bg-indigo-800 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">ساخت فرم</button>
             </div>
           </form>
 
@@ -248,7 +248,7 @@ export default async function AdminEvaluationsPage({
                   </div>
                   <form action={deleteEvaluationFormAction}>
                     <input type="hidden" name="formId" value={form.id} />
-                    <button className="rounded-lg bg-red-50 px-2 py-1 text-2xs font-bold text-red-700 hover:bg-red-100">حذف فرم</button>
+                    <button className="rounded-lg bg-red-50 min-h-[36px] px-2 py-1 text-2xs font-bold text-red-700 hover:bg-red-100">حذف فرم</button>
                   </form>
                 </div>
 
@@ -269,7 +269,7 @@ export default async function AdminEvaluationsPage({
                         <tr><td className="p-2 text-slate-500" colSpan={5}>سؤالی ثبت نشده است.</td></tr>
                       ) : form.questions.map((q) => (
                         <tr key={q.id} className="border-b last:border-0 align-top">
-                          <td className="p-2 text-slate-800">{q.questionText}</td>
+                          <th scope="row" className="p-2 text-slate-800 font-normal">{q.questionText}</th>
                           <td className="p-2 text-slate-600">{questionTypeLabel(q.questionType ?? '')}</td>
                           <td className="p-2 text-slate-600">{faDigits(String(q.weight ?? '۱'))}</td>
                           <td className="p-2 text-slate-600">
@@ -278,7 +278,7 @@ export default async function AdminEvaluationsPage({
                           <td className="p-2">
                             <form action={deleteEvaluationQuestionAction}>
                               <input type="hidden" name="questionId" value={q.id} />
-                              <button className="rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">حذف</button>
+                              <button className="rounded-lg bg-slate-100 min-h-[36px] px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">حذف</button>
                             </form>
                           </td>
                         </tr>
@@ -291,11 +291,11 @@ export default async function AdminEvaluationsPage({
                   <input type="hidden" name="formId" value={form.id} />
                   <label className="space-y-1 text-2xs font-bold text-slate-700 lg:col-span-2">
                     <span className="block">متن سؤال</span>
-                    <input name="questionText" required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" placeholder="متن سؤال" />
+                    <input name="questionText" required className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" placeholder="متن سؤال" />
                   </label>
                   <label className="space-y-1 text-2xs font-bold text-slate-700">
                     <span className="block">نوع سؤال</span>
-                    <select name="questionType" defaultValue="SCALE" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                    <select name="questionType" defaultValue="SCALE" className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs">
                       {Object.entries(QUESTION_TYPE_LABELS).map(([value, label]) => (
                         <option key={value} value={value}>{label}</option>
                       ))}
@@ -303,18 +303,18 @@ export default async function AdminEvaluationsPage({
                   </label>
                   <label className="space-y-1 text-2xs font-bold text-slate-700">
                     <span className="block">وزن</span>
-                    <input name="weight" defaultValue="1" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                    <input name="weight" defaultValue="1" className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" />
                   </label>
                   <label className="space-y-1 text-2xs font-bold text-slate-700">
                     <span className="block">ترتیب</span>
-                    <input name="orderIndex" placeholder="اختیاری" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+                    <input name="orderIndex" placeholder="اختیاری" className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" />
                   </label>
                   <div className="flex items-end">
-                    <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">افزودن سؤال</button>
+                    <button className="rounded-lg bg-indigo-800 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">افزودن سؤال</button>
                   </div>
                   <label className="space-y-1 text-2xs font-bold text-slate-700 sm:col-span-2 lg:col-span-6">
                     <span className="block">گزینه‌ها (برای چندگزینه‌ای/طیفی؛ هر خط: برچسب|امتیاز)</span>
-                    <textarea name="options" rows={3} className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" placeholder={'خیلی کم|1\nکم|2\nمتوسط|3\nزیاد|4\nخیلی زیاد|5'} />
+                    <textarea name="options" rows={3} className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" placeholder={'خیلی کم|1\nکم|2\nمتوسط|3\nزیاد|4\nخیلی زیاد|5'} />
                   </label>
                 </form>
               </div>
@@ -328,7 +328,7 @@ export default async function AdminEvaluationsPage({
           <form action={createFormAssignmentAction} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-5">
             <label className="space-y-1 text-xs font-bold text-slate-700">
               <span className="block">فرم</span>
-              <select name="formId" required className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+              <select name="formId" required className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs">
                 <option value="">انتخاب فرم</option>
                 {bank.forms.map((f) => (
                   <option key={f.id} value={f.id}>{f.title} ({targetLabel(f.targetType ?? '')})</option>
@@ -337,7 +337,7 @@ export default async function AdminEvaluationsPage({
             </label>
             <label className="space-y-1 text-xs font-bold text-slate-700">
               <span className="block">گروه آموزشی (اختیاری)</span>
-              <select name="departmentId" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+              <select name="departmentId" className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs">
                 <option value="">همه گروه‌ها</option>
                 {bank.departments.map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
@@ -346,14 +346,14 @@ export default async function AdminEvaluationsPage({
             </label>
             <label className="space-y-1 text-xs font-bold text-slate-700">
               <span className="block">نوع درس (اختیاری)</span>
-              <input name="courseType" placeholder="مثلاً نظری" className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              <input name="courseType" placeholder="مثلاً نظری" className="w-full rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs" />
             </label>
             <label className="flex items-end gap-2 text-xs font-bold text-slate-700">
               <input type="checkbox" name="practicalOnly" className="rounded border-slate-300" />
               فقط دروس عملی
             </label>
             <div className="flex items-end">
-              <button className="rounded-lg bg-indigo-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">ثبت تخصیص</button>
+              <button className="rounded-lg bg-indigo-800 min-h-[36px] px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-900">ثبت تخصیص</button>
             </div>
           </form>
 
@@ -377,7 +377,7 @@ export default async function AdminEvaluationsPage({
                     <tr><td className="p-2 text-slate-500" colSpan={6}>تخصیصی ثبت نشده است.</td></tr>
                   ) : bank.forms.flatMap((f) => f.assignments.map((a) => ({ ...a, formTitle: f.title, targetType: f.targetType }))).map((a) => (
                     <tr key={a.id} className="border-b last:border-0">
-                      <td className="p-2 font-bold text-slate-800">{a.formTitle}</td>
+                      <th scope="row" className="p-2 font-bold text-slate-800">{a.formTitle}</th>
                       <td className="p-2 text-slate-600">{targetLabel(a.targetType ?? '')}</td>
                       <td className="p-2 text-slate-600">{a.departmentName ?? 'همه گروه‌ها'}</td>
                       <td className="p-2 text-slate-600">{a.courseType || 'همه انواع'}</td>
@@ -385,7 +385,7 @@ export default async function AdminEvaluationsPage({
                       <td className="p-2">
                         <form action={deleteFormAssignmentAction}>
                           <input type="hidden" name="assignmentId" value={a.id} />
-                          <button className="rounded-lg bg-slate-100 px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">حذف</button>
+                          <button className="rounded-lg bg-slate-100 min-h-[36px] px-2 py-1 font-bold text-slate-700 hover:bg-slate-200">حذف</button>
                         </form>
                       </td>
                     </tr>

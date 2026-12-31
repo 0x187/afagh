@@ -10,12 +10,15 @@
  *   جفت‌ها | ترتیب | بارم | نمره منفی | سختی | برچسب‌ها | توضیح | کد درس | وضعیت
  */
 import { headerKey, norm, num } from '@/lib/migration/normalize';
+import { isMoodleXml, parseMoodleXml } from '@/lib/moodle-xml-import';
 import { parseTabular, type Table } from '@/lib/migration/tabular';
 import { normalizeAnswerText } from '@/lib/online-exam-core';
+import { canonicalOptionIndex } from '@/lib/option-labels';
+import { MEDIA_KEY_RE, type QuestionMediaItem } from '@/lib/question-media';
 import type { AnswerKey, QuestionType } from '@/lib/online-exam-types';
 
 export const MAX_IMPORT_ROWS = 500;
-export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const;
 
 export interface ImportedQuestion {
   type: QuestionType;
@@ -26,13 +29,19 @@ export interface ImportedQuestion {
   topicTags: string | null;
   explanation: string | null;
   courseRef: string | null;
+  /** کد گروه آموزشی (departments.departmentCode) برای تفکیک درس‌های هم‌کد میان گروه‌ها. */
+  courseGroupRef: string | null;
   status: 'DRAFT' | 'APPROVED';
+  media?: QuestionMediaItem[];
+  partialCreditMode?: 'ALL_OR_NOTHING' | 'PER_CORRECT' | 'PROPORTIONAL';
   options: { label: string; body: string; isCorrect: boolean; matchKey: string | null }[];
   answerKey: AnswerKey | null;
 }
 
 export interface ImportRowResult {
   line: number;
+  /** در فایل‌های چندشیتی، نام شیتی که سطر از آن آمده است. */
+  sheet: string;
   ok: boolean;
   errors: string[];
   question: ImportedQuestion | null;
@@ -41,10 +50,19 @@ export interface ImportRowResult {
 
 export interface ImportParseResult {
   sheet: string;
+  /** فهرست شیت‌های موجود در فایل (برای انتخاب تک‌شیت در رابط کاربری). */
+  sheetNames: string[];
   headers: string[];
   total: number;
   rows: ImportRowResult[];
   headerErrors: string[];
+}
+
+export interface ParseQuestionImportOptions {
+  /** فقط این شیت خوانده شود؛ در صورت نبود، خطای سرسطر برگردانده می‌شود. */
+  sheet?: string;
+  /** فقط نخستین شیت خوانده شود (رفتار قدیمی، وقتی کاربر «همهٔ شیت‌ها» را خاموش کند). */
+  firstOnly?: boolean;
 }
 
 // ─────────────────────── نگاشت نوع سؤال ───────────────────────
@@ -85,6 +103,9 @@ const COLS = {
   option4: ['گزینه 4', 'گزینه4', 'option 4', 'option4'],
   option5: ['گزینه 5', 'گزینه5', 'option 5', 'option5'],
   option6: ['گزینه 6', 'گزینه6', 'option 6', 'option6'],
+  option7: ['گزینه 7', 'گزینه7', 'option 7', 'option7'],
+  option8: ['گزینه 8', 'گزینه8', 'option 8', 'option8'],
+  option9: ['گزینه 9', 'گزینه9', 'option 9', 'option9'],
   correct: ['پاسخ صحیح', 'کلید', 'correct', 'answer key'],
   answer: ['پاسخ', 'answer', 'پاسخ کوتاه', 'مقدار'],
   tolerance: ['تلورانس', 'خطا', 'tolerance'],
@@ -96,7 +117,9 @@ const COLS = {
   tags: ['برچسب ها', 'برچسبها', 'موضوع', 'tags'],
   explanation: ['توضیح', 'پاسخ تشریحی', 'explanation'],
   course: ['کد درس', 'درس', 'course'],
+  group: ['کد گروه', 'کد گروه آموزشی', 'department_code', 'dept_code'],
   status: ['وضعیت', 'status'],
+  media: ['رسانه', 'تصاویر', 'media'],
 } as const;
 
 function findCol(headers: string[], aliases: readonly string[]): number {
@@ -118,15 +141,7 @@ function findCol(headers: string[], aliases: readonly string[]): number {
 
 // ─────────────────────── کمکی‌ها ───────────────────────
 
-function letterIndex(token: string): number {
-  const t = norm(token).toLowerCase().replace(/[.\s]/g, '');
-  const map: Record<string, number> = {
-    a: 0, b: 1, c: 2, d: 3, e: 4, f: 5,
-    'الف': 0, 'ا': 0, 'ب': 1, 'ج': 2, 'د': 3, 'ه': 4, 'و': 5,
-    '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, '6': 5,
-  };
-  return map[t] ?? -1;
-}
+const letterIndex = canonicalOptionIndex;
 
 const splitTokens = (s: string): string[] =>
   norm(s).split(/[,|،;/]+/).map(x => x.trim()).filter(Boolean);
@@ -144,6 +159,35 @@ const tagList = (s: string): string | null => {
   return parts.length ? parts.join(', ') : null;
 };
 
+/** ستون «رسانه»: کلیدهای آرشیو امن را با , / | / ; یا به‌صورت آرایهٔ JSON می‌پذیرد. */
+function parseMediaColumn(raw: string): { items: QuestionMediaItem[]; error?: string } {
+  const s = raw.trim();
+  if (!s) return { items: [] };
+  let keys: string[];
+  let names: Record<string, string> = {};
+  if (s.startsWith('[') || s.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(s) as unknown;
+      const list = Array.isArray(parsed) ? parsed : (parsed as { items?: unknown })?.items;
+      if (!Array.isArray(list)) return { items: [], error: 'ستون «رسانه» قالب معتبری ندارد.' };
+      keys = list.map(x => (x && typeof x === 'object' && 'key' in x ? String((x as { key: unknown }).key) : '')).filter(Boolean);
+      for (const x of list) {
+        if (x && typeof x === 'object' && 'key' in x && 'name' in x) {
+          names[String((x as { key: unknown }).key)] = String((x as { name: unknown }).name).slice(0, 160);
+        }
+      }
+    } catch {
+      return { items: [], error: 'ستون «رسانه» JSON معتبری نیست.' };
+    }
+  } else {
+    keys = s.split(/[,|;،]+/).map(x => x.trim()).filter(Boolean);
+  }
+  if (keys.length > 8) return { items: [], error: 'حداکثر ۸ تصویر برای هر سؤال مجاز است.' };
+  const invalid = keys.find(k => !MEDIA_KEY_RE.test(k));
+  if (invalid) return { items: [], error: `کلید رسانه نامعتبر است: «${invalid.slice(0, 80)}» (فقط تصاویر بارگذاری‌شدهٔ استاد پذیرفته می‌شوند).` };
+  return { items: keys.map(key => ({ key, name: names[key] })) };
+}
+
 /** کلید یکتای تشخیص تکرار در واردسازی (نوع + متن نرمال‌شدهٔ سؤال). */
 export function questionDedupeKey(q: Pick<ImportedQuestion, 'type' | 'stem'>): string {
   return `${q.type}|${normalizeAnswerText(q.stem)}`;
@@ -151,19 +195,7 @@ export function questionDedupeKey(q: Pick<ImportedQuestion, 'type' | 'stem'>): s
 
 // ─────────────────────── پارس ───────────────────────
 
-export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseResult {
-  let tables: Table[] = [];
-  try {
-    tables = parseTabular(fileName, buf);
-  } catch {
-    return { sheet: '', headers: [], total: 0, rows: [], headerErrors: ['فایل قابل خواندن نیست؛ فقط xlsx یا CSV معتبر بفرستید.'] };
-  }
-
-  if (tables.length === 0) {
-    return { sheet: '', headers: [], total: 0, rows: [], headerErrors: ['فایل خالی است.'] };
-  }
-
-  const table = tables[0] as Table;
+function parseTable(table: Table): { headers: string[]; total: number; rows: ImportRowResult[]; headerErrors: string[] } {
   const headers = table.headers;
 
   const idx = {
@@ -180,8 +212,10 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
     tags: findCol(headers, COLS.tags),
     explanation: findCol(headers, COLS.explanation),
     course: findCol(headers, COLS.course),
+    group: findCol(headers, COLS.group),
     status: findCol(headers, COLS.status),
-    options: [COLS.option1, COLS.option2, COLS.option3, COLS.option4, COLS.option5, COLS.option6]
+    media: findCol(headers, COLS.media),
+    options: [COLS.option1, COLS.option2, COLS.option3, COLS.option4, COLS.option5, COLS.option6, COLS.option7, COLS.option8, COLS.option9]
       .map(a => findCol(headers, a)),
   };
 
@@ -189,17 +223,13 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
   if (idx.type < 0) headerErrors.push('ستون «نوع سؤال» پیدا نشد.');
   if (idx.stem < 0) headerErrors.push('ستون «صورت سؤال» پیدا نشد.');
   if (headerErrors.length) {
-    return { sheet: table.sheet, headers, total: 0, rows: [], headerErrors };
+    return { headers, total: 0, rows: [], headerErrors };
   }
 
   const rows: ImportRowResult[] = [];
   const dataRows = table.rows;
 
-  if (dataRows.length > MAX_IMPORT_ROWS) {
-    headerErrors.push(`حداکثر ${MAX_IMPORT_ROWS} سؤال در هر فایل مجاز است؛ فایل ${dataRows.length} سطر دارد.`);
-  }
-
-  dataRows.slice(0, MAX_IMPORT_ROWS).forEach((cells, i) => {
+  dataRows.forEach((cells, i) => {
     const line = i + 2; // سطر ۱ = سرستون
     const at = (col: number) => (col >= 0 ? String(cells[col] ?? '').trim() : '');
     const errors: string[] = [];
@@ -210,7 +240,7 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
     if (!stem) errors.push('صورت سؤال خالی است.');
 
     const scoreRaw = num(at(idx.score));
-    const score = scoreRaw == null ? 1 : scoreRaw;
+    const score = type === 'DESCRIPTION' ? 0 : (scoreRaw == null ? 1 : scoreRaw);
     if (score < 0) errors.push('بارم نمی‌تواند منفی باشد.');
     const negative = Math.max(0, num(at(idx.negative)) ?? 0);
 
@@ -221,6 +251,9 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
     const statusRaw = norm(at(idx.status)).toUpperCase();
     const status: 'DRAFT' | 'APPROVED' = statusRaw === 'APPROVED' || statusRaw === 'تایید' || statusRaw === 'تأیید'
       ? 'APPROVED' : 'DRAFT';
+
+    const mediaParsed = parseMediaColumn(at(idx.media));
+    if (mediaParsed.error) errors.push(mediaParsed.error);
 
     // گزینه‌ها
     const optionBodies: string[] = [];
@@ -233,6 +266,7 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
       }
     });
     if (gap) errors.push('گزینه‌ها باید از گزینه ۱ پیوسته پر شوند.');
+    if (optionBodies.length > OPTION_LETTERS.length) errors.push('حداکثر ۸ گزینه مجاز است.');
 
     let options: ImportedQuestion['options'] = [];
     let answerKey: AnswerKey | null = null;
@@ -241,7 +275,9 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
       if (optionBodies.length < 2) errors.push('حداقل دو گزینه لازم است.');
       const correctTokens = splitTokens(at(idx.correct));
       const correctIdx = correctTokens.map(letterIndex).filter(x => x >= 0);
-      if (correctIdx.length === 0) errors.push('ستون «پاسخ صحیح» خالی یا نامعتبر است (مثلاً B یا A,C).');
+      if (correctIdx.length === 0) errors.push('ستون «پاسخ صحیح» خالی یا نامعتبر است (مثلاً ب یا الف,ب).');
+      const invalidLetter = correctTokens.find(t => letterIndex(t) < 0);
+      if (invalidLetter) errors.push(`حرف نامعتبر «${invalidLetter}» در ستون «پاسخ صحیح»؛ حروف مجاز گزینه‌ها: الف تا ح.`);
       if (type === 'MCQ_SINGLE' && correctIdx.length > 1) errors.push('سؤال تک‌پاسخ فقط یک کلید دارد.');
       if (correctIdx.some(x => x >= optionBodies.length)) errors.push('کلید به گزینه‌ای اشاره می‌کند که وجود ندارد.');
       const labels = correctIdx.map(x => OPTION_LETTERS[x] as string);
@@ -282,6 +318,7 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
       if (lefts.length < 2) {
         errors.push('برای جورکردن، ستون «جفت‌ها» را به شکل «چپ=راست;چپ۲=راست۲» پر کنید (حداقل دو جفت).');
       }
+      if (lefts.length > OPTION_LETTERS.length) errors.push('تعداد جفت‌های جورکردن نباید بیش از ۸ باشد.');
       options = lefts.map((left, oi) => ({
         label: OPTION_LETTERS[oi] as string,
         body: left,
@@ -294,6 +331,7 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
     } else if (type === 'ORDERING') {
       const orderItems = at(idx.order).split('|').map(x => x.trim()).filter(Boolean);
       if (orderItems.length < 2) errors.push('برای مرتب‌سازی، ستون «ترتیب صحیح» را با | جدا کنید (حداقل دو مورد).');
+      if (orderItems.length > OPTION_LETTERS.length) errors.push('تعداد موارد مرتب‌سازی نباید بیش از ۸ باشد.');
       options = orderItems.map((body, oi) => ({
         label: OPTION_LETTERS[oi] as string, body, isCorrect: false, matchKey: null,
       }));
@@ -310,22 +348,112 @@ export function parseQuestionImport(fileName: string, buf: Buffer): ImportParseR
         topicTags: tagList(at(idx.tags)),
         explanation: at(idx.explanation) || null,
         courseRef: at(idx.course) || null,
+        courseGroupRef: at(idx.group) || null,
         status, options, answerKey,
+        media: mediaParsed.items,
       }
       : null;
 
     rows.push({
       line,
+      sheet: table.sheet,
       ok: errors.length === 0 && question != null,
       errors,
       question,
       preview: {
         type,
         stem: stem.slice(0, 140),
-        options: optionBodies.slice(0, 6),
+        options: optionBodies,
       },
     });
   });
 
-  return { sheet: table.sheet, headers, total: rows.length, rows, headerErrors };
+  return { headers, total: rows.length, rows, headerErrors };
+}
+
+/**
+ * واردسازی یک یا چند شیت از فایل xlsx (یا تک‌جدول CSV).
+ * قالب استاندارد، هر نوع سؤال را در یک شیت جدا می‌گذارد؛ تمام شیت‌ها پارس
+ * می‌شوند و محدودیت ۵۰۰ سطر روی مجموع کل فایل اعمال می‌شود.
+ */
+export function parseQuestionImport(
+  fileName: string,
+  buf: Buffer,
+  opts?: ParseQuestionImportOptions,
+): ImportParseResult {
+  // مسیر خودکار مودل: خروجی XML ابزار «سازندهٔ سوالات مودل» یا صادرات Moodle
+  // بدون تبدیل دستی به اکسل، مستقیماً به ردیف‌های بانک سؤال آفاق تبدیل می‌شود.
+  if (isMoodleXml(fileName, buf)) {
+    const moodle = parseMoodleXml(buf);
+    const rows = moodle.rows.slice(0, MAX_IMPORT_ROWS);
+    const headerErrors = [...moodle.headerErrors];
+    if (moodle.rows.length > MAX_IMPORT_ROWS) {
+      headerErrors.push(`حداکثر ${MAX_IMPORT_ROWS} سؤال در هر فایل مجاز است؛ فایل ${moodle.rows.length} سطر دارد.`);
+    }
+    return {
+      sheet: 'Moodle XML',
+      sheetNames: ['Moodle XML'],
+      headers: ['نوع سؤال', 'صورت سؤال', 'پاسخ', 'گزینه‌ها', 'بارم', 'توضیح'],
+      total: rows.length,
+      rows,
+      headerErrors,
+    };
+  }
+
+  let tables: Table[] = [];
+  try {
+    tables = parseTabular(fileName, buf);
+  } catch {
+    return { sheet: '', sheetNames: [], headers: [], total: 0, rows: [], headerErrors: ['فایل قابل خواندن نیست؛ فقط xlsx یا CSV معتبر بفرستید.'] };
+  }
+
+  if (tables.length === 0) {
+    return { sheet: '', sheetNames: [], headers: [], total: 0, rows: [], headerErrors: ['فایل خالی است.'] };
+  }
+
+  const sheetNames = tables.map(t => t.sheet);
+  let selected = tables;
+  if (opts?.sheet) {
+    selected = tables.filter(t => t.sheet === opts.sheet);
+    if (selected.length === 0) {
+      return {
+        sheet: '', sheetNames, headers: [], total: 0, rows: [],
+        headerErrors: [`شیت «${opts.sheet}» در فایل پیدا نشد.`],
+      };
+    }
+  } else if (opts?.firstOnly) {
+    selected = tables.slice(0, 1);
+  }
+
+  const rows: ImportRowResult[] = [];
+  const headerErrors: string[] = [];
+  let headers = selected[0]!.headers;
+  let first = true;
+
+  for (const table of selected) {
+    const parsed = parseTable(table);
+    if (first) { headers = parsed.headers; first = false; }
+    for (const e of parsed.headerErrors) {
+      headerErrors.push(selected.length > 1 ? `شیت «${table.sheet}»: ${e}` : e);
+    }
+    rows.push(...parsed.rows);
+  }
+
+  if (rows.length > MAX_IMPORT_ROWS) {
+    headerErrors.push(`حداکثر ${MAX_IMPORT_ROWS} سؤال در هر فایل مجاز است؛ فایل ${rows.length} سطر دارد.`);
+  }
+
+  // وقتی کاربر یک شیت خاص را انتخاب کرده، نام همان شیت هم در پیش‌نمایش نشان داده شود
+  const sheetLabel = opts?.sheet
+    ? (opts.sheet)
+    : (selected.length === 1 ? selected[0]!.sheet : `${selected.length} شیت`);
+
+  return {
+    sheet: sheetLabel,
+    sheetNames,
+    headers,
+    total: Math.min(rows.length, MAX_IMPORT_ROWS),
+    rows: rows.slice(0, MAX_IMPORT_ROWS),
+    headerErrors,
+  };
 }

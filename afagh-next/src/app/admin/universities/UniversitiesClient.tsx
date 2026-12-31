@@ -38,7 +38,7 @@ export default function UniversitiesClient({ universities, connections }: { univ
  <div className="card overflow-x-auto">
  <div className="flex items-center justify-between px-1 py-0.5">
  <span className="text-xs text-slate-500">{universities.length} دانشگاه</span>
- <button onClick={() => { if (editing) setEditing(null); setShowAdd(s => !s); if (!showAdd) setTimeout(() => addCodeRef.current?.focus(), 0); }} className="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded shadow text-xs font-bold">
+ <button onClick={() => { if (editing) setEditing(null); setShowAdd(s => !s); if (!showAdd) setTimeout(() => addCodeRef.current?.focus(), 0); }} className="bg-indigo-700 hover:bg-indigo-800 text-white min-h-[36px] px-3 py-1.5 rounded shadow text-xs font-bold">
  
  <span aria-hidden="true">➕</span> {showAdd ? 'بستن فرم افزودن' : 'افزودن دانشگاه جدید'}
  </button>
@@ -61,7 +61,7 @@ export default function UniversitiesClient({ universities, connections }: { univ
  const c = connMap.get(u.id);
  return (
  <tr key={u.id} className="border-b hover:bg-slate-50">
- <td className="px-2 py-2 font-mono font-bold">{u.code}</td>
+ <th scope="row" className="px-2 py-2 text-right font-mono font-bold">{u.code}</th>
  <td className="px-2 py-2">{u.title}</td>
  <td className="px-2 py-2"><LogoCell uni={u} onMsg={setMsg} /></td>
  <td className="px-2 py-2">{u.kind === 'OWN' ? 'خودمان' : 'منحل‌شده'}</td>
@@ -92,17 +92,17 @@ export default function UniversitiesClient({ universities, connections }: { univ
  <h3 className="font-bold text-sm">{editing ? `ویرایش دانشگاه ${editing.title}` : 'افزودن دانشگاه جدید'}</h3>
  <form action={async (fd) => { try { await upsertUniversity(fd); setEditing(null); setShowAdd(false); setMsg('ذخیره شد'); } catch (e: any) { setMsg(e.message); } }} className="grid grid-cols-2 gap-2 text-xs">
  <input type="hidden" name="id" value={editing?.id || ''} />
- <input ref={addCodeRef} name="code" placeholder="کد (ZARINE)" defaultValue={editing?.code || ''} className="border rounded px-2 py-1.5" required />
- <input name="title" placeholder="عنوان" defaultValue={editing?.title || ''} className="border rounded px-2 py-1.5" required />
- <select name="kind" defaultValue={editing?.kind || 'DISSOLVED'} className="border rounded px-2 py-1.5">
+ <input ref={addCodeRef} name="code" placeholder="کد (ZARINE)" defaultValue={editing?.code || ''} className="border rounded min-h-[36px] px-2 py-1.5" required />
+ <input name="title" placeholder="عنوان" defaultValue={editing?.title || ''} className="border rounded min-h-[36px] px-2 py-1.5" required />
+ <select name="kind" defaultValue={editing?.kind || 'DISSOLVED'} className="border rounded min-h-[36px] px-2 py-1.5">
  <option value="OWN">خودمان</option>
  <option value="DISSOLVED">منحل‌شده</option>
  <option value="MERGED">ادغامی</option>
  </select>
- <input name="saminCode" placeholder="کد ثمین sender_university" defaultValue={editing?.saminCode || ''} className="border rounded px-2 py-1.5" />
+ <input name="saminCode" placeholder="کد ثمین sender_university" defaultValue={editing?.saminCode || ''} className="border rounded min-h-[36px] px-2 py-1.5" />
  <div className="col-span-2 flex gap-2">
- <button type="submit" className="bg-indigo-600 text-white px-4 py-1.5 rounded text-xs">ذخیره</button>
- <button type="button" onClick={() => { setEditing(null); setShowAdd(false); }} className="border px-3 py-1.5 rounded text-xs">انصراف</button>
+ <button type="submit" className="bg-indigo-600 text-white min-h-[36px] px-4 py-1.5 rounded text-xs">ذخیره</button>
+ <button type="button" onClick={() => { setEditing(null); setShowAdd(false); }} className="border min-h-[36px] px-3 py-1.5 rounded text-xs">انصراف</button>
  </div>
  </form>
  </div>
@@ -130,7 +130,7 @@ function BrandEditor({ uni, onClose, onMsg }: { uni: Uni; onClose: () => void; o
  </p>
  <div className="flex flex-wrap gap-2">
  {Object.entries(UNI_THEMES).map(([code, th]) => (
- <button key={code} type="button" onClick={() => setDraft(th)} className={`text-2xs px-2 py-1 rounded border ${th.badge}`}>{code}</button>
+ <button key={code} type="button" onClick={() => setDraft(th)} className={`text-2xs min-h-[36px] px-2 py-1 rounded border ${th.badge}`}>{code}</button>
  ))}
  </div>
  <div className={`rounded-xl p-3 ${draft.header}`}>
@@ -146,12 +146,12 @@ function BrandEditor({ uni, onClose, onMsg }: { uni: Uni; onClose: () => void; o
  {BRAND_FIELDS.map(f => (
  <label key={f.key} className="flex items-center gap-2">
  <span className="w-44 shrink-0 text-slate-600">{f.label}</span>
- <input value={draft[f.key]} onChange={e => setDraft(d => ({ ...d, [f.key]: e.target.value }))} className="border rounded px-2 py-1 flex-1 font-mono text-2xs" />
+ <input value={draft[f.key]} onChange={e => setDraft(d => ({ ...d, [f.key]: e.target.value }))} className="border rounded min-h-[36px] px-2 py-1 flex-1 font-mono text-2xs" />
  </label>
  ))}
  <div className="flex gap-2">
- <button type="submit" className="bg-fuchsia-600 text-white px-4 py-1.5 rounded text-xs">ذخیره برندینگ</button>
- <button type="button" onClick={onClose} className="border px-3 py-1.5 rounded text-xs">انصراف</button>
+ <button type="submit" className="bg-fuchsia-600 text-white min-h-[36px] px-4 py-1.5 rounded text-xs">ذخیره برندینگ</button>
+ <button type="button" onClick={onClose} className="border min-h-[36px] px-3 py-1.5 rounded text-xs">انصراف</button>
  </div>
  </form>
  </div>

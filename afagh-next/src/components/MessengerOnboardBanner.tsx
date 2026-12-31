@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { notification_channels } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { getSetting } from '@/lib/settings';
+import { MESSENGER_CONFIGS, type MessengerChannel } from '@/lib/messenger-bot';
 
 // پیام‌رسان‌هایی که کاربر می‌تواند به آن‌ها وصل شود (تلگرام فقط-ارسالی است و
 // اتصال جدید نمی‌پذیرد، پس در پیشنهادها نیست).
@@ -68,14 +69,26 @@ export default async function MessengerOnboardBanner() {
       }
     }),
   );
-  const addr = (key: string, label: string) =>
-    usernames[key] ? (
-      <>
-        {' '}{label} <span className="font-mono font-bold" dir="ltr">@{usernames[key]}</span>
-      </>
-    ) : (
-      <> {label}</>
-    );
+  const addr = (key: string, label: string) => {
+    const u = usernames[key];
+    const prefix = MESSENGER_CONFIGS[key as MessengerChannel]?.deepLinkPrefix;
+    if (u && prefix) {
+      return (
+        <>
+          {' '}{label}{' '}
+          <a href={`${prefix}${u}`} target="_blank" rel="noopener noreferrer" className="font-mono font-bold underline" dir="ltr">@{u}</a>
+        </>
+      );
+    }
+    if (u) {
+      return (
+        <>
+          {' '}{label} <span className="font-mono font-bold" dir="ltr">@{u}</span>
+        </>
+      );
+    }
+    return <> {label}</>;
+  };
 
   // حالت سوم: قبلاً یک کانال وصل کرده و حالا می‌خواهد کانال دیگری اضافه کند
   if (verified.size > 0 && missing.length > 0) {
@@ -92,7 +105,7 @@ export default async function MessengerOnboardBanner() {
         </p>
         <Link prefetch={false}
           href="/messenger"
-          className="mt-1.5 inline-block rounded-xl bg-indigo-700 px-4 py-1.5 text-xs font-black text-white hover:bg-indigo-800"
+          className="mt-1.5 inline-flex min-h-[44px] items-center rounded-xl bg-indigo-700 px-4 py-1.5 text-xs font-black text-white hover:bg-indigo-800"
         >
           افزودن پیام‌رسان دیگر ←
         </Link>
@@ -100,7 +113,15 @@ export default async function MessengerOnboardBanner() {
     );
   }
 
-  const [soroushBot, baleBot] = [usernames['SOROUSH'] ?? '', usernames['BALE'] ?? ''];
+  const botLink = (key: string, label: string) => {
+    const u = usernames[key];
+    const prefix = MESSENGER_CONFIGS[key as MessengerChannel]?.deepLinkPrefix;
+    if (u && prefix) {
+      return <> {label} <a href={`${prefix}${u}`} target="_blank" rel="noopener noreferrer" className="font-mono font-bold underline" dir="ltr">@{u}</a></>;
+    }
+    if (u) return <> {label} <span className="font-mono font-bold" dir="ltr">@{u}</span></>;
+    return <> {label}</>;
+  };
 
   return (
     <div className="rounded-2xl border border-indigo-300 bg-indigo-50/80 p-4 text-xs leading-6 text-indigo-900" dir="rtl">
@@ -123,11 +144,12 @@ export default async function MessengerOnboardBanner() {
           <ol className="mt-1 list-decimal space-y-0.5 pr-5 text-indigo-800">
             <li>
               در پیام‌رسان عضو بات شوید:
-              {soroushBot ? <> سروش <span className="font-mono font-bold" dir="ltr">@{soroushBot}</span></> : ' سروش'}
-              {baleBot ? <> · بله <span className="font-mono font-bold" dir="ltr">@{baleBot}</span></> : ''}
+              {botLink('SOROUSH', 'سروش')}
+              {' ·'}
+              {botLink('BALE', 'بله')}
             </li>
-            <li>در همین سامانه، صفحهٔ «اتصال پیام‌رسان»، کد صحت‌سنجی بگیرید و در بات بفرستید.</li>
-            <li>به صفحه برگردید و «تأیید نهایی» را بزنید — تمام.</li>
+            <li>در همین سامانه، صفحهٔ «اتصال پیام‌رسان» را باز کنید و دکمهٔ اتصال را بزنید.</li>
+            <li>در بات «شروع» را بزنید — اتصال همین‌جا خودکار تأیید می‌شود (نیازی به وارد کردن کد نیست).</li>
           </ol>
           <Link prefetch={false}
             href="/messenger"

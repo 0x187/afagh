@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 import { saveRegulationAction, deleteRegulationAction } from './actions';
 import type { RegulationConfig } from '@/lib/regulations-types';
 import {
@@ -263,49 +264,38 @@ export default function RegulationsClient(props: {
 
  return (
  <div className="space-y-6 text-slate-800" dir="rtl">
- {/* Header Banner */}
- <div className="card !p-5 bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-900 text-white rounded-2xl shadow-xl border-0">
- <div className="flex flex-wrap items-center justify-between gap-4">
- <div>
- <div className="flex items-center gap-2 mb-1">
- <span className="text-2xl"><span aria-hidden="true">⚖️</span></span>
- <h1 className="text-xl font-black">
- آیین‌نامه‌های آموزشی
- </h1>
- </div>
- <p className="text-xs text-indigo-200 mt-1 max-w-3xl">
- نسخه‌بندی قوانین آموزشی و اعمال در انتخاب واحد و کارنامه
- </p>
- </div>
- <div className="flex items-center gap-2">
- <button
- onClick={() => {
- setSelectedRegId(0);
- setFormTitle('آیین‌نامه جدید کارشناسی مصوب ۱۴۰۵');
- setFormDegreeLevelId(props.degreeLevels[0]?.id || 1);
- setFormFromYear(1405);
- setFormToYear(null);
- setFormConfig(JSON.parse(JSON.stringify(DEFAULT_BACHELOR_REGULATION_1403)));
- setActiveTab('overview');
- setMsg(null);
- }}
- className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-1.5"
- >
- <span><span aria-hidden="true">➕</span></span>
- <span>تعریف آیین‌نامه جدید</span>
- </button>
- <Link prefetch={false}
- href="/admin/curriculum"
- className="bg-indigo-800/80 hover:bg-indigo-800 text-indigo-100 font-bold text-xs px-3.5 py-2.5 rounded-xl transition-all border border-indigo-700/60"
- >
- 
- <span aria-hidden="true">📚</span> سرفصل دروس
- </Link>
- </div>
- </div>
- </div>
-
- {/* Main Grid: Sidebar + Tabs */}
+       <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        eyebrow={<span className="text-2xl" aria-hidden="true">⚖️</span>}
+        title="آیین‌نامه‌های آموزشی"
+        subtitle="نسخه‌بندی قوانین آموزشی و اعمال در انتخاب واحد و کارنامه"
+        controls={<>
+          <button
+            onClick={() => {
+              setSelectedRegId(0);
+              setFormTitle('آیین‌نامه جدید کارشناسی مصوب ۱۴۰۵');
+              setFormDegreeLevelId(props.degreeLevels[0]?.id || 1);
+              setFormFromYear(1405);
+              setFormToYear(null);
+              setFormConfig(JSON.parse(JSON.stringify(DEFAULT_BACHELOR_REGULATION_1403)));
+              setActiveTab('overview');
+              setMsg(null);
+            }}
+            className="min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-1.5"
+          >
+            <span><span aria-hidden="true">➕</span></span>
+            <span>تعریف آیین‌نامه جدید</span>
+          </button>
+          <Link prefetch={false}
+            href="/admin/curriculum"
+            className="min-h-[44px] inline-flex items-center bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs px-3.5 py-2.5 rounded-xl transition-all border border-slate-200"
+          >
+            <span aria-hidden="true">📚</span>&nbsp;سرفصل دروس
+          </Link>
+        </>}
+      />
+{/* Main Grid: Sidebar + Tabs */}
  <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
  {/* Sidebar: Regulations Version List */}
  <div className="lg:col-span-1 space-y-3">
@@ -1292,32 +1282,32 @@ export default function RegulationsClient(props: {
 
  {/* TAB 6: REGULATION SANDBOX / SIMULATOR */}
  {activeTab === 'simulator' && (
- <div className="card !p-5 bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white rounded-2xl shadow-xl border-0 space-y-4">
+ <div className="card !p-5 rounded-2xl shadow-sm border border-slate-200 bg-white space-y-4">
  <div className="flex items-center justify-between">
  <div>
- <h2 className="font-black text-sm text-white flex items-center gap-2">
+ <h2 className="font-black text-sm text-slate-900 flex items-center gap-2">
  <span><span aria-hidden="true">🧪</span></span>
  <span>شبیه‌ساز و تست زنده موتور آیین‌نامه‌ها (Sandbox)</span>
  </h2>
- <p className="text-xs text-indigo-200 mt-0.5">
+ <p className="text-xs text-slate-500 mt-0.5">
  با تغییر مقادیر زیر، تصمیمات موتور هوشمند آیین‌نامه‌ها را برای سناریو‌های مختلف
  تست و اعتبارسنجی نمایید.
  </p>
  </div>
- <span className="text-xs bg-indigo-500/30 text-indigo-200 px-3 py-1 rounded-xl border border-indigo-400/30 font-mono">
+ <span className="text-xs bg-slate-100 text-slate-600 px-3 py-1 rounded-xl border border-slate-200 font-mono">
  Live Regulation Evaluator
  </span>
  </div>
 
  {/* Simulation Inputs */}
- <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-white/10 p-4 rounded-xl backdrop-blur-sm text-xs">
+ <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
  <div>
- <label className="block font-bold text-indigo-200 mb-1">واحد‌های گذرانده:</label>
+ <label className="block font-bold text-slate-700 mb-1">واحد‌های گذرانده:</label>
  <input
  type="number"
  value={simPassedUnits}
  onChange={e => setSimPassedUnits(Number(e.target.value))}
- className="w-full p-2 rounded-lg bg-slate-900 border border-indigo-400/50 text-white font-mono"
+ className="w-full p-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono"
  />
  </div>
  <div>
@@ -1326,54 +1316,54 @@ export default function RegulationsClient(props: {
  type="number"
  value={simTotalUnits}
  onChange={e => setSimTotalUnits(Number(e.target.value))}
- className="w-full p-2 rounded-lg bg-slate-900 border border-indigo-400/50 text-white font-mono"
+ className="w-full p-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono"
  />
  </div>
  <div>
- <label className="block font-bold text-indigo-200 mb-1">معدل ترم قبل:</label>
+ <label className="block font-bold text-slate-700 mb-1">معدل ترم قبل:</label>
  <input
  type="number"
  step="0.1"
  value={simPrevGpa}
  onChange={e => setSimPrevGpa(Number(e.target.value))}
- className="w-full p-2 rounded-lg bg-slate-900 border border-indigo-400/50 text-white font-mono"
+ className="w-full p-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono"
  />
  </div>
  <div>
- <label className="block font-bold text-indigo-200 mb-1">تعداد مشروطی‌ها:</label>
+ <label className="block font-bold text-slate-700 mb-1">تعداد مشروطی‌ها:</label>
  <input
  type="number"
  value={simProbationCount}
  onChange={e => setSimProbationCount(Number(e.target.value))}
- className="w-full p-2 rounded-lg bg-slate-900 border border-indigo-400/50 text-white font-mono"
+ className="w-full p-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono"
  />
  </div>
  <div>
- <label className="block font-bold text-indigo-200 mb-1">نیمسال تحصیلی:</label>
+ <label className="block font-bold text-slate-700 mb-1">نیمسال تحصیلی:</label>
  <input
  type="number"
  value={simSemesters}
  onChange={e => setSimSemesters(Number(e.target.value))}
- className="w-full p-2 rounded-lg bg-slate-900 border border-indigo-400/50 text-white font-mono"
+ className="w-full p-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-mono"
  />
  </div>
  <div>
- <label className="block font-bold text-indigo-200 mb-1">نوع نیمسال جاری:</label>
+ <label className="block font-bold text-slate-700 mb-1">نوع نیمسال جاری:</label>
  <select
  value={simIsSummer ? '1' : '0'}
  onChange={e => setSimIsSummer(e.target.value === '1')}
- className="w-full p-2 rounded-lg bg-slate-900 border border-indigo-400/50 text-white font-medium"
+ className="w-full p-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-medium"
  >
  <option value="0">نیمسال عادی (مهر / بهمن)</option>
  <option value="1">نیمسال تابستان</option>
  </select>
  </div>
  <div>
- <label className="block font-bold text-indigo-200 mb-1">نوع سهمیه دانشجو:</label>
+ <label className="block font-bold text-slate-700 mb-1">نوع سهمیه دانشجو:</label>
  <select
  value={simQuota}
  onChange={e => setSimQuota(e.target.value as any)}
- className="w-full p-2 rounded-lg bg-slate-900 border border-indigo-400/50 text-white font-medium"
+ className="w-full p-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-medium"
  >
  <option value="NORMAL">عادی</option>
  <option value="SHAHED_ISARGAR">شاهد و ایثارگر</option>
@@ -1385,40 +1375,40 @@ export default function RegulationsClient(props: {
  {/* Simulation Output Cards */}
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
  {/* Result Card 1 */}
- <div className="p-4 bg-white/10 rounded-xl border border-white/10 space-y-1">
- <span className="text-2xs text-indigo-300 font-bold">
+ <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+ <span className="text-2xs text-slate-500 font-bold">
  سقف مجاز انتخاب واحد:
  </span>
- <div className="text-2xl font-black text-emerald-400">
+ <div className="text-2xl font-black text-emerald-700">
  {faNum(simResults.allowedMax)} واحد
  </div>
- <p className="text-2xs text-slate-300">
+ <p className="text-2xs text-slate-500">
  کف واحد مجاز: {faNum(simResults.minAllowed)} واحد
  </p>
  </div>
 
  {/* Result Card 2 */}
- <div className="p-4 bg-white/10 rounded-xl border border-white/10 space-y-1">
- <span className="text-2xs text-indigo-300 font-bold">وضعیت فارغ‌التحصیلی:</span>
- <div className="text-sm font-extrabold text-amber-300">
+ <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+ <span className="text-2xs text-slate-500 font-bold">وضعیت فارغ‌التحصیلی:</span>
+ <div className="text-sm font-extrabold text-amber-700">
  {simResults.isGraduating ? <><span aria-hidden="true">{"🎓"}</span>{" دانشجوی ترم آخر"}</> : 'تحصیل عادی'}
  </div>
- <p className="text-2xs text-slate-300">
+ <p className="text-2xs text-slate-500">
  {faNum(simResults.rem)} واحد تا فراغت از تحصیل
  </p>
  </div>
 
  {/* Result Card 3 */}
- <div className="p-4 bg-white/10 rounded-xl border border-white/10 space-y-1">
- <span className="text-2xs text-indigo-300 font-bold">وضعیت حساب دانشجو:</span>
+ <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+ <span className="text-2xs text-slate-500 font-bold">وضعیت حساب دانشجو:</span>
  <div
  className={`text-sm font-extrabold ${
- simResults.isBlocked ? 'text-rose-400' : 'text-emerald-400'
+ simResults.isBlocked ? 'text-rose-700' : 'text-emerald-700'
  }`}
  >
  {simResults.isBlocked ? <><span aria-hidden="true">{"⛔"}</span>{" مسدود (کمیسیون سجاد)"}</> : <><span aria-hidden="true">{"✅"}</span>{" فعال و مجاز"}</>}
  </div>
- <p className="text-2xs text-slate-300">
+ <p className="text-2xs text-slate-500">
  {simResults.isBlockedProbation
  ? 'تجاوز از سقف مشروطی'
  : simResults.isBlockedTenure

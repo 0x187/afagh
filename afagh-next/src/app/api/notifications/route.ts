@@ -4,6 +4,14 @@ import { db } from '@/db';
 import { notifications, user_notification_prefs } from '@/db/schema';
 import { getSessionUser } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
+import { z } from 'zod';
+import { parseJsonBody } from '@/lib/api-validation';
+
+const notificationBodySchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('read-all') }).loose(),
+  z.object({ action: z.literal('read'), id: z.coerce.number().finite().positive() }).loose(),
+  z.object({ action: z.literal('pref'), examEvents: z.boolean() }).loose(),
+]);
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -71,7 +79,11 @@ export async function POST(req: NextRequest) {
   if (csrf) return csrf;
 
   try {
-    const body = (await req.json()) as { action?: string; id?: number; examEvents?: boolean };
+    const parsed = await parseJsonBody(req, notificationBodySchema, {
+      message: 'درخواست نامعتبر است.',
+    });
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
 
     if (body.action === 'read-all') {
       await db

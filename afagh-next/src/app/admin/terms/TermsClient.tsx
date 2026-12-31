@@ -151,7 +151,7 @@ export default function TermsClient({
  return (
  <div className="space-y-4">
  <div className="card space-y-2">
- <h2 className="font-bold text-sm">نیمسال‌های فعال — همهٔ دانشگاه‌ها</h2>
+ <h1 className="font-bold text-sm">نیمسال‌های فعال — همهٔ دانشگاه‌ها</h1>
  <p className="text-xs leading-6 text-slate-500">
  فهرست زیر همهٔ نیمسال‌های همهٔ دانشگاه‌ها را نشان می‌دهد (نه فقط دانشگاه جاری). ستون
  <b> «پرچم فعال»</b> مقدار <span className="font-mono">isCurrent</span> در پایگاه‌داده است و ستون
@@ -176,16 +176,16 @@ export default function TermsClient({
  </span>
  </label>
  <div className="flex flex-wrap gap-2 text-2xs">
- <span className="px-2 py-1 rounded bg-slate-100 text-slate-700">
+ <span className="min-h-[36px] px-2 py-1 rounded bg-slate-100 text-slate-700">
  کل نیمسال‌ها: <b className="tabular-nums">{terms.length.toLocaleString('fa-IR')}</b>
  </span>
- <span className="px-2 py-1 rounded bg-slate-100 text-slate-700">
+ <span className="min-h-[36px] px-2 py-1 rounded bg-slate-100 text-slate-700">
  نمایش‌داده‌شده: <b className="tabular-nums">{visibleTerms.length.toLocaleString('fa-IR')}</b>
  </span>
- <span className="px-2 py-1 rounded bg-indigo-100 text-indigo-800">
+ <span className="min-h-[36px] px-2 py-1 rounded bg-indigo-100 text-indigo-800">
  پرچم فعال: <b className="tabular-nums">{activeCount.toLocaleString('fa-IR')}</b>
  </span>
- <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800">
+ <span className="min-h-[36px] px-2 py-1 rounded bg-emerald-100 text-emerald-800">
  شامل تاریخ امروز: <b className="tabular-nums">{containingCount.toLocaleString('fa-IR')}</b>
  </span>
  </div>
@@ -208,7 +208,7 @@ export default function TermsClient({
  setSyncReport(res);
  return res;
  })}
- className="bg-indigo-600 text-white px-4 py-1.5 rounded text-xs disabled:opacity-50"
+ className="bg-indigo-600 text-white min-h-[36px] px-4 py-1.5 rounded text-xs disabled:opacity-50"
  >
  {busy === 'sync' ? 'در حال همگام‌سازی…' : 'همگام‌سازی با تاریخ'}
  </button>
@@ -263,7 +263,7 @@ export default function TermsClient({
  <select
  value={picks[u.id] ?? ''}
  onChange={(e) => setPicks((p) => ({ ...p, [u.id]: e.target.value }))}
- className="w-full border border-slate-300 rounded px-2 py-1 text-2xs bg-white"
+ className="w-full border border-slate-300 rounded min-h-[36px] px-2 py-1 text-2xs bg-white"
  >
  <option value="">— انتخاب نیمسال —</option>
  {list.map((t) => (
@@ -293,7 +293,7 @@ export default function TermsClient({
  return res;
  })
  }
- className="bg-emerald-600 text-white px-4 py-1.5 rounded text-xs disabled:opacity-50"
+ className="bg-emerald-600 text-white min-h-[36px] px-4 py-1.5 rounded text-xs disabled:opacity-50"
  >
  {busy === 'bulk'
  ? 'در حال اعمال…'
@@ -302,7 +302,7 @@ export default function TermsClient({
  <button
  disabled={busy !== null || bulkSelected.length === 0}
  onClick={() => setPicks({})}
- className="border border-slate-300 text-slate-700 px-3 py-1.5 rounded text-xs disabled:opacity-50"
+ className="border border-slate-300 text-slate-700 min-h-[36px] px-3 py-1.5 rounded text-xs disabled:opacity-50"
  >
  پاک کردن انتخاب
  </button>
@@ -350,14 +350,14 @@ export default function TermsClient({
  <caption className="sr-only">فهرست نیمسال‌ها</caption>
  <thead>
  <tr className="bg-slate-50 border-b text-slate-600">
- <th scope="col" className="px-2 py-1 text-right">کد</th>
- <th scope="col" className="px-2 py-1 text-right">عنوان</th>
- <th scope="col" className="px-2 py-1 text-right">نوع</th>
- <th scope="col" className="px-2 py-1 text-right">شروع</th>
- <th scope="col" className="px-2 py-1 text-right">پایان</th>
- <th scope="col" className="px-2 py-1 text-center">پرچم فعال</th>
- <th scope="col" className="px-2 py-1 text-center">امروز داخل این نیمسال است؟</th>
- <th scope="col" className="px-2 py-1 text-center">عملیات</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-right">کد</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-right">عنوان</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-right">نوع</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-right">شروع</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-right">پایان</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-center">پرچم فعال</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-center">امروز داخل این نیمسال است؟</th>
+ <th scope="col" className="min-h-[36px] px-2 py-1 text-center">عملیات</th>
  </tr>
  </thead>
  <tbody>
@@ -368,24 +368,24 @@ export default function TermsClient({
  t.containsToday ? 'border-r-2 border-r-indigo-400' : ''
  }`}
  >
- <td className="px-2 py-1 font-mono">{t.termCode}</td>
+ <th scope="row" className="min-h-[36px] px-2 py-1 text-right font-mono font-normal">{t.termCode}</th>
  <td className="px-2 py-1" dir="auto">{t.title}</td>
- <td className="px-2 py-1 text-slate-500">
+ <td className="min-h-[36px] px-2 py-1 text-slate-500">
  {TERM_TYPE_LABEL[t.termType] ?? t.termType}
  </td>
- <td className="px-2 py-1 tabular-nums">
+ <td className="min-h-[36px] px-2 py-1 tabular-nums">
  {jalaliOf(t.startDate)}
  {!t.startDate && <span className="text-rose-600"> (بدون تاریخ)</span>}
  </td>
- <td className="px-2 py-1 tabular-nums">{jalaliOf(t.endDate)}</td>
- <td className="px-2 py-1 text-center">
+ <td className="min-h-[36px] px-2 py-1 tabular-nums">{jalaliOf(t.endDate)}</td>
+ <td className="min-h-[36px] px-2 py-1 text-center">
  {t.isCurrent ? (
  <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-3xs">فعال</span>
  ) : (
  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-3xs">—</span>
  )}
  </td>
- <td className="px-2 py-1 text-center">
+ <td className="min-h-[36px] px-2 py-1 text-center">
  {t.containsToday ? (
  <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-3xs">
  بله
@@ -394,7 +394,7 @@ export default function TermsClient({
  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-3xs">خیر</span>
  )}
  </td>
- <td className="px-2 py-1 text-center">
+ <td className="min-h-[36px] px-2 py-1 text-center">
  <button
  disabled={busy !== null}
  onClick={() => run('single', async () => activateTermAction(t.id))}

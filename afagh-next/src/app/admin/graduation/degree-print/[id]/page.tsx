@@ -40,7 +40,7 @@ export default async function DegreePrintPage(props: { params: Promise<{ id: str
 
   return (
     <div className="p-3 sm:p-4 space-y-3" dir="rtl">
-      <div className="card p-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="card p-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
           <h1 className="text-sm font-black text-slate-800">{degreeLabel} — {vars.fullName}</h1>
           <p className="text-2xs text-slate-500 font-bold mt-0.5">
@@ -66,13 +66,13 @@ export default async function DegreePrintPage(props: { params: Promise<{ id: str
       </div>
 
       {degree.revokedAt && (
-        <div className="card p-3 bg-rose-50 text-rose-800 text-xs font-bold">
+        <div className="card p-3 bg-rose-50 text-rose-800 text-xs font-bold print:hidden">
           این مدرک در تاریخ {faDigits(String(degree.revokedAt))} باطل شده است{degree.revokeReason ? ` — دلیل: ${degree.revokeReason}` : ''}. چاپ مجدد آن فقط برای بایگانی است.
         </div>
       )}
 
       {isDocx ? (
-        <div className="card p-4 space-y-2">
+        <div className="card p-4 space-y-2 print:hidden">
           <h2 className="text-xs font-black text-slate-800">قالب این مدرک فایل ورد است</h2>
           <p className="text-2xs text-slate-600 leading-6">
             با «دانلود Word سند» فایل .docx پرشده با دادهٔ همین دانشجو دریافت می‌شود؛ در Word باز کنید و چاپ/PDF بگیرید.
@@ -93,9 +93,9 @@ export default async function DegreePrintPage(props: { params: Promise<{ id: str
           </div>
         </div>
       ) : (
-        <div className="transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }}>
+        <div className="print-area transcript-print-area mx-auto bg-white shadow" style={{ width, maxWidth: '100%' }}>
           <div dangerouslySetInnerHTML={{ __html: html }} />
-          <PrintIssuerFooter issuer={issuer} className="border-t border-slate-300 px-4 py-1 text-[8px] text-slate-600 print:text-black" />
+          <PrintIssuerFooter issuer={issuer} className="border-t border-slate-300 px-4 py-1 text-[12px] text-slate-600 print:text-black" />
         </div>
       )}
     </div>

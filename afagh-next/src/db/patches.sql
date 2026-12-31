@@ -237,13 +237,14 @@ CREATE TABLE IF NOT EXISTS "persons" (
   "canonicalFirstName" varchar(100),
   "canonicalLastName" varchar(100),
   "canonicalFatherName" varchar(100),
-  "canonicalNationalCode" varchar(10),
+  "canonicalNationalCodeEnc" text,
+  "canonicalNationalCodeBlindIndex" text,
   "canonicalBirthDate" date,
   "createdAt" timestamp DEFAULT now(),
   "updatedAt" timestamp DEFAULT now()
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS "uq_persons_national_code" ON "persons" ("canonicalNationalCode") WHERE "canonicalNationalCode" IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_persons_nc_blind_uni" ON "persons" ("canonicalNationalCodeBlindIndex") WHERE "canonicalNationalCodeBlindIndex" IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS "person_source_identities" (
   "id" serial PRIMARY KEY NOT NULL,
@@ -251,7 +252,8 @@ CREATE TABLE IF NOT EXISTS "person_source_identities" (
   "universityId" integer NOT NULL REFERENCES "universities"("id") ON DELETE RESTRICT,
   "studentId" integer REFERENCES "students"("id") ON DELETE SET NULL,
   "sourceStudentCode" varchar(50) NOT NULL,
-  "sourceNationalCode" varchar(10),
+  "sourceNationalCodeEnc" text,
+  "sourceNationalCodeBlindIndex" text,
   "sourceFirstName" varchar(100),
   "sourceLastName" varchar(100),
   "sourceFatherName" varchar(100),
@@ -269,7 +271,7 @@ CREATE TABLE IF NOT EXISTS "person_source_identities" (
 );
 
 CREATE INDEX IF NOT EXISTS "idx_person_source_identity_person" ON "person_source_identities" ("personId");
-CREATE INDEX IF NOT EXISTS "idx_person_source_identity_national" ON "person_source_identities" ("sourceNationalCode");
+CREATE INDEX IF NOT EXISTS "idx_psi_source_nc_blind" ON "person_source_identities" ("sourceNationalCodeBlindIndex");
 CREATE INDEX IF NOT EXISTS "idx_person_source_identity_student" ON "person_source_identities" ("studentId");
 
 CREATE TABLE IF NOT EXISTS "identity_resolution_reviews" (
@@ -280,8 +282,10 @@ CREATE TABLE IF NOT EXISTS "identity_resolution_reviews" (
   "resolution" varchar(40) NOT NULL,
   "matchMethod" varchar(60),
   "confidence" numeric(5, 4),
-  "sourceNationalCode" varchar(10),
-  "candidateNationalCode" varchar(10),
+  "sourceNationalCodeEnc" text,
+  "sourceNationalCodeBlindIndex" text,
+  "candidateNationalCodeEnc" text,
+  "candidateNationalCodeBlindIndex" text,
   "sourceStudentCode" varchar(50),
   "candidateStudentCode" varchar(50),
   "sourceUniversityId" integer,

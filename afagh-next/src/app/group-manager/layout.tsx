@@ -1,3 +1,4 @@
+import HeaderHeightSync from '@/components/HeaderHeightSync';
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { requireRole, getStaffByUser, endCurrentSession, healFreshSessionActivity } from '@/lib/auth';
@@ -65,7 +66,7 @@ export default async function GroupManagerLayout({ children }: { children: React
 
   return (
     <div className="app-page min-h-screen bg-slate-50 print:!bg-white">
-      <header className="app-header sticky top-0 z-40 bg-teal-900 text-white print:hidden">
+      <header className="app-header sticky top-0 z-40 bg-teal-900 text-white print:hidden"><HeaderHeightSync />
         <div className="mx-auto flex max-w-[var(--portal-shell-max)] flex-wrap items-center justify-between gap-2 px-4 py-3">
           {/* هویت: نشانِ کارتابل + عنوان + نام/نقش — هم‌الگو با کارتابل استاد */}
           <div className="flex min-w-0 items-center gap-2.5">

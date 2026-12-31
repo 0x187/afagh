@@ -134,17 +134,30 @@ export async function sendMessenger(channel: Channel, chatId: string, text: stri
   if (!chatId) return { channel, target: null, status: 'SKIPPED', error: 'شناسهٔ کاربر در این پیام‌رسان ثبت نشده است.' };
 
   const root = base.replace(/\/+$/, '');
-  try {
-    const url = style === 'EITAA' ? `${root}/${token}/sendMessage` : `${root}/bot${token}/sendMessage`;
-    const ref = (await httpJson(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
-    })).slice(0, 100);
-    return { channel, target: chatId, status: 'SENT', providerRef: ref, durationMs: Date.now() - started };
-  } catch (e) {
-    return { channel, target: chatId, status: 'FAILED', error: (e as Error).message, durationMs: Date.now() - started };
+  const url = style === 'EITAA' ? `${root}/${token}/sendMessage` : `${root}/bot${token}/sendMessage`;
+  // تلاشِ دوباره فقط روی خطای گذرا (timeout/قطعی/۵xx): API پیام‌رسان‌ها گاه کند
+  // پاسخ می‌دهد و یک تلاشِ منفرد یعنی گم‌شدن کد ورود در همان کانال.
+  const isTransient = (msg: string) =>
+    /abort/i.test(msg) || /HTTP 5\d\d/.test(msg) || /fetch failed|network|ECONNRESET|ETIMEDOUT|ENOTFOUND|socket/i.test(msg);
+  let lastError = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const ref = (await httpJson(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text }),
+      })).slice(0, 100);
+      return { channel, target: chatId, status: 'SENT', providerRef: ref, durationMs: Date.now() - started };
+    } catch (e) {
+      lastError = (e as Error).message;
+      if (attempt === 0 && isTransient(lastError)) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      break;
+    }
   }
+  return { channel, target: chatId, status: 'FAILED', error: lastError, durationMs: Date.now() - started };
 }
 
 // ──────────────────── ثبت نشانی کاربران ────────────────────

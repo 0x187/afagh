@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 import { useState, useTransition } from 'react';
 import {
   adminDeletePollAction,
@@ -264,24 +265,20 @@ export default function PollsClient({ items }: { items: PollDto[] }) {
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-slate-600">زمان شروع</span>
-            <input
-              type="datetime-local"
+            <JalaliDateTimeInput
               value={form.startsAt}
-              onChange={e => setForm(f => ({ ...f, startsAt: e.target.value }))}
-              className={inputCls}
+              onChange={v => setForm(f => ({ ...f, startsAt: v }))}
+              className="w-full"
               disabled={windowLocked}
-              dir="ltr"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-slate-600">زمان پایان</span>
-            <input
-              type="datetime-local"
+            <JalaliDateTimeInput
               value={form.endsAt}
-              onChange={e => setForm(f => ({ ...f, endsAt: e.target.value }))}
-              className={inputCls}
+              onChange={v => setForm(f => ({ ...f, endsAt: v }))}
+              className="w-full"
               disabled={windowLocked}
-              dir="ltr"
             />
           </label>
         </div>

@@ -10,6 +10,7 @@ import {
   printReportDocument,
   type ReportPrintOrientation,
 } from '@/lib/print-report';
+import PrintStudio from '@/components/print/PrintStudio';
 
 /**
  * سند چاپی گزارش — **یک کپی ایزوله در ریشهٔ body** چاپ میشود، نه overlay
@@ -182,9 +183,12 @@ export default function ReportPrint({
    * می‌سازیم. React پس از setState دوباره رندر می‌کند؛ دو frame صبر می‌کنیم
    * تا الگوی چاپی با ردیف‌های تازه در DOM بنشیند.
    */
-  const handlePrint = async () => {
+  const [studioOpen, setStudioOpen] = useState(false);
+
+  const handlePrint = async (chosen?: ReportPrintOrientation) => {
+    const paperOrientation = chosen ?? orientation;
     if (!fetchAll || fetching) {
-      await printReportDocument(orientation);
+      await printReportDocument(paperOrientation);
       return;
     }
     setFetching(true);
@@ -196,7 +200,7 @@ export default function ReportPrint({
       setFetching(false);
       await new Promise<void>(r => requestAnimationFrame(() => r()));
       await new Promise<void>(r => requestAnimationFrame(() => r()));
-      await printReportDocument(orientation);
+      await printReportDocument(paperOrientation);
     } catch {
       setFetching(false);
       // 🔒 هرگز سندِ ناقص را «کامل» چاپ نکن: صفحهٔ جاری با برچسب «سند ناقص».
@@ -204,7 +208,7 @@ export default function ReportPrint({
       setPrintTotal(null);
       setPrintTruncated(true);
       // حتی اگر واکشی کامل نشد، همان صفحهٔ جاری چاپ شود (بهتر از هیچ)
-      await printReportDocument(orientation);
+      await printReportDocument(paperOrientation);
     }
   };
 
@@ -225,13 +229,25 @@ export default function ReportPrint({
     <>
       <button
         type="button"
-        onClick={handlePrint}
+        onClick={() => setStudioOpen(true)}
         disabled={fetching}
-        title="چاپ / ذخیرهٔ PDF — فقط سند گزارش، بدون منو و سربرگ مرورگر"
-        className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded print:hidden disabled:opacity-60"
+        title="پیش‌نمایش و چاپ / ذخیرهٔ PDF — فقط سند گزارش، بدون منو و سربرگ مرورگر"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-900 sm:min-h-0 print:hidden disabled:opacity-60"
       >
-        {fetching ? <><span aria-hidden="true">{"⏳"}</span>{" آماده‌سازی همهٔ ردیف‌ها…"}</> : <><span aria-hidden="true">{"🖨️"}</span>{" چاپ گزارش"}</>}
+        {fetching ? <><span aria-hidden="true">{"⏳"}</span>{" آماده‌سازی همهٔ ردیف‌ها…"}</> : <><span aria-hidden="true">{"🖨️"}</span>{" چاپ"}</>}
       </button>
+
+      {/* استودیو چاپ: پیش‌نمایش از الگوی سند گزارش (صفحهٔ جاری)؛ چاپِ داخل
+          استودیو همان مسیر ایزولهٔ قبلی است (واکشی همهٔ ردیف‌ها + صفحه‌بندی). */}
+      <PrintStudio
+        open={studioOpen}
+        onClose={() => setStudioOpen(false)}
+        title={title}
+        orientation={orientation}
+        allowOrientationToggle
+        cloneSelector="[data-rp-template]"
+        onPrint={chosen => { void handlePrint(chosen); }}
+      />
 
       {/* الگوی چاپی: روی صفحه پنهان است؛ هنگام چاپ کلون شده به ریشهٔ body میرود.
           از تگ‌های header/footer/nav/button عمداً استفاده نشده چون قواعد

@@ -9,6 +9,7 @@
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export const APPLICANT_PORTAL_VERSION = '1.1';
 export const APPLICANT_CONSENT_VERSION = 'applicant-registration-v1';
@@ -502,11 +503,7 @@ export function buildApplicantReceiptMeta(input: {
   let jalali = '';
   try {
     generatedAt = new Date(input.nowMs).toISOString();
-    jalali = new Intl.DateTimeFormat('fa-IR', {
-      dateStyle: 'full',
-      timeStyle: 'short',
-      timeZone: 'Asia/Tehran',
-    }).format(new Date(input.nowMs));
+    jalali = formatJalaliDateTime(new Date(input.nowMs));
   } catch {
     generatedAt = '';
     jalali = '';

@@ -163,7 +163,7 @@ export default function ReportClient({ examId }: { examId: number }) {
                     const info = stemOf(st.questionId);
                     return (
                       <tr key={st.questionId} className="border-b border-slate-100 align-top">
-                        <td className="max-w-xs p-2">{info?.stem ?? `#${st.questionId}`}</td>
+                        <th scope="row" className="max-w-xs p-2 text-right font-normal">{info?.stem ?? `#${st.questionId}`}</th>
                         <td className="p-2">{info?.type ?? '—'}</td>
                         <td className="p-2">{st.maxScore}</td>
                         <td className="p-2">{st.answered}</td>

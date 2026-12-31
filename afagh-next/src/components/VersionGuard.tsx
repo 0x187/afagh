@@ -16,6 +16,31 @@ import { useEffect, useState } from 'react';
  */
 const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? 'dev';
 
+/**
+ * F-P2-3: هماهنگی با Service Worker پیش از بازخوانی.
+ * SW تازه تا وقتی پیام SKIP_WAITING نرسد، تبِ باز را تحت کنترل نمی‌گیرد
+ * (جلوگیری از تداخل باندلِ کهنه و HTML تازه). اگر SW در انتظار نصب است،
+ * فعال‌سازی آن را درخواست می‌کنیم و سپس صفحه را بازخوانی می‌نماییم.
+ */
+async function reloadWithFreshSw(): Promise<void> {
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const waiting = reg?.waiting;
+      if (waiting) {
+        waiting.postMessage({ type: 'SKIP_WAITING' });
+        const changed = new Promise<void>((resolve) => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+        });
+        await Promise.race([changed, new Promise<void>((r) => window.setTimeout(r, 1500))]);
+      }
+    } catch {
+      /* Service Worker در دسترس نیست — بازخوانی ساده کافی است */
+    }
+  }
+  window.location.reload();
+}
+
 export default function VersionGuard() {
   const [stale, setStale] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -73,7 +98,7 @@ export default function VersionGuard() {
       <span className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => void reloadWithFreshSw()}
           className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700"
         >
           بازخوانی صفحه

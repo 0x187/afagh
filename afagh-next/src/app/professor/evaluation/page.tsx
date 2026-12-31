@@ -103,7 +103,7 @@ export default async function ProfessorEvaluationPage({ embedded = false }: { em
         <PanelHero
           tone="indigo"
           icon="📈"
-          eyebrow="کارتابل استاد"
+          eyebrow={undefined}
           title="کارنامهٔ ارزشیابی"
           subtitle={
             <>

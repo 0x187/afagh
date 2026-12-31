@@ -17,10 +17,22 @@
  *  چند-پروسه‌ای بودن آن‌ها را نمی‌شکند. کش‌های درون‌حافظه‌ای فقط per-worker
  *  می‌شوند (همان رفتار، بدون هم‌سانیِ فوری بین ورکرها).
  *
- *  متغیرها:
- *    AFAGH_WEB_CONCURRENCY  تعداد ورکرها (پیش‌فرض: min(هسته‌ها، ۶))
- *    AFAGH_DB_POOL_MAX      سقف استخر اصلی هر ورکر (پیش‌فرض: سهم از بودجهٔ ۴۸)
- *    AFAGH_RLS_POOL_MAX     سقف استخر RLS هر ورکر (پیش‌فرض: سهم از بودجهٔ ۲۴)
+ *  بودجهٔ اتصالات (B-P1-5):
+ *    • پیش‌فرض ورکرها = min( cpus , 8 ) [AFAGH_WEB_CONCURRENCY]
+ *    • بودجهٔ استخرها = ۶۴ اتصال اصلی + ۲۴ اتصال RLS = ۸۸ (تقسیم بر ورکرها)
+ *    • ذخیرهٔ لازم برای migrator / psql / backup-db / DR drill ≈ ۵–۱۰ اتصال
+ *      ⇒ PostgreSQL با max_connections ≥ ۱۰۰ تنظیم شود (پیش‌فرض ۱۰۰ کف است).
+ *    • AFAGH_DB_POOL_MAX و AFAGH_RLS_POOL_MAX هرگز نباید از بودجهٔ بالا تجاوز کنند.
+ *
+ *  متغیرها و بازیابی اپراتوری:
+ *    AFAGH_WEB_CONCURRENCY        تعداد ورکرها (پیش‌فرض: min(هسته‌ها، ۸))
+ *    AFAGH_DB_POOL_MAX            سقف استخر اصلی (پیش‌فرض: سهم از بودجهٔ ۶۴)
+ *    AFAGH_RLS_POOL_MAX           سقف استخر RLS (پیش‌فرض: سهم از بودجهٔ ۲۴)
+ *    ALERT_WEBHOOK_URL            در crash-loop یک POSTJSON تک‌باره (۳s timeout، non-blocking)
+ *    AFAGH_CPU_PROF_INTERVAL_MIN  پروفیل‌گیری دوره‌ای V8 در ورکر (>0؛ پیش‌فرض ۰=خاموش)
+ *    /tmp/afagh-cpuprof.enable    پرچم --cpu-prof قدیمی (همان رفتار حفظ شده)
+ *    SIGUSR2 به primary           ری‌ست شمارندهٔ crash-loop + fork ورکرهای گم‌شده
+ *    /tmp/afagh-cluster-status.json  وضعیت اتمیک: ok | degraded_crash_loop
  * ════════════════════════════════════════════════════════════════════════
  */
 'use strict';
@@ -65,6 +77,54 @@ if (cluster.isPrimary) {
 
   let shuttingDown = false;
   let rapid = 0; // مرگ‌های سریع پیاپی (جلوگیری از حلقهٔ ری‌استارت)
+  const STATUS_FILE = '/tmp/afagh-cluster-status.json';
+
+  /** نوشتن اتمیک وضعیت خوشه برای probe/اپراتور (replace اتمیک با rename) */
+  function writeClusterStatus(status) {
+    try {
+      const tmp = `${STATUS_FILE}.${process.pid}.tmp`;
+      fs.writeFileSync(
+        tmp,
+        JSON.stringify({
+          status,
+          pid: process.pid,
+          workers,
+          alive: Object.keys(cluster.workers || {}).length,
+          rapid,
+          at: new Date().toISOString(),
+        }) + '\n',
+      );
+      fs.renameSync(tmp, STATUS_FILE);
+    } catch { /* دیسک فقط خواندنی باشد — وضعیت‌نویسی نباید primary را بکشد */ }
+  }
+
+  /** هشدار ساختاریافتهٔ crash-loop + webhook اختیاری (/fire-and-forget) */
+  function alertCrashLoop(detail) {
+    const line = JSON.stringify({
+      level: 'error',
+      event: 'cluster_crash_loop',
+      pid: process.pid,
+      workers,
+      rapid,
+      ...detail,
+      at: new Date().toISOString(),
+    });
+    console.error(line);
+    const url = String(process.env.ALERT_WEBHOOK_URL || '').trim();
+    if (url) {
+      try {
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 3000);
+        timer.unref?.();
+        fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: line,
+          signal: ac.signal,
+        }).catch(() => {}); // non-blocking: قطعی وب‌هوک هرگز primary را متوقف نمی‌کند
+      } catch { /* URL نامعتبر */ }
+    }
+  }
 
   const spawn = () => {
     const w = cluster.fork();
@@ -84,15 +144,15 @@ if (cluster.isPrimary) {
   }
 
   for (let i = 0; i < workers; i++) spawn();
+  writeClusterStatus('ok');
 
   cluster.on('exit', (worker, code, signal) => {
     if (shuttingDown) return;
     const lifespan = Date.now() - (worker.__startedAt || 0);
     rapid = lifespan < 10_000 ? rapid + 1 : 0;
     if (rapid > 12) {
-      console.error(
-        '[cluster] خروج‌های سریع پیاپی — ری‌استارت متوقف شد تا حلقهٔ crash-loop رخ ندهد',
-      );
+      alertCrashLoop({ message: 'خروج‌های سریع پیاپی — ری‌استارت متوقف شد تا حلقهٔ crash-loop رخ ندهد', lastCode: code, lastSignal: signal, lastLifespanMs: lifespan });
+      writeClusterStatus('degraded_crash_loop');
       return;
     }
     const delay = Math.min(5_000, 250 * rapid);
@@ -100,6 +160,19 @@ if (cluster.isPrimary) {
       `[cluster] worker ${worker.process.pid} exited code=${code} signal=${signal} — restart in ${delay}ms`,
     );
     setTimeout(spawn, delay);
+  });
+
+  // بازیابی اپراتوری: SIGUSR2 به primary شمارندهٔ crash-loop را صفر کرده و
+  // ورکرهای گم‌شده را دوباره fork می‌کند (پس از رفع علتِ کرش، بدون ری‌استارت کانتینر).
+  //   docker compose exec -T app kill -USR2 1
+  process.on('SIGUSR2', () => {
+    if (shuttingDown) return;
+    rapid = 0;
+    const alive = Object.keys(cluster.workers || {}).length;
+    const missing = Math.max(0, workers - alive);
+    console.warn(`[cluster] SIGUSR2 operator recovery — rapid=0, alive=${alive}, respawning ${missing}`);
+    for (let i = 0; i < missing; i++) spawn();
+    writeClusterStatus('ok');
   });
 
   const shutdown = (sig) => {
@@ -130,6 +203,47 @@ if (cluster.isPrimary) {
   if (fs.existsSync('/tmp/afagh-cpuprof.enable')) {
     process.on('SIGTERM', () => process.exit(0));
     process.on('SIGINT', () => process.exit(0));
+  }
+
+  // 🔬 پروفیل‌گیری دوره‌ای اختیاری (B-P1-5): AFAGH_CPU_PROF_INTERVAL_MIN > 0
+  //    هر N دقیقه ۱۰ ثانیه از V8 CPU را در /tmp/prof/*.cpuprofile می‌نویسد.
+  //    کاملاً best-effort و non-crashing؛ پیش‌فرض ۰ = خاموش (هیچ اضافه‌باری).
+  const profMin = Number(process.env.AFAGH_CPU_PROF_INTERVAL_MIN || 0);
+  if (Number.isFinite(profMin) && profMin > 0) {
+    try {
+      const inspector = require('node:inspector');
+      const dir = '/tmp/prof';
+      const periodMs = Math.max(1, Math.floor(profMin)) * 60_000;
+      const durationMs = 10_000;
+      const capture = () => {
+        try {
+          const session = new inspector.Session();
+          session.on('error', () => {});
+          session.connect();
+          session.post('Profiler.enable', () => {
+            session.post('Profiler.start', () => {
+              const stopTimer = setTimeout(() => {
+                session.post('Profiler.stop', (err, res) => {
+                  try {
+                    if (!err && res && res.profile) {
+                      fs.mkdirSync(dir, { recursive: true });
+                      const file = `${dir}/cpuprof-${process.pid}-${Date.now()}.cpuprofile`;
+                      fs.writeFileSync(file, JSON.stringify(res.profile));
+                      console.log(`[cluster] periodic cpu-prof saved ${file}`);
+                    }
+                  } catch { /* نوشتن پروفایل بحرانی نیست */ }
+                  try { session.disconnect(); } catch {}
+                });
+              }, durationMs);
+              stopTimer.unref?.();
+            });
+          });
+        } catch { /* Profiler در دسترس نباشد — ورکر به کارش ادامه می‌دهد */ }
+      };
+      const timer = setInterval(capture, periodMs);
+      timer.unref?.();
+      console.log(`[cluster] periodic cpu-prof ENABLED every ${profMin} min → ${dir}`);
+    } catch { /* راه‌اندازی ناموفق — بی‌اثر */ }
   }
   require('./server.js');
 }

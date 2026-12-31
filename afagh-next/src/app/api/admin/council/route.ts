@@ -23,6 +23,7 @@ import { council_meetings, council_decisions } from '@/db/schema-council';
 import { requireRole, getSessionUser } from '@/lib/auth';
 import { appendAudit } from '@/lib/audit';
 import { createLogger } from '@/lib/logger';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
 import { strParam, intParam, dateParam } from '@/lib/council';
 import { escapeLikeChars } from '@/lib/persian-search';
@@ -113,11 +114,9 @@ export async function POST(req: NextRequest) {
   const denied = await guard();
   if (denied) return denied;
 
-  let raw: unknown;
-  try { raw = await req.json(); } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const parsed = meetingSchema.safeParse(raw);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = meetingSchema.safeParse(rawParsed.data);
   if (!parsed.success) return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.' }, { status: 400 });
 
   const user = await getSessionUser();
@@ -164,11 +163,9 @@ export async function PATCH(req: NextRequest) {
   const id = intParam(req.nextUrl.searchParams, 'id');
   if (!id) return NextResponse.json({ ok: false, error: 'شناسه جلسه الزامی است.' }, { status: 400 });
 
-  let raw: unknown;
-  try { raw = await req.json(); } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const parsed = meetingSchema.safeParse(raw);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = meetingSchema.safeParse(rawParsed.data);
   if (!parsed.success) return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.' }, { status: 400 });
 
   const user = await getSessionUser();

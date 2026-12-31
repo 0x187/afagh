@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useSwipeToClose } from '@/components/ui/useSwipeToClose';
+import SheetBottomGrip from '@/components/ui/SheetBottomGrip';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
@@ -29,6 +31,18 @@ export const NAV_ITEMS: NavItemWithBadge[] = STUDENT_GROUPS.flatMap((g) => g.ite
  *  دسکتاپ می‌آیند تا هر ۲۱ مقصد حداکثر با دو کلیک در دسترس باشند (P1-1). */
 const BOTTOM_TAB_HREFS = ['/student', '/student/enroll', '/student/transcript', '/student/finance'];
 
+/** مقصدهای پرتکرار/زمان‌حساس شیت — همان الگوی استاد (`PINNED_QUICK`):
+ *  بالای گروه‌ها در ردیف «پرتکرارها» می‌نشینند تا با یک لمس برسند (برنامه و
+ *  پیام روزانه‌اند؛ آزمون آنلاین و میز خدمات مهلت دارند). آیکون از
+ *  `STUDENT_GROUPS` می‌آید تا با سایدبار یکی بماند؛ برچسب کوتاهِ کاشی است. */
+const PINNED_QUICK: { href: string; label: string }[] = [
+  { href: '/student/schedule', label: 'برنامه' },
+  { href: '/student/online-exams', label: 'آزمون آنلاین' },
+  { href: '/student/messages', label: 'پیام‌ها' },
+  { href: '/student/virtual-classes', label: 'کلاس آنلاین' },
+  { href: '/student/requests', label: 'میز خدمات' },
+];
+
 /** برچسب نوار پایین — نام کامل خدمت (پیش‌تر فقط کلمهٔ اول بریده می‌شد:
  *  «انتخاب»، «امور»، «میز» که نامخدمت را نامفهوم می‌کرد) */
 const TAB_LABELS: Record<string, string> = {
@@ -56,6 +70,7 @@ export default function StudentNav({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const swipe = useSwipeToClose(open, () => setOpen(false));
   /* شیتِ منو دیالوگ است: دام فوکوس + Escape + قفل اسکرول + بازگشت فوکوس
      به دکمهٔ «منو» (P0-3). */
   useFocusTrap(sheetRef, open, () => setOpen(false));
@@ -81,33 +96,41 @@ export default function StudentNav({
      می‌مانند تا چیزی از شیت حذف نشود. */
   const navByHref = new Map(navItems.map(n => [n.href, n] as const));
   const bottomHrefSet = new Set(BOTTOM_TAB_HREFS);
+  /* پرتکرارها از روی مقصدهای معتبرِ کاربر حل می‌شوند و مثل استاد از فهرستِ
+     گروه‌ها کنار گذاشته می‌شوند تا هر مقصد در شیت دقیقاً یک‌جا باشد. */
+  const pinnedQuick = PINNED_QUICK
+    .map(p => ({ ...p, icon: navByHref.get(p.href)?.icon }))
+    .filter((p): p is { href: string; label: string; icon: string } => !!p.icon);
+  const pinnedHrefSet = new Set(pinnedQuick.map(p => p.href));
   const groupedNav = STUDENT_GROUPS
     .map(g => ({
       key: g.key,
       title: g.title,
       items: g.items
         .map(i => navByHref.get(i.href))
-        .filter((n): n is NavItemWithBadge => !!n && !bottomHrefSet.has(n.href)),
+        .filter((n): n is NavItemWithBadge => !!n && !bottomHrefSet.has(n.href) && !pinnedHrefSet.has(n.href)),
     }))
     .filter(g => g.items.length > 0);
   const groupedHrefs = new Set(groupedNav.flatMap(g => g.items.map(n => n.href)));
-  const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href) && !bottomHrefSet.has(n.href));
+  const leftoverNav = navItems.filter(n => !groupedHrefs.has(n.href) && !bottomHrefSet.has(n.href) && !pinnedHrefSet.has(n.href));
 
-  const renderSheetItem = (n: NavItemWithBadge) => {
+  // نقطهٔ رنگیِ گروه به‌جای آیکون: هر گروه یک رنگ ثابت برای تشخیص سریع در فهرستِ بدون سرعنوان
+  const GROUP_DOT_COLORS = ['bg-emerald-500', 'bg-indigo-500', 'bg-amber-500', 'bg-sky-500', 'bg-rose-500', 'bg-violet-500', 'bg-teal-500', 'bg-orange-500'];
+  const renderSheetItem = (n: NavItemWithBadge, dotClass: string) => {
     const active = isActive(n);
     return (
       <Link prefetch={false}
         key={n.href}
         href={n.href}
         onClick={() => setOpen(false)}
-        className={`flex min-h-[44px] items-center justify-between px-3 py-3 rounded-xl font-bold transition-all ${
+        className={`flex min-h-[44px] items-center justify-between px-3 py-2 rounded-lg text-[13px] font-bold transition-all ${
           active
             ? 'bg-emerald-700 text-white shadow-md'
             : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
         }`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden className="text-base">{n.icon}</span>
+          <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${active ? 'bg-white' : dotClass}`} />
           <span>{n.label}</span>
         </div>
         {n.badge && (
@@ -137,11 +160,11 @@ export default function StudentNav({
           داشت و این‌جا یکی شد تا جای دکمه ثابت باشد). */}
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-label="باز کردن منوی دانشجو"
+        onClick={() => setOpen(o => !o)}
+        aria-label={open ? 'بستن منو' : 'باز کردن منوی دانشجو'}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-emerald-600 active:scale-95"
+        className="lg:hidden fixed top-3 right-3 z-[70] flex min-h-[44px] items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-emerald-600 active:scale-95"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -182,7 +205,7 @@ export default function StudentNav({
               شیتِ باقی مقصدها را باز می‌کند — دسترسی حداکثر دو کلیک (P1-1). */}
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => setOpen(o => !o)}
             aria-haspopup="dialog"
             aria-expanded={open}
             style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
@@ -207,10 +230,14 @@ export default function StudentNav({
       {open && (
         <div ref={sheetRef} className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی دانشجو">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
-          <aside className="absolute top-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-b-3xl bg-white shadow-2xl flex flex-col pt-[env(safe-area-inset-top,0px)]">
-            <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
-            <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <p className="font-extrabold truncate text-slate-900 dark:text-white">منوی دانشجو</p>
+          <aside style={swipe.style} className="absolute top-0 inset-x-0 max-h-[82vh] overflow-y-auto rounded-b-3xl bg-white shadow-2xl flex flex-col pt-[env(safe-area-inset-top,0px)]">
+            <div {...swipe.handleProps} className="touch-none cursor-grab active:cursor-grabbing select-none py-3.5 -mt-1">
+              <div aria-hidden className="mx-auto h-[5px] w-12 rounded-full bg-slate-400 dark:bg-slate-500" />
+            </div>
+            {/* ردیف بالا — فقط ابزارها؛ عنوان «منوی …» و × حذف شده‌اند چون دکمهٔ
+                سه‌خطِ شناور «منو» بالای شیت می‌ماند و با لمس دوباره می‌بندد.
+                سمت راست برای همان دکمه رزرو است. */}
+            <div onTouchStart={swipe.handleProps.onTouchStart} onTouchMove={swipe.handleProps.onTouchMove} onTouchEnd={swipe.handleProps.onTouchEnd} onTouchCancel={swipe.handleProps.onTouchEnd} className="flex items-center justify-end gap-2 pl-2 pr-24 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
               <div className="flex items-center gap-1.5">
                   {/* P0-4 موبایل: ورودی مرکز اعلان در شیت (پیش‌تر فقط زیر lg) */}
                   <NotificationBell variant="panel" />
@@ -231,14 +258,6 @@ export default function StudentNav({
                       </svg>
                     </button>
                   </form>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="بستن منو"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                >
-                  ×
-                </button>
               </div>
             </div>
             {/* نوار ابزار (الگوی یکسان با استاد): نیمسال و کارتابل در یک ردیف
@@ -255,31 +274,56 @@ export default function StudentNav({
                 siblings={siblings}
               />
             </div>
-            <div className="p-2 space-y-1">
-              {groupedNav.map(g => (
-                <div key={g.key}>
-                  <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400">{g.title}</p>
-                  <div className="space-y-1">{g.items.map(renderSheetItem)}</div>
+            {/* ردیف پرتکرارها — همان الگوی استاد: مقصدهای روزانه/مهلت‌دار بالای گروه‌ها */}
+            {pinnedQuick.length > 0 && (
+            <div className="px-2 pt-2">
+              <p className="px-3 pb-1.5 text-2xs font-black text-slate-400 dark:text-slate-500">پرتکرارها</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {pinnedQuick.map(n => {
+                  const active = isActive(n);
+                  return (
+                    <Link prefetch={false}
+                      key={n.href}
+                      href={n.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition active:scale-95 ${
+                        active
+                          ? 'bg-emerald-700 text-white shadow-md'
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <span aria-hidden className="text-base leading-none">{n.icon}</span>
+                      <span className="text-3xs leading-tight font-bold">{n.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+            )}
+            <div className="p-2 space-y-0.5">
+              {groupedNav.map((g, gi) => (
+                <div key={g.key} className="space-y-0.5">
+                  {g.items.map(it => renderSheetItem(it, GROUP_DOT_COLORS[gi % GROUP_DOT_COLORS.length]))}
                 </div>
               ))}
               {leftoverNav.length > 0 && (
-                <div>
-                  <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400">سایر خدمات</p>
-                  <div className="space-y-1">{leftoverNav.map(renderSheetItem)}</div>
+                <div className="space-y-0.5">
+                  {leftoverNav.map(it => renderSheetItem(it, 'bg-slate-400'))}
                 </div>
               )}
               <Link prefetch={false}
                 href="/help/student"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 transition"
+                className="flex min-h-[44px] items-center justify-between px-3 py-2 rounded-lg text-[13px] font-bold text-slate-600 hover:text-emerald-800 hover:bg-emerald-50 transition"
               >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span aria-hidden>📖</span>
+                <div className="flex min-w-0 items-center">
                   <span>راهنمای دانشجو</span>
                 </div>
                 <span className="text-3xs bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">راهنما</span>
               </Link>
             </div>
+            <SheetBottomGrip {...swipe.handleProps} />
           </aside>
         </div>
       )}

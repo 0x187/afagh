@@ -266,10 +266,10 @@ export default function SupervisionTeamModal({
                 <tbody>
                   {slots.map((s) => (
                     <tr key={s.role} className="border-t">
-                      <td className="p-2">
+                      <th scope="row" className="p-2 text-right font-normal">
                         <div className="font-bold text-slate-800">{SUPERVISION_MEMBER_ROLE_LABELS[s.role]}</div>
                         <div className="text-3xs text-slate-500">{TEAM_ROLE_SHORT_LABELS[s.role]}</div>
-                      </td>
+                      </th>
                       <td className="p-2">
                         <select
                           className="input w-full !py-1 !px-2 text-xs"
@@ -357,7 +357,7 @@ export default function SupervisionTeamModal({
                   <tbody>
                     {preview.map((p) => (
                       <tr key={`${p.staffId}-${p.role}`} className="border-t border-slate-200">
-                        <td className="p-1 font-medium text-slate-800">{p.name ?? professorName(p.staffId)}</td>
+                        <th scope="row" className="p-1 font-medium text-slate-800 text-right">{p.name ?? professorName(p.staffId)}</th>
                         <td className="p-1 text-slate-600">{TEAM_ROLE_SHORT_LABELS[p.role]}</td>
                         <td className="p-1 text-center tabular-nums text-slate-700">{faNum(p.contributionPercent)}٪</td>
                         <td className="p-1 text-left tabular-nums font-bold text-slate-900">{faNum(p.amount.toLocaleString('en-US'))}</td>

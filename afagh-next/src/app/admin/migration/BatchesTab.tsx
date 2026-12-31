@@ -165,7 +165,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  {batches.length === 0 && <tr><td colSpan={10} className="p-4 text-center text-slate-400">هنوز فایلی وارد نشده.</td></tr>}
  {batches.map(b => (
  <tr key={b.id} className={'border-t border-slate-100 ' + (openBatch === b.id ? 'bg-indigo-50/40' : '')}>
- <td className="p-2 font-mono">{b.id}</td>
+ <th scope="row" className="p-2 font-mono font-normal">{b.id}</th>
  <td className="p-2">{KIND_FA[b.importType] ?? b.importType}</td>
  <td className="p-2" dir="ltr">{b.fileName}<span className="text-slate-400"> / {b.sheetName}</span></td>
  <td className="p-2">{fmt(b.totalRows)}</td>
@@ -229,7 +229,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  <tbody>
  {rows.slice(0, 100).map(r => (
  <tr key={r.id} className="border-t border-slate-100">
- <td className="p-1 font-mono">{r.rowNumber}</td>
+ <th scope="row" className="p-1 font-mono font-normal">{r.rowNumber}</th>
  <td className="p-1 text-red-600">{r.error}</td>
  <td className="p-1 text-slate-500" dir="auto">
  {Object.entries(r.data).slice(0, 6).map(([k, v]) => `${k}: ${v}`).join(' | ')}
@@ -255,7 +255,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  {groups.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-slate-400">هنوز چیزی روی سامانه نوشته نشده.</td></tr>}
  {groups.map((g, i) => (
  <tr key={i} className="border-t border-slate-100">
- <td className="p-2">{GROUP_FA[g.opGroup] ?? g.opGroup}</td>
+ <th scope="row" className="p-2 font-normal">{GROUP_FA[g.opGroup] ?? g.opGroup}</th>
  <td className="p-2 font-mono">{g.batchId ?? '—'}</td>
  <td className="p-2">{fmt(g.count)}</td>
  <td className={'p-2 ' + (g.revertable ? 'text-amber-600' : 'text-slate-400')}>{fmt(g.revertable)}</td>
@@ -293,7 +293,7 @@ export default function BatchesTab({ sourceCode }: { sourceCode: string }) {
  <tbody>
  {rollback.details.filter(d => d.result !== 'DELETED' && d.result !== 'RESTORED').slice(0, 50).map((d, i) => (
  <tr key={i} className="border-t border-slate-100">
- <td className="p-1">{TABLE_FA[d.table] ?? d.table}</td>
+ <th scope="row" className="p-1 text-right font-normal">{TABLE_FA[d.table] ?? d.table}</th>
  <td className="p-1 font-mono">{d.rowId}</td>
  <td className="p-1">{RESULT_FA[d.result] ?? d.result}</td>
  <td className="p-1 text-slate-500">{d.note}</td>

@@ -199,7 +199,7 @@ export default function GradeObjectionPanel({
                       <td className="p-1.5 font-semibold text-slate-900" dir="auto">
                         {r.title}
                         {r.hasGrade && !r.isFinalized && (
-                          <span className="ms-1 inline-block text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-200 rounded px-1">
+                          <span className="ms-1 inline-block text-[12px] font-bold bg-amber-100 text-amber-800 border border-amber-200 rounded px-1">
                             نمرهٔ موقت
                           </span>
                         )}
@@ -253,7 +253,7 @@ export default function GradeObjectionPanel({
                         {canObjection && (
                           <button
                             onClick={() => { setOpen({ enrollmentId: r.enrollmentId, mode: 'OBJECTION' }); setDone(null); setError(null); setText(''); setAck(false); }}
-                            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-3xs font-extrabold shadow"
+                            className="min-h-[44px] px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-3xs font-extrabold shadow"
                           >
                             اعتراض به نمره (موقت)
                           </button>
@@ -261,7 +261,7 @@ export default function GradeObjectionPanel({
                         {canReview && (
                           <button
                             onClick={() => { setOpen({ enrollmentId: r.enrollmentId, mode: 'REVIEW' }); setDone(null); setError(null); setText(''); setAck(false); }}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-3xs font-extrabold shadow"
+                            className="min-h-[44px] px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-3xs font-extrabold shadow"
                           >
                             درخواست بازبینی برگه
                           </button>
@@ -338,11 +338,11 @@ export default function GradeObjectionPanel({
             />
             {error && <ErrorNotice message={error.message} nextStep={error.nextStep} className="p-2 text-2xs" />}
             <div className="flex items-center justify-end gap-2">
-              <button onClick={() => setOpen(null)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">انصراف</button>
+              <button onClick={() => setOpen(null)} className="inline-flex min-h-[44px] items-center justify-center px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">انصراف</button>
               <button
                 onClick={submit}
                 disabled={busy || text.trim().length < 10 || (mode === 'REVIEW' && !ack)}
-                className={`px-4 py-1.5 rounded-xl text-white text-xs font-extrabold shadow disabled:opacity-50 ${
+                className={`min-h-[44px] px-4 py-1.5 rounded-xl text-white text-xs font-extrabold shadow disabled:opacity-50 ${
                   mode === 'OBJECTION' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-600 hover:bg-indigo-700'
                 }`}
               >

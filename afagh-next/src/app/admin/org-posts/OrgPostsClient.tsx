@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useRouter } from 'next/navigation';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 import { useState, useTransition } from 'react';
 import {
   createOrgPostAssignmentAction,
@@ -11,6 +12,7 @@ import {
   type UserSearchItem,
 } from './actions';
 import { askConfirm } from '@/lib/ui-feedback';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export type OrgPostRow = {
   id: number;
@@ -42,11 +44,7 @@ function toLocalInput(iso: string | null): string {
 
 function formatFa(iso: string | null): string {
   if (!iso) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatJalaliDateTime(iso);
 }
 
 type PostForm = { id: number | null; code: string; title: string; description: string; isActive: boolean };
@@ -360,11 +358,11 @@ export default function OrgPostsClient({
 
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-slate-600">زمان شروع</span>
-            <input type="datetime-local" dir="ltr" value={assignForm.startsAt} onChange={(e) => setAssignForm((f) => ({ ...f, startsAt: e.target.value }))} className={inputCls} />
+            <JalaliDateTimeInput value={assignForm.startsAt} onChange={(v) => setAssignForm((f) => ({ ...f, startsAt: v }))} className="w-full" />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-bold text-slate-600">زمان پایان (اختیاری)</span>
-            <input type="datetime-local" dir="ltr" value={assignForm.endsAt} onChange={(e) => setAssignForm((f) => ({ ...f, endsAt: e.target.value }))} className={inputCls} />
+            <JalaliDateTimeInput value={assignForm.endsAt} onChange={(v) => setAssignForm((f) => ({ ...f, endsAt: v }))} className="w-full" />
           </label>
 
           <label className="flex items-center gap-2">

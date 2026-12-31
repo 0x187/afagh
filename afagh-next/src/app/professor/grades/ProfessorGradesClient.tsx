@@ -91,15 +91,14 @@ export default function ProfessorGradesClient({
       {/* انتخاب درس فعال — سربرگ اصلی در صفحهٔ والد */}
       <div className="card flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-2xs font-bold text-slate-500">{termTitle || 'نیمسال تعیین نشده'} · کد پرسنلی {professor.staffCode}</p>
-          <p className="mt-1 text-xs font-bold text-slate-700 dark:text-slate-200">تعداد دروس این نیمسال: {faNum(state.offerings.length)}</p>
+          <p className="text-xs font-bold text-slate-700 dark:text-slate-200">تعداد دروس این نیمسال: {faNum(state.offerings.length)}</p>
         </div>
         <div className="w-full sm:w-72">
           <label className="mb-1.5 block text-2xs font-bold text-slate-600 dark:text-slate-300">درس فعال</label>
           <select
             value={currentOffering.id}
             onChange={e => dispatch({ type: 'SET_OFFERING', payload: Number(e.target.value) })}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/35 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
           >
             {state.offerings.map(o => (
               <option key={o.id} value={o.id}>
@@ -125,13 +124,13 @@ export default function ProfessorGradesClient({
           <div className="flex gap-2">
             <button
               onClick={() => dispatch({ type: 'SWITCH_CO_ROLE', payload: 'THEORY' })}
-              className={`px-3 py-1.5 rounded-xl text-2xs font-black transition ${currentOffering.coTaughtDetails.currentProfRole === 'THEORY' ? 'bg-indigo-900 text-white' : 'bg-slate-100 text-slate-600'}`}
+              className={`min-h-[44px] px-3 py-1.5 rounded-xl text-2xs font-black transition ${currentOffering.coTaughtDetails.currentProfRole === 'THEORY' ? 'bg-indigo-900 text-white' : 'bg-slate-100 text-slate-600'}`}
             >
               دیدگاه تئوری
             </button>
             <button
               onClick={() => dispatch({ type: 'SWITCH_CO_ROLE', payload: 'LAB' })}
-              className={`px-3 py-1.5 rounded-xl text-2xs font-black transition ${currentOffering.coTaughtDetails.currentProfRole === 'LAB' ? 'bg-purple-800 text-white' : 'bg-slate-100 text-slate-600'}`}
+              className={`min-h-[44px] px-3 py-1.5 rounded-xl text-2xs font-black transition ${currentOffering.coTaughtDetails.currentProfRole === 'LAB' ? 'bg-purple-800 text-white' : 'bg-slate-100 text-slate-600'}`}
             >
               دیدگاه عملی
             </button>
@@ -148,7 +147,7 @@ export default function ProfessorGradesClient({
             <button
               key={tab.key}
               onClick={() => dispatch({ type: 'SET_TAB', payload: tab.key })}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center gap-1.5 ${
                 active
                   ? tab.key === 'CERTIFICATE'
                     ? 'bg-emerald-700 text-white shadow-sm'

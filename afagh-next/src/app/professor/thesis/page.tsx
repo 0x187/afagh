@@ -219,7 +219,7 @@ export default async function ProfessorThesisPage() {
       <PanelHero
         tone="indigo"
         icon="🔬"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="پایان‌نامه‌های من"
         subtitle="پرونده‌هایی که شما استاد راهنما یا مشاور آن‌ها هستید — از تأیید درخواست دفاع تا نتیجهٔ نهایی و نمرهٔ کیفی."
         stats={[
@@ -242,7 +242,7 @@ export default async function ProfessorThesisPage() {
             
             <span aria-hidden="true">📥</span> {pendingSupervisorRequests.toLocaleString('fa-IR')} درخواستِ راهنمایی در انتظارِ پاسخِ شماست
           </span>
-          <span className="mr-2 text-xs text-amber-800">برای دیدن و تأیید/رد کردن، به «درخواست‌های راهنمایی» بروید.</span>
+          <span className="mr-2 text-xs text-amber-800">برای دیدن و تأیید/رد کردن، به «درخواست‌های راهنمایی پایان‌نامه» بروید.</span>
         </Link>
       ) : (
         <Link
@@ -250,7 +250,7 @@ export default async function ProfessorThesisPage() {
           prefetch={false}
           className="block rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:bg-slate-100"
         >
-          <span className="text-sm font-bold text-slate-700"><span aria-hidden="true">📥</span> درخواست‌های راهنمایی</span>
+          <span className="text-sm font-bold text-slate-700"><span aria-hidden="true">📥</span> درخواست‌های راهنمایی پایان‌نامه</span>
           <span className="mr-2 text-xs text-slate-500">درخواست‌هایی که دانشجویان برای راهنماییِ شما فرستاده‌اند.</span>
         </Link>
       )}

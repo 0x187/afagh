@@ -312,10 +312,10 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
   return (
     <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4 print:hidden">
       {/* نوار کاری */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="font-black text-slate-900 text-base">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-3 border-b border-slate-100">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="break-words font-black text-slate-900 text-sm sm:text-base">
               ورود نمرات درس {offering.title} (گروه {faNum(offering.groupNumber)})
             </h3>
             {isFinalized && (
@@ -326,16 +326,15 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
             )}
             {isLoading && <span className="text-3xs font-bold text-sky-600 animate-pulse">در حال همگام‌سازی...</span>}
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">
             {offering.isCoTaught
               ? `درس مشترک: نمره هر بخش از ۲۰ وارد شده و نمره کل طبق سهمیه مصوب (${faNum((offering.coTaughtDetails?.theoryWeightRatio || 0.6) * 100)}٪ تئوری + ${faNum((offering.coTaughtDetails?.labWeightRatio || 0.4) * 100)}٪ عملی) محاسبه می‌گردد.`
               : `بر اساس بارم: میان‌ترم (${faNum(offering.rubric.midterm)})، تکالیف (${faNum(offering.rubric.homework)})، حضور (${faNum(offering.rubric.participation)})، عملی (${faNum(offering.rubric.practical)})، پایان‌ترم (${faNum(offering.rubric.finalExam)})`}
           </p>
-          <p className="text-3xs text-slate-400 font-bold mt-1">
-            
-            <span aria-hidden="true">⏱</span> ذخیرهٔ خودکار آخرین بار: {faNum(lastAutoSaveTime)}
-          </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-3xs font-bold text-slate-400">
+              <span aria-hidden="true">⏱</span> ذخیرهٔ خودکار: {faNum(lastAutoSaveTime)}
+            </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-3xs font-black ${
                 offering.gradeDeadline
@@ -359,7 +358,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-wrap sm:items-center">
           <button
             onClick={async () => {
               const ok = await askConfirm({
@@ -373,21 +372,21 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
               flashToast(dispatch, '✨ نمره تشویقی (+۰.۵ نمره) با موفقیت اعمال شد.');
             }}
             disabled={isFinalized}
-            className="w-full sm:w-auto px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-900 border border-amber-200 font-bold text-xs transition"
+            className="min-h-[44px] px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 disabled:opacity-40 text-amber-900 border border-amber-200 font-bold text-xs transition"
           >
             <span><span aria-hidden="true">✨</span> ارفاق گروهی (+۰.۵ نمره)</span>
           </button>
           <button
             onClick={() => flashToast(dispatch, 'پیش‌نویس نمرات با موفقیت ذخیره شد (دانشجویان هنوز دسترسی رویت ندارند).')}
             disabled={isFinalized}
-            className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 font-bold text-xs transition"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 font-bold text-xs transition"
           >
             <span><span aria-hidden="true">💾</span> ذخیره پیش‌نویس</span>
           </button>
           <button
             onClick={handleSubmitTemporary}
             disabled={isFinalized}
-            className="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-40 text-slate-950 font-black text-xs shadow-xs transition"
+            className="col-span-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-40 text-slate-950 font-black text-xs shadow-xs transition sm:col-span-1"
           >
             <span><span aria-hidden="true">📢</span> ثبت موقت و رویت دانشجو</span>
           </button>
@@ -406,7 +405,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
               }
             }}
             disabled={isFinalized}
-            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 disabled:opacity-50 text-white font-black text-xs shadow-md transition"
+            className="col-span-2 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 disabled:opacity-50 text-white font-black text-xs shadow-md transition sm:col-span-1"
           >
             <span>
               {offering.isCoTaught && offering.coTaughtDetails
@@ -510,7 +509,7 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
       </div>
 
       {/* جدول دسکتاپ */}
-      <div className="rt-wrap overflow-x-auto">
+      <div className="rt-wrap hidden md:block overflow-x-auto">
         <table className="w-full border-collapse text-xs rt rt--scroll">
               <caption className="sr-only">جدول اطلاعات</caption>
           <thead>
@@ -639,13 +638,39 @@ export default function RosterTab({ offering, termTitle, lastAutoSaveTime, onReq
               <div className="grid grid-cols-2 gap-2">
                 {offering.isCoTaught ? (
                   <>
-                    {renderScoreInput(st, 'theoryProfScore', 20, 'indigo', offering.coTaughtDetails?.currentProfRole !== 'THEORY')}
-                    {renderScoreInput(st, 'labProfScore', 20, 'purple', offering.coTaughtDetails?.currentProfRole !== 'LAB')}
+                    <label className="block">
+                      <span className="mb-1 block text-3xs font-bold text-slate-500">نمره تئوری (از ۲۰)</span>
+                      {renderScoreInput(st, 'theoryProfScore', 20, 'indigo', offering.coTaughtDetails?.currentProfRole !== 'THEORY')}
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-3xs font-bold text-slate-500">نمره عملی (از ۲۰)</span>
+                      {renderScoreInput(st, 'labProfScore', 20, 'purple', offering.coTaughtDetails?.currentProfRole !== 'LAB')}
+                    </label>
                   </>
                 ) : (
                   <>
-                    {renderScoreInput(st, 'midtermScore', offering.rubric.midterm, 'slate', false)}
-                    {renderScoreInput(st, 'finalExamScore', offering.rubric.finalExam, 'slate', false)}
+                    <label className="block">
+                      <span className="mb-1 block text-3xs font-bold text-slate-500">میان‌ترم ({faNum(offering.rubric.midterm)})</span>
+                      {renderScoreInput(st, 'midtermScore', offering.rubric.midterm, 'slate', false)}
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-3xs font-bold text-slate-500">تکالیف ({faNum(offering.rubric.homework)})</span>
+                      {renderScoreInput(st, 'homeworkScore', offering.rubric.homework, 'slate', false)}
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-3xs font-bold text-slate-500">حضور ({faNum(offering.rubric.participation)})</span>
+                      {renderScoreInput(st, 'participationScore', offering.rubric.participation, 'slate', false)}
+                    </label>
+                    {offering.rubric.practical > 0 && (
+                      <label className="block">
+                        <span className="mb-1 block text-3xs font-bold text-slate-500">عملی ({faNum(offering.rubric.practical)})</span>
+                        {renderScoreInput(st, 'practicalScore', offering.rubric.practical, 'slate', false)}
+                      </label>
+                    )}
+                    <label className="block">
+                      <span className="mb-1 block text-3xs font-bold text-slate-500">پایان‌ترم ({faNum(offering.rubric.finalExam)})</span>
+                      {renderScoreInput(st, 'finalExamScore', offering.rubric.finalExam, 'slate', false)}
+                    </label>
                   </>
                 )}
               </div>

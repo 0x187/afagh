@@ -15,7 +15,7 @@ export default async function UniversitiesPage() {
  return (
  <div className="space-y-4">
  <div className="card">
- <h2 className="font-bold text-sm">مدیریت دانشگاه‌ها (چندمستأجری)</h2>
+ <h1 className="font-bold text-sm">مدیریت دانشگاه‌ها (چندمستأجری)</h1>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  هر دانشگاه (آفاق + منحل‌شده‌ها) یک ردیف با کد یکتاست. آینده: دانشگاه جدید = فقط «افزودن» از همین‌جا — سپس در
  <b> انتقال داده</b> فایل سما و در <b>ثمین</b> کلید سجاد آن دانشگاه را وصل کنید.

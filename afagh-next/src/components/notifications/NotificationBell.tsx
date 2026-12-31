@@ -11,6 +11,54 @@ type Item = {
   createdAt: string | null;
 };
 
+/** ارقام لاتینِ بیرون از نشانی‌ها را فارسی می‌کند (عدد پرونده، کد دانشجو، نمره…) */
+function faDigits(text: string): string {
+  return text.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+}
+
+/** عنوان فارسیِ جایگزین وقتی متن اعلان خالی است — کد رویداد خام (انگلیسی) هرگز نمایش داده نمی‌شود */
+const EVENT_FA_LABEL: Record<string, string> = {
+  EXAM_OBJECTION_RECEIVED: 'اعتراض جدید به نمره',
+  EXAM_OBJECTION_ANSWERED: 'پاسخ به اعتراض ثبت شد',
+  EXAM_SUBMITTED: 'ثبت پاسخ آزمون',
+  EXAM_GRADE_PUBLISHED: 'اعلام نمرهٔ آزمون',
+  GRADE_APPEAL_ACCEPTED: 'اعتراض شما پذیرفته شد',
+  GRADE_APPEAL_REJECTED: 'اعتراض شما رد شد',
+  GRADE_FINALIZE_OTP: 'کد تأیید نهایی‌سازی نمره',
+  FINANCE_CHEQUE_DUE: 'یادآوری چک',
+  TEST_NOTIFY: 'پیام آزمایشی سامانه',
+};
+
+function notificationHeadline(item: Item): string {
+  const text = item.text?.trim();
+  if (text) return text;
+  return (item.eventCode && EVENT_FA_LABEL[item.eventCode]) || 'اعلان جدید';
+}
+
+/**
+ * رندر چندخطیِ متن اعلان: خط اول عنوانِ پررنگ، بقیهٔ خطوط جداگانه؛
+ * نشانی‌ها چپ‌چین و شکست‌پذیرند تا متنِ فارسیِ متراکمِ تک‌خطی نسازند.
+ * (داخل <button> هستیم، پس نشانی <span> است نه <a> تودرتو.)
+ */
+function NotificationText({ text, unread }: { text: string; unread: boolean }) {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  return (
+    <div className="space-y-0.5">
+      {lines.map((line, li) => (
+        <div key={li} className={li === 0 ? `font-bold ${unread ? 'text-slate-900 dark:text-slate-100' : ''}` : ''}>
+          {line.split(/(https?:\/\/[^\s]+)/g).map((part, pi) =>
+            /^https?:\/\//.test(part) ? (
+              <span key={pi} dir="ltr" className="break-all text-sky-700 underline dark:text-sky-300">{part}</span>
+            ) : (
+              <span key={pi}>{faDigits(part)}</span>
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function relativeFa(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -252,9 +300,7 @@ export default function NotificationBell({ variant = 'header' }: { variant?: 'he
                           aria-hidden
                         />
                         <div className="min-w-0 flex-1">
-                          <div className={i.isRead ? '' : 'font-bold'}>
-                            {i.text || i.eventCode || 'اعلان'}
-                          </div>
+                          <NotificationText text={notificationHeadline(i)} unread={!i.isRead} />
                           {i.createdAt && (
                             <div className="mt-0.5 text-2xs text-slate-400">
                               {relativeFa(i.createdAt)}

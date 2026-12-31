@@ -163,7 +163,9 @@ export async function handlePairingText(
 export async function checkPairingStatus(userId: number, rawCode: string): Promise<{
   ok: boolean; paired?: boolean; channel?: string; error?: string;
 }> {
-  const rl = await rateLimit(`msg-link-status:${userId}`, 30, 600);
+  // سقف بالا چون کلاینت هر ۲٫۵ ثانیه poll می‌کند (تا ۱۱ دقیقه)؛ ۳۰/۱۰دقیقه
+  // خیلی زود تمام می‌شد و کاربر با وجود جفت‌شدنِ موفق، پیام «مهلت تمام شد» می‌گرفت.
+  const rl = await rateLimit(`msg-link-status:${userId}`, 300, 600);
   if (!rl.ok) return { ok: false, error: LINK_GENERIC_ERROR };
   const param = String(rawCode ?? '').trim();
   if (!param) return { ok: false, error: LINK_GENERIC_ERROR };

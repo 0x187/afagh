@@ -7,6 +7,7 @@ import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getScopedFile } from '@/lib/sanjesh/access';
 import { fileCounters } from '@/lib/sanjesh/ingest';
+import { decryptPii } from '@/lib/pii';
 import { stageMatchedAction } from '../../actions';
 import { Counter, Flash, SanjeshSteps } from '../../_ui';
 import { formatJalaliDateTime } from '@/lib/calendar';
@@ -29,13 +30,13 @@ export default async function SanjeshMatchedPage({
  const file = await getScopedFile(fileId, uniScope?.id ?? null);
  if (!file) return <div className="p-6 text-sm text-red-600">فایل یافت نشد.</div>;
 
- const [readyRows, counters, stagedRes] = await Promise.all([
+ const [readyRowsRaw, counters, stagedRes] = await Promise.all([
  db
  .select({
  id: sanjesh_file_rows.id,
  rowNo: sanjesh_file_rows.rowNo,
  fullName: sanjesh_file_rows.fullName,
- nationalCode: sanjesh_file_rows.nationalCode,
+ nationalCodeEnc: sanjesh_file_rows.nationalCodeEnc,
  studentId: sanjesh_file_rows.studentId,
  matchStatus: sanjesh_file_rows.matchStatus,
  matchedAt: sanjesh_file_rows.matchedAt,
@@ -53,6 +54,7 @@ export default async function SanjeshMatchedPage({
  db.select({ n: sql<number>`count(*)::int` }).from(admissions_staging).where(eq(admissions_staging.fileId, fileId)),
  ]);
 
+ const readyRows = readyRowsRaw.map((r) => ({ ...r, nationalCode: decryptPii(r.nationalCodeEnc) }));
  const stagedCount = Number(stagedRes[0]?.n ?? 0);
  const readyCount = counters.pending + counters.matched;
 

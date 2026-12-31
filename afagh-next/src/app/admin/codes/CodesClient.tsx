@@ -351,7 +351,7 @@ setForm(Object.fromEntries(editFields.map(f => {
  <button
  key={k}
  onClick={() => { setOnly(k); setPage(0); }}
- className={'rounded-lg border px-2 py-1 ' + (only === k ? 'border-indigo-400 bg-indigo-50 font-bold text-indigo-700' : 'border-slate-200 text-slate-500 hover:bg-slate-50')}
+ className={'rounded-lg border min-h-[36px] px-2 py-1 ' + (only === k ? 'border-indigo-400 bg-indigo-50 font-bold text-indigo-700' : 'border-slate-200 text-slate-500 hover:bg-slate-50')}
  >
  {lbl}
  </button>
@@ -364,13 +364,13 @@ setForm(Object.fromEntries(editFields.map(f => {
  {cur?.creatable && (
  <button
  onClick={() => (adding ? closeForm() : setAdding(true))}
- className={'rounded-lg px-3 py-1.5 text-xs font-bold ' + (adding ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white hover:bg-emerald-700')}
+ className={'rounded-lg min-h-[36px] px-3 py-1.5 text-xs font-bold ' + (adding ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white hover:bg-emerald-700')}
  >
  {adding ? 'انصراف' : `➕ ${ADD_LABEL[table] ?? 'افزودن'}`}
  </button>
  )}
  {elsewhere && (
- <Link prefetch={false} href={elsewhere.href} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
+ <Link prefetch={false} href={elsewhere.href} className="rounded-lg border border-slate-300 min-h-[36px] px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
  
  <span aria-hidden="true">➕</span> {elsewhere.label}
  </Link>
@@ -389,11 +389,11 @@ setForm(Object.fromEntries(editFields.map(f => {
  <button
  disabled={pending}
  onClick={submitNew}
- className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+ className="rounded-lg bg-emerald-600 min-h-[36px] px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
  >
  {editingId != null ? 'ذخیرهٔ تغییرات' : 'ثبت'}
  </button>
- <button onClick={closeForm} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-600">انصراف</button>
+ <button onClick={closeForm} className="rounded-lg border border-slate-300 min-h-[36px] px-3 py-1.5 text-xs text-slate-600">انصراف</button>
  <span className="text-2xs text-slate-500">
  {table === 'term'
  ? 'تاریخ‌ها را وارد کنید؛ «ترم جاری» و «انتخاب واحد باز» در هر دانشگاه فقط برای یک ترم فعال می‌شود.'
@@ -519,7 +519,7 @@ setForm(Object.fromEntries(editFields.map(f => {
  <button
  disabled={pending}
  onClick={() => save(r, val.trim())}
- className="rounded bg-indigo-600 px-2 py-1 text-2xs font-bold text-white disabled:opacity-50"
+ className="rounded bg-indigo-600 min-h-[36px] px-2 py-1 text-2xs font-bold text-white disabled:opacity-50"
  >
  ذخیره
  </button>
@@ -529,7 +529,7 @@ setForm(Object.fromEntries(editFields.map(f => {
  disabled={pending}
  onClick={() => startEditDegree(r)}
  title="ویرایش همهٔ فیلد‌های مقطع (نمره‌ها، سقف واحد، تعداد ترم، تکمیلی)"
- className="rounded border border-indigo-200 px-2 py-1 text-2xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+ className="rounded border border-indigo-200 min-h-[36px] px-2 py-1 text-2xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
  >
  ویرایش
  </button>
@@ -539,7 +539,7 @@ setForm(Object.fromEntries(editFields.map(f => {
  disabled={pending}
  onClick={() => startEditTerm(r)}
  title="ویرایش زمان‌بندی ترم: شروع/پایان، انتخاب واحد، حذف و اضافه، امتحانات، اعتراضات"
- className="rounded border border-indigo-200 px-2 py-1 text-2xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+ className="rounded border border-indigo-200 min-h-[36px] px-2 py-1 text-2xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
  >
  ویرایش
  </button>
@@ -549,7 +549,7 @@ setForm(Object.fromEntries(editFields.map(f => {
  disabled={pending}
  onClick={() => startEditRow(r)}
  title="ویرایش مشخصات و کد استاندارد"
- className="rounded border border-indigo-200 px-2 py-1 text-2xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+ className="rounded border border-indigo-200 min-h-[36px] px-2 py-1 text-2xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
  >
  ویرایش
  </button>
@@ -559,7 +559,7 @@ setForm(Object.fromEntries(editFields.map(f => {
  disabled={pending}
  onClick={() => remove(r)}
  title="حذف — فقط اگر هیچ‌جا استفاده نشده باشد"
- className="rounded border border-red-200 px-2 py-1 text-2xs text-red-600 hover:bg-red-50 disabled:opacity-50"
+ className="rounded border border-red-200 min-h-[36px] px-2 py-1 text-2xs text-red-600 hover:bg-red-50 disabled:opacity-50"
  >
  حذف
  </button>
@@ -578,9 +578,9 @@ setForm(Object.fromEntries(editFields.map(f => {
 
  {pages > 1 && (
  <div className="flex items-center justify-center gap-2 border-t border-slate-100 p-2 text-xs">
- <button disabled={page === 0} onClick={() => setPage(p => p - 1)} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40">قبلی</button>
+ <button disabled={page === 0} onClick={() => setPage(p => p - 1)} className="rounded border border-slate-300 min-h-[36px] px-2 py-1 disabled:opacity-40">قبلی</button>
  <span className="text-slate-500">صفحهٔ {(page + 1).toLocaleString('fa-IR')} از {pages.toLocaleString('fa-IR')}</span>
- <button disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-40">بعدی</button>
+ <button disabled={page >= pages - 1} onClick={() => setPage(p => p + 1)} className="rounded border border-slate-300 min-h-[36px] px-2 py-1 disabled:opacity-40">بعدی</button>
  </div>
  )}
  </div>

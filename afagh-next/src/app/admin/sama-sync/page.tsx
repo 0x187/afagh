@@ -1,4 +1,4 @@
-import { requireRole } from '@/lib/auth';
+﻿import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { listTerms } from '@/lib/sama-sync/snapshot';
 import { listSyncRuns } from './actions';
@@ -69,7 +69,7 @@ export default async function SamaSyncPage() {
  <tbody>
  {runs.map((r) => (
  <tr key={r.id} className="border-t border-slate-100">
- <td className="p-2 font-mono text-slate-400" dir="ltr">{r.id}</td>
+ <th scope="row" className="p-2 font-mono font-normal text-slate-400" dir="ltr">{r.id}</th>
  <td className="p-2 font-mono text-slate-600" dir="ltr">{r.at.slice(0, 19).replace('T', ' ')}</td>
  <td className="p-2">{r.actor ?? '—'}</td>
  <td className="p-2 font-mono" dir="ltr">{String(r.details?.termCode ?? '—')}</td>

@@ -1,13 +1,14 @@
 import 'server-only';
 import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
-import { db } from '@/db';
+import { db, withUserRls } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import {
-  academic_terms, degree_level_configs, faculties, financial_clearances, legacy_code_maps, loan_products, majors,
-  payment_cheques, student_discounts, student_ledger, student_loans, student_sponsorships, student_subject_fees,
-  student_term_states, students, tuition_discount_types, tuition_sponsors, users,
+  academic_terms, degree_level_configs, faculties, financial_clearances, loan_products, majors, payment_cheques,
+  student_discounts, student_ledger, student_loans, student_sponsorships, student_term_states, students,
+  tuition_discount_types, tuition_sponsors, users,
 } from '@/db/schema';
 import {
-  buildTranscript, computeTermAdjustments, discountAmount, toNum, transcriptTotals,
+  buildTranscript, computeTermAdjustments, toNum, transcriptTotals,
   type ChequeRow, type LoanRow, type TermCharge, type TermStatement,
 } from '../finance-rules';
 import { DEBT_LEDGER_TYPES } from '../ledger-balance';
@@ -26,24 +27,20 @@ export interface StudentFinanceDetail {
     fullName: string;
     nationalCode: string | null;
     majorTitle: string | null;
-    /** کد رشته در سیستم قدیمی (majors.majorCode) */
-    majorCode: string | null;
     degreeTitle: string | null;
-    /** کد مقطع (degree_level_configs.code) */
+    /** کد رشته (majors.majorCode) و کد مقطع (degree_level_configs.code) — سربرگ کارنامهٔ نوع الف */
+    majorCode: string | null;
     degreeCode: string | null;
     entryYear: number | null;
     status: string | null;
-    /** کد وضعیت دانشجو در سیستم قدیمی (از جدیدترین ترم) */
-    statusCode: string | null;
-    // ── فیلدهای سربرگ کارنامه (انعکاس سیستم قدیمی) ──
+    // ── فیلد‌های سربرگ کارنامه (انعکاس سیستم قدیمی) ──
     facultyTitle: string | null;
     quotaType: string | null;
-    /** کد سهمیه در سیستم قدیمی */
-    quotaCode: string | null;
+    /** «نوع دوره» سربرگ — از students.studyingMode (COURSTYPE سما؛ همگام با کارنامهٔ تحصیلی.
+     *  پیشتر از tuitionType میآمد که برای ۳۲۷۹۱ از ۴۸۵۳۲ دانشجو خالی است و سربرگ «—» میشد) */
     courseType: string | null;
-    /** کد نوع دوره (studyingMode / COURSTYPE) */
-    courseTypeCode: string | null;
-    /** شمارهٔ پروندهٔ سما (students.parvandehNo) — منبعِ «شماره پرونده» سربرگ */
+    /** شمارهٔ پروندهٔ سما (students.parvandehNo) — منبعِ «شماره پرونده» سربرگ
+     *  (پیشتر اشتباهاً studentCode چاپ میشد) */
     parvandehNo: string | null;
     admissionMethod: string | null;
     entryDate: string | null;
@@ -72,15 +69,16 @@ export interface StudentFinanceDetail {
  *  legacy با universityId = NULL هم دیده می‌شوند (قرارداد بقیهٔ صفحات ادمین). */
 export async function getStudentFinance(
   studentId: number,
-  opts: { universityId?: number } = {},
+  opts: { universityId?: number; userId?: number } = {},
 ): Promise<StudentFinanceDetail | null> {
-  const [studentRow] = await db.select({
+  const run = async (dbx: typeof db): Promise<StudentFinanceDetail | null> => {
+  const [studentRow] = await dbx.select({
     studentId: students.id,
     userId: students.userId,
     studentCode: students.studentCode,
     firstName: users.firstName,
     lastName: users.lastName,
-    nationalCode: users.nationalCode,
+    nationalCodeEnc: users.nationalCodeEnc,
     majorTitle: majors.name,
     majorCode: majors.majorCode,
     degreeTitle: degree_level_configs.title,
@@ -90,7 +88,6 @@ export async function getStudentFinance(
     quotaType: students.quotaType,
     // «نوع دوره» = studyingMode (COURSTYPE سما) — همگام با کارنامهٔ تحصیلی؛ tuitionType اکثراً خالی
     courseType: students.studyingMode,
-    courseTypeCode: students.studyingMode,
     parvandehNo: students.parvandehNo,
     admissionMethod: students.admissionMethod,
     entryDate: students.entryDate,
@@ -117,107 +114,80 @@ export async function getStudentFinance(
   if (!studentRow) return null;
 
   // تاریخ تسویه: آخرین نیمسالِ تسویه‌شده (financial_clearances)
-  const [settlement] = await db.select({ clearedAt: financial_clearances.clearedAt })
+  const [settlement] = await dbx.select({ clearedAt: financial_clearances.clearedAt })
     .from(financial_clearances)
     .where(and(eq(financial_clearances.studentId, studentId), eq(financial_clearances.isCleared, 1)))
     .orderBy(desc(financial_clearances.clearedAt))
     .limit(1);
 
-  const [terms, ledger, discounts, sponsorships, cheques, loans, discountTypes, sponsors, loanProductRows] =
-    await Promise.all([
-      db.select({
-        id: academic_terms.id,
-        termCode: academic_terms.termCode,
-        termTitle: academic_terms.title,
-        isCurrent: academic_terms.isCurrent,
-      }).from(academic_terms).orderBy(desc(academic_terms.id)),
+  // NOTE: sequential (not Promise.all) so this works both on pool `db` and on a
+  // single-connection RLS transaction (`tx`) without concurrent-query errors.
+  const terms = await dbx.select({
+    id: academic_terms.id,
+    termCode: academic_terms.termCode,
+    termTitle: academic_terms.title,
+    isCurrent: academic_terms.isCurrent,
+  }).from(academic_terms).orderBy(desc(academic_terms.id));
 
-      db.select().from(student_ledger)
-        .where(eq(student_ledger.studentId, studentId))
-        // ترتیب زمانی واقعی: تاریخ واریز، و اگر نبود تاریخ ثبت.
-        // رکورد‌های مهاجرتی همه createdAt یکسان (روز ایمپورت) دارند.
-        .orderBy(sql`COALESCE(${student_ledger.depositDate}, ${student_ledger.createdAt})`, asc(student_ledger.id)),
+  const ledger = await dbx.select().from(student_ledger)
+    .where(eq(student_ledger.studentId, studentId))
+    .orderBy(sql`COALESCE(${student_ledger.depositDate}, ${student_ledger.createdAt})`, asc(student_ledger.id));
 
-      db.select({
-        row: student_discounts,
-        typeTitle: tuition_discount_types.title,
-        typeCode: tuition_discount_types.code,
-        typeMaxPercent: tuition_discount_types.maxPercent,
-      }).from(student_discounts)
-        .leftJoin(tuition_discount_types, eq(tuition_discount_types.id, student_discounts.discountTypeId))
-        .where(eq(student_discounts.studentId, studentId))
-        .orderBy(desc(student_discounts.id)),
+  const discounts = await dbx.select({
+    row: student_discounts,
+    typeTitle: tuition_discount_types.title,
+    typeCode: tuition_discount_types.code,
+  }).from(student_discounts)
+    .leftJoin(tuition_discount_types, eq(tuition_discount_types.id, student_discounts.discountTypeId))
+    .where(eq(student_discounts.studentId, studentId))
+    .orderBy(desc(student_discounts.id));
 
-      db.select({
-        row: student_sponsorships,
-        sponsorTitle: tuition_sponsors.title,
-      }).from(student_sponsorships)
-        .leftJoin(tuition_sponsors, eq(tuition_sponsors.id, student_sponsorships.sponsorId))
-        .where(eq(student_sponsorships.studentId, studentId))
-        .orderBy(desc(student_sponsorships.id)),
+  const sponsorships = await dbx.select({
+    row: student_sponsorships,
+    sponsorTitle: tuition_sponsors.title,
+  }).from(student_sponsorships)
+    .leftJoin(tuition_sponsors, eq(tuition_sponsors.id, student_sponsorships.sponsorId))
+    .where(eq(student_sponsorships.studentId, studentId))
+    .orderBy(desc(student_sponsorships.id));
 
-      db.select().from(payment_cheques)
-        .where(eq(payment_cheques.studentId, studentId))
-        .orderBy(desc(payment_cheques.dueDate)),
+  const cheques = await dbx.select().from(payment_cheques)
+    .where(eq(payment_cheques.studentId, studentId))
+    .orderBy(desc(payment_cheques.dueDate));
 
-      db.select({
-        row: student_loans,
-        productTitle: loan_products.title,
-      }).from(student_loans)
-        .leftJoin(loan_products, eq(loan_products.id, student_loans.loanProductId))
-        .where(eq(student_loans.studentId, studentId))
-        .orderBy(desc(student_loans.id)),
+  const loans = await dbx.select({
+    row: student_loans,
+    productTitle: loan_products.title,
+  }).from(student_loans)
+    .leftJoin(loan_products, eq(loan_products.id, student_loans.loanProductId))
+    .where(eq(student_loans.studentId, studentId))
+    .orderBy(desc(student_loans.id));
 
-      db.select().from(tuition_discount_types)
-        .where(eq(tuition_discount_types.isActive, 1))
-        .orderBy(asc(tuition_discount_types.title)),
+  const discountTypes = await dbx.select().from(tuition_discount_types)
+    .where(eq(tuition_discount_types.isActive, 1))
+    .orderBy(asc(tuition_discount_types.title));
 
-      db.select().from(tuition_sponsors)
-        .where(eq(tuition_sponsors.isActive, 1))
-        .orderBy(asc(tuition_sponsors.title)),
+  const sponsors = await dbx.select().from(tuition_sponsors)
+    .where(eq(tuition_sponsors.isActive, 1))
+    .orderBy(asc(tuition_sponsors.title));
 
-      db.select().from(loan_products)
-        .where(eq(loan_products.isActive, 1))
-        .orderBy(asc(loan_products.title)),
-    ]);
+  const loanProductRows = await dbx.select().from(loan_products)
+    .where(eq(loan_products.isActive, 1))
+    .orderBy(asc(loan_products.title));
 
   // وضعیتِ هر نیمسال دانشجو (از student_term_states) — برای نمایش در کارنامهٔ
   // مالی. اولویت: statusTitle → normalizedStatusTitle → sourceStatusTitle.
-  const termStates = await db.select({
+  const termStates = await dbx.select({
     termId: student_term_states.termId,
-    statusCode: student_term_states.statusCode,
-    sourceStatusCode: student_term_states.sourceStatusCode,
     statusTitle: student_term_states.statusTitle,
     normalizedStatusTitle: student_term_states.normalizedStatusTitle,
     sourceStatusTitle: student_term_states.sourceStatusTitle,
-    termAvg: student_term_states.termAvg,
-    sourceTermAvg: student_term_states.sourceTermAvg,
-    passedUnits: student_term_states.sourcePassedUnits,
   }).from(student_term_states)
     .where(eq(student_term_states.studentId, studentId));
   const termStatuses: Record<string, string | null> = {};
-  const termStatusCodes: Record<string, string | null> = {};
-  const termAvgs: Record<string, number | null> = {};
-  const termPassedUnits: Record<string, number | null> = {};
   for (const s of termStates) {
     const title = s.statusTitle || s.normalizedStatusTitle || s.sourceStatusTitle || null;
     if (title) termStatuses[String(s.termId)] = title;
-    termStatusCodes[String(s.termId)] = s.statusCode || s.sourceStatusCode || null;
-    const avg = s.termAvg ?? s.sourceTermAvg;
-    termAvgs[String(s.termId)] = avg != null ? toNum(avg) : null;
-    termPassedUnits[String(s.termId)] = s.passedUnits != null ? toNum(s.passedUnits) : null;
   }
-
-  // کد سهمیهٔ قدیمی: نگاشت معکوس از legacy_code_maps (QUOTA) به دستهٔ داخلی
-  const [quotaMap] = studentRow.quotaType
-    ? await db.select({ legacyCode: legacy_code_maps.legacyCode })
-        .from(legacy_code_maps)
-        .where(and(
-          eq(legacy_code_maps.domain, 'QUOTA'),
-          eq(legacy_code_maps.targetCode, studentRow.quotaType),
-        ))
-        .limit(1)
-    : [];
 
   const termTitles: Record<string, string> = {};
   const termCodes: Record<string, string> = {};
@@ -306,75 +276,22 @@ export async function getStudentFinance(
     termStatuses,
   });
 
-  // ── اقلام تکمیلی کارنامهٔ قدیمی: تفکیک تخفیف (ثابت/متغیر/مبلغی)،
-  //    مبلغ موضوعی، کد وضعیت، معدل و واحد گذراندهٔ هر ترم ──
-  const subjectFeeRows = await db
-    .select({ termId: student_subject_fees.termId, amount: student_subject_fees.amount })
-    .from(student_subject_fees)
-    .where(and(eq(student_subject_fees.studentId, studentId), eq(student_subject_fees.isActive, 1)));
-  const subjectFeesByTerm = new Map<number, number>();
-  for (const r of subjectFeeRows) {
-    const k = r.termId ?? 0;
-    subjectFeesByTerm.set(k, (subjectFeesByTerm.get(k) ?? 0) + toNum(r.amount));
-  }
-
-  const fixedByTerm = new Map<number, number>();
-  const variableByTerm = new Map<number, number>();
-  const amountByTerm = new Map<number, number>();
-  for (const d of discounts) {
-    if (d.row.status !== 'APPROVED') continue;
-    const k = d.row.termId ?? 0;
-    const tuition = transcript.find((t) => t.termId === k);
-    const applied = discountAmount(
-      {
-        id: d.row.id, kind: d.row.kind, percent: d.row.percent, amount: d.row.amount,
-        appliesTo: d.row.appliesTo, maxPercent: d.typeMaxPercent, title: d.typeTitle,
-      },
-      toNum(tuition?.tuitionFixed),
-      toNum(tuition?.tuitionVariable),
-    );
-    if (d.row.appliesTo === 'FIXED') fixedByTerm.set(k, (fixedByTerm.get(k) ?? 0) + applied);
-    else if (d.row.appliesTo === 'VARIABLE') variableByTerm.set(k, (variableByTerm.get(k) ?? 0) + applied);
-    else amountByTerm.set(k, (amountByTerm.get(k) ?? 0) + applied);
-  }
-
-  const enrichedTranscript = transcript.map((t) => ({
-    ...t,
-    statusCode: termStatusCodes[String(t.termId)] ?? null,
-    termAvg: termAvgs[String(t.termId)] ?? null,
-    passedUnits: termPassedUnits[String(t.termId)] ?? null,
-    discountsFixed: fixedByTerm.get(t.termId) ?? 0,
-    discountsVariable: variableByTerm.get(t.termId) ?? 0,
-    discountsAmount: amountByTerm.get(t.termId) ?? 0,
-    subjectFees: subjectFeesByTerm.get(t.termId) ?? 0,
-    assistance: 0,
-  }));
-
   return {
     student: {
       studentId: studentRow.studentId,
       userId: studentRow.userId,
       studentCode: studentRow.studentCode,
       fullName: `${studentRow.firstName || ''} ${studentRow.lastName || ''}`.trim(),
-      nationalCode: studentRow.nationalCode,
+      nationalCode: decryptPii(studentRow.nationalCodeEnc),
       majorTitle: studentRow.majorTitle,
       majorCode: studentRow.majorCode,
       degreeTitle: studentRow.degreeTitle,
       degreeCode: studentRow.degreeCode,
       entryYear: studentRow.entryYear,
       status: studentRow.status,
-      // کد وضعیت از جدیدترین ترمِ دارای وضعیت (همان قرارداد کارنامهٔ قدیمی)
-      statusCode: (() => {
-        const latest = termStates
-          .filter((s) => s.statusCode || s.sourceStatusCode)
-          .sort((a, b) => b.termId - a.termId)[0];
-        return latest ? (latest.statusCode || latest.sourceStatusCode || null) : null;
-      })(),
       facultyTitle: studentRow.facultyTitle,
       quotaType: studentRow.quotaType,
-      quotaCode: quotaMap?.legacyCode ?? null,
       courseType: studentRow.courseType,
-      courseTypeCode: studentRow.courseTypeCode,
       parvandehNo: studentRow.parvandehNo,
       admissionMethod: studentRow.admissionMethod,
       entryDate: studentRow.entryDate,
@@ -392,7 +309,13 @@ export async function getStudentFinance(
     discountTypes,
     sponsors,
     loanProducts: loanProductRows,
-    transcript: enrichedTranscript,
-    totals: transcriptTotals(enrichedTranscript),
+    transcript,
+    totals: transcriptTotals(transcript),
   };
+  };
+
+  if (opts.userId) {
+    return withUserRls(opts.userId, (tx) => run(tx as any));
+  }
+  return run(db);
 }

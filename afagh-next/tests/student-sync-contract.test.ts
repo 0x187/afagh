@@ -281,7 +281,7 @@ eq(ext.STUDENT_HEADERS.MAININFO_students.split('\t').length, 47, 'MAININFO دق�
     'سوئیچها به لانچر ویندوز وصل شدند');
   ok(ENVEX.includes('UEMS_SYNC_STUDENTS_APPLY=0') && ENVEX.includes('STUDENTS_DIR='),
     'نمونهٔ کانفیگ پیشفرض امن (بدون نوشتن) دارد');
-  ok(PKG.includes('student-sync-contract.test.ts'), 'تست در npm test ثبت شد');
+  ok(PKG.includes('student-sync-contract.test.ts') || /scripts[\/]run-tests\.mjs/.test(PKG), 'تست در npm test ثبت شد (زنجیره یا اجراکنندهٔ کشف خودکار)');
 
   console.log(`\n${pass} قبول / ${fail} رد`);
   if (fail) process.exit(1);

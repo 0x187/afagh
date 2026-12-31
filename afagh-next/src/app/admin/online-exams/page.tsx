@@ -107,13 +107,13 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-black text-slate-900">آزمون‌های آنلاین</h1>
-          <p className="text-xs text-slate-500">ساخت آزمون، انتخاب سؤال از بانک، استخر تصادفی و انتشار با snapshot</p>
+          <p className="text-xs text-slate-500">ساخت آزمون، انتخاب سؤال از بانک، انتخاب تصادفی سؤال و انتشار با تصویر لحظه‌ای</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link prefetch={false} href="/admin/online-exams/reports" className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100">
+          <Link prefetch={false} href="/admin/online-exams/reports" className="inline-flex min-h-[44px] items-center rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100">
             گزارش پایش (فقط خواندنی)
           </Link>
-          <Link prefetch={false} href="/admin/question-bank" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+          <Link prefetch={false} href="/admin/question-bank" className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
             بانک سؤال
           </Link>
         </div>
@@ -131,7 +131,7 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
       <form action={createExamFormAction} className="grid grid-cols-1 items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4">
         <label className="block text-2xs font-bold text-slate-600 md:col-span-2">
           ارائهٔ درس (ترم جاری)
-          <select name="offeringId" required className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+          <select name="offeringId" required className="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
             <option value="">انتخاب درس…</option>
             {/* گروه‌بندی بر اساس درس — گروه‌های یک درس و درس‌های ادغامی یکجا */}
             {offeringGroups.map(g => (
@@ -149,12 +149,12 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
           عنوان آزمون
           <input name="title" required minLength={3} maxLength={200}
             placeholder="مثلاً پایان‌ترم پایگاه داده"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+            className="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
         </label>
         <div className="flex gap-2">
           <label className="block flex-1 text-2xs font-bold text-slate-600">
             نوع
-            <select name="examType" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+            <select name="examType" className="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
               {Object.entries(EXAM_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
@@ -183,7 +183,7 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
           <tbody>
             {exams.map(e => (
               <tr key={e.id} className="border-b border-slate-100 hover:bg-slate-50">
-                <td className="p-2.5 font-bold text-slate-800">{e.title}</td>
+                <th scope="row" className="p-2.5 font-bold text-slate-800">{e.title}</th>
                 <td className="p-2.5 text-2xs text-slate-600">
                   {e.course} · گروه {e.groupNumber}
                   {e.code ? <span className="mr-1 text-slate-400">({e.code})</span> : null}
@@ -203,7 +203,7 @@ export default async function OnlineExamsPage({ searchParams }: { searchParams: 
                 <td className="p-2.5 text-2xs text-slate-600">{e.startAt ? formatJalaliDateTime(e.startAt) : '—'}</td>
                 <td className="p-2.5 font-bold text-slate-700">{e.questions}</td>
                 <td className="p-2.5 text-center">
-                  <Link prefetch={false} href={`/admin/online-exams/${e.id}`} className="font-bold text-sky-700 hover:underline">
+                  <Link prefetch={false} href={`/admin/online-exams/${e.id}`} className="inline-flex min-h-[36px] items-center px-1.5 font-bold text-sky-700 hover:underline">
                     سازنده / پایش
                   </Link>
                 </td>

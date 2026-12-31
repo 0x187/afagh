@@ -148,10 +148,10 @@ export default function TeachingRolesClient() {
  <div className="flex flex-wrap items-center justify-between gap-2">
  <h1 className="text-xl font-black text-slate-900 dark:text-slate-100">نقش تدریس در درس‌ها</h1>
  <div className="flex items-center gap-2">
- <select value={termId ?? ''} onChange={e => { const v = Number(e.target.value); setTermId(v); if (v) loadCoverage(v); }} className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded px-2 py-1.5 text-xs">
+ <select value={termId ?? ''} onChange={e => { const v = Number(e.target.value); setTermId(v); if (v) loadCoverage(v); }} className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded min-h-[36px] px-2 py-1.5 text-xs">
  {terms.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
  </select>
- <button onClick={() => termId && loadCoverage(termId)} disabled={busy} className="border border-slate-300 dark:border-slate-600 rounded px-3 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-700">↻ تازه‌سازی</button>
+ <button onClick={() => termId && loadCoverage(termId)} disabled={busy} className="border border-slate-300 dark:border-slate-600 rounded min-h-[36px] px-3 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-700">↻ تازه‌سازی</button>
  </div>
  </div>
 
@@ -169,10 +169,10 @@ export default function TeachingRolesClient() {
  </div>
 
  <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
- <input value={code} onChange={e => setCode(e.target.value)} placeholder="کد لاتین (مثل ASSISTANT)" dir="ltr" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded px-2 py-1.5 text-xs font-mono" />
- <input value={title} onChange={e => setTitle(e.target.value)} placeholder="عنوان فارسی (مثل کمک‌استاد)" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded px-2 py-1.5 text-xs" />
- <input value={description} onChange={e => setDescription(e.target.value)} placeholder="توضیح (اختیاری)" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded px-2 py-1.5 text-xs" />
- <button onClick={createDef} disabled={busy || !code.trim() || !title.trim()} className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50">افزودن نقش</button>
+ <input value={code} onChange={e => setCode(e.target.value)} placeholder="کد لاتین (مثل ASSISTANT)" dir="ltr" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded min-h-[36px] px-2 py-1.5 text-xs font-mono" />
+ <input value={title} onChange={e => setTitle(e.target.value)} placeholder="عنوان فارسی (مثل کمک‌استاد)" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded min-h-[36px] px-2 py-1.5 text-xs" />
+ <input value={description} onChange={e => setDescription(e.target.value)} placeholder="توضیح (اختیاری)" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded min-h-[36px] px-2 py-1.5 text-xs" />
+ <button onClick={createDef} disabled={busy || !code.trim() || !title.trim()} className="min-h-[36px] px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50">افزودن نقش</button>
  </div>
 
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -209,7 +209,7 @@ export default function TeachingRolesClient() {
  <input type="checkbox" checked={onlyNoFormula} onChange={e => setOnlyNoFormula(e.target.checked)} />
  فقط بدون فرمول
  </label>
- <input value={q} onChange={e => setQ(e.target.value)} placeholder="جست‌وجوی درس/کد/استاد…" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded px-2 py-1.5 w-64" />
+ <input value={q} onChange={e => setQ(e.target.value)} placeholder="جست‌وجوی درس/کد/استاد…" className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded min-h-[36px] px-2 py-1.5 w-64" />
  <span className="text-slate-500 dark:text-slate-400">{fa(shown.length)} سطر</span>
  </div>
 
@@ -241,7 +241,7 @@ export default function TeachingRolesClient() {
  value={ovr[r.offeringId] ?? ''}
  onChange={e => saveOverride(r.offeringId, r.staffId, e.target.value)}
  disabled={busy}
- className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded px-1.5 py-1 text-3xs max-w-[10rem]"
+ className="border border-slate-300 dark:border-slate-600 dark:bg-slate-800 rounded min-h-[36px] px-1.5 py-1 text-3xs max-w-[10rem]"
  >
  <option value="">— خودکار —</option>
  {defs.filter(d => d.isActive === 1).map(d => <option key={d.id} value={d.code}>{d.title}</option>)}

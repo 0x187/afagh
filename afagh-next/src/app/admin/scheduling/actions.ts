@@ -1855,7 +1855,9 @@ export async function getSchedulingHealthAction(termId: number): Promise<{ ok: t
   try {
     // عارضه‌یابی = فقط‌خواندنی؛ مدیرگروه هم می‌تواند ببیند
     await requireRole([...EDITORS, 'DEP_HEAD']);
-    const health = await runSchedulingHealthCheck(termId);
+    // S13: دامنهٔ دانشگاه از سرور (نه پارامتر کلاینت)؛ نامعتبر ⇒ fail-closed در موتور
+    const uid = await serverUniId();
+    const health = await runSchedulingHealthCheck(termId, uid);
     return { ok: true, health };
   } catch (e: any) {
     return actionFail(e, { message: 'خطا در عارضه‌یابی برنامه.' });

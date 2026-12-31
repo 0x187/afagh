@@ -1,0 +1,96 @@
+{
+  "backend": {
+    "title": "حسابرسی معماری عمیق بک‌اند سامانهٔ جامع آفاق: شالوده، لایه‌های حیاتی، ریسک‌ها و نقشهٔ اصلاح",
+    "date": "2026-12-24",
+    "sections": [
+      "معماری فعلی بک‌اند: شالوده، استقرار، لایهٔ داده و احراز هویت",
+      "تحلیل عمیق لایه‌های حیاتی بک‌اند: RLS، اتمیکیت، API، امنیت، عملکرد و تست",
+      "حسابرسی مستقل نقاط قوت، ریسک‌ها، بدهی فنی و تناقض اسناد با کد",
+      "مقایسه با الگوهای جهانی و نقشهٔ اصلاح P0/P1/P2 بک‌اند"
+    ],
+    "subsections": {
+      "1": [
+        "۱-۱ استک پین‌شده، ۴۰ اسکریپت و زنجیرهٔ ۱۷۳ فرمان npm test در برابر ۱۸۹ فایل تست — afagh-next/package.json:47-65 و :22",
+        "۱-۲ انگیزهٔ cluster (۱۳–۲۲ms CPU در برابر ~۲۰۰ rps)، ۸ ورکر و بودجهٔ ۶۴+۲۴=۸۸ اتصال — afagh-next/server-cluster.cjs:6-10,37,51-59 و :79-125",
+        "۱-۳ migrator شش‌گام با تأیید اثر انگشت PGDG، قفل دمو و runner غیر-root — afagh-next/Dockerfile:25-92 و :98-142 و afagh-next/docker-entrypoint.sh:5-13",
+        "۱-۴ شبکهٔ داخلی dbnet، اسرار fail-fast، پشتیبان/DR و scheduler ۶۰ثانیه‌ای — docker-compose.yml:38-59,120-138 و :151-235 و :236-344",
+        "۱-۵ لایهٔ داده ۲۸۴ جدول و ۱۹۳ مهاجرت در برابر تک‌نقطهٔ drizzle.config.ts:3-8، با جداول تکمیلی patches.sql — afagh-next/src/db/schema.ts:1-6,10-70 و afagh-next/src/db/patches.sql:1-50",
+        "۱-۶ احراز scrypt/sha256، نشست ۴ ساعته، کش ۱۵ ثانیه‌ای و dual-read/dual-write مهاجرت __Host- — afagh-next/src/lib/auth.ts:30-40,54-78 و :116-180 و :203-309 و :328-332,638-758",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۱"
+      ],
+      "2": [
+        "۲-۱ پوشش RLS و گرنت ستونی ضد Mass Assignment: ۱۴ فایل withUserRls در برابر ۱۳۸ جدول و ۱۶۵ CREATE POLICY — afagh-next/src/db/index.ts:95-152 و afagh-next/src/db/pg-hardening.sql:35-52,86-131 و :305-531",
+        "۲-۲ اتمیکیت صریح موتورهای دامنه (pg_advisory_xact_lock / FOR UPDATE) و الگوی *-core + server-only در ۳۸۷ ماژول src/lib — afagh-next/src/lib/finance-rules/index.ts:1-10 و src/lib/enroll-engine/submit.ts:636 و src/lib/exam-engine.ts:1-20,465,769 و src/lib/accounting/posting.ts:350",
+        "۲-۳ ۱۱۷ Route Handler و زنجیرهٔ گاردها: Cron fail-closed، آزمون آنلاین و سنجش سلامت سه زیرساخت — afagh-next/src/app/api/cron/bi-refresh/route.ts:30-82 و src/app/api/exam/attempt/[id]/answer/route.ts:11-52 و src/app/api/health/route.ts:34-105",
+        "۲-۴ امنیت لبه و تعارض CSP/iframe، PII، رازها و مهاجرت ناتمام __Host- (ارجاع به گزارش فرانت‌اند، فصل ۱-۱) — afagh-next/next.config.mjs:62-67,81-141 و caddy/Caddyfile:2-28",
+        "۲-۵ عملکرد و مقیاس: بودجهٔ استخرها، ۱۳–۲۲ms CPU، بنچمارک موتورها وظرفیت ۲۰۰۰ دانشجوی هم‌زمان — afagh-next/server-cluster.cjs:6-10,37,51-59",
+        "۲-۶ قابلیت اطمینان (امضای HMAC پشتیبان، جداسازی باکت، DR drill) و کیفیت تست: ۱۷۳ فرمان در برابر ۱۸۹ فایل و ۱۶ تست زنجیرنشده — Makefile:30-36,82-108 و afagh-next/src/lib/objectStore.ts:136-141 و afagh-next/package.json:22",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۲"
+      ],
+      "3": [
+        "۳-۱ ماتریس ریسک لایه‌های بک‌اند به تفکیک اسکیما/مهاجرت/RLS/احراز/موتور/API/زیرساخت (۲۸۴ جدول، ۱۹۳ مهاجرت، ۱۱۷ route) — afagh-next/src/db/pg-hardening.sql:35-52,86-131",
+        "۳-۲ بدهی فنی: ۲۵ جدول fragment خارج از drizzle-kit، ۳۸۷ ماژول src/lib و سربرگ کهنهٔ ۷۳جدولی — afagh-next/drizzle.config.ts:3-8 و afagh-next/src/db/schema.ts:1-6,10-70",
+        "۳-۳ تناقض اسناد ۴جلدی ۱۴۰۵/۰۷ (docs/ARCHITECTURE.md و docs/architecture/01-foundation.md) با وضعیت فعلی ۲۸۴ جدول و ۱۹۳ مهاجرت",
+        "۳-۴ تناقضات پیکربندی-کد: روایت iframe/CSP، dual-read ناتمام و پیش‌فرض ۶ در برابر ۸ ورکر — afagh-next/next.config.mjs:62-67,81-141 و caddy/Caddyfile:2-28 و afagh-next/src/proxy.ts:4-33,45-72",
+        "۳-۵ نقاط قوت تثبیت‌شده: fail-closed RLS، اتمیکیت صریح، قفل build-time دمو، گارد crash-loop و DR drill — afagh-next/src/db/index.ts:95-152 و afagh-next/server-cluster.cjs:79-125 و Makefile:30-36,82-108",
+        "۳-۶ شکاف مستندسازی، تصمیم‌های باز ممیزی و ۱۶ گارد زنجیرنشده — afagh-next/package.json:22 و afagh-next/AUDIT-CONSOLIDATED-2026-11-17.md",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۳"
+      ],
+      "4": [
+        "۴-۱ چارچوب مقایسه با تصریح «منابع بیرونی نیازمند تأیید جداگانه است» (دسترسی وب قطع؛ منابع صرفاً داخلی) — afagh-next/package.json:47-65",
+        "۴-۲ انطباق‌های تثبیت‌شده با الگوهای جهانی: RLS چندمستأجره، قفل خوش‌بینانه/صریح و هش‌گذاری رمز — afagh-next/src/db/pg-hardening.sql:35-52,86-131 و afagh-next/src/lib/auth.ts:30-40,54-78",
+        "۴-۳ فاصله‌ها با الگوهای جهانی: ۲۵ جدول خارج از drizzle-kit، ۱۶ تست زنجیرنشده و نبود اعتبارسنجی یکپارچه در Route Handler — afagh-next/drizzle.config.ts:3-8 و afagh-next/package.json:22 و src/app/api/cron/bi-refresh/route.ts:30-82",
+        "۴-۴ نقشهٔ اصلاح P0: تکمیل dual-read در proxy.ts، رفع تعارض CSP/iframe و سنجش پوشش RLS مسیرهای خواندن — afagh-next/src/proxy.ts:4-33,45-72 و caddy/Caddyfile:2-28 و afagh-next/src/db/index.ts:95-152",
+        "۴-۵ نقشهٔ اصلاح P1/P2 و پیمانهٔ پذیرش: یکپارچه‌سازی اسکیما، زنجیره‌سازی تست، migrator و بنچمارک — afagh-next/Dockerfile:25-92 و Makefile:30-36,82-108",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۴"
+      ]
+    }
+  },
+  "frontend": {
+    "title": "حسابرسی معماری عمیق فرانت‌اند سامانهٔ جامع آفاق: پوسته و طراحی سیستم، تجربه و کیفیت، ریسک‌ها و نقشهٔ اصلاح",
+    "date": "2026-12-24",
+    "sections": [
+      "معماری فعلی فرانت‌اند: App Router، پوستهٔ نقش‌محور، RSC/Client و طراحی سیستم",
+      "تحلیل عمیق تجربه و کیفیت فرانت‌اند بر مبنای ۱۴۰ رکورد مرورگر واقعی",
+      "حسابرسی مستقل نقاط قوت، ریسک‌ها، دوپیاده‌سازی‌ها و شکاف مستندسازی",
+      "مقایسه با الگوهای جهانی و نقشهٔ اصلاح P0/P1/P2 فرانت‌اند"
+    ],
+    "subsections": {
+      "1": [
+        "۱-۱ پوستهٔ ریشهٔ RTL، پیش‌بارگذاری ۵ فونت، اسکریپت ضدفلش دارک‌مود و لبهٔ proxy.ts (مهاجرت __Host-: ارجاع به گزارش بک‌اند، فصل ۲-۴) — afagh-next/src/app/layout.tsx:28-73 و afagh-next/src/proxy.ts:4-33,45-72",
+        "۱-۲ شش layout نقش‌محور، homeFor() و ناوبری متمرکز portal-nav.ts در برابر ۲۳۰ page.tsx (۲۱۹ force-dynamic) — afagh-next/src/lib/home-route.ts:17-42",
+        "۱-۳ RSC/Client split: ۱۲۱ فایل *Client.tsx و ۱۰۵ actions.ts در برابر غلبهٔ صفحات پویا و staleTimes.dynamic=0",
+        "۱-۴ توکن‌های روشن/تاریک، بلوک .cartable-header و بازنویسی‌های !important، با قید screen در mobile-tables.css برای چاپ A4 — afagh-next/src/app/globals.css:90-127,128-177,2269-2331 و afagh-next/src/styles/mobile-tables.css:1-18,20-60",
+        "۱-۵ ۶۷ مؤلفهٔ مشترک، سه لایهٔ جدول/کارت و لایهٔ بازخورد (جایگزینی alert/confirm/اموجی) — afagh-next/src/components/DataTable.tsx:1-9 و MobileCardList.tsx:1-9 و MobileTableEnhancer.tsx:1-9 و src/components/ui/Toast.tsx:1-9 و Confirm.tsx:1-9 و Icon.tsx:1-9",
+        "۱-۶ موبایل، PWA، چاپ و گاردها:Service Worker محافظه‌کار، VersionGuard، PrintThemeGuard و گارد mojibake — afagh-next/src/components/PwaRegister.tsx:1-9 و PwaOfflineSync.tsx:1-9 و VersionGuard.tsx:1-9 و public/sw.js:1-45 و tests/ui-ux-guards.test.ts:645-668",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۱"
+      ],
+      "2": [
+        "۲-۱ طرح شواهد ۱۴۰ رکورد مرورگر واقعی با ذکر حالت ضبط و عرض (desktop-light=46، mobile-light=46، desktop-dark=24، mobile-dark=24) — docs/.ux-audit-round3/metrics-summary.md و EVIDENCE-NOTES.md sections ۵–۶",
+        "۲-۲ زیبایی‌شناسی و راحتی کار کارتابل‌ها: نبود hOverflow در تمام حالت‌ها در برابر tinyText>0 در ۲۰ صفحهٔ دسکتاپِ روشن و ۳ صفحهٔ موبایلِ روشن — docs/.ux-audit-round3/metrics-summary.md",
+        "۲-۳ دوپیاده‌سازی سربرگ (PanelHero.tsx:1-9 در برابر SubHeader.tsx:1-9) و نرم‌سازی مسطّح‌شدن دکمه‌های فعال در .cartable-header — afagh-next/src/app/globals.css:90-127,128-177,2269-2331",
+        "۲-۴ تم روشن/تاریک و کنتراست: --t-400 برابر ۲٫۵۶:۱، متن سفید نامرئی ۱٫۰۰:۱ در /admin/finance/desk و ۱٫۶۵:۱ در /admin/permissions — afagh-next/src/app/globals.css:128-177 و docs/.ux-audit-round3/EVIDENCE-NOTES.md section ۶",
+        "۲-۵ جدول، سرستون چسبان و دسترس‌پذیری: شکست specificityِ .dt-head (top: 0px به‌جای var(--app-header-h))، چک‌باکس ۱۳×۱۳ پیکسل و scope=row صفر در پیشینهٔ UX — afagh-next/src/styles/mobile-tables.css:1-18,20-60 و src/components/DataTable.tsx:1-9 و docs/.ux-audit-round3/EVIDENCE-NOTES.md sections ۵–۶",
+        "۲-۶ RUM/عملکرد و پایداری گاردها: زنگ اعلان تکراری /student/online-exams، گارد mojibake و آستانهٔ p75 Core Web Vitals (۱۶ تست زنجیرنشده: ارجاع به گزارش بک‌اند، فصل ۲-۶) — afagh-next/tests/ui-ux-guards.test.ts:645-668 و benchmarks/rum-thresholds.json:1-10 و docs/.ux-audit-round3/EVIDENCE-NOTES.md section ۶",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۲"
+      ],
+      "3": [
+        "۳-۱ ماتریس ریسک فرانت‌اند به تفکیک شش پرتال و لایه (۲۳۰ page.tsx، ۲۱۹ force-dynamic) — afagh-next/src/lib/home-route.ts:17-42",
+        "۳-۲ دوپیاده‌سازی سربرگ و انحراف از قاعدهٔ سربرگ فرعی: PanelHero.tsx:1-9 و SubHeader.tsx:1-9 در برابر بلوک .cartable-header — afagh-next/src/app/globals.css:2269-2331",
+        "۳-۳ لایهٔ نرم‌سازی CSS: بیش از ۴۰ قاعدهٔ !important و شکست سرستون چسبان .dt-head — afagh-next/src/app/globals.css:90-127,128-177,2269-2331 و afagh-next/src/styles/mobile-tables.css:1-18,20-60",
+        "۳-۴ ریسک‌های دسترس‌پذیری و بازخورد موضعی: متن نامرئی، لینک بازگشت حلقه‌بسته /group-manager/courses، زنگ تکراری و چک‌باکس ۱۳×۱۳ — docs/.ux-audit-round3/EVIDENCE-NOTES.md sections ۵–۶",
+        "۳-۵ نقاط قوت تثبیت‌شده: گارد mojibake، جانشین‌های Toast/Confirm/Icon، جداسازی باکت/آفلاین SW و نوار پایین موبایل — afagh-next/src/components/ui/Toast.tsx:1-9 و Confirm.tsx:1-9 و Icon.tsx:1-9 و public/sw.js:1-45 و tests/ui-ux-guards.test.ts:645-668",
+        "۳-۶ شکاف مستندسازی: اسناد ۴جلدی ۱۴۰۵/۰۷، دو报告 UX پیشین و FRONTEND_SECURITY_REVIEW.md در برابر پوستهٔ شش‌کارتابلی فعلی — docs/ARCHITECTURE.md و afagh-next/FRONTEND_SECURITY_REVIEW.md و afagh-next/src/app/layout.tsx:28-73",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۳"
+      ],
+      "4": [
+        "۴-۱ چارچوب مقایسه با تصریح «منابع بیرونی نیازمند تأیید جداگانه است» (دسترسی وب قطع؛ تکیه بر ۱۴۰ رکورد مرورگر) — docs/.ux-audit-round3/metrics-summary.md",
+        "۴-۲ انطباق‌های تثبیت‌شده با الگوهای جهانی: RTL و فونت محلی، PWA محافظه‌کار و لایهٔ بازخورد یکپارچه — afagh-next/src/app/layout.tsx:28-73 و public/sw.js:1-45 و src/components/ui/Toast.tsx:1-9",
+        "۴-۳ فاصله‌ها با الگوهای جهانی: specificity، کنتراست و دسترس‌پذیری در ۱۴۰ رکورد مرورگر — docs/.ux-audit-round3/metrics-summary.md و EVIDENCE-NOTES.md sections ۵–۶ و afagh-next/src/app/globals.css:128-177",
+        "۴-۴ نقشهٔ اصلاح P0: رفع متن نامرئی، تثبیت سرستون چسبان و حذف زنگ/لینک معیوب — docs/.ux-audit-round3/EVIDENCE-NOTES.md section ۶ و afagh-next/src/styles/mobile-tables.css:1-18,20-60",
+        "۴-۵ نقشهٔ اصلاح P1/P2 و پیمانهٔ پذیرش: یکدست‌سازی سربرگ، کاهش !important، تقویت گاردها و پایش RUM — afagh-next/src/app/globals.css:2269-2331 و tests/ui-ux-guards.test.ts:645-668 و benchmarks/rum-thresholds.json:1-10",
+        "یافته‌های کلیدی و چکیدهٔ داده‌های فصل ۴"
+      ]
+    }
+  }
+}

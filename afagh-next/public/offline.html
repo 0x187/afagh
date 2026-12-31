@@ -183,6 +183,9 @@
             var data = JSON.parse(raw);
             if (!data || typeof data !== 'object') return null;
             if (data.version !== 1) return null;
+            // F-P2-3: اسنپ‌شات قدیمی‌تر از ۴ ساعت (سقف نشست) معتبر نیست
+            var ts = Date.parse(data.generatedAt);
+            if (!isFinite(ts) || Date.now() - ts > 4 * 60 * 60 * 1000 || ts > Date.now() + 60000) return null;
             if (!Array.isArray(data.courses) || !Array.isArray(data.exams)) return null;
             return data;
           } catch (e) {

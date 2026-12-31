@@ -1,4 +1,5 @@
 'use client';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -154,7 +155,7 @@ export default function ArchiveClient(props: {
        <option value="">دستهٔ بایگانی (اختیاری)</option>
        {props.cats.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
      </select>
-     <input value={reqDue} onChange={e => setReqDue(e.target.value)} className="input" type="date" title="مهلت بارگذاری (اختیاری)" />
+     <JalaliDateTimeInput value={reqDue ? `${reqDue}T00:00` : ''} onChange={v => setReqDue(v.slice(0,10))} withTime={false} className="w-full" />
      <button className="btn-primary" disabled={busy}>ارسال درخواست</button>
      <input value={reqNote} onChange={e => setReqNote(e.target.value)} className="input md:col-span-6" placeholder="توضیح برای دانشجو (اختیاری)…" />
      {reqMsg && <p className="md:col-span-6 text-xs text-slate-600">{reqMsg}</p>}
@@ -172,7 +173,7 @@ export default function ArchiveClient(props: {
          <tbody>
            {openRequests.map(rq => (
              <tr key={rq.id} className="border-t border-slate-100 align-top">
-               <td className="p-2">{rq.student}<span className="block font-mono text-3xs text-slate-400" dir="ltr">{rq.studentCode ?? ''}</span></td>
+               <th scope="row" className="p-2 font-normal">{rq.student}<span className="block font-mono text-3xs text-slate-400" dir="ltr">{rq.studentCode ?? ''}</span></th>
                <td className="p-2">
                  <span className="font-bold">{rq.title}</span>
                  {rq.note && <span className="block text-3xs text-slate-500">{rq.note}</span>}
@@ -272,7 +273,7 @@ export default function ArchiveClient(props: {
  {rows.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-slate-400">{view === 'active' ? 'مدرک در انتظار بررسی نیست.' : 'مدرکی در بایگانی نیست.'}</td></tr>}
  {rows.map(r => (
  <tr key={r.id} className="border-t border-slate-100">
- <td className="p-2 font-mono text-xs">{r.id}</td>
+ <th scope="row" className="p-2 font-mono font-normal text-xs">{r.id}</th>
  <td className="p-2">{r.student}<span className="block font-mono text-3xs text-slate-400" dir="ltr">{r.nationalCode}</span></td>
  <td className="p-2 text-xs">{r.category} / {r.type}</td>
  <td className="p-2 text-xs">

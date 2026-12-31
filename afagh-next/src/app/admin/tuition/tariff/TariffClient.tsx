@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { faId } from '@/lib/calendar';
 import { copyTariffYearAction, saveTariffGroupAction, type TariffRateInput } from './actions';
+import SubHeader from '@/components/SubHeader';
 
 export interface TariffGroup {
  uPriceCode: string;
@@ -87,13 +88,11 @@ export default function TariffClient({
 
  return (
  <div className="space-y-4" dir="rtl">
- <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg">
- <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📐</span> تعریف تعرفهٔ سالانهٔ شهریهٔ متغیر</h1>
- <p className="mt-1 text-xs text-emerald-50/90">
- {universityTitle} — نرخ هر واحد به‌ازای «نوع درس مالی»؛ هر گروه تعرفه، مجموعه‌ای از رشته‌ها را پوشش می‌دهد.
- مبلغ هر درس = واحد‌های نظری × نرخ نظری + واحد‌های عملی × نرخ عملی.
- </p>
- </div>
+  <SubHeader
+    titleLevel={1}
+    title={<><span aria-hidden="true">📐</span> تعریف تعرفهٔ سالانهٔ شهریهٔ متغیر</>}
+    subtitle={<>{universityTitle} — نرخ هر واحد به‌ازای «نوع درس مالی»؛ هر گروه تعرفه، مجموعه‌ای از رشته‌ها را پوشش می‌دهد. مبلغ هر درس = واحد‌های نظری × نرخ نظری + واحد‌های عملی × نرخ عملی.</>}
+  />
 
  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-300 bg-white p-3">
  <span className="text-xs font-bold text-slate-700">سال تعرفه:</span>
@@ -102,7 +101,7 @@ export default function TariffClient({
  key={y}
  type="button"
  onClick={() => router.push(`/admin/tuition/tariff?year=${y}`)}
- className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+ className={`rounded-lg border min-h-[36px] px-3 py-1.5 text-xs font-bold transition ${
  y === year
  ? 'border-emerald-600 bg-emerald-600 text-white'
  : 'border-slate-300 bg-white text-slate-700 hover:border-emerald-500'
@@ -129,7 +128,7 @@ export default function TariffClient({
  type="number"
  value={fromYear}
  onChange={(e) => setFromYear(Number(e.target.value))}
- className="mt-1 block w-28 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+ className="mt-1 block w-28 rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-sm"
  dir="ltr"
  />
  </label>
@@ -139,7 +138,7 @@ export default function TariffClient({
  type="number"
  value={toYear}
  onChange={(e) => setToYear(Number(e.target.value))}
- className="mt-1 block w-28 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+ className="mt-1 block w-28 rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-sm"
  dir="ltr"
  />
  </label>
@@ -186,7 +185,7 @@ export default function TariffClient({
  type="button"
  onClick={() => saveGroup(g)}
  disabled={pending}
- className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-black text-white transition hover:bg-emerald-800 disabled:opacity-50"
+ className="rounded-lg bg-emerald-700 min-h-[36px] px-3 py-1.5 text-xs font-black text-white transition hover:bg-emerald-800 disabled:opacity-50"
  >
  ذخیرهٔ گروه
  </button>
@@ -206,9 +205,9 @@ export default function TariffClient({
  <caption className="sr-only">تعرفهٔ سالانهٔ شهریهٔ متغیر</caption>
  <thead>
  <tr className="bg-slate-50 text-slate-600">
- <th scope="col" className="border-t border-slate-200 px-2 py-1 text-right font-bold">نوع درس مالی</th>
- <th scope="col" className="border-t border-slate-200 px-2 py-1 text-center font-bold">هر واحد نظری (ریال)</th>
- <th scope="col" className="border-t border-slate-200 px-2 py-1 text-center font-bold">هر واحد عملی (ریال)</th>
+ <th scope="col" className="border-t border-slate-200 min-h-[36px] px-2 py-1 text-right font-bold">نوع درس مالی</th>
+ <th scope="col" className="border-t border-slate-200 min-h-[36px] px-2 py-1 text-center font-bold">هر واحد نظری (ریال)</th>
+ <th scope="col" className="border-t border-slate-200 min-h-[36px] px-2 py-1 text-center font-bold">هر واحد عملی (ریال)</th>
  </tr>
  </thead>
  <tbody>
@@ -216,25 +215,25 @@ export default function TariffClient({
  const dirty = edits[keyOf(g.uPriceCode, r.maliType)] !== undefined;
  return (
  <tr key={r.maliType} className={dirty ? 'bg-amber-50' : ''}>
- <td className="border-t border-slate-100 px-2 py-1 font-medium text-slate-800">
+ <th scope="row" className="border-t border-slate-100 min-h-[36px] px-2 py-1 font-medium text-slate-800 text-right">
  {r.maliType} — {labels[r.maliType] ?? '—'}
- </td>
- <td className="border-t border-slate-100 px-2 py-1 text-center">
+ </th>
+ <td className="border-t border-slate-100 min-h-[36px] px-2 py-1 text-center">
  <input
  type="number"
  dir="ltr"
  value={valOf(g.uPriceCode, r.maliType, 'th', r.th)}
  onChange={(e) => setVal(g.uPriceCode, r.maliType, 'th', r.th, e.target.value)}
- className="w-32 rounded border border-slate-300 px-1.5 py-1 text-center font-mono text-2xs"
+ className="w-32 rounded border border-slate-300 min-h-[36px] px-1.5 py-1 text-center font-mono text-2xs"
  />
  </td>
- <td className="border-t border-slate-100 px-2 py-1 text-center">
+ <td className="border-t border-slate-100 min-h-[36px] px-2 py-1 text-center">
  <input
  type="number"
  dir="ltr"
  value={valOf(g.uPriceCode, r.maliType, 'op', r.op)}
  onChange={(e) => setVal(g.uPriceCode, r.maliType, 'op', r.op, e.target.value)}
- className="w-32 rounded border border-slate-300 px-1.5 py-1 text-center font-mono text-2xs"
+ className="w-32 rounded border border-slate-300 min-h-[36px] px-1.5 py-1 text-center font-mono text-2xs"
  />
  </td>
  </tr>

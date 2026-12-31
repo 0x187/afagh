@@ -180,10 +180,10 @@ export default function EquivalenceClustersClient({ clusters, courses }: { clust
  </div>
  <div className="mt-1 flex items-center gap-1.5">
  {cluster.isGeneralService === 1 && (
- <span className="text-[9px] font-bold text-indigo-700 bg-indigo-100 rounded px-1.5 py-0.5">درس عمومی</span>
+ <span className="text-[12px] font-bold text-indigo-700 bg-indigo-100 rounded px-1.5 py-0.5">درس عمومی</span>
  )}
  {cluster.universityId == null && (
- <span className="text-[9px] font-bold text-slate-600 bg-slate-200 rounded px-1.5 py-0.5">سراسری</span>
+ <span className="text-[12px] font-bold text-slate-600 bg-slate-200 rounded px-1.5 py-0.5">سراسری</span>
  )}
  </div>
  </button>
@@ -244,7 +244,7 @@ export default function EquivalenceClustersClient({ clusters, courses }: { clust
  <span key={course.id} className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-2xs">
  <span className="font-mono font-bold text-teal-900" dir="ltr">{course.code}</span>
  <span className="text-slate-700 max-w-[240px] truncate">{course.title}</span>
- <span className="text-[9px] text-slate-500">{faNum(course.units)}و</span>
+ <span className="text-[12px] text-slate-500">{faNum(course.units)}و</span>
  <button
  type="button"
  onClick={() => toggleMember(course.id)}
@@ -283,9 +283,9 @@ export default function EquivalenceClustersClient({ clusters, courses }: { clust
  <div key={course.id} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
  <span className="font-mono text-2xs font-bold text-indigo-900 w-24 shrink-0" dir="ltr">{course.code}</span>
  <span className="flex-1 text-2xs text-slate-700 truncate">{course.title}</span>
- <span className="text-[9px] text-slate-500 shrink-0">{faNum(course.units)} واحد</span>
+ <span className="text-[12px] text-slate-500 shrink-0">{faNum(course.units)} واحد</span>
  {otherCluster && (
- <span className="text-[9px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 shrink-0 max-w-[160px] truncate">
+ <span className="text-[12px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 shrink-0 max-w-[160px] truncate">
  در «{otherCluster}»
  </span>
  )}

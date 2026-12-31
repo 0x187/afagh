@@ -2,6 +2,7 @@ import 'server-only';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import crypto from 'crypto';
 import { db } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import {
   academic_terms, audit_logs, class_sessions, course_offerings, courses,
   electronic_documents, enrollments, offering_professors, payroll_calculation_rules,
@@ -1533,7 +1534,7 @@ export async function exportBatch(termId?: number) {
     const staffDetail = await db
       .select({
         bankAccountNo: staff.bankAccountNo,
-        nationalCode: users.nationalCode,
+        nationalCodeEnc: users.nationalCodeEnc,
         staffCode: staff.staffCode,
       })
       .from(staff)
@@ -1543,7 +1544,7 @@ export async function exportBatch(termId?: number) {
 
     const detail = staffDetail[0] ?? {};
     const bankAccountNo = detail.bankAccountNo ?? '';
-    const nationalCode = detail.nationalCode ?? '';
+    const nationalCode = decryptPii(detail.nationalCodeEnc) || '';
     const staffCode = detail.staffCode ?? String(x.id);
 
     // محاسبه ساعات تدریس و غیبت از ردیف‌های فیش

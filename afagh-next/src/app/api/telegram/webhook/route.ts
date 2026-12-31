@@ -6,6 +6,7 @@ import { getPublicBaseUrl } from '@/lib/settings';
 import { assertSameOrigin } from '@/lib/security';
 import { createLogger } from '@/lib/logger';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,8 +53,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'too_many_requests' }, { status: 429 });
   }
   try {
-    const body = await req.json();
-    const updateId = (body as { update_id?: unknown })?.update_id;
+    // وب‌هوک تلگرام برای حفظ تحویل، هر بدنهٔ نامعتبر را هم ۲۰۰ پاسخ می‌دهد؛
+    // با این حال خواندن بدنه از گارد مشترک zod (سقف حجم + شیءٔ plain) می‌گذرد.
+    const parsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsed.ok) return NextResponse.json({ ok: true });
+    const body = parsed.data;
+    const updateId = body.update_id;
     if (typeof updateId === 'number' && Number.isSafeInteger(updateId)) {
       const seen = await rateLimit(`tg-update:${updateId}`, 1, UPDATE_DEDUPE_WINDOW_SEC);
       if (!seen.ok) return NextResponse.json({ ok: true }); // تکراری — بدون پردازش

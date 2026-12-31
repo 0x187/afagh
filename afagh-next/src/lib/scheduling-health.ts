@@ -20,6 +20,7 @@ import {
 import { countInternalGaps, overlaps, shiftUtilization, toMinutes, type Shift } from '@/lib/scheduling-core';
 import { detectExamConflicts } from '@/lib/exam-scheduler';
 import { forecastCourseDemand } from '@/lib/scheduling-engine';
+import { isRealUniversityId } from '@/lib/university-scope';
 
 const hm = (t: string | null | undefined) => (t ? String(t).slice(0, 5) : '');
 
@@ -40,19 +41,23 @@ export interface HealthReport {
   lines: string[];
 }
 
-export async function runSchedulingHealthCheck(termId: number): Promise<HealthReport> {
+export async function runSchedulingHealthCheck(termId: number, universityId?: number): Promise<HealthReport> {
   const report: HealthReport = {
     termId, hiddenConflicts: [], supplyVsDemand: [], unallocatedShared: [],
     roomShiftUsage: [], releasedUnused: [], lines: [],
     examConflicts: { hard: [], soft: [] }, fragmentedProfessorDays: [],
   };
+  // S13: every query is scoped to the current university; an invalid/absent
+  // universityId fails closed (`1 = 0`) instead of exposing all universities.
+  const uniOffering = isRealUniversityId(universityId) ? sql`and o."universityId" = ${universityId}` : sql`and 1 = 0`;
+  const uniClassroom = isRealUniversityId(universityId) ? sql`and c."universityId" = ${universityId}` : sql`and 1 = 0`;
 
   // ── ۱) تداخل‌های پنهان (استاد/مکان) ──
   const rows = (await db.execute(sql`
     select s.id as "scheduleId", s."dayOfWeek", s."startTime", s."endTime", s."roomId",
            o."professorId", o."courseId"
     from schedules s join course_offerings o on o.id = s."offeringId"
-    where o."termId" = ${termId}
+    where o."termId" = ${termId} ${uniOffering}
   `)).rows as { scheduleId: number; dayOfWeek: number; startTime: string; endTime: string; roomId: number | null; professorId: number | null; courseId: number }[];
 
   for (let i = 0; i < rows.length; i++) {
@@ -78,7 +83,7 @@ export async function runSchedulingHealthCheck(termId: number): Promise<HealthRe
   const unalloc = (await db.execute(sql`
     select o.id as "offeringId", o."courseId", o."groupNumber"
     from course_offerings o
-    where o."termId" = ${termId} and o."isSharedService" = 1
+    where o."termId" = ${termId} and o."isSharedService" = 1 ${uniOffering}
       and o.id not in (select a."offeringId" from scheduling_allocations a where a."termId" = ${termId})
     order by o."courseId", o."groupNumber"
   `)).rows as { offeringId: number; courseId: number; groupNumber: number }[];
@@ -90,12 +95,12 @@ export async function runSchedulingHealthCheck(termId: number): Promise<HealthRe
   // ── ۳) عرضه در برابر تقاضا ──
   const sharedCourses = (await db.execute(sql`
     select o."courseId", count(*)::int as n
-    from course_offerings o where o."termId" = ${termId} and o."isSharedService" = 1
+    from course_offerings o where o."termId" = ${termId} and o."isSharedService" = 1 ${uniOffering}
     group by o."courseId"
   `)).rows as { courseId: number; n: number }[];
   for (const sc of sharedCourses) {
     try {
-      const demand = await forecastCourseDemand(Number(sc.courseId));
+      const demand = await forecastCourseDemand(Number(sc.courseId), 40, universityId);
       const [course] = await db.select({ title: courses.title }).from(courses).where(eq(courses.id, sc.courseId)).limit(1);
       const gap = Number(sc.n) - demand.suggestedGroups;
       report.supplyVsDemand.push({
@@ -118,7 +123,7 @@ export async function runSchedulingHealthCheck(termId: number): Promise<HealthRe
     from schedules s
     join course_offerings o on o.id = s."offeringId"
     join classrooms c on c.id = s."roomId"
-    where o."termId" = ${termId} and s."roomId" is not null
+    where o."termId" = ${termId} and s."roomId" is not null ${uniOffering}
   `)).rows as { roomId: number; classroomName: string; facultyId: number | null; dayOfWeek: number; startTime: string; endTime: string }[];
 
   const perShift = new Map<string, { classroomId: number; classroomName: string; facultyId: number | null; shift: Shift; minutes: number }>();
@@ -138,8 +143,10 @@ export async function runSchedulingHealthCheck(termId: number): Promise<HealthRe
 
   // ── ۵) استخر شناور استفاده‌نشده ──
   const released = (await db.execute(sql`
-    select g."classroomId", g.shift from scheduling_room_grants g
-    where g."termId" = ${termId} and g.status = 'RELEASED'
+    select g."classroomId", g.shift
+    from scheduling_room_grants g
+    join classrooms c on c.id = g."classroomId"
+    where g."termId" = ${termId} and g.status = 'RELEASED' ${uniClassroom}
   `)).rows as { classroomId: number; shift: Shift }[];
   report.releasedUnused = released;
   report.lines.push(released.length
@@ -154,7 +161,7 @@ export async function runSchedulingHealthCheck(termId: number): Promise<HealthRe
     from schedules s
     join course_offerings o on o.id = s."offeringId"
     join courses c on c.id = o."courseId"
-    where o."termId" = ${termId} and s."scheduleType" = 'EXAM' and s."examDate" is not null
+    where o."termId" = ${termId} and s."scheduleType" = 'EXAM' and s."examDate" is not null ${uniOffering}
   `)).rows as { offeringId: number; courseCode: string; examDate: string; startTime: string; endTime: string }[];
 
   const examSlots = examRows.map(r => ({

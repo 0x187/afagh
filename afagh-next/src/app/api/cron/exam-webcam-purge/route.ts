@@ -22,7 +22,7 @@ const ACTION = 'CRON_EXAM_WEBCAM_PURGE';
  * `deletedAt` تا حسابرسی بتواند ثابت کند حذف انجام شده.
  *
  * زمان‌بند: کانتینر `scheduler` (`deploy/scheduler.sh`) — نه crontab سیستمی.
- * بازه از `EXAM_WEBCAM_PURGE_INTERVAL_MIN` (پیش‌فرض ۱۴۴۰ دقیقه = روزی یک‌بار)؛
+ * بازه از `EXAM_WEBCAM_PURGE_INTERVAL_MIN` (پیش‌فرض ۶۰ دقیقه = ساعتی یک‌بار)؛
  * کلید از `/secrets/cron.env` خوانده می‌شود (seed-base می‌سازد).
  * اجرای دستی:
  *   curl -fsS -X POST -H "x-cron-secret: ***" http://localhost:8080/api/cron/exam-webcam-purge
@@ -60,7 +60,8 @@ export async function POST(req: NextRequest) {
 
   const started = Date.now();
   try {
-    const result = await purgeExpiredWebcamShots(200);
+    // هر اجرا تا سقف ۲۰۰۰ ردیف را در دسته‌های ۲۰۰تایی پاک می‌کند (عقب‌ماندگی انبار جمع نمی‌شود).
+    const result = await purgeExpiredWebcamShots();
     const durationMs = Date.now() - started;
     log.info('cron_exam_webcam_purge_done', { ...result, durationMs });
 

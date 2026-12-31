@@ -36,6 +36,19 @@ export function computeExamWindow(input: ExamWindowInput): ExamWindow {
   };
 }
 
+/** سقف مجاز درصد زمان اضافه (تسهیلات آموزشی). */
+export const MAX_EXTRA_TIME_PERCENT = 100;
+
+/**
+ * درصد زمان اضافه را به بازهٔ مجاز ۰..۱۰۰ صحیح محدود می‌کند.
+ * ورودی نامعتبر/منفی/NaN ⇒ ۰ (هیچ‌گاه زمان آزمون را افزایش نمی‌دهد).
+ */
+export function clampExtraTimePercent(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(MAX_EXTRA_TIME_PERCENT, Math.floor(n));
+}
+
 /** میلی‌ثانیهٔ باقی‌مانده تا پایان پاسخ‌دهی (نه grace). */
 export function remainingMs(now: Date, window: Pick<ExamWindow, 'expiresAt'>): number {
   return Math.max(0, window.expiresAt.getTime() - now.getTime());
@@ -182,6 +195,12 @@ export function scoreChoice(input: ChoiceScoreInput): { score: number; correct: 
 
   if (ratio === 1) return { score: round2(score), correct: true };
   if (ratio === 0 && negative > 0) return { score: round2(-negative), correct: false };
+  // حالت نسبی با نمرهٔ منفی: هر گزینهٔ غلط انتخاب‌شده متناسب با سهمش جریمه می‌دهد،
+  // نه فقط وقتی نسبت دقیقاً صفر شود.
+  if (mode === 'PROPORTIONAL' && negative > 0 && wrongPicked > 0) {
+    const penalty = negative * (wrongPicked / total);
+    return { score: round2(Math.max(-negative, score * ratio - penalty)), correct: false };
+  }
   return { score: round2(score * ratio), correct: false };
 }
 
@@ -252,6 +271,7 @@ export function scoreMatching(input: {
   pairs: Readonly<Record<string, string>>;
   answer: Readonly<Record<string, string>> | null | undefined;
   score: number;
+  negativeScore?: number;
 }): { score: number; correct: boolean | null } {
   const keys = Object.keys(input.pairs);
   if (keys.length === 0) return { score: 0, correct: null };
@@ -262,7 +282,11 @@ export function scoreMatching(input: {
   const hits = keys.filter(k => normalizeAnswerText(answer[k]) === normalizeAnswerText(input.pairs[k])).length;
   const ratio = hits / keys.length;
   const score = Math.max(0, input.score);
-  return { score: round2(score * ratio), correct: ratio === 1 };
+  const negative = Math.max(0, input.negativeScore ?? 0);
+  const finalScore = negative > 0
+    ? Math.max(-negative, score * ratio - negative * (1 - ratio))
+    : score * ratio;
+  return { score: round2(finalScore), correct: ratio === 1 };
 }
 
 /** مرتب‌سازی — نمرهٔ جزئی به نسبت جایگاه‌های درست. */
@@ -270,6 +294,7 @@ export function scoreOrdering(input: {
   order: readonly string[];
   answer: readonly string[] | null | undefined;
   score: number;
+  negativeScore?: number;
 }): { score: number; correct: boolean | null } {
   const total = input.order.length;
   if (total === 0) return { score: 0, correct: null };
@@ -280,7 +305,11 @@ export function scoreOrdering(input: {
   for (let i = 0; i < total; i++) if (answer[i] === input.order[i]) hits++;
   const ratio = hits / total;
   const score = Math.max(0, input.score);
-  return { score: round2(score * ratio), correct: ratio === 1 };
+  const negative = Math.max(0, input.negativeScore ?? 0);
+  const finalScore = negative > 0
+    ? Math.max(-negative, score * ratio - negative * (1 - ratio))
+    : score * ratio;
+  return { score: round2(finalScore), correct: ratio === 1 };
 }
 
 // ─────────────────────── جمع نمرهٔ تلاش ───────────────────────
@@ -360,4 +389,23 @@ export function isReviewVisible(
 ): boolean {
   if (!matrix) return false;
   return (matrix[phase] ?? []).includes(item);
+}
+
+/**
+ * مرحلهٔ بازخورد برای برگهٔ بازبینی دانشجو:
+ *   immediate → پس از ارسال تا پایان پنجرهٔ آزمون (endAt)
+ *   open      → پس از پایان پنجره تا بسته‌شدن آزمون
+ *   closed    → پس از بسته‌شدن/آرشیو شدن آزمون
+ */
+export function reviewPhaseOf(input: {
+  examStatus: string;
+  endAt: Date | string | null;
+  now?: Date | number;
+}): 'immediate' | 'open' | 'closed' {
+  const nowT = input.now instanceof Date
+    ? input.now.getTime()
+    : (typeof input.now === 'number' ? input.now : Date.now());
+  if (input.examStatus === 'CLOSED' || input.examStatus === 'ARCHIVED') return 'closed';
+  if (input.endAt != null && nowT >= new Date(input.endAt).getTime()) return 'open';
+  return 'immediate';
 }

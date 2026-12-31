@@ -7,6 +7,7 @@ import { and, eq, isNull, or } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { calculationRuleBaseSchema } from '../route';
 import { validateFormula } from '@/lib/payroll-formula';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 async function ownedRuleId(id: number) {
   const uni = await getCurrentUniversity().catch(() => null);
@@ -33,7 +34,8 @@ export async function PUT(
     if (!own.uni || !own.ok) {
       return NextResponse.json({ ok: false, error: 'رکورد یافت نشد یا متعلق به دانشگاه دیگری است.' }, { status: 403 });
     }
-    const rawBody = await req.json();
+    const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!rawParsed.ok) return rawParsed.response;
     // partial روی شکل پایه اعمال می‌شود، سپس superRefine (اعتبارسنجی عبارت ریاضی) اجرا می‌گردد.
     const result = calculationRuleBaseSchema.partial().superRefine((v, ctx) => {
       if (v.minStudents != null && v.maxStudents != null && v.minStudents > v.maxStudents) {
@@ -43,7 +45,7 @@ export async function PUT(
         const bad = validateFormula(v.expression);
         if (bad) ctx.addIssue({ code: 'custom' as const, path: ['expression'], message: bad });
       }
-    }).safeParse(rawBody);
+    }).safeParse(rawParsed.data);
     if (!result.success) {
       return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.', details: result.error.flatten() }, { status: 400 });
     }

@@ -20,7 +20,7 @@ export default async function StudentOnlineExamsPage() {
       <PanelHero
         tone="emerald"
         icon="🧪"
-        eyebrow="کارتابل دانشجو"
+        eyebrow={undefined}
         title="آزمون‌های آنلاین"
         subtitle="آزمون‌های درس‌هایی که ثبت‌نام کرده‌اید — با زمان‌سنج سرور و ذخیرهٔ خودکار"
         stats={[

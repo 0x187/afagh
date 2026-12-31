@@ -42,7 +42,7 @@ export default async function ProfessorAvailabilityPage() {
   if (demo) {
     return (
       <div className="space-y-3">
-      <PanelHero tone="indigo" icon="🗓️" eyebrow="کارتابل استاد" title="اعلام ساعات حضور" subtitle="فرم اعلام ساعات حضور و اولویت‌های تدریس شما برای نیمسال جاری" />
+      <PanelHero tone="indigo" icon="🗓️" eyebrow={undefined} title="اعلام ساعات حضور" subtitle="فرم اعلام ساعات حضور و اولویت‌های تدریس شما برای نیمسال جاری" />
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">
@@ -104,7 +104,7 @@ export default async function ProfessorAvailabilityPage() {
 
   return (
     <div className="space-y-3">
-      <PanelHero tone="indigo" icon="🗓️" eyebrow="کارتابل استاد" title="اعلام ساعات حضور" subtitle="فرم اعلام ساعات حضور و اولویت‌های تدریس شما برای نیمسال جاری" />
+      <PanelHero tone="indigo" icon="🗓️" eyebrow={undefined} title="اعلام ساعات حضور" subtitle="فرم اعلام ساعات حضور و اولویت‌های تدریس شما برای نیمسال جاری" />
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
           <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-2xs text-slate-700">

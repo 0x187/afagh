@@ -6,6 +6,7 @@ import { audit_logs, document_requests, notifications, students, users } from '@
 import { getSessionUser } from '@/lib/auth';
 import { assertSameOrigin } from '@/lib/security';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,9 @@ export async function POST(req: NextRequest) {
   if (!user || (!user.roles.includes('ADMIN') && !user.roles.includes('ARCHIVE_EXPERT'))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
-  const body = await req.json().catch(() => null);
+  const parsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
   const studentCode = String(body?.studentCode ?? '').trim();
   const title = String(body?.title ?? '').trim().slice(0, 200);
   const note = String(body?.note ?? '').trim().slice(0, 1000) || null;
@@ -99,7 +102,9 @@ export async function PATCH(req: NextRequest) {
   if (!user || (!user.roles.includes('ADMIN') && !user.roles.includes('ARCHIVE_EXPERT'))) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
-  const body = await req.json().catch(() => null);
+  const parsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.data;
   const requestId = Number(body?.requestId);
   if (!requestId) return NextResponse.json({ error: 'پارامتر ناقص' }, { status: 400 });
   const [rq] = await db.select({ id: document_requests.id, status: document_requests.status })

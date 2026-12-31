@@ -242,11 +242,11 @@ export default async function ExamDayPage({ searchParams }: {
             <tbody>
               {hallRows.map(r => (
                 <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="p-2.5 whitespace-nowrap text-2xs font-bold text-slate-700">
+                  <th scope="row" className="p-2.5 whitespace-nowrap text-2xs font-bold text-slate-700 text-right">
                     {toFa(r.startTime.slice(0, 5))}
                     {' تا '}
                     {toFa(r.endTime.slice(0, 5))}
-                  </td>
+                  </th>
                   <td className="p-2.5">
                     <div className="font-bold text-slate-800">{r.course}</div>
                     <div className="text-2xs text-slate-500">
@@ -299,11 +299,11 @@ export default async function ExamDayPage({ searchParams }: {
                 const ended = r.endAt != null && new Date(r.endAt).getTime() < Date.now();
                 return (
                   <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
-                    <td className="p-2.5 whitespace-nowrap text-2xs text-slate-700">
+                    <th scope="row" className="p-2.5 whitespace-nowrap text-2xs text-slate-700 text-right font-normal">
                       {r.startAt ? toFa(formatJalaliInput(new Date(r.startAt)).split(' ')[1] ?? '') : '—'}
                       {' تا '}
                       {r.endAt ? toFa(formatJalaliInput(new Date(r.endAt)).split(' ')[1] ?? '') : '—'}
-                    </td>
+                    </th>
                     <td className="p-2.5">
                       <div className="font-bold text-slate-800">{r.course}</div>
                       <div className="text-2xs text-slate-500">

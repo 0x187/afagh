@@ -1,4 +1,5 @@
 import type { RequestPolicy } from '@/lib/request-policy-core';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 /** وضعیت هر قاعده در صفحهٔ «سطح دسترسی/قواعد فعال دانشجو» (P0-03) */
 export type AccessRuleStatus = 'ok' | 'blocked' | 'info';
@@ -31,15 +32,7 @@ export type RequestAccessEvaluation = {
 };
 
 function formatFaDateTime(d: Date): string {
-  try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: 'Asia/Tehran',
-    }).format(d);
-  } catch {
-    return d.toISOString().slice(0, 16).replace('T', ' ');
-  }
+  return formatJalaliDateTime(d);
 }
 
 function formatFaNumber(n: number): string {

@@ -5,6 +5,7 @@ import {
  listLessonPlanStatus,
  setLessonPlanRequired,
 } from '@/app/professor/lesson-plan/actions';
+import SubHeader from '@/components/SubHeader';
 
 interface StatusRow {
  offeringId: number;
@@ -138,28 +139,25 @@ export default function LessonPlansClient({
 
  return (
  <div className="space-y-5 font-sans">
- <div className="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-lg border border-indigo-700/50">
- <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
- <div>
- <span className="px-2.5 py-0.5 rounded-full text-2xs font-bold bg-amber-400 text-slate-950">
- {universityTitle}
- </span>
- <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight mt-1"><span aria-hidden="true">📋</span> پایش طرح درس ارائه‌ها</h1>
- <p className="text-xs text-indigo-200 mt-1">
- {faNum(submitted)} از {faNum(total)} ارائه ثبت نهایی شده‌اند ({faNum(pct)}٪)
- </p>
- </div>
+ <SubHeader
+ titleLevel={1}
+ printHidden={false}
+ eyebrow={<span className="inline-block px-2.5 py-0.5 rounded-full text-2xs font-bold bg-slate-50 border border-slate-200 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{universityTitle}</span>}
+ title={<><span aria-hidden="true">📋</span> پایش طرح درس ارائه‌ها</>}
+ subtitle={<>{faNum(submitted)} از {faNum(total)} ارائه ثبت نهایی شده‌اند ({faNum(pct)}٪)</>}
+ controls={(
  <button
+ type="button"
  onClick={() => void loadPage(0, true, query, status)}
  disabled={refreshing || !universityId}
- className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/20 transition disabled:opacity-50"
+ className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-sm transition disabled:opacity-50 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
  >
  {refreshing ? 'در حال به‌روزرسانی…' : 'به‌روزرسانی جدول'}
  </button>
- </div>
- <div className="mt-3 h-2 rounded-full bg-white/15 overflow-hidden">
+ )}
+ />
+ <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
  <div className="h-full bg-emerald-400 transition-all" style={{ width: `${pct}%` }} />
- </div>
  </div>
 
  <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">

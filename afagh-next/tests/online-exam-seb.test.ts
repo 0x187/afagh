@@ -64,9 +64,15 @@ console.log('اعتبارسنجی درخواست');
     headers: withBody, examId: 7, url: URL, body: bodyText, lockdownLevel: 'STRICT', secret: SECRET,
   }).ok);
 
-  // سازگاری: نسخه‌هایی که بدنه را در هش نمی‌آورند (و درخواست‌های GET) هم پذیرفته شوند.
-  ok('هش بدون بدنه هم پذیرفته می‌شود', verifySebRequest({
+  // 🔒 سخت‌گیری بدنه: درخواستِ بدنه‌دار نباید با امضای «بدنهٔ خالی» (مثل GET) پذیرفته شود.
+  const emptyBodySig = verifySebRequest({
     headers: signed(7, URL), examId: 7, url: URL, body: bodyText, lockdownLevel: 'STRICT', secret: SECRET,
+  });
+  ok('امضای بدنهٔ خالی برای درخواست بدنه‌دار رد می‌شود',
+    !emptyBodySig.ok && emptyBodySig.reason === 'REQUEST_MISMATCH' && emptyBodySig.severity === 'HIGH');
+  // درخواست بدون بدنه (GET/ضربان) با امضای بدنهٔ خالی معتبر است.
+  ok('درخواست بدون بدنه با امضای بدنهٔ خالی پذیرفته می‌شود', verifySebRequest({
+    headers: signed(7, URL), examId: 7, url: URL, lockdownLevel: 'STRICT', secret: SECRET,
   }).ok);
 
   // مشبکهٔ multipart: بایت دودویی نباید به رشته تبدیل شود.
@@ -130,6 +136,19 @@ console.log('تولید فایل .seb');
   ok('ارسال کلید آزمون فعال', /<key>sendBrowserExamKey<\/key>\s*<true\/>/.test(xml));
   ok('هش گذرواژهٔ خروج درج شده', xml.includes(`<string>${quitPasswordHash(quit)}</string>`));
   ok('خروج بدون گذرواژه بسته نیست', /<key>allowQuit<\/key>\s*<true\/>/.test(xml));
+  // 🔒 بدون هش گذرواژهٔ خروج، خروج باید کامل بسته باشد (هش خالی = بدون گذرواژه در SEB).
+  const noQuitXml = buildSebConfigXml({
+    examId: 7, examTitle: 'آزمون', startUrl: 'https://afagh.test/student/online-exams',
+    allowedOrigin: 'https://afagh.test', hashedQuitPassword: null, secret: SECRET,
+  });
+  ok('بدون گذرواژهٔ خروج: allowQuit=false', /<key>allowQuit<\/key>\s*<false\/>/.test(noQuitXml));
+  ok('بدون گذرواژهٔ خروج: hashedQuitPassword صادر نمی‌شود', !noQuitXml.includes('<key>hashedQuitPassword</key>'));
+  ok('بدون گذرواژهٔ خروج: quitURLConfirmMessage صادر نمی‌شود', !noQuitXml.includes('<key>quitURLConfirmMessage</key>'));
+  const emptyQuitXml = buildSebConfigXml({
+    examId: 7, examTitle: 'آزمون', startUrl: 'https://afagh.test/student/online-exams',
+    allowedOrigin: 'https://afagh.test', hashedQuitPassword: '   ', secret: SECRET,
+  });
+  ok('هش خالی/فاصله‌دار هم خروج را می‌بندد', /<key>allowQuit<\/key>\s*<false\/>/.test(emptyQuitXml));
   ok('مسیرهای فرار بسته', ['allowSwitchToApplications', 'allowDownloads', 'allowPrinting', 'allowDeveloperConsole']
     .every(key => new RegExp(`<key>${key}</key>\\s*<false/>`).test(xml)));
   ok('فیلتر URL فعال با مبدأ خودمان', /<key>activateURLFiltering<\/key>\s*<true\/>/.test(xml)

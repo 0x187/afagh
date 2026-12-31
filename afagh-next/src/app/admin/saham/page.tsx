@@ -105,7 +105,7 @@ export default async function SahamPage() {
  return (
  <div className="space-y-4">
  <div className="card">
- <h2 className="font-bold"><span aria-hidden="true">📤</span> گزارش سالانهٔ سهام (سامانهٔ آماری مؤسسات آموزش عالی)</h2>
+ <h1 className="font-bold"><span aria-hidden="true">📤</span> گزارش سالانهٔ سهام (سامانهٔ آماری مؤسسات آموزش عالی)</h1>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  سهام هر سال فایل اکسل با <b>سرستون ثابت</b> می‌گیرد و مقادیرش <b>متنی</b> است؛ داده‌های
  نامعتبر را به‌عنوان «نام مطابقت نداشت» به شما برمی‌گرداند. خروجی این صفحه دقیقاً همان قالب رسمی

@@ -40,7 +40,7 @@ export default function SectionTabs({
               href={t.href}
               prefetch={false}
               aria-current={on ? 'page' : undefined}
-              className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition ${
                 on
                   ? 'bg-indigo-700 text-white shadow-sm'
                   : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'

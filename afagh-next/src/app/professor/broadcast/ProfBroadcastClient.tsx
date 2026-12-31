@@ -98,7 +98,7 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
           <select
             value={offeringId}
             onChange={e => { setOfferingId(e.target.value); setCount(null); setReport(null); }}
-            className="mt-1 w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"
+            className="mt-1 min-h-[44px] w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"
           >
             {classes.map(c => (
               <option key={c.offeringId} value={c.offeringId}>
@@ -112,7 +112,7 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
             <button
               key={c.key}
               onClick={() => setChannels(prev => (prev.includes(c.key) ? prev.filter(x => x !== c.key) : [...prev, c.key]))}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black transition border ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-black transition border ${
                 channels.includes(c.key) ? 'bg-indigo-700 text-white border-indigo-700' : 'bg-white text-slate-600 border-slate-300'
               }`}
             >
@@ -129,11 +129,11 @@ export default function ProfBroadcastClient({ classes }: { classes: MyClass[] })
           className="w-full border border-slate-300 rounded-2xl p-3 text-sm leading-7 focus:border-indigo-600"
         />
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={preview} disabled={busy} className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-900 disabled:opacity-60">
+          <button onClick={preview} disabled={busy} className="min-h-[44px] rounded-xl bg-slate-800 px-4 py-2 text-xs font-black text-white hover:bg-slate-900 disabled:opacity-60">
             {busy ? '…' : <><span aria-hidden="true">{"🔍"}</span>{" شمارش"}</>}
           </button>
           {count !== null && <span className="text-xs font-black text-indigo-800">{count.toLocaleString('fa-IR')} دانشجوی فعال</span>}
-          <button onClick={send} disabled={busy || !offeringId} className="mr-auto rounded-xl bg-indigo-700 px-6 py-2.5 text-sm font-black text-white hover:bg-indigo-800 disabled:opacity-60">
+          <button onClick={send} disabled={busy || !offeringId} className="mr-auto min-h-[44px] rounded-xl bg-indigo-700 px-6 py-2.5 text-sm font-black text-white hover:bg-indigo-800 disabled:opacity-60">
             {busy ? 'در حال ارسال…' : <><span aria-hidden="true">{"🚀"}</span>{" ارسال به کلاس"}</>}
           </button>
         </div>

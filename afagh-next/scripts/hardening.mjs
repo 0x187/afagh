@@ -257,6 +257,10 @@ try {
     'online_exam_attempts','online_exam_attempt_questions','online_exam_events',
     // آزمون آنلاین — اتصال کارنامه/انتشار نتیجه (0162): دادهٔ نمره ⇒ RLS اجباری
     'online_exam_grade_syncs','online_exam_result_publications',
+    // آزمون آنلاین — بانک سؤال و محتوای آزمون (0193): کلید پاسخ و سؤال محرمانه
+    'question_bank_items','online_exam_defs','online_exam_questions','online_exam_pool_rules',
+    // آزمون آنلاین — تسهیلات زمان دانشجو (0194): studentId/grantedByUserId ⇒ RLS اجباری
+    'online_exam_accommodations',
     // آزمون آنلاین — نظارت سخت (0163): گزارش تخلف و مدرک وب‌کم ⇒ RLS اجباری
     'online_exam_incidents','online_exam_webcam_shots',
     // اعتراض/بازبینی نمره (0164) — studentId دارد ⇒ RLS اجباری

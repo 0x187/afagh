@@ -121,9 +121,9 @@ export default async function SanjeshValuesPage({
  <tbody>
  {list.map((m) => (
  <tr key={m.id} className="border-t border-slate-100">
- <td className="p-1.5 font-mono text-slate-700" dir="ltr">
+ <th scope="row" className="p-1.5 font-mono text-slate-700 text-right font-normal" dir="ltr">
  {m.sanjeshValue}
- </td>
+ </th>
  <td className="p-1.5 text-slate-600">{m.sanjeshLabel ?? '—'}</td>
  <td className="p-1.5 font-mono text-slate-600" dir="ltr">
  {m.internalValue ?? '—'}

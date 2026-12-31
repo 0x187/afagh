@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import JalaliDateTimeField from '@/components/JalaliDateTimeField';
 import { redirect } from 'next/navigation';
 import { getSessionUser, getStaffByUser } from '@/lib/auth';
 import { listProfessorsForAssignment, listReviewQueue, REVIEW_STATUS_LABELS } from '@/lib/online-exam-review';
@@ -68,8 +69,7 @@ export default async function ExamReviewsPage({ searchParams }: {
             </label>
             <label className="text-2xs font-bold text-slate-700">
               باز تا تاریخ
-              <input type="date" name="validUntil" required
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
+              <JalaliDateTimeField name="validUntil" defaultValue="" withTime={false} className="mt-1 w-full" />
             </label>
             <label className="flex-1 text-2xs font-bold text-slate-700">
               توضیح (اختیاری)
@@ -97,7 +97,7 @@ export default async function ExamReviewsPage({ searchParams }: {
                   {grants.map(g => (
                     <tr key={g.id} className="border-b border-slate-100 bg-white/70">
                       <td className="p-1.5 font-bold text-slate-900">{g.studentName}</td>
-                      <td className="p-1.5 text-center font-mono" dir="ltr">{g.studentCode}</td>
+                      <th scope="row" className="p-1.5 text-center font-mono font-normal" dir="ltr">{g.studentCode}</th>
                       <td className={`p-1.5 text-center font-bold ${new Date(g.validUntil).getTime() > Date.now() ? 'text-emerald-700' : 'text-slate-400 line-through'}`}>
                         {faDate(g.validUntil)}
                       </td>

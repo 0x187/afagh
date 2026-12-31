@@ -5,14 +5,17 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { sessionTransport, UNKNOWN_CLIENT_IP } from '@/lib/proxy-trust';
 import { homeFor as homeForRoute } from '@/lib/home-route';
-import { and, asc, desc, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii, piiUserFields, userNcBlindIndex } from '@/lib/pii';
 import { ensureBaseReferenceData } from '@/lib/base-data';
 import { clearPermissionCache } from '@/lib/permissions-enforcer';
 import { getRateLimitCount, progressiveDelay, rateLimit, releaseRateLimit } from '@/lib/rateLimit';
 import { requestClientIp } from '@/lib/request-context';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STAFF, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
+import { SESSION_COOKIE, SESSION_COOKIE_HOST, sessionCookieNamesToWrite } from '@/lib/session-cookie-policy';
 import { filterActiveRoles } from '@/lib/role-validity-core';
+import Redis from 'ioredis';
 import {
   degree_level_configs,
   educational_regulations,
@@ -28,39 +31,124 @@ import {
 } from '@/db/schema';
 
 const scrypt = promisify(_scrypt) as (p: string, s: string, k: number, o: object) => Promise<Buffer>;
-/** کف امنیتی N=16384 — کمتر از آن در production خطای fail-closed می‌دهد (هش ضعیف = کرک سریع). */
-const SCRYPT_N_RAW = Number(process.env.AFAGH_SCRYPT_N || 16384);
-if (!Number.isInteger(SCRYPT_N_RAW) || SCRYPT_N_RAW < 16384) {
+
+/**
+ * ─── پارامترهای scrypt — هم‌راستا با OWASP (Cheat Sheet: scrypt) ─────────────
+ * OWASP حداقلِ `N=2^17, r=8, p=1` را توصیه می‌کند (حافظهٔ ~128MB). این مقادیر
+ * فقط «هدف» هش‌های تازه‌اند؛ هش‌های قدیمی با پارامترهای نسخهٔ خودشان verify
+ * می‌شوند و هنگام ورود موفق، بی‌صدا به پارامتر تازه rehash می‌شوند (rehash-on-login).
+ * قالب جدید: `v2:N:r:p:salt:hash` (hex) — پارامترها داخل رشته ذخیره می‌شوند تا
+ * تغییر پارامتر (مثلاً از طریق env) در آینده، هش‌های موجود را باطل نکند.
+ * قالب قدیمی `salt:hash` با N فعلیِ env (و کف 16384) خوانده می‌شود.
+ * `AFAGH_SCRYPT_N` هنوز قابل override است ولی کف OWASP یعنی 131072 و حد بالای
+ * ایمنی حافظه (2^20) اعمال می‌شود؛ پایین‌تر از کف در production = fail-closed.
+ */
+const SCRYPT_DEFAULT_N = 2 ** 17; // 131072 — کف OWASP
+const SCRYPT_MIN_N = 2 ** 17; // زیر آن = ضعیف‌تر از OWASP
+const SCRYPT_MAX_N = 2 ** 20; // سقف ایمنی حافظه
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_KEYLEN = 32;
+const SCRYPT_MAXMEM = 1024 * 1024 * 1024; // 1GB — پوشش N تا 2^20 با r=8
+const SCRYPT_N_RAW = Number(process.env.AFAGH_SCRYPT_N || SCRYPT_DEFAULT_N);
+if (!Number.isInteger(SCRYPT_N_RAW) || SCRYPT_N_RAW < SCRYPT_MIN_N || SCRYPT_N_RAW > SCRYPT_MAX_N) {
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('[auth] AFAGH_SCRYPT_N زیر کف مجاز 16384 در production است — سامانه بالا نمی‌آید (fail-closed).');
+    throw new Error(`[auth] AFAGH_SCRYPT_N خارج از بازهٔ مجاز OWASP [${SCRYPT_MIN_N}..${SCRYPT_MAX_N}] در production است — سامانه بالا نمی‌آید (fail-closed).`);
   }
-  console.error(`⚠ [auth] AFAGH_SCRYPT_N نامعتبر (${process.env.AFAGH_SCRYPT_N}) — از کف 16384 استفاده می‌شود.`);
+  console.error(`⚠ [auth] AFAGH_SCRYPT_N نامعتبر (${process.env.AFAGH_SCRYPT_N}) — از کف OWASP (${SCRYPT_MIN_N}) استفاده می‌شود.`);
 }
-const SCRYPT_OPTS = { N: Number.isInteger(SCRYPT_N_RAW) && SCRYPT_N_RAW >= 16384 ? SCRYPT_N_RAW : 16384, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
+const CURRENT_SCRYPT_N = Number.isInteger(SCRYPT_N_RAW) && SCRYPT_N_RAW >= SCRYPT_MIN_N && SCRYPT_N_RAW <= SCRYPT_MAX_N ? Math.floor(SCRYPT_N_RAW) : SCRYPT_MIN_N;
+// هش‌های قدیمی (بدون نسخه) با این پارامتر خوانده می‌شوند — همان کف قبلی (16384) بود؛
+// با پارامتر تازه هم خوانده نمی‌شوند، پس برای verify قدیمی‌ها مقدار صریح می‌ماند:
+const LEGACY_SCRYPT_N = 16384;
 export const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
 
-/** هش ساختگی با فرمت معتبر — فقط برای پدینگ زمان‌ثابت در مسیر «کاربر یافت نشد». */
-const DUMMY_PASSWORD_HASH = `${'0'.repeat(32)}:${'0'.repeat(64)}`;
+/** هش ساختگی با فرمت معتبر v2 — فقط برای پدینگ زمان‌ثابت در مسیر «کاربر یافت نشد». */
+const DUMMY_PASSWORD_HASH = `v2:${SCRYPT_DEFAULT_N}:${SCRYPT_R}:${SCRYPT_P}:${'0'.repeat(32)}:${'0'.repeat(64)}`;
 
-/** فرمت هش فاز صفر: salt:hash (scrypt) — همان الگو، مهاجرت‌پذیر */
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+type ParsedHash =
+  | { version: 2; N: number; r: number; p: number; salt: string; hash: string }
+  | { version: 1; salt: string; hash: string };
+
+function parsePasswordHash(stored: string): ParsedHash | null {
+  if (typeof stored !== 'string' || !stored) return null;
+  if (stored.startsWith('v2:')) {
+    const parts = stored.split(':');
+    if (parts.length !== 6) return null;
+    const [, nStr, rStr, pStr, salt, hash] = parts;
+    const N = Number(nStr), r = Number(rStr), p = Number(pStr);
+    if (!Number.isInteger(N) || N <= 1 || (N & (N - 1)) !== 0) return null; // N باید توان ۲ باشد
+    if (!Number.isInteger(r) || r < 1 || !Number.isInteger(p) || p < 1) return null;
+    if (!/^[0-9a-fA-F]{32}$/.test(salt) || !/^[0-9a-fA-F]{64}$/.test(hash)) return null;
+    return { version: 2, N, r, p, salt, hash };
+  }
   const [salt, hash] = stored.split(':');
-  if (!salt || !hash) return false;
-  const calc = await scrypt(password, salt, 32, SCRYPT_OPTS);
-  const known = Buffer.from(hash, 'hex');
-  return calc.length === known.length && timingSafeEqual(calc, known);
+  if (!salt || !hash) return null;
+  return { version: 1, salt, hash };
+}
+
+/** آیا این هش با پارامترهای جاری تولید شده؟ (اگر نه، هنگام ورود موفق rehash می‌شود) */
+export function passwordHashNeedsRehash(stored: string): boolean {
+  const p = parsePasswordHash(stored);
+  if (!p) return false; // هش نامعتبر — verify خودش رد می‌کند؛ rehash هم مجاز نیست
+  if (p.version === 1) return true;
+  return p.N < CURRENT_SCRYPT_N || p.r !== SCRYPT_R || p.p !== SCRYPT_P;
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  const buf = await scrypt(password, salt, SCRYPT_KEYLEN, { N: CURRENT_SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM });
+  return `v2:${CURRENT_SCRYPT_N}:${SCRYPT_R}:${SCRYPT_P}:${salt}:${buf.toString('hex')}`;
+}
+
+/**
+ * verify با پشتیبانی از دو قالب:
+ *  • قدیمی `salt:hash` — پارامتر LEGACY (16384) + اگر env قدیمیِ بزرگ‌تر بود،
+ *    تلاش دوم با N فعلیِ env هم انجام می‌شود تا هش‌های تولیدشده با AFAGH_SCRYPT_N بالا نشکنند.
+ *  • تازه `v2:N:r:p:salt:hash` — پارامتر از خود رشته.
+ */
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const parsed = parsePasswordHash(stored);
+  if (!parsed) return false;
+  const known = Buffer.from(parsed.hash, 'hex');
+  if (parsed.version === 2) {
+    const calc = await scrypt(password, parsed.salt, SCRYPT_KEYLEN, { N: parsed.N, r: parsed.r, p: parsed.p, maxmem: SCRYPT_MAXMEM });
+    return calc.length === known.length && timingSafeEqual(calc, known);
+  }
+  const legacy = await scrypt(password, parsed.salt, SCRYPT_KEYLEN, { N: LEGACY_SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM });
+  if (legacy.length === known.length && timingSafeEqual(legacy, known)) return true;
+  // هش قدیمی ممکن است با AFAGH_SCRYPT_N سفارشی (≥16384) ساخته شده باشد:
+  if (CURRENT_SCRYPT_N !== LEGACY_SCRYPT_N) {
+    const alt = await scrypt(password, parsed.salt, SCRYPT_KEYLEN, { N: CURRENT_SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P, maxmem: SCRYPT_MAXMEM });
+    return alt.length === known.length && timingSafeEqual(alt, known);
+  }
+  return false;
+}
+
+/**
+ * rehash-on-login — اگر verify موفق بود و هش هنوز پارامتر جاری ندارد، هش تازه بساز.
+ * هرگز فقط بر اساس «حدس» rehash نکند: فراخوان باید رمز خامِ verify‌شده را داده باشد.
+ * خروجی null = نیازی نیست یا ساخت هش ممکن نبود (ورود نباید به‌خاطر rehash بشکند).
+ */
+export async function rehashPasswordIfNeeded(password: string, stored: string): Promise<string | null> {
+  if (!passwordHashNeedsRehash(stored)) return null;
+  try {
+    return await hashPassword(password);
+  } catch {
+    return null;
+  }
 }
 
 export type SessionUser = { id: number; name: string; roles: string[]; mustChangePassword: boolean; rememberDevice: boolean; universityId: number | null };
 
-export const SESSION_COOKIE = 'token';
-
 /**
- * نام کوکی نشست در حالت مهاجرت (`AFAGH_SESSION_COOKIE_PREFIX=host`).
- * پیشوند `__Host-` مرورگر را ملزم می‌کند کوکی فقط با Secure + Path=/ و
- * بدون Domain ذخیره شود (همان چیزی که `sessionCookieOptions` می‌دهد).
+ * نام‌های کوکی نشست (از ماژول خالص `session-cookie-policy` بازصدور می‌شوند):
+ *  • `SESSION_COOKIE = 'token'` — نام قدیمی.
+ *  • `SESSION_COOKIE_HOST = '__Host-afagh_session'` — نام مهاجرت؛ پیشوند
+ *    `__Host-` مرورگر را ملزم می‌کند کوکی فقط با Secure + Path=/ و بدون Domain
+ *    ذخیره شود (همان چیزی که `sessionCookieOptions` می‌دهد).
  */
-export const SESSION_COOKIE_HOST = '__Host-afagh_session';
+export { SESSION_COOKIE, SESSION_COOKIE_HOST };
 
 /** نوع استور کوکی Next — نتیجهٔ `await cookies()`. */
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
@@ -84,7 +172,8 @@ const SESSION_MAX_AGE = SESSION_MAX_HOURS * 3600;
  *    قطع شدن گاردها در بخش‌های دیگر). مسیر باریک‌تر فقط برای کوکی‌های
  *    ترجیحی/فیلتر (مثل afagh_students_nc_filter) مناسب است.
  *  • domain: عمداً ست نمی‌شود (host-only) تا کوکی به زیردامنه‌ها سرایت نکند.
- *  • maxAge: ۱۲ ساعت مطلق (بالا) — بدون sliding renewal.
+ *  • maxAge: ۴ ساعت مطلق پیش‌فرض (SESSION_MAX_AGE — قابل تنظیم با
+ *    AFAGH_SESSION_MAX_HOURS در بازهٔ ۱ تا ۲۴) — بدون sliding renewal.
  *  • secure / sameSite: فقط از sessionTransport در proxy-trust.ts؛ ماتریس
  *    کامل تصمیم و قاعدهٔ «SameSite=None بدون Secure ممنوع» همان‌جاست.
  *
@@ -94,20 +183,22 @@ const SESSION_MAX_AGE = SESSION_MAX_HOURS * 3600;
  *  مجاز نیست (مرورگر کوکی `__Host-` بدون Secure را رد می‌کند). بنابراین
  *  مهاجرت پشت گیت `AFAGH_SESSION_COOKIE_PREFIX=host` قرار دارد:
  *
- *    • DUAL-READ — توکن ابتدا از `__Host-afagh_session` و در نبودش از نام
- *      قدیمی `token` خوانده می‌شود (`readSessionToken`). پس نشست‌های زندهٔ
- *      فعلی (که فقط کوکی قدیمی دارند) بی‌اعتبار نمی‌شوند.
- *    • DUAL-WRITE — هنگام ورود، اگر گیت روشن و انتقال Secure باشد، توکن در
- *      هر دو نام نوشته می‌شود (`writeSessionCookie`): نام جدید برای شروع
- *      مهاجرت و نام قدیمی تا لبه/پروکسی (`proxy.ts` فقط `token` را می‌خواند)
- *      و کلاینت‌های نسل قبل نشکنند. روی HTTP غیر-Secure فقط نام قدیمی نوشته
- *      می‌شود.
+ *    • DUAL-READ — وقتی گیت روشن است، توکن ابتدا از `__Host-afagh_session`
+ *      و در نبودش از نام قدیمی `token` خوانده می‌شود (`readSessionToken`).
+ *      وقتی گیت خاموش است فقط `token` خوانده می‌شود (پیش‌فرض امن قبلی).
+ *    • DUAL-READ در لبه — `proxy.ts` هر دو نام کوکی را بررسی می‌کند (شکل ۶۴
+ *      کاراکتر hex؛ معتبر اگر هر یک معتبر باشد)، پس فعال‌کردن گیت نشست‌های
+ *      `__Host-` را به اشتباه به `/login` ریدایرکت نمی‌کند.
+ *    • نوشتن شرطی (پس از بازنشستگی dual-write در لبه) — هنگام ورود، اگر گیت
+ *      روشن و انتقال Secure باشد (`writeSessionCookie` / `sessionCookieNamesToWrite`)
+ *      فقط `__Host-afagh_session` نوشته می‌شود و کوکی قدیمی `token` (با Path=/)
+ *      حذف می‌شود تا کوکی کهنه کنار نشست جدید نماند. روی HTTP غیر-Secure یا
+ *      وقتی گیت خاموش است فقط نام قدیمی `token` نوشته می‌شود.
  *    • پاک‌سازی — خروج و پایان نشست هر دو نام را حذف می‌کنند
  *      (`clearSessionCookies`).
  *
- *  گام بعدیِ پیشنهادی (بعد از یک دورهٔ ۱۲ ساعته، یعنی انقضای کامل نشست‌های
- *  قدیمی): به‌روزرسانی `proxy.ts` برای خواندن هر دو نام، سپس حذف نوشتن نام
- *  قدیمی و در نهایت حذف نام قدیمی از کد.
+ *  گام نهاییِ پیشنهادی مهاجرت (بعد از یک دورهٔ انقضای کامل نشست‌ها): حذف
+ *  پشتیبانی از نام قدیمی `token` از `readSessionToken` و `proxy.ts`.
  *
  * فلگ‌های ENV: AFAGH_COOKIE_SECURE=auto|true|false ،
  *              AFAGH_COOKIE_SAMESITE=auto|lax|none|strict ،
@@ -156,27 +247,30 @@ export function readSessionToken(cookieStore: CookieStore): string | undefined {
 }
 
 /**
- * نوشتن کوکی نشست — DUAL-WRITE.
+ * نوشتن کوکی نشست — نوشتن تک‌نام شرطی پشت گیت.
  *
- * • نام جدید (`__Host-afagh_session`) فقط وقتی گیت روشن و انتقال Secure
- *   باشد نوشته می‌شود؛ مرورگر کوکی `__Host-` بدون Secure را رد می‌کند.
- * • نام قدیمی (`token`) همیشه نوشته می‌شود تا پروکسی لبه (`proxy.ts` که
- *   فقط `token` را می‌خواند)، مسیر‌های محافظت‌شده و هر خوانندهٔ نسل قبل
- *   نشکنند. حذف این خط، گام بعدی مهاجرت است (بعد از به‌روزرسانی لبه).
+ * • گیت روشن + Secure: فقط `__Host-afagh_session` نوشته و `token` قدیمی حذف
+ *   می‌شود. پروکسی لبه (`proxy.ts`) هر دو نام را می‌خواند پس حذف `token` لبه را
+ *   نمی‌شکند. `path: '/'` صریح در حذف لازم است تا کوکیِ Path=/ واقعاً پاک شود.
+ * • گیت خاموش یا HTTP غیر-Secure: فقط `token` نوشته می‌شود؛ مرورگر کوکی
+ *   `__Host-` بدون Secure را رد می‌کند.
  */
 async function writeSessionCookie(cookieStore: CookieStore, token: string, maxAgeSec?: number): Promise<void> {
   const opts = await sessionCookieOptions(maxAgeSec);
-  if (hostSessionCookieEnabled() && opts.secure) {
+  const plan = sessionCookieNamesToWrite(opts.secure, hostSessionCookieEnabled());
+  for (const name of plan.write) {
     // path='/' و نبودِ domain از sessionCookieOptions تأمین می‌شود — الزام __Host-
-    cookieStore.set(SESSION_COOKIE_HOST, token, opts);
+    cookieStore.set(name, token, opts);
   }
-  cookieStore.set(SESSION_COOKIE, token, opts);
+  for (const name of plan.delete) {
+    cookieStore.delete({ name, path: '/' });
+  }
 }
 
 /** حذف هر دو نام کوکی نشست (قدیمی + جدید) — خروج و پایان نشست. */
 function clearSessionCookies(cookieStore: CookieStore): void {
-  cookieStore.delete(SESSION_COOKIE_HOST);
-  cookieStore.delete(SESSION_COOKIE);
+  cookieStore.delete({ name: SESSION_COOKIE_HOST, path: '/' });
+  cookieStore.delete({ name: SESSION_COOKIE, path: '/' });
 }
 
 /**
@@ -199,9 +293,95 @@ function clearSessionCookies(cookieStore: CookieStore): void {
  * آبجکتِ تازه می‌ساخت و کش هرگز برخورد نمی‌کرد — یعنی هیچ سودی نداشت. برای همین
  * تابعِ کش‌شده فقط یک **بولی** می‌گیرد تا کلید همیشه یکتا باشد.
  */
-/** TTL کش نشست + نگهدارندهٔ آن (فاز ۶ — بار ۲۰۰۰ نفر؛ see getSessionUserCached) */
-const SESSION_CACHE_TTL_MS = 15_000;
+/**
+ * کش نشست per-worker + ابطال میان‌ورکری (B-P1-5 — هم‌سانی ۸ ورکر):
+ *   · TTL کوتاه و کران‌دار (پیش‌فرض ۳۰۰۰ms، AFAGH_SESSION_CACHE_TTL_MS در بازهٔ
+ *     ۱۰۰۰..۱۵۰۰۰ms) ⇒ حداکثر تأخیر ابطال حتی بدون Redis ≤۳ ثانیه (پیش‌تر ۱۵s).
+ *   · ابطال فوری با Redis Pub/Sub: هر ورکر کانال مشترک را subscribe می‌کند و
+ *     هر حذف/ابطال نشست، پیامی منتشر می‌کند تا تمام ورکرها همان لحظه کش خود را
+ *     پاک کنند. DB مرجع نهایی است؛ قطعی Redis فقط به TTL کوتاه تکیه می‌دهد و
+ *     هرگز کرش نمی‌دهد (best-effort، شنوندهٔ error + unref روی socket).
+ *   · در NEXT_PHASE / NODE_ENV=test / AFAGH_DISABLE_SESSION_PUBSUB=1 subscribe
+ *     ساخته نمی‌شود تا بیلد و تست‌ها socket باز نگذارند.
+ */
+const TTL_ENV = Number(process.env.AFAGH_SESSION_CACHE_TTL_MS);
+const SESSION_CACHE_TTL_MS = Math.max(1000, Math.min(15000, Number.isFinite(TTL_ENV) && TTL_ENV > 0 ? TTL_ENV : 3000));
 const sessionLookupCache = new Map<string, { at: number; user: SessionUser }>();
+const SESSION_INVALIDATION_CHANNEL = 'afagh:session:invalidate';
+
+type SessionInvalidation =
+  | { scope: 'all' }
+  | { scope: 'user'; userId: number }
+  | { scope: 'token'; tokenHash: string };
+
+type SessionPubSubGlobals = {
+  __afaghSessionPubSub?: Redis;
+  __afaghSessionSub?: Redis;
+};
+
+function pubSubDisabled(): boolean {
+  return process.env.NODE_ENV === 'test' || Boolean(process.env.NEXT_PHASE) ||
+    process.env.AFAGH_DISABLE_SESSION_PUBSUB === '1';
+}
+
+function evictSessionCache(ev: SessionInvalidation): void {
+  if (ev.scope === 'all') {
+    sessionLookupCache.clear();
+    return;
+  }
+  if (ev.scope === 'token') {
+    sessionLookupCache.delete(ev.tokenHash);
+    return;
+  }
+  for (const [hash, entry] of sessionLookupCache) {
+    if (entry.user.id === ev.userId) sessionLookupCache.delete(hash);
+  }
+}
+
+/** راه‌اندازی تنبل Pub/Sub (یک publisher + یک subscriber per-process) */
+function sessionInvalidationClients(): { pub: Redis; sub: Redis } | null {
+  if (pubSubDisabled()) return null;
+  const g = globalThis as unknown as SessionPubSubGlobals;
+  if (g.__afaghSessionPubSub && g.__afaghSessionSub) {
+    return { pub: g.__afaghSessionPubSub, sub: g.__afaghSessionSub };
+  }
+  try {
+    const url = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
+    const opts = {
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false,
+      connectTimeout: 1000,
+      retryStrategy: (t: number) => Math.min(t * 200, 2000),
+    };
+    const pub = new Redis(url, opts);
+    const sub = pub.duplicate();
+    // قطعی موقت Redis نباید Node را کرش کند — کش منقضی می‌شود، مرجع نهایی DB است.
+    pub.on('error', () => {});
+    sub.on('error', () => {});
+    pub.on('connect', () => { pub.stream?.unref?.(); });
+    sub.on('connect', () => { sub.stream?.unref?.(); });
+    sub.on('message', (channel, message) => {
+      if (channel !== SESSION_INVALIDATION_CHANNEL) return;
+      try {
+        evictSessionCache(JSON.parse(message) as SessionInvalidation);
+      } catch { /* پیام نامعتبر را نادیده می‌گیریم */ }
+    });
+    sub.subscribe(SESSION_INVALIDATION_CHANNEL).catch(() => {});
+    g.__afaghSessionPubSub = pub;
+    g.__afaghSessionSub = sub;
+    return { pub, sub };
+  } catch {
+    return null;
+  }
+}
+
+/** ابطال محلی + انتشار به همهٔ ورکرها (best-effort، بدون پرتاب خطا) */
+function publishSessionInvalidation(ev: SessionInvalidation): void {
+  evictSessionCache(ev);
+  const clients = sessionInvalidationClients();
+  if (!clients) return;
+  clients.pub.publish(SESSION_INVALIDATION_CHANNEL, JSON.stringify(ev)).catch(() => {});
+}
 
 /**
  * مدتِ «این دستگاه را به خاطر بسپار» (روز) — ۰ یعنی گزینه در صفحهٔ ورود نمایش
@@ -236,8 +416,10 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
   // 🚀 کش درون-پروسه‌ای (فاز ۶ — بار ۲۰۰۰ نفر): کوئری چهارتاییِ نشست گرم‌ترین
   //    نقطهٔ هر درخواست runtime بود (join چهارتایی + sha256 در هر heartbeat/
   //    autosave). کش per-worker با TTL کوتاه، ~۹۹٪ ضربه‌ها را حذف میکند.
-  //    امنیت: خروج/ابطال نشست حداکثر TTL در ورکرهای دیگر با تأخیر اعمال
-  //    میشود (TTL=۱۵ ثانیه؛ مستند در runbook). ورودی نامعتبر کش نمیشود.
+  //    امنیت (B-P1-5): ابطال نشست از طریق Redis Pub/Sub فوراً به all workers
+  //    میرسد؛ در نبود Redis حداکثر تأخیر=self TTL (پیشفرض ۳s، سقف ۱۵s) است.
+  //    ورودی نامعتبر کش نمیشود.
+  sessionInvalidationClients(); // تضمین اشتراک هر ورکر حتی اگر خودش نشستی صادر نکند
   const tokenHash = sha256(token);
   const hit = sessionLookupCache.get(tokenHash);
   if (hit && Date.now() - hit.at < SESSION_CACHE_TTL_MS) {
@@ -265,6 +447,7 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
   //    اینجا همهٔ کانال‌های مبتنی بر کوکی (وب، کارتابل، اکشن‌ها و APIها) قطع می‌شوند.
   if (rows[0].isActive !== 1) {
     await db.delete(sessions).where(eq(sessions.token, sha256(token)));
+    publishSessionInvalidation({ scope: 'token', tokenHash });
     return null;
   }
   // 🔒 تغییر اجباری رمز: تا تغییر رمز، هیچ گارد عمومی نشست معتبر نمی‌بیند.
@@ -311,12 +494,6 @@ const getSessionUserCached = cache(async (allowPendingPasswordChange: boolean): 
 /** امضای عمومی — بدون تغییر برای ۱۱۹ نقطهٔ فراخوانیِ موجود. */
 export async function getSessionUser(opts?: { allowPendingPasswordChange?: boolean }): Promise<SessionUser | null> {
   return getSessionUserCached(opts?.allowPendingPasswordChange === true);
-}
-
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString('hex');
-  const buf = await scrypt(password, salt, 32, SCRYPT_OPTS);
-  return `${salt}:${buf.toString('hex')}`;
 }
 
 /**
@@ -444,7 +621,10 @@ async function ensureDemoUser(nc: string) {
   const demo = DEMO_ACCOUNTS[nc];
   if (!demo || !isDemoMode()) return null; // 🔒 در production هرگز پروویژن خودکار دمو
 
-  let [u] = await db.select().from(users).where(eq(users.nationalCode, nc)).limit(1);
+  const ncBlind = userNcBlindIndex(nc);
+  let [u] = await db.select().from(users).where(ncBlind
+    ? eq(users.nationalCodeBlindIndex, ncBlind)
+    : sql`1 = 0`).limit(1);
   if (!u && demo.isStudent) {
     const [st] = await db
       .select({ user: users })
@@ -480,7 +660,7 @@ async function ensureDemoUser(nc: string) {
   const [created] = await db
     .insert(users)
     .values({
-      nationalCode: nc,
+      ...piiUserFields(nc),
       firstName: demo.firstName,
       lastName: demo.lastName,
       passwordHash,
@@ -522,26 +702,59 @@ async function ensureDemoUser(nc: string) {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const MAX_SESSIONS_PER_USER = 8;
 
-/** نگاشت فایل مبدأ: کد استاد → کد ملی (فقط سرور). معکوسش برای گسترش کاندیدا‌های ورود. */
-import { STAFF_NC_MAP } from '@/lib/staff-nc-map.generated';
+/**
+ * گسترش هم‌شخصیِ ورود — دیگر نقشهٔ خام کد ملی در سورس وجود ندارد:
+ *  ۱) مسیر دیتابیسی: شناسه → Blind Index کد ملی (از `users`ِ متصل به کد پرسنلی،
+ *     یا مستقیم اگر شناسه خودش کد ملی ۱۰ رقمی باشد) → همهٔ کدهای پرسنلیِ
+ *     حساب‌های با همان Blind Index.
+ *  ۲) مسیر legacy اختیاری (`staff-nc-legacy`): فایل سمت سرور اگر پیکربندی شده باشد.
+ * شناسه کد پرسنلی باشد → همهٔ کدهای همان شخص؛ شناسه کد ملی باشد → کدهای او.
+ * ورود به هر حساب همچنان رمزِ همان حساب را می‌خواهد.
+ */
+import { legacyLinkedStaffCodes, legacyNcForCode } from '@/lib/staff-nc-legacy';
 import { toEnDigits } from '@/lib/persian-search';
-const NC_TO_CODES = new Map<string, string[]>();
-for (const [code, nc] of Object.entries(STAFF_NC_MAP)) {
-  const arr = NC_TO_CODES.get(nc);
-  if (arr) arr.push(code);
-  else NC_TO_CODES.set(nc, [code]);
+
+/** فقط مسیر legacy (همگام) — برای مصرف‌کننده‌هایی که نسخهٔ async را نمی‌خواهند */
+export function linkedStaffCodes(identifier: string): string[] {
+  return legacyLinkedStaffCodes(toEnDigits(String(identifier ?? '').trim()));
 }
 
-/**
- * کدهای پرسنلیِ متصل به یک شناسه (گسترش هم‌شخصی از روی کد ملی):
- * شناسه کد پرسنلی باشد → همهٔ کدهای همان شخص؛ شناسه کد ملی باشد → کدهای او.
- * کد ملیِ دانشجویان در این نگاشت نیست (درست مثل خودِ ورود با رمز).
- */
-export function linkedStaffCodes(identifier: string): string[] {
-  const out = new Set<string>();
-  const ownNc = STAFF_NC_MAP[identifier];
-  if (ownNc) for (const c of NC_TO_CODES.get(ownNc) ?? []) out.add(c);
-  for (const c of NC_TO_CODES.get(identifier) ?? []) out.add(c);
+/** مسیر کامل: legacy + دیتابیس (Blind Index) */
+export async function linkedStaffCodesAsync(identifier: string): Promise<string[]> {
+  const clean = toEnDigits(String(identifier ?? '').trim());
+  const out = new Set<string>(legacyLinkedStaffCodes(clean));
+  if (!clean) return [...out];
+  try {
+    const blinds = new Set<string>();
+    // شناسه خودش کد ملی باشد
+    if (/^\d{10}$/.test(clean)) {
+      const b = userNcBlindIndex(clean);
+      if (b) blinds.add(b);
+    }
+    // کد ملی legacyِ همین کد پرسنلی
+    const legacyNc = legacyNcForCode(clean);
+    if (legacyNc) {
+      const b = userNcBlindIndex(legacyNc);
+      if (b) blinds.add(b);
+    }
+    // حساب‌های متصل به کد پرسنلیِ واردشده → Blind Index خودشان در دیتابیس
+    const directUsers = await db
+      .select({ blind: users.nationalCodeBlindIndex })
+      .from(staff)
+      .innerJoin(users, eq(users.id, staff.userId))
+      .where(eq(staff.staffCode, clean));
+    for (const r of directUsers) if (r.blind) blinds.add(r.blind);
+    if (blinds.size) {
+      const siblingStaff = await db
+        .select({ code: staff.staffCode })
+        .from(staff)
+        .innerJoin(users, eq(users.id, staff.userId))
+        .where(inArray(users.nationalCodeBlindIndex, [...blinds]));
+      for (const r of siblingStaff) if (r.code) out.add(r.code);
+    }
+  } catch {
+    // گسترش هم‌شخصی نباید ورود مستقیم را بشکند؛ فقط مسیر legacy برمی‌گردد
+  }
   return [...out];
 }
 
@@ -572,6 +785,8 @@ export async function issueSessionFor(userId: number, opts?: { remember?: boolea
   } else {
     await db.delete(sessions).where(eq(sessions.userId, userId));
   }
+  // ابطال نشست‌های پیشین همان کاربر در تمام ورکرها (ضد تثبیت نشست)
+  publishSessionInvalidation({ scope: 'user', userId });
 
   await db.insert(sessions).values({
     token: sha256(token),
@@ -580,7 +795,9 @@ export async function issueSessionFor(userId: number, opts?: { remember?: boolea
     expiresAt: new Date(Date.now() + ttlSec * 1000),
   });
   const cookieStore = await cookies();
-  // DUAL-WRITE: نام جدید (اگر گیت روشن و Secure) + نام قدیمی همیشه
+  // writeSessionCookie طبق AFAGH_SESSION_COOKIE_PREFIX و sessionCookieNamesToWrite
+  // تصمیم می‌گیرد (__Host-afagh_session فقط وقتی گیتِ host روشن و Secure است)؛
+  // خواندن dual-read است و نام قدیمی token تا پایان انتقال پشتیبانی می‌شود.
   await writeSessionCookie(cookieStore, token, ttlSec);
   // 🔓 ورودِ موفق یعنی احراز هویت تازه: هر قفل بیکاریِ باقی‌مانده از نشست/دستگاه
   // قبلی باید پاک شود، وگرنه کاربر بلافاصله بعد از لاگین همان «صفحه قفل» را
@@ -693,10 +910,20 @@ export async function login(
       .then((rows) => rows.map((r) => r.user));
     for (const c of stuRows) if (!seen.has(c.id)) { seen.add(c.id); cands.push(c); }
   }
+  // rehash-on-login: فقط روی رمز خامِ verify‌شده و فقط برای تک‌حسابِ انتخاب‌شده
+  // (مسیر انتخاب حساب rehash نمی‌کند، چون رمز خام نزد آن نیست) — اشتباه اینجا می‌تواند
+  // هش کاربر دیگری را با رمز این کاربر overwrite کند، پس نه در حلقه، نه حدسی.
+  const maybeRehash = async (userId: number, usedPw: string, storedHash: string) => {
+    try {
+      const fresh = await rehashPasswordIfNeeded(usedPw, storedHash);
+      if (fresh) await db.update(users).set({ passwordHash: fresh }).where(eq(users.id, userId));
+    } catch { /* rehash-on-login هرگز نباید ورود را بشکند */ }
+  };
+
   // ── گسترش هم‌شخصی: اگر شناسه کدملی/کدپرسنلیِ یک نفرِ دوکده باشد،
   // حساب‌های linked او هم کاندیدا می‌شوند؛ ورود به هر حساب فقط با رمزِ همان حساب.
   // (مثلاً با کدملی 2754765824 و رمزِ 901101 وارد کارتابلِ 901101 می‌شوی.)
-  const linkedCodes = new Set(linkedStaffCodes(clean));
+  const linkedCodes = new Set(await linkedStaffCodesAsync(clean));
   if (linkedCodes.size) {
     const linked = await db
       .select({ user: users })
@@ -712,7 +939,7 @@ export async function login(
       }
     }
   }
-  const matched = [];
+  const matchedById = new Map<number, { cand: (typeof cands)[number]; pw: string }>();
   // گذرواژه عیناً چک می‌شود؛ اگر با ارقام فارسی تایپ شده بود، فرم نرمال‌شده هم
   // پذیرفته می‌شود (فقط پذیرش بیشتر، بدون تغییر هش‌های موجود).
   const passwordVariants = [password];
@@ -724,9 +951,10 @@ export async function login(
   for (const cand of cands) {
     if (!cand.isActive) continue;
     for (const pw of passwordVariants) {
-      if (await verifyPassword(pw, cand.passwordHash)) { matched.push(cand); break; }
+      if (await verifyPassword(pw, cand.passwordHash)) { matchedById.set(cand.id, { cand, pw }); break; }
     }
   }
+  const matched = [...matchedById.values()].map(x => x.cand);
   if (!matched.length) {
     // شمارش از پیش رزرو شده است (کاربر ناموجود هم همین کلید را می‌سوزاند تا
     // شمارش حساب‌ها از روی پیام/قفل ممکن نباشد). پیام یکتا برای همه.
@@ -734,6 +962,9 @@ export async function login(
   }
   await releaseReservation();
   if (matched.length === 1) {
+    const only = matchedById.get(matched[0].id)!;
+    // rehash-on-login: فقط برای همین حساب و فقط با رمز خامی که verify شد.
+    await maybeRehash(only.cand.id, only.pw, only.cand.passwordHash);
     const { mustChange } = await issueSessionFor(matched[0].id, { remember });
     return { ok: true, mustChange };
   }
@@ -790,7 +1021,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
   const isEndUser = me.roles.length > 0 && me.roles.every(r => r === 'STUDENT' || r === 'PROFESSOR');
   const policyError = checkNewPassword(trimmed, {
     minLength: isEndUser ? PASSWORD_MIN_LENGTH_STUDENT : PASSWORD_MIN_LENGTH_STAFF,
-    identifiers: [u.nationalCode],
+    identifiers: [decryptPii(u.nationalCodeEnc)],
   });
   if (policyError) return { ok: false, error: policyError };
   if (trimmed === currentPassword) return { ok: false, error: 'رمز جدید نباید با رمز فعلی یکسان باشد.' };
@@ -802,12 +1033,14 @@ export async function changePassword(currentPassword: string, newPassword: strin
   const cookieStore = await cookies();
   const currentToken = readSessionToken(cookieStore) ?? '';
   await db.delete(sessions).where(and(eq(sessions.userId, u.id), ne(sessions.token, sha256(currentToken))));
+  publishSessionInvalidation({ scope: 'user', userId: u.id });
   return { ok: true };
 }
 
 /** ابطال همهٔ نشست‌های یک کاربر — برای رویداد‌های حساس (غیرفعال‌سازی، تغییر نقش، ریست رمز توسط ادمین) */
 export async function invalidateUserSessions(userId: number): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
+  publishSessionInvalidation({ scope: 'user', userId });
 }
 
 export async function logout() {
@@ -816,6 +1049,8 @@ export async function logout() {
   if (u) await db.delete(sessions).where(eq(sessions.userId, u.id)); // logout everywhere
   const token = readSessionToken(cookieStore);
   if (token) await db.delete(sessions).where(eq(sessions.token, sha256(token))); // fallback
+  if (u) publishSessionInvalidation({ scope: 'user', userId: u.id });
+  else if (token) publishSessionInvalidation({ scope: 'token', tokenHash: sha256(token) });
   // قفل بیکاری را هم پاک کن: کاربری که خارج شده نباید در ورودِ بعدی قفل ببیند
   if (u) {
     const { clearSessionLock } = await import('@/lib/session-lock');
@@ -845,6 +1080,7 @@ export async function endCurrentSession(): Promise<void> {
   if (token) {
     try {
       await db.delete(sessions).where(eq(sessions.token, sha256(token)));
+      publishSessionInvalidation({ scope: 'token', tokenHash: sha256(token) });
     } catch { /* نشست شاید قبلاً حذف شده — بی‌اثر */ }
   }
   if (u) {
@@ -939,9 +1175,10 @@ export async function getStudentByUser(userId: number) {
   // ── خودترمیم: اگر کاربر دمو است ولی رکورد دانشجویی ندارد (مشکل شناخته‌شدهٔ
   //    نصب تازه)، پرونده را همان لحظه می‌سازیم تا صفحه‌ها «پرونده یافت نشد» ندهند.
   try {
-    const [u] = await db.select({ nationalCode: users.nationalCode }).from(users).where(eq(users.id, userId)).limit(1);
-    if (isDemoMode() && u && DEMO_ACCOUNTS[u.nationalCode]?.isStudent) {
-      await ensureDemoStudentRecord(userId, u.nationalCode);
+    const [u] = await db.select({ nationalCodeEnc: users.nationalCodeEnc }).from(users).where(eq(users.id, userId)).limit(1);
+    const uNc = decryptPii(u?.nationalCodeEnc) || '';
+    if (isDemoMode() && u && DEMO_ACCOUNTS[uNc]?.isStudent) {
+      await ensureDemoStudentRecord(userId, uNc);
       const [s2] = await db.select().from(students).where(eq(students.userId, userId))
         .orderBy(sql`CASE WHEN ${students.status} = 'ACTIVE' THEN 0 ELSE 1 END`, desc(students.id)).limit(1);
       return s2 ?? null;

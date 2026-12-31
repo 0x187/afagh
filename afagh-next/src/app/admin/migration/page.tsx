@@ -47,7 +47,7 @@ export default async function MigrationPage() {
  return (
  <div className="space-y-4">
  <div className="card">
- <h2 className="font-bold">انتقال داده از سرور‌های قدیمی (ETL)</h2>
+ <h1 className="font-bold">انتقال داده از سرورهای قدیمی</h1>
  <p className="mt-1 text-xs leading-6 text-slate-500">
  چهار میز کار در یک جا: <b>دادهٔ پایه</b> (دانشجو/درس/ترم/مالی)، <b>تطبیق کد‌ها</b> (رشته، مقطع، ترم، درس و…)،
  <b> فرمول‌های شهریه و مقایسه با دادهٔ مالی قدیمی</b> و <b>نمرات</b>. ورودی همهٔ بخش‌ها فایل

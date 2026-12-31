@@ -16,6 +16,7 @@ import {
 } from '@/lib/scheduled-warnings';
 import { assertCsrf, requireStudentScope } from '@/lib/security';
 import { escapeLikeChars } from '@/lib/persian-search';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 // ══════════════════════════════════════════════════════════════════════
 //  API هشدار‌های زمان‌بندی‌شدهٔ دانشجو
@@ -181,13 +182,9 @@ export async function POST(req: NextRequest) {
   const denied = await guard();
   if (denied) return denied;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const parsed = createSchema.safeParse(body);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = createSchema.safeParse(rawParsed.data);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'اطلاعات فرم نامعتبر است.', issues: parsed.error.issues }, { status: 400 });
   }
@@ -256,13 +253,9 @@ export async function PATCH(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get('id') || 0);
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ ok: false, error: 'شناسه هشدار نامعتبر است.' }, { status: 400 });
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const parsed = patchSchema.safeParse(body);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = patchSchema.safeParse(rawParsed.data);
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'اطلاعات فرم نامعتبر است.', issues: parsed.error.issues }, { status: 400 });
   }
@@ -302,7 +295,7 @@ export async function PATCH(req: NextRequest) {
       }
       if (d.status !== undefined) patch.status = d.status;
       // ارسال فوری: status=pending و sendAt=اکنون → کرون بعدی بلافاصله می‌فرستد
-      if ((body as { sendNow?: boolean })?.sendNow) {
+      if (rawParsed.data.sendNow) {
         patch.status = 'pending';
         patch.sendAt = new Date();
         delete patch.title;

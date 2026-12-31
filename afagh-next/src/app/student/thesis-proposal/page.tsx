@@ -11,6 +11,7 @@ import {
   thesis_supervision_requests,
   users,
 } from '@/db/schema';
+import SubHeader from '@/components/SubHeader';
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { auditStudent, getThesisProgress } from '@/lib/graduation-engine';
 import { maghtaGroup } from '@/lib/regulations-types';
@@ -79,12 +80,12 @@ export default async function StudentThesisProposalPage() {
     if (!inThesisTrack) {
       return (
         <div className="space-y-3" dir="rtl">
-          <div className="card p-4 bg-gradient-to-l from-emerald-700 to-teal-800 text-white">
-            <h1 className="text-base sm:text-lg font-black">پایان‌نامه و پروپوزال من</h1>
-            <p className="text-2xs text-emerald-100 mt-1 leading-6">
-              این بخش برای دانشجویانی است که در مقطع تحصیلی خود پایان‌نامه دارند.
-            </p>
-          </div>
+          <SubHeader
+            eyebrow="کارتابل دانشجو"
+            titleLevel={1}
+            title="پایان‌نامه و پروپوزال من"
+            subtitle="این بخش برای دانشجویانی است که در مقطع تحصیلی خود پایان‌نامه دارند."
+          />
           <div className="card p-5 text-xs text-slate-600 leading-6">
             در مقطع تحصیلی شما (<b>{level?.title || '—'}</b>) پایان‌نامه و پروپوزال وجود ندارد؛
             بنابراین چرخهٔ عنوان، پروپوزال و دفاع برای شما فعال نیست.
@@ -103,12 +104,12 @@ export default async function StudentThesisProposalPage() {
 
     return (
       <div className="space-y-3" dir="rtl">
-        <div className="card p-4 bg-gradient-to-l from-emerald-700 to-teal-800 text-white">
-          <h1 className="text-base sm:text-lg font-black">پایان‌نامه و پروپوزال من</h1>
-          <p className="text-2xs text-emerald-100 mt-1 leading-6">
-            شما در مقطع <b>{level?.title || 'تحصیلات تکمیلی'}</b> تحصیل می‌کنید و پایان‌نامه برای شما الزامی است.
-          </p>
-        </div>
+        <SubHeader
+          eyebrow="کارتابل دانشجو"
+          titleLevel={1}
+          title="پایان‌نامه و پروپوزال من"
+          subtitle={`شما در مقطع ${level?.title || 'تحصیلات تکمیلی'} تحصیل می‌کنید و پایان‌نامه برای شما الزامی است.`}
+        />
 
         {repairNeeded ? (
           <div className="card p-5 text-xs text-amber-900 bg-amber-50 border-amber-300 leading-6">

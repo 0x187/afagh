@@ -11,9 +11,11 @@
 'use client';
 
 import PrintIssuerFooter from '@/components/PrintIssuerFooter';
+import PrintButton from '@/components/PrintButton';
 
 import React, { useMemo, useReducer } from 'react';
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 import {
  faNum,
  INITIAL_APPOINTMENT_DECREES,
@@ -151,87 +153,70 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
 
  return (
  <div className="space-y-4">
- {/* Top Banner & Title */}
- <div className="card bg-gradient-to-l from-indigo-950 via-slate-900 to-indigo-900 text-white p-5 rounded-2xl shadow-lg border border-indigo-800/40">
- <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
- <div className="flex items-center gap-3.5">
- <div className="w-12 h-12 rounded-2xl bg-indigo-700/80 border border-indigo-400/30 flex items-center justify-center text-3xl shadow-inner">
- 
- <span aria-hidden="true">💼</span>
- </div>
- <div>
- <div className="flex items-center gap-2">
- <h1 className="font-black text-lg sm:text-xl tracking-tight">
- سامانه جامع محاسبه حق‌التدریس، حضور بیومتریک و ابلاغیه‌های اساتید
- </h1>
- <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500/90 text-white shadow-xs">
- {termTitle || 'نیمسال جاری'}
- </span>
- </div>
- <p className="text-xs text-indigo-200 mt-1">
- تطبیق هوشمند اثر انگشت گیت با منطق پیوستگی زنجیره‌ای (Chain Matching)، صدور ۱۰۰٪ بدون کاغذ ابلاغیه‌ها و دیسکت بانکی
- </p>
- </div>
- </div>
+       {/* Top Banner & Title */}
+      <SubHeader
+        titleLevel={1}
+        printHidden={false}
+        eyebrow={<span className="inline-flex flex-wrap items-center gap-2"><span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">{termTitle || 'نیمسال جاری'}</span></span>}
+        title={<span className="flex items-center gap-2"><span aria-hidden="true">💼</span><span>سامانه جامع محاسبه حق‌التدریس، حضور بیومتریک و ابلاغیه‌های اساتید</span></span>}
+        subtitle="تطبیق هوشمند اثر انگشت گیت با منطق پیوستگی زنجیره‌ای (Chain Matching)، صدور ۱۰۰٪ بدون کاغذ ابلاغیه‌ها و دیسکت بانکی"
+        controls={<>
+          <button
+            onClick={handleRecalculateAll}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-slate-950 font-black text-xs shadow-md flex items-center gap-1.5 transition active:scale-95"
+          >
+            <span><span aria-hidden="true">🔄</span> بازمحاسبه آنلاین کلیه فیش‌ها</span>
+          </button>
+          <button
+            onClick={handleExportBankDiskette}
+            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition"
+          >
+            <span><span aria-hidden="true">💾</span> دریافت دیسکت بانکی (شبا)</span>
+          </button>
+          <Link prefetch={false}
+            href="/admin/exams"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition"
+          >
+            <span><span aria-hidden="true">📝</span> ماژول امتحانات و صورتجلسات ←</span>
+          </Link>
+        </>}
+      />
 
- <div className="flex flex-wrap items-center gap-2">
- <button
- onClick={handleRecalculateAll}
- className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-slate-950 font-black text-xs shadow-md flex items-center gap-1.5 transition active:scale-95"
- >
- <span><span aria-hidden="true">🔄</span> بازمحاسبه آنلاین کلیه فیش‌ها</span>
- </button>
- <button
- onClick={handleExportBankDiskette}
- className="px-3.5 py-2 rounded-xl bg-indigo-800/80 hover:bg-indigo-700 text-indigo-100 font-bold text-xs border border-indigo-600/50 flex items-center gap-1.5 transition"
- >
- <span><span aria-hidden="true">💾</span> دریافت دیسکت بانکی (شبا)</span>
- </button>
- <Link prefetch={false}
- href="/admin/exams"
- className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-600/50 flex items-center gap-1.5 transition"
- >
- <span><span aria-hidden="true">📝</span> ماژول امتحانات و صورتجلسات ←</span>
- </Link>
- </div>
- </div>
+      {/* Quick KPI Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+        <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+          <span className="text-slate-500 block text-2xs">کل خالص پرداختی ترم:</span>
+          <span className="text-base font-black text-emerald-700 font-mono">
+            {totalNetAmount.toLocaleString('fa-IR')} <span className="text-3xs font-normal text-slate-500">ریال</span>
+          </span>
+        </div>
+        <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+          <span className="text-slate-500 block text-2xs">تعداد کل اساتید:</span>
+          <span className="text-base font-black text-slate-900">
+            {payrollRecords.length} نفر ({fullTimeFacultyCount} هیئت علمی · {adjunctFacultyCount} مدعو)
+          </span>
+        </div>
+        <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+          <span className="text-slate-500 block text-2xs">مجموع واحد‌های معادل:</span>
+          <span className="text-base font-black text-amber-700 font-mono">
+            {totalEquivalentUnitsCount.toFixed(2)} واحد
+          </span>
+        </div>
+        <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+          <span className="text-slate-500 block text-2xs">مجموع کسورات قانونی و انضباطی:</span>
+          <span className="text-base font-black text-rose-700 font-mono">
+            {totalDeductionsAmount.toLocaleString('fa-IR')} <span className="text-3xs font-normal text-slate-500">ریال</span>
+          </span>
+        </div>
+        <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+          <span className="text-slate-500 block text-2xs">وضعیت تسویه مالی:</span>
+          <span className="text-base font-black text-emerald-700">
+            {payrollRecords.filter(r => r.status === 'FINANCE_SETTLED').length} فیش تسویه شده
+          </span>
+        </div>
+      </div>
 
- {/* Quick KPI Bar */}
- <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-4 mt-4 border-t border-indigo-800/60 text-xs">
- <div className="p-2.5 bg-indigo-900/60 rounded-xl border border-indigo-700/40">
- <span className="text-indigo-300 block text-2xs">کل خالص پرداختی ترم:</span>
- <span className="text-base font-black text-emerald-400 font-mono">
- {totalNetAmount.toLocaleString('fa-IR')} <span className="text-3xs font-normal text-indigo-200">ريال</span>
- </span>
- </div>
- <div className="p-2.5 bg-indigo-900/60 rounded-xl border border-indigo-700/40">
- <span className="text-indigo-300 block text-2xs">تعداد کل اساتید:</span>
- <span className="text-base font-black text-white">
- {payrollRecords.length} نفر ({fullTimeFacultyCount} هیئت علمی · {adjunctFacultyCount} مدعو)
- </span>
- </div>
- <div className="p-2.5 bg-indigo-900/60 rounded-xl border border-indigo-700/40">
- <span className="text-indigo-300 block text-2xs">مجموع واحد‌های معادل:</span>
- <span className="text-base font-black text-amber-300 font-mono">
- {totalEquivalentUnitsCount.toFixed(2)} واحد
- </span>
- </div>
- <div className="p-2.5 bg-indigo-900/60 rounded-xl border border-indigo-700/40">
- <span className="text-indigo-300 block text-2xs">مجموع کسورات قانونی و انضباطی:</span>
- <span className="text-base font-black text-rose-300 font-mono">
- {totalDeductionsAmount.toLocaleString('fa-IR')} <span className="text-3xs font-normal text-indigo-200">ريال</span>
- </span>
- </div>
- <div className="p-2.5 bg-indigo-900/60 rounded-xl border border-indigo-700/40">
- <span className="text-indigo-300 block text-2xs">وضعیت تسویه مالی:</span>
- <span className="text-base font-black text-emerald-300">
- {payrollRecords.filter(r => r.status === 'FINANCE_SETTLED').length} فیش تسویه شده
- </span>
- </div>
- </div>
- </div>
-
- {/* Toast Alert */}
+{/* Toast Alert */}
  {toastMessage && (
  <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
  <div className="flex items-center gap-2">
@@ -377,7 +362,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  {/* ========================================================================= */}
  {selectedDecreeForView && (
  <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 print:static print:block print:bg-white print:p-0 print:overflow-visible">
- <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in">
+ <div className="payroll-decree-card bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in">
  <div className="p-4 bg-indigo-950 text-white flex items-center justify-between print:hidden">
  <div className="flex items-center gap-2">
  <span className="text-xl"><span aria-hidden="true">📜</span></span>
@@ -427,7 +412,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  <tbody>
  {selectedDecreeForView.coursesList.map((c, idx) => (
  <tr key={idx} className="border-b">
- <td className="p-2 font-mono" dir="ltr">{c.code}</td>
+ <th scope="row" className="p-2 font-mono font-normal" dir="ltr">{c.code}</th>
  <td className="p-2 font-bold">{c.title}</td>
  <td className="p-2 text-center">گروه {c.group}</td>
  <td className="p-2 text-center font-bold">{c.units} واحد</td>
@@ -450,7 +435,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  </span>
  )}
  {selectedDecreeForView.documentHash && (
- <span className="text-[9px] text-slate-500 font-mono block" dir="ltr">
+ <span className="text-[12px] text-slate-500 font-mono block" dir="ltr">
  Hash: {selectedDecreeForView.documentHash}
  </span>
  )}
@@ -461,7 +446,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  </div>
  </div>
 
- <PrintIssuerFooter issuer={{ name: issuerName ?? null, role: issuerRole ?? null }} className="border-t border-slate-300 px-6 py-1 text-[8px] text-slate-600 print:text-black" />
+ <PrintIssuerFooter issuer={{ name: issuerName ?? null, role: issuerRole ?? null }} className="border-t border-slate-300 px-6 py-1 text-[12px] text-slate-600 print:text-black" />
 
  <div className="p-4 bg-slate-50 border-t flex justify-end gap-2 print:hidden">
  <button
@@ -470,13 +455,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  >
  بستن
  </button>
- <button
- onClick={() => window.print()}
- className="px-6 py-2 rounded-xl bg-indigo-900 text-white font-black text-xs shadow"
- >
- 
- <span aria-hidden="true">🖨️</span> پرینت حکم
- </button>
+ <PrintButton cloneSelector=".payroll-decree-card" onPrint={() => window.print()} />
  </div>
  </div>
  </div>
@@ -487,7 +466,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  {/* ========================================================================= */}
  {detailedPayslipRecord && (
  <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 print:static print:block print:bg-white print:p-0 print:overflow-visible">
- <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in">
+ <div className="payroll-payslip-card bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in">
  {/* Payslip Header */}
  <div className="p-4 bg-indigo-950 text-white flex items-center justify-between print:hidden">
  <div className="flex items-center gap-2.5">
@@ -566,7 +545,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  <tbody>
  {detailedPayslipRecord.courses.map(crs => (
  <tr key={crs.id} className="border-b border-slate-100">
- <td className="p-2 font-mono" dir="ltr">{crs.courseCode}</td>
+ <th scope="row" className="p-2 font-mono font-normal" dir="ltr">{crs.courseCode}</th>
  <td className="p-2 font-black">{crs.courseTitle}</td>
  <td className="p-2 text-slate-600">{crs.degreeLevel}</td>
  <td className="p-2">{crs.courseType}</td>
@@ -660,40 +639,34 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  </div>
 
  {/* Net Payable Banner */}
- <div className="p-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl shadow-md flex items-center justify-between">
- <div>
- <span className="text-xs text-emerald-100 block font-bold">مبلغ خالص قابل پرداخت و واریز به حساب بانکی:</span>
- <span className="font-mono font-black text-xl sm:text-2xl">
- {detailedPayslipRecord.netAmount.toLocaleString('fa-IR')} <span className="text-xs font-normal">ريال</span>
- </span>
- </div>
- <div className="text-left text-xs font-mono">
- <span className="block text-emerald-200 text-3xs">شماره شبا:</span>
- <span className="font-black" dir="ltr">{detailedPayslipRecord.iban}</span>
- </div>
- </div>
+ <SubHeader
+ printHidden={false}
+ eyebrow="مبلغ خالص قابل پرداخت و واریز به حساب بانکی:"
+ title={<span className="font-mono text-emerald-700">{detailedPayslipRecord.netAmount.toLocaleString('fa-IR')} <span className="text-xs font-normal">ريال</span></span>}
+ meta={<span className="font-mono">شماره شبا: <span dir="ltr" className="font-bold text-slate-700">{detailedPayslipRecord.iban}</span></span>}
+ />
 
- {/* Signatures and Seals */}
+{/* Signatures and Seals */}
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200 text-center text-xs">
  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
  <span className="text-slate-500 font-bold block text-3xs">تایید مدیر گروه آموزشی:</span>
  <span className="font-black text-slate-800">دکتر رضا رضایی</span>
- <span className="text-emerald-700 font-mono text-[9px] block">✓ امضای دیجیتال ثبت شد</span>
+ <span className="text-emerald-700 font-mono text-[12px] block">✓ امضای دیجیتال ثبت شد</span>
  </div>
  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
  <span className="text-slate-500 font-bold block text-3xs">تایید معاونت آموزشی دانشکده:</span>
  <span className="font-black text-slate-800">دکتر محمدرضا صادقی</span>
- <span className="text-emerald-700 font-mono text-[9px] block">✓ امضای دیجیتال ثبت شد</span>
+ <span className="text-emerald-700 font-mono text-[12px] block">✓ امضای دیجیتال ثبت شد</span>
  </div>
  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
  <span className="text-slate-500 font-bold block text-3xs">مهر اداره کل امور مالی و پرداخت:</span>
  <span className="font-black text-slate-800">{universityTitle || '—'}</span>
- <span className="text-emerald-700 font-mono text-[9px] block">✓ پلمب و سند حسابداری صادر شد</span>
+ <span className="text-emerald-700 font-mono text-[12px] block">✓ پلمب و سند حسابداری صادر شد</span>
  </div>
  </div>
  </div>
 
- <PrintIssuerFooter issuer={{ name: issuerName ?? null, role: issuerRole ?? null }} className="border-t border-slate-300 px-6 py-1 text-[8px] text-slate-600 print:text-black" />
+ <PrintIssuerFooter issuer={{ name: issuerName ?? null, role: issuerRole ?? null }} className="border-t border-slate-300 px-6 py-1 text-[12px] text-slate-600 print:text-black" />
 
  {/* Payslip Footer */}
  <div className="p-4 bg-slate-50 border-t flex justify-end gap-2 print:hidden">
@@ -703,14 +676,7 @@ export default function PayrollEngineClient({ universityTitle, termTitle, issuer
  >
  بستن
  </button>
- <button
- onClick={() => {
- window.print();
- }}
- className="px-6 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-950 text-white font-black text-xs shadow flex items-center gap-1.5"
- >
- <span><span aria-hidden="true">🖨️</span> پرینت رسمی فیش حقوقی</span>
- </button>
+ <PrintButton cloneSelector=".payroll-payslip-card" onPrint={() => window.print()} />
  </div>
  </div>
  </div>

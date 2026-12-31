@@ -126,7 +126,7 @@ export default async function GradeAuditPage({ searchParams }: { searchParams: P
  <tbody>
  {openUnfinalize.map((r) => (
  <tr key={r.id} className="border-b border-amber-100 hover:bg-amber-50">
- <td className="p-2 font-mono text-slate-500">#{r.id}</td>
+ <th scope="row" className="p-2 font-mono text-slate-500 font-normal">#{r.id}</th>
  <td className="p-2"><span className="font-mono font-bold">{r.courseCode ?? '—'}</span><span className="block text-3xs text-slate-600 truncate max-w-[180px]">{r.courseTitle ?? `ارائهٔ ${r.offeringId}`}</span></td>
  <td className="p-2 font-mono">{r.termCode ?? '—'}</td>
  <td className="p-2 font-bold">{r.requesterFirstName || r.requesterLastName ? `${r.requesterFirstName ?? ''} ${r.requesterLastName ?? ''}`.trim() : '—'}</td>

@@ -163,7 +163,7 @@ export default async function AdminHome({
  <PanelHero
  tone="indigo"
  icon="🧭"
- eyebrow="کارتابل مدیریت"
+ eyebrow={undefined}
  title="داشبورد مدیریت جامع"
  subtitle={`${moduleCount.toLocaleString('fa-IR')} بخش در دسترسِ نقش شما — برای ورود به هر حوزه، دستهٔ مربوط را انتخاب کنید.`}
  statsSlot={
@@ -177,7 +177,7 @@ export default async function AdminHome({
 
  {/* ═══ دسته‌های کلی — کلیک = صفحهٔ کاشی‌های همان دسته ═══ */}
  <section>
- <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+ <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4 auto-rows-fr">
  {groups.map(g => (
  <Link
  key={g.group.key}
@@ -351,7 +351,7 @@ async function RedisSection() {
  </div>
  </div>
  <form action={warmupAction}>
- <button className="btn-primary !py-1.5 text-xs">به‌روزرسانی ظرفیت کلاس‌ها</button>
+ <button className="btn-primary !py-1.5 min-h-[44px] text-xs">به‌روزرسانی ظرفیت کلاس‌ها</button>
  </form>
  </div>
  );

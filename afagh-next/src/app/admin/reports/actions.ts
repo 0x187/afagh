@@ -8,6 +8,9 @@ import { CREDIT_LEDGER_TYPES, DEBT_LEDGER_TYPES } from '@/lib/ledger-balance';
 import { parseTermSelection } from '@/lib/term-selection';
 import { calculateOfficialGpaBreakdown } from '@/lib/regulations-engine';
 import { appendAudit } from '@/lib/audit';
+import { decryptPii, isPiiCiphertext } from '@/lib/pii';
+
+const safeDecrypt = (v: string): string => { try { return decryptPii(v); } catch { return v; } };
 import { getReportPrintBrand } from '@/lib/report-print-brand';
 import {
   DEFAULT_EXPORT_SIGNERS,
@@ -541,7 +544,7 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
       const extra =
         miss === 'mobile' ? sql`u.mobile IS NULL OR u.mobile = '' OR u.mobile = '—'` :
         miss === 'major' ? sql`s."majorId" IS NULL` :
-        sql`u."nationalCode" IS NULL OR u."nationalCode" !~ '^[0-9]{10}$'`;
+        sql`u."nationalCodeEnc" IS NULL OR u."nationalCodeEnc" = ''`;
       return studentListReport(
         [
           { key: 'code', title: 'شماره دانشجویی' }, { key: 'name', title: 'نام' },
@@ -640,7 +643,7 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
       // Get transfer/guest students with the term they attended as guest/transfer
       const data = await db.execute<Record<string, unknown>>(sql`
         SELECT s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
-          u."nationalCode" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y,
+          u."nationalCodeEnc" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y,
           s.status AS st,
           sts."termCode" AS guest_transfer_term,
           sts."statusTitle" AS guest_transfer_status
@@ -660,7 +663,7 @@ async function executeReport(kind: string, f: ReportFilters): Promise<ReportResu
           { key: 'st', title: 'وضعیت کلی' }, { key: 'guest_transfer_term', title: 'ترم میهمانی/انتقال' },
           { key: 'guest_transfer_status', title: 'وضعیت ترم' },
         ],
-        rows: data.rows.map(x => ({ ...x, st: faStatus(x.st) })),
+        rows: data.rows.map(x => ({ ...x, nc: typeof x.nc === 'string' && isPiiCiphertext(x.nc) ? safeDecrypt(x.nc) : x.nc, st: faStatus(x.st) })),
         total, page: 1, per: total || 1, totalPages: 1,
         summary: `${total.toLocaleString('fa-IR')} دانشجو میهمان/انتقالی`,
       };

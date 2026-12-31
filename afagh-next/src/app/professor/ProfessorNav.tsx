@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useSwipeToClose } from '@/components/ui/useSwipeToClose';
+import SheetBottomGrip from '@/components/ui/SheetBottomGrip';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import TermSwitcher from '@/components/TermSwitcher';
@@ -15,9 +17,9 @@ import { PROFESSOR_GROUPS, type NavItem } from '@/lib/portal-nav';
 
 /**
  * منوی موبایل کارتابل استاد — ۵ مقصد پرتکرار در نوار پایین + دکمهٔ «منو» که
- * بقیهٔ مقاصد را در یک bottom sheet باز می‌کند (هم‌راستا با StudentNav).
+ * بقیهٔ مقاصد را در یک شیت بالای صفحه باز می‌کند (هم‌راستا با StudentNav).
  *
- * چرا: پیش‌تر MobileTabBar فقط ۴ تب داشت و راهی به قرارداد/اسناد/عملکرد و… در
+ * چرا: پیش‌تر نوار پایین فقط ۴ تب داشت و راهی به قرارداد/اسناد/عملکرد و… در
  * موبایل نبود. این الگو (Material 3 + توصیهٔ NN/g) هم دسترسی شستی می‌دهد و هم
  * همهٔ مقاصد را بدون شلوغی نوار پایین در دسترس نگه می‌دارد.
  *
@@ -50,6 +52,16 @@ const BOTTOM_TABS: { href: string; label: string }[] = [
   { href: '/professor/grades', label: 'نمرات' },
 ];
 
+/** مقصدهای پرتکرار/زمان‌حساس: بالای شیتِ «بیشتر» می‌نشینند تا با یک لمس برسند
+ *  (کلاس آنلاین و پیام روزانه‌اند؛ اعتراض و امضای قرارداد مهلت‌دارند). */
+const PINNED_QUICK: { href: string; label: string; icon: string }[] = [
+  { href: '/professor/virtual-classes', label: 'کلاس آنلاین', icon: '📡' },
+  { href: '/professor/messages', label: 'پیام‌ها', icon: '✉️' },
+  { href: '/admin/exam-reviews', label: 'اعتراض و بازبینی', icon: '⚖️' },
+  { href: '/professor/finance-documents', label: 'قرارداد و اسناد', icon: '📑' },
+  { href: '/professor/availability', label: 'ساعات حضور', icon: '⏰' },
+];
+
 export default function ProfessorNav({
   terms,
   selectedId,
@@ -68,6 +80,8 @@ export default function ProfessorNav({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  /* بستن شیت با کشیدن دستگیره به بالا (هوک مشترک همهٔ کارتابل‌ها) */
+  const swipe = useSwipeToClose(open, () => setOpen(false));
   /* شیتِ منو دیالوگ است: دام فوکوس + Escape + قفل اسکرول + بازگشت فوکوس
      به دکمهٔ شناور «منو» (P0-3). */
   useFocusTrap(sheetRef, open, () => setOpen(false));
@@ -84,24 +98,27 @@ export default function ProfessorNav({
      صفحهٔ مقصد سر جایش است). مقصدهای ثابتِ نوار پایین از شیت حذف می‌شوند
      تا شیت فقط «سایر مقاصد» باشد و هر مقصد حداکثر دو کلیک فاصله داشته باشد. */
   const bottomHrefSet = new Set(BOTTOM_TABS.map(t => t.href));
+  const pinnedHrefSet = new Set(PINNED_QUICK.map(t => t.href));
   const sheetGroups = PROFESSOR_GROUPS
-    .map(g => ({ ...g, items: g.items.filter(it => !bottomHrefSet.has(it.href)) }))
+    .map(g => ({ ...g, items: g.items.filter(it => !bottomHrefSet.has(it.href) && !pinnedHrefSet.has(it.href)) }))
     .filter(g => g.items.length > 0);
 
-  const renderSheetItem = (n: NavItem) => {
+  // نقطهٔ رنگیِ گروه به‌جای آیکون: هر گروه یک رنگ ثابت برای تشخیص سریع در فهرستِ بدون سرعنوان
+  const GROUP_DOT_COLORS = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-sky-500', 'bg-rose-500', 'bg-violet-500', 'bg-teal-500', 'bg-orange-500'];
+  const renderSheetItem = (n: NavItem, dotClass: string) => {
     const active = isActive(n);
     return (
       <Link prefetch={false}
         key={n.href}
         href={n.href}
         onClick={() => setOpen(false)}
-        className={`flex min-h-[44px] items-center gap-2.5 px-3 py-3 rounded-xl font-bold transition-all ${
+        className={`flex min-h-[44px] items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-bold transition-all ${
           active
             ? 'bg-indigo-700 text-white shadow-md'
             : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100'
         }`}
       >
-        <span aria-hidden className="text-base">{n.icon}</span>
+        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${active ? 'bg-white' : dotClass}`} />
         <span>{n.label}</span>
       </Link>
     );
@@ -113,11 +130,11 @@ export default function ProfessorNav({
           (قرصی با متن «منو» مثل مدیریت/دانشجو؛ جایگزین دکمهٔ ☰ نوار پایین) */}
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-label="باز کردن منوی استاد"
+        onClick={() => setOpen(o => !o)}
+        aria-label={open ? 'بستن منو' : 'باز کردن منوی استاد'}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-indigo-600 active:scale-95"
+        className="lg:hidden fixed top-3 right-3 z-[70] flex min-h-[44px] items-center gap-1.5 rounded-xl bg-indigo-700 px-3 py-2 text-xs font-bold text-white shadow-lg transition hover:bg-indigo-600 active:scale-95"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
@@ -155,7 +172,7 @@ export default function ProfessorNav({
               شیتِ باقی مقصدها را باز می‌کند — دسترسی حداکثر دو کلیک (P1-1). */}
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => setOpen(o => !o)}
             aria-haspopup="dialog"
             aria-expanded={open}
             style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
@@ -178,13 +195,18 @@ export default function ProfessorNav({
       {open && (
         <div ref={sheetRef} className="lg:hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="منوی استاد">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setOpen(false)} />
-          <aside className="absolute top-0 inset-x-0 max-h-[85vh] overflow-y-auto rounded-b-3xl bg-white shadow-2xl flex flex-col pt-[env(safe-area-inset-top,0px)]">
-            {/* دستگیرهٔ کشیدن — نشانهٔ بصریِ «شیت» و کمک به درکِ بستن */}
-            <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-600" />
-            {/* ردیف بالا — ساختار یکسان با شیت دانشجو: عنوان «منوی استاد» +
-                دکمه‌های تم و خروج در یک سمت و × بستن در سمت دیگر. */}
-            <div className="flex items-center justify-between gap-2 px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
-              <p className="font-extrabold truncate text-slate-900 dark:text-white">منوی استاد</p>
+          <aside
+            className="absolute top-0 inset-x-0 max-h-[85vh] overflow-y-auto rounded-b-3xl bg-white shadow-2xl flex flex-col pt-[env(safe-area-inset-top,0px)]"
+            style={swipe.style}
+          >
+            {/* دستگیرهٔ کشیدن — نشانهٔ بصریِ «شیت»؛ کشیدن به بالا شیت را می‌بندد */}
+            <div {...swipe.handleProps} className="touch-none cursor-grab active:cursor-grabbing select-none py-3.5 -mt-1">
+              <div aria-hidden className="mx-auto h-[5px] w-12 rounded-full bg-slate-400 dark:bg-slate-500" />
+            </div>
+            {/* ردیف بالا — فقط ابزارها؛ عنوان «منوی …» و × حذف شده‌اند چون دکمهٔ
+                سه‌خطِ شناور «منو» بالای شیت می‌ماند و با لمس دوباره می‌بندد.
+                سمت راست برای همان دکمه رزرو است. */}
+            <div onTouchStart={swipe.handleProps.onTouchStart} onTouchMove={swipe.handleProps.onTouchMove} onTouchEnd={swipe.handleProps.onTouchEnd} onTouchCancel={swipe.handleProps.onTouchEnd} className="flex items-center justify-end gap-2 pl-2 pr-24 py-1.5 border-b border-slate-100 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
               <div className="flex items-center gap-1.5">
                 {/* P0-4 موبایل: ورودی مرکز اعلان در شیت استاد (پیش‌تر فقط زیر lg) */}
                 <NotificationBell variant="panel" />
@@ -207,14 +229,6 @@ export default function ProfessorNav({
                     </svg>
                   </button>
                 </form>
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="بستن منو"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-xl leading-none text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                >
-                  ×
-                </button>
               </div>
             </div>
             {/* نوار ابزار: نیمسال و کارتابل‌ها کنار هم در یک ردیف (بازخورد موبایل:
@@ -237,25 +251,49 @@ export default function ProfessorNav({
                 siblings={siblings}
               />
             </div>
-            <div className="p-2 space-y-1">
-              {sheetGroups.map(g => (
-                <div key={g.key}>
-                  <p className="px-3 pt-3 pb-1 text-2xs font-black text-slate-400 dark:text-slate-500">{g.title}</p>
-                  <div className="space-y-1">{g.items.map(renderSheetItem)}</div>
+            {/* ردیف پرتکرارها: مقصدهای روزانه/مهلت‌دار بالای گروه‌ها */}
+            <div className="px-2 pt-2">
+              <p className="px-3 pb-1.5 text-2xs font-black text-slate-400 dark:text-slate-500">پرتکرارها</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {PINNED_QUICK.map(n => {
+                  const active = isActive(n);
+                  return (
+                    <Link prefetch={false}
+                      key={n.href}
+                      href={n.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition active:scale-95 ${
+                        active
+                          ? 'bg-indigo-700 text-white shadow-md'
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <span aria-hidden className="text-base leading-none">{n.icon}</span>
+                      <span className="text-3xs leading-tight font-bold">{n.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="p-2 space-y-0.5">
+              {sheetGroups.map((g, gi) => (
+                <div key={g.key} className="space-y-0.5">
+                  {g.items.map(it => renderSheetItem(it, GROUP_DOT_COLORS[gi % GROUP_DOT_COLORS.length]))}
                 </div>
               ))}
               <Link prefetch={false}
                 href="/help/professor"
                 onClick={() => setOpen(false)}
-                className="flex min-h-[44px] items-center justify-between px-3 py-3 rounded-xl text-sm font-bold text-slate-600 hover:text-indigo-800 hover:bg-indigo-50 transition"
+                className="flex min-h-[44px] items-center justify-between px-3 py-2 rounded-lg text-[13px] font-bold text-slate-600 hover:text-indigo-800 hover:bg-indigo-50 transition"
               >
-                <div className="flex items-center gap-2.5">
-                  <span aria-hidden>📖</span>
+                <div className="flex items-center">
                   <span>راهنمای استاد</span>
                 </div>
                 <span className="text-3xs bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">راهنما</span>
               </Link>
             </div>
+            <SheetBottomGrip {...swipe.handleProps} />
           </aside>
         </div>
       )}

@@ -3,7 +3,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { roles, sessions, staff, students, user_roles, users, verification_otps } from '@/db/schema';
-import { hashPassword, linkedStaffCodes, sha256 } from '@/lib/auth';
+import { hashPassword, linkedStaffCodesAsync, sha256 } from '@/lib/auth';
 import { appendAudit } from '@/lib/audit';
 import { createLogger } from '@/lib/logger';
 import { checkNewPassword, PASSWORD_MIN_LENGTH_STAFF, PASSWORD_MIN_LENGTH_STUDENT } from '@/lib/password-policy';
@@ -13,6 +13,7 @@ import { requestClientIp } from '@/lib/request-context';
 import { clearPermissionCache } from '@/lib/permissions-enforcer';
 import { listUserChannels, notifyUserMultichannel, type Channel } from '@/lib/messaging';
 import { normalizeMobile } from '@/lib/login-otp-core';
+import { decryptPii } from '@/lib/pii';
 
 const log = createLogger({ mod: 'password-reset' });
 
@@ -55,7 +56,7 @@ export async function resolveCandidates(identifier: string) {
   const seen = new Set<number>();
   const cands: Array<typeof users.$inferSelect> = [];
 
-  const staffCodes = [...new Set([clean, ...linkedStaffCodes(clean)])];
+  const staffCodes = [...new Set([clean, ...(await linkedStaffCodesAsync(clean))])];
   const byStaff = await db
     .select({ user: users })
     .from(staff)
@@ -253,7 +254,7 @@ export async function confirmPasswordReset(
   const trimmed = newPassword.trim();
   const policyError = checkNewPassword(trimmed, {
     minLength: isEndUser ? PASSWORD_MIN_LENGTH_STUDENT : PASSWORD_MIN_LENGTH_STAFF,
-    identifiers: [u.nationalCode, clean, u.mobile ?? ''],
+    identifiers: [decryptPii(u.nationalCodeEnc), clean, u.mobile ?? ''],
   });
   if (policyError) return { ok: false, error: policyError };
 

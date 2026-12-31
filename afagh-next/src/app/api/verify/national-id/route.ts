@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkNationalIdForToken } from '@/lib/verification';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 import { createLogger } from '@/lib/logger';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,15 +16,12 @@ const log = createLogger({ mod: 'api.verify.national-id' });
  * دو سقف نرخ دارد (به‌ازای IP و به‌ازای سند) تا بروت‌فورس عملی نباشد.
  */
 export async function POST(req: NextRequest) {
-  let token = '';
-  let value = '';
-  try {
-    const body = (await req.json()) as { token?: unknown; value?: unknown } | null;
-    token = String(body?.token ?? '');
-    value = String(body?.value ?? '');
-  } catch {
-    return NextResponse.json({ ok: false, error: 'BAD_REQUEST' }, { status: 400 });
-  }
+  const parsed = await parseJsonBody(req, jsonObjectSchema, {
+    message: 'BAD_REQUEST',
+  });
+  if (!parsed.ok) return parsed.response;
+  const token = String(parsed.data.token ?? '');
+  const value = String(parsed.data.value ?? '');
   if (!token || !value) {
     return NextResponse.json({ ok: false, error: 'BAD_REQUEST' }, { status: 400 });
   }

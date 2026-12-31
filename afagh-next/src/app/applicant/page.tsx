@@ -95,10 +95,11 @@ export default async function ApplicantPage({
 
             <div className="mt-5 flex gap-1.5" aria-label="مراحل ثبتنام">
               {APPLICANT_STEPS.map((s, i) => (
-                <div key={s} className="flex-1">
+                <div key={s} className="flex-1 min-w-0">
                   <div className={`h-1.5 rounded-full ${i <= stepIndex ? 'bg-indigo-700' : 'bg-slate-200'}`} />
                   <p className={`mt-1 text-center text-2xs ${i === stepIndex ? 'font-black text-indigo-900' : 'text-slate-400'}`}>
-                    {STEP_LABEL[s]}
+                    <span className="sm:hidden" aria-hidden="true">{['۱','۲','۳','۴','۵'][i]}</span>
+                    <span className="sr-only sm:not-sr-only">{STEP_LABEL[s]}</span>
                   </p>
                 </div>
               ))}

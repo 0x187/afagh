@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import { requireRole } from '@/lib/auth';
 import { createLogger } from '@/lib/logger';
 import type { DormResidenceInput } from '@/lib/dorm-cards';
@@ -96,7 +97,9 @@ export async function POST(req: NextRequest) {
   const denied = await guard();
   if (denied) return denied;
   try {
-    const parsed = bodySchema.safeParse(await req.json());
+    const raw = await parseJsonBody(req, jsonObjectSchema);
+    if (!raw.ok) return raw.response;
+    const parsed = bodySchema.safeParse(raw.data);
     if (!parsed.success) {
       return NextResponse.json({ error: 'invalid_body', details: parsed.error.flatten() }, { status: 400 });
     }
@@ -121,7 +124,9 @@ export async function PATCH(req: NextRequest) {
     if (!Number.isSafeInteger(id) || id <= 0) {
       return NextResponse.json({ error: 'invalid_id' }, { status: 400 });
     }
-    const parsed = patchSchema.safeParse(await req.json());
+    const raw = await parseJsonBody(req, jsonObjectSchema);
+    if (!raw.ok) return raw.response;
+    const parsed = patchSchema.safeParse(raw.data);
     if (!parsed.success) {
       return NextResponse.json({ error: 'invalid_body', details: parsed.error.flatten() }, { status: 400 });
     }

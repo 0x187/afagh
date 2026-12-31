@@ -14,7 +14,7 @@ export default function JalaliDateTimeField({
   name,
   defaultValue = '',
   withTime = true,
-  showPicker = false,
+  showPicker = true,
   className,
 }: {
   name: string;

@@ -20,6 +20,7 @@
  */
 import pg from 'pg';
 import { seedPermissions } from './seed-permissions.mjs';
+import { decryptStoredSecret, encryptStoredSecret } from './lib/cron-secrets.mjs';
 import { createRequire } from 'node:module';
 
 const { Pool } = pg;
@@ -202,6 +203,8 @@ try {
   //   MSG_LINK_CRON_SECRET       → پاکسازی لینک اتصال پیام‌رسان
   //   SCHED_WARN_CRON_SECRET     → ارسال هشدارهای زمان‌بندی‌شده
   //   EXAM_WEBCAM_CRON_SECRET    → پاک‌سازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز)
+  //   ONLINE_EXAM_FINALIZE_CRON_SECRET → خاتمهٔ خودکار تلاش‌های سررسیدشده
+  //   BYPASS_CRON_SECRET         → پویش مهلت درخواست‌های بدون رعایت محدودیت
   // کلید قدیمیِ GRAD_CRON_SECRET (نسل اول: فارغ‌التحصیلی + BI + گردش کار) دیگر
   // هیچ مسیری را باز نمی‌کند؛ فقط برای مهاجرت ارزش خواندن دارد (پایین).
   // رفتار:
@@ -220,6 +223,8 @@ try {
       { key: 'MSG_LINK_CRON_SECRET', env: process.env.MSG_LINK_CRON_SECRET },                   // پاکسازی لینک پیام‌رسان
       { key: 'SCHED_WARN_CRON_SECRET', env: process.env.SCHED_WARN_CRON_SECRET },               // هشدارهای زمان‌بندی‌شده
       { key: 'EXAM_WEBCAM_CRON_SECRET', env: process.env.EXAM_WEBCAM_CRON_SECRET },             // پاک‌سازی تصاویر وب‌کم آزمون
+      { key: 'ONLINE_EXAM_FINALIZE_CRON_SECRET', env: process.env.ONLINE_EXAM_FINALIZE_CRON_SECRET }, // خاتمهٔ خودکار تلاش‌های سررسیدشده
+      { key: 'BYPASS_CRON_SECRET', env: process.env.BYPASS_CRON_SECRET },                         // پویش مهلت درخواست‌های بدون رعایت محدودیت
     ];
     // مهاجرت: نصب‌های پیشین فقط GRAD_CRON_SECRET دارند. اگر کلید اختصاصیِ
     // همان پویش هنوز ساخته نشده، همان مقدارِ قدیمی را به ارث می‌برد تا بعد از
@@ -234,18 +239,55 @@ try {
     const outLines = [];
     for (const { key, env, legacy } of CRON_SECRETS) {
       const [row] = await q(`SELECT value FROM system_settings WHERE key = $1`, [key]);
-      let value = (row?.value || '').trim();
+      const storedRaw = (row?.value || '').trim();
       const envVal = (env || '').trim();
-      if (!value && envVal) value = envVal;
-      if (!value && legacy) value = legacyGrad;
-      if (!value) value = crypto.randomBytes(24).toString('hex');
-      await q(
-        `INSERT INTO system_settings (key, value) VALUES ($1,$2)
-         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-        [key, value],
-      );
-      if (writeable) outLines.push(`${key}=${value}`);
-      const from = envVal ? 'از ENV' : value === legacyGrad && legacy ? 'ارثی از GRAD_CRON_SECRET' : 'تصادفی جدید';
+      let plain = '';
+      let dbValue = storedRaw;
+      let from = '';
+
+      if (storedRaw) {
+        // مقدار DB ممکن است پاکت رمزشدهٔ v1: باشد (رمزنگاری در استراحت).
+        // scheduler کلید رمزگشایی ندارد؛ باید متن ساده در cron.env بنشیند.
+        const dec = decryptStoredSecret(storedRaw);
+        if (!dec.ok) {
+          console.error(`  ✖ ${key}: ${dec.error} — این کلید در cron.env نوشته نشد (fail-closed)`);
+          continue;
+        }
+        plain = dec.plain;
+        if (dec.wasEncrypted) {
+          from = 'از DB (رمزگشایی‌شده)';
+        } else {
+          from = 'از DB (متن ساده)';
+          // مهاجرت تدریجی: متن سادهٔ قدیمی را در DB رمز کن (idempotent)
+          const enc = encryptStoredSecret(plain);
+          if (enc !== plain) {
+            dbValue = enc;
+            await q(`UPDATE system_settings SET value = $2 WHERE key = $1`, [key, dbValue]);
+          }
+        }
+      } else {
+        if (envVal) {
+          plain = envVal;
+          from = 'از ENV';
+        } else {
+          const inherited = legacy && legacyGrad ? decryptStoredSecret(legacyGrad) : null;
+          if (inherited?.ok && inherited.plain) {
+            plain = inherited.plain;
+            from = 'ارثی از GRAD_CRON_SECRET';
+          } else {
+            plain = crypto.randomBytes(24).toString('hex');
+            from = 'تصادفی جدید';
+          }
+        }
+        dbValue = encryptStoredSecret(plain);
+        await q(
+          `INSERT INTO system_settings (key, value) VALUES ($1,$2)
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+          [key, dbValue],
+        );
+      }
+
+      if (writeable) outLines.push(`${key}=${plain}`);
       console.log(`  ✓ ${key} (${from} — در DB و ${writeable ? 'فایل secrets' : 'تنظیمات'} ثبت شد)`);
     }
     if (writeable) {

@@ -8,6 +8,7 @@ import { and, asc, eq, isNull, or } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { clearThresholdCache } from '@/lib/grade-qualitative';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 const ALLOWED = ['ADMIN', 'EDU_EXPERT'];
 
@@ -72,13 +73,9 @@ export async function POST(req: NextRequest) {
   if (!user || !user.roles.some(r => ALLOWED.includes(r))) {
     return NextResponse.json({ ok: false, error: 'دسترسی غیرمجاز.' }, { status: 403 });
   }
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'بدنهٔ درخواست نامعتبر است.' }, { status: 400 });
-  }
-  const result = degreeLevelSchema.safeParse(body);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const result = degreeLevelSchema.safeParse(rawParsed.data);
   if (!result.success) {
     return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.' }, { status: 400 });
   }

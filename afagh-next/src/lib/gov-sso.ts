@@ -1,6 +1,7 @@
 import 'server-only';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { userNcBlindIndex } from '@/lib/pii';
 import { users } from '@/db/schema';
 import { sha256 } from '@/lib/auth';
 import { appendAudit } from '@/lib/audit';
@@ -10,8 +11,10 @@ import { requestClientIp } from '@/lib/request-context';
 import { signToken, verifyTokenSignature } from '@/lib/verification';
 import {
   buildAuthorizeUrl,
+  generatePkceVerifier,
   govSsoConfigFrom,
-  nationalCodeFromTokenResponse,
+  identityFromTokenResponse,
+  pkceChallenge,
   safeNextPath,
   tokenExchangeBody,
   type GovSsoConfig,
@@ -24,6 +27,34 @@ const STATE_TTL_SEC = 5 * 60;
 
 /** کوکی httpOnly برای رساندن توکن انتخاب حساب از callback به صفحهٔ ورود */
 export const GOV_CHOICE_COOKIE = 'gov_sso_choice';
+
+/** کوکی httpOnly برای رساندن PKCE verifier از start به callback (فقط در تبادل code مصرف می‌شود) */
+export const GOV_PKCE_COOKIE = 'gov_sso_pkce';
+
+/** عمر کوکی PKCE — همان پنجرهٔ state */
+export const GOV_PKCE_TTL_SEC = 10 * 60;
+
+// ── کش درون‌فرایندی JWKS (۵ دقیقه) — کلیدهای عمومی IdP برای RS256 ──
+let jwksCache: { url: string; keys: Record<string, unknown>[]; fetchedAt: number } | null = null;
+const JWKS_TTL_MS = 5 * 60 * 1000;
+
+async function fetchJwks(jwksUrl: string): Promise<Record<string, unknown>[] | null> {
+  if (jwksCache && jwksCache.url === jwksUrl && Date.now() - jwksCache.fetchedAt < JWKS_TTL_MS) {
+    return jwksCache.keys;
+  }
+  try {
+    const resp = await fetch(jwksUrl, { signal: AbortSignal.timeout(5_000), cache: 'no-store' });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as { keys?: unknown };
+    if (!Array.isArray(data?.keys)) return null;
+    const keys = data.keys.filter((k): k is Record<string, unknown> => !!k && typeof k === 'object');
+    jwksCache = { url: jwksUrl, keys, fetchedAt: Date.now() };
+    return keys;
+  } catch (e) {
+    log.warn('gov_sso_jwks_fetch_error', { error: (e as Error)?.name ?? 'unknown' });
+    return null;
+  }
+}
 
 export type GovSsoOutcome =
   | { status: 'unconfigured' }
@@ -62,22 +93,24 @@ async function auditGovSso(actorUserId: number | null, action: string, details: 
 }
 
 /**
- * مرحلهٔ ۱ — ساخت URL مجوز: `state` امضاشده حاوی مسیر بازگشتِ داخلی.
+ * مرحلهٔ ۱ — ساخت URL مجوز: `state` امضاشده حاوی مسیر بازگشتِ داخلی + PKCE S256.
+ * route استارت باید `pkceVerifier` برگشتی را در کوکی httpOnly بگذارد.
  * اگر پیکربندی ناقص باشد `error: 'unconfigured'` برمی‌گردد (دکمه هم پنهان است).
  */
-export async function beginGovSso(nextRaw: unknown): Promise<{ url: string } | { error: 'unconfigured' }> {
+export async function beginGovSso(nextRaw: unknown): Promise<{ url: string; pkceVerifier: string } | { error: 'unconfigured' }> {
   const cfg = govSsoConfig();
   if (!cfg) return { error: 'unconfigured' };
   const state = await signToken({ k: 'govsso', n: safeNextPath(nextRaw) }, STATE_TTL_SEC);
-  return { url: buildAuthorizeUrl(cfg, state) };
+  const verifier = generatePkceVerifier();
+  return { url: buildAuthorizeUrl(cfg, state, pkceChallenge(verifier)), pkceVerifier: verifier };
 }
 
 /**
- * مرحلهٔ ۲ — callback: راستی‌آزمایی state، تبادل code، تطبیق کد ملی با
- * `users.nationalCode` و تصمیم نهایی. هیچ مقدار حساسی (secret/code/کد ملی)
+ * مرحلهٔ ۲ — callback: راستی‌آزمایی state، تبادل code (+PKCE verifier از کوکی)،
+ * تطبیق کد ملی با Blind Index در `users` و تصمیم نهایی. هیچ مقدار حساسی (secret/code/کد ملی)
  * لاگ نمی‌شود.
  */
-export async function finishGovSso(codeRaw: unknown, stateRaw: unknown): Promise<GovSsoOutcome> {
+export async function finishGovSso(codeRaw: unknown, stateRaw: unknown, pkceVerifierRaw?: unknown): Promise<GovSsoOutcome> {
   const cfg = govSsoConfig();
   if (!cfg) return { status: 'unconfigured' };
 
@@ -100,7 +133,7 @@ export async function finishGovSso(codeRaw: unknown, stateRaw: unknown): Promise
     resp = await fetch(cfg.tokenUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(tokenExchangeBody(cfg, String(codeRaw ?? ''))).toString(),
+      body: new URLSearchParams(tokenExchangeBody(cfg, String(codeRaw ?? ''), typeof pkceVerifierRaw === 'string' && pkceVerifierRaw ? pkceVerifierRaw : undefined)).toString(),
       signal: AbortSignal.timeout(10_000),
       cache: 'no-store',
     });
@@ -120,19 +153,29 @@ export async function finishGovSso(codeRaw: unknown, stateRaw: unknown): Promise
     return { status: 'exchange_failed' };
   }
 
-  // ── کد ملی از claimها (تخت یا داخل id_token) — بدون چاپ مقدار ──
-  const nc = nationalCodeFromTokenResponse(payload);
-  if (!nc) {
+  // ── کد ملی از claimها: تختِ پاسخ، یا داخل id_token فقط با امضای معتبر (JWKS/HS256) — بدون چاپ مقدار ──
+  const jwks = cfg.jwksUrl ? await fetchJwks(cfg.jwksUrl) : null;
+  const identity = identityFromTokenResponse(payload, cfg, jwks);
+  if (!identity.nc) {
+    if ('reason' in identity && identity.reason === 'bad_id_token') {
+      log.warn('gov_sso_bad_id_token');
+      await auditGovSso(null, 'GOV_SSO_BAD_ID_TOKEN', 'id_token signature/claims invalid or unverifiable');
+      return { status: 'exchange_failed' };
+    }
     log.warn('gov_sso_no_identity');
     await auditGovSso(null, 'GOV_SSO_NO_IDENTITY', 'token response has no valid national code');
     return { status: 'no_account' };
   }
+  const nc = identity.nc;
 
   // ── تطبیق با حساب‌های فعال (کد ملی یکتا نیست: یک شخص ممکن است چند حساب داشته باشد) ──
+  const ncBlind = userNcBlindIndex(nc);
   const rows = await db
     .select({ id: users.id, isActive: users.isActive })
     .from(users)
-    .where(eq(users.nationalCode, nc))
+    .where(ncBlind
+      ? eq(users.nationalCodeBlindIndex, ncBlind)
+      : sql`1 = 0`)
     .orderBy(asc(users.id));
   const active = rows.filter((r) => r.isActive);
 

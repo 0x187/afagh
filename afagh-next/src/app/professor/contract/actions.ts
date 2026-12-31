@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import { electronic_documents, users } from '@/db/schema';
 import { getStaffByUser, requireRole } from '@/lib/auth';
 import { formatJalaliDateTime } from '@/lib/calendar';
@@ -24,8 +25,8 @@ export type ContractActionState =
   | { ok: false; error: string };
 
 async function identityOf(userId: number): Promise<string> {
-  const [row] = await db.select({ nationalCode: users.nationalCode }).from(users).where(eq(users.id, userId)).limit(1);
-  return row?.nationalCode ?? '';
+  const [row] = await db.select({ nationalCodeEnc: users.nationalCodeEnc }).from(users).where(eq(users.id, userId)).limit(1);
+  return decryptPii(row?.nationalCodeEnc) || '';
 }
 
 /**

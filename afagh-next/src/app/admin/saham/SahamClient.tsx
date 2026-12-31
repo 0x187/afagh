@@ -285,7 +285,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  <label key={s.universityId} className="flex items-center gap-1.5 text-2xs text-slate-700">
  <input type="checkbox" checked={selected.includes(s.universityId)} onChange={() => { toggle(s.universityId); reset(); }} className="h-3.5 w-3.5 accent-indigo-700" />
  <span className={s.sahamCodeCount === 0 ? 'text-amber-700' : ''}>{s.title}</span>
- {s.isDissolved && <span className="rounded bg-slate-200 px-1 text-[9px]">منحل</span>}
+ {s.isDissolved && <span className="rounded bg-slate-200 px-1 text-[12px]">منحل</span>}
  </label>
  ))}
  </div>
@@ -314,7 +314,7 @@ export default function SahamClient({ stats, lookups }: { stats: SahamStat[]; lo
  <div className="font-bold text-[13px]">{s.title}</div>
  <div className="text-3xs text-slate-500">
  {s.code}
- {s.isDissolved && <span className="mr-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[9px]">منحل</span>}
+ {s.isDissolved && <span className="mr-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[12px]">منحل</span>}
  </div>
  </td>
  <td className="p-2.5">

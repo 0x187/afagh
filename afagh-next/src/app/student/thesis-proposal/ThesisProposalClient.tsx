@@ -10,6 +10,7 @@ import {
   submitTitleAndSupervisorAction,
   thesisProgressAction,
 } from './actions';
+import SubHeader from '@/components/SubHeader';
 import { formatJalaliDateTime } from '@/lib/calendar';
 
 type Progress = Extract<Awaited<ReturnType<typeof thesisProgressAction>>, { ok: true }>['progress'];
@@ -209,13 +210,12 @@ export default function ThesisProposalClient({
 
   return (
     <div className="space-y-4" dir="rtl">
-      <header className="card p-4 bg-gradient-to-l from-emerald-700 to-teal-800 text-white">
-        <h1 className="text-base sm:text-lg font-black">پایان‌نامه و پروپوزال من</h1>
-        <p className="text-2xs text-emerald-100 mt-1 leading-6">
-          سه فاز پیش‌بینی شده است: فاز ۱ عنوان و استاد راهنما، فاز ۲ پروپوزال و تأیید همانندجویی،
-          فاز ۳ درخواست دفاع، برگزاری و تحویل پایان‌نامهٔ نهایی. در هر لحظه فقط کاری که از شما مانده نمایش داده می‌شود.
-        </p>
-      </header>
+      <SubHeader
+        eyebrow="کارتابل دانشجو"
+        titleLevel={1}
+        title="پایان‌نامه و پروپوزال من"
+        subtitle="سه فاز پیش‌بینی شده است: فاز ۱ عنوان و استاد راهنما، فاز ۲ پروپوزال و تأیید همانندجویی، فاز ۳ درخواست دفاع، برگزاری و تحویل پایان‌نامهٔ نهایی. در هر لحظه فقط کاری که از شما مانده نمایش داده می‌شود."
+      />
 
       <div className="card p-4 flex flex-wrap items-center justify-between gap-2">
         <div>

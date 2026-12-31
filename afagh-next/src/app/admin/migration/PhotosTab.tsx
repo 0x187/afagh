@@ -129,7 +129,7 @@ export default function PhotosTab() {
  <tbody>
  {report.sample.map((s, i) => (
  <tr key={i} className="border-t border-slate-100">
- <td className="p-1 font-mono text-slate-600" dir="ltr">{s.path}</td>
+ <th scope="row" className="p-1 font-mono text-slate-600 text-right font-normal" dir="ltr">{s.path}</th>
  <td className="p-1">{s.person}</td>
  <td className="p-1 text-slate-500">{s.by}</td>
  <td className="p-1">{s.replaces ? <span className="badge bg-amber-100 text-amber-800">جایگزینی</span> : <span className="badge bg-emerald-100 text-emerald-700">جدید</span>}</td>

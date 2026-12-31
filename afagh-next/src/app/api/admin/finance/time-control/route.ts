@@ -17,6 +17,7 @@ import { requireRole, getSessionUser } from '@/lib/auth';
 import { appendAudit } from '@/lib/audit';
 import { createLogger } from '@/lib/logger';
 import { getLockState, invalidateTimeControlCache } from '@/lib/finance-time-control';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 
 export const dynamic = 'force-dynamic';
@@ -60,13 +61,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'دسترسی غیرمجاز' }, { status: 401 });
   }
 
-  let raw: unknown;
-  try {
-    raw = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'بدنهٔ درخواست نامعتبر است' }, { status: 400 });
-  }
-  const parsed = periodSchema.safeParse(raw);
+  const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+  if (!rawParsed.ok) return rawParsed.response;
+  const parsed = periodSchema.safeParse(rawParsed.data);
   if (!parsed.success) {
     return NextResponse.json({ error: 'پارامتر‌های نامعتبر (نام دوره، تاریخ شروع و پایان الزامی است)' }, { status: 400 });
   }

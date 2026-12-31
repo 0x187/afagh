@@ -297,6 +297,18 @@ for _ in $(seq 1 60); do
 done; echo ""
 [ "$APP_OK" = "1" ] && ok "سامانه روی پورت ${APP_PORT} پاسخ می‌دهد (HTTP 200)" || die "سامانه بالا نیامد — docker logs afagh_app"
 
+# M-2: scheduler فقط هنگام شروع /secrets/cron.env را می‌خواند، در حالی‌که
+# migrator (seed-base) همان فایل را در هر استقرار بازنویسی می‌کند و `dc up -d`
+# لزوماً scheduler را بازنمی‌سازد. بدون ری‌استارت صریح، کلیدهای تازه (مثل
+# BYPASS_CRON_SECRET) نادیده گرفته می‌شوند و پویش‌ها بی‌صدا ۴۰۱ می‌گیرند.
+if [ "$MIG_EXIT" = "0" ]; then
+  if dc restart scheduler >/dev/null 2>&1; then
+    ok "زمان‌بند پس از اتمام migrator و به‌روزرسانی cron.env ری‌استارت شد"
+  else
+    warn "ری‌استارت scheduler ناموفق بود — بررسی: dc logs scheduler"
+  fi
+fi
+
 # ── ۵-ب) P0-2: راستی‌آزمایی همان پشتیبانی که پیش از مهاجرت ساخته شد ──
 printf "  … بررسی سلامت پشتیبان"
 BK_LINE=$(dc run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator node scripts/verify-backup.mjs 2>&1 | tail -1) || true

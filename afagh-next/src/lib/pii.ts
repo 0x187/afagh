@@ -80,7 +80,12 @@ const TAG_BYTES = 16;
  */
 const PASSPHRASE_SALT = 'afagh:pii:v1';
 
-/** پارامتر‌های scrypt — هزینهٔ حافظهٔ ۱۶ مگابایت، مطابق الگوی مهاجرت پروژه */
+/**
+ * پارامترهای مشتق‌سازی کلید PII (deterministic — نمک ثابت است).
+ * ⚠ این‌ها «هش رمز عبور» نیستند و نباید با پارامتر OWASP لاگین عوض شوند:
+ * تغییر N یعنی کلید دیگری و از دسترس خارج‌شدن همهٔ متن‌های رمزشدهٔ قبلی.
+ * مهاجرت این پارامتر فقط همراه با re-encrypt کل داده (backfill) مجاز است.
+ */
 const SCRYPT_OPTS = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } as const;
 
 /**
@@ -289,6 +294,57 @@ function decryptWithKey(ivHex: string, tagHex: string, dataHex: string, key: Buf
  * مقدار نرمال‌شدهٔ خالی یا context خالی خطا می‌دهد تا ردیف‌های بی‌مقدار
  * شاخص مشترک نگیرند.
  */
+/** context دائمی شاخص کور کد ملی کاربران — با backfill پروداکشن قفل شده است */
+export const USERS_NC_CONTEXT = 'users.nationalCode';
+
+/** context شاخص کور پروندهٔ هویت — قرارداد backfill (`scripts/pii-backfill.mts`) */
+export const PERSONS_NC_CONTEXT = 'persons.canonicalNationalCode';
+
+/** context شاخص کور صف پذیرش — قرارداد backfill؛ پورتال داوطلب هر دو context را جستجو می‌کند (ردیف‌های کپی‌شده از سنجش با context سنجش ساخته شده‌اند) */
+export const ADMISSIONS_STAGING_NC_CONTEXT = 'admissions_staging.nationalCode';
+
+/**
+ * فیلدهای PII متناظر با کد ملی کاربر برای درج/به‌روزرسانی روی users:
+ * `{ nationalCodeEnc, nationalCodeBlindIndex }` — مقدار خالی یا پاکتِ
+ * ازپیش‌رمزشده چیزی برنمی‌گرداند (spread امن در values/set).
+ */
+export function piiUserFields(nc: string | null | undefined): {
+  nationalCodeEnc?: string;
+  nationalCodeBlindIndex?: string;
+} {
+  const v = String(nc ?? '').trim();
+  if (!v || isPiiCiphertext(v)) return {};
+  return {
+    nationalCodeEnc: encryptPii(v),
+    nationalCodeBlindIndex: blindIndex(v, USERS_NC_CONTEXT),
+  };
+}
+
+/**
+ * شاخص کور کد ملی برای جستجوی برابری — مقدار خالی/پاکتِ ازپیش‌رمزشده
+ * `null` برمی‌گرداند تا فراخوان فقط شاخهٔ خامِ انتقالی را جستجو کند.
+ */
+export function userNcBlindIndex(nc: string | null | undefined): string | null {
+  const v = String(nc ?? '').trim();
+  if (!v || isPiiCiphertext(v)) return null;
+  try {
+    return blindIndex(v, USERS_NC_CONTEXT);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * شاخص کور برای «جستجوی دقیق» کد ملی کاربر: فقط وقتی کوئری پس از نرمال‌سازی
+ * دقیقاً ۱۰ رقم باشد برمی‌گرداند؛ جستجوی جزئی روی شاخص کور ممکن نیست و
+ * فراخوان باید برای آن مسیر دیگری (فعلاً ILIKE روی ستون خامِ انتقالی) برود.
+ */
+export function usersNcSearchBlind(q: string | null | undefined): string | null {
+  const n = normalizePiiValue(q);
+  if (!/^\d{10}$/.test(n)) return null;
+  return blindIndex(n, USERS_NC_CONTEXT);
+}
+
 export function blindIndex(value: string | null | undefined, context: string): string {
   const normalized = normalizePiiValue(value);
   const ctx = String(context ?? '').trim();

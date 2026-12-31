@@ -583,7 +583,7 @@ const filteredCatalog = useMemo(() => {
  <tbody>
  {historyL.map(h => (
  <tr key={h.id} className="border-t border-slate-100">
- <td className="p-2 font-bold">{h.studentCode} {h.studentName}</td>
+ <th scope="row" className="p-2 font-bold">{h.studentCode} {h.studentName}</th>
  <td className="p-2">{h.courseCode} {h.courseTitle} (گ{h.groupNumber})</td>
  <td className="p-2">{h.termTitle}</td>
  <td className="p-2">{h.who}</td>

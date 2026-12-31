@@ -1,6 +1,7 @@
 import 'server-only';
 import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii, usersNcSearchBlind } from '@/lib/pii';
 import {
   degree_level_configs, majors, payment_cheques, student_discounts, student_ledger,
   student_loans, student_sponsorships, students, users,
@@ -139,9 +140,12 @@ function buildWhere(filters: FinanceListFilters, universityId?: number): SQL[] {
      *  • شناسه‌ها (کد ملی/دانشجویی): فقط ارقام (`toEnDigits`)؛ حروف دست‌نخورده.
      */
     const codeLike = `%${escapeLikeChars(toEnDigits(q))}%`;
+    const ncBlind = usersNcSearchBlind(q);
     const searchCond = or(
       fullNameCond(users.firstName, users.lastName, q)!,
-      sql`${users.nationalCode} ILIKE ${codeLike} ESCAPE '\\'`,
+      ncBlind
+        ? eq(users.nationalCodeBlindIndex, ncBlind)
+        : sql`1 = 0`,
       sql`${students.studentCode} ILIKE ${codeLike} ESCAPE '\\'`,
     );
     if (searchCond) where.push(searchCond);
@@ -499,7 +503,7 @@ async function fetchStudentDetails(ids: number[]): Promise<Map<number, {
       studentCode: students.studentCode,
       firstName: users.firstName,
       lastName: users.lastName,
-      nationalCode: users.nationalCode,
+      nationalCodeEnc: users.nationalCodeEnc,
       majorTitle: majors.name,
       degreeTitle: degree_level_configs.title,
       entryYear: students.entryYear,
@@ -510,7 +514,7 @@ async function fetchStudentDetails(ids: number[]): Promise<Map<number, {
     .leftJoin(majors, eq(majors.id, students.majorId))
     .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
     .where(inArray(students.id, ids));
-  for (const r of rows) map.set(r.studentId, r);
+  for (const r of rows) map.set(r.studentId, { ...r, nationalCode: decryptPii(r.nationalCodeEnc) });
   return map;
 }
 

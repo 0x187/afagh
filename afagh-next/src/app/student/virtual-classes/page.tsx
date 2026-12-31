@@ -46,7 +46,7 @@ export default async function StudentVirtualClassesPage() {
           <Link
             href="/student/virtual-classes/recordings"
             prefetch={false}
-            className="inline-block mt-2 px-3 py-1.5 rounded-lg bg-emerald-800 text-white font-bold text-2xs"
+            className="mt-2 inline-flex min-h-[44px] items-center px-3 py-1.5 rounded-lg bg-emerald-800 text-white font-bold text-2xs"
           >
             
             <span aria-hidden="true">🎬</span> آرشیو ضبط‌های کلاس‌های من

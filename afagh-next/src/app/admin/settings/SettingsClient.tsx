@@ -252,7 +252,7 @@ function BackupRestorePanel({ flash }: { flash: (ok: boolean, text: string) => v
  <tbody>
  {minioList.map(o => (
  <tr key={o.key} className="border-b border-slate-100 hover:bg-slate-50">
- <td className="py-1.5 px-2 font-mono text-slate-700 truncate max-w-[300px]" title={o.key}>{o.key}</td>
+ <th scope="row" className="py-1.5 px-2 font-mono text-slate-700 truncate max-w-[300px] text-right font-normal" title={o.key}>{o.key}</th>
  <td className="py-1.5 px-2 text-left text-slate-600 tabular-nums whitespace-nowrap" dir="ltr">{o.size < 1024 ? o.size + ' B' : o.size < 1048576 ? (o.size / 1024).toFixed(1) + ' KB' : (o.size / 1048576).toFixed(1) + ' MB'}</td>
  <td className="py-1.5 px-2 text-left">
  <button onClick={() => handleDownloadMinioFile(o.key)} className="px-2 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-2xs font-bold">دانلود</button>

@@ -30,7 +30,7 @@ export default async function ProfessorPerformanceEvaluationPage({
       <PanelHero
         tone="indigo"
         icon="📈"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="عملکرد و ارزشیابی"
         subtitle="کارنامهٔ عملکرد تدریس، مقایسه با همکاران و نتیجهٔ ارزشیابی دانشجویان"
       />

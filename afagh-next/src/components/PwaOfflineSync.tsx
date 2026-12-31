@@ -6,6 +6,7 @@ import {
   parseOfflineSnapshot,
   type OfflineSnapshot,
 } from '@/lib/offline-snapshot';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 /**
  * همگام‌سازی محتوای آفلاین دانشجو (P2-1) + نشانگر وضعیت اتصال.
@@ -26,21 +27,17 @@ function formatSyncLabel(iso: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(d);
-  } catch {
-    return null;
-  }
+  const out = formatJalaliDateTime(d);
+  return out === '—' ? null : out;
 }
 
 function readStoredSnapshot(): OfflineSnapshot | null {
   try {
-    return parseOfflineSnapshot(window.localStorage.getItem(OFFLINE_SNAPSHOT_KEY));
+    const raw = window.localStorage.getItem(OFFLINE_SNAPSHOT_KEY);
+    const parsed = parseOfflineSnapshot(raw);
+    // F-P2-3: اسنپ‌شات منقضی را فعالانه از دستگاه پاک کن تا در هیچ مسیری نمایش یابد.
+    if (!parsed && raw) window.localStorage.removeItem(OFFLINE_SNAPSHOT_KEY);
+    return parsed;
   } catch {
     return null;
   }

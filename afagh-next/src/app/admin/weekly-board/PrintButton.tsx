@@ -1,15 +1,18 @@
 'use client';
 
-/** دکمهٔ چاپ سردر — کلاینت جدا چون Server Component نمی‌تواند onClick بگیرد. */
+import StandardPrintButton from '@/components/PrintButton';
+
+/**
+ * دکمهٔ چاپ تابلو — نقطهٔ ورود استاندارد به استودیو چاپ.
+ * محتوای چاپی بسته به حالت صفحه یکی از این دو است و فقط یکی هم‌زمان در DOM است:
+ * پوستر سردر کلاسی (`.ds-sheet`) یا جدول هفتگی (`.print-area`).
+ * به ریشهٔ پوستر عمداً `.print-area` اضافه نمی‌شود چون قواعد چاپ پوستر
+ * (door-sign-print) ناحیه‌های `.print-area` را هنگام حضور پوستر پنهان می‌کنند.
+ * جهت اولیه افقی است (هر دو سند A4 افقی‌اند) و چاپ واقعی همان مسیر قبلی صفحه
+ * (`window.print` + قواعد `@media print` خود صفحه) می‌ماند.
+ */
 export default function PrintButton() {
  return (
- <button
- type="button"
- onClick={() => window.print()}
- className="rounded-xl bg-slate-800 px-5 py-2 text-white font-black text-sm print:hidden"
- >
- 
- <span aria-hidden="true">🖨️</span> چاپ سردر
- </button>
+ <StandardPrintButton orientation="landscape" cloneSelector=".print-area, .ds-sheet" />
  );
 }

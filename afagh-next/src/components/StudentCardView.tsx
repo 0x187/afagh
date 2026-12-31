@@ -341,7 +341,7 @@ export default function StudentCardView({ design, data }: { design: CardDesign; 
       )}
       <div className="min-w-0 flex-1 self-stretch overflow-hidden">
         <p className={`mb-[1mm] truncate ${dense ? 'text-3xs' : 'text-3xs'} font-black leading-tight text-slate-900`}>{fullName}</p>
-        <div className={`space-y-[0.5mm] ${dense ? 'text-[7px]' : 'text-[8px]'} leading-tight`}>
+        <div className={`space-y-[0.5mm] ${dense ? 'text-[7px]' : 'text-[12px]'} leading-tight`}>
           {rows.map(r => (
             <FieldRow key={r.key} label={r.label} value={r.value(data)} mono={r.mono} strong={r.strong} />
           ))}
@@ -371,7 +371,7 @@ export default function StudentCardView({ design, data }: { design: CardDesign; 
               <p className="truncate text-[7px] leading-tight opacity-80">{design.header}</p>
             </div>
             {design.logoPos === 'center' && logo}
-            <span className="shrink-0 rounded bg-white/15 px-[1.5mm] py-[0.5mm] font-mono text-[8px] font-bold" dir="ltr">
+            <span className="shrink-0 rounded bg-white/15 px-[1.5mm] py-[0.5mm] font-mono text-[12px] font-bold" dir="ltr">
               {codeText}
             </span>
             {design.logoPos === 'end' && logo}
@@ -390,7 +390,7 @@ export default function StudentCardView({ design, data }: { design: CardDesign; 
               <p className="truncate text-[7px] leading-tight text-slate-500">{design.header}</p>
             </div>
             {design.logoPos === 'center' && logo}
-            <span className="shrink-0 font-mono text-[8px] font-bold text-slate-700" dir="ltr">{codeText}</span>
+            <span className="shrink-0 font-mono text-[12px] font-bold text-slate-700" dir="ltr">{codeText}</span>
             {design.logoPos === 'end' && logo}
           </div>
           {body}
@@ -407,7 +407,7 @@ export default function StudentCardView({ design, data }: { design: CardDesign; 
               <p className="truncate text-[7px] leading-tight text-slate-600">{design.header}</p>
             </div>
             {design.logoPos === 'center' && logo}
-            <span className="shrink-0 font-mono text-[8px] font-bold text-slate-600" dir="ltr">{codeText}</span>
+            <span className="shrink-0 font-mono text-[12px] font-bold text-slate-600" dir="ltr">{codeText}</span>
             {design.logoPos === 'end' && logo}
           </div>
           {body}

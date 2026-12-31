@@ -22,7 +22,7 @@ export default async function ProfessorPollsPage() {
       <PanelHero
         tone="indigo"
         icon="🗳️"
-        eyebrow="کارتابل استاد"
+        eyebrow={undefined}
         title="نظرسنجی‌ها و انتخابات"
         subtitle="در رأی‌گیری‌های باز شرکت کنید. رأی شما یک‌باره و ناشناس است و نتایج به‌صورت تجمیعی نمایش داده می‌شود."
       />

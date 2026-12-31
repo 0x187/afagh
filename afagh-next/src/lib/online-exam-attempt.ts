@@ -20,6 +20,7 @@ export interface StudentQuestion {
   score: number;
   options: StudentOption[];
   targets?: StudentTarget[];
+  media?: { key: string; name?: string }[];
 }
 
 export interface RenderMap {
@@ -76,6 +77,7 @@ export function sanitizeQuestion(snapshot: QuestionSnapshot, render: RenderMap):
     stem: snapshot.stem,
     stemFormat: snapshot.stemFormat,
     options,
+    ...(snapshot.media?.length ? { media: snapshot.media } : {}),
     ...(snapshot.type === 'MATCHING' && render.targets ? { targets: render.targets } : {}),
   };
 }

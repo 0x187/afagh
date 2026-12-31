@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState, useTransition } from 'react';
+import SubHeader from '@/components/SubHeader';
 import {
   attachPhotoAction, myChannelsAction, payStampAction, photoCategoryAction, saveChannelAction,
   submitSajjadAction, testChannelAction, trackerAction,
@@ -326,13 +327,12 @@ function ChannelsCard() {
 
 function Header() {
   return (
-    <header className="card p-4 bg-gradient-to-l from-emerald-700 to-teal-800 text-white">
-      <h1 className="text-base sm:text-lg font-black">فارغ‌التحصیلی من</h1>
-      <p className="text-2xs text-emerald-100 mt-1 leading-6">
-        این فرآیند کاملاً خودکار است؛ لازم نیست درخواستی ثبت کنید یا بین دفاتر مراجعه کنید.
-        هر تغییری در پرونده، همین‌جا و با اعلان به شما نمایش داده می‌شود.
-      </p>
-    </header>
+    <SubHeader
+      eyebrow="کارتابل دانشجو"
+      titleLevel={1}
+      title="فارغ‌التحصیلی من"
+      subtitle="این فرآیند کاملاً خودکار است؛ لازم نیست درخواستی ثبت کنید یا بین دفاتر مراجعه کنید. هر تغییری در پرونده، همین‌جا و با اعلان به شما نمایش داده می‌شود."
+    />
   );
 }
 

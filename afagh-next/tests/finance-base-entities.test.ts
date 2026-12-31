@@ -3,7 +3,7 @@
  *
  * اجرا: npm test
  *
- * چرا؟ نُه فرمِ CRUD از یک رجیستریِ اعلانی ساخته می‌شوند. اگر یک فیلد در
+ * چرا؟ ده فرمِ CRUD از یک رجیستریِ اعلانی ساخته می‌شوند. اگر یک فیلد در
  * رجیستری غلط باشد (نوعِ نامعتبر، ستونِ ناموجود، گزینهٔ گمشده)، خطا در
  * زمانِ کلیک روی «ثبت» و در محیطِ تولید ظاهر می‌شود — نه در build.
  * این فایل همان قرارداد را قفل می‌کند.
@@ -24,7 +24,7 @@ const root = join(import.meta.dirname, '..');
 const schema = readFileSync(join(root, 'src/db/schema.ts'), 'utf8');
 
 console.log('۱) ساختارِ رجیستری');
-ok('نُه موجودیت تعریف شده', ENTITIES.length === 9, `count=${ENTITIES.length}`);
+ok('ده موجودیت تعریف شده (۹ فرم اولیه + پرونده‌های حقوقی)', ENTITIES.length === 10, `count=${ENTITIES.length}`);
 ok('کلیدها یکتا هستند', new Set(ENTITY_KEYS).size === ENTITY_KEYS.length);
 ok('getEntity با کلیدِ ناشناخته null می‌دهد', getEntity('nope') === null);
 ok('getEntity با کلیدِ درست spec می‌دهد', getEntity('budgets')?.table === 'financial_budgets');

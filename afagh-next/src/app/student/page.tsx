@@ -103,10 +103,12 @@ export default async function StudentDashboardPage() {
           پیش‌تر صفحه مستقیم با شبکهٔ «دسترسی سریع» شروع می‌شد و هیچ سربرگی
           نداشت؛ حالا نام/نیمسال/تعداد درس و واحد در یک بلوکِ واحد می‌آید تا
           صفحهٔ اولِ کارتابل دانشجو هم‌تراز سه کارتابل دیگر باشد. */}
+      {/* سربرگِ ویترین در موبایل پنهان است (کم‌کردن اسکرول)؛ از تبلت به بالا نمایش داده می‌شود */}
+      <div className="hidden sm:block">
       <PanelHero
         tone="emerald"
         icon={<Icon emoji="🎓" className="h-7 w-7" />}
-        eyebrow="کارتابل دانشجو"
+        eyebrow={undefined}
         title={`سلام ${user.name.split(' ')[0]}`}
         subtitle={
           term?.title
@@ -121,6 +123,7 @@ export default async function StudentDashboardPage() {
             : []),
         ]}
       />
+      </div>
 
       {/* اعلان‌های زمان‌بندی‌شدهٔ فعال دانشگاه (P1-06) */}
       <AnnouncementsBanner items={activeAnnouncements} />
@@ -160,19 +163,19 @@ export default async function StudentDashboardPage() {
           <span className="hidden sm:inline text-xs text-slate-500 font-bold">سامانه یکپارچهٔ آفاق</span>
         </div>
 
-        <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4">
+        <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-5 auto-rows-fr gap-2 sm:gap-4">
           <Link prefetch={false}
             href="/student/enroll"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-emerald-50/50 border border-slate-200 hover:border-emerald-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🛒" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-emerald-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-emerald-900 transition">
                 انتخاب واحد
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ثبت و مدیریت درس‌های این ترم</p>
@@ -182,16 +185,16 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/exam-card"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 <span aria-hidden="true">📇</span>
               </div>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-teal-900 transition">
                 کارت آزمون
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">مشاهده برنامه و کارت ورود به جلسه</p>
@@ -202,16 +205,16 @@ export default async function StudentDashboardPage() {
           {showOnlineExamCard && (
             <Link prefetch={false}
               href="/student/online-exams"
-              className="card p-2.5 sm:p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+              className="card p-2.5 sm:p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+              <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                   <span aria-hidden="true">🧪</span>
                 </div>
                 <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
               </div>
-              <div className="mt-3">
-                <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-violet-900 transition">
+              <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+                <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-violet-900 transition">
                   آزمون آنلاین
                 </h3>
                 <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ورود به آزمون‌های آنلاین و مشاهدهٔ نتیجه</p>
@@ -221,16 +224,16 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/enroll-confirm"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-lime-50/50 border border-slate-200 hover:border-lime-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-lime-50/50 border border-slate-200 hover:border-lime-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-lime-100 text-lime-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-lime-100 text-lime-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🖨️" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-lime-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-lime-900 transition">
                 تأییدیه
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">بررسی وضعیت تأیید انتخاب واحد</p>
@@ -240,10 +243,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/transcript"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-indigo-50/50 border border-slate-200 hover:border-indigo-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-indigo-50/50 border border-slate-200 hover:border-indigo-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 <span aria-hidden="true">📜</span>
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full font-bold">
@@ -251,8 +254,8 @@ export default async function StudentDashboardPage() {
               </span>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-indigo-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-indigo-900 transition">
                 کارنامه
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">مشاهده نمرات و وضعیت تحصیلی</p>
@@ -262,10 +265,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/virtual-classes"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-sky-50/50 border border-slate-200 hover:border-sky-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-sky-50/50 border border-slate-200 hover:border-sky-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl group-hover:scale-110 transition-transform">
                 <span aria-hidden="true">💻</span>
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-bold animate-pulse">
@@ -273,8 +276,8 @@ export default async function StudentDashboardPage() {
               </span>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-sky-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-sky-900 transition">
                 کلاس آنلاین
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ورود به کلاس برخط و مشاهده جلسات</p>
@@ -284,10 +287,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/schedule"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📅" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
@@ -295,8 +298,8 @@ export default async function StudentDashboardPage() {
               </span>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-amber-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-amber-900 transition">
                 برنامه و آزمون
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">برنامه هفتگی کلاس‌ها و امتحانات</p>
@@ -306,10 +309,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/requests"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-purple-50/50 border border-slate-200 hover:border-purple-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-purple-50/50 border border-slate-200 hover:border-purple-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📋" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full font-bold">
@@ -317,8 +320,8 @@ export default async function StudentDashboardPage() {
               </span>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-purple-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-purple-900 transition">
                 میز خدمات
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ثبت و پیگیری درخواست‌های آموزشی</p>
@@ -328,10 +331,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/chart"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-rose-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-rose-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="🗺️" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-bold">
@@ -339,8 +342,8 @@ export default async function StudentDashboardPage() {
               </span>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-rose-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-rose-900 transition">
                 چارت درسی
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">مسیر گذراندن درس‌ها و پیشرفت</p>
@@ -352,18 +355,18 @@ export default async function StudentDashboardPage() {
             <>
               <Link prefetch={false}
                 href="/student/thesis-supervisor"
-                className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+                className="card p-2.5 sm:p-4 bg-white hover:bg-teal-50/50 border border-slate-200 hover:border-teal-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-teal-100 text-teal-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                     <Icon emoji="🧑‍🏫" className="h-5 w-5" />
                   </div>
                   <span className="hidden sm:inline-flex text-3xs bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-bold">
                     تحصیلات تکمیلی
                   </span>
                 </div>
-                <div className="mt-3">
-                  <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-teal-900 transition">
+                <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+                  <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-teal-900 transition">
                     انتخاب استاد راهنما
                   </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">انتخاب استاد و پیگیری درخواست</p>
@@ -373,18 +376,18 @@ export default async function StudentDashboardPage() {
 
               <Link prefetch={false}
                 href="/student/thesis-proposal"
-                className="card p-2.5 sm:p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+                className="card p-2.5 sm:p-4 bg-white hover:bg-violet-50/50 border border-slate-200 hover:border-violet-300 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                     <Icon emoji="🔬" className="h-5 w-5" />
                   </div>
                   <span className="hidden sm:inline-flex text-3xs bg-violet-100 text-violet-800 px-2 py-0.5 rounded-full font-bold">
                     پایان‌نامه
                   </span>
                 </div>
-                <div className="mt-3">
-                  <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-violet-900 transition">
+                <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+                  <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-violet-900 transition">
                     پایان‌نامه و پروپوزال
                   </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">ثبت و پیگیری پیشنهاد و پروپوزال</p>
@@ -396,10 +399,10 @@ export default async function StudentDashboardPage() {
 
           <Link prefetch={false}
             href="/student/documents"
-            className="card p-2.5 sm:p-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-between"
+            className="card p-2.5 sm:p-4 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 rounded-xl sm:rounded-2xl shadow-xs transition-all group flex flex-col justify-start sm:justify-between h-full"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <div className="flex items-start justify-center sm:justify-between gap-2 w-full">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-slate-100 text-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Icon emoji="📁" className="h-5 w-5" />
               </div>
               <span className="hidden sm:inline-flex text-3xs bg-slate-100 text-slate-800 px-2 py-0.5 rounded-full font-bold">
@@ -407,8 +410,8 @@ export default async function StudentDashboardPage() {
               </span>
               <span className="hidden sm:inline text-slate-300 group-hover:text-slate-500 transition text-sm shrink-0" aria-hidden="true">←</span>
             </div>
-            <div className="mt-3">
-              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight group-hover:text-slate-900 transition">
+            <div className="mt-3 flex flex-1 flex-col justify-center sm:justify-start w-full">
+              <h3 className="font-black text-slate-900 text-3xs sm:text-sm leading-tight line-clamp-2 min-h-[2.3em] sm:min-h-0 group-hover:text-slate-900 transition">
                 مدارک
               </h3>
               <p className="hidden sm:block text-2xs text-slate-500 mt-1 leading-4">دانلود و پیگیری مدارک</p>

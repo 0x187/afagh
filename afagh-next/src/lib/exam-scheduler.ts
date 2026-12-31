@@ -23,6 +23,20 @@ export type CourseExamLevel = 'UNDERGRADUATE' | 'POSTGRADUATE';
 /** ماهیت درس: عمومی/مشترک (خدماتی) در برابر تخصصی */
 export type CourseExamKind = 'GENERAL_SHARED' | 'SPECIALIZED';
 
+/** شیفت‌های استاندارد امتحان (منبع واحد) — شروع + پایان. */
+export const STANDARD_EXAM_SHIFTS: { startTime: string; endTime: string }[] = [
+  { startTime: '08:00', endTime: '10:00' },
+  { startTime: '10:30', endTime: '12:30' },
+  { startTime: '14:00', endTime: '16:00' },
+  { startTime: '16:30', endTime: '18:30' },
+];
+
+/** پایان شیفت را از شروع (منبع واحد) برمی‌گرداند؛ اگر شروع استاندارد نبود null. */
+export function examEndTimeForStart(startTime: string): string | null {
+  const s = String(startTime ?? '').slice(0, 5);
+  return STANDARD_EXAM_SHIFTS.find((x) => x.startTime === s)?.endTime ?? null;
+}
+
 /** بازه‌های تقویم امتحانات یک ترم — تاریخ «شمسی» 'YYYY/MM/DD' (هم‌قول با class_sessions) */
 export interface ExamZoning {
   /** بازهٔ کل امتحانات (۳ هفته — برای ارشد) */

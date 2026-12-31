@@ -140,6 +140,8 @@ ok(adminLayoutSrc.indexOf('<AdminNav') > adminLayoutSrc.indexOf('</header>'),
   'AdminNav بیرون از <header> و در ستون بدنه رندر می‌شود (سایدبار واقعی)');
 ok(/aria-haspopup="dialog"/.test(adminNavSrc) && /aria-expanded/.test(adminNavSrc),
   'تریگر منو aria-haspopup/aria-expanded دارد');
+ok(!/نمایش میانبرهای صفحه‌کلید/.test(adminShortcutsSrc),
+  'دکمهٔ میانبرها در هدر کارتابل‌ها نمایش داده نمی‌شود (راهنما با کلید ؟ باز می‌شود)');
 
 console.log('\n— گزارش‌های پرداختی مالی (r-finance) —');
 const financeR = read(path.join(SRC, 'app', 'admin', 'reports', 'r-finance.ts'));
@@ -180,9 +182,9 @@ const professorHome = read(path.join(SRC, 'app', 'professor', 'page.tsx'));
 const studentHome = read(path.join(SRC, 'app', 'student', 'page.tsx'));
 ok(/grid-cols-4 sm:grid-cols-4 lg:grid-cols-5/.test(professorHome), 'شبکهٔ میانبر استاد در موبایل چهار ستونه است');
 ok(/p-2\.5 sm:p-4/.test(professorHome), 'کارتهای میانبر استاد در موبایل فشردهاند');
-ok(/print:hidden order-1 lg:order-4/.test(professorHome), 'میانبرهای استاد در موبایل اولین بلوک صفحهاند');
+ok(/order-1 hidden sm:block/.test(professorHome), 'سربرگ میزکار استاد در موبایل پنهان است و از تبلت به بالا اولین بلوک صفحه است');
 ok(/hidden print:hidden md:grid gap-6/.test(professorHome), 'فهرست کلاسها و قرارداد در موبایل پنهاناند و از میانبرها قابل دسترساند');
-ok(/order-7 lg:order-2/.test(professorHome), 'ویجت کلاس آنلاین در موبایل به انتهای صفحه منتقل شده است');
+ok(/order-7 lg:order-3/.test(professorHome), 'ویجت کلاس آنلاین در موبایل به انتهای صفحه منتقل شده است');
 ok(/grid-cols-4 sm:grid-cols-4 lg:grid-cols-5/.test(studentHome), 'شبکهٔ میانبر دانشجو در موبایل چهار ستونه است');
 ok(/p-2\.5 sm:p-4/.test(studentHome), 'کارتهای میانبر دانشجو در موبایل فشردهاند');
 
@@ -242,12 +244,12 @@ ok(/notifyExamSubmit/.test(engineSrc) && /eventCode: 'EXAM_SUBMITTED'/.test(engi
 ok(/user_notification_prefs/.test(engineSrc), 'emit اعلان به ترجیح کاربر (examEvents) احترام میگذارد');
 ok(existsSync(path.join(ROOT, 'drizzle', '0184_user_notification_prefs.sql')),
   'مهاجرت ۰۱۸۴ جدول user_notification_prefs را میسازد');
-ok(existsSync(path.join(SRC, 'app', 'api', 'student', 'notifications', 'route.ts')),
-  'API مرکز اعلان دانشجو (GET/POST) موجود است');
-const bellSrc = read(path.join(SRC, 'app', 'student', 'online-exams', 'NotificationsBell.tsx'));
-ok(/NotificationsBell/.test(studentExams) && /aria-expanded/.test(bellSrc),
+ok(existsSync(path.join(SRC, 'app', 'api', 'notifications', 'route.ts')),
+  'API مرکز اعلان (GET/POST) موجود است');
+const bellSrc = read(path.join(SRC, 'components', 'notifications', 'NotificationBell.tsx'));
+ok(/NotificationBell/.test(studentExams) && /aria-expanded/.test(bellSrc),
   'زنگ اعلان در صفحهٔ آزمونها نصب و با aria-expanded قابل دسترس است');
-ok(/'pref'/.test(read(path.join(SRC, 'app', 'api', 'student', 'notifications', 'route.ts'))),
+ok(/'pref'/.test(read(path.join(SRC, 'app', 'api', 'notifications', 'route.ts'))),
   'تغییر ترجیح اعلان آزمون از سمت کلاینت ذخیره میشود');
 const gradingEngine = read(path.join(SRC, 'lib', 'online-exam-grading-engine.ts'));
 ok(/notifyGradePublished/.test(gradingEngine) && /result\.status === 'GRADED'/.test(gradingEngine),
@@ -263,9 +265,9 @@ ok(/afagh:admin-shortcuts-disabled/.test(adminNavSrc) && /afagh:admin-shortcuts-
   'میانبرهای مدیریت قابل خاموش‌کردن هستند و تنظیم‌شان ذخیره می‌شود (P2-1)');
 ok(/type="checkbox"/.test(adminShortcutsSrc) && /فعال بودن میانبرهای صفحه‌کلید/.test(adminShortcutsSrc),
   'پنل میانبرها دکمهٔ فعال/غیرفعال دارد (P2-1)');
-ok(/<DensityToggle \/>/.test(adminNavSrc), 'تاگل تراکم جدول در فوتر سایدبار مدیریت هست (P2-4)');
-ok(existsSync(path.join(SRC, 'components', 'ui', 'DensityToggle.tsx')), 'کامپوننت DensityToggle وجود دارد');
-ok(/data-table-density="compact"/.test(globals), 'قاعدهٔ تراکم فشردهٔ جدول در globals.css هست');
+ok(!/DensityToggle/.test(adminNavSrc), 'دکمهٔ تراکم در فوتر سایدبار مدیریت نیست (حذف محصولی)');
+ok(!existsSync(path.join(SRC, 'components', 'ui', 'DensityToggle.tsx')), 'کامپوننت DensityToggle حذف شده است');
+ok(!/html\[data-table-density/.test(globals), 'قاعدهٔ تراکم فشرده در globals.css نیست (دکمهٔ تراکم حذف شد)');
 ok(/--portal-shell-max: 1600px/.test(globals) && /--app-header-h: 6\.5rem/.test(globals),
   'توکن‌های عرض پوسته و ارتفاع هدر منبع واحد دارند (P0-1/P1-1)');
 ok(/\.dt-head thead th\s*\{/.test(globals), 'سرستون چسبان دسکتاپ (.dt-head) در globals.css تعریف شده است (P0-2)');
@@ -331,8 +333,8 @@ ok(/وظیفهٔ بعدی/.test(profDashSrc) && /listInboxForUser/.test(profDash
 ok(/min-h-\[44px\]/.test(read(path.join(SRC, 'app', 'student', 'StudentNav.tsx'))),
   'ردیف‌های شیت و راهنمای موبایل دانشجو کف ۴۴px دارند');
 const portalNavSrc = read(path.join(SRC, 'components', 'portal', 'PortalNav.tsx'));
-ok(/import DensityToggle/.test(portalNavSrc) && /<DensityToggle \/>/.test(portalNavSrc),
-  'تاگل تراکم جدول در فوتر سایدبار مشترک پرتال‌ها هست');
+ok(!/DensityToggle/.test(portalNavSrc) && !/DensityToggle/.test(read(path.join(SRC, 'app', 'admin', 'AdminNav.tsx'))),
+  'تاگل تراکم عمداً فقط در سایدبار مدیریت هست؛ در فوتر مشترک پرتال‌ها نیست (تصمیم محصولی)');
 for (const [tf, tl] of [
   ['finance/FinanceTable.tsx', 'مالی'],
   ['staff/StaffTable.tsx', 'کارکنان'],
@@ -368,10 +370,26 @@ ok(!/باز کردن منوی کامل/.test(studentNavSrc),
   '«منو» از نوار پایین دانشجو حذف شده (فقط دکمهٔ شناور)');
 ok(/items-stretch/.test(studentNavSrc) && /items-stretch/.test(professorNavSrc),
   'هندسهٔ نوار پایین دانشجو و استاد یکی است');
-ok(/<p className="font-extrabold[^"]*">منوی استاد<\/p>/.test(professorNavSrc)
-  && /<p className="font-extrabold[^"]*">منوی دانشجو<\/p>/.test(studentNavSrc),
-  'هدر شیت استاد و دانشجو عنوان «منوی …» دارد');
-ok(/bottom-0 inset-x-0/.test(adminNavSrc) && /rounded-t-3xl/.test(adminNavSrc)
+ok(/<p className="font-extrabold[^"]*">منوی استاد<\/p>/.test(professorNavSrc) === false
+  && /<p className="font-extrabold[^"]*">منوی دانشجو<\/p>/.test(studentNavSrc) === false
+  && !/aria-label="بستن منو"/.test(professorNavSrc)
+  && !/aria-label="بستن منو"/.test(studentNavSrc)
+  && !/aria-label="بستن منو"/.test(adminNavSrc),
+  'هدر شیت استاد/دانشجو/مدیریت عنوان و دکمهٔ × جداگانه ندارد؛ همان دکمهٔ سه‌خطِ شناور می‌ماند و با لمس دوباره می‌بندد');
+ok(/fixed top-3 right-3 z-\[70\]/.test(studentNavSrc) && /fixed top-3 right-3 z-\[70\]/.test(professorNavSrc)
+  && /fixed top-3 right-3 z-\[70\]/.test(adminNavSrc)
+  && /setOpen\(o => !o\)/.test(studentNavSrc) && /setOpen\(o => !o\)/.test(professorNavSrc)
+  && /setOpen\(o => !o\)/.test(adminNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(studentNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(professorNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(adminNavSrc),
+  'تریگر شناور «منو» بالای شیت باز می‌ماند (z-[70])، تاگل می‌شود و برچسبش با وضعیت باز/بسته عوض می‌شود');
+ok(/پرتکرارها/.test(studentNavSrc) && /پرتکرارها/.test(adminNavSrc) && /پرتکرارها/.test(professorNavSrc)
+  && /PINNED_QUICK/.test(studentNavSrc) && /PINNED_QUICK/.test(adminNavSrc)
+  && /grid grid-cols-5 gap-1\.5/.test(studentNavSrc) && /grid grid-cols-5 gap-1\.5/.test(adminNavSrc)
+  && /pinnedHrefSet/.test(studentNavSrc),
+  'ردیف «پرتکرارها» با کاشی‌های یکسان در شیت استاد/دانشجو/مدیریت هست و در دانشجو از فهرست گروه‌ها حذف شده است');
+ok(/top-0 inset-x-0/.test(adminNavSrc) && /rounded-b-3xl/.test(adminNavSrc)
   && !/absolute top-0 right-0 h-full w-80/.test(adminNavSrc),
   'منوی مدیریت در موبایل شیت پایین است (نه کشوی راست)؛ دسکتاپ سایدبار می‌ماند');
 const adminLayoutSrc2 = read(path.join(SRC, 'app', 'admin', 'layout.tsx'));
@@ -389,8 +407,17 @@ ok(/w-20 shrink-0 lg:hidden/.test(studentLayoutSrc2) && /w-20 shrink-0 lg:hidden
 console.log('\n— همسان‌سازی موبایل همهٔ کارتابل‌ها (مدیرگروه/مراقب/دانش‌آموخته + سطوح عمومی) —');
 const mobilePortalNavSrc = read(path.join(SRC, 'components', 'portal', 'MobilePortalNav.tsx'));
 ok(/fixed top-3 right-3/.test(mobilePortalNavSrc) && /useFocusTrap/.test(mobilePortalNavSrc)
-  && /bottom-0 inset-x-0/.test(mobilePortalNavSrc),
+  && /top-0 inset-x-0/.test(mobilePortalNavSrc),
   'منوی موبایل مشترک (شناور قرصی + شیت پایین + دام فوکوس) برای کارتابل‌های بدون الگو هست');
+ok(/fixed top-3 right-3 z-\[70\]/.test(mobilePortalNavSrc)
+  && /aria-label=\{open \? 'بستن منو'/.test(mobilePortalNavSrc)
+  && !/aria-label="بستن منو"/.test(mobilePortalNavSrc),
+  'تریگر منوی مشترک بالای شیت می‌ماند و با لمس دوباره می‌بندد؛ هدر شیت × جداگانه ندارد');
+const gmNavSrc = read(path.join(SRC, 'app', 'group-manager', 'GroupManagerNav.tsx'));
+ok(/پرتکرارها/.test(mobilePortalNavSrc) && /pinned\?:/.test(mobilePortalNavSrc) && /pinnedHrefSet/.test(mobilePortalNavSrc)
+  && /grid grid-cols-5 gap-1\.5/.test(mobilePortalNavSrc)
+  && /pinned=\{PINNED_QUICK\}/.test(gmNavSrc),
+  'پوستهٔ مشترک از «پرتکرارها» پشتیبانی می‌کند و مدیرگروه آن را با همان کاشی‌های یکسان پر می‌کند');
 ok(/بیشتر/.test(mobilePortalNavSrc) && /bottomHrefSet/.test(mobilePortalNavSrc)
   && /بیشتر/.test(adminNavSrc) && /bottomGroups/.test(adminNavSrc),
   'نوار پایین مدیرگروه/مراقب/دانش‌آموخته و مدیریت هم «بیشتر» دارد و شیت را به مقاصد باقی‌مانده محدود می‌کند (P1-1)');
@@ -420,8 +447,8 @@ ok(/mc-desktop overflow-x-auto[^\n]*\n\s*<table[^\n]*rt rt--scroll/.test(student
 ok((studentsMgrSrcMobile.match(/<MobileCardList/g) || []).length >= 2,
   'لیست دانشجویان و فهرست اساتید هر دو نمای کارت موبایل دارند');
 const rosterTabSrc = read(path.join(SRC, 'app', 'professor', 'grades', 'components', 'RosterTab.tsx'));
-ok(!/hidden md:block overflow-x-auto/.test(rosterTabSrc) && /rt rt--scroll/.test(rosterTabSrc),
-  'جدول ورود نمرهٔ استاد روی موبایل قفل نیست (به‌جای hidden md:block اسکرول افقی مدل ۲)');
+ok(/hidden md:block overflow-x-auto/.test(rosterTabSrc) && /rt rt--scroll/.test(rosterTabSrc) && /md:hidden/.test(rosterTabSrc),
+  'جدول دسکتاپ ورود نمره روی موبایل پنهان است و کارت موبایل تنها نمای موبایل است (بدون تکرار ورود نمره)');
 const verifyDocSrc = read(path.join(SRC, 'app', 'verify', 'document', '[hash]', 'page.tsx'));
 ok(/<dl[\s>]/.test(verifyDocSrc) && !/<table[^>]*\brt\b/.test(verifyDocSrc),
   'صفحهٔ تأیید سند به‌جای جدول بدون thead از dl واکنش‌گرا استفاده می‌کند');
@@ -430,7 +457,6 @@ console.log('\n— باقیمانده‌های P0 (تب فعال، هدف لمس
 const navActiveFiles: [string, string][] = [
   ['StudentNav.tsx', read(path.join(SRC, 'app', 'student', 'StudentNav.tsx'))],
   ['ProfessorNav.tsx', read(path.join(SRC, 'app', 'professor', 'ProfessorNav.tsx'))],
-  ['MobileTabBar.tsx', read(path.join(SRC, 'components', 'MobileTabBar.tsx'))],
   ['PortalNav.tsx', read(path.join(SRC, 'components', 'portal', 'PortalNav.tsx'))],
   ['MobilePortalNav.tsx', read(path.join(SRC, 'components', 'portal', 'MobilePortalNav.tsx'))],
   ['AdminNav.tsx', read(path.join(SRC, 'app', 'admin', 'AdminNav.tsx'))],
@@ -578,6 +604,32 @@ console.log('\n— درخواست‌های زندهٔ UX —');
     && mcListBlock.includes('/professor/grades?offeringId=${item.id}')
     && mcListBlock.includes('/professor/lesson-plan/${item.id}'),
     'کارت جایگزین موبایل، سه دکمهٔ حضور و غیاب/ثبت نمره/طرح درس را دارد');
+
+  // ۱۲) برگهٔ چاپی ماتریس از فهرست/مرتب‌سازی فعلیِ بالای صفحه پیروی می‌کند
+  const matrixSheet = read(path.join(SRC, 'app', 'professor', 'attendance', 'AttendanceMatrixSheet.tsx'));
+  ok(/students\s*\?\s*:\s*StudentInfo\[\]/.test(matrixSheet)
+    && /const list = students \?\? offering\.students/.test(matrixSheet)
+    && (attendance.match(/students=\{visibleStudents\}/g) ?? []).length === 1
+    && /totalStudents=\{currentOffering\.students\.length\}/.test(attendance),
+    'برگهٔ چاپی ماتریس حضور، از ترتیب/فیلتر فعلیِ فهرست دانشجویان پیروی می‌کند');
+
+  // ۱۳) دکمهٔ وضعیت در فهرست کارتی موبایل: متن = وضعیت فعلی (نه اقدام بعدی)
+  ok(/ROSTER_STATUS_UI/.test(attendance)
+    && /\{ui\.label\}/.test(attendance)
+    && /\{isAbsent \? 'حاضر' : 'غایب'\}/.test(attendance) === false,
+    'متن دکمهٔ وضعیت موبایل، وضعیتِ ثبت‌شدهٔ فعلی را نشان می‌دهد و رنگ هم همان وضعیت است');
+
+  // ۱۴) شمارهٔ ردیف = موقعیت بصری پس از مرتب‌سازی/جست‌وجو (هم موبایل، هم دسکتاپ)
+  ok((attendance.match(/visibleStudents\.map\(\(st, i\) => \{/g) ?? []).length === 2
+    && /const rowNo = i \+ 1;/.test(attendance)
+    && !/rosterBaseOrder\.get\(st\.id\)/.test(attendance),
+    'شمارهٔ ردیف بعد از مرتب‌سازی «نام» با ترتیب بصری می‌خواند (موبایل و دسکتاپ)');
+
+  // ۱۵) متن دکمهٔ صفحهٔ حضور پیشنهادی استاد
+  const availability = read(path.join(SRC, 'app', 'professor', 'availability', 'ProfessorAvailabilityClient.tsx'));
+  ok(availability.includes('ثبت ساعات حضور پیشنهادی')
+    && !availability.includes('ثبت ماتریس ساعات حضور (پایگاه داده)'),
+    'دکمهٔ صفحهٔ حضور پیشنهادی، برچسب «ثبت ساعات حضور پیشنهادی» دارد');
 }
 
 // ── انسجام P0 دسکتاپ (نقشهٔ اصلاح گزارش دسکتاپ؛ گاردهای «وجود» این‌ها را نمی‌گرفتند) ──
@@ -593,12 +645,12 @@ console.log('\n— انسجام P0 دسکتاپ —');
     }
   };
   findDensity(SRC);
-  ok(densityFiles.length === 1 && densityFiles[0] === 'src/components/ui/DensityToggle.tsx',
-    `تنها یک DensityToggle وجود دارد (${densityFiles.length ? densityFiles.join('، ') : 'هیچ'})`);
+  ok(densityFiles.length === 0,
+    `هیچ DensityToggle در کد نیست — دکمهٔ تراکم کامل حذف شد (${densityFiles.join('، ')})`);
   ok(!/html\[data-density/.test(globals), 'قاعدهٔ مردهٔ html[data-density] در globals.css حذف شده است (P0-2)');
   const adminLayout = read(path.join(SRC, 'app', 'admin', 'layout.tsx'));
-  ok(/from '@\/components\/ui\/DensityToggle'/.test(adminLayout), 'سربرگ مدیریت از DensityToggle مشترک استفاده می‌کند (P0-2)');
-  ok(/afagh-table-density/.test(read(path.join(SRC, 'components', 'ui', 'DensityToggle.tsx'))), 'ذخیره‌ساز تراکم فقط کلید afagh-table-density است (P0-2)');
+  ok(!/DensityToggle/.test(adminLayout), 'سربرگ مدیریت دکمهٔ تراکم ندارد (حذف محصولی)');
+  ok(!existsSync(path.join(SRC, 'components', 'ui', 'DensityToggle.tsx')), 'فایل DensityToggle وجود ندارد (حذف کامل)');
 
   // P0-1: آفست سرستون چسبان از توکن ارتفاع سربرگ، نه top: 0
   const dtHead = globals.match(/\.dt-head thead th\s*\{[^}]*\}/)?.[0] ?? '';
@@ -610,6 +662,21 @@ console.log('\n— انسجام P0 دسکتاپ —');
   const mobileTables = read(path.join(SRC, 'styles', 'mobile-tables.css'));
   ok(/\.rt-wrap:has\(>\s*\.dt-head\)\s*\{[^}]*overflow:\s*visible/.test(mobileTables),
     'rt-wrap برای جدول‌های dt-head در دسکتاپ overflow: visible دارد تا سرستون بچسبد (P0-3)');
+
+  // موبایل: هدرهای فرعیِ صفحه اسکرول را نمی‌گیرند و روی محتوا شناور نمی‌مانند
+  // (گزارش کاربر: هیرو تقریباً کل صفحهٔ موبایل را می‌گرفت و جدول زیر صفحه می‌افتاد)
+  const panelHeroSrc = read(path.join(SRC, 'components', 'PanelHero.tsx'));
+  ok(/grid-cols-3/.test(panelHeroSrc) && !/col-span-2/.test(panelHeroSrc)
+    && /hidden[^"]*sm:block/.test(panelHeroSrc),
+    'PanelHero در موبایل فشرده است: آمار سه‌تاییِ تک‌ردیفه بدون ستونِ دوبل، با زیرعنوانِ پنهان در موبایل');
+  const stickyIdentitySrc = read(path.join(SRC, 'app', 'admin', 'students', 'profile', 'StickyIdentityHeader.tsx'));
+  ok(/lg:sticky/.test(stickyIdentitySrc) && !/className="sticky /.test(stickyIdentitySrc),
+    'نوار هویت پرونده در موبایل چسبان نیست (فقط lg) تا روی فرم شناور نماند');
+  const reportsSrcMobile = read(path.join(SRC, 'app', 'admin', 'reports', 'ReportsClient.tsx'));
+  ok(/lg:sticky lg:top-\[var\(--app-header-h\)\]/.test(reportsSrcMobile),
+    'نوار عملیات گزارش‌ها در موبایل چسبان نیست (فقط lg)');
+  ok(/max-width:\s*1023\.98px[\s\S]*thead\.sticky[\s\S]*position:\s*static/.test(mobileTables),
+    'سرستون‌های دستیِ چسبان جداول در کمتر از lg غیرچسبان می‌شوند تا زیر هدر پرتال خفه/شناور نشوند');
 
   // P0-4: فقط یک قاعدهٔ کف تایپوگرافی (بدون !important موازی)
   const floors = globals.match(/@media[^{]*min-width:\s*1024px[^{]*\{[\s\S]*?text-(2xs|3xs)[\s\S]*?\n\}/g) ?? [];

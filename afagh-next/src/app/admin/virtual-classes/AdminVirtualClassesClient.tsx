@@ -115,10 +115,10 @@ export default function AdminVirtualClassesClient({ terms, initialRows, initialE
  const st = statusLabel(r);
  return (
  <tr key={r.id} className="text-center border-t border-slate-200">
- <td className="p-2.5 text-right font-extrabold text-slate-900">
+ <th scope="row" className="p-2.5 text-right font-extrabold text-slate-900">
  <span className="font-mono text-2xs text-indigo-900 ml-1">{r.courseCode}</span>
  {r.courseTitle}
- </td>
+ </th>
  <td className="p-2.5 font-bold">{r.professorName || '—'}</td>
  <td className="p-2.5">{r.termTitle || '—'}</td>
  <td className="p-2.5">{faNum(r.groupNumber)}</td>

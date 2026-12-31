@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync } from 'crypto';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii, piiUserFields, userNcBlindIndex } from '@/lib/pii';
 import {
   academic_terms, course_offerings, courses, curriculum_courses, curriculum_tracks, curriculum_versions, degree_level_configs,
   departments, educational_regulations, enrollments, faculties, financial_clearances,
@@ -66,10 +67,19 @@ const TX_TYPE: Record<string, string> = {
   'پرداخت': 'CREDIT', 'واریز': 'CREDIT', 'credit': 'CREDIT', 'برگشت': 'CREDIT',
 };
 
-/** هش رمز عبور با همان قالب salt:scrypt(password) — سازگار با src/lib/auth.ts */
+/**
+ * هش رمز عبور با قالب تازهٔ auth.ts (`v2:N:r:p:salt:hash`، کف OWASP N=131072) —
+ * اگر env سفارشی بدهد، همان N (با کف OWASP) استفاده می‌شود؛ هش‌های تولیدشده
+ * با این تابع با verifyPasswordِ auth.ts سازگارند.
+ */
+function scryptNFromEnv(): number {
+  const raw = Number(process.env.AFAGH_SCRYPT_N || 131072);
+  return Number.isInteger(raw) && raw >= 131072 && raw <= 1048576 ? raw : 131072;
+}
 function hashDefault(password: string): string {
+  const N = scryptNFromEnv();
   const salt = randomBytes(16).toString('hex');
-  return `${salt}:${scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }).toString('hex')}`;
+  return `v2:${N}:8:1:${salt}:${scryptSync(password, salt, 32, { N, r: 8, p: 1, maxmem: 1024 * 1024 * 1024 }).toString('hex')}`;
 }
 
 /**
@@ -319,9 +329,13 @@ export async function dryRun(entity: Entity, tables: Table[], fileName: string, 
   const codes = rows.map(r => String(r.studentCode ?? ''));
 
   if (entity === 'student') {
-    const exUsers = await db.select({ c: users.nationalCode }).from(users).where(inArray(users.nationalCode, rows.map(r => String(r.nationalCode))));
+    const ncList = rows.map(r => String(r.nationalCode));
+    const ncBlinds = ncList.map((c) => userNcBlindIndex(c)).filter((b): b is string => !!b);
+    const exUsers = ncBlinds.length
+      ? await db.select({ cEnc: users.nationalCodeEnc }).from(users).where(inArray(users.nationalCodeBlindIndex, ncBlinds))
+      : [];
     const exStudents = await db.select({ c: students.studentCode }).from(students).where(inArray(students.studentCode, codes));
-    const u = new Set(exUsers.map(x => x.c)); const s = new Set(exStudents.map(x => x.c));
+    const u = new Set(exUsers.map(x => decryptPii(x.cEnc))); const s = new Set(exStudents.map(x => x.c));
     for (const r of rows) {
       const dup = u.has(String(r.nationalCode)) || s.has(String(r.studentCode));
       if (dup) { report.existing++; report.warnings.push({ row: 0, msg: `${r.studentCode} از قبل موجود است — نادیده گرفته می‌شود.` }); }
@@ -502,7 +516,7 @@ export async function commit(
       const res = await db.transaction(async tx => {
         let userCreated = false;
         let [u] = await tx.insert(users).values({
-          nationalCode: String(r.nationalCode), firstName: String(r.firstName), lastName: String(r.lastName),
+          ...piiUserFields(String(r.nationalCode)), firstName: String(r.firstName), lastName: String(r.lastName),
           birthCertNo: r.birthCertNo as string | null, birthCertSeries: r.birthCertSeries as string | null,
           placeOfBirth: r.placeOfBirth as string | null, placeOfIssue: r.placeOfIssue as string | null,
           birthDate: (r.birthDate as Date | null) ?? null, fatherName: r.fatherName as string | null,
@@ -512,7 +526,10 @@ export async function commit(
           mustChangePassword: 1,                        // اولین ورود → تغییر اجباری رمز
         }).onConflictDoNothing().returning({ id: users.id });
         if (!u) {
-          [u] = await tx.select({ id: users.id }).from(users).where(eq(users.nationalCode, String(r.nationalCode))).limit(1);
+          const rowBlind = userNcBlindIndex(String(r.nationalCode));
+          [u] = await tx.select({ id: users.id }).from(users).where(rowBlind
+            ? eq(users.nationalCodeBlindIndex, rowBlind)
+            : sql`1 = 0`).limit(1);
           if (r.photoFile) {
             await tx.update(users).set({ photoFileName: String(r.photoFile) })
               .where(and(eq(users.id, u.id), isNull(users.photoFileName)));
@@ -814,7 +831,10 @@ export async function commit(
       const nc = r.nationalCode as string | null;
       let userId: number | null = null;
       if (nc) {
-        const [exU] = await db.select({ id: users.id }).from(users).where(eq(users.nationalCode, nc)).limit(1);
+        const ncBlind = userNcBlindIndex(nc);
+        const [exU] = await db.select({ id: users.id }).from(users).where(ncBlind
+          ? eq(users.nationalCodeBlindIndex, ncBlind)
+          : sql`1 = 0`).limit(1);
         if (exU) {
           const [alreadyStaff] = await db.select({ id: staff.id }).from(staff).where(eq(staff.userId, exU.id)).limit(1);
           if (alreadyStaff) {
@@ -827,7 +847,7 @@ export async function commit(
           // 🔐 رمز یکبارمصرف تصادفی — دیگر از کد ملی مشتق نمی‌شود
           const oneTimePassword = randomOneTimePassword();
           const [nu] = await db.insert(users).values({
-            nationalCode: nc, firstName: String(r.firstName), lastName: String(r.lastName),
+            ...piiUserFields(nc), firstName: String(r.firstName), lastName: String(r.lastName),
             ...identityOf(r),
             passwordHash: hashDefault(oneTimePassword),
             mustChangePassword: 1,           // اولین ورود → تغییر اجباری رمز
@@ -840,13 +860,16 @@ export async function commit(
         // بدون کد ملی: شناسهٔ جایگزینِ رزروشده تا ستون NOT NULL پر شود و
         // در عین حال هرگز با هویت واقعی کسی ادغام نشود.
         const placeholder = ('9' + staffCode.replace(/\D/g, '').padStart(9, '0')).slice(0, 10);
-        const [clash] = await db.select({ id: users.id }).from(users).where(eq(users.nationalCode, placeholder)).limit(1);
+        const placeholderBlind = userNcBlindIndex(placeholder);
+        const [clash] = await db.select({ id: users.id }).from(users).where(placeholderBlind
+          ? eq(users.nationalCodeBlindIndex, placeholderBlind)
+          : sql`1 = 0`).limit(1);
         if (clash) {
           report.errors.push({ row: 0, msg: `استاد ${staffCode} بدون کد ملی است و شناسهٔ جایگزین «${placeholder}» قبلاً استفاده شده — کد ملی را در فایل کامل کنید.` });
           continue;
         }
         const [nu] = await db.insert(users).values({
-          nationalCode: placeholder, firstName: String(r.firstName), lastName: String(r.lastName),
+          ...piiUserFields(placeholder), firstName: String(r.firstName), lastName: String(r.lastName),
           ...identityOf(r),
           passwordHash: hashDefault(randomOneTimePassword()),   // ورود ناممکن تا اصلاح کد ملی
           mustChangePassword: 1,

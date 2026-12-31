@@ -1,7 +1,9 @@
 'use client';
+import JalaliDateTimeInput from '@/components/JalaliDateTimeInput';
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import Modal from '@/components/ui/Modal';
+import PrintButton from '@/components/PrintButton';
 import { askConfirm } from '@/lib/ui-feedback';
 
 type Msg = { text: string; kind: 'ok' | 'error' } | null;
@@ -181,7 +183,7 @@ export default function DormClient() {
  <tr><td colSpan={9} className="p-6 text-center text-slate-400">سکونتی یافت نشد.</td></tr>
  ) : rows.map((r) => (
  <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50">
- <td className="p-2 text-slate-500">{r.id}</td>
+ <th scope="row" className="p-2 font-normal text-slate-500">{r.id}</th>
  <td className="p-2 font-medium">{r.fullName || '—'}</td>
  <td className="p-2 font-mono text-xs">{r.studentCode}</td>
  <td className="p-2">{r.dormName || '—'}</td>
@@ -375,13 +377,11 @@ function DormForm({ editing, onClose, onSaved }: {
  </label>
  <label className="block text-xs text-slate-500 space-y-1">
  <span className="block">از تاریخ</span>
- <input type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)}
- className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <JalaliDateTimeInput value={validFrom ? `${validFrom}T00:00` : ''} onChange={(v) => setValidFrom(v.slice(0,10))} withTime={false} className="w-full" />
  </label>
  <label className="block text-xs text-slate-500 space-y-1">
  <span className="block">تا تاریخ</span>
- <input type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)}
- className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+ <JalaliDateTimeInput value={validTo ? `${validTo}T00:00` : ''} onChange={(v) => setValidTo(v.slice(0,10))} withTime={false} className="w-full" />
  </label>
  </div>
 
@@ -405,7 +405,7 @@ function DormForm({ editing, onClose, onSaved }: {
 function ResidenceCard({ row, onClose }: { row: DormRow; onClose: () => void }) {
  return (
  <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" dir="rtl" onClick={onClose}>
- <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4"
+ <div className="dorm-residence-card bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4"
  onClick={(e) => e.stopPropagation()}>
  <div className="border-2 border-slate-700 rounded-xl p-5 text-center space-y-2">
  <div className="font-bold text-lg text-slate-800">کارت سکونت خوابگاه</div>
@@ -434,8 +434,7 @@ function ResidenceCard({ row, onClose }: { row: DormRow; onClose: () => void }) 
  </div>
  <div className="flex justify-end gap-2">
  <button onClick={onClose} className="px-4 py-2 text-sm border border-slate-300 rounded-lg text-slate-600">بستن</button>
- <button onClick={() => window.print()}
- className="px-5 py-2 text-sm bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg">چاپ</button>
+ <PrintButton cloneSelector=".dorm-residence-card" onPrint={() => window.print()} />
  </div>
  </div>
  </div>

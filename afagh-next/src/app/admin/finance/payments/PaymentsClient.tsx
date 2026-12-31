@@ -120,7 +120,7 @@ export default function PaymentsClient({ rows, gateways }: { rows: Row[]; gatewa
               )}
               {shown.map(r => (
                 <tr key={r.id} className="border-t border-slate-100">
-                  <td className="p-2 font-mono tabular-nums whitespace-nowrap" dir="ltr">{r.id}</td>
+                  <th scope="row" className="p-2 font-mono tabular-nums whitespace-nowrap font-normal" dir="ltr">{r.id}</th>
                   <td className="p-2">{r.studentName} <span className="font-mono text-slate-500" dir="ltr">({r.studentCode ?? '—'})</span></td>
                   <td className="p-2">{r.description || '—'}</td>
                   <td className="p-2 font-bold text-end tabular-nums whitespace-nowrap" dir="ltr">{fa(r.amount)}</td>

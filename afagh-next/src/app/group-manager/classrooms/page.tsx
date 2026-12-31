@@ -148,7 +148,7 @@ export default async function ClassroomsPage({ searchParams }: { searchParams: P
       <PanelHero
         tone="teal"
         icon="🏫"
-        eyebrow="کارتابل مدیر گروه"
+        eyebrow={undefined}
         title={`کلاس‌های گروه ${dept.name}`}
         subtitle="کلاس‌هایی را ببینید که به این گروه تخصیص یافته‌اند یا در برنامهٔ هفتگی ارائه‌های گروه استفاده شده‌اند. برای تغییر جلسه، از کارتابل ارائه‌ها اقدام کنید."
         stats={[

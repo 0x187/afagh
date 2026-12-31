@@ -116,11 +116,11 @@ export default function CompliancePolicyClient({ rows, groups, context, override
  </p>
  </div>
  <div className="flex gap-2">
- <span className="text-2xs bg-slate-100 rounded-lg px-2 py-1 font-mono" dir="ltr">
+ <span className="text-2xs bg-slate-100 rounded-lg min-h-[36px] px-2 py-1 font-mono" dir="ltr">
  {context.family} / {context.level} / {context.entryYear} / U{context.universityId ?? '—'}
  </span>
  <button onClick={seed} disabled={busy === '__seed'}
- className="text-2xs font-bold px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">
+ className="text-2xs font-bold min-h-[36px] px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50">
  {busy === '__seed' ? 'در حال ایجاد…' : 'ایجاد ردیف‌های ۱۴۰۲ ارشد/دکتری'}
  </button>
  </div>
@@ -181,24 +181,24 @@ export default function CompliancePolicyClient({ rows, groups, context, override
  <div className="flex flex-wrap items-center gap-2">
  {r.kind === 'enum' ? (
  <select value={draft[r.key] ?? ''} onChange={e => setDraft({ ...draft, [r.key]: e.target.value })}
- className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white min-w-[16rem]">
+ className="border border-slate-200 rounded-lg min-h-[36px] px-2 py-1.5 text-xs bg-white min-w-[16rem]">
  {(r.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
  </select>
  ) : r.kind === 'boolean' ? (
  <select value={draft[r.key] ?? ''} onChange={e => setDraft({ ...draft, [r.key]: e.target.value })}
- className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">
+ className="border border-slate-200 rounded-lg min-h-[36px] px-2 py-1.5 text-xs bg-white">
  <option value="true">بله</option><option value="false">خیر</option>
  </select>
  ) : r.kind === 'map' ? (
  <textarea value={draft[r.key] ?? ''} onChange={e => setDraft({ ...draft, [r.key]: e.target.value })}
- rows={4} dir="ltr" className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-2xs font-mono bg-white" />
+ rows={4} dir="ltr" className="w-full border border-slate-200 rounded-lg min-h-[36px] px-2 py-1.5 text-2xs font-mono bg-white" />
  ) : (
  <input
  type={r.kind === 'number' ? 'number' : 'text'}
  min={r.min} max={r.max}
  value={draft[r.key] ?? ''}
  onChange={e => setDraft({ ...draft, [r.key]: e.target.value })}
- className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white" />
+ className="w-full border border-slate-200 rounded-lg min-h-[36px] px-2 py-1.5 text-xs bg-white" />
  )}
  </div>
 
@@ -215,12 +215,12 @@ export default function CompliancePolicyClient({ rows, groups, context, override
  )}
  <div className="flex gap-2 pt-1">
  <button onClick={() => save(r)} disabled={!changed(r) || busy === r.key}
- className="text-2xs font-bold px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40">
+ className="text-2xs font-bold min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40">
  {busy === r.key ? 'در حال ذخیره…' : 'ذخیرهٔ اورراید'}
  </button>
  {r.overrideId != null && (
  <button onClick={() => reset(r)} disabled={busy === r.key}
- className="text-2xs font-bold px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">
+ className="text-2xs font-bold min-h-[36px] px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50">
  بازگشت به پیش‌فرض قانونی
  </button>
  )}

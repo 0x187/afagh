@@ -1,6 +1,6 @@
 import { toJalaliDisplay } from '@/lib/shamsi';
 import { desc, eq, and } from 'drizzle-orm';
-import { db } from '@/db';
+import { db, withUserRls } from '@/db';
 import { degree_level_configs, notifications, payment_transactions, students, universities } from '@/db/schema';
 import FinancialTranscript from '@/components/FinancialTranscript';
 import { getStudentByUser, requireRole } from '@/lib/auth';
@@ -16,7 +16,7 @@ import { issueFinanceStatementToken } from '@/lib/verification';
 import { qrSvg } from '@/lib/qr';
 import { issueShortCode } from '@/lib/verify-short-code';
 import { faDigits } from '@/lib/calendar';
-import PrintTranscriptButton from '@/components/PrintTranscriptButton';
+
 import FinanceVerifyBlock from '@/components/FinanceVerifyBlock';
 import { DemoFinance } from '../demo-sections';
 import PaymentPanel from './PaymentPanel';
@@ -49,28 +49,30 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
   // ── دانش‌آموخته/دانشجوی چندمقطعی: هر پروندهٔ دانشجویی کارنامهٔ مالی خودش را
   //    دارد (دفتر مالی به studentId گره خورده است)، پس مقطع باید قابل انتخاب باشد
   //    و QR هر کارنامه هم همان پرونده را در خود نهفته دارد.
-  const myRecords = await db
-    .select({
+  const myRecords = await withUserRls(user.id, (tx) =>
+    tx.select({
       id: students.id,
       studentCode: students.studentCode,
       status: students.status,
       degreeTitle: degree_level_configs.title,
       entryYear: students.entryYear,
     })
-    .from(students)
-    .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
-    .where(eq(students.userId, user.id))
-    .orderBy(desc(students.entryYear), desc(students.id));
+      .from(students)
+      .leftJoin(degree_level_configs, eq(degree_level_configs.id, students.degreeLevelId))
+      .where(eq(students.userId, user.id))
+      .orderBy(desc(students.entryYear), desc(students.id)),
+  );
 
   const sp = await searchParams;
   const wantedRecordId = Number(sp?.record ?? 0) || 0;
   let active = picked;
   if (wantedRecordId && wantedRecordId !== picked.id && myRecords.some(r => r.id === wantedRecordId)) {
-    const [alt] = await db
-      .select()
-      .from(students)
-      .where(and(eq(students.id, wantedRecordId), eq(students.userId, user.id)))
-      .limit(1);
+    const [alt] = await withUserRls(user.id, (tx) =>
+      tx.select()
+        .from(students)
+        .where(and(eq(students.id, wantedRecordId), eq(students.userId, user.id)))
+        .limit(1),
+    );
     if (alt) active = alt;
   }
   const me = active;
@@ -85,11 +87,13 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
   }
 
   const [fin, notifyRows, remindDaysRaw, scope] = await Promise.all([
-    getStudentFinance(me.id),
-    db.select().from(notifications)
-      .where(eq(notifications.userId, user.id))
-      .orderBy(desc(notifications.id))
-      .limit(30),
+    getStudentFinance(me.id, { userId: user.id }),
+    withUserRls(user.id, (tx) =>
+      tx.select().from(notifications)
+        .where(eq(notifications.userId, user.id))
+        .orderBy(desc(notifications.id))
+        .limit(30),
+    ),
     getSetting('CHEQUE_REMIND_DAYS'),
     getTermScope(me.universityId),
   ]);
@@ -118,8 +122,8 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
     paymentTermId
       ? evaluateEnrollmentPaymentPolicy({ studentId: me.id, termId: paymentTermId, universityId: me.universityId }).catch(() => null)
       : Promise.resolve(null),
-    db
-      .select({
+    withUserRls(user.id, (tx) =>
+      tx.select({
         id: payment_transactions.id,
         createdAt: payment_transactions.createdAt,
         amount: payment_transactions.amount,
@@ -129,11 +133,11 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
         authority: payment_transactions.authority,
         description: payment_transactions.description,
       })
-      .from(payment_transactions)
-      .where(eq(payment_transactions.studentId, me.id))
-      .orderBy(desc(payment_transactions.id))
-      .limit(20)
-      .catch(() => []),
+        .from(payment_transactions)
+        .where(eq(payment_transactions.studentId, me.id))
+        .orderBy(desc(payment_transactions.id))
+        .limit(20),
+    ).catch(() => []),
   ]);
 
   const transcript = selectedTerm
@@ -250,9 +254,7 @@ export default async function StudentFinancePage({ searchParams }: { searchParam
           <h1 className="font-extrabold text-slate-800 text-base sm:text-lg"><span aria-hidden="true">💳</span> امور مالی من</h1>
           <p className="text-xs text-slate-500 mt-1">کارنامهٔ مالی ترم‌به‌ترم، چک‌ها و وام‌ها</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <PrintTranscriptButton orientation="portrait" />
-        </div>
+
       </div>
 
       {/* ═══ پرداخت آنلاین شهریه + وضعیت قفل انتخاب واحد ═══ */}

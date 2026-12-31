@@ -157,7 +157,7 @@ export default function CurriculumAssignTab() {
  ? 'این ارائه برای هر دو نیمسال ورود اعلام شده — برای جدا کردن کلیک کنید'
  : 'اگر ورودی بهمن این درس کم‌جمعیت است، با ورودی مهر همان ترم یک کلاس بگیرد'
  }
- className={`mt-1 block w-full px-1.5 py-0.5 rounded text-[9px] font-black transition ${
+ className={`mt-1 block w-full px-1.5 py-0.5 rounded text-[12px] font-black transition ${
  demand.cohortMerged
  ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200'
  : 'bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200'
@@ -204,7 +204,7 @@ export default function CurriculumAssignTab() {
  +
  </button>
  </div>
- <div className="text-[9px] font-bold text-slate-500 mt-0.5">
+ <div className="text-[12px] font-bold text-slate-500 mt-0.5">
  {faNum(demand.groupsCount)} گروه · {faNum(demand.enrolledCount)} دانشجو
  </div>
  {suggestedGroups !== demand.groupsCount && (
@@ -212,7 +212,7 @@ export default function CurriculumAssignTab() {
  type="button"
  onClick={() => handleUpdateCourseGroupsCount(demand.id, suggestedGroups)}
  title={`بر اساس ${faNum(Math.max(demand.enrolledCount, demand.capacity))} دانشجو ÷ ${faNum(40)} نفر در هر گروه`}
- className="mt-1 px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[9px] font-black whitespace-nowrap"
+ className="mt-1 px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[12px] font-black whitespace-nowrap"
  >
  
  <span aria-hidden="true">💡</span> پیشنهاد: {faNum(suggestedGroups)} گروه
@@ -246,13 +246,13 @@ export default function CurriculumAssignTab() {
  {/* ⭐ پیشنهاد استاد — فقط نمایش؛ انتخاب خودکار انجام نمیشود */}
  {topSuggestion && (
   demand.preferredProfId === topSuggestion.profId ? (
-  <span className="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9px] font-black whitespace-nowrap">
+  <span className="inline-block px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-[12px] font-black whitespace-nowrap">
   
   <span aria-hidden="true">✅</span> همان پیشنهاد
   </span>
   ) : (
   <span
-  className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black whitespace-nowrap"
+  className="inline-block px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[12px] font-black whitespace-nowrap"
   title="بر اساس سابقهٔ تدریس همین درس + آخرین نمرهٔ ارزشیابی، بدون احتساب استادی که از سقف بارش رد میشود"
   >
   
@@ -339,7 +339,7 @@ export default function CurriculumAssignTab() {
 
  {/* Weighting Slider */}
  <div className="pt-1 border-t border-purple-200/50">
- <div className="flex items-center justify-between text-[9px] font-bold text-slate-600 mb-0.5">
+ <div className="flex items-center justify-between text-[12px] font-bold text-slate-600 mb-0.5">
   <span>سهم‌بندی مدیر گروه:</span>
   <span>{faNum((demand.theoryWeightRatio || 0.7) * 100)}٪ تئوری / {faNum((demand.labWeightRatio || 0.3) * 100)}٪ عملی</span>
  </div>
@@ -363,7 +363,7 @@ export default function CurriculumAssignTab() {
  isOverQuota ? 'bg-rose-100 text-rose-900 border border-rose-300' : 'bg-emerald-100 text-emerald-900'
  }`}>
  <span>{faNum(profLoad)} از {faNum(assignedProf.maxWeeklyUnits)} واحد</span>
- {isOverQuota && <span className="block text-[9px] font-black text-rose-700 mt-0.5"><span aria-hidden="true">⚠️</span> تجاوز از سقف مجاز!</span>}
+ {isOverQuota && <span className="block text-[12px] font-black text-rose-700 mt-0.5"><span aria-hidden="true">⚠️</span> تجاوز از سقف مجاز!</span>}
  </div>
  ) : (
  <div className="space-y-1 text-3xs font-bold">

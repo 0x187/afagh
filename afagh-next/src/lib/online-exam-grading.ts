@@ -48,10 +48,14 @@ function keyOf(snapshot: QuestionSnapshot): AnswerKey | null {
   return snapshot.answerKey ?? null;
 }
 
+const negativeOf = (snapshot: QuestionSnapshot): number =>
+  Math.max(0, Number(snapshot.negativeScore ?? 0) || 0);
+
 /** تصحیح یک سؤال. */
 export function gradeQuestion(input: GradeQuestionInput): GradeResult {
   const { snapshot, answer, maxScore } = input;
   const key = keyOf(snapshot);
+  const negative = negativeOf(snapshot);
 
   switch (snapshot.type) {
     case 'MCQ_SINGLE':
@@ -64,7 +68,7 @@ export function gradeQuestion(input: GradeQuestionInput): GradeResult {
         correctLabels: key.correctLabels,
         selected,
         score: maxScore,
-        negativeScore: 0,
+        negativeScore: negative,
         partialCreditMode: snapshot.partialCreditMode ?? 'PROPORTIONAL',
       });
       return { score: r.score, needsManual: false, correct: r.correct };
@@ -75,7 +79,7 @@ export function gradeQuestion(input: GradeQuestionInput): GradeResult {
       const truth = key.correctLabels.includes('TRUE');
       const raw = choiceLabels(answer)[0] ?? null;
       if (raw == null) return zero();
-      const r = scoreTrueFalse({ correct: truth, answer: raw, score: maxScore });
+      const r = scoreTrueFalse({ correct: truth, answer: raw, score: maxScore, negativeScore: negative });
       return { score: r.score, needsManual: false, correct: r.correct };
     }
 
@@ -89,6 +93,7 @@ export function gradeQuestion(input: GradeQuestionInput): GradeResult {
         answer: value,
         score: maxScore,
         caseSensitive: key.caseSensitive ?? false,
+        negativeScore: negative,
       });
       return { score: r.score, needsManual: false, correct: r.correct };
     }
@@ -99,6 +104,7 @@ export function gradeQuestion(input: GradeQuestionInput): GradeResult {
       if (!value.trim()) return zero();
       const r = scoreNumeric({
         accepted: key.accepted, tolerance: key.tolerance, answer: value, score: maxScore,
+        negativeScore: negative,
       });
       return { score: r.score, needsManual: false, correct: r.correct };
     }
@@ -106,14 +112,14 @@ export function gradeQuestion(input: GradeQuestionInput): GradeResult {
     case 'MATCHING': {
       if (!key || key.kind !== 'MATCH') return manual();
       if (!answer || answer.kind !== 'MATCH') return zero();
-      const r = scoreMatching({ pairs: key.pairs, answer: answer.pairs, score: maxScore });
+      const r = scoreMatching({ pairs: key.pairs, answer: answer.pairs, score: maxScore, negativeScore: negative });
       return { score: r.score, needsManual: false, correct: r.correct };
     }
 
     case 'ORDERING': {
       if (!key || key.kind !== 'ORDER') return manual();
       if (!answer || answer.kind !== 'ORDER') return zero();
-      const r = scoreOrdering({ order: key.order, answer: answer.order, score: maxScore });
+      const r = scoreOrdering({ order: key.order, answer: answer.order, score: maxScore, negativeScore: negative });
       return { score: r.score, needsManual: false, correct: r.correct };
     }
 
@@ -165,8 +171,10 @@ export function gradeAttempt(
   answers: ReadonlyMap<number, StudentAnswer | null | undefined>,
 ): GradeAttemptResult {
   const items = questions.map(q => {
+    const isDescription = q.snapshot.type === 'DESCRIPTION';
     const g = gradeQuestion({ snapshot: q.snapshot, answer: answers.get(q.questionId), maxScore: q.maxScore });
-    return { questionId: q.questionId, max: q.maxScore, score: g.score, needsManual: g.needsManual, correct: g.correct };
+    // سؤال «توضیح» نمره ندارد و نباید به مخرج نمره (max) اضافه شود.
+    return { questionId: q.questionId, max: isDescription ? 0 : q.maxScore, score: isDescription ? 0 : g.score, needsManual: isDescription ? false : g.needsManual, correct: g.correct };
   });
 
   let score = 0;

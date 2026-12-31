@@ -2,6 +2,7 @@ import 'server-only';
 import { cityTitle, type SahamInstituteCode, type GeoTitles } from './saham-maps';
 import { mapSahamClosed } from './codes';
 import { sahamNative, sahamBirthYear, sahamEntryYear, sahamGradTermFromDate, type RawStudent } from './student-rows';
+import { decryptPii } from '@/lib/pii';
 
 /**
  * گزارش دانش‌آموختگان سهام (2-Graduate.xlsx):
@@ -103,7 +104,7 @@ export function toSahamGraduateRow(
     m('gender', r.gender),
     r.fatherName ?? '',
     r.birthCertNo ?? '',
-    r.nationalCode ?? '',
+    decryptPii(r.nationalCodeEnc) || '',
     m('marital', r.maritalStatus),
     m('religion', r.religion),
     sahamBirthYear(r.birthDate),
@@ -130,7 +131,7 @@ export function toSahamGraduateRow(
 
 export function toSahamMilitaryRow(r: RawStudent): string[] {
   return [
-    r.nationalCode ?? '',
+    decryptPii(r.nationalCodeEnc) || '',
     r.studentCode,
     r.firstName ?? '',
     r.lastName ?? '',

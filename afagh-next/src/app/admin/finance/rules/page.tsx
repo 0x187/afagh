@@ -7,6 +7,7 @@ import {
 } from '@/db/schema';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { getLeaveWithdrawalRules } from '@/lib/leave-tuition';
+import SubHeader from '@/components/SubHeader';
 import RulesClient from './RulesClient';
 
 export const dynamic = 'force-dynamic';
@@ -66,16 +67,11 @@ export default async function FinanceRulesPage() {
   return (
     <div className="space-y-4" dir="rtl">
       {/* ── سربرگ premium ── */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-4 text-white shadow-lg print:hidden sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">⚙️</span> تعاریف موتور مالی</h1>
-            <p className="mt-1 text-xs text-emerald-50/90">
-              انواع تخفیف شهریه، بنیاد‌های حامی، فرمول‌ها، ضریب افزایشی نیمسال و مبالغ موضوعی
-            </p>
-          </div>
-        </div>
-      </div>
+      <SubHeader
+        titleLevel={1}
+        title={<><span aria-hidden="true">⚙️</span> تعاریف موتور مالی</>}
+        subtitle="انواع تخفیف شهریه، بنیاد‌های حامی، فرمول‌ها، ضریب افزایشی نیمسال و مبالغ موضوعی"
+      />
 
       <RulesClient
         discountTypes={discountTypes.map((d) => ({

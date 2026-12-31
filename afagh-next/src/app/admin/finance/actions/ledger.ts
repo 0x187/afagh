@@ -7,6 +7,7 @@ import { audit_logs, student_ledger, tuition_rules } from '@/db/schema';
 import { requireRole, getSessionUser } from '@/lib/auth';
 import { assertServerActionOrigin, requireStudentScope } from '@/lib/security';
 import { computeFormulaTuition } from '@/lib/finance-engine';
+import { chargeTermTuition } from '@/lib/tuition-engine';
 import { appendAudit } from '@/lib/audit';
 import { safeRials } from '@/lib/money';
 import { FINANCE, clean, intOrNull, money, num, requireStudentUni, assertRowUni, uniScopeOf, currentUni } from './shared';
@@ -291,6 +292,9 @@ export async function chargeByFormulaAction(input: {
   if (!sc.ok) return { ok: false, error: sc.error };
   const su = await requireStudentUni(input.studentId);
   if (!su.ok) return { ok: false, error: su.error };
+  if (!Number.isInteger(input.termId) || input.termId <= 0) {
+    return { ok: false, error: 'نیمسال نامعتبر است' };
+  }
 
   // 🎓 گیت شمول شهریه (ماتریس ۱): کد دورهٔ معاف شارژ فرمولی نمیگیرد
   const { tuitionAppliesForStudent } = await import('@/lib/course-modes');
@@ -299,35 +303,34 @@ export async function chargeByFormulaAction(input: {
     return { ok: false, error: `کد دوره «${ap.modeCode ?? '—'}» معاف از سیستم شهریه است؛ شارژ فرمولی انجام نشد.` };
   }
 
+  // صرفاً برای یافتن فرمول منطبق و نگهداری referenceId/title آن؛ مبلغ نهایی
+  // همیشه از سرویس شارژ یکتا (chargeTermTuition) میآید تا ضریب/موضوعی/وضعیت
+  // ویژه و قفل/idempotency یکسان با سایر مسیرها اعمال شود.
   const calc = await computeFormulaTuition(input.studentId, input.termId);
-  if (!calc.formula) return { ok: false, error: 'هیچ فرمول تخصیصی با مقطع/رشته/ورودی این دانشجو نمی‌خواند' };
-  const formula = calc.formula; // برای انتقال غیر-null به بسته‌های (closure) تراکنش
-  if (calc.total <= 0) return { ok: false, error: 'مبلغ محاسبه‌شده صفر است' };
-
-  const amount = safeRials(calc.total);
-  if (amount === null || amount <= 0) return { ok: false, error: 'مبلغ محاسبه‌شده نامعتبر است' };
+  if (!calc.formula) return { ok: false, error: 'هیچ فرمول تخصیصی با مقطع/رشته/ورودی این دانشجو نمیخواند' };
+  const formula = calc.formula;
+  if (formula.universityId !== null && formula.universityId !== su.uniId) {
+    return { ok: false, error: 'فرمول متعلق به دانشگاه دیگری است' };
+  }
 
   const user = await getSessionUser();
   try {
-    return await db.transaction(async (tx) => {
-      const [ins] = await tx.insert(student_ledger).values({
-        universityId: su.uniId,
-        studentId: input.studentId,
-        termId: input.termId,
-        transactionType: 'TUITION_CHARGE',
-        amount: String(amount),
-        description: `شهریه بر اساس فرمول «${formula.title}»`,
-        referenceId: formula.id,
-      }).returning({ id: student_ledger.id });
-      await appendAudit(tx, {
-        actorUserId: user?.id ?? null,
-        action: 'FINANCE_TUITION_CHARGED',
-        entityType: 'student_ledger',
-        entityId: ins.id,
-        details: JSON.stringify({ studentId: input.studentId, amount, formulaId: formula.id, termId: input.termId }),
-      });
-      return { ok: true, amount };
+    const res = await chargeTermTuition(input.studentId, input.termId, {
+      referenceId: formula.id,
+      formulaTitle: formula.title,
+      actorUserId: user?.id ?? null,
+      auditAction: 'FINANCE_TUITION_CHARGED_BY_FORMULA',
     });
+    if (res.skipped === 'NO_SPECIAL_RULE') {
+      return { ok: false, error: 'این نیمسال وضعیت مرخصی/انصراف دارد ولی قاعدهٔ قابلِ شارژی تعریف نشده است.' };
+    }
+    if (res.skipped === 'EXEMPT') {
+      return { ok: false, error: `کد دوره «${ap.modeCode ?? '—'}» معاف از سیستم شهریه است؛ شارژ فرمولی انجام نشد.` };
+    }
+    if (res.charged <= 0 || safeRials(res.charged) === null) {
+      return { ok: false, error: 'مبلغ محاسبهشده صفر یا نامعتبر است' };
+    }
+    return { ok: true, amount: res.charged };
   } catch (e: any) {
     return { ok: false, error: e?.message || 'خطا در شارژ شهریه' };
   }

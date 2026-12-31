@@ -19,7 +19,7 @@ export default function PrintIssuerFooter({
     <div
       className={
         className ??
-        'mt-2 border-t border-slate-300 px-3 py-1 text-[8px] text-slate-600 print:text-black'
+        'mt-2 border-t border-slate-300 px-3 py-1 text-[12px] text-slate-600 print:text-black'
       }
     >
       چاپ/صدور توسط: <span className="font-bold">{issuer.name}</span>

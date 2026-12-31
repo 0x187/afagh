@@ -132,17 +132,17 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
           ) : (
             res.exams.map((ex, i) => (
               <div key={i} className="space-y-2 rounded-2xl border border-indigo-900/40 bg-slate-950 p-3.5 transition hover:border-indigo-600">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-black text-white">{ex.courseTitle}</span>
-                  <span className="rounded-lg bg-indigo-900 px-2.5 py-0.5 font-mono text-2xs font-bold text-indigo-200">
+                  <span className="rounded-lg bg-indigo-900 px-3 py-1 font-mono text-base font-black text-indigo-100">
                     {ex.seatNumber != null ? `صندلی: ${faNum(ex.seatNumber)}` : 'صندلی: تخصیص نیافته'}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-2xs text-slate-400">
-                  <div><span aria-hidden>📅</span> تاریخ: {faNum(ex.examDate) || '—'}</div>
-                  <div><span aria-hidden>⏱️</span> ساعت: {faNum(ex.examTime)}</div>
-                  <div><span aria-hidden>🏛️</span> سالن: {ex.hallName ?? '—'}{ex.buildingName ? ` (${ex.buildingName})` : ''}</div>
-                  <div><span aria-hidden>👨‍🏫</span> استاد: {ex.professorName ?? '—'}</div>
+                <div className="grid grid-cols-2 gap-2 text-sm text-slate-200">
+                  <div><span aria-hidden>📅</span> تاریخ: <span className="font-bold">{faNum(ex.examDate) || '—'}</span></div>
+                  <div><span aria-hidden>⏱️</span> ساعت: <span className="font-bold">{faNum(ex.examTime)}</span></div>
+                  <div><span aria-hidden>🏛️</span> سالن: <span className="font-bold">{ex.hallName ?? '—'}{ex.buildingName ? ` (${ex.buildingName})` : ''}</span></div>
+                  <div><span aria-hidden>👨‍🏫</span> استاد: <span className="font-bold">{ex.professorName ?? '—'}</span></div>
                 </div>
               </div>
             ))
@@ -155,7 +155,7 @@ export default async function ExamTicketGatePage({ params }: { params: Promise<{
 
         <Link prefetch={false}
           href="/proctor"
-          className="block w-full rounded-2xl bg-indigo-600 py-3 text-center text-xs font-black text-white shadow-lg transition hover:bg-indigo-500"
+          className="block w-full rounded-2xl bg-indigo-600 py-3 text-center text-sm font-black text-white shadow-lg transition hover:bg-indigo-500"
         >
           ورود به سامانهٔ حضور و غیاب مراقبین سالن ←
         </Link>

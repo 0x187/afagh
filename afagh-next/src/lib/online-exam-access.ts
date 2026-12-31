@@ -2,9 +2,10 @@ import 'server-only';
 
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { course_offerings, online_exam_defs } from '@/db/schema';
+import { course_offerings, online_exam_defs, staff } from '@/db/schema';
 import { getStaffByUser, type SessionUser } from '@/lib/auth';
 import { canActOnUniversity } from '@/lib/university-scope';
+import { pickExamBankOwnerStaffId } from '@/lib/online-exam-wave1-policy';
 
 export const PRIVILEGED = ['ADMIN', 'EDU_EXPERT', 'VICE_EDU'];
 export const ALLOWED = [...PRIVILEGED, 'PROFESSOR'];
@@ -80,6 +81,54 @@ export async function resolveExamUniversityId(exam: {
 }
 
 export { universityMismatch } from './online-exam-scope';
+
+/**
+ * استادِ مالکِ بانکِ استخرهای یک آزمون: استاد اصلیِ ارائهٔ مبنا (وگرنه null).
+ * استخرهای تصادفی فقط از بانک همین استاد کشیده می‌شوند — هرگز از سؤالات
+ * پیش‌نویس/خصوصی همکارانِ دیگر.
+ */
+/**
+ * سیاست «بانک مشترک در درس چنداستاده» (چند استاد برای یک درس/آزمون مشترک):
+ *
+ *   ۱) بانک سؤال هر استاد خصوصی است؛ هیچ استادی بانک همکار را نمی‌بیند/ویرایش نمی‌کند.
+ *   ۲) منبع استخر تصادفی هر آزمون «بانکِ مالکِ آزمون» است:
+ *        • سازندهٔ آزمون، اگر استادِ یکی از ارائه‌های همان آزمون باشد (اصلی یا مشترک)؛
+ *        • در غیر این صورت (آزمون ساختهٔ مدیر/کارشناس یا سازندهٔ بدون نقش استادِ این درس)
+ *          استاد اصلی ارائهٔ آزمون.
+ *      این مقدار قطعی و مستقل از این است که چه کسی انتشار می‌دهد؛ پس استخر آزمون
+ *      بین دو استاد جابه‌جا نمی‌شود.
+ *   ۳) سؤال ثابت (دستی) را هر استاد فقط از بانک خودش اضافه می‌کند؛ محدودیت مالکیت
+ *      در `addExamQuestionsAction` جداگانه اعمال می‌شود.
+ */
+export async function resolveExamBankOwnerStaffId(
+  exam: { id?: number | null; offeringId: number; createdByUserId?: number | null },
+): Promise<number | null> {
+  // ۱) سازندهٔ آزمون اگر استاد یکی از ارائه‌های همین آزمون باشد
+  let creatorStaffId: number | null = null;
+  let creatorIsExamProfessor = false;
+  if (exam.createdByUserId && exam.id != null) {
+    const [creator] = await db
+      .select({ staffId: staff.id })
+      .from(staff)
+      .where(eq(staff.userId, exam.createdByUserId))
+      .limit(1);
+    if (creator) {
+      creatorStaffId = creator.staffId;
+      creatorIsExamProfessor = await professorOfExam(creator.staffId, exam.id);
+    }
+  }
+  // ۲) استاد اصلی ارائهٔ آزمون
+  const [offering] = await db
+    .select({ professorId: course_offerings.professorId })
+    .from(course_offerings)
+    .where(eq(course_offerings.id, exam.offeringId))
+    .limit(1);
+  return pickExamBankOwnerStaffId({
+    creatorStaffId,
+    creatorIsExamProfessor,
+    primaryProfessorId: offering?.professorId ?? null,
+  });
+}
 
 export { examContentLockedForPrivileged, examWindowEnded } from './online-exam-content-lock';
 

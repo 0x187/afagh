@@ -1,9 +1,11 @@
 'use client';
+import JalaliDateTimeField from '@/components/JalaliDateTimeField';
 
 import { useState, useTransition } from 'react';
 import {
   addChequeAction, addDiscountAction, addLoanAction, addSponsorshipAction,
-  chargeByFormulaAction, clearChequeAction, deleteChequeAction, deleteDiscountAction,
+  chargeByFormulaAction, chargeSpecialTermTuitionAction, previewSpecialTermChargeAction,
+  clearChequeAction, deleteChequeAction, deleteDiscountAction,
   deleteLoanAction, deleteSponsorshipAction, recordLedgerAction,
   setChequeStatusAction, setDiscountStatusAction, setLoanStatusAction,
   setSponsorshipStatusAction,
@@ -77,18 +79,27 @@ export default function FinanceStudentClient(props: {
   const { studentId, terms } = props;
   const [tab, setTab] = useState<'discount' | 'sponsor' | 'cheque' | 'loan' | 'ledger'>('discount');
   const [pending, startTransition] = useTransition();
+  const [specialTermId, setSpecialTermId] = useState<string>('');
+  const [specialPreview, setSpecialPreview] = useState<{
+    kind: 'LEAVE' | 'WITHDRAWAL'; statusTitle: string; formula: string;
+    fixed: number; variable: number; total: number;
+    units?: { theory: number; practical: number; general: number };
+  } | null>(null);
+  const [specialChecked, setSpecialChecked] = useState(false);
+  const [specialLoading, setSpecialLoading] = useState(false);
+  const [specialNotice, setSpecialNotice] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const termName = (id: number | null) =>
     id === null ? 'همهٔ ترم‌ها' : terms.find((t) => t.id === id)?.termTitle || `ترم ${id}`;
 
-  function run(fn: () => Promise<{ ok: boolean; error?: string; amount?: number }>, okText: string) {
+  function run(fn: () => Promise<{ ok: boolean; error?: string; amount?: number; text?: string }>, okText: string) {
     setMsg(null);
     startTransition(async () => {
       try {
         const r = await fn();
         setMsg(r.ok
-          ? { ok: true, text: r.amount ? `${okText} — مبلغ ${fa(r.amount)} ریال` : okText }
+          ? { ok: true, text: r.text || (r.amount ? `${okText} — مبلغ ${fa(r.amount)} ریال` : okText) }
           : { ok: false, text: r.error || 'عملیات ناموفق بود' });
       } catch (e) {
         setMsg({ ok: false, text: e instanceof Error ? e.message : 'خطای ناشناخته' });
@@ -96,12 +107,25 @@ export default function FinanceStudentClient(props: {
     });
   }
 
-  const selectedType = props.discountTypes.find((d) => d.id === Number(discountTypeId));
-  const [loanProductId, setLoanProductId] = useState<string>('');
-  const selectedLoan = props.loanProducts.find((l) => l.id === Number(loanProductId));
+  const loadSpecialPreview = async () => {
+    if (!specialTermId) return;
+    setSpecialLoading(true); setSpecialChecked(false); setSpecialPreview(null); setSpecialNotice(null);
+    try {
+      const r = await previewSpecialTermChargeAction({ studentId, termId: Number(specialTermId) });
+      if (r.ok) {
+        setSpecialPreview(r.preview ?? null);
+        setSpecialNotice(r.message ?? null);
+        setSpecialChecked(true);
+      } else setMsg({ ok: false, text: r.error || 'پیش‌نمایش ناموفق بود' });
+    } catch { setMsg({ ok: false, text: 'خطا در پیش‌نمایش فاکتور' }); }
+    finally { setSpecialLoading(false); }
+  };
   const [discountTypeId, setDiscountTypeId] = useState<string>(
     props.discountTypes[0] ? String(props.discountTypes[0].id) : ''
   );
+  const [loanProductId, setLoanProductId] = useState<string>('');
+  const selectedType = props.discountTypes.find((d) => d.id === Number(discountTypeId));
+  const selectedLoan = props.loanProducts.find((l) => l.id === Number(loanProductId));
 
   const tabs = [
     { id: 'discount', label: '🎖️ تخفیف شهریه' },
@@ -212,7 +236,7 @@ export default function FinanceStudentClient(props: {
                 <tbody>
                   {props.discounts.map((d) => (
                     <tr key={d.id} className="border-b border-slate-100 last:border-0">
-                      <td className="p-2 text-slate-800">{d.typeTitle || '—'}</td>
+                      <th scope="row" className="p-2 text-slate-800 text-right font-normal">{d.typeTitle || '—'}</th>
                       <td className="p-2 text-slate-600">{termName(d.termId)}</td>
                       <td className="p-2">{d.kind === 'PERCENT' ? `${fa(d.percent)}٪` : fa(d.amount)}</td>
                       <td className="p-2">
@@ -326,7 +350,7 @@ export default function FinanceStudentClient(props: {
                 <tbody>
                   {props.sponsorships.map((s) => (
                     <tr key={s.id} className="border-b border-slate-100 last:border-0">
-                      <td className="p-2 text-slate-800">{s.sponsorTitle || '—'}</td>
+                      <th scope="row" className="p-2 text-slate-800 text-right font-normal">{s.sponsorTitle || '—'}</th>
                       <td className="p-2 text-slate-600">{termName(s.termId)}</td>
                       <td className="p-2">{s.coverageKind === 'PERCENT' ? `${fa(s.percent)}٪` : fa(s.amount)}</td>
                       <td className="p-2 text-slate-500">{s.referenceNo || '—'}</td>
@@ -387,7 +411,7 @@ export default function FinanceStudentClient(props: {
               <label className={labelCls}>بانک<input name="bankName" className={inputCls} /></label>
               <label className={labelCls}>کد شعبه<input name="branchCode" className={inputCls} /></label>
               <label className={labelCls}>مبلغ (ریال) *<input name="amount" type="number" min={1} required className={inputCls} /></label>
-              <label className={labelCls}>تاریخ سررسید *<input name="dueDate" type="date" required className={inputCls} /></label>
+              <label className={labelCls}>تاریخ سررسید *<JalaliDateTimeField name="dueDate" defaultValue="" withTime={false} className="w-full" /></label>
               <label className={labelCls}>
                 ترم
                 <select name="termId" className={inputCls}>
@@ -416,7 +440,7 @@ export default function FinanceStudentClient(props: {
                 <tbody>
                   {props.cheques.map((c) => (
                     <tr key={c.id} className="border-b border-slate-100 last:border-0">
-                      <td className="p-2 text-slate-800">{c.chequeNo || '—'}</td>
+                      <th scope="row" className="p-2 text-slate-800 text-right font-normal">{c.chequeNo || '—'}</th>
                       <td className="p-2 text-slate-600">{c.bankName || '—'}</td>
                       <td className="p-2">{fa(c.amount)}</td>
                       {/* dueDate میلادی ISO می‌آید (`2027-01-18`) — نمایش همیشه شمسی */}
@@ -512,7 +536,7 @@ export default function FinanceStudentClient(props: {
                 <input name="amount" type="number" min={1} max={selectedLoan?.maxAmount ?? undefined} required key={selectedLoan ? `a${selectedLoan.id}` : 'amount'} defaultValue={selectedLoan?.defaultAmount || undefined} className={inputCls} />
               </label>
               <label className={labelCls}>تعداد اقساط<input name="installments" type="number" min={1} key={selectedLoan ? `i${selectedLoan.id}` : 'inst'} defaultValue={selectedLoan?.defaultInstallments ?? 1} className={inputCls} /></label>
-              <label className={labelCls}>سررسید اولین قسط<input name="firstDueDate" type="date" className={inputCls} /></label>
+              <label className={labelCls}>اولین سررسید قسط<JalaliDateTimeField name="firstDueDate" defaultValue="" withTime={false} className="w-full" /></label>
               <label className={labelCls}>
                 ترم
                 <select name="termId" className={inputCls}>
@@ -547,7 +571,7 @@ export default function FinanceStudentClient(props: {
                 <tbody>
                   {props.loans.map((l) => (
                     <tr key={l.id} className="border-b border-slate-100 last:border-0">
-                      <td className="p-2 text-slate-800">{l.productTitle || '—'}</td>
+                      <th scope="row" className="p-2 text-slate-800 text-right font-normal">{l.productTitle || '—'}</th>
                       <td className="p-2 text-slate-600">{l.lender}</td>
                       <td className="p-2 text-slate-500">{l.loanCode || '—'}</td>
                       <td className="p-2">{fa(l.amount)}</td>
@@ -653,6 +677,56 @@ export default function FinanceStudentClient(props: {
             )}
           </div>
 
+          {/* ── صدور فاکتور مرخصی / انصراف از فرمول تعریف‌شده ── */}
+          <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 space-y-2">
+            <h4 className="text-xs font-black text-indigo-900">صدور فاکتور مرخصی / انصراف</h4>
+            <p className="text-3xs text-slate-600 leading-5">
+              برای نیمسالی که وضعیت «مرخصی» یا «انصراف» دارد، فاکتور شهریه طبق فرمولِ تعریف‌شده در «تعاریف موتور مالی» صادر می‌شود (مرخصی: معمولاً فقط ثابت؛ انصراف: برحسب مقطع و نوع درس).
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className={labelCls}>نیمسال
+                <select value={specialTermId} onChange={e => setSpecialTermId(e.target.value)} className={inputCls}>
+                  <option value="">— انتخاب نیمسال —</option>
+                  {terms.map((t) => <option key={t.id} value={t.id}>{t.termTitle}</option>)}
+                </select>
+              </label>
+              <button type="button" disabled={pending || specialLoading || !specialTermId}
+                onClick={loadSpecialPreview} className="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50">
+                {specialLoading ? 'در حال محاسبه…' : 'پیش‌نمایش فاکتور'}
+              </button>
+            </div>
+            {specialNotice && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-2xs text-amber-900">
+                {specialNotice}
+              </p>
+            )}
+            {specialChecked && !specialPreview && !specialNotice && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-2xs text-amber-900">
+                این نیمسال وضعیت مرخصی/انصرافِ قابلِ شارژ ندارد (یا قاعدهٔ انصراف برای مقطع تعریف نشده است).
+              </p>
+            )}
+            {specialPreview && (
+              <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-2.5 text-2xs">
+                <div className="flex flex-wrap items-center gap-2 font-bold text-slate-800">
+                  <span className="rounded bg-indigo-100 px-2 py-0.5 text-indigo-900">{specialPreview.statusTitle}</span>
+                  <span>مبلغ فاکتور: {fa(specialPreview.total)} ریال</span>
+                </div>
+                <p className="font-mono text-3xs text-slate-600" dir="ltr">{specialPreview.formula}</p>
+                {specialPreview.units && (
+                  <p className="text-3xs text-slate-500">واحدها: نظری {fa(specialPreview.units.theory)} · عملی {fa(specialPreview.units.practical)} · عمومی {fa(specialPreview.units.general)}</p>
+                )}
+                <button type="button" disabled={pending}
+                  onClick={() => run(async () => {
+                    const r = await chargeSpecialTermTuitionAction({ studentId, termId: Number(specialTermId) });
+                    return r.ok && r.exempt
+                      ? { ok: true, text: r.message || 'فاکتور با مبلغ ۰ ریال (معاف از شهریه) ثبت شد' }
+                      : r;
+                  }, 'فاکتور مرخصی/انصراف صادر شد')} className={btnCls}>
+                  صدور / به‌روزرسانی فاکتور
+                </button>
+              </div>
+            )}
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();

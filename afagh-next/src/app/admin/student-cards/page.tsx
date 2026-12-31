@@ -5,6 +5,7 @@ import { degree_level_configs, majors, student_cards, students, users } from '@/
 import { requireRole } from '@/lib/auth';
 import { formatJalaliDate } from '@/lib/calendar';
 import { escapeLikeChars, fullNameCond, toEnDigits } from '@/lib/persian-search';
+import { decryptPii, usersNcSearchBlind } from '@/lib/pii';
 import { getNumber, getSetting } from '@/lib/settings';
 import { getCardDesigns } from '@/lib/student-card-designs';
 import { getCurrentUniversity, universityEq } from '@/lib/university-scope';
@@ -79,10 +80,13 @@ export default async function AdminStudentCardsPage({
  const conds: unknown[] = [];
  conds.push(universityEq(students.universityId, currentUniversityId));
  if (q) {
+ const qNcBlind = usersNcSearchBlind(q);
  conds.push(
  or(
  sql`${students.studentCode} ILIKE ${`%${escapeLikeChars(toEnDigits(q))}%`} ESCAPE '\\'`,
- sql`${users.nationalCode} ILIKE ${`%${escapeLikeChars(toEnDigits(q))}%`} ESCAPE '\\'`,
+ qNcBlind
+ ? eq(users.nationalCodeBlindIndex, qNcBlind)
+ : sql`1 = 0`,
  fullNameCond(users.firstName, users.lastName, q)!,
  )!,
  );
@@ -124,7 +128,7 @@ export default async function AdminStudentCardsPage({
  studentId: students.id,
  studentCode: students.studentCode,
  fullName: sql<string>`${users.firstName} || ' ' || ${users.lastName}`,
- nationalCode: users.nationalCode,
+ nationalCodeEnc: users.nationalCodeEnc,
  status: students.status,
  entryYear: students.entryYear,
  majorName: majors.name,
@@ -147,6 +151,7 @@ export default async function AdminStudentCardsPage({
  .orderBy(desc(students.id))
  .limit(PER_PAGE)
  .offset((safePage - 1) * PER_PAGE);
+ const decodedRows = rows.map((r) => ({ ...r, nationalCode: decryptPii(r.nationalCodeEnc) }));
 
  // ── آمار کلی (مستقل از صفحه و جستجو) — در Promise.all بالا آمده ──
  const stats = (statsRes.rows?.[0] ?? { total: 0, issued: 0, blocked: 0, expired: 0 }) as {
@@ -196,7 +201,7 @@ export default async function AdminStudentCardsPage({
  stats={stats}
  designs={cardDesigns.map(d => ({ id: d.id, title: d.title }))}
  defaultDesignId={defaultDesignId}
- rows={rows.map(r => ({
+ rows={decodedRows.map(r => ({
  studentId: r.studentId,
  studentCode: r.studentCode,
  fullName: r.fullName,

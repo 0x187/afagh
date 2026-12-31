@@ -11,7 +11,7 @@ import {
   type RankResult,
 } from '@/lib/student-rank-core';
 
-export type RankScope = 'major' | 'university';
+export type RankScope = 'major' | 'cohort' | 'university';
 
 export type RankSnapshot = {
   ok: true;
@@ -27,6 +27,8 @@ export type RankSnapshot = {
   };
   /** مقایسه با گروه هم‌رشته (دانشگاه + رشته + مقطع)؛ اگر رشته نامشخص باشد همان دانشگاه است. */
   major: RankResult & { scope: RankScope; label: string };
+  /** مقایسه با هم‌ورودی‌ها (دانشگاه + سال و نیمسال ورود). */
+  cohort: RankResult & { scope: RankScope; label: string };
   /** مقایسه با کل دانشگاه. */
   university: RankResult & { scope: RankScope; label: string };
 };
@@ -95,10 +97,14 @@ export async function getMyRankSnapshot(): Promise<RankSnapshot | RankSnapshotEr
     ? sql`AND s."degreeLevelId" = ${me.degreeLevelId}`
     : sql``;
 
+  const cohortFilter = sql`AND s."entryYear" = ${me.entryYear ?? 0}${me.entryTerm ? sql` AND s."entryTerm" = ${me.entryTerm}` : sql``}`;
+
   const majorGpas = await fetchGroupGpas({ universityId: me.universityId, majorFilter, degreeFilter });
+  const cohortGpas = me.entryYear ? await fetchGroupGpas({ universityId: me.universityId, majorFilter: cohortFilter, degreeFilter: sql`` }) : [];
   const uniGpas = await fetchGroupGpas({ universityId: me.universityId, majorFilter: sql``, degreeFilter: sql`` });
 
   const majorRank = computeRank(myGpa.gpa, majorGpas);
+  const cohortRank = computeRank(myGpa.gpa, cohortGpas);
   const uniRank = computeRank(myGpa.gpa, uniGpas);
 
   const hasMajorGroup = !!me.majorId;
@@ -118,6 +124,13 @@ export async function getMyRankSnapshot(): Promise<RankSnapshot | RankSnapshotEr
       ...majorRank,
       scope: 'major',
       label: hasMajorGroup ? 'هم‌رشته (همان دانشگاه/رشته/مقطع)' : 'هم‌دانشگاهی (رشته مشخص نیست)',
+    },
+    cohort: {
+      ...cohortRank,
+      scope: 'cohort',
+      label: me.entryYear
+        ? `هم‌ورودی (ورودی ${me.entryYear}${me.entryTerm ? ` نیمسال ${me.entryTerm}` : ''} همین دانشگاه)`
+        : 'هم‌ورودی (سال ورود مشخص نیست)',
     },
     university: {
       ...uniRank,

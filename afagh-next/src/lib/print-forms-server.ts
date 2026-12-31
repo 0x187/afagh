@@ -72,7 +72,7 @@ export async function loadPrintFormStudent(input: {
       firstName: users.firstName,
       lastName: users.lastName,
       fatherName: users.fatherName,
-      nationalCode: users.nationalCode,
+      nationalCodeEnc: users.nationalCodeEnc,
       birthCertNo: users.birthCertNo,
       birthCertSeries: users.birthCertSeries,
       mobile: users.mobile,
@@ -106,7 +106,7 @@ export async function loadPrintFormStudent(input: {
     lastName: row.lastName,
     fullName: `${row.firstName} ${row.lastName}`.trim(),
     fatherName: row.fatherName ?? null,
-    nationalCode: row.nationalCode ?? null,
+    nationalCode: decryptPii(row.nationalCodeEnc) || null,
     birthCertNo: row.birthCertNo ?? null,
     birthCertSeries: row.birthCertSeries ?? null,
     mobile: row.mobile ?? null,
@@ -227,9 +227,8 @@ export async function loadApplicantPrintFormStudent(input: {
   let staging:
     | {
         fullName: string | null;
-        nationalCode: string | null;
         nationalCodeEnc: string | null;
-        mobile: string | null;
+        mobileEnc: string | null;
         mappedMajorId: number | null;
         degreeLevelId: number | null;
         entryYear: number | null;
@@ -239,9 +238,8 @@ export async function loadApplicantPrintFormStudent(input: {
     [staging] = await db
       .select({
         fullName: admissions_staging.fullName,
-        nationalCode: admissions_staging.nationalCode,
         nationalCodeEnc: admissions_staging.nationalCodeEnc,
-        mobile: admissions_staging.mobile,
+        mobileEnc: admissions_staging.mobileEnc,
         mappedMajorId: admissions_staging.mappedMajorId,
         degreeLevelId: admissions_staging.degreeLevelId,
         entryYear: admissions_staging.entryYear,
@@ -258,14 +256,16 @@ export async function loadApplicantPrintFormStudent(input: {
     sub.formJson && typeof sub.formJson === 'object' ? sub.formJson : {}
   ) as Record<string, unknown>;
 
+  // raw nationalCode/mobile removed from staging (0191); backfill completed.
   const nationalCode =
     safeDecryptPii(sub.nationalCodeEnc) ||
     safeDecryptPii(staging?.nationalCodeEnc) ||
-    String(staging?.nationalCode ?? snapshot.nationalCode ?? '').trim();
+    String(snapshot.nationalCode ?? '').trim();
   const fullName = String(staging?.fullName ?? sub.fullName ?? snapshot.fullName ?? '').trim();
   const mobile =
     safeDecryptPii(sub.mobileEnc) ||
-    String(staging?.mobile ?? snapshot.mobile ?? '').trim();
+    safeDecryptPii(staging?.mobileEnc) ||
+    String(snapshot.mobile ?? '').trim();
 
   const majorId = positiveId(staging?.mappedMajorId) ?? positiveId(snapshot.majorId);
   const degreeLevelId = positiveId(staging?.degreeLevelId) ?? positiveId(snapshot.degreeLevelId);

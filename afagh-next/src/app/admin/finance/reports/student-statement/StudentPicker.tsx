@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { faId } from '@/lib/calendar';
+import SubHeader from '@/components/SubHeader';
 
 /** سطر فهرست مالی — هم‌شکل FinanceStudentRow (ساختاری؛ بدون وابستگی سرور) */
 export interface PickerStudent {
@@ -107,37 +108,16 @@ export default function StudentPicker({
 
   return (
     <div className="space-y-4 print:hidden" dir="rtl">
-      {/* ── سربرگ premium ── */}
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-l from-emerald-700 via-teal-700 to-slate-900 p-5 text-white shadow-lg">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-black sm:text-xl"><span aria-hidden="true">📄</span> صورت‌حساب / کارنامهٔ مالی دانشجو</h1>
-            <p className="mt-1 text-xs text-emerald-50/90">
-              دانشجو را جستجو کنید؛ سند رسمی ترم‌به‌ترم با امکان چاپ A4 باز می‌شود
-            </p>
-            <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-2xs font-bold">
-              
-              <span aria-hidden="true">🏛️</span> {universityTitle}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link prefetch={false}
-              href="/admin/finance/reports"
-              className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
-            >
-              
-              <span aria-hidden="true">↩️</span> مرکز گزارش‌ها
-            </Link>
-            <Link prefetch={false}
-              href="/admin/finance"
-              className="rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur transition hover:bg-white/20"
-            >
-              
-              <span aria-hidden="true">🗂️</span> کارتابل مالی
-            </Link>
-          </div>
-        </div>
-      </div>
+      <SubHeader
+        titleLevel={1}
+        eyebrow={<><span aria-hidden="true">🏛️</span> {universityTitle}</>}
+        title={<><span aria-hidden="true">📄</span> صورت‌حساب / کارنامهٔ مالی دانشجو</>}
+        subtitle="دانشجو را جستجو کنید؛ سند رسمی ترم‌به‌ترم با امکان چاپ A4 باز می‌شود"
+        actions={[
+          { icon: '↩️', shortLabel: 'مرکز گزارش‌ها', fullLabel: 'مرکز گزارش‌ها', href: '/admin/finance/reports', tone: 'secondary' },
+          { icon: '🗂️', shortLabel: 'کارتابل مالی', fullLabel: 'کارتابل مالی', href: '/admin/finance', tone: 'secondary' },
+        ]}
+      />
 
       {/* ── KPI ── */}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">

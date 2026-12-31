@@ -146,7 +146,7 @@ export default function GradesTab({ sourceCode, stats }: { sourceCode: string; s
  {shown.length === 0 && <tr><td colSpan={7} className="p-4 text-center text-slate-400">ردیفی با این فیلتر نیست.</td></tr>}
  {shown.slice(0, 200).map((r, i) => (
  <tr key={i} className="border-t border-slate-100">
- <td className="p-2 font-mono" dir="ltr">{r.studentCode}</td>
+ <th scope="row" className="p-2 font-mono font-normal" dir="ltr">{r.studentCode}</th>
  <td className="p-2">{r.termCode}</td>
  <td className="p-2">{r.courseTitle || r.courseCode}</td>
  <td className="p-2 font-bold">{r.legacy}</td>

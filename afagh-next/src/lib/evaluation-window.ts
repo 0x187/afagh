@@ -13,6 +13,7 @@
 import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { evaluation_periods } from '@/db/schema';
+import { formatJalaliDateTime } from '@/lib/calendar';
 
 export type EvaluationWindowReason = 'OPEN' | 'NO_PERIOD' | 'BEFORE_START' | 'AFTER_END';
 
@@ -29,16 +30,7 @@ export interface EvaluationWindowStatus {
   message: string;
 }
 
-const fmt = (d: Date | null): string => {
-  if (!d) return '—';
-  try {
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    }).format(d);
-  } catch {
-    return d.toISOString();
-  }
-};
+const fmt = (d: Date | null): string => formatJalaliDateTime(d);
 
 /**
  * وضعیت پنجرهٔ ارزشیابی برای یک ارائهٔ درس (term + university).

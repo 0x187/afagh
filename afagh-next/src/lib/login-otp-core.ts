@@ -42,13 +42,22 @@ export const LOGIN_OTP_RATE_MSG = 'تعداد تلاش‌ها بیش از حد �
 /**
  * کلید HMAC — از راز مشترک سیستم ولی با پسوند زمینهٔ اختصاصی ساخته می‌شود
  * تا کد ورود با کد بازیابی رمز قابل‌تعویض نباشد.
+ *
+ * در production بدون `AFAGH_OTP_SECRET`/`TICKET_TOKEN_SECRET` **fail-closed**
+ * است (همان الگوی `otp.ts`): کلید ثابت یعنی هرکس سورس را دارد کدهای ورود را
+ * جعل می‌کند. مصرف‌کننده‌ها (`requestLoginOtp`/`loginWithOtp`) خطا را به
+ * پاسخ عمومی تبدیل می‌کنند.
  */
 function otpKey(): string {
   const base =
     (process.env.AFAGH_OTP_SECRET ?? '').trim() ||
-    (process.env.TICKET_TOKEN_SECRET ?? '').trim() ||
-    'afagh';
-  return `${base}:login-otp:v1`;
+    (process.env.TICKET_TOKEN_SECRET ?? '').trim();
+  if (base) return `${base}:login-otp:v1`;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('[login-otp] AFAGH_OTP_SECRET یا TICKET_TOKEN_SECRET در production ست نشده است — ورود با OTP متوقف شد (fail-closed).');
+  }
+  console.error('⚠ [login-otp] راز OTP ست نشده است — از مقدار توسعه استفاده می‌شود (فقط محیط محلی).');
+  return 'afagh-dev-login-otp-key:login-otp:v1';
 }
 
 /** کد ۶ رقمی تصادفی (ارقام انگلیسی؛ صفرهای پیشرو حفظ می‌شوند) */

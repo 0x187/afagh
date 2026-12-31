@@ -2,6 +2,7 @@
 
 // گام ۴: گذار فاز، تأمین گروه و پیشنهاد هوشمند موتور
 import { useState } from 'react';
+import SubHeader from '@/components/SubHeader';
 import { usePlanning } from '../PlanningProvider';
 import { faNum, DAY_NAMES, PHASE_LABELS, AUTO_SCHEDULE_MODELS } from '../planning-core';
 import { allocateRoomQuotasAction } from '../actions';
@@ -50,47 +51,42 @@ export default function SmartAssignTab() {
 
  return (
  <div className="space-y-5">
- <div className="bg-gradient-to-r from-indigo-900 via-indigo-950 to-slate-950 text-white rounded-2xl p-4 sm:p-5 space-y-3 border border-indigo-700/50">
- <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
- <div className="space-y-1">
- <h2 className="font-extrabold text-sm sm:text-base">
- 
- <span aria-hidden="true">🧠</span> پیشنهاد هوشمند موتور زمان‌بندی (واقعی — روی سرور)
- </h2>
- <p className="text-xs text-indigo-200 leading-relaxed">
- اسلات‌های پیشنهادی از روی <b>درٔ دسترس بودنِ اعلام‌شدهٔ استاد</b> (پنل استاد)، <b>اشغال واقعی سالن‌ها</b>،
- <b>زونینگ دانشکده</b> و <b>تناسب ظرفیت</b> محاسبه می‌شوند. ثبت هر پیشنهاد = درج واقعی
- offering + schedule + استاد در پایگاه داده (تراکنشی + قفل + audit).
- </p>
- </div>
- <div className="flex items-center gap-2">
- <button
- onClick={() => handleSuggestForDemand(suggestedDemandId ?? displayedDemands[0]?.id ?? 0)}
- disabled={suggestLoading || !displayedDemands.length}
- className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition shadow flex items-center gap-1.5 disabled:opacity-50"
- >
- <span>{suggestLoading ? <><span aria-hidden="true">{"⏳"}</span>{" در حال محاسبه…"}</> : <><span aria-hidden="true">{"⚡"}</span>{" دریافت پیشنهاد موتور"}</>}</span>
- </button>
- <button
- onClick={handleRunHealth}
- disabled={healthLoading || !selectedTermId}
- className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-extrabold transition border border-white/20 disabled:opacity-50"
- >
- <span>{healthLoading ? <><span aria-hidden="true">{"⏳"}</span>{" …"}</> : <><span aria-hidden="true">{"🩺"}</span>{" عارضه‌یابی برنامه (Health)"}</>}</span>
- </button>
- </div>
- </div>
+ <SubHeader
+  titleLevel={1}
+  printHidden={false}
+  title={<><span aria-hidden="true">🧠</span> پیشنهاد هوشمند موتور زمان‌بندی (واقعی — روی سرور)</>}
+  subtitle={<>اسلات‌های پیشنهادی از روی <b>درٔ دسترس بودنِ اعلام‌شدهٔ استاد</b> (پنل استاد)، <b>اشغال واقعی سالن‌ها</b>، <b>زونینگ دانشکده</b> و <b>تناسب ظرفیت</b> محاسبه می‌شوند. ثبت هر پیشنهاد = درج واقعی offering + schedule + استاد در پایگاه داده (تراکنشی + قفل + audit).</>}
+  controls={(
+   <div className="flex items-center gap-2">
+    <button
+     onClick={() => handleSuggestForDemand(suggestedDemandId ?? displayedDemands[0]?.id ?? 0)}
+     disabled={suggestLoading || !displayedDemands.length}
+     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-600 disabled:opacity-50"
+    >
+     <span>{suggestLoading ? <><span aria-hidden="true">{"⏳"}</span>{" در حال محاسبه…"}</> : <><span aria-hidden="true">{"⚡"}</span>{" دریافت پیشنهاد موتور"}</>}</span>
+    </button>
+    <button
+     onClick={handleRunHealth}
+     disabled={healthLoading || !selectedTermId}
+     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-extrabold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+    >
+     <span>{healthLoading ? <><span aria-hidden="true">{"⏳"}</span>{" …"}</> : <><span aria-hidden="true">{"🩺"}</span>{" عارضه‌یابی برنامه (Health)"}</>}</span>
+    </button>
+   </div>
+  )}
+ />
 
  {/* ماشین فاز‌ها — گذار واقعی (گیت انتشار در سرور) */}
- <div className="bg-white/10 rounded-xl p-3 border border-white/15 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
- <div className="flex items-center gap-2 text-xs">
- <span className="font-bold text-indigo-200">ماشین فاز برنامه‌ریزی:</span>
+ <div className="card space-y-3">
+ <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3">
+ <div className="flex items-center gap-2 text-xs flex-wrap">
+ <span className="font-bold text-slate-700 dark:text-slate-200">ماشین فاز برنامه‌ریزی:</span>
  {(['SUPPLY', 'ALLOCATION', 'REVIEW', 'PUBLISHED'] as const).map(ph => (
  <span key={ph}
  className={`px-2.5 py-1 rounded-full font-extrabold text-2xs border ${
  currentPhase === ph
  ? 'bg-amber-400 text-slate-950 border-amber-300'
- : 'bg-white/10 text-indigo-100 border-white/20'
+ : 'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
  }`}
  >
  {PHASE_LABELS[ph] ?? ph}
@@ -98,11 +94,11 @@ export default function SmartAssignTab() {
  ))}
  </div>
  <div className="flex items-center gap-2 flex-wrap">
- <span className="text-2xs text-indigo-200 font-bold">
+ <span className="text-2xs text-slate-600 font-bold dark:text-slate-300">
  تداخل سخت فعلی: {faNum(hardConflictCount)} — انتشار فقط بدون قید سخت
  </span>
  {isDeptScope ? (
- <span className="px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 text-2xs font-bold text-indigo-100">
+ <span className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-2xs font-bold text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200">
  
  <span aria-hidden="true">🔒</span> گذار فاز در اختیار مدیر آموزش است
  </span>
@@ -110,19 +106,19 @@ export default function SmartAssignTab() {
  <>
  {currentPhase === 'SUPPLY' && (
  <button onClick={() => handlePhaseTransition('ALLOCATION')} disabled={phaseBusy}
- className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-extrabold disabled:opacity-50">
+ className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold disabled:opacity-50">
  {phaseBusy ? '…' : 'تأیید تأمین ← تخصیص'}
  </button>
  )}
  {currentPhase === 'ALLOCATION' && (
  <button onClick={() => handlePhaseTransition('REVIEW')} disabled={phaseBusy}
- className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-extrabold disabled:opacity-50">
+ className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold disabled:opacity-50">
  {phaseBusy ? '…' : 'تأیید تخصیص ← بازبینی کارشناس'}
  </button>
  )}
  {currentPhase === 'REVIEW' && (
  <button onClick={() => handlePhaseTransition('PUBLISHED')} disabled={phaseBusy}
- className="px-3.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-extrabold disabled:opacity-50"
+ className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold disabled:opacity-50"
  title={hardConflictCount > 0 ? 'ابتدا تداخل‌های سخت را رفع کنید' : ''}
  >
  {phaseBusy ? '…' : <><span aria-hidden="true">{"🚀"}</span>{" انتشار برنامهٔ نهایی"}</>}
@@ -135,24 +131,24 @@ export default function SmartAssignTab() {
 
  {/* گزارش سلامت (در صورت اجرا) */}
  {health && (
- <div className="bg-emerald-50/10 border border-emerald-300/30 rounded-xl p-3 text-2xs text-emerald-100 space-y-1">
+ <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-2xs text-emerald-900 space-y-1 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200">
  <b>گزارش سلامت ترم (واقعی):</b>
  <div>• تداخل‌های پنهان استاد/سالن: {faNum(health.hiddenConflicts.length)}</div>
  <div>• عرضه در برابر تقاضا (گروه‌های کم‌عرضه): {faNum((health.supplyVsDemand ?? []).filter(x => (x.gap ?? 0) > 0).length)}</div>
  <div>• کلاس‌های مشترک بدون تخصیص: {faNum(health.unallocatedShared.length)}</div>
  <div>• سالن‌های با بهره‌وری کمتر از ۵۰٪: {faNum((health.roomShiftUsage ?? []).filter(x => x.utilization < 0.5).length)}</div>
- <div className={health.examConflicts?.hard?.length ? 'text-rose-200 font-black' : ''}>
+ <div className={health.examConflicts?.hard?.length ? 'text-rose-700 font-black dark:text-rose-300' : ''}>
  • تداخل قطعی امتحانی: {faNum(health.examConflicts?.hard?.length ?? 0)}
  {(health.examConflicts?.soft?.length ?? 0) > 0 && ` · همان‌روز (نرم): ${faNum(health.examConflicts.soft.length)}`}
  </div>
- <div className={(health.fragmentedProfessorDays?.length ?? 0) > 0 ? 'text-amber-200 font-black' : ''}>
+ <div className={(health.fragmentedProfessorDays?.length ?? 0) > 0 ? 'text-amber-700 font-black dark:text-amber-300' : ''}>
  • روز‌های استاد با ساعت خالی: {faNum(health.fragmentedProfessorDays?.length ?? 0)}
  {(health.fragmentedProfessorDays?.length ?? 0) > 0 && ` (بیشترین ${faNum(health.fragmentedProfessorDays[0].gaps)} ساعت)`}
  </div>
  {(health.examConflicts?.hard?.length ?? 0) > 0 && (
- <div className="mt-1 space-y-0.5 border-t border-rose-300/30 pt-1">
+ <div className="mt-1 space-y-0.5 border-t border-rose-200 pt-1 dark:border-rose-800">
  {health.examConflicts.hard.slice(0, 3).map((c, i) => (
- <div key={`${c.a}-${c.b}-${i}`} className="text-3xs text-rose-100">— {c.message}</div>
+ <div key={`${c.a}-${c.b}-${i}`} className="text-3xs text-rose-800 dark:text-rose-200">— {c.message}</div>
  ))}
  </div>
  )}

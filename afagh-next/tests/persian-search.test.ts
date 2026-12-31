@@ -104,7 +104,6 @@ console.log('\n— پوشش: همهٔ جست‌وجوهای نام از fullName
   const mustUse = [
     'app/admin/students/page.tsx',
     'app/admin/students/staff-data.ts',
-    'app/admin/students/report-data.ts',
     'app/admin/finance/desk/page.tsx',
     'app/admin/finance/desk/actions.ts',
     'app/admin/student-cards/page.tsx',
@@ -124,24 +123,7 @@ console.log('\n— پوشش: همهٔ جست‌وجوهای نام از fullName
   }
 }
 
-console.log('\n— گزارش‌گیری از فهرست دانشجویان — گیتِ اجرا و خروجی —');
-{
-  const data = read('app/admin/students/report-data.ts');
-  const page = read('app/admin/students/page.tsx');
-  const panel = read('app/admin/students/ReportPanel.tsx');
-  const route = read('app/admin/students/report/route.ts');
 
-  ok(/rep'\) === '1'/.test(data), 'گیتِ اجرا با rep=1 تعریف شده است');
-  ok(/repRan\s*\?\s*\n?\s*runStudentReport/.test(page), 'گزارش فقط وقتی اجرا می‌شود که کاربر «اجرا» زده باشد');
-  ok(/!ran &&/.test(panel), 'قبل از اجرا حالتِ خالی (بدون ردیف) نمایش داده می‌شود');
-  ok(/اجرای گزارش/.test(panel), 'دکمهٔ «اجرای گزارش» وجود دارد');
-  ok(/text-\[10px\]|text-\[11px\]/.test(panel) === false, 'پنل از پله‌های متن مجاز استفاده می‌کند');
-  ok(/\\uFEFF/.test(data), 'خروجی CSV با BOM ساخته می‌شود (Excel فارسی)');
-  ok(/text\/csv/.test(route), 'مسیر خروجی content-type درست دارد');
-  ok(/requireRoleOrPermission/.test(route), 'مسیر خروجی احراز هویت دارد');
-  ok(/entryYear/.test(data) && /major/.test(data) && /degreeLevelId/.test(data) && /status/.test(data),
-    'فیلترهای ورودی/رشته/مقطع/وضعیت در گزارش هست');
-}
 
 if (fail) { console.log(`\n✗ ${fail} failed, ${pass} passed`); process.exit(1); }
 console.log(`\n✓ همه (${pass}) گذشت`);

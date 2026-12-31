@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import PrintStudio from '@/components/print/PrintStudio';
 import Link from 'next/link';
 import DropCourseButton from './DropCourseButton';
+import { useWeekShowTime } from '@/lib/use-week-show-time';
 import ProfessorCalendarGrid, { type ProfessorCalendarEntry } from '../../professor/professor-calendar-grid';
 import {
   collapseCalendarEntries,
@@ -17,6 +19,7 @@ import {
   type StudentGridWeekType,
   type StudentScheduleCourse,
 } from './schedule-entries';
+import { formatJalaliDate } from '@/lib/calendar';
 
 // سازگاری عقب‌رو: مصرف‌کننده‌های قبلی همین ماژول همچنان کار می‌کنند.
 export { buildStudentCalendarEntries, studentStatusLabel, studentWeekLabel };
@@ -28,20 +31,7 @@ const faNum = (n: any) => (n === null || n === undefined ? '—' : String(n).rep
 
 function toShamsi(dStr: string | null | undefined): string {
   if (!dStr) return '—';
-  if (dStr.startsWith('13') || dStr.startsWith('14') || dStr.startsWith('۱۴') || dStr.startsWith('۱۳')) {
-    return faNum(dStr);
-  }
-  try {
-    const d = new Date(dStr);
-    if (isNaN(d.getTime())) return faNum(dStr);
-    return new Intl.DateTimeFormat('fa-IR', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(d);
-  } catch {
-    return faNum(dStr);
-  }
+  return formatJalaliDate(dStr);
 }
 
 export default function ScheduleClient({
@@ -71,23 +61,24 @@ export default function ScheduleClient({
   canDropCourses?: boolean;
 }) {
   const totalUnits = useMemo(() => courses.reduce((sum, c) => sum + c.units, 0), [courses]);
+  const { showTime, toggle: toggleShowTime } = useWeekShowTime();
+  const [studioOpen, setStudioOpen] = useState(false);
   const entries = useMemo(() => buildStudentCalendarEntries(courses), [courses]);
   const collapsed = useMemo(() => collapseCalendarEntries(entries), [entries]);
   const unscheduled = useMemo(() => courses.filter(c => c.classes.length === 0), [courses]);
   const dayOrder = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
   const mobileDays = useMemo(() => {
-    const map = new Map<string, { day: string; items: { key: string; start: string; end: string; title: string; code: string; professor: string; room: string; week: string }[] }>();
+    const map = new Map<string, { day: string; items: { key: string; start: string; end: string; title: string; professor: string; room: string; week: string }[] }>();
     for (const c of courses) {
       for (const cls of c.classes) {
         const day = cls.dayName || 'نامشخص';
         if (!map.has(day)) map.set(day, { day, items: [] });
-        const room = [cls.room, cls.building].filter(Boolean).join(' — ');
+        const room = cls.room || '';
         map.get(day)!.items.push({
           key: `${c.offeringId}-${day}-${cls.startTime}-${cls.endTime}-${cls.room}`,
           start: cls.startTime,
           end: cls.endTime,
           title: c.title,
-          code: c.code,
           professor: c.professor,
           room,
           week: cls.weekType !== 'ALL' ? studentWeekLabel(cls.weekType) : '',
@@ -102,59 +93,55 @@ export default function ScheduleClient({
     });
   }, [courses]);
 
-  const sortedExams = useMemo(() => {
-    return courses
-      .filter(c => c.exam != null)
-      .map(c => ({
-        code: c.code,
-        title: c.title,
-        group: c.group,
-        units: c.units,
-        professor: c.professor,
-        examDate: c.exam!.examDate,
-        startTime: c.exam!.startTime,
-        endTime: c.exam!.endTime,
-        room: c.exam!.room || '',
-      }))
-      .sort((a, b) => a.examDate.localeCompare(b.examDate));
-  }, [courses]);
-
   const weekFilterLabel = 'شامل همه جلسات (زوج و فرد)';
-  const printDate = new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const printDate = formatJalaliDate(new Date());
 
   return (
     <div className="print-area prof-week-print space-y-5 text-slate-800 font-sans" dir="rtl">
-      <style>{'@media print { @page { size: A4 landscape; margin: 8mm 7mm; } }'}</style>
+      <style>{'@page prof-week { size: A4 landscape; margin: 8mm 7mm; } @media print { .prof-week-print { page: prof-week; position: static !important; } }'}</style>
 
-      <div className="prof-week-print-head hidden print:block">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8pt' }}>
+      <div className="prof-week-print-head schedule-print-head hidden print:block">
+        <div className="schedule-print-row">
           {university.logoUrl ? (
-            <img src={university.logoUrl} alt="" style={{ height: '28pt', width: '28pt', objectFit: 'contain' }} />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={university.logoUrl} alt="" className="schedule-print-logo" />
           ) : null}
           <div>
-            <div className="font-extrabold">{university.title}</div>
-            <div>برنامه هفتگی — {student.name} (شماره دانشجویی <span dir="ltr">{faNum(student.studentCode)}</span> · {student.majorName} · {student.degreeTitle} ترم {faNum(student.currentTermNo)})</div>
+            <div className="schedule-print-title font-extrabold">{university.title}</div>
+            <div className="schedule-print-line">برنامه هفتگی — {student.name} (شماره دانشجویی <span dir="ltr">{faNum(student.studentCode)}</span> · {student.majorName} · {student.degreeTitle} ترم {faNum(student.currentTermNo)})</div>
           </div>
         </div>
-        <div>
+        <div className="schedule-print-meta">
           <span>نیمسال: <bdi>{term.title}</bdi>{term.termCode && !String(term.title).includes(String(term.termCode)) ? <> (کد نیمسال: {faNum(term.termCode)})</> : null}</span>
           <span> · {weekFilterLabel} · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></span>
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between bg-white p-3 rounded-2xl border border-slate-200 shadow-sm print:hidden">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-600 font-bold">
+      <div className="flex flex-row items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm print:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-xs text-slate-600 font-bold">
             برنامه هفتگی — <bdi>{term.title}</bdi>
-          </span>
+          </h1>
         </div>
 
-        <button
-          onClick={() => window.print()}
-          className="text-xs bg-indigo-700 hover:bg-indigo-800 text-white px-4 py-2 rounded-xl font-extrabold transition-all shadow-md active:scale-95 flex items-center gap-1.5"
-        >
-          <span>چاپ برنامه هفتگی</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <label className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showTime}
+              onChange={toggleShowTime}
+              className="h-4 w-4 accent-indigo-700"
+            />
+            <span className="hidden sm:inline">نمایش ساعت روی بلوک</span>
+            <span className="sm:hidden">ساعت</span>
+          </label>
+          <button
+            onClick={() => setStudioOpen(true)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-900 print:hidden"
+          >
+            <span aria-hidden="true">🖨️</span> <span>چاپ</span>
+          </button>
+        </div>
       </div>
 
       <div className="print:hidden grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 text-xs shadow-sm">
@@ -196,7 +183,7 @@ export default function ScheduleClient({
               جدول هفتگی تشکیل کلاس‌ها
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              شامل استاد، شماره کلاس فیزیکی و ساختمان هر گروه درسی
+              شامل روز و ساعت، استاد و محل کلاس هر درس
             </p>
           </div>
         </div>
@@ -232,10 +219,9 @@ export default function ScheduleClient({
                             {faNum(it.start)}–{faNum(it.end)}
                           </span>
                         </div>
-                        <p className="mt-1 text-xs text-slate-600">
-                          <span className="font-mono" dir="ltr">{it.code}</span>
-                          {it.professor ? <span> · {it.professor}</span> : null}
-                        </p>
+                        {it.professor ? (
+                          <p className="mt-1 text-xs text-slate-600">{it.professor}</p>
+                        ) : null}
                         <p className="mt-0.5 text-xs text-slate-500">
                           {it.room || 'محل کلاس ثبت نشده'}
                           {it.week ? <span className="mr-2 rounded bg-amber-50 px-1.5 py-0.5 text-2xs font-bold text-amber-800">{it.week}</span> : null}
@@ -248,9 +234,9 @@ export default function ScheduleClient({
             </div>
 
             {/* دسکتاپ/چاپ: گرید هفتگی */}
-            <div className="hidden md:block print:block overflow-x-auto -mx-2 px-2 sm:mx-0 sm:px-0">
-              <div className="min-w-[560px] sm:min-w-0">
-                <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" />
+            <div className="hidden md:block print:block overflow-x-auto print:overflow-visible -mx-2 px-2 sm:mx-0 sm:px-0 print:mx-0 print:px-0">
+              <div className="min-w-[560px] sm:min-w-0 print:min-w-0">
+                <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" showCode={false} showBuilding={false} showTime={showTime} />
               </div>
             </div>
           </>
@@ -290,7 +276,7 @@ export default function ScheduleClient({
                 <th scope="col" className="p-2 border-l border-slate-300">نوع درس</th>
                 <th scope="col" className="p-2 border-l border-slate-300">استاد درس</th>
                 <th scope="col" className="p-2 border-l border-slate-300">محل و زمان کلاس</th>
-                <th scope="col" className="p-2 border-l border-slate-300 text-center">وضعیت</th>
+                <th scope="col" className="p-2 border-l border-slate-300 text-center w-28">تاریخ و ساعت امتحان</th>
               </tr>
             </thead>
             <tbody>
@@ -346,10 +332,17 @@ export default function ScheduleClient({
                         ))
                       )}
                     </td>
-                    <td className="p-2 border-l border-slate-200 text-center">
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-3xs">
-                        {studentStatusLabel(c.status)}
-                      </span>
+                    <td className="p-2 border-l border-slate-200 text-center text-2xs font-bold leading-5">
+                      {c.exam ? (
+                        <>
+                          <span className="block whitespace-nowrap tabular-nums">{toShamsi(c.exam.examDate)}</span>
+                          <span className="block whitespace-nowrap tabular-nums text-slate-600" dir="ltr">
+                            {faNum(c.exam.startTime)}–{faNum(c.exam.endTime)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">اعلام نشده</span>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -359,57 +352,34 @@ export default function ScheduleClient({
         </div>
       </div>
 
-      <div className="print:hidden bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-        <h3 className="font-extrabold text-slate-900 text-sm">
-          برنامهٔ امتحانات پایان‌نیمسال:
-        </h3>
-
-        <div className="overflow-x-auto rounded-xl border border-slate-300">
-          <table className="w-full text-right text-xs border-collapse rt">
-            <caption className="sr-only">برنامه امتحانات پایان‌نیمسال دانشجو</caption>
-            <thead className="bg-slate-100 text-slate-800 border-b border-slate-300">
-              <tr>
-                <th scope="col" className="p-2 border-l border-slate-300 text-center w-12">ردیف</th>
-                <th scope="col" className="p-2 border-l border-slate-300 text-center w-28">تاریخ امتحان</th>
-                <th scope="col" className="p-2 border-l border-slate-300 text-center w-28">ساعت آزمون</th>
-                <th scope="col" className="p-2 border-l border-slate-300">عنوان درس</th>
-                <th scope="col" className="p-2 border-l border-slate-300 text-center w-16">گروه</th>
-                <th scope="col" className="p-2 border-l border-slate-300">استاد درس</th>
-                <th scope="col" className="p-2 border-l border-slate-300">سالن آزمون</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortedExams.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-4 text-center text-slate-400">
-                    برنامه امتحانی برای دروس این ترم ثبت نشده است.
-                  </td>
-                </tr>
-              ) : (
-                sortedExams.map((ex, idx) => (
-                  <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50">
-                    <td className="p-2 border-l border-slate-200 text-center font-bold">{faNum(idx + 1)}</td>
-                    <td className="p-2 border-l border-slate-200 text-center font-bold text-indigo-950 font-mono whitespace-nowrap tabular-nums">
-                      {toShamsi(ex.examDate)}
-                    </td>
-                    <td className="p-2 border-l border-slate-200 text-center font-bold text-slate-800 font-mono whitespace-nowrap tabular-nums">
-                      {faNum(ex.startTime)} الی {faNum(ex.endTime)}
-                    </td>
-                    <td className="p-2 border-l border-slate-200 font-extrabold text-slate-900 break-words" dir="rtl">{ex.title}</td>
-                    <td className="p-2 border-l border-slate-200 text-center font-bold">
-                      گروه {faNum(ex.group)}
-                    </td>
-                    <td className="p-2 border-l border-slate-200 break-words" dir="rtl">{ex.professor}</td>
-                    <td className="p-2 border-l border-slate-200 font-bold text-emerald-800">
-                      {ex.room || '—'}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      <PrintStudio
+        open={studioOpen}
+        onClose={() => setStudioOpen(false)}
+        title={`برنامه هفتگی — ${student.name}`}
+        orientation="landscape"
+      >
+        <div className="schedule-print-head" style={{ marginBottom: '3mm' }}>
+          <div className="schedule-print-row">
+            {university.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={university.logoUrl} alt="" className="schedule-print-logo" />
+            ) : null}
+            <div>
+              <div className="schedule-print-title font-extrabold">{university.title}</div>
+              <div className="schedule-print-line">برنامه هفتگی — {student.name} (شماره دانشجویی <span dir="ltr">{faNum(student.studentCode)}</span> · {student.majorName} · {student.degreeTitle} ترم {faNum(student.currentTermNo)})</div>
+            </div>
+          </div>
+          <div className="schedule-print-meta">
+            <span>نیمسال: <bdi>{term.title}</bdi>{term.termCode && !String(term.title).includes(String(term.termCode)) ? <> (کد نیمسال: {faNum(term.termCode)})</> : null}</span>
+            <span> · {weekFilterLabel} · تاریخ چاپ: <span suppressHydrationWarning>{printDate}</span></span>
+          </div>
         </div>
-      </div>
+        {collapsed.length === 0 ? (
+          <div className="text-center p-6 text-xs font-bold leading-6">برای دروس این نیمسال جلسهٔ قابل‌نمایشی ثبت نشده است.</div>
+        ) : (
+          <ProfessorCalendarGrid entries={collapsed} orientation="days-rows" showCode={false} showBuilding={false} showTime={showTime} />
+        )}
+      </PrintStudio>
     </div>
   );
 }

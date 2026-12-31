@@ -40,7 +40,7 @@ export default async function DocumentsPage({ embedded = false }: { embedded?: b
         <PanelHero
           tone="indigo"
           icon="📄"
-          eyebrow="کارتابل استاد"
+          eyebrow={undefined}
           title="اسناد و امضا"
           subtitle="فهرست اسناد الکترونیک شما (قرارداد / احضاریه) و وضعیت امضای دیجیتال"
         />

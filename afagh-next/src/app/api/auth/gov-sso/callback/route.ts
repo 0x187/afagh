@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { issueSessionFor } from '@/lib/auth';
-import { finishGovSso, GOV_CHOICE_COOKIE } from '@/lib/gov-sso';
+import { finishGovSso, GOV_CHOICE_COOKIE, GOV_PKCE_COOKIE } from '@/lib/gov-sso';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,31 +13,44 @@ export const dynamic = 'force-dynamic';
  *  - چند حساب       → کوکی httpOnly توکن انتخاب حساب (۵ دقیقه) + redirect به /login
  *  - هیچ حساب/خطا  → /login?e=govsso (پیام عمومی؛ بدون افشاء وجود حساب)
  */
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   const denied = url.searchParams.get('error');
+  // PKCE verifier از کوکی httpOnly مرحلهٔ start (یک‌بار مصرف — پایین پاک می‌شود)
+  const pkceVerifier = req.cookies.get(GOV_PKCE_COOKIE)?.value;
 
   const loginUrl = (query: string) => new URL(`/login${query}`, url.origin);
 
+  const clearPkce = (res: NextResponse): NextResponse => {
+    res.cookies.set(GOV_PKCE_COOKIE, '', {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/api/auth/gov-sso',
+      maxAge: 0,
+      secure: url.origin.startsWith('https'),
+    });
+    return res;
+  };
+
   // انصراف کاربر یا پاسخ ناقصِ سمت بیرونی — بدون افشاء جزئیات
   if (denied || !code || !state) {
-    return NextResponse.redirect(loginUrl('?e=govsso'));
+    return clearPkce(NextResponse.redirect(loginUrl('?e=govsso')));
   }
 
-  const out = await finishGovSso(code, state);
+  const out = await finishGovSso(code, state, pkceVerifier);
 
   switch (out.status) {
     case 'unconfigured':
       // پیکربندی برداشته شده — دکمه هم پنهان بود؛ سکوت به صفحهٔ ورود
-      return NextResponse.redirect(loginUrl(''));
+      return clearPkce(NextResponse.redirect(loginUrl('')));
 
     case 'single': {
       const { mustChange } = await issueSessionFor(out.userId);
       // حساب تازه‌پذیرش‌شده با رمز پیش‌فرض → اول تغییر رمز، بعد ورود
-      if (mustChange) return NextResponse.redirect(new URL('/change-password', url.origin));
-      return NextResponse.redirect(new URL(out.next, url.origin));
+      if (mustChange) return clearPkce(NextResponse.redirect(new URL('/change-password', url.origin)));
+      return clearPkce(NextResponse.redirect(new URL(out.next, url.origin)));
     }
 
     case 'choice': {
@@ -51,14 +64,14 @@ export async function GET(req: Request) {
         maxAge: 5 * 60,
         secure: url.origin.startsWith('https'),
       });
-      return res;
+      return clearPkce(res);
     }
 
     case 'rate_limited':
-      return NextResponse.redirect(loginUrl('?e=govsso'));
+      return clearPkce(NextResponse.redirect(loginUrl('?e=govsso')));
 
     default:
       // bad_state / exchange_failed / no_account — پیام عمومی واحد
-      return NextResponse.redirect(loginUrl('?e=govsso'));
+      return clearPkce(NextResponse.redirect(loginUrl('?e=govsso')));
   }
 }

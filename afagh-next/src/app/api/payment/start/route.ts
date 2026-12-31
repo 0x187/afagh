@@ -12,6 +12,7 @@ import { MAX_RIALS } from '@/lib/money';
 import { resolveGatewayAdapter } from '@/lib/payment-gateway';
 import { fail, internalErrorMessage, isNextRedirect, paymentLog, toEnDigits } from '../_lib/core';
 import { PAYMENT_KINDS, computePaymentPlan, type PaymentKind } from '../_lib/amount';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -160,13 +161,11 @@ export async function POST(req: NextRequest) {
       : fail('برای آغاز پرداخت آنلاین باید وارد سامانه شوید.', 401);
   }
 
-  let body: StartBody;
-  try {
-    body = (await req.json()) as StartBody;
-  } catch {
-    return fail('بدنهٔ درخواست نامعتبر است.', 400);
-  }
-  if (!body || typeof body !== 'object') return fail('بدنهٔ درخواست نامعتبر است.', 400);
+  const parsed = await parseJsonBody(req, jsonObjectSchema, {
+    message: 'بدنهٔ درخواست نامعتبر است.',
+  });
+  if (!parsed.ok) return fail('بدنهٔ درخواست نامعتبر است.', 400);
+  const body: StartBody = parsed.data;
 
   // ── اعتبارسنجی ورودی ──
   const kind = parseKind(body.kind);

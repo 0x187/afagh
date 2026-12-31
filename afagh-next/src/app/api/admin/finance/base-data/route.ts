@@ -20,6 +20,7 @@ import { getCurrentUniversity, isRealUniversityId, universityEq } from '@/lib/un
 import { assertCsrf } from '@/lib/security';
 import { ENTITY_KEYS, getEntity } from '@/lib/finance-base/entities';
 import { validateRow } from '@/lib/finance-base/validate';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 export const dynamic = 'force-dynamic';
 
@@ -200,8 +201,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'no_university' }, { status: 403 });
     }
 
-    const body = await req.json();
-    const v = validateRow(spec, body ?? {});
+    const parsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsed.ok) return parsed.response;
+    const v = validateRow(spec, parsed.data);
     if (!v.ok) return NextResponse.json({ error: 'invalid_body', errors: v.errors }, { status: 400 });
 
     const created = await db.transaction(async (tx) => {
@@ -247,8 +249,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'no_university' }, { status: 403 });
     }
 
-    const body = await req.json();
-    const v = validateRow(spec, body ?? {}, true);
+    const parsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!parsed.ok) return parsed.response;
+    const v = validateRow(spec, parsed.data, true);
     if (!v.ok) return NextResponse.json({ error: 'invalid_body', errors: v.errors }, { status: 400 });
 
     const out = await db.transaction(async (tx) => {

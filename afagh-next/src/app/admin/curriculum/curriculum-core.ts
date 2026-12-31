@@ -6,6 +6,7 @@
 import { compareCourseCode, type LogicNode } from '@/lib/curriculum-types';
 import { faIncludes } from '@/lib/persian-search';
 import { SUMMER_SEMESTER, isSummerSemester } from '@/lib/term-plan';
+import { formatJalaliDate } from '@/lib/calendar';
 import type { BankCourse, CourseRow, MajorItem, CurriculumTab, RuleRow } from './types';
 
 // ─────────────────────────── ثابت‌های نمایشی ───────────────────────────
@@ -52,9 +53,7 @@ export const TABS: { key: CurriculumTab; icon: string; label: string }[] = [
 
 export const faDate = (d: Date | string | null | undefined) => {
   if (!d) return '—';
-  const dt = d instanceof Date ? d : new Date(d);
-  if (isNaN(dt.getTime())) return String(d);
-  return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short' }).format(dt);
+  return formatJalaliDate(d);
 };
 
 export const leafCourseCodesOf = (t: LogicNode | undefined): string[] => {

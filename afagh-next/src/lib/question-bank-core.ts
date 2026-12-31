@@ -32,9 +32,10 @@ export interface BankQuestionInput {
   difficulty?: number | null;
   topicTags?: string | null;
   explanation?: string | null;
-  status?: 'DRAFT' | 'APPROVED';
+  status?: 'DRAFT' | 'APPROVED' | 'RETIRED';
   options?: BankOptionInput[];
   answerKey?: AnswerKey | null;
+  mediaJson?: unknown;
 }
 
 export type NormalizedBankQuestion = {

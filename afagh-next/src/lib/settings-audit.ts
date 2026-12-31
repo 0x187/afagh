@@ -3,6 +3,21 @@ import { db } from '@/db';
 import { system_settings } from '@/db/schema';
 import { SETTING_BY_KEY, getSetting, invalidateSettingsCache } from '@/lib/settings';
 import { appendAudit } from '@/lib/audit';
+import { encryptPii, isPiiCiphertext } from '@/lib/pii';
+
+const SECRET_AUDIT_MASK = '********';
+
+function toStoredSettingValue(def: { type?: string }, value: string): string {
+  if (def.type !== 'secret') return value;
+  if (!value) return value;
+  if (isPiiCiphertext(value)) return value;
+  return encryptPii(value);
+}
+
+function toAuditSettingValue(def: { type?: string }, value: string): string {
+  if (def.type !== 'secret') return value;
+  return value ? SECRET_AUDIT_MASK : '';
+}
 
 /**
  * ذخیرهٔ تنظیمات + ثبت ممیزی در «یک تراکنش» واحد — شکستِ ممیزی، خودِ نوشتن را
@@ -28,8 +43,15 @@ export async function saveSettingsWithAudit(
       value = def.default;
     }
     const from = await getSetting(key);
-    toWrite.push({ key, value });
-    if (value !== from) changes.push({ key, from, to: value });
+    const storedValue = toStoredSettingValue(def, value);
+    toWrite.push({ key, value: storedValue });
+    if (value !== from) {
+      changes.push({
+        key,
+        from: toAuditSettingValue(def, from),
+        to: toAuditSettingValue(def, value),
+      });
+    }
   }
   if (!toWrite.length) return 0;
 

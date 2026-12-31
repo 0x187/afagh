@@ -1,5 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { db } from '@/db';
+import { db, withUserRls } from '@/db';
 import {
   academic_terms,
   classrooms,
@@ -16,6 +16,7 @@ import {
 import { getStudentByUser, requireRole } from '@/lib/auth';
 import { getTermScope, listTermsForUniversity, termOrdinalForEntry } from '@/lib/term-scope';
 import { getCurrentUniversity } from '@/lib/university-scope';
+import { getSetting } from '@/lib/settings';
 import { assertWindowOpen } from '@/lib/term-windows';
 import ScheduleClient, { type StudentScheduleCourse } from './ScheduleClient';
 
@@ -80,11 +81,14 @@ export default async function StudentSchedulePage() {
     : [null];
   const currentUniversity = studentUniversity ? null : await getCurrentUniversity().catch(() => null);
   const universityTitle = studentUniversity?.title ?? currentUniversity?.title ?? 'دانشگاه آفاق ارومیه';
-  const logoUrl = studentUniversity?.logoUrl ?? currentUniversity?.logoUrl ?? null;
+  const logoUrl = studentUniversity?.logoUrl
+    || currentUniversity?.logoUrl
+    || (await getSetting('UNIVERSITY_LOGO').catch(() => ''))
+    || null;
 
   const studentEnrollments = term
-    ? await db
-        .select({
+    ? await withUserRls(user.id, (tx) =>
+        tx.select({
           enrollmentId: enrollments.id,
           offeringId: enrollments.offeringId,
           status: enrollments.status,
@@ -109,7 +113,8 @@ export default async function StudentSchedulePage() {
             eq(course_offerings.termId, term.id),
             inArray(enrollments.status, ['REGISTERED', 'FINALIZED', 'WAITLISTED', 'PENDING_COUNCIL'])
           )
-        )
+        ),
+      )
     : [];
 
   const offeringIds = [...new Set(studentEnrollments.map(e => e.offeringId))];
@@ -127,8 +132,8 @@ export default async function StudentSchedulePage() {
         .where(inArray(staff.id, professorIds))
       : Promise.resolve([]),
     term && offeringIds.length > 0
-      ? db
-        .select({
+      ? withUserRls(user.id, (tx) =>
+          tx.select({
           offeringId: schedules.offeringId,
           scheduleType: schedules.scheduleType,
           weekPattern: schedules.weekPattern,
@@ -147,7 +152,8 @@ export default async function StudentSchedulePage() {
             eq(course_offerings.termId, term.id),
             inArray(schedules.offeringId, offeringIds)
           )
-        )
+        ),
+      )
       : Promise.resolve([]),
   ]);
 

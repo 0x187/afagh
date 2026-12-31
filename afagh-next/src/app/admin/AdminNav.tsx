@@ -3,17 +3,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSwipeToClose } from '@/components/ui/useSwipeToClose';
+import SheetBottomGrip from '@/components/ui/SheetBottomGrip';
 import { groupedModules, navModules } from '@/lib/admin-modules';
 import { normalizeFa, faIncludes } from '@/lib/persian-search';
 import type { UniTheme } from '@/lib/university-theme';
 import Icon from '@/components/ui/Icon';
-import DensityToggle from '@/components/ui/DensityToggle';
 import ThemeToggle from '@/components/ThemeToggle';
 import { logoutAction } from '@/app/login/actions';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
 /**
- * منوی کارتابل مدیریت — دکمهٔ ثابت بالا-راست + شیت پایین در موبایل
+ * منوی کارتابل مدیریت — دکمهٔ ثابت بالا-راست + شیت بالای صفحه در موبایل
  * (الگوی یکسان با استاد/دانشجو) و سایدبار دائمی در دسکتاپ؛ با جست‌وجو.
  *
  * بازطراحیِ بصری (بدونِ تغییرِ داده، نقش یا مسیر):
@@ -43,6 +44,17 @@ const ITEM_ACTIVE =
 const TILE = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-md ring-1 ring-inset';
 const TILE_IDLE = 'bg-slate-100 text-slate-500 ring-slate-200/80 group-hover:bg-white dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700 dark:group-hover:bg-slate-700/70';
 const TILE_ACTIVE = 'bg-white text-indigo-700 ring-indigo-200 dark:bg-indigo-900/60 dark:text-indigo-200 dark:ring-indigo-700/70';
+/** مقصدهای پرتکرار شیت موبایل مدیریت — همان الگوی استاد/دانشجو (`PINNED_QUICK`):
+ * روزانه/مهلت‌دار (پروندهٔ دانشجو و میز مالی روزانه‌اند؛ آزمون آنلاین و
+ * اعتراض مهلت دارند). فقط ماژول‌هایی که کاربر مجوزشان را دارد حل و نشان
+ * داده می‌شوند؛ آیکون از رجیستری ماژول‌ها می‌آید تا با سایدبار یکی بماند. */
+const PINNED_QUICK: { href: string; label: string }[] = [
+ { href: '/admin/students', label: 'دانشجویان' },
+ { href: '/admin/online-exams', label: 'آزمون آنلاین' },
+ { href: '/admin/exam-reviews', label: 'اعتراض و بازبینی' },
+ { href: '/admin/finance/desk', label: 'میز مالی' },
+ { href: '/admin/messages', label: 'پیام‌ها' },
+];
 /* سرستونِ کوچکِ کم‌رنگ با خطِ جداکنندهٔ نازک — ۸px فاصله در بالا و پایین. */
 const SECTION =
  'mb-2 mt-2 border-t border-slate-200/80 pt-2 text-3xs font-black text-slate-500 dark:border-slate-700/70 dark:text-slate-400';
@@ -68,6 +80,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  };
  const pathname = usePathname();
  const [open, setOpen] = useState(false);
+ const swipe = useSwipeToClose(open, () => setOpen(false));
  const [q, setQ] = useState('');
  const panelRef = useRef<HTMLDivElement>(null);
  const searchInputRef = useRef<HTMLInputElement>(null);
@@ -142,16 +155,25 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  [grouped],
  );
  const searching = q.trim() !== '';
+ /* پرتکرارهای موبایل فقط از ماژول‌های مجازِ همین کاربر حل می‌شوند (همان
+    فیلتر نقش/مجوز سایدبار)؛ در جست‌وجو پنهان‌اند چون جای خود را به نتایج می‌دهند. */
+ const pinnedQuick = useMemo(
+ () => PINNED_QUICK.flatMap(p => {
+ const m = modules.find(x => x.href === p.href);
+ return m ? [{ href: p.href, label: p.label, icon: m.icon }] : [];
+ }),
+ [modules],
+ );
 
  return (
  <>
  {/* دکمهٔ ثابت بالا-راست (موبایل) */}
  <button
- onClick={() => setOpen(true)}
- aria-label={`باز کردن ${navLabel}`}
+ onClick={() => setOpen(o => !o)}
+ aria-label={open ? 'بستن منو' : `باز کردن ${navLabel}`}
  aria-haspopup="dialog"
  aria-expanded={open}
- className={`lg:hidden fixed top-3 right-3 z-40 flex min-h-[44px] items-center gap-1.5 rounded-xl ${th.badge} px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors`}
+ className={`lg:hidden fixed top-3 right-3 z-[70] flex min-h-[44px] items-center gap-1.5 rounded-xl ${th.badge} px-3 py-2 text-xs font-bold text-white shadow-lg transition-colors`}
  >
  <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
  <path d="M4 7h16M4 12h16M4 17h16" />
@@ -205,7 +227,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  })}
  <button
  type="button"
- onClick={() => setOpen(true)}
+ onClick={() => setOpen(o => !o)}
  aria-haspopup="dialog"
  aria-expanded={open}
  style={{ touchAction: 'manipulation', WebkitTapHighlightColor: 'transparent' }}
@@ -233,24 +255,29 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  <div
  ref={panelRef}
  className={`${open ? 'fixed inset-0 z-50' : 'hidden'} lg:static lg:inset-auto lg:z-auto lg:block lg:shrink-0 print:hidden`}
- {...(open ? { role: 'dialog', 'aria-modal': true as const, 'aria-label': 'منوی مدیریت' } : {})}
+ {...(open ? { role: 'dialog', 'aria-modal': true as const, 'aria-label': navLabel } : {})}
  >
  {/* پس‌زمینهٔ نیمه‌شفاف (فقط موبایل) */}
  <div className="absolute inset-0 bg-slate-950/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden />
  <aside
+ style={swipe.style}
  className={`absolute top-0 inset-x-0 flex max-h-[82dvh] flex-col overflow-hidden rounded-b-3xl bg-white text-slate-800 shadow-2xl pt-[env(safe-area-inset-top,0px)]
  lg:static lg:inset-x-auto lg:bottom-auto lg:top-auto lg:right-auto lg:min-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:max-h-[calc(100dvh_-_var(--app-header-h)_-_1.5rem)] lg:w-64 xl:w-72 lg:max-w-none lg:sticky lg:top-[var(--app-header-h)]
  lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-e1 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700`}
  >
- {/* دستگیرهٔ شیت — فقط موبایل؛ در دسکتاپ پنل سایدبار است (الگوی یکسان شیت‌ها) */}
- <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300 dark:bg-slate-600 lg:hidden" />
- {/* هدر — نوارِ رنگیِ برند (همان توکنِ `navPanel` که مدیرِ دانشگاه تنظیم می‌کند) */}
- <div className={`${th.navPanel} flex items-center justify-between gap-2 px-3 py-2.5 border-b lg:rounded-t-[15px]`}>
- <p className="flex min-w-0 items-center gap-2 text-[13px] font-extrabold">
+ {/* دستگیرهٔ شیت — فقط موبایل؛ در دسکتاپ پنل سایدبار است (الگوی یکسان شیت‌ها)؛ کشیدن به بالا شیت را می‌بندد */}
+ <div {...swipe.handleProps} className="touch-none cursor-grab active:cursor-grabbing select-none py-3.5 -mt-1 lg:hidden">
+   <div aria-hidden className="mx-auto h-[5px] w-12 shrink-0 rounded-full bg-slate-400 dark:bg-slate-500" />
+ </div>
+ {/* هدر — نوارِ رنگیِ برند (همان توکنِ `navPanel` که مدیرِ دانشگاه تنظیم می‌کند).
+     در موبایل عنوان/دکمهٔ × حذف شده‌اند: دکمهٔ سه‌خطِ شناور بالای شیت می‌ماند
+     (z-[70]) و همان با لمس دوباره شیت را می‌بندد؛ سمت راست برای آن رزرو است.
+     در دسکتاپ همان عنوانِ سایدبار سر جایش می‌ماند. */}
+ <div className={`${th.navPanel} flex items-center justify-end gap-2 border-b py-2.5 pl-3 pr-24 lg:justify-between lg:rounded-t-[15px] lg:pr-3`}>
+ <p className="hidden min-w-0 items-center gap-2 text-[13px] font-extrabold lg:flex">
  <Icon emoji="🧭" className="h-4 w-4" />
  <span className="truncate">{navLabel}</span>
  </p>
- <div className="flex items-center gap-1.5">
  <div className="flex items-center gap-1.5 lg:hidden">
  <div className="grid h-11 w-11 place-items-center rounded-xl border border-white/25 bg-white/10 transition-colors hover:bg-white/20 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-xl [&>button]:border-0 [&>button]:bg-transparent [&>button]:text-white">
  <ThemeToggle />
@@ -260,14 +287,6 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
  </button>
  </form>
- </div>
- <button
- onClick={() => setOpen(false)}
- aria-label="بستن منو"
- className="lg:hidden inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-white/80 ui-t hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
- >
- <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
- </button>
  </div>
  </div>
 
@@ -323,6 +342,35 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  </span>
  <span className="min-w-0 flex-1 truncate">داشبورد</span>
  </Link>
+
+ {/* ردیف پرتکرارها — فقط موبایل و فقط وقتی جست‌وجو فعال نیست (همان الگوی استاد/دانشجو) */}
+ {!searching && pinnedQuick.length > 0 && (
+ <div className="pb-1 lg:hidden">
+ <p className="px-3 pb-1.5 text-2xs font-black text-slate-400 dark:text-slate-500">پرتکرارها</p>
+ <div className="grid grid-cols-5 gap-1.5">
+ {pinnedQuick.map(n => {
+ const active = pathname === n.href || pathname.startsWith(n.href + '/');
+ return (
+ <Link
+ key={n.href}
+ href={n.href}
+ prefetch={false}
+ onClick={() => setOpen(false)}
+ aria-current={active ? 'page' : undefined}
+ className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition active:scale-95 ${
+ active
+ ? 'bg-indigo-700 text-white shadow-md'
+ : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200'
+ }`}
+ >
+ <span aria-hidden className="text-base leading-none">{n.icon}</span>
+ <span className="text-3xs leading-tight font-bold">{n.label}</span>
+ </Link>
+ );
+ })}
+ </div>
+ </div>
+ )}
 
  {searching ? (
  /* حالت جست‌وجو: فهرستِ تخت با نامِ دسته به‌عنوان زیرنویس (بدون prefetch) */
@@ -384,11 +432,8 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  )}
  </nav>
 
- {/* دکمهٔ راهنما + تراکمِ جدول‌های ستادی */}
+ {/* راهنمای کارتابل مدیریت */}
  <div className={`border-t ${th.navBorder} p-2 dark:border-slate-700`}>
- <div className="mb-2">
- <DensityToggle />
- </div>
  <Link
  href="/help/admin"
  prefetch={false}
@@ -401,6 +446,7 @@ export default function AdminNav({ roles, permissions, theme, mobileTools, navLa
  <span className="min-w-0 flex-1 truncate">راهنمای کاربری و PDF</span>
  </Link>
  </div>
+ <SheetBottomGrip {...swipe.handleProps} />
  </aside>
  </div>
  </>

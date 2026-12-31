@@ -19,6 +19,7 @@ const POLL_MAX_MS = 11 * 60 * 1000;
 export default function MessengerConnectClient() {
   const [channel, setChannel] = useState<string>('SOROUSH');
   const [code, setCode] = useState('');
+  const [deepLink, setDeepLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -45,6 +46,7 @@ export default function MessengerConnectClient() {
     setBusy(true);
     setMsg(null);
     setCode('');
+    setDeepLink(null);
     stopPolling();
     // ── تلاش خودکار دوباره (فقط خطای حمل‌ونقل، نه خطای منطقی) ──
     // اگر پاسخ اول در راه گم شود (شبکه/پروکسی)، کاربر نباید «حتی یک‌بار» خطا
@@ -73,7 +75,13 @@ export default function MessengerConnectClient() {
         return;
       }
       setCode(res.code);
-      setMsg({ kind: 'ok', text: `کد اتصال صادر شد (۱۰ دقیقه اعتبار). در پیام‌رسان به ${CHANNELS.find(c => c.key === channel)?.bot || 'بات'} پیام زیر را بفرستید — تأیید خودکار انجام می‌شود.` });
+      setDeepLink(res.deepLink ?? null);
+      setMsg({
+        kind: 'ok',
+        text: res.deepLink
+          ? `کد اتصال صادر شد (۱۰ دقیقه اعتبار). دکمهٔ «باز کردن در ${CHANNELS.find(c => c.key === channel)?.label || 'پیام‌رسان'}» را بزنید؛ بعد از زدن «شروع» در بات، اتصال همین‌جا خودکار تأیید می‌شود (نیازی به وارد کردن کد نیست).`
+          : `کد اتصال صادر شد (۱۰ دقیقه اعتبار). در پیام‌رسان به ${CHANNELS.find(c => c.key === channel)?.bot || 'بات'} پیام زیر را بفرستید — تأیید خودکار انجام می‌شود.`,
+      });
       startPolling(res.code);
     } catch {
       setMsg({ kind: 'err', text: 'خطا در ارتباط با سرور — صفحه را رفرش کنید (Ctrl+F5) و دوباره تلاش کنید.' });
@@ -136,7 +144,7 @@ export default function MessengerConnectClient() {
   return (
     <div className="card space-y-3">
       <label className="block text-xs font-bold text-slate-600">پیام‌رسان
-        <select value={channel} onChange={e => { setChannel(e.target.value); setCode(''); setMsg(null); stopPolling(); }} className="mt-1 w-full rounded border px-2 py-2 text-sm">
+        <select value={channel} onChange={e => { setChannel(e.target.value); setCode(''); setDeepLink(null); setMsg(null); stopPolling(); }} className="mt-1 w-full rounded border px-2 py-2 text-sm">
           {CHANNELS.map(c => (
             <option key={c.key} value={c.key}>{c.label}{c.ready ? '' : ' (به‌زودی)'}</option>
           ))}
@@ -149,9 +157,28 @@ export default function MessengerConnectClient() {
 
       {code && (
         <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-center dark:border-emerald-800 dark:bg-emerald-950">
-          <div className="text-2xs text-emerald-700 font-bold dark:text-emerald-200">
-            در {ch?.label || 'پیام‌رسان'} به {ch?.bot || 'بات'} این پیام را بفرستید:
-          </div>
+          {deepLink ? (
+            <>
+              <div className="text-2xs text-emerald-700 font-bold dark:text-emerald-200">
+                ۱) دکمه را بزنید تا بات در {ch?.label || 'پیام‌رسان'} باز شود. ۲) در بات «شروع/ارسال» را بزنید. ۳) به همین صفحه برگردید — اتصال خودکار تأیید می‌شود (نیازی به وارد کردن کد نیست).
+              </div>
+              <a
+                href={deepLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-black text-white transition hover:bg-emerald-800 active:scale-[0.98]"
+              >
+                باز کردن در {ch?.label || 'پیام‌رسان'}
+              </a>
+              <div className="mt-3 text-2xs text-slate-500 dark:text-slate-400">
+                اگر دکمه کار نکرد، این پیام را دستی در بات بفرستید (کپی کنید):
+              </div>
+            </>
+          ) : (
+            <div className="text-2xs text-emerald-700 font-bold dark:text-emerald-200">
+              در {ch?.label || 'پیام‌رسان'} به <bdi className="font-mono">{ch?.bot || 'بات'}</bdi> این پیام را بفرستید:
+            </div>
+          )}
           <button
             onClick={copyCode}
             className="mt-1.5 w-full rounded-lg border border-emerald-400 bg-white/70 px-3 py-2 font-mono text-lg font-black text-emerald-900 transition hover:bg-white active:scale-[0.98] dark:border-emerald-700 dark:bg-slate-900/60 dark:text-emerald-100"

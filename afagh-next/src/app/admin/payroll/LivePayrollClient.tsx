@@ -340,10 +340,10 @@ export default function LivePayrollClient({
  ) : null}
  {filtered.map(x => (
  <tr key={x.id} className="border-t border-slate-100">
- <td className="p-2">
+ <th scope="row" className="p-2">
  <div className="font-medium text-slate-800">{x.name}</div>
  <div className="text-2xs text-slate-400">{faNum(x.staffCode ?? '—')}</div>
- </td>
+ </th>
  <td className="p-2">
  <div className="font-medium text-slate-700">{x.rank ?? '—'}</div>
  <div className="text-2xs text-slate-500">
@@ -441,7 +441,7 @@ export default function LivePayrollClient({
  <tbody>
  {(slip.calc?.rows ?? []).map((r: any) => (
  <tr key={r.offeringId} className="border-t border-slate-100">
- <td className="p-2">{r.courseTitle}<div className="text-3xs text-slate-400">{r.courseCode}</div></td>
+ <th scope="row" className="p-2 font-normal">{r.courseTitle}<div className="text-3xs text-slate-400">{r.courseCode}</div></th>
  <td className="p-2">{faNum(r.units)}</td>
  <td className="p-2">{r.payRole}</td>
  <td className="p-2 text-3xs">{r.coefficients}</td>
@@ -834,7 +834,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  <tbody>
  {coefficients.map(coef => (
  <tr key={coef.ruleName} className="border-b border-slate-100 hover:bg-slate-50">
- <td className="p-2.5 font-mono text-slate-700">{coef.ruleName}</td>
+ <th scope="row" className="p-2.5 font-mono text-slate-700 font-normal">{coef.ruleName}</th>
  <td className="p-2.5 font-medium text-slate-900">{COEF_LABELS[coef.ruleName] || coef.ruleName}</td>
  <td className="p-2.5 text-center">
  <input
@@ -921,7 +921,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  <tbody>
  {termRates.map(t => (
  <tr key={t.id} className="border-b border-slate-100 hover:bg-slate-50">
- <td className="p-2.5 font-bold text-slate-800">{t.academicRank || '—'}</td>
+ <th scope="row" className="p-2.5 font-bold text-slate-800">{t.academicRank || '—'}</th>
  <td className="p-2.5">{t.academicBase || 'همهٔ پایه‌ها'}</td>
  <td className="p-2.5 font-mono">{faNum(Number(t.hourlyRate || 0).toLocaleString('en-US'))}</td>
  <td className="p-2.5 text-center">
@@ -1009,7 +1009,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  const st = staffOptions.find(o => o.staffId === pr.staffId);
  return (
  <tr key={pr.id} className="border-b border-slate-100 hover:bg-slate-50">
- <td className="p-2.5 font-bold text-slate-800">{st?.name || `#${pr.staffId}`}</td>
+ <th scope="row" className="p-2.5 font-bold text-slate-800">{st?.name || `#${pr.staffId}`}</th>
  <td className="p-2.5">{pr.academicRank || '—'}</td>
  <td className="p-2.5">{pr.academicBase || '—'}</td>
  <td className="p-2.5 text-center">
@@ -1132,7 +1132,7 @@ function CoefficientsRulesLiveTab({ term, onToast, busy }: CoefficientsRulesLive
  <tbody>
  {rules.map((rule: any) => (
  <tr key={rule.id} className="border-b border-slate-100 hover:bg-slate-50">
- <td className="p-2.5 font-mono text-slate-700">#{rule.id}</td>
+ <th scope="row" className="p-2.5 font-mono text-slate-700 font-normal">#{rule.id}</th>
  <td className="p-2.5 text-slate-600 text-3xs">{getRuleDescription(rule)}</td>
  <td className="p-2.5 font-mono text-indigo-900 text-3xs">{getRuleFormula(rule)}</td>
  <td className="p-2.5">

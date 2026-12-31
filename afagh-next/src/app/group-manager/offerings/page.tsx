@@ -182,7 +182,7 @@ export default async function OfferingsPage({ searchParams }: { searchParams: Pr
       <PanelHero
         tone="teal"
         icon="📚"
-        eyebrow="کارتابل مدیر گروه"
+        eyebrow={undefined}
         title={`ارائه‌های گروه ${dept.name}`}
         subtitle="ارائه‌های ترم جاری را تعریف، هدف‌گیری و زمان‌بندی کنید. هر تغییر روی نمای دانشجو و کنترل تداخل اثر می‌گذارد."
         stats={[

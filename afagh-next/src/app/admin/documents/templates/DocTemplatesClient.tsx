@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
+import SubHeader from '@/components/SubHeader';
 import {
   DOC_KIND_BY_CODE, DOC_PLACEHOLDER_GROUPS, groupedPlaceholders,
   placeholderToken, renderDocTemplate, sampleDocVars,
@@ -246,28 +247,22 @@ export default function DocTemplatesClient({
 
   return (
     <div className="space-y-4" dir="rtl">
-      <header className="card p-4 sm:p-5 bg-gradient-to-l from-indigo-900 to-violet-950 text-white">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h1 className="text-lg sm:text-xl font-black">قالب اسناد — تعریف سراسری</h1>
-            <p className="text-2xs sm:text-xs text-indigo-100 mt-1 leading-6 max-w-3xl">
-              برای هر نوع سند (گواهی اشتغال به تحصیل، گواهی موقت، دانشنامه، ریزنمرات) قالب مستقل تعریف کنید:
-              متن و چیدمان در HTML یا فایل ورد (mail merge). محل QR را با {'{{qr}}'} (HTML) یا {'{{%qr}}'} (Word) هرجا بگذارید،
-              منبع نشانی QR هم از همین‌جا انتخاب می‌شود.
-              {universityId ? ` تعریف فعلی مخصوص «${universityName}» است.` : ' در حالت سراسری، تعریف برای همهٔ دانشگاه‌ها اعمال می‌شود.'}
-            </p>
-          </div>
+      <SubHeader
+        eyebrow="کارتابل مدیریت"
+        titleLevel={1}
+        title="قالب اسناد — تعریف سراسری"
+        subtitle={<>برای هر نوع سند (گواهی اشتغال به تحصیل، گواهی موقت، دانشنامه، ریزنمرات) قالب مستقل تعریف کنید: متن و چیدمان در HTML یا فایل ورد (mail merge). محل QR را با {'{{qr}}'} (HTML) یا {'{{%qr}}'} (Word) هرجا بگذارید، منبع نشانی QR هم از همین‌جا انتخاب می‌شود.{universityId ? ` تعریف فعلی مخصوص «${universityName}» است.` : ' در حالت سراسری، تعریف برای همهٔ دانشگاه‌ها اعمال می‌شود.'}</>}
+        controls={(
           <div className="flex flex-wrap gap-2">
-            <Link prefetch={false} href="/admin/documents/print/ENROLLMENT_CERT" className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black">
-              
+            <Link prefetch={false} href="/admin/documents/print/ENROLLMENT_CERT" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
               <span aria-hidden="true">🖨️</span> چاپ گواهی اشتغال به تحصیل
             </Link>
-            <Link prefetch={false} href="/admin/graduation" className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-black">
+            <Link prefetch={false} href="/admin/graduation" className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700">
               ← میز فارغ‌التحصیلی
             </Link>
           </div>
-        </div>
-      </header>
+        )}
+      />
 
       {msg && (
         <div className={`card p-3 text-xs font-bold ${msg.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
@@ -297,12 +292,12 @@ export default function DocTemplatesClient({
             <label className="text-2xs font-bold text-slate-600">
               عنوان سند
               <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={150}
-                className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-1.5 text-xs" />
+                className="mt-1 w-full border border-slate-200 rounded-lg min-h-[36px] px-3 py-1.5 text-xs" />
             </label>
             <label className="text-2xs font-bold text-slate-600">
               جهت کاغذ
               <select value={orientation} onChange={(e) => setOrientation(e.target.value as 'portrait' | 'landscape')}
-                className="mt-1 w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold">
+                className="mt-1 w-full border border-slate-200 rounded-lg min-h-[36px] px-2 py-1.5 text-xs font-bold">
                 <option value="portrait">A4 عمودی</option>
                 <option value="landscape">A4 افقی</option>
               </select>
@@ -314,7 +309,7 @@ export default function DocTemplatesClient({
             <div className="flex flex-wrap gap-2">
               {(['AUTO', 'CUSTOM', 'NONE'] as const).map((s) => (
                 <button key={s} onClick={() => setQrSource(s)}
-                  className={`px-3 py-1 rounded-lg text-3xs font-black border ${qrSource === s ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                  className={`min-h-[36px] px-3 py-1 rounded-lg text-3xs font-black border ${qrSource === s ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                   {s === 'AUTO' ? 'پیش‌فرض سند' : s === 'CUSTOM' ? 'نشانی سفارشی' : 'بدون QR'}
                 </button>
               ))}
@@ -325,7 +320,7 @@ export default function DocTemplatesClient({
                 الگوی نشانی QR
                 <input value={qrUrlTemplate} onChange={(e) => setQrUrlTemplate(e.target.value)} dir="ltr"
                   placeholder="/verify-degree/{{verifyCode}}"
-                  className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono" />
+                  className="mt-1 w-full border border-slate-200 rounded-lg min-h-[36px] px-3 py-1.5 text-xs font-mono" />
               </label>
             )}
             <p className="text-3xs text-slate-600">
@@ -351,11 +346,11 @@ export default function DocTemplatesClient({
             <div className="text-2xs font-black text-slate-700">نوع قالب</div>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setKind('HTML')}
-                className={`px-3 py-1.5 rounded-lg text-2xs font-black border ${kind === 'HTML' ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-2xs font-black border ${kind === 'HTML' ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                 HTML داخلی
               </button>
               <button onClick={() => setKind('DOCX')}
-                className={`px-3 py-1.5 rounded-lg text-2xs font-black border ${kind === 'DOCX' ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-2xs font-black border ${kind === 'DOCX' ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                 فایل ورد — mail merge
               </button>
             </div>
@@ -370,10 +365,10 @@ export default function DocTemplatesClient({
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadDocx(f); }}
                     className="text-2xs" />
                   <a href={`/api/admin/doc-template?kind=${active}&mode=sample`}
-                    className="px-2 py-1 rounded bg-slate-100 font-black text-slate-700"><span aria-hidden="true">⬇️</span> قالب نمونه Word</a>
+                    className="min-h-[36px] px-2 py-1 rounded bg-slate-100 font-black text-slate-700"><span aria-hidden="true">⬇️</span> قالب نمونه Word</a>
                   {docxInfo.name && (
                     <a href={`/api/admin/doc-template?kind=${active}&mode=current`}
-                      className="px-2 py-1 rounded bg-slate-100 font-black text-slate-700">دانلود قالب فعلی</a>
+                      className="min-h-[36px] px-2 py-1 rounded bg-slate-100 font-black text-slate-700">دانلود قالب فعلی</a>
                   )}
                   {uploading && <span className="text-indigo-700 font-bold">در حال بارگذاری…</span>}
                 </div>
@@ -396,7 +391,7 @@ export default function DocTemplatesClient({
               </div>
               <div className="flex flex-wrap items-end gap-2 mb-2 print:hidden">
                 <label className="flex flex-col gap-0.5 text-2xs font-bold text-slate-700">فونت سند
-                  <select value={docStyle.font} onChange={e => setDocStyleInTemplate({ ...docStyle, font: e.target.value })} className="border border-slate-300 rounded px-2 py-1 text-2xs" dir="ltr">
+                  <select value={docStyle.font} onChange={e => setDocStyleInTemplate({ ...docStyle, font: e.target.value })} className="border border-slate-300 rounded min-h-[36px] px-2 py-1 text-2xs" dir="ltr">
                     <option value="Vazirmatn, Tahoma, sans-serif">Vazirmatn / Tahoma</option>
                     <option value="IRANSans, Tahoma, sans-serif">IRANSans</option>
                     <option value="Nazanin, Tahoma, sans-serif">Nazanin</option>
@@ -404,10 +399,10 @@ export default function DocTemplatesClient({
                   </select>
                 </label>
                 <label className="flex flex-col gap-0.5 text-2xs font-bold text-slate-700">اندازهٔ پایه (pt)
-                  <input type="number" min={6} max={24} step={0.5} value={docStyle.size} onChange={e => setDocStyleInTemplate({ ...docStyle, size: Number(e.target.value) })} className="w-20 border border-slate-300 rounded px-2 py-1 text-2xs" dir="ltr" />
+                  <input type="number" min={6} max={24} step={0.5} value={docStyle.size} onChange={e => setDocStyleInTemplate({ ...docStyle, size: Number(e.target.value) })} className="w-20 border border-slate-300 rounded min-h-[36px] px-2 py-1 text-2xs" dir="ltr" />
                 </label>
                 <label className="flex flex-col gap-0.5 text-2xs font-bold text-slate-700">ارتفاع خط
-                  <input type="number" min={1} max={3} step={0.1} value={docStyle.lh} onChange={e => setDocStyleInTemplate({ ...docStyle, lh: Number(e.target.value) })} className="w-20 border border-slate-300 rounded px-2 py-1 text-2xs" dir="ltr" />
+                  <input type="number" min={1} max={3} step={0.1} value={docStyle.lh} onChange={e => setDocStyleInTemplate({ ...docStyle, lh: Number(e.target.value) })} className="w-20 border border-slate-300 rounded min-h-[36px] px-2 py-1 text-2xs" dir="ltr" />
                 </label>
                 <span className="text-3xs text-slate-500 pb-1.5">بلوک فونت خودکار در قالب ذخیره و در چاپ اعمال می‌شود</span>
               </div>
@@ -426,12 +421,12 @@ export default function DocTemplatesClient({
 
             <div className="flex flex-wrap gap-1">
               <button onClick={() => setFieldGroup('ALL')}
-                className={`px-2 py-1 rounded-lg text-3xs font-black border ${fieldGroup === 'ALL' ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                className={`min-h-[36px] px-2 py-1 rounded-lg text-3xs font-black border ${fieldGroup === 'ALL' ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                 همه
               </button>
               {DOC_PLACEHOLDER_GROUPS.map((g) => (
                 <button key={g} onClick={() => setFieldGroup(g)}
-                  className={`px-2 py-1 rounded-lg text-3xs font-black border ${fieldGroup === g ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
+                  className={`min-h-[36px] px-2 py-1 rounded-lg text-3xs font-black border ${fieldGroup === g ? 'bg-indigo-800 text-white border-indigo-900' : 'bg-white text-slate-600 border-slate-200'}`}>
                   {g}
                 </button>
               ))}
@@ -439,7 +434,7 @@ export default function DocTemplatesClient({
 
             <input value={fieldQuery} onChange={(e) => setFieldQuery(e.target.value)}
               placeholder="جستجوی فیلد (نام فارسی یا کلید…)"
-              className="w-full border border-slate-200 rounded-lg px-3 py-1.5 text-2xs" />
+              className="w-full border border-slate-200 rounded-lg min-h-[36px] px-3 py-1.5 text-2xs" />
 
             <div className="max-h-56 overflow-y-auto space-y-2 pl-1">
               {visibleGroups.map((g) => (
@@ -448,7 +443,7 @@ export default function DocTemplatesClient({
                   <div className="flex flex-wrap gap-1">
                     {g.items.map((p) => (
                       <button key={p.key} onClick={() => void insertField(p)} title={p.note ?? p.label}
-                        className="px-2 py-1 rounded border border-slate-200 bg-slate-50 text-3xs font-bold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300">
+                        className="min-h-[36px] px-2 py-1 rounded border border-slate-200 bg-slate-50 text-3xs font-bold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300">
                         <span>{p.label}</span>
                         <span dir="ltr" className="mr-1 font-mono text-slate-400">{placeholderToken(p.key, kind)}</span>
                       </button>
@@ -470,11 +465,11 @@ export default function DocTemplatesClient({
 
           <div className="flex flex-wrap gap-2 pt-1">
             <button disabled={pending} onClick={save}
-              className="px-4 py-1.5 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50">ذخیرهٔ قالب</button>
+              className="min-h-[36px] px-4 py-1.5 rounded-lg bg-indigo-800 text-white text-xs font-black disabled:opacity-50">ذخیرهٔ قالب</button>
             <button disabled={pending} onClick={reset}
-              className="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-black disabled:opacity-50">بازگردانی پیش‌فرض</button>
+              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-black disabled:opacity-50">بازگردانی پیش‌فرض</button>
             <button disabled={pending || current?.isDefault} onClick={toggle}
-              className="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-black disabled:opacity-50">
+              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-black disabled:opacity-50">
               {isActive ? 'غیرفعال‌کردن' : 'فعال‌کردن'}
             </button>
           </div>
@@ -493,11 +488,11 @@ export default function DocTemplatesClient({
           ) : showPreview ? (
             <>
             <div className="flex flex-wrap gap-2 mb-2 print:hidden">
-              <button type="button" onClick={() => { const doc = iframeRef.current?.contentDocument; if (doc?.body) { doc.body.contentEditable = directEdit ? 'false' : 'true'; setDirectEdit(!directEdit); } }} className={`px-2.5 py-1 rounded-lg text-2xs font-black border ${directEdit ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-indigo-700 border-indigo-300 hover:bg-indigo-50'}`}>
+              <button type="button" onClick={() => { const doc = iframeRef.current?.contentDocument; if (doc?.body) { doc.body.contentEditable = directEdit ? 'false' : 'true'; setDirectEdit(!directEdit); } }} className={`min-h-[36px] px-2.5 py-1 rounded-lg text-2xs font-black border ${directEdit ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-indigo-700 border-indigo-300 hover:bg-indigo-50'}`}>
                 {directEdit ? <><span aria-hidden="true">{"✏️"}</span>{" حالت ویرایش فعال — متن را در پیش‌نمایش تغییر دهید"}</> : <><span aria-hidden="true">{"✏️"}</span>{" ویرایش مستقیم پیش‌نمایش"}</>}
               </button>
               {directEdit && (
-                <button type="button" onClick={applyDirectEdit} className="px-2.5 py-1 rounded-lg text-2xs font-black bg-emerald-700 text-white hover:bg-emerald-800"><span aria-hidden="true">✅</span> انتقال ویرایش به قالب</button>
+                <button type="button" onClick={applyDirectEdit} className="min-h-[36px] px-2.5 py-1 rounded-lg text-2xs font-black bg-emerald-700 text-white hover:bg-emerald-800"><span aria-hidden="true">✅</span> انتقال ویرایش به قالب</button>
               )}
             </div>
             <iframe ref={iframeRef} title="پیش‌نمایش سند" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-slate-200 bg-slate-100" />

@@ -188,7 +188,7 @@ export default function CodeMapTab({ domains, sourceCode }: { domains: DomainDef
  {shown.length === 0 && <tr><td colSpan={7} className="p-4 text-center text-slate-400">کدی برای نمایش نیست — یک فایل وارد کنید یا دستی اضافه کنید.</td></tr>}
  {shown.map(m => (
  <tr key={m.id} className="border-t border-slate-100">
- <td className="p-2 font-mono" dir="ltr">{m.legacyCode}</td>
+ <th scope="row" className="p-2 font-mono text-right font-normal" dir="ltr">{m.legacyCode}</th>
  <td className="p-2">{m.legacyTitle}</td>
  <td className="p-2">
  <select className="input py-1 text-xs" value={m.targetCode ?? ''} onChange={e => onSelect(m, e.target.value)}>

@@ -48,7 +48,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       <PanelHero
         tone="teal"
         icon="🗂️"
-        eyebrow="کارتابل مدیر گروه"
+        eyebrow={undefined}
         title={`دروس گروه ${dept?.name ?? ''}`.trim()}
         subtitle="تعریف و ویرایش دروسِ گروه؛ ارائه‌های ترم، برنامه‌ریزی درسی و معادل‌سازی از منوی کارتابل در دسترس است."
         stats={[{ label: 'درس ثبت‌شده', value: total.toLocaleString('fa-IR') }]}
@@ -176,7 +176,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                     </td>
                     <td className="p-1">
                       {/* دو فرمِ خواهر (نه تودرتو): ذخیرهٔ ویرایش و حذف */}
-                      <div className="flex items-center gap-2 whitespace-nowrap">
+                      <div className="flex items-center gap-3 whitespace-nowrap">
                         <form id={formId} action={updateCourseAction}>
                           <input type="hidden" name="id" value={c.id} />
                           <button className="btn-ghost !py-1 !px-2 min-h-[44px] lg:min-h-0">ذخیره</button>

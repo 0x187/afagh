@@ -9,6 +9,7 @@ import {
   type ProfOfferingRow,
 } from './actions';
 import { joinVirtualClassAction } from '@/lib/moodle-bbb-actions';
+import MobileCardList from '@/components/MobileCardList';
 import { formatJalaliDateTime } from '@/lib/calendar';
 import { askConfirm, notify } from '@/lib/ui-feedback';
 
@@ -77,11 +78,73 @@ export default function ProfVirtualClassesClient({ rows: initial }: { rows: Prof
     });
   };
 
+  const groupLabel = (r: ProfOfferingRow) =>
+    r.mergedGroupNumbers ? `کلاس ادغامی (گروه‌های ${r.mergedGroupNumbers.map(faNum).join('، ')})` : `گروه ${faNum(r.groupNumber)}`;
+
+  const renderStatus = (r: ProfOfferingRow) => (
+    r.classroom ? (
+      <div className="space-y-0.5">
+        <div className="font-bold text-slate-800">{r.classroom.name}</div>
+        <div className="text-3xs text-slate-500">
+          {r.classroom.isRunning ? <span className="text-rose-600 font-black animate-pulse">● در حال برگزاری ({faNum(r.classroom.participantCount)} نفر)</span> : 'برگزار نشده'}
+          {r.classroom.recordingsCount > 0 && <span className="mr-1">· {faNum(r.classroom.recordingsCount)} ضبط</span>}
+        </div>
+        <div className="text-3xs text-slate-400">
+          آخرین همگام‌سازی: {fmtDate(r.classroom.lastSyncedAt)}
+        </div>
+      </div>
+    ) : (
+      <span className="text-slate-400 font-bold">تعریف نشده</span>
+    )
+  );
+
+  const renderRowActions = (r: ProfOfferingRow) => (
+    <div className="flex flex-wrap items-center justify-center gap-1.5">
+      {editId === r.offeringId ? (
+        <>
+          <input
+            value={editName}
+            onChange={e => setEditName(e.target.value)}
+            placeholder={r.courseCode + ' — ' + r.courseTitle}
+            className="border border-slate-300 rounded-lg px-2 py-1 text-2xs font-bold w-44 max-w-full"
+          />
+          <button disabled={pending} onClick={() => save(r.offeringId)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
+            {pending ? '…' : <><span aria-hidden="true">{"💾"}</span>{" ذخیره"}</>}
+          </button>
+          <button disabled={pending} onClick={() => setEditId(null)} className="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-2xs" aria-label="بستن"> <span aria-hidden="true">✕</span> </button>
+        </>
+      ) : (
+        <>
+          <button
+            disabled={pending}
+            onClick={() => { setEditId(r.offeringId); setEditName(r.classroom?.name ?? `${r.courseCode} — ${r.courseTitle}`); }}
+            className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-2xs disabled:opacity-50"
+          >
+            {r.classroom ? <><span aria-hidden="true">{"✏️"}</span>{" ویرایش"}</> : <><span aria-hidden="true">{"➕"}</span>{" تعریف کلاس آنلاین"}</>}
+          </button>
+          {r.classroom && (
+            <>
+              <button disabled={pending} onClick={() => join(r.classroom!.meetingId)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
+                {pending ? '…' : <><span aria-hidden="true">{"🎥"}</span>{" ورود / شروع جلسه"}</>}
+              </button>
+              <button disabled={pending} onClick={() => syncOne(r.classroom!.id)} className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-2xs disabled:opacity-50" title="خواندن وضعیت از سرور کلاس مجازی">
+                <span aria-hidden="true">🔄</span> همگام‌سازی
+              </button>
+              <button disabled={pending} onClick={() => remove(r.classroom!.id)} className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-extrabold text-2xs disabled:opacity-50">
+                <span aria-hidden="true">🗑</span> حذف
+              </button>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-3">
       {msg && <div className="card text-xs font-bold text-slate-700">{msg}</div>}
 
-      <div className="card overflow-x-auto">
+      <div className="card overflow-x-auto mc-desktop">
         <table className="w-full text-xs rt border-collapse">
               <caption className="sr-only">جدول کلاس‌های مجازی</caption>
           <thead>
@@ -106,70 +169,28 @@ export default function ProfVirtualClassesClient({ rows: initial }: { rows: Prof
                   </span>
                 </td>
                 <td className="p-2.5 font-bold">{faNum(r.enrolledCount)}</td>
-                <td className="p-2.5">
-                  {r.classroom ? (
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-slate-800">{r.classroom.name}</div>
-                      <div className="text-3xs text-slate-500">
-                        {r.classroom.isRunning ? <span className="text-rose-600 font-black animate-pulse">● در حال برگزاری ({faNum(r.classroom.participantCount)} نفر)</span> : 'برگزار نشده'}
-                        {r.classroom.recordingsCount > 0 && <span className="mr-1">· {faNum(r.classroom.recordingsCount)} ضبط</span>}
-                      </div>
-                      <div className="text-3xs text-slate-400">
-                        آخرین همگام‌سازی: {fmtDate(r.classroom.lastSyncedAt)}
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-slate-400 font-bold">تعریف نشده</span>
-                  )}
-                </td>
-                <td className="p-2.5">
-                  <div className="flex flex-wrap items-center justify-center gap-1.5">
-                    {editId === r.offeringId ? (
-                      <>
-                        <input
-                          value={editName}
-                          onChange={e => setEditName(e.target.value)}
-                          placeholder={r.courseCode + ' — ' + r.courseTitle}
-                          className="border border-slate-300 rounded-lg px-2 py-1 text-2xs font-bold w-44"
-                        />
-                        <button disabled={pending} onClick={() => save(r.offeringId)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
-                          {pending ? '…' : <><span aria-hidden="true">{"💾"}</span>{" ذخیره"}</>}
-                        </button>
-                        <button disabled={pending} onClick={() => setEditId(null)} className="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-2xs" aria-label="بستن"> <span aria-hidden="true">✕</span> </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          disabled={pending}
-                          onClick={() => { setEditId(r.offeringId); setEditName(r.classroom?.name ?? `${r.courseCode} — ${r.courseTitle}`); }}
-                          className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-2xs disabled:opacity-50"
-                        >
-                          {r.classroom ? <><span aria-hidden="true">{"✏️"}</span>{" ویرایش"}</> : <><span aria-hidden="true">{"➕"}</span>{" تعریف کلاس آنلاین"}</>}
-                        </button>
-                        {r.classroom && (
-                          <>
-                            <button disabled={pending} onClick={() => join(r.classroom!.meetingId)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-extrabold text-2xs disabled:opacity-50">
-                              {pending ? '…' : <><span aria-hidden="true">{"🎥"}</span>{" ورود / شروع جلسه"}</>}
-                            </button>
-                            <button disabled={pending} onClick={() => syncOne(r.classroom!.id)} className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-2xs disabled:opacity-50" title="خواندن وضعیت از سرور کلاس مجازی">
-                              
-                              <span aria-hidden="true">🔄</span> همگام‌سازی
-                            </button>
-                            <button disabled={pending} onClick={() => remove(r.classroom!.id)} className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-extrabold text-2xs disabled:opacity-50">
-                              
-                              <span aria-hidden="true">🗑</span> حذف
-                            </button>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </td>
+                <td className="p-2.5">{renderStatus(r)}</td>
+                <td className="p-2.5">{renderRowActions(r)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {/* نمای موبایل: کارتِ جمع‌وجور به‌ازای هر درس (الگوی حضور و غیاب) */}
+      <MobileCardList
+        rows={rows}
+        getKey={(r) => r.offeringId}
+        columns={[
+          { key: 'courseCode', label: 'درس', title: true, render: (r) => `${r.courseCode} — ${r.courseTitle}` },
+          { key: 'group', label: 'گروه', subtitle: true, render: (r) => groupLabel(r) },
+          { key: 'enrolledCount', label: 'دانشجو', render: (r) => faNum(r.enrolledCount) },
+          { key: 'status', label: 'وضعیت کلاس آنلاین', render: (r) => renderStatus(r) },
+        ]}
+        renderActions={(r) => renderRowActions(r)}
+        empty={<div className="mc-empty">در این نیم‌سال کلاسی برای شما ثبت نشده است.</div>}
+      />
+
       <p className="text-2xs text-slate-500 leading-6">
         پس از تعریف کلاس، دانشجویان آن را در داشبورد خود می‌بینند و با یک کلیک وارد می‌شوند. «ورود / شروع جلسه» اتاق کلاس را در سرور بیگ‌بلوباتن باز می‌کند و «همگام‌سازی» وضعیت (در حال برگزاری/تعداد حاضرین/ضبط‌ها) را از همان سرور می‌خواند.
       </p>

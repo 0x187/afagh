@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { verifyCertificateAction } from './actions';
 import type { CertificateVerification } from '@/lib/verification';
 import { formatJalaliDateTime } from '@/lib/calendar';
+import PrintButton from '@/components/PrintButton';
 
 const faNum = (n: unknown) =>
   n === null || n === undefined ? '—' : String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
@@ -183,12 +184,7 @@ export default function VerifyCertificateClient({
                 <p className="text-xs text-emerald-800">{cert.message}</p>
               </div>
             </div>
-            <button
-              onClick={() => window.print()}
-              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-md transition hover:bg-emerald-700"
-            >
-              <span aria-hidden>🖨️</span> چاپ / ذخیرهٔ PDF
-            </button>
+            <PrintButton />
           </div>
         )}
 

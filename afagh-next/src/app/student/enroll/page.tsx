@@ -485,6 +485,7 @@ export default async function EnrollPage() {
           )}
         </>
       )}
+      <h1 className="sr-only">انتخاب واحد و ثبت‌نام دروس</h1>
       <EnrollClient
         sajjadPortalUrl={await getSetting('SAJJAD_PORTAL_URL')}
         student={{ id: me.id, status: me.status }}

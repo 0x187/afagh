@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
  * سربرگِ خودشان را دستی نوشته بودند؛ نتیجه اینکه صفحهٔ اولِ هر پنل زبانِ بصریِ
  * متفاوتی داشت — یکی تیترِ ساده، یکی نوارِ آمارِ تخت، یکی هیچ. اینجا یک الگوی
  * واحد ساخته می‌شود: نشانِ برند + عنوان + زیرعنوان + چیپ‌ها + نوارِ آمار.
+ * در موبایل فشرده است (ابرتم/زیرعنوان پنهان، آمار تک‌ردیفهٔ سه‌تایی، پدینگ
+ * کمتر) تا محتوای صفحه — جدول و فرم — با حداقل اسکرول بالا بیاید؛ در دسکتاپ کامل.
  *
  * 🎨 چرا «سطحِ خنثی + هالهٔ رنگی» و نه گرادیانِ پررنگ:
  *   رنگِ سربرگِ بالای صفحه به دانشگاهِ فعال وابسته است (نیلی/نارنجی/زمردی/
@@ -100,46 +102,46 @@ export default function PanelHero({
   const t = TONES[tone] ?? TONES.indigo;
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-e2 [--enter-opacity:0] [animation:ui-enter_140ms_ease-out_both] sm:p-5 print:hidden">
+    <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-3 shadow-e2 [--enter-opacity:0] [animation:ui-enter_140ms_ease-out_both] sm:p-5 print:hidden">
       {/* هالهٔ نرمِ برند — تزئینی و بدون تأثیر بر چیدمان؛ هر حالت هالهٔ خودش */}
       <div aria-hidden className="pointer-events-none absolute inset-0 dark:hidden" style={{ background: t.glow }} />
       <div aria-hidden className="pointer-events-none absolute inset-0 hidden dark:block" style={{ background: t.glowDark }} />
 
-      <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
-        {/* هویت و عنوان */}
-        <div className="min-w-0 flex-1">
+      <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 sm:gap-y-4">
+        {/* هویت و عنوان — پایهٔ ۲۰rem: اگر جا کم باشد آمار به خط بعد می‌رود، نه اینکه عنوان له شود */}
+        <div className="min-w-0 flex-[1_1_20rem]">
           <div className="flex items-start gap-2.5">
             {icon ? (
               <span
                 aria-hidden
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-lg shadow-e1 ring-1 ring-inset sm:h-11 sm:w-11 sm:text-xl ${t.badge}`}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl text-base shadow-e1 ring-1 ring-inset sm:h-11 sm:w-11 sm:text-xl ${t.badge}`}
               >
                 {icon}
               </span>
             ) : null}
             <div className="min-w-0">
               {eyebrow ? (
-                <p className="text-3xs font-black uppercase tracking-widest text-slate-400">{eyebrow}</p>
+                <p className="hidden text-3xs font-black uppercase tracking-widest text-slate-500 sm:block">{eyebrow}</p>
               ) : null}
-              <h1 className="truncate text-base font-black tracking-tight text-slate-900 sm:text-xl">{title}</h1>
+              <h1 className="text-base font-black leading-7 tracking-tight text-slate-900 [overflow-wrap:anywhere] sm:text-xl">{title}</h1>
             </div>
           </div>
 
           {subtitle ? (
-            <p className="mt-2 max-w-[70ch] text-2xs font-bold leading-6 text-slate-500 sm:text-xs">{subtitle}</p>
+            <p className="mt-2 hidden max-w-[70ch] text-2xs font-bold leading-6 text-slate-500 sm:block sm:text-xs">{subtitle}</p>
           ) : null}
 
           {chips ? <div className="mt-2.5 flex flex-wrap items-center gap-1.5">{chips}</div> : null}
         </div>
 
-        {/* نوارِ آمار: ستون‌های جداشده با خطِ مویی در دسکتاپ، شبکهٔ دوتایی در موبایل */}
+        {/* نوارِ آمار: ستون‌های جداشده با خطِ مویی در دسکتاپ، شبکهٔ سه‌تاییِ تک‌ردیفه (فشرده) در موبایل */}
         {statsSlot ? (
           <div className="w-full sm:w-auto">{statsSlot}</div>
         ) : stats && stats.length > 0 ? (
           <HeroStatsRow stats={stats} />
         ) : null}
 
-        {children ? <div className="shrink-0">{children}</div> : null}
+        {children ? <div className="min-w-0 w-full sm:w-auto [&>*]:max-w-full">{children}</div> : null}
       </div>
     </section>
   );
@@ -151,17 +153,17 @@ export default function PanelHero({
  */
 export function HeroStatsRow({ stats }: { stats: HeroStat[] }) {
   return (
-    <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-none sm:auto-cols-fr sm:grid-flow-col sm:gap-0 sm:[&>*+*]:border-r sm:[&>*+*]:border-slate-200">
-      {stats.map(s => (
+    <div className="grid w-full grid-cols-3 gap-1.5 sm:w-auto sm:grid-cols-none sm:auto-cols-fr sm:grid-flow-col sm:gap-0 sm:[&>*+*]:border-r sm:[&>*+*]:border-slate-200">
+      {stats.map((s) => (
         <div
           key={s.label}
-          title={s.title}
-          className="rounded-xl bg-slate-50/80 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.7)] ring-1 ring-inset ring-slate-200/60 dark:shadow-none dark:ring-slate-700/70 sm:rounded-none sm:bg-transparent sm:px-4 sm:shadow-none sm:ring-0"
+          title={s.title ?? s.value}
+          className="rounded-xl bg-slate-50/80 px-1.5 py-1.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,.7)] ring-1 ring-inset ring-slate-200/60 dark:shadow-none dark:ring-slate-700/70 sm:rounded-none sm:bg-transparent sm:px-4 sm:py-2 sm:shadow-none sm:ring-0"
         >
-          <p className={`truncate text-base font-black tabular-nums leading-tight sm:text-lg ${s.tone ?? 'text-slate-900'}`}>
+          <p className={`truncate text-sm font-black tabular-nums leading-tight sm:text-lg ${s.tone ?? 'text-slate-900'}`}>
             {s.value}
           </p>
-          <p className="mt-0.5 truncate text-3xs font-bold text-slate-500">{s.label}</p>
+          <p className="mt-0.5 truncate text-3xs font-bold text-slate-500" title={s.label}>{s.label}</p>
         </div>
       ))}
     </div>
@@ -171,7 +173,7 @@ export function HeroStatsRow({ stats }: { stats: HeroStat[] }) {
 /** اسکلتونِ هم‌اندازهٔ ردیفِ آمار — جلوگیری از پرشِ چیدمان هنگام استریم */
 export function HeroStatsSkeleton({ count = 5 }: { count?: number }) {
   return (
-    <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-flow-col sm:gap-0">
+    <div className="grid w-full grid-cols-3 gap-1.5 sm:w-auto sm:grid-flow-col sm:gap-0">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="px-3 py-2 sm:px-4">
           <div className="mx-auto h-5 w-10 animate-pulse rounded bg-slate-200/80 sm:h-6" />

@@ -7,6 +7,7 @@ import { audit_logs, student_discounts, student_ledger, student_sponsorships, tu
 import { requireRole, getSessionUser } from '@/lib/auth';
 import { assertServerActionOrigin, requireStudentScope } from '@/lib/security';
 import { appendAudit } from '@/lib/audit';
+import { DEBT_LEDGER_TYPES, ledgerTypesCsv } from '@/lib/ledger-balance';
 import { FINANCE, clean, money, num, revalidateStudent, requireStudentUni, assertRowUni, uniScopeOf, currentUni } from './shared';
 
 // ══════════════════════════════════════════════════════════════════════
@@ -105,7 +106,7 @@ export async function setSponsorshipStatusAction(
 
       // 🔒 سقف اثر مالی (مبالغ ثابت): جمع تأییدشده‌ها + این پوشش ≤ شهریهٔ شارژشدهٔ همان ترم.
       if ((status === 'CONFIRMED' || status === 'PAID') && row.termId !== null && row.coverageKind === 'FIXED') {
-        const ch = await tx.execute(sql`SELECT COALESCE(SUM(("amount")::numeric), 0) AS "s" FROM student_ledger WHERE "studentId" = ${row.studentId} AND "termId" = ${row.termId} AND "transactionType" IN ('TUITION_CHARGE', 'CHARGE') AND ("amount")::numeric > 0`);
+        const ch = await tx.execute(sql`SELECT COALESCE(SUM(("amount")::numeric), 0) AS "s" FROM student_ledger WHERE "studentId" = ${row.studentId} AND "termId" = ${row.termId} AND "transactionType" IN (${sql.raw(ledgerTypesCsv(DEBT_LEDGER_TYPES))}) AND ("amount")::numeric > 0`);
         const charges = Number((ch.rows[0] as { s?: unknown } | undefined)?.s ?? 0);
         const d = await tx.execute(sql`SELECT COALESCE(SUM(("amount")::numeric), 0) AS "s" FROM student_discounts WHERE "studentId" = ${row.studentId} AND "termId" = ${row.termId} AND status = 'APPROVED' AND kind = 'FIXED'`);
         const s = await tx.execute(sql`SELECT COALESCE(SUM(("amount")::numeric), 0) AS "s" FROM student_sponsorships WHERE "studentId" = ${row.studentId} AND "termId" = ${row.termId} AND status IN ('CONFIRMED', 'PAID') AND "coverageKind" = 'FIXED' AND id <> ${row.id}`);

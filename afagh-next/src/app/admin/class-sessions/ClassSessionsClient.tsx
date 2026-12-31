@@ -5,6 +5,7 @@ import { toJalaliDisplay } from '@/lib/shamsi';
 import { toggleSessionFlagAction } from './actions';
 
 import MobileCardList, { type CardColumn } from '@/components/MobileCardList';
+import SubHeader from '@/components/SubHeader';
 
 export interface OfferingRow {
  id: number;
@@ -103,13 +104,12 @@ export default function ClassSessionsClient({
 
  return (
  <div className="space-y-4" dir="rtl">
- <div className="overflow-hidden rounded-2xl border border-slate-800/20 bg-gradient-to-l from-slate-900 via-slate-800 to-indigo-900 p-4 text-white shadow-lg">
- <h1 className="text-lg font-black"><span aria-hidden="true">📅</span> مدیریت جلسات درس</h1>
- <p className="mt-1 text-xs text-slate-200/90">
- انتخاب نیمسال و درس → جدول کامل جلسات با پرچم‌های «تعطیل / فوق‌برنامه / فعال»، مهر‌های زمانی ممیزی،
- و میان‌بر «لیست دانشجویان» برای حضور و غیاب همان درس.
- </p>
- </div>
+ <SubHeader
+ titleLevel={1}
+ printHidden={false}
+ title={<><span aria-hidden="true">📅</span> مدیریت جلسات درس</>}
+ subtitle="انتخاب نیمسال و درس → جدول کامل جلسات با پرچم‌های «تعطیل / فوق‌برنامه / فعال»، مهر‌های زمانی ممیزی، و میان‌بر «لیست دانشجویان» برای حضور و غیاب همان درس."
+ />
 
  <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-300 bg-white p-3">
  <label className="text-2xs font-bold text-slate-700">
@@ -117,7 +117,7 @@ export default function ClassSessionsClient({
  <select
  value={termId}
  onChange={e => go({ term: e.target.value, offeringId: '' })}
- className="mt-1 block min-w-[220px] rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+ className="mt-1 block min-w-[220px] rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs"
  >
  {terms.map(t => (
  <option key={t.id} value={t.id}>{t.title} ({t.termCode}){t.isActive ? ' — نیمسال فعال' : ''}</option>
@@ -130,13 +130,13 @@ export default function ClassSessionsClient({
  value={q}
  onChange={e => setQ(e.target.value)}
  onKeyDown={e => { if (e.key === 'Enter') go({ q: q, offeringId: '' }); }}
- className="mt-1 block w-56 rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+ className="mt-1 block w-56 rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs"
  />
  </label>
  <button
  type="button"
  onClick={() => go({ q: q, offeringId: '' })}
- className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-black text-white hover:bg-slate-900"
+ className="rounded-lg bg-slate-800 min-h-[36px] px-3 py-1.5 text-xs font-black text-white hover:bg-slate-900"
  >
  جست‌وجو
  </button>
@@ -145,7 +145,7 @@ export default function ClassSessionsClient({
  <select
  value={selectedOfferingId}
  onChange={e => go({ offeringId: e.target.value })}
- className="mt-1 block min-w-[280px] rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+ className="mt-1 block min-w-[280px] rounded-lg border border-slate-300 min-h-[36px] px-2 py-1.5 text-xs"
  >
  {offerings.length === 0 && <option value="">درسی یافت نشد</option>}
  {offerings.map(o => (
@@ -178,7 +178,7 @@ export default function ClassSessionsClient({
  </div>
  <a
  href={`/admin/reports?kind=attendance-list&term=${encodeURIComponent(termCode)}&courseCode=${encodeURIComponent(selected.code)}`}
- className="rounded-lg bg-indigo-700 px-3 py-1.5 text-2xs font-black text-white hover:bg-indigo-800"
+ className="rounded-lg bg-indigo-700 min-h-[36px] px-3 py-1.5 text-2xs font-black text-white hover:bg-indigo-800"
  >
  
  <span aria-hidden="true">👥</span> لیست دانشجویان (حضور و غیاب)

@@ -1,14 +1,14 @@
 import 'server-only';
 
-import { and, desc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, notInArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
-  course_offerings, courses,
-  online_exam_attempts, online_exam_defs, online_exam_events, online_exam_incidents,
-  online_exam_webcam_shots,
+  course_offerings, courses, enrollments,
+  online_exam_accommodations, online_exam_attempts, online_exam_defs, online_exam_events,
+  online_exam_incidents, online_exam_offerings, online_exam_webcam_shots,
 } from '@/db/schema';
 import { getStudentByUser, type SessionUser } from '@/lib/auth';
-import { loadExamForUser, resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
+import { isPrivileged, loadExamForUser, resolveExamUniversityId, universityMismatch } from '@/lib/online-exam-access';
 import { auditChain } from '@/lib/audit-chain';
 import { ensureBucket, putArchiveObject, removeArchiveObject } from '@/lib/objectStore';
 import { examFileUrl } from '@/lib/exam-file-url';
@@ -18,22 +18,31 @@ import {
   sebConfigFilename, verifySebRequest, type HeaderReader, type SebRequestBody,
 } from '@/lib/online-exam-seb';
 import { integrityScore, resolveRunPolicy, severityFor } from '@/lib/online-exam-integrity';
+import { getSetting } from '@/lib/settings';
+import { EXAM_ENROLL_STATUSES } from '@/lib/online-exam-wave1-policy';
 
 const fail = (e: unknown): { ok: false; error: string } => ({
   ok: false,
   error: e instanceof Error ? e.message : 'عملیات ناموفق بود.',
 });
 
-/** نگهداری تصاویر وب‌کم — تصمیم باز سند §۱۲ که این‌جا نهایی شد: ۳۰ روز. */
-export const WEBCAM_RETENTION_DAYS = 30;
+/** نگهداری تصاویر وب‌کم — پیش‌فرض ۳۰ روز؛ قابل تغییر توسط ادمین (ONLINE_EXAM_WEBCAM_RETENTION_DAYS). */
+export const WEBCAM_RETENTION_DAYS_DEFAULT = 30;
 /** سقف حجم هر snapshot (JPEG کم‌حجم ۶۴۰×۴۸۰ ≈ ۳۰–۸۰KB). */
 const WEBCAM_MAX_BYTES = 512 * 1024;
 /** حداقل فاصلهٔ دو عکس (ضدسوءاستفاده از endpoint به‌عنوان فضای ذخیره‌سازی). */
 const WEBCAM_MIN_GAP_MS = 20_000;
 
+export async function getWebcamRetentionDays(): Promise<number> {
+  const raw = await getSetting('ONLINE_EXAM_WEBCAM_RETENTION_DAYS').catch(() => '');
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 1 && n <= 365) return Math.floor(n);
+  return WEBCAM_RETENTION_DAYS_DEFAULT;
+}
+
 /** پیام یکدست ردِ مرورگر امن — هم در شروع تلاش و هم در درخواست‌های اجرا. */
 const sebBlockMessage = (reason: string): string => reason === 'MISSING_HEADERS'
-  ? 'این آزمون در حالت مرورگر امن پیکربندی شده است. اگر مرورگر امن در دسترس نیست، می‌توانید در همین مرورگر ادامه دهید؛ این مورد ثبت می‌شود.'
+  ? 'این آزمون در حالت مرورگر امن (STRICT) است و باید با Safe Exam Browser و فایل پیکربندی آزمون باز شود. اگر دسترسی به مرورگر امن ندارید با مراقب/آموزش تماس بگیرید.'
   : 'اعتبارسنجی مرورگر امن این درخواست نامعتبر است. فایل پیکربندی را دوباره دریافت کنید یا با مراقب تماس بگیرید.';
 
 // ═══════════════════════════ گارد اجرا (SEB) ═══════════════════════════
@@ -150,10 +159,14 @@ export async function checkRunAccess(
     .set({ sebMismatchCount: sql`${online_exam_attempts.sebMismatchCount} + 1` })
     .where(eq(online_exam_attempts.id, attemptId));
 
-  // نبود هدرهای مرورگر امن (موبایل/مرورگر عادی): اجازهٔ ادامه می‌دهیم ولی رخداد ثبت شد.
-  // عدم تطابق کلید/امضا یعنی مرورگر امن با پیکربندی نادرست ⇒ همچنان مسدود.
+  // نبود هدرهای مرورگر امن: در حالت STRICT پیش‌فرض «مسدود» است (امن).
+  // برای سازگاری موبایل/استثنا، مدیر می‌تواند ONLINE_EXAM_STRICT_SEB_REQUIRED=0 بگذارد
+  // تا فقط رخداد ثبت شود و ادامه داده شود.
   if (verdict.reason === 'MISSING_HEADERS') {
-    return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt, studentId: student.id };
+    const strictSeb = await getSetting('ONLINE_EXAM_STRICT_SEB_REQUIRED').catch(() => '1');
+    if (strictSeb === '0') {
+      return { ok: true, examId: attempt.examId, status: attempt.status, attemptExpiresAt: attempt.expiresAt, studentId: student.id };
+    }
   }
   return { ok: false, status: 403, error: sebBlockMessage(verdict.reason), reason: verdict.reason };
 }
@@ -198,9 +211,13 @@ export async function checkStartAccess(
     };
   }
   if (verdict.ok) return { ok: true };
-  // نبود هدرهای مرورگر امن (مثلاً موبایل/بدون اپ): اجازهٔ ادامه با ثبت رخداد سمت اجرا.
-  // اما عدم تطابق کلید/درخواست (مرورگر امن با پیکربندی نادرست) همچنان مسدود می‌شود.
-  if (verdict.reason === 'MISSING_HEADERS') return { ok: true };
+  // نبود هدرهای مرورگر امن: در STRICT پیش‌فرض مسدود است؛ فقط با تنظیم صریح
+  // ONLINE_EXAM_STRICT_SEB_REQUIRED=0 اجازهٔ fallback داده می‌شود (برای موبایل/استثنا).
+  // عدم تطابق کلید/درخواست همیشه مسدود می‌شود.
+  if (verdict.reason === 'MISSING_HEADERS') {
+    const strictSeb = await getSetting('ONLINE_EXAM_STRICT_SEB_REQUIRED').catch(() => '1');
+    if (strictSeb === '0') return { ok: true };
+  }
   return { ok: false, status: 403, error: sebBlockMessage(verdict.reason), reason: verdict.reason };
 }
 
@@ -264,11 +281,13 @@ export async function issueSebConfig(
       return { ok: false, error: 'این آزمون قفل مرورگر ندارد؛ نیازی به فایل SEB نیست.' };
     }
 
-    // ثبت‌نام در یکی از ارائه‌های متصل به آزمون — بدون آن، فایل کانفیگ نباید صادر شود.
+    // ثبت‌نام فعال در یکی از ارائه‌های متصل به آزمون — حذف‌شده (DROPPED) و لیست
+    // انتظار (WAITLISTED) حق دریافت کانفیگ قفل مرورگر را ندارند.
     const enr = await db.execute(sql`
       select 1 from "enrollments" e
       join "online_exam_offerings" eo on eo."offeringId" = e."offeringId"
       where e."studentId" = ${student.id} and eo."examId" = ${examId}
+        and e."status" in (${sql.join(EXAM_ENROLL_STATUSES.map(s => sql`${s}`), sql`, `)})
       limit 1
     `);
     if ((enr.rows?.length ?? 0) === 0) return { ok: false, error: 'شما در این درس ثبت‌نام نشده‌اید.' };
@@ -323,12 +342,13 @@ export async function recordWebcamConsent(
     }
 
     const now = new Date();
+    const retentionDays = await getWebcamRetentionDays();
     await db.update(online_exam_attempts)
       .set({ webcamConsentAt: now, deviceHash: meta.deviceHash ?? undefined })
       .where(eq(online_exam_attempts.id, attemptId));
     await db.insert(online_exam_events).values({
       attemptId, type: 'WEBCAM_CONSENT', severity: severityFor('WEBCAM_CONSENT'),
-      payloadJson: { at: now.toISOString() }, ip: meta.ip ?? null,
+      payloadJson: { at: now.toISOString(), retentionDays }, ip: meta.ip ?? null,
     });
     return { ok: true };
   } catch (e) {
@@ -375,7 +395,8 @@ export async function saveWebcamShot(
     const key = `exam-webcam/${attempt.examId}/${attemptId}/${now.getTime()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
     await putArchiveObject(key, file.buffer, file.mime);
 
-    const expiresAt = new Date(now.getTime() + WEBCAM_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const retentionDays = await getWebcamRetentionDays();
+    const expiresAt = new Date(now.getTime() + retentionDays * 24 * 60 * 60 * 1000);
     const [row] = await db.insert(online_exam_webcam_shots).values({
       attemptId, at: now, objectKey: key, mime: file.mime, bytes: file.buffer.length,
       trigger, expiresAt,
@@ -391,27 +412,68 @@ export async function saveWebcamShot(
 }
 
 /** پاک‌سازی تصاویر منقضی — cron روزانه. ردیف می‌ماند (شاهد حذف)، شیء می‌رود. */
-export async function purgeExpiredWebcamShots(limit = 200): Promise<{
-  ok: true; scanned: number; removed: number; failed: number;
-}> {
-  const rows = await db.select({ id: online_exam_webcam_shots.id, objectKey: online_exam_webcam_shots.objectKey })
-    .from(online_exam_webcam_shots)
-    .where(and(isNull(online_exam_webcam_shots.deletedAt), lte(online_exam_webcam_shots.expiresAt, new Date())))
-    .limit(Math.min(500, Math.max(1, limit)));
+/** اندازهٔ هر دستهٔ پاک‌سازی تصاویر وب‌کم (در هر پیمایش). */
+export const WEBCAM_PURGE_BATCH_SIZE = 200;
+/** سقف کل ردیف‌های پاک‌سازی‌شونده در یک اجرای cron (جلوگیری از اجرای بی‌پایان). */
+export const WEBCAM_PURGE_MAX_PER_RUN = 2000;
+/** هم‌زمانی حذف از ذخیره‌ساز — کندی MinIO نباید پاک‌سازی را سریالی و طولانی کند. */
+export const WEBCAM_PURGE_CONCURRENCY = 8;
 
+/**
+ * پاک‌سازی تصاویر وب‌کم منقضی‌شده در چند دستهٔ پیاپی.
+ *
+ * چرا دسته‌ای و نه یک‌بار با limit ثابت: اگر انبار عقب‌افتاده باشد (مثلاً پس از
+ * چند روز توقف سرویس)، سقف ۲۰۰ ردیفی روزانه هفته‌ها عقب می‌ماند و تعهد «حذف
+ * خودکار پس از مهلت» نقض می‌شود. اکنون هر اجرا تا سقف
+ * `WEBCAM_PURGE_MAX_PER_RUN` را در دسته‌های ۲۰۰تایی و با هم‌زمانی محدود پاک
+ * می‌کند؛ ردیف‌های ناموفق در همان اجرا دوباره انتخاب نمی‌شوند تا حلقهٔ بی‌پایان
+ * رخ ندهد و اجرای بعدی دوباره تلاش می‌کند.
+ */
+export async function purgeExpiredWebcamShots(limit = WEBCAM_PURGE_MAX_PER_RUN): Promise<{
+  ok: true; scanned: number; removed: number; failed: number; batches: number;
+}> {
+  const max = Math.min(
+    WEBCAM_PURGE_MAX_PER_RUN,
+    Math.max(1, Number.isFinite(limit) ? Math.trunc(limit) : WEBCAM_PURGE_MAX_PER_RUN),
+  );
+  const batchSize = Math.min(WEBCAM_PURGE_BATCH_SIZE, max);
+  const attempted: number[] = [];
+  let scanned = 0;
   let removed = 0;
   let failed = 0;
-  for (const r of rows) {
-    try {
-      await removeArchiveObject(r.objectKey);
-      await db.update(online_exam_webcam_shots).set({ deletedAt: new Date() })
-        .where(eq(online_exam_webcam_shots.id, r.id));
-      removed++;
-    } catch {
-      failed++;
+  let batches = 0;
+
+  while (scanned < max) {
+    const want = Math.min(batchSize, max - scanned);
+    const rows = await db.select({ id: online_exam_webcam_shots.id, objectKey: online_exam_webcam_shots.objectKey })
+      .from(online_exam_webcam_shots)
+      .where(and(
+        isNull(online_exam_webcam_shots.deletedAt),
+        lte(online_exam_webcam_shots.expiresAt, new Date()),
+        attempted.length ? notInArray(online_exam_webcam_shots.id, attempted) : undefined,
+      ))
+      .limit(want);
+    if (rows.length === 0) break;
+    batches++;
+    scanned += rows.length;
+    for (const r of rows) attempted.push(r.id);
+
+    for (let i = 0; i < rows.length; i += WEBCAM_PURGE_CONCURRENCY) {
+      const chunk = rows.slice(i, i + WEBCAM_PURGE_CONCURRENCY);
+      await Promise.all(chunk.map(async (r) => {
+        try {
+          await removeArchiveObject(r.objectKey);
+          await db.update(online_exam_webcam_shots).set({ deletedAt: new Date() })
+            .where(eq(online_exam_webcam_shots.id, r.id));
+          removed++;
+        } catch {
+          failed++;
+        }
+      }));
     }
+    if (rows.length < want) break;
   }
-  return { ok: true, scanned: rows.length, removed, failed };
+  return { ok: true, scanned, removed, failed, batches };
 }
 
 // ═══════════════════════════ داشبورد زنده ═══════════════════════════
@@ -439,6 +501,8 @@ export interface MonitorRow {
   webcamShots: number;
   webcamConsent: boolean;
   extendedMinutes: number;
+  /** درصد زمان اضافهٔ ثبت‌شده برای این دانشجو (۰ = بدون تسهیلات). */
+  extraTimePercent: number;
   score: number | null;
   percentage: number | null;
   voidReason: string | null;
@@ -506,7 +570,8 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
              trim(concat(u."firstName", ' ', u."lastName")) as "studentName",
              a.id, a."attemptNo", a.status, a."lockdownLevelAtStart", a."startedAt", a."expiresAt",
              a."submittedAt", a."lastHeartbeatAt", a."integrityScore", a."sebMismatchCount",
-             a."extendedMinutes", a."score", a."percentage", a."voidReason", a."webcamConsentAt",
+             a."extendedMinutes", coalesce(acc."extraTimePercent", 0)::int as "extraTimePercent",
+             a."score", a."percentage", a."voidReason", a."webcamConsentAt",
              (select count(*) from "online_exam_attempt_questions" q where q."attemptId" = a.id)::int as total,
              (select count(*) from "online_exam_attempt_questions" q
                where q."attemptId" = a.id and q."answerJson" is not null
@@ -525,6 +590,8 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
       ) enr
       join "students" s on s.id = enr."studentId"
       join "users" u on u.id = s."userId"
+      left join "online_exam_accommodations" acc
+        on acc."examId" = ${examId} and acc."studentId" = enr."studentId"
       left join lateral (
         select * from "online_exam_attempts" x
         where x."examId" = ${examId} and x."studentId" = enr."studentId"
@@ -561,6 +628,7 @@ export async function listMonitor(user: SessionUser, examId: number): Promise<Mo
         webcamShots: Number(r.shots ?? 0),
         webcamConsent: r.webcamConsentAt != null,
         extendedMinutes: Number(r.extendedMinutes ?? 0),
+        extraTimePercent: Number(r.extraTimePercent ?? 0),
         score: r.score == null ? null : Number(r.score),
         percentage: r.percentage == null ? null : Number(r.percentage),
         voidReason: r.voidReason == null ? null : String(r.voidReason),
@@ -669,7 +737,8 @@ export type ProctorAction =
   | { action: 'FORCE_SUBMIT'; attemptId: number; note?: string }
   | { action: 'ROTATE_QUIT'; attemptId: number }
   | { action: 'INCIDENT'; attemptId: number; type: string; description?: string }
-  | { action: 'RESOLVE_INCIDENT'; incidentId: number; status: 'RESOLVED' | 'DISMISSED'; resolution: string };
+  | { action: 'RESOLVE_INCIDENT'; incidentId: number; status: 'RESOLVED' | 'DISMISSED'; resolution: string }
+  | { action: 'SET_EXTRA_TIME'; studentId: number; percent: number; note?: string };
 
 export interface ProctorActionResult {
   ok: true;
@@ -702,6 +771,59 @@ export async function proctorAction(
         .limit(1);
       return a;
     };
+
+    /** تسهیلات زمان (درصد) برای یک دانشجو — فقط نقش‌های مدیریتی؛ ۰ ⇒ حذف تسهیلات. */
+    if (input.action === 'SET_EXTRA_TIME') {
+      if (!isPrivileged(user)) {
+        return { ok: false, error: 'تعیین زمان اضافه فقط برای مدیر/کارشناس آموزش مجاز است.' };
+      }
+      const studentId = Math.trunc(input.studentId);
+      if (!Number.isFinite(studentId) || studentId <= 0) {
+        return { ok: false, error: 'شناسهٔ دانشجو نامعتبر است.' };
+      }
+      const percent = Math.trunc(input.percent);
+      if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+        return { ok: false, error: 'درصد زمان اضافه باید بین ۰ تا ۱۰۰ باشد.' };
+      }
+      const note = (input.note ?? '').trim().slice(0, 300) || null;
+
+      const [enr] = await db.select({ id: enrollments.id })
+        .from(enrollments)
+        .innerJoin(online_exam_offerings, eq(online_exam_offerings.offeringId, enrollments.offeringId))
+        .where(and(eq(online_exam_offerings.examId, examId), eq(enrollments.studentId, studentId)))
+        .limit(1);
+      if (!enr) return { ok: false, error: 'این دانشجو در درسِ این آزمون ثبت‌نام ندارد.' };
+
+      await db.transaction(async (tx) => {
+        if (percent === 0) {
+          await tx.delete(online_exam_accommodations).where(and(
+            eq(online_exam_accommodations.examId, examId),
+            eq(online_exam_accommodations.studentId, studentId),
+          ));
+        } else {
+          await tx.insert(online_exam_accommodations).values({
+            examId, studentId, extraTimePercent: percent, reason: note,
+            grantedByUserId: user.id, updatedAt: new Date(),
+          }).onConflictDoUpdate({
+            target: [online_exam_accommodations.examId, online_exam_accommodations.studentId],
+            set: {
+              extraTimePercent: percent, reason: note,
+              grantedByUserId: user.id, updatedAt: new Date(),
+            },
+          });
+        }
+        await auditChain(tx, user.id, 'ONLINE_EXAM_ACCOMMODATION_SET', 'online_exam_defs', examId, {
+          studentId, extraTimePercent: percent,
+        });
+      });
+
+      return {
+        ok: true,
+        message: percent === 0
+          ? 'تسهیلات زمان این دانشجو حذف شد.'
+          : `${percent}٪ زمان اضافه برای این دانشجو ثبت شد (از تلاش‌های بعدی اعمال می‌شود).`,
+      };
+    }
 
     if (input.action === 'RESOLVE_INCIDENT') {
       const resolution = (input.resolution ?? '').trim();

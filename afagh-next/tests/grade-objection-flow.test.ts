@@ -319,7 +319,7 @@ ok('تصحیح مجدد وضعیت PUBLISHED را به GRADED برنمی‌گر�
 const gradingClient = read('src/app/admin/online-exams/[id]/grading/GradingClient.tsx');
 ok('صفحهٔ تصحیح اعتراض را نشان میدهد و همهٔ سؤال‌ها را برای تصحیح مجدد قابل ویرایش می‌کند',
   gradingClient.includes('detail.objection') && gradingClient.includes('OBJECTION_STATUS_FA')
-  && gradingClient.includes('q.finalScore != null ? String(q.finalScore)')
+  && gradingClient.includes('q.manualScore != null ? String(q.manualScore) :')
   && gradingClient.includes('تصحیح مجدد'));
 ok('اعتراض به‌صورت پیام مستقیم در مرکز پیام استاد ارسال میشود',
   reviewCore.includes('createMessageCenterMessage') && reviewCore.includes("audience: 'USER'")
@@ -348,5 +348,14 @@ ok('صفحهٔ پایش آزمون در موبایل کارت‌محور است 
   && monitorClient.includes('className="mc-desktop overflow-x-auto')
   && monitorClient.includes('mc-card__head') && monitorClient.includes('mc-card__body')
   && monitorClient.includes('actionsFor(r)') && monitorClient.includes('min-h-[44px]'));
+
+// ── پاسخ به اعتراض مستقیم از صف تصحیح + اعلان نتیجه به دانشجو ──────────────
+const gradingActions = read('src/app/admin/online-exams/[id]/grading/actions.ts');
+ok('پاسخ اعتراض از صف تصحیح همان answerObjection را فراخوانی می‌کند',
+  gradingActions.includes("import { answerObjection } from '@/lib/online-exam-review'")
+  && gradingActions.includes('answerObjection(user, requestId, reply)'));
+ok('فرم پاسخ اعتراض در صف تصحیح حاضر است و نتیجه را به دانشجو اعلام می‌کند',
+  gradingClient.includes('submitReply(') && gradingClient.includes('ثبت پاسخ و اعلام به دانشجو')
+  && gradingClient.includes('OBJECTION_PENDING'));
 
 console.log(`\n${n} assertions passed ✓`);

@@ -105,7 +105,7 @@ const RoleTargetsCase = () => (
 
 const CASES: [string, React.ComponentType, string[], Record<string, unknown>?][] = [
   ['CurriculumToast', CurriculumToast, ['نسخه ذخیره شد'], undefined],
-  ['CurriculumHeader', CurriculumHeader, ['مدیریت نسخه‌های برنامهٔ درسی', 'دانشکده:', 'مهندسی کامپیوتر', 'چارت ۴ ترمه'], undefined],
+  ['CurriculumHeader', CurriculumHeader, ['مدیریت نسخه‌بندی برنامه درسی', 'دانشکده:', 'مهندسی کامپیوتر', 'نسخه‌ی جدید'], undefined],
   ['CurriculumTabsBar', CurriculumTabsBar, ['تعریف کاتالوگ رشته', 'نسخهٔ فعال: 1402-1', 'پیش‌نویس'], undefined],
   ['CatalogTab', CatalogTab, ['🗂️ نسخه‌های این رشته', 'کد نسخه', '1402-1', '🗑️ حذف'], { activeTab: 'CATALOG' }],
   // حذف فقط برای نسخهٔ منتشرنشده: تأییدشده دکمه دارد، منتشرشده ندارد
@@ -137,7 +137,7 @@ const CASES: [string, React.ComponentType, string[], Record<string, unknown>?][]
   ['VersionDetailPanel', VersionDetailPanel, ['ساختار داده', 'پیش‌نیاز / هم‌نیاز'], { activeTab: 'COURSES' }],
   // حالت «تب سفید»: جزئیات بارگذاری نشده → کارت خطا + دکمهٔ تلاش دوباره
   ['VersionDetailPanel (بدون جزئیات)', VersionDetailPanel, ['جزئیات این نسخه بارگذاری نشد', 'تلاش دوباره', 'بارگذاری مجدد صفحه'], { activeTab: 'SEMESTERS', detail: null, detailError: 'خطای شبکه' }],
-  ['CurriculumShell', CurriculumShell, ['مدیریت نسخه‌های برنامهٔ درسی', 'تعریف کاتالوگ رشته', '🗂️ نسخه‌های این رشته'], undefined],
+  ['CurriculumShell', CurriculumShell, ['مدیریت نسخه‌بندی برنامه درسی', 'تعریف کاتالوگ رشته', '🗂️ نسخه‌های این رشته'], undefined],
 ];
 
 let fail = 0;

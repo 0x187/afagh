@@ -385,7 +385,7 @@ export default function BroadcastClient({ filters }: { filters: BroadcastFilters
  <button
  key={c.key}
  onClick={() => toggleChannel(c.key)}
- className={`px-3 py-1.5 rounded-xl text-xs font-black transition border ${
+ className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-black transition border ${
  channels.includes(c.key)
  ? 'bg-indigo-700 text-white border-indigo-700'
  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'

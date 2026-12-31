@@ -272,7 +272,7 @@ export default function RegulationCheckClient() {
  <tbody>
  {statusRows.map(r => (
  <tr key={r.studentId} className="border-b border-slate-100 hover:bg-slate-50">
- <td className="p-2 font-mono">{r.studentCode}</td>
+ <th scope="row" className="p-2 font-mono font-normal">{r.studentCode}</th>
  <td className="p-2">{r.studentName}</td>
  <td className="p-2 font-mono">{r.graduateDate || '—'}</td>
  <td className="p-2 text-3xs text-slate-500">{r.regulationTitle || '—'}</td>

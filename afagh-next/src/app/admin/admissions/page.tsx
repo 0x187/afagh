@@ -10,6 +10,7 @@ import {
  student_id_formulas,
 } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
+import { decryptPii } from '@/lib/pii';
 import { ensureDefaultSanjeshMappings, resyncStagingMappings } from '@/lib/admissions-engine';
 import { ensureDefaultIntegrations } from '@/lib/api-integrations';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
@@ -108,7 +109,7 @@ export default async function AdminAdmissionsPage() {
  return {
  id: s.id,
  fileId: s.fileId,
- nationalCode: s.nationalCode,
+ nationalCode: decryptPii(s.nationalCodeEnc),
  fullName: s.fullName,
  mappedMajorId: s.mappedMajorId,
  mappedMajorName: major?.name || null,
@@ -117,7 +118,7 @@ export default async function AdminAdmissionsPage() {
  status: s.status,
  quotaType: s.quotaType,
  studentId: s.studentId,
- mobile: s.mobile,
+ mobile: decryptPii(s.mobileEnc),
  rawSanjeshData: parsedData,
  profile: profileFields,
  };

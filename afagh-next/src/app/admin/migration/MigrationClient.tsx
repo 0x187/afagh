@@ -206,7 +206,7 @@ function HistoryTab() {
  {runs.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-slate-400">هنوز عملیاتی اجرا نشده.</td></tr>}
  {runs.map(r => (
  <tr key={r.id} className="border-t border-slate-100">
- <td className="p-2 font-mono">{r.id}</td>
+ <th scope="row" className="p-2 font-mono font-normal">{r.id}</th>
  <td className="p-2">{r.entity}</td>
  <td className="p-2" dir="ltr">{r.fileName}</td>
  <td className="p-2"><span className={'badge ' + (r.mode === 'COMMIT' ? 'bg-indigo-100 text-indigo-800' : r.mode === 'IMPORT' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600')}>{MODE_FA[r.mode] ?? r.mode}</span></td>

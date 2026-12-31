@@ -10,6 +10,8 @@ import {
   layoutProfessorCalendarWeek,
   mergedGroupKey,
   professorCalendarDayIndex,
+  professorCalendarDayShare,
+  professorCalendarDayWeights,
   professorCalendarEntryKey,
   professorCalendarHourLabels,
   professorCalendarTimeToMinutes,
@@ -145,6 +147,20 @@ assert.ok(short.heightPercent >= (30 / 780) * 100);
 assert.equal(layoutProfessorCalendarDay([row({ startTime: '10:00', endTime: '10:00' })]).length, 0);
 assert.equal(layoutProfessorCalendarDay([row({ startTime: '', endTime: '' })]).length, 0);
 console.log('✓ out-of-range times clamp, short classes keep a minimum height, invalid rows drop');
+
+// استاندارد خوانایی کارت‌های هم‌پوشان: وزنِ هر روز = بیشترین تعداد هم‌پوشانی همان روز.
+const w = professorCalendarDayWeights([
+  placedTricky,              // روز ۰: بدون هم‌پوشانی → ۱
+  [...overlap],              // روز ۱: دو تایی → ۲
+  [...triple],               // روز ۲: سه‌تایی → ۳
+  [],                        // روز ۳: خالی → ۱
+]);
+assert.deepEqual(w, [1, 2, 3, 1, 1, 1, 1]);
+assert.equal(w.reduce((s, v) => s + v, 0), 10);
+assert.equal(professorCalendarDayShare(w, 2), 0.3);
+assert.ok(Math.abs(w.reduce((s, _, i) => s + professorCalendarDayShare(w, i), 0) - 1) < 1e-9);
+assert.deepEqual(professorCalendarDayWeights([]), [1, 1, 1, 1, 1, 1, 1]);
+console.log('✓ day weights grow with same-day overlap and shares sum to 1');
 
 console.log('\nهمهٔ تست‌های چیدمان تقویمی استاد پاس شد.');
 

@@ -1,3 +1,4 @@
+import HeaderHeightSync from '@/components/HeaderHeightSync';
 import { redirect } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
@@ -159,7 +160,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
           در دسکتاپ فقط ۱–۲ چیپ مهم (شماره دانشجویی، مالی) در هدر می‌ماند و فراداده‌های کم‌تکرار
           (نظام وظیفه، شمارهٔ ترم) به ناحیهٔ زمینه منتقل شده‌اند تا نوار چیپ روی دسکتاپ بریده نشود.
           هدر موبایل حفظ شده است. */}
-      <header className="app-header bg-emerald-800 text-white print:hidden sticky top-0 z-40">
+      <header className="app-header bg-emerald-800 text-white print:hidden sticky top-0 z-40"><HeaderHeightSync />
         <div className="max-w-[var(--portal-shell-max)] mx-auto flex flex-nowrap items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 min-w-0">
           {/* ناحیهٔ راست: هویت/زمینه */}
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">

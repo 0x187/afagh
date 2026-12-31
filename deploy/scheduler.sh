@@ -12,13 +12,15 @@
 #
 #  همهٔ فاصله‌ها از ENV می‌آیند (به دقیقه)، نه از کد:
 #    CHEQUE_REMIND_INTERVAL_MIN      یادآوری چک             پیش‌فرض ۶۰
-#    GRAD_SCAN_INTERVAL_MIN          پویش فارغ‌التحصیلی      پیش‌فرض ۱۴۴۰
+#    GRAD_SCAN_INTERVAL_MIN          پویش فارغ‌التحصیلی (probe) پیش‌فرض ۱۵ — اجرای واقعی فقط در پنجرهٔ شبانهٔ اپ (GRAD_SCAN_DAILY_AT)
 #    BI_REFRESH_INTERVAL_MIN         تازه‌سازی گزارش BI      پیش‌فرض ۷۲۰
 #    WORKFLOW_EVENTS_INTERVAL_MIN    رویدادهای گردش کار      پیش‌فرض ۶۰
 #    GREETINGS_INTERVAL_MIN          تبریک‌های خودکار         پیش‌فرض ۱۴۴۰
 #    SCHED_WARNINGS_INTERVAL_MIN     هشدارهای زمان‌بندی‌شده   پیش‌فرض ۱۵
 #    MSG_LINK_PURGE_INTERVAL_MIN     پاکسازی لینک پیام‌رسان   پیش‌فرض ۱۴۴۰
-#    EXAM_WEBCAM_PURGE_INTERVAL_MIN  پاکسازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز) — پیش‌فرض ۱۴۴۰
+#    EXAM_WEBCAM_PURGE_INTERVAL_MIN  پاکسازی تصاویر وب‌کم آزمون (نگهداری ۳۰ روز) — پیش‌فرض ۶۰ (ساعتی)
+#    EXAM_FINALIZE_INTERVAL_MIN      خاتمهٔ خودکار تلاش‌های سررسیدشده    پیش‌فرض ۵
+#    BYPASS_DEADLINES_INTERVAL_MIN   مهلت درخواست‌های بدون رعایت محدودیت  پیش‌فرض ۱۰
 #
 #  ⚠️ روش فراخوانی: مسیرهای /api/v2/cron/* کار واقعی را **فقط با POST** انجام می‌دهند؛
 #  GET فقط وضعیت خواندنی می‌دهد و هیچ اثری ندارد. پس همهٔ فراخوانی‌های این حلقه
@@ -50,13 +52,21 @@ num() {
 
 TICK="$(num "${SCHEDULER_TICK_SECONDS:-60}" 60)"
 CHEQUE_MIN="$(num "${CHEQUE_REMIND_INTERVAL_MIN:-60}" 60)"
-GRAD_MIN="$(num "${GRAD_SCAN_INTERVAL_MIN:-1440}" 1440)"
+GRAD_MIN="$(num "${GRAD_SCAN_INTERVAL_MIN:-15}" 15)"
+# پنجرهٔ اجرای شبانه در اپ ۳۵ دقیقه است؛ فاصلهٔ probe بزرگ‌تر از ۳۰ دقیقه ممکن است
+# (با احتساب سرخوردگی زمانی حلقه) کل پنجره را جا بیندازد و پویش آن شب هرگز اجرا نشود.
+if [ "$GRAD_MIN" -gt 30 ]; then
+  echo "[scheduler] هشدار: GRAD_SCAN_INTERVAL_MIN=$GRAD_MIN بزرگ‌تر از ۳۰ است و ممکن است پنجرهٔ شبانهٔ پویش فارغ‌التحصیلی را از دست بدهد — روی ۳۰ تنظیم شد"
+  GRAD_MIN=30
+fi
 BI_MIN="$(num "${BI_REFRESH_INTERVAL_MIN:-720}" 720)"
 WF_MIN="$(num "${WORKFLOW_EVENTS_INTERVAL_MIN:-60}" 60)"
 GREET_MIN="$(num "${GREETINGS_INTERVAL_MIN:-1440}" 1440)"
 WARN_MIN="$(num "${SCHED_WARNINGS_INTERVAL_MIN:-15}" 15)"
 MSGLINK_MIN="$(num "${MSG_LINK_PURGE_INTERVAL_MIN:-1440}" 1440)"
-WEBCAM_MIN="$(num "${EXAM_WEBCAM_PURGE_INTERVAL_MIN:-1440}" 1440)"
+WEBCAM_MIN="$(num "${EXAM_WEBCAM_PURGE_INTERVAL_MIN:-60}" 60)"
+EXAMFIN_MIN="$(num "${EXAM_FINALIZE_INTERVAL_MIN:-5}" 5)"
+BYPASS_MIN="$(num "${BYPASS_DEADLINES_INTERVAL_MIN:-10}" 10)"
 
 # کلید اختصاصی هر مسیر — نام متغیر = کلیدی که همان route در DB می‌خواند.
 # GRAD_CRON_SECRET کلیدِ نسل اول بود و دیگر هیچ مسیری آن را نمی‌خواند؛ اگر امروز
@@ -69,6 +79,8 @@ GREET_SECRET="${GREETINGS_CRON_SECRET:-}"
 WARN_SECRET="${SCHED_WARN_CRON_SECRET:-}"
 MSGLINK_SECRET="${MSG_LINK_CRON_SECRET:-}"
 WEBCAM_SECRET="${EXAM_WEBCAM_CRON_SECRET:-}"
+EXAMFIN_SECRET="${ONLINE_EXAM_FINALIZE_CRON_SECRET:-}"
+BYPASS_SECRET="${BYPASS_CRON_SECRET:-}"
 
 now_min() { echo $(( $(date +%s) / 60 )); }
 
@@ -151,6 +163,8 @@ next_greet=$start
 next_warn=$start
 next_msglink=$start
 next_webcam=$start
+next_examfin=$start
+next_bypass=$start
 
 echo "[scheduler] شروع — go=$GO_URL tick=${TICK}s retry=${RETRY_MIN}min alert_after=${FAIL_ALERT_AT}"
 echo "[scheduler] فاصله‌ها (دقیقه): cheque=$CHEQUE_MIN grad=$GRAD_MIN bi=$BI_MIN workflow=$WF_MIN"
@@ -178,6 +192,12 @@ fi
 if [ -z "$WEBCAM_SECRET" ]; then
   echo "[scheduler] هشدار: EXAM_WEBCAM_CRON_SECRET خالی است — پاک‌سازی تصاویر وب‌کم اجرا نمی‌شود"
 fi
+if [ -z "$EXAMFIN_SECRET" ]; then
+  echo "[scheduler] هشدار: ONLINE_EXAM_FINALIZE_CRON_SECRET خالی است — خاتمهٔ خودکار تلاش‌های سررسیدشده اجرا نمی‌شود"
+fi
+if [ -z "$BYPASS_SECRET" ]; then
+  echo "[scheduler] هشدار: BYPASS_CRON_SECRET خالی است — پویش مهلت درخواست‌ها اجرا نمی‌شود"
+fi
 
 while :; do
   now=$(now_min)
@@ -186,8 +206,18 @@ while :; do
     call cheque "/api/v2/cron/cheque-reminders" "$FINANCE_SECRET" next_cheque "$CHEQUE_MIN"
   fi
 
+  # پویش مهلتدرخواستها زود در صف قرار میگیرد تا یک پویش کند (مثل فارغالتحصیلی)
+  # نتواند آن را تا ۱۰ دقیقه به تأخیر بیندازد و مهلت کاربران از دست برود.
+  if [ "$now" -ge "$next_bypass" ]; then
+    call bypass "/api/v2/cron/bypass-deadlines" "$BYPASS_SECRET" next_bypass "$BYPASS_MIN" 120
+  fi
+
   if [ "$now" -ge "$next_grad" ]; then
-    call grad "/api/v2/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN" 600
+    # اجرای واقعی فقط داخل پنجرهٔ شبانهٔ اپ است (تنظیم GRAD_SCAN_DAILY_AT، پیش‌فرض 02:30 تهران)؛
+    # اینجا هر GRAD_MIN دقیقه فقط یک probe سبک می‌رود و اپ بیرون پنجره skipped برمی‌گرداند —
+    # وگرنه یک اجرای روزانهٔ ~۸ دقیقه‌ای (۵۲۲۴ دانشجو ≈ ۴۹۰ ثانیه در تولید) حلقه را در ساعات کاری قفل می‌کرد.
+    # مهلت ۹۰۰ ثانیه = پویش واقعی + حاشیهٔ رشد تعداد دانشجو؛ بلوکه‌شدن حلقه فقط شب‌ها رخ می‌دهد.
+    call grad "/api/v2/cron/graduation-scan" "$GRAD_SCAN_SECRET" next_grad "$GRAD_MIN" 900
   fi
 
   if [ "$now" -ge "$next_bi" ]; then
@@ -212,6 +242,10 @@ while :; do
 
   if [ "$now" -ge "$next_webcam" ]; then
     call webcam "/api/v2/cron/exam-webcam-purge" "$WEBCAM_SECRET" next_webcam "$WEBCAM_MIN"
+  fi
+
+  if [ "$now" -ge "$next_examfin" ]; then
+    call examfin "/api/v2/cron/online-exam-finalize" "$EXAMFIN_SECRET" next_examfin "$EXAMFIN_MIN" 120
   fi
 
   sleep "$TICK"

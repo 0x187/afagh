@@ -16,7 +16,7 @@ import { db } from '@/db';
 import { academic_terms, student_ledger, students, users } from '@/db/schema';
 import { requireRole } from '@/lib/auth';
 import { getCurrentUniversity, isRealUniversityId } from '@/lib/university-scope';
-import { getStudentFinance } from '@/lib/finance-engine';
+import { getStudentFinanceForActor } from '@/app/admin/finance/actions/shared';
 import { ledgerBalance } from '@/lib/ledger-balance';
 import { toNum } from '@/lib/finance-rules';
 import {
@@ -98,16 +98,11 @@ export async function GET(request: Request) {
   if (type === 'statement') {
     if (!studentId) return err('شناسه دانشجو الزامی است', 400);
 
-    const [stu] = await db
-      .select({ id: students.id })
-      .from(students)
-      .where(and(eq(students.id, studentId), eq(students.universityId, uni.id)))
-      .limit(1);
-    if (!stu) return err('دانشجو یافت نشد', 404);
-
     // مسیر کانونی: همان اعداد صفحهٔ صورت‌حساب و کارنامه (بدون جمع دستی موازی)
-    const fin = await getStudentFinance(studentId, { universityId: uni.id });
-    if (!fin) return err('دانشجو یافت نشد', 404);
+    // + گارد سطح-شیء (حوزهٔ سازمانی/دانشگاه) برابر با اکشن‌های نوشتن
+    const finRes = await getStudentFinanceForActor(studentId);
+    if (!finRes.ok) return err('دانشجو یافت نشد یا خارج از حوزهٔ دسترسی است', 403);
+    const fin = finRes.finance;
 
     // ماندهٔ کل دفتر (همهٔ ترم‌ها) — عیناً مثل مسیر student-statement
     const ledgerRows = await db

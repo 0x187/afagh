@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { db } from '@/db';
 import { z } from 'zod';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import { and, eq } from 'drizzle-orm';
 import { offering_payroll_extras } from '@/db/schema-payroll-plus';
 import { getCurrentUniversity } from '@/lib/university-scope';
@@ -29,9 +30,11 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'شناسهٔ ارائه یا استاد نامعتبر است.' }, { status: 400 });
     }
 
+    const raw = await parseJsonBody(req, jsonObjectSchema);
+    if (!raw.ok) return raw.response;
     const parsed = z.object({
       payRoleOverride: z.string().trim().max(50).nullable(),
-    }).safeParse(await req.json());
+    }).safeParse(raw.data);
     if (!parsed.success) {
       return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.' }, { status: 400 });
     }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import {
   academic_terms,
   classrooms,
@@ -222,7 +223,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       const base = db
         .select({
           username: students.studentCode,
-          idnumber: users.nationalCode,
+          idnumberEnc: users.nationalCodeEnc,
           firstname: users.firstName,
           lastname: users.lastName,
           email: users.email,
@@ -251,7 +252,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       for (const r of srows) {
         out.push({
           username: r.username,
-          ...(withNationalCode ? { idnumber: r.idnumber } : {}),
+          ...(withNationalCode ? { idnumber: decryptPii((r as any).idnumberEnc) } : {}),
           firstname: r.firstname,
           lastname: r.lastname,
           ...(withEmail ? { email: r.email } : {}),
@@ -302,7 +303,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       const base = db
         .select({
           username: staff.staffCode,
-          idnumber: users.nationalCode,
+          idnumberEnc: users.nationalCodeEnc,
           firstname: users.firstName,
           lastname: users.lastName,
           email: users.email,
@@ -327,7 +328,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       for (const r of prows) {
         out.push({
           username: r.username,
-          ...(withNationalCode ? { idnumber: r.idnumber } : {}),
+          ...(withNationalCode ? { idnumber: decryptPii((r as any).idnumberEnc) } : {}),
           firstname: r.firstname,
           lastname: r.lastname,
           ...(withEmail ? { email: r.email } : {}),

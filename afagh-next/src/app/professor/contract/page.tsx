@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
+import { decryptPii } from '@/lib/pii';
 import { electronic_documents, universities, users } from '@/db/schema';
 import { getSetting } from '@/lib/settings';
 import { formatJalaliDateTime } from '@/lib/calendar';
@@ -27,7 +28,8 @@ export default async function ProfessorContractPage({ embedded = false }: { embe
     );
   }
 
-  const [identity] = await db.select({ nationalCode: users.nationalCode }).from(users).where(eq(users.id, user.id)).limit(1);
+  const [identity] = await db.select({ nationalCodeEnc: users.nationalCodeEnc }).from(users).where(eq(users.id, user.id)).limit(1);
+  const nationalCode = decryptPii(identity?.nationalCodeEnc) || '';
   const demo = await isDemoProfessorUser(user.id);
   const universityId = me.universityId ?? user.universityId ?? null;
   const { term, selectedTerm } = await professorTermFilter(universityId);
@@ -36,7 +38,7 @@ export default async function ProfessorContractPage({ embedded = false }: { embe
     return (
       <div className="space-y-3">
       {!embedded && (
-        <PanelHero tone="indigo" icon="📑" eyebrow="کارتابل استاد" title="قرارداد و مالی" subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی و امضای دیجیتال شما" />
+        <PanelHero tone="indigo" icon="📑" eyebrow={undefined} title="قرارداد و مالی" subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی و امضای دیجیتال شما" />
       )}
       {selectedTerm && (
         <div className="space-y-2 print:hidden">
@@ -52,7 +54,7 @@ export default async function ProfessorContractPage({ embedded = false }: { embe
           demo
           initialContract={demoContractView({
             professorName: user.name,
-            nationalCode: identity?.nationalCode ?? '',
+            nationalCode,
             staffCode: me.staffCode,
             academicRank: me.academicRank ?? '',
           })}
@@ -71,7 +73,7 @@ export default async function ProfessorContractPage({ embedded = false }: { embe
     );
   }
 
-  const res = await ensureContractDocument(me.id, term.id, { name: user.name, nationalCode: identity?.nationalCode ?? '' });
+  const res = await ensureContractDocument(me.id, term.id, { name: user.name, nationalCode });
   if (!res.ok) {
     return (
       <div className="space-y-3">
@@ -133,7 +135,7 @@ export default async function ProfessorContractPage({ embedded = false }: { embe
   return (
     <div className="space-y-3">
       {!embedded && (
-        <PanelHero tone="indigo" icon="📑" eyebrow="کارتابل استاد" title="قرارداد و مالی" subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی و امضای دیجیتال شما" />
+        <PanelHero tone="indigo" icon="📑" eyebrow={undefined} title="قرارداد و مالی" subtitle="فرم رسمی قرارداد حق‌التدریس، جزئیات مالی و امضای دیجیتال شما" />
       )}
       {selectedTerm && (
         <div className="space-y-2 print:hidden">

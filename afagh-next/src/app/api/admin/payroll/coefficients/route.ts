@@ -6,6 +6,7 @@ import { teaching_coefficients } from '@/db/schema';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { getCurrentUniversity } from '@/lib/university-scope';
 import { assertCsrf } from '@/lib/security';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 
 const coefficientSchema = z.object({
   ruleName: z.string().trim().min(1).max(100),
@@ -33,8 +34,9 @@ export async function POST(req: NextRequest) {
   if (csrf) return csrf;
   try {
     const user = await requireRole(['ADMIN']);
-    const rawBody = await req.json();
-    const result = coefficientSchema.safeParse(rawBody);
+    const rawParsed = await parseJsonBody(req, jsonObjectSchema);
+    if (!rawParsed.ok) return rawParsed.response;
+    const result = coefficientSchema.safeParse(rawParsed.data);
     if (!result.success) {
       return NextResponse.json({ ok: false, error: 'پارامتر‌های نامعتبر' }, { status: 400 });
     }

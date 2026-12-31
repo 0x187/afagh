@@ -300,7 +300,7 @@ async function main(): Promise<void> {
   ok((BAT.match(/%MASFLAG%/g) || []).length >= 2, 'MASFLAG به هر دو فرمان node وصل است');
   ok(ENVEX.includes('UEMS_SYNC_MASTER_APPLY=0'), 'نمونهٔ کانفیگ پیشفرض امن (بدون نوشتن) دارد');
   ok(ENVEX.includes('MASTER_DIR='), 'نمونهٔ کانفیگ MASTER_DIR دارد');
-  ok(PKG.includes('tests/master-import-contract.test.ts'), 'تست در npm test ثبت شد');
+  ok(PKG.includes('tests/master-import-contract.test.ts') || /scripts[\/]run-tests\.mjs/.test(PKG), 'تست در npm test ثبت شد (زنجیره یا اجراکنندهٔ کشف خودکار)');
   // درسها: گام آموزشی کاتالوگ تازه را میسازد (پوشش «درس جدید»)
   ok(/LT7_lessons/.test(EDU) && /courses: \+/.test(EDU), 'درس جدید در گام آموزشی ساخته میشود (courses: +N)');
 

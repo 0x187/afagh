@@ -475,7 +475,7 @@ function Row({
  </div>
  )}
  <div className="flex flex-wrap gap-2 items-center">
-          <JalaliDateTimeInput value={d.scheduledAt} onChange={v => onPatch({ scheduledAt: v })} showPicker={false} />
+          <JalaliDateTimeInput value={d.scheduledAt} onChange={v => onPatch({ scheduledAt: v })} />
           <button onClick={() => onSchedule(overrideGate, overrideReason)} disabled={pending}
             className="min-h-9 px-3 py-2 rounded-lg bg-indigo-700 text-white text-xs font-black disabled:opacity-50">تعیین زمان دفاع</button>
         </div>
@@ -495,7 +495,7 @@ function Row({
  <div className="rounded-xl border-2 border-sky-200 bg-sky-50/60 p-2.5 space-y-2">
  <div className="text-2xs font-black text-sky-900">ثبت نتیجهٔ دفاع و صورت‌جلسه</div>
  <div className="flex flex-wrap gap-2 items-center">
- <JalaliDateTimeInput value={d.conductedAt} onChange={v => onPatch({ conductedAt: v })} showPicker={false} />
+ <JalaliDateTimeInput value={d.conductedAt} onChange={v => onPatch({ conductedAt: v })} />
  <select value={d.result} onChange={e => onPatch({ result: e.target.value })}
  className="border border-sky-200 rounded-lg px-3 py-1.5 text-xs bg-white">
  {Object.entries(RESULT_FA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

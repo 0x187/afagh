@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ClientTh, useClientTable, type ColumnDef } from '@/components/DataTable';
-import MobileCardList from '@/components/MobileCardList';
+import MobileCardList, { type CardColumn } from '@/components/MobileCardList';
 
 export type FinanceStudent = {
   studentId: number;
@@ -29,6 +29,26 @@ const faDigits = (v: string | number) => String(v).replace(/\d/g, d => '۰۱۲۳
 // 🔒 سال ورود شناسه است نه کمیت: «۱۳۹۴» نباید «۱٬۳۹۴» شود.
 const faYear = (y: number | null) => (y != null && y > 0 ? faDigits(y) : '-');
 const money = (n: number) => (n > 0 ? fa(n) : '—');
+
+/** کلاسِ مشترکِ ردیف‌های فیلد در کارت موبایل: فاصلهٔ عمودی بیشتر + جلوگیری از overflow. */
+const FLD = 'py-1 break-words';
+/**
+ * تیترِ کوچکِ بخش داخل کارت موبایل.
+ * کارتِ ۱۳فیلدیِ پیوسته در موبایل فشرده و غیرخوانا بود؛ فیلدها در چند بخشِ
+ * کوچک (مانده ← بدهی ← پرداخت ← هویت) با یک خط جداکنندهٔ ملایم می‌نشینند.
+ * این «فیلد» بدون برچسب است (`bare`) و فقط تیترِ بخش را رندر می‌کند.
+ */
+const section = (key: string, title: string): CardColumn<FinanceStudent> => ({
+  key,
+  label: title,
+  bare: true,
+  className: 'mt-3 border-t border-slate-100 pt-2 first:mt-0 first:border-t-0 first:pt-0',
+  render: () => (
+    <span className="block text-2xs font-black tracking-wide text-slate-400 break-words" dir="auto">
+      {title}
+    </span>
+  ),
+});
 
 export default function FinanceTable({ students }: { students: FinanceStudent[] }) {
   const COLS: ColumnDef<FinanceStudent>[] = [
@@ -199,26 +219,37 @@ export default function FinanceTable({ students }: { students: FinanceStudent[] 
       columns={[
         { key: 'name', label: 'دانشجو', title: true, render: (s) => `${s.firstName || ''} ${s.lastName || ''}`.trim() || '—' },
         { key: 'studentCode', label: 'شمارهٔ دانشجویی', subtitle: true, render: (s) => s.studentCode ?? '—' },
-        { key: 'majorTitle', label: 'رشته', render: (s) => s.majorTitle ?? '—' },
-        { key: 'degreeTitle', label: 'مقطع', render: (s) => s.degreeTitle ?? '—' },
-        { key: 'entryYear', label: 'ورودی', render: (s) => faYear(s.entryYear) },
-        { key: 'charges', label: 'شهریه', render: (s) => fa(s.charges) },
-        { key: 'discounts', label: 'تخفیف', render: (s) => money(s.discounts) },
-        { key: 'sponsorships', label: 'پوشش بنیاد', render: (s) => money(s.sponsorships) },
-        { key: 'payments', label: 'پرداخت', render: (s) => fa(s.payments) },
-        { key: 'chequesCleared', label: 'چک وصولی', render: (s) => money(s.chequesCleared) },
-        { key: 'loans', label: 'وام', render: (s) => money(s.loans) },
-        { key: 'pendingCheques', label: 'چک در انتظار', render: (s) => money(s.pendingCheques) },
-        { key: 'balance', label: 'مانده', bare: true, render: (s) => (
+
+        /* ۱) وضعیت — مهم‌ترین عددِ کارت، بالای جزئیات */
+        section('sec-balance', 'مانده و وضعیت'),
+        { key: 'balance', label: 'مانده', bare: true, className: 'py-1.5', render: (s) => (
           <span className={`inline-block min-w-[86px] rounded-full border px-2 py-0.5 text-center text-2xs font-black ${s.balance > 0 ? 'border-rose-200 bg-rose-50 text-rose-700' : s.balance < 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-slate-100 text-slate-600'}`}>
             {fa(s.balance)}
           </span>
         ) },
+
+        /* ۲) بدهی و پوشش */
+        section('sec-debt', 'بدهی، تخفیف و پوشش'),
+        { key: 'charges', label: 'شهریه', className: FLD, render: (s) => fa(s.charges) },
+        { key: 'discounts', label: 'تخفیف', className: FLD, render: (s) => money(s.discounts) },
+        { key: 'sponsorships', label: 'پوشش بنیاد', className: FLD, render: (s) => money(s.sponsorships) },
+
+        /* ۳) پرداخت‌ها، چک‌ها و وام */
+        section('sec-payment', 'پرداخت، چک و وام'),
+        { key: 'payments', label: 'پرداخت', className: FLD, render: (s) => fa(s.payments) },
+        { key: 'chequesCleared', label: 'چک وصولی', className: FLD, render: (s) => money(s.chequesCleared) },
+        { key: 'loans', label: 'وام', className: FLD, render: (s) => money(s.loans) },
+        { key: 'pendingCheques', label: 'چک در انتظار', className: FLD, render: (s) => money(s.pendingCheques) },
+
+        /* ۴) هویت و تحصیل — مکملِ تیترِ کارت (نام + شماره) */
+        section('sec-identity', 'هویت و تحصیل'),
+        { key: 'majorTitle', label: 'رشته', className: FLD, render: (s) => s.majorTitle ?? '—' },
+        { key: 'degreeTitle', label: 'مقطع', className: FLD, render: (s) => s.degreeTitle ?? '—' },
+        { key: 'entryYear', label: 'ورودی', className: FLD, render: (s) => faYear(s.entryYear) },
       ]}
       getKey={(s) => s.studentId}
       renderActions={(s) => (
-        <Link prefetch={false} href={`/admin/finance/student/${s.studentId}`} title="کارنامهٔ مالی دانشجو" className="shrink-0 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-px text-3xs font-black text-emerald-700 transition hover:bg-emerald-100">
-          
+        <Link prefetch={false} href={`/admin/finance/student/${s.studentId}`} title="کارنامهٔ مالی دانشجو" className="inline-flex min-h-[44px] w-full items-center justify-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-3xs font-black text-emerald-700 break-words transition hover:bg-emerald-100">
           <span aria-hidden="true">📄</span> کارنامهٔ مالی
         </Link>
       )}

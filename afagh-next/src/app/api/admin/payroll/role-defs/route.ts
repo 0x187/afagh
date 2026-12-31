@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth';
 import { assertCsrf } from '@/lib/security';
 import { db } from '@/db';
 import { z } from 'zod';
+import { jsonObjectSchema, parseJsonBody } from '@/lib/api-validation';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { teaching_role_defs } from '@/db/schema-payroll-plus';
 import { getCurrentUniversity } from '@/lib/university-scope';
@@ -49,7 +50,9 @@ export async function POST(req: NextRequest) {
   if (csrf) return csrf;
   try {
     await requireRole([...WRITE_ROLES]);
-    const parsed = bodySchema.safeParse(await req.json());
+    const raw = await parseJsonBody(req, jsonObjectSchema);
+    if (!raw.ok) return raw.response;
+    const parsed = bodySchema.safeParse(raw.data);
     if (!parsed.success) {
       return NextResponse.json({ ok: false, error: 'داده ورودی معتبر نیست.', details: parsed.error.flatten() }, { status: 400 });
     }

@@ -34,7 +34,7 @@ export default function ExpertScopesClient({ select, initialCandidates }: {
  setBusy(false);
  };
 
- const sel = 'border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white';
+ const sel = 'border border-slate-300 rounded-lg min-h-[36px] px-2 py-1 text-xs bg-white';
 
  return (
  <div className="space-y-4" dir="rtl">
@@ -50,7 +50,7 @@ export default function ExpertScopesClient({ select, initialCandidates }: {
  <span className="text-3xs text-slate-500">
  {c.scopes.length ? c.scopes.map(s => `${s.type === 'UNIVERSITY' ? 'دانشگاه' : s.type === 'FACULTY' ? 'دانشکده' : s.type === 'DEPARTMENT' ? 'گروه' : 'رشته'}(${s.id})`).join(' · ') : 'کل دانشگاه'}
  </span>
- <button onClick={() => openEdit(c.userId)} className="mr-auto rounded-lg bg-indigo-700 px-3 py-1 text-white font-black text-xs">
+ <button onClick={() => openEdit(c.userId)} className="mr-auto rounded-lg bg-indigo-700 min-h-[36px] px-3 py-1 text-white font-black text-xs">
  {editingId === c.userId ? 'ویرایش…' : 'ویرایش'}
  </button>
  </div>
@@ -93,7 +93,7 @@ export default function ExpertScopesClient({ select, initialCandidates }: {
 
  <div className="flex flex-wrap gap-1.5">
  {scopes.map((s, i) => (
- <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-white border border-indigo-300 px-2 py-1 text-2xs font-bold">
+ <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-white border border-indigo-300 min-h-[36px] px-2 py-1 text-2xs font-bold">
  {s.type === 'UNIVERSITY' ? <><span aria-hidden="true">{"🏛️"}</span>{" دانشگاه"}</> : s.type === 'FACULTY' ? <><span aria-hidden="true">{"🎓"}</span>{" دانشکده"}</> : s.type === 'DEPARTMENT' ? <><span aria-hidden="true">{"🏫"}</span>{" گروه"}</> : <><span aria-hidden="true">{"📚"}</span>{" رشته"}</>}: {s.id}
  <button onClick={() => removeScope(i)} className="text-red-600 font-black">✕</button>
  </span>
