@@ -17,7 +17,7 @@ import (
 
 const MaxImportRows = 500
 
-var OptionLetters = []string{"A", "B", "C", "D", "E", "F"}
+var OptionLetters = []string{"A", "B", "C", "D", "E", "F", "G", "H"}
 
 type ImportedQuestion struct {
 	Type          string
@@ -28,6 +28,8 @@ type ImportedQuestion struct {
 	TopicTags     *string
 	Explanation   *string
 	CourseRef     *string
+	GroupRef      *string
+	MediaRef      *string
 	Status        string
 	Options       []ImportedOption
 	AnswerKey     *AnswerKey
@@ -153,6 +155,10 @@ var importCols = map[string][]string{
 	"option4":     {"گزینه 4", "گزینه4", "option 4", "option4"},
 	"option5":     {"گزینه 5", "گزینه5", "option 5", "option5"},
 	"option6":     {"گزینه 6", "گزینه6", "option 6", "option6"},
+	"option7":     {"گزینه 7", "گزینه7", "option 7", "option7"},
+	"option8":     {"گزینه 8", "گزینه8", "option 8", "option8"},
+	"group":       {"کد گروه", "گروه", "group", "group code"},
+	"media":       {"رسانه", "تصویر", "media", "image"},
 	"correct":     {"پاسخ صحیح", "کلید", "correct", "answer key"},
 	"answer":      {"پاسخ", "answer", "پاسخ کوتاه", "مقدار"},
 	"tolerance":   {"تلورانس", "خطا", "tolerance"},
@@ -201,9 +207,9 @@ func findCol(headers []string, aliases []string) int {
 func letterIndex(token string) int {
 	t := strings.ToLower(strings.NewReplacer(".", "", " ", "").Replace(normFa(token)))
 	m := map[string]int{
-		"a": 0, "b": 1, "c": 2, "d": 3, "e": 4, "f": 5,
-		"الف": 0, "ا": 0, "ب": 1, "ج": 2, "د": 3, "ه": 4, "و": 5,
-		"1": 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5,
+		"a": 0, "b": 1, "c": 2, "d": 3, "e": 4, "f": 5, "g": 6, "h": 7,
+		"الف": 0, "ا": 0, "ب": 1, "ج": 2, "د": 3, "ه": 4, "و": 5, "ز": 6, "ح": 7,
+		"1": 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5, "7": 6, "8": 7,
 	}
 	if v, ok := m[t]; ok {
 		return v
@@ -238,6 +244,11 @@ func truthyFa(s string) *bool {
 }
 
 func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
+	if strings.HasSuffix(strings.ToLower(fileName), ".xml") || bytes.Contains(buf[:min(len(buf), 512)], []byte("<quiz")) {
+		if r, ok := parseMoodleXML(buf); ok {
+			return r
+		}
+	}
 	table, err := parseTabular(fileName, buf)
 	if err != nil {
 		return ImportParseResult{HeaderErrors: []string{"فایل قابل خواندن نیست؛ فقط xlsx یا CSV معتبر بفرستید."}}
@@ -309,7 +320,7 @@ func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
 		}
 		var optionBodies []string
 		gap := false
-		for oi := 1; oi <= 6; oi++ {
+		for oi := 1; oi <= 8; oi++ {
 			body := at(fmt.Sprintf("option%d", oi))
 			if body != "" {
 				if len(optionBodies) != oi-1 {
@@ -449,7 +460,7 @@ func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
 		}
 		var question *ImportedQuestion
 		if qType != "" && stem != "" && len(errs) == 0 {
-			var tags, explanation, courseRef *string
+			var tags, explanation, courseRef, groupRef, mediaRef *string
 			if parts := splitTokens(at("tags")); len(parts) > 0 {
 				v := strings.Join(parts, ", ")
 				tags = &v
@@ -460,10 +471,16 @@ func ParseQuestionImport(fileName string, buf []byte) ImportParseResult {
 			if v := at("course"); v != "" {
 				courseRef = &v
 			}
+			if v := at("group"); v != "" {
+				groupRef = &v
+			}
+			if v := at("media"); v != "" {
+				mediaRef = &v
+			}
 			question = &ImportedQuestion{
 				Type: qType, Stem: stem, Score: score, NegativeScore: negative,
 				Difficulty: difficulty, TopicTags: tags, Explanation: explanation,
-				CourseRef: courseRef, Status: status, Options: options, AnswerKey: answerKey,
+				CourseRef: courseRef, GroupRef: groupRef, MediaRef: mediaRef, Status: status, Options: options, AnswerKey: answerKey,
 			}
 		}
 		row := ImportRowResult{Line: line, OK: len(errs) == 0 && question != nil, Errors: errs, Question: question}
@@ -601,90 +618,109 @@ func parseXLSX(buf []byte) (tabular, error) {
 			}
 		}
 	}
-	// first worksheet
-	sheetName := ""
+	var sheetNames []string
 	for name := range files {
 		if strings.HasPrefix(name, "xl/worksheets/sheet") && strings.HasSuffix(name, ".xml") {
-			if sheetName == "" || name < sheetName {
-				sheetName = name
-			}
+			sheetNames = append(sheetNames, name)
 		}
 	}
-	if sheetName == "" {
+	if len(sheetNames) == 0 {
 		return tabular{}, fmt.Errorf("no worksheet")
 	}
-	data, err := read(sheetName)
-	if err != nil {
-		return tabular{}, err
-	}
-	var sheet xlsxSheet
-	if err := xml.Unmarshal(data, &sheet); err != nil {
-		return tabular{}, err
+	// numeric sheet order
+	for i := 0; i < len(sheetNames); i++ {
+		for j := i + 1; j < len(sheetNames); j++ {
+			if sheetNames[j] < sheetNames[i] {
+				sheetNames[i], sheetNames[j] = sheetNames[j], sheetNames[i]
+			}
+		}
 	}
 	var records [][]string
-	for _, row := range sheet.Rows {
-		maxCol := -1
-		values := map[int]string{}
-		for _, cell := range row.Cells {
-			ci := colIndex(cell.Ref)
-			if ci < 0 {
-				ci = len(values)
+	var headers []string
+	for _, sheetName := range sheetNames {
+		data, err := read(sheetName)
+		if err != nil {
+			continue
+		}
+		var sheet xlsxSheet
+		if err := xml.Unmarshal(data, &sheet); err != nil {
+			continue
+		}
+		var sheetRecords [][]string
+		for _, row := range sheet.Rows {
+			maxCol := -1
+			values := map[int]string{}
+			for _, cell := range row.Cells {
+				ci := colIndex(cell.Ref)
+				if ci < 0 {
+					ci = len(values)
+				}
+				var v string
+				switch cell.Type {
+				case "s":
+					if n, err := strconv.Atoi(strings.TrimSpace(cell.Value)); err == nil && n >= 0 && n < len(shared) {
+						v = shared[n]
+					}
+				case "inlineStr":
+					if cell.Inline != nil {
+						var sb strings.Builder
+						for _, t := range cell.Inline.Texts {
+							sb.WriteString(t)
+						}
+						for _, run := range cell.Inline.Runs {
+							sb.WriteString(run.Text)
+						}
+						v = sb.String()
+					}
+				case "b":
+					if cell.Value == "1" {
+						v = "TRUE"
+					} else {
+						v = "FALSE"
+					}
+				default:
+					v = cell.Value
+					// trim trailing .0 from numeric cells (Excel floats)
+					if strings.HasSuffix(v, ".0") {
+						if _, err := strconv.ParseFloat(v, 64); err == nil {
+							v = strings.TrimSuffix(v, ".0")
+						}
+					}
+				}
+				values[ci] = v
+				if ci > maxCol {
+					maxCol = ci
+				}
 			}
-			var v string
-			switch cell.Type {
-			case "s":
-				if n, err := strconv.Atoi(strings.TrimSpace(cell.Value)); err == nil && n >= 0 && n < len(shared) {
-					v = shared[n]
-				}
-			case "inlineStr":
-				if cell.Inline != nil {
-					var sb strings.Builder
-					for _, t := range cell.Inline.Texts {
-						sb.WriteString(t)
-					}
-					for _, run := range cell.Inline.Runs {
-						sb.WriteString(run.Text)
-					}
-					v = sb.String()
-				}
-			case "b":
-				if cell.Value == "1" {
-					v = "TRUE"
-				} else {
-					v = "FALSE"
-				}
-			default:
-				v = cell.Value
-				// trim trailing .0 from numeric cells (Excel floats)
-				if strings.HasSuffix(v, ".0") {
-					if _, err := strconv.ParseFloat(v, 64); err == nil {
-						v = strings.TrimSuffix(v, ".0")
-					}
+			rec := make([]string, maxCol+1)
+			for i := 0; i <= maxCol; i++ {
+				rec[i] = values[i]
+			}
+			empty := true
+			for _, c := range rec {
+				if strings.TrimSpace(c) != "" {
+					empty = false
 				}
 			}
-			values[ci] = v
-			if ci > maxCol {
-				maxCol = ci
+			if !empty {
+				sheetRecords = append(sheetRecords, rec)
 			}
 		}
-		rec := make([]string, maxCol+1)
-		for i := 0; i <= maxCol; i++ {
-			rec[i] = values[i]
+		if len(sheetRecords) == 0 {
+			continue
 		}
-		empty := true
-		for _, c := range rec {
-			if strings.TrimSpace(c) != "" {
-				empty = false
-			}
-		}
-		if !empty {
-			records = append(records, rec)
+		if headers == nil {
+			headers = sheetRecords[0]
+			records = append(records, sheetRecords[1:]...)
+		} else {
+			// later sheets: skip their header row, keep data (type from sheet if blank handled by row type col)
+			records = append(records, sheetRecords[1:]...)
 		}
 	}
-	if len(records) == 0 {
+	if headers == nil {
 		return tabular{}, nil
 	}
-	return tabular{sheet: "سوالات", headers: records[0], rows: records[1:]}, nil
+	return tabular{sheet: "سوالات", headers: headers, rows: records}, nil
 }
 
 // WriteXLSX builds a minimal workbook with inline strings (template download).
@@ -739,4 +775,114 @@ func colLetters(ci int) string {
 		ci /= 26
 	}
 	return s
+}
+
+type moodleQuiz struct {
+	Questions []struct {
+		Type string `xml:"type,attr"`
+		Name struct {
+			Text string `xml:"text"`
+		} `xml:"name"`
+		QuestionText struct {
+			Text string `xml:"text"`
+		} `xml:"questiontext"`
+		Answers []struct {
+			Fraction string `xml:"fraction,attr"`
+			Text     string `xml:"text"`
+		} `xml:"answer"`
+	} `xml:"question"`
+}
+
+func stripTags(x string) string {
+	return strings.TrimSpace(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(x, " "))
+}
+func parseMoodleXML(buf []byte) (ImportParseResult, bool) {
+	var q moodleQuiz
+	if xml.Unmarshal(buf, &q) != nil || len(q.Questions) == 0 {
+		return ImportParseResult{}, false
+	}
+	var rows []ImportRowResult
+	for i, mq := range q.Questions {
+		stem := stripTags(mq.QuestionText.Text)
+		if stem == "" {
+			stem = stripTags(mq.Name.Text)
+		}
+		if mq.Type == "category" || stem == "" {
+			continue
+		}
+		typ := "ESSAY"
+		var opts []ImportedOption
+		var labels []string
+		switch mq.Type {
+		case "multichoice":
+			typ = "MCQ_SINGLE"
+			correct := 0
+			for _, a := range mq.Answers {
+				if a.Fraction != "0" && a.Fraction != "" {
+					correct++
+				}
+			}
+			if correct > 1 {
+				typ = "MCQ_MULTI"
+			}
+			for oi, a := range mq.Answers {
+				if oi >= 8 {
+					break
+				}
+				isC := a.Fraction != "0" && a.Fraction != ""
+				opts = append(opts, ImportedOption{OptionLetters[oi], stripTags(a.Text), isC, nil})
+				if isC {
+					labels = append(labels, OptionLetters[oi])
+				}
+			}
+		case "truefalse":
+			typ = "TRUE_FALSE"
+			truth := false
+			for _, a := range mq.Answers {
+				if strings.EqualFold(stripTags(a.Text), "true") && a.Fraction != "0" {
+					truth = true
+				}
+			}
+			opts = []ImportedOption{{"TRUE", "درست", truth, nil}, {"FALSE", "غلط", !truth, nil}}
+			if truth {
+				labels = []string{"TRUE"}
+			} else {
+				labels = []string{"FALSE"}
+			}
+		case "shortanswer":
+			typ = "SHORT_ANSWER"
+		case "numerical":
+			typ = "NUMERICAL"
+		}
+		var key *AnswerKey
+		switch typ {
+		case "MCQ_SINGLE", "MCQ_MULTI", "TRUE_FALSE":
+			key = &AnswerKey{Kind: "CHOICE", CorrectLabels: labels}
+		case "SHORT_ANSWER":
+			var acc []string
+			for _, a := range mq.Answers {
+				acc = append(acc, stripTags(a.Text))
+			}
+			key = &AnswerKey{Kind: "TEXT", AcceptedText: acc}
+		case "NUMERICAL":
+			var nums []float64
+			for _, a := range mq.Answers {
+				if v, ok := numFa(stripTags(a.Text)); ok {
+					nums = append(nums, v)
+				}
+			}
+			key = &AnswerKey{Kind: "NUMERIC", AcceptedNums: nums}
+		default:
+			key = &AnswerKey{Kind: "MANUAL"}
+		}
+		question := &ImportedQuestion{Type: typ, Stem: stem, Score: 1, Status: "DRAFT", Options: opts, AnswerKey: key}
+		row := ImportRowResult{Line: i + 2, OK: true, Question: question}
+		row.Preview.Type = &typ
+		row.Preview.Stem = stem
+		rows = append(rows, row)
+		if len(rows) >= MaxImportRows {
+			break
+		}
+	}
+	return ImportParseResult{Sheet: "Moodle XML", Total: len(rows), Rows: rows}, true
 }
