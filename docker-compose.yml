@@ -440,10 +440,16 @@ services:
       # نگاشت کد پرسنلی/ملی: 0 = فقط دیتابیس (پس از import و راستی‌آزمایی)؛
       # پیش‌فرض 1 = fallback موقت نقشهٔ قدیمی تا داده منتقل شود.
       AFAGH_STAFF_NC_LEGACY_FALLBACK: ${AFAGH_STAFF_NC_LEGACY_FALLBACK:-1}
+      # سقف نرم حافظه Go: پایین‌تر از mem_limit تا GC قبل از رسیدن به سقف
+      # سخت کانتینر حافظه را برگرداند (scrypt هر verify حدود 128MiB می‌خواهد).
+      GOMEMLIMIT: ${BACKEND_GO_GOMEMLIMIT:-1536MiB}
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 512
-    mem_limit: 512m
+    # هر verify لاگین با پارامتر OWASP (N=131072,r=8) حدود 128MiB بافر ROMix
+    # می‌خواهد و هم‌زمانی پیش‌فرض ۴ است؛ سقف 512m قبلی heap را روی سقف قفل
+    # و لاگین را چندثانیه‌ای می‌کرد (بنچمارک 2026-12-31). اپ Next ‏3g دارد.
+    mem_limit: 2g
     volumes:
       - afagh_uploads:/uploads:ro
     ports: ['${BACKEND_GO_BIND:-127.0.0.1}:${BACKEND_GO_PORT:-8090}:8090']

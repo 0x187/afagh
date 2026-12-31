@@ -15,8 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-
-	"golang.org/x/crypto/scrypt"
 )
 
 // scryptParams holds the current parameters — resolved once from ENV with sync.OnceValue.
@@ -53,17 +51,19 @@ func resolveScryptN(raw string, production bool) (int, error) {
 // scryptKey derives with the shared parameters — salt is consumed as a "hex string"
 // (not decoded bytes) to be equivalent to Node scryptSync.
 //
-// ⚠ Argument order for x/crypto/scrypt: Key(password, salt, N, r, p, keyLen)
+// Derivation goes through scryptDerive (scrypt_fast.go): identical output to
+// x/crypto/scrypt and Node, with bounded
+// concurrency so concurrent logins cannot thrash the heap.
 func scryptKey(password, saltHex string) ([]byte, error) {
 	n, err := scryptParams()
 	if err != nil {
 		return nil, err
 	}
-	return scrypt.Key([]byte(password), []byte(saltHex), n, 8, 1, scryptKeyLen)
+	return scryptDerive([]byte(password), []byte(saltHex), n, 8, 1, scryptKeyLen)
 }
 
 func scryptKeyParams(password, saltHex string, n, r, p int) ([]byte, error) {
-	return scrypt.Key([]byte(password), []byte(saltHex), n, r, p, scryptKeyLen)
+	return scryptDerive([]byte(password), []byte(saltHex), n, r, p, scryptKeyLen)
 }
 
 // scryptKeyLen is the output key length — 32 bytes (64 hex characters).
