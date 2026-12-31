@@ -14,7 +14,7 @@ describe('offline snapshot contract', () => {
   it('parses a valid snapshot and rejects wrong version/garbage', () => {
     const good = JSON.stringify({
       version: 1,
-      generatedAt: '2026-12-23T00:00:00Z',
+      generatedAt: new Date().toISOString(),
       student: { name: 'تست', studentCode: '001' },
       term: { title: 'نیمسال', termCode: '14051' },
       courses: [],
