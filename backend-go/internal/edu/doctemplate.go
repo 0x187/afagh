@@ -1021,7 +1021,7 @@ func (s *Service) BuildDocVars(ctx context.Context, kind string, uniID *int64, d
 		var nationalCode, majorName, degreeTitle *string
 		err := s.Pool.QueryRow(ctx, `
 			select coalesce(st."studentCode",''), st."entryYear", coalesce(st.status,''),
-			       st."universityId", u."firstName", u."lastName", u."nationalCode",
+			       st."universityId", u."firstName", u."lastName", u."nationalCodeEnc",
 			       m.name, d.title
 			  from students st
 			  join users u on u.id = st."userId"

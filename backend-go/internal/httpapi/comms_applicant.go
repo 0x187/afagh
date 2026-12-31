@@ -156,11 +156,11 @@ func (a *CommsAPI) expectedFields(ctx context.Context, sub applicantSubmission) 
 	var fullName, mobile, nationalCode, nationalCodeEnc *string
 	var majorID, entryYear, degreeLevelID *int64
 	err := a.Pool.QueryRow(ctx, `
-		select "fullName", mobile, "nationalCode", "nationalCodeEnc",
+		select "fullName", "mobileEnc", "nationalCodeEnc", "nationalCodeEnc",
 		       "mappedMajorId", "entryYear", "degreeLevelId"
 		  from admissions_staging where id=$1 and "universityId"=$2`,
 		*sub.StagingID, sub.UniversityID).
-		Scan(&fullName, &mobile, &nationalCode, &nationalCodeEnc, &majorID, &entryYear, &degreeLevelID)
+		Scan(&fullName, pii.ScanCode(&mobile), pii.ScanCode(&nationalCode), &nationalCodeEnc, &majorID, &entryYear, &degreeLevelID)
 	if err != nil {
 		return out
 	}
@@ -256,10 +256,10 @@ func (a *CommsAPI) applicantAccess(c *gin.Context) {
 		return
 	}
 	rows, err := a.Pool.Query(ctx, `
-		select id, "universityId", "fullName", mobile from admissions_staging
+		select id, "universityId", "fullName", "mobileEnc" from admissions_staging
 		 where "universityId" = any($1)
-		   and ("nationalCodeBlindIndex" = $2 or "nationalCode" = $3)
-		 order by id limit 3`, uniIDs, blind, nc)
+		   and "nationalCodeBlindIndex" = $2
+		 order by id limit 3`, uniIDs, blind)
 	if err != nil {
 		generic()
 		return
@@ -900,7 +900,7 @@ func (a *CommsAPI) applicantsAdminList(c *gin.Context) {
 		       s."nationalCodeEnc", s."mobileEnc", s."formJson"::text,
 		       coalesce(s.status,'DRAFT'), coalesce(s."reviewStatus",'NOT_SUBMITTED'),
 		       s."submittedAt", s."reviewedAt", s."reviewNote",
-		       st."fullName", st."nationalCode", st."nationalCodeEnc", st.mobile
+		       st."fullName", st."nationalCodeEnc", st."nationalCodeEnc", st."mobileEnc"
 		  from applicant_submissions s
 		  left join admissions_staging st
 		    on st.id = s."stagingId" and st."universityId" = s."universityId"
@@ -922,7 +922,7 @@ func (a *CommsAPI) applicantsAdminList(c *gin.Context) {
 		var reviewNote, stName, stNC, stNCEnc, stMobile *string
 		if rows.Scan(&id, &stagingID, &portal, &tracking, &fullName, &ncEnc, &mobileEnc, &formRaw,
 			&status, &reviewStatus, &submittedAt, &reviewedAt, &reviewNote,
-			&stName, &stNC, &stNCEnc, &stMobile) != nil {
+			&stName, pii.ScanCode(&stNC), &stNCEnc, pii.ScanCode(&stMobile)) != nil {
 			continue
 		}
 		form := map[string]any{}

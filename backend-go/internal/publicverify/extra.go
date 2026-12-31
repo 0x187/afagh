@@ -51,7 +51,7 @@ func (s *Service) VerifyStudentCard(ctx context.Context, rawToken string) *Stude
 	var printStatus, rfid *string
 	var issuedAt, expiresAt *string
 	err := s.Pool.QueryRow(ctx, `
-		select st.id, st."studentCode", coalesce(u."firstName",''), coalesce(u."lastName",''), u."nationalCode",
+		select st.id, st."studentCode", coalesce(u."firstName",''), coalesce(u."lastName",''), u."nationalCodeEnc",
 		       coalesce(st.status,'ACTIVE'), m.name, d.title, st."entryYear",
 		       sc."printStatus", sc."rfidSerialNumber",
 		       sc."issuedAt"::text, sc."expiresAt"::text

@@ -6,6 +6,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"errors"
 	"fmt"
@@ -71,15 +72,14 @@ func (s *Service) SearchDeskStudents(ctx context.Context, user *session.User, co
 	codePat := "%" + fa.EscapeLikeChars(fa.ToEnDigits(needleRaw)) + "%"
 	uniID := s.UniversityID(ctx, user, cookie)
 	rows, err := s.DB.Pool.Query(ctx, `
-		select st.id, st."studentCode", u."firstName", u."lastName", u."nationalCode",
+		select st.id, st."studentCode", u."firstName", u."lastName", u."nationalCodeEnc",
 		       m.name, d.title, st."entryYear", st.status
 		  from students st
 		  join users u on u.id = st."userId"
 		  left join majors m on m.id = st."majorId"
 		  left join degree_level_configs d on d.id = st."degreeLevelId"
 		 where (`+faNormCol(`u."firstName" || ' ' || u."lastName"`)+` ilike $1 escape '\'
-		        or u."nationalCode" ilike $2 escape '\'
-		        or st."studentCode" ilike $2 escape '\')
+				        or st."studentCode" ilike $2 escape '\')
 		   and ($3::bigint is null or st."universityId" = $3 or st."universityId" is null)
 		 order by st.id desc
 		 limit 10`, pat, codePat, uniID)
@@ -91,7 +91,7 @@ func (s *Service) SearchDeskStudents(ctx context.Context, user *session.User, co
 	for rows.Next() {
 		var c DeskCandidate
 		var first, last *string
-		if err := rows.Scan(&c.ID, &c.StudentCode, &first, &last, &c.NationalCode,
+		if err := rows.Scan(&c.ID, &c.StudentCode, &first, &last, pii.ScanCode(&c.NationalCode),
 			&c.MajorTitle, &c.DegreeTitle, &c.EntryYear, &c.Status); err != nil {
 			return nil, err
 		}

@@ -2,6 +2,7 @@
 package graduation
 
 import (
+	"backend-go/internal/pii"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -130,7 +131,7 @@ func (s *Service) RunIrandoc(ctx context.Context, auditID int64, trackingCode, t
 	}
 	var nationalCode *string
 	_ = s.Pool.QueryRow(ctx, `
-		select u."nationalCode" from students st join users u on u.id = st."userId" where st.id = $1`, studentID).Scan(&nationalCode)
+		select u."nationalCodeEnc" from students st join users u on u.id = st."userId" where st.id = $1`, studentID).Scan(pii.ScanCode(&nationalCode))
 	nc := ""
 	if nationalCode != nil {
 		nc = *nationalCode
@@ -553,10 +554,10 @@ func (s *Service) RequestMinistryCode(ctx context.Context, auditID int64) (*Mini
 	var nationalCode, firstName, lastName *string
 	var requestCode *string
 	_ = s.Pool.QueryRow(ctx, `
-		select st."studentCode", u."nationalCode", u."firstName", u."lastName", g."sajjadRequestCode"
+		select st."studentCode", u."nationalCodeEnc", u."firstName", u."lastName", g."sajjadRequestCode"
 		  from students st join users u on u.id = st."userId"
 		  join graduation_audits g on g."studentId" = st.id
-		 where g.id = $1`, auditID).Scan(&studentCode, &nationalCode, &firstName, &lastName, &requestCode)
+		 where g.id = $1`, auditID).Scan(&studentCode, pii.ScanCode(&nationalCode), &firstName, &lastName, &requestCode)
 
 	code := ""
 	online := false
@@ -717,7 +718,7 @@ func (s *Service) IssueDegree(ctx context.Context, auditID int64, degreeType str
 	var firstName, lastName, nationalCode *string
 	var majorName, degreeTitle *string
 	if err := s.Pool.QueryRow(ctx, `
-		select st."studentCode", st."entryYear", u."firstName", u."lastName", u."nationalCode", m.name, d.title
+		select st."studentCode", st."entryYear", u."firstName", u."lastName", u."nationalCodeEnc", m.name, d.title
 		  from students st join users u on u.id = st."userId"
 		  left join majors m on m.id = st."majorId"
 		  left join degree_level_configs d on d.id = st."degreeLevelId"

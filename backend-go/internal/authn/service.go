@@ -2,6 +2,7 @@
 package authn
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"errors"
 	"net/http"
@@ -86,7 +87,7 @@ func (s *Service) ChangePassword(ctx context.Context, currentToken, currentPassw
 func (s *Service) personNCs(ctx context.Context, userID int64) (map[string]bool, error) {
 	out := map[string]bool{}
 	var nc *string
-	err := s.Pool.QueryRow(ctx, `select "nationalCode" from users where id = $1`, userID).Scan(&nc)
+	err := s.Pool.QueryRow(ctx, `select "nationalCodeEnc" from users where id = $1`, userID).Scan(pii.ScanCode(&nc))
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
@@ -116,14 +117,12 @@ func (s *Service) personNCs(ctx context.Context, userID int64) (map[string]bool,
 	for nc := range dbNCs {
 		out[nc] = true
 	}
-	if staffNCLegacyFallbackEnabled() {
-		for _, code := range codes {
-			if known[code] {
-				continue
-			}
-			if mapped, ok := staffNCMap[code]; ok {
-				out[mapped] = true
-			}
+	for _, code := range codes {
+		if known[code] {
+			continue
+		}
+		if mapped, ok := legacyNcForCode(code); ok {
+			out[mapped] = true
 		}
 	}
 	return out, nil
@@ -188,7 +187,7 @@ func (s *Service) GetSiblingAccounts(ctx context.Context, currentUserID int64) (
 	ids := []int64{}
 	seen := map[int64]bool{}
 	rows, err := s.Pool.Query(ctx,
-		`select id from users where "nationalCode" = any($1) and "isActive" = 1`, ncList)
+		`select id from users where "nationalCodeBlindIndex" = any($1) and "isActive" = 1`, pii.BlindList(ncList, "users.nationalCode"))
 	if err != nil {
 		return nil, err
 	}
@@ -206,14 +205,12 @@ func (s *Service) GetSiblingAccounts(ctx context.Context, currentUserID int64) (
 	rows.Close()
 
 	codes, knownNCs := s.codesForNationalCodes(ctx, ncList)
-	if staffNCLegacyFallbackEnabled() {
-		for nc := range ncs {
-			if knownNCs[nc] {
-				continue
-			}
-			for _, c := range ncToCodes[nc] {
-				codes[c] = true
-			}
+	for nc := range ncs {
+		if knownNCs[nc] {
+			continue
+		}
+		for _, c := range legacyCodesForNc(nc) {
+			codes[c] = true
 		}
 	}
 	if len(codes) > 0 {

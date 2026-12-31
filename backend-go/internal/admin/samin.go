@@ -571,7 +571,7 @@ func (s *Service) SaminBuildStudentPayload(ctx context.Context, studentID int64)
 	)
 	err := s.DB.Pool.QueryRow(ctx, `
 		select
-		  u."nationalCode", u."passportNumber", u."firstName", u."lastName", u."firstNameEn", u."lastNameEn",
+		  u."nationalCodeEnc", u."passportNumber", u."firstName", u."lastName", u."firstNameEn", u."lastNameEn",
 		  u."birthCertNo", u."birthCertSeries", u."birthPlaceCode", u."placeOfBirth", u."issuePlaceCode", u."placeOfIssue",
 		  u."birthDate", u."nationality", u."religion", u."address", u."postalCode", u."email", u."mobile",
 		  u."fatherName", u."gender", u."isAlive", u."saminPersonPk", u."saminIsVerified", u."saminVerifyCheckDate",

@@ -46,6 +46,9 @@ func loginOTPKey() string {
 		base = strings.TrimSpace(os.Getenv("TICKET_TOKEN_SECRET"))
 	}
 	if base == "" {
+		if ConfigFromEnv().Production {
+			return ""
+		}
 		base = "afagh"
 	}
 	return base + ":login-otp:v1"
@@ -149,7 +152,7 @@ func (s *Service) RequestLoginOTP(ctx context.Context, identifier, mobile, clien
 	if clean == "" {
 		return &ResetRequestResult{Error: "کد پرسنلی یا شماره دانشجویی را وارد کنید."}, nil
 	}
-	if !s.LoginOTPEnabled(ctx) {
+	if !s.LoginOTPEnabled(ctx) || loginOTPKey() == "" {
 		return &ResetRequestResult{Error: loginOTPDisabledMsg}, nil
 	}
 	if !s.resetRateOK(ctx, "loginotp:ip:"+sha256Hex(clientIP)[:24], 30, 15*60) {
@@ -235,7 +238,7 @@ func (s *Service) LoginWithOTP(ctx context.Context, w http.ResponseWriter, ident
 	if !IsLoginOTPFormat(cleanOTP) {
 		return &LoginResult{Error: "کد تأیید باید ۶ رقم باشد."}, nil
 	}
-	if !s.LoginOTPEnabled(ctx) {
+	if !s.LoginOTPEnabled(ctx) || loginOTPKey() == "" {
 		return &LoginResult{Error: loginOTPDisabledMsg}, nil
 	}
 	if !s.resetRateOK(ctx, "loginotp-v:ip:"+sha256Hex(clientIP)[:24], 40, 15*60) {

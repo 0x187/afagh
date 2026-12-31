@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -203,13 +204,13 @@ func (s *Service) AdmissionsList(ctx context.Context, uniID int64) (*AdmissionsD
 
 	// Staging — last 50 rows
 	if rows, err := s.DB.Pool.Query(ctx, `
-		select id, "nationalCode", "fullName", "mappedMajorId", status, "quotaType", "studentId", "mobile", "rawSanjeshData"
+		select id, "nationalCodeEnc", "fullName", "mappedMajorId", status, "quotaType", "studentId", "mobileEnc", "rawSanjeshData"
 		  from admissions_staging where `+scope+` order by id desc limit 50`, uniID); err == nil {
 		for rows.Next() {
 			var it StagingItem
 			var raw *string
-			if err := rows.Scan(&it.ID, &it.NationalCode, &it.FullName, &it.MappedMajorID,
-				&it.Status, &it.QuotaType, &it.StudentID, &it.Mobile, &raw); err != nil {
+			if err := rows.Scan(&it.ID, pii.ScanCode(&it.NationalCode), &it.FullName, &it.MappedMajorID,
+				&it.Status, &it.QuotaType, &it.StudentID, pii.ScanCode(&it.Mobile), &raw); err != nil {
 				continue
 			}
 			it.RawSanjeshData = map[string]any{}
@@ -389,10 +390,10 @@ func (s *Service) ParseAndStageSanjesh(ctx context.Context, uniID int64, rawText
 	_ = s.DB.Pool.QueryRow(ctx, `select id from degree_level_configs order by id limit 1`).Scan(&defaultLevel)
 
 	existing := map[string]bool{}
-	if rows, err := s.DB.Pool.Query(ctx, `select "nationalCode" from admissions_staging`); err == nil {
+	if rows, err := s.DB.Pool.Query(ctx, `select "nationalCodeEnc" from admissions_staging`); err == nil {
 		for rows.Next() {
 			var nc string
-			if err := rows.Scan(&nc); err == nil {
+			if err := rows.Scan(pii.ScanCode(&nc)); err == nil {
 				existing[nc] = true
 			}
 		}
@@ -465,11 +466,11 @@ func (s *Service) ParseAndStageSanjesh(ctx context.Context, uniID int64, rawText
 		rawJSON, _ := json.Marshal(raw)
 		var id int64
 		err := s.DB.Pool.QueryRow(ctx, `
-			insert into admissions_staging ("nationalCode","fullName","rawSanjeshData","mappedMajorId",
-			  "entryYear","degreeLevelId","quotaType","mobile",status,"onboardingStatus","universityId")
-			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'IMPORTED',$10) returning id`,
-			nationalCode, strings.TrimSpace(firstName+" "+lastName), string(rawJSON), mapped,
-			entryYear, defaultLevel, quota, nilIfBlankStr(mobile), status, uniID).Scan(&id)
+			insert into admissions_staging ("nationalCodeEnc","nationalCodeBlindIndex","fullName","rawSanjeshData","mappedMajorId",
+			  "entryYear","degreeLevelId","quotaType","mobileEnc",status,"onboardingStatus","universityId")
+			values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'IMPORTED',$11) returning id`,
+			pii.EncryptOrEmpty(nationalCode), pii.BlindOrEmpty(nationalCode, "admissions_staging.nationalCode"), strings.TrimSpace(firstName+" "+lastName), string(rawJSON), mapped,
+			entryYear, defaultLevel, quota, nilIfBlankStr(pii.EncryptOrEmpty(mobile)), status, uniID).Scan(&id)
 		if err != nil {
 			continue
 		}
@@ -551,8 +552,8 @@ func (s *Service) ImportStaged(ctx context.Context, uniID int64, ids []int64) (*
 		defaultReg = &regID
 	}
 	rows, err := s.DB.Pool.Query(ctx, `
-		select id, "nationalCode", "fullName", "mappedMajorId", status, "degreeLevelId", coalesce("entryYear",1405),
-		       coalesce("quotaType",'NORMAL'), coalesce("mobile",''), "rawSanjeshData", "universityId"
+		select id, "nationalCodeEnc", "fullName", "mappedMajorId", status, "degreeLevelId", coalesce("entryYear",1405),
+		       coalesce("quotaType",'NORMAL'), coalesce("mobileEnc",''), "rawSanjeshData", "universityId"
 		  from admissions_staging where id = any($1) and ("universityId" = $2 or "universityId" is null)`, ids, uniID)
 	if err != nil {
 		return nil, err
@@ -573,8 +574,8 @@ func (s *Service) ImportStaged(ctx context.Context, uniID int64, ids []int64) (*
 	list := []srow{}
 	for rows.Next() {
 		var r srow
-		if err := rows.Scan(&r.ID, &r.NationalCode, &r.FullName, &r.MajorID, &r.Status, &r.DegreeID,
-			&r.EntryYear, &r.QuotaType, &r.Mobile, &r.Raw, &r.UniversityID); err == nil {
+		if err := rows.Scan(&r.ID, pii.ScanCode(&r.NationalCode), &r.FullName, &r.MajorID, &r.Status, &r.DegreeID,
+			&r.EntryYear, &r.QuotaType, pii.ScanCode(&r.Mobile), &r.Raw, &r.UniversityID); err == nil {
 			list = append(list, r)
 		}
 	}
@@ -641,7 +642,7 @@ func (s *Service) importOne(ctx context.Context, stagingID int64, nationalCode, 
 	var uFirst, uLast *string
 	err = tx.QueryRow(ctx, `
 		select id, "firstName", "lastName" from users
-		 where "nationalCode" = $1 and "universityId" = $2 limit 1`, nationalCode, uniID).
+		 where "nationalCodeBlindIndex" = $1 and "universityId" = $2 limit 1`, pii.BlindOrEmpty(nationalCode, "users.nationalCode"), uniID).
 		Scan(&userID, &uFirst, &uLast)
 	if err != nil {
 		hash, herr := authn.HashPassword(randomPassword())
@@ -649,9 +650,9 @@ func (s *Service) importOne(ctx context.Context, stagingID int64, nationalCode, 
 			return ImportedStudent{}, herr.Error()
 		}
 		if err := tx.QueryRow(ctx, `
-			insert into users ("nationalCode","firstName","lastName",mobile,"passwordHash","isActive","mustChangePassword","universityId")
-			values ($1,$2,$3,$4,$5,1,1,$6) returning id`,
-			nationalCode, first, last, nilIfBlankStr(mobile), hash, uniID).Scan(&userID); err != nil {
+			insert into users ("nationalCodeEnc","nationalCodeBlindIndex","firstName","lastName",mobile,"passwordHash","isActive","mustChangePassword","universityId")
+			values ($1,$2,$3,$4,$5,$6,1,1,$7) returning id`,
+			pii.EncryptOrEmpty(nationalCode), pii.BlindOrEmpty(nationalCode, "users.nationalCode"), first, last, nilIfBlankStr(mobile), hash, uniID).Scan(&userID); err != nil {
 			return ImportedStudent{}, err.Error()
 		}
 		uFirst, uLast = &first, &last
@@ -798,17 +799,17 @@ func (s *Service) RegisterManualStudent(ctx context.Context, uniID int64, in Man
 	var userID int64
 	var uFirst, uLast *string
 	err = tx.QueryRow(ctx, `
-		select id, "firstName", "lastName" from users where "nationalCode" = $1 and "universityId" = $2 limit 1`,
-		nc, uniID).Scan(&userID, &uFirst, &uLast)
+		select id, "firstName", "lastName" from users where "nationalCodeBlindIndex" = $1 and "universityId" = $2 limit 1`,
+		pii.BlindOrEmpty(nc, "users.nationalCode"), uniID).Scan(&userID, &uFirst, &uLast)
 	if err != nil {
 		hash, herr := authn.HashPassword(randomPassword())
 		if herr != nil {
 			return nil, herr
 		}
 		if err := tx.QueryRow(ctx, `
-			insert into users ("nationalCode","firstName","lastName",mobile,"passwordHash","isActive","mustChangePassword","universityId")
-			values ($1,$2,$3,$4,$5,1,1,$6) returning id`,
-			nc, first, last, nilIfBlankStr(in.Mobile), hash, uniID).Scan(&userID); err != nil {
+			insert into users ("nationalCodeEnc","nationalCodeBlindIndex","firstName","lastName",mobile,"passwordHash","isActive","mustChangePassword","universityId")
+			values ($1,$2,$3,$4,$5,$6,1,1,$7) returning id`,
+			pii.EncryptOrEmpty(nc), pii.BlindOrEmpty(nc, "users.nationalCode"), first, last, nilIfBlankStr(in.Mobile), hash, uniID).Scan(&userID); err != nil {
 			return nil, err
 		}
 		uFirst, uLast = &first, &last

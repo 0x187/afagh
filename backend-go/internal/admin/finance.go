@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -98,7 +99,7 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 		needle := "%" + fa.EscapeLikeChars(fa.ToEnDigits(q)) + "%"
 		p := add(needle)
 		conds = append(conds, `(u."firstName" ilike `+p+` escape '\' or u."lastName" ilike `+p+` escape '\'
-			or u."nationalCode" ilike `+p+` escape '\' or st."studentCode" ilike `+p+` escape '\')`)
+			or u."nationalCodeBlindIndex" = `+add(pii.BlindOrEmpty(q, "users.nationalCode"))+` or st."studentCode" ilike `+p+` escape '\')`)
 	}
 	if f.MajorID != nil {
 		conds = append(conds, `st."majorId" = `+add(*f.MajorID))
@@ -138,7 +139,7 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 		select st.id, st."userId", coalesce(st."studentCode",''),
 		       u."firstName", u."lastName",
 		       coalesce(u."firstName" || ' ' || u."lastName",''),
-		       u."nationalCode",
+		       u."nationalCodeEnc",
 		       m.name, d.title, st."entryYear", st.status
 		  from students st
 		  join users u on u.id = st."userId"
@@ -152,7 +153,7 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 	for brows.Next() {
 		var b baseRow
 		if err := brows.Scan(&b.ID, &b.UserID, &b.Code, &b.FirstName, &b.LastName, &b.FullName,
-			&b.NationalCode, &b.MajorTitle, &b.DegreeTitle, &b.EntryYear, &b.Status); err == nil {
+			pii.ScanCode(&b.NationalCode), &b.MajorTitle, &b.DegreeTitle, &b.EntryYear, &b.Status); err == nil {
 			base = append(base, b)
 		}
 	}

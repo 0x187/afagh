@@ -69,7 +69,7 @@ func (s *Service) runEduStatusOps(ctx context.Context, kind string, f Filters) (
 		conds := studentWhere(f, &args)
 		conds += ` AND (s."samaStatusCode" IN ('4','14') OR s."studyingMode" IN ('2','8'))`
 		rows, total, pages, err := s.pagedQuery(ctx,
-			`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCode" AS nc,
+			`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCodeEnc" AS nc,
 			 m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st,
 			 s."samaStatusCode" AS sama, s."studyingMode" AS mode`,
 			stuFrom, conds, "", `ORDER BY s."studentCode"`, args, f.Page)
@@ -221,7 +221,7 @@ func (s *Service) runEduStatusOps(ctx context.Context, kind string, f Filters) (
 			LEFT JOIN degree_level_configs d ON d.id = s."degreeLevelId"
 			LEFT JOIN alumni_profiles ap ON ap."studentId" = s.id`
 		rows, total, pages, err := s.pagedQuery(ctx,
-			`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCode" AS nc,
+			`s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name, u."nationalCodeEnc" AS nc,
 			 m.name AS major, d.title AS degree, s."entryYear" AS y, s."graduateDate" AS gdate`,
 			from, conds, "", `ORDER BY s."studentCode"`, args, f.Page)
 		if err != nil {

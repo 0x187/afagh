@@ -400,7 +400,7 @@ func (e *Engine) ExportBatch(ctx context.Context, termID *int64) (csv string, co
 		var bankAccount, nationalCode string
 		var code *string
 		_ = e.Pool.QueryRow(ctx, `
-			select coalesce(st."bankAccountNo",''), coalesce(u."nationalCode",''), st."staffCode"
+			select coalesce(st."bankAccountNo",''), coalesce(u."nationalCodeEnc",''), st."staffCode"
 			  from staff st join users u on u.id = st."userId" where st.id = $1`, x.ID).
 			Scan(&bankAccount, &nationalCode, &code)
 		staffCode := ""

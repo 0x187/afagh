@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"encoding/json"
 	"errors"
@@ -305,7 +306,7 @@ func (s *Service) ListStudents(ctx context.Context, user *session.User, uniCooki
 	}
 	if q = strings.TrimSpace(q); q != "" {
 		like := "%" + q + "%"
-		conds = append(conds, `(st."studentCode" ilike $`+itoa(int64(idx))+` or u."nationalCode" ilike $`+itoa(int64(idx))+` or (u."firstName" || ' ' || u."lastName") ilike $`+itoa(int64(idx))+`)`)
+		conds = append(conds, `(st."studentCode" ilike $`+itoa(int64(idx))+` or (u."firstName" || ' ' || u."lastName") ilike $`+itoa(int64(idx))+`)`)
 		args = append(args, like)
 	}
 	where := "1=1"
@@ -316,7 +317,7 @@ func (s *Service) ListStudents(ctx context.Context, user *session.User, uniCooki
 		select count(*) from students st join users u on u.id = st."userId" where `+where, args...).Scan(&resp.Total)
 	rows, err := s.DB.Pool.Query(ctx, `
 		select st.id, st."studentCode", coalesce(u."firstName" || ' ' || u."lastName",''),
-		       u."nationalCode", st."entryYear", st."entryTerm", st.status,
+		       u."nationalCodeEnc", st."entryYear", st."entryTerm", st.status,
 		       m.name, d.title, coalesce(u."isActive",1)
 		  from students st
 		  join users u on u.id = st."userId"
@@ -330,7 +331,7 @@ func (s *Service) ListStudents(ctx context.Context, user *session.User, uniCooki
 	defer rows.Close()
 	for rows.Next() {
 		var r StudentRow
-		if err := rows.Scan(&r.ID, &r.StudentCode, &r.FullName, &r.NationalCode, &r.EntryYear,
+		if err := rows.Scan(&r.ID, &r.StudentCode, &r.FullName, pii.ScanCode(&r.NationalCode), &r.EntryYear,
 			&r.EntryTerm, &r.Status, &r.MajorName, &r.DegreeTitle, &r.IsActive); err == nil {
 			r.FullName = strings.TrimSpace(r.FullName)
 			resp.Rows = append(resp.Rows, r)
@@ -354,7 +355,7 @@ func (s *Service) SetUserActive(ctx context.Context, userID int64, active bool) 
 // ResetPasswordToNationalCode resets the password to the national code + forces a change.
 func (s *Service) ResetPasswordToNationalCode(ctx context.Context, userID int64) error {
 	var nationalCode *string
-	if err := s.DB.Pool.QueryRow(ctx, `select "nationalCode" from users where id = $1`, userID).Scan(&nationalCode); err != nil {
+	if err := s.DB.Pool.QueryRow(ctx, `select "nationalCodeEnc" from users where id = $1`, userID).Scan(pii.ScanCode(&nationalCode)); err != nil {
 		return errors.New("کاربر یافت نشد.")
 	}
 	if nationalCode == nil || strings.TrimSpace(*nationalCode) == "" {
@@ -448,12 +449,12 @@ func (s *Service) ListStaff(ctx context.Context, user *session.User, uniCookie, 
 	args := []any{*uniID}
 	extra := ""
 	if q = strings.TrimSpace(q); q != "" {
-		extra = ` and (st."staffCode" ilike $2 or (u."firstName" || ' ' || u."lastName") ilike $2 or u."nationalCode" ilike $2)`
+		extra = ` and (st."staffCode" ilike $2 or (u."firstName" || ' ' || u."lastName") ilike $2)`
 		args = append(args, "%"+q+"%")
 	}
 	rows, err := s.DB.Pool.Query(ctx, `
 		select st.id, st."staffCode", coalesce(u."firstName" || ' ' || u."lastName",''),
-		       u."nationalCode", st."academicRank", st."staffType", d.name, coalesce(st."isActive",u."isActive",1)
+		       u."nationalCodeEnc", st."academicRank", st."staffType", d.name, coalesce(st."isActive",u."isActive",1)
 		  from staff st
 		  join users u on u.id = st."userId"
 		  left join departments d on d.id = st."departmentId"
@@ -465,7 +466,7 @@ func (s *Service) ListStaff(ctx context.Context, user *session.User, uniCookie, 
 	defer rows.Close()
 	for rows.Next() {
 		var r StaffRow
-		if err := rows.Scan(&r.ID, &r.StaffCode, &r.FullName, &r.NationalCode, &r.AcademicRank,
+		if err := rows.Scan(&r.ID, &r.StaffCode, &r.FullName, pii.ScanCode(&r.NationalCode), &r.AcademicRank,
 			&r.StaffType, &r.Department, &r.IsActive); err == nil {
 			r.FullName = strings.TrimSpace(r.FullName)
 			out = append(out, r)

@@ -59,8 +59,8 @@ func (s *Service) resolveStudent(ctx context.Context, payload map[string]any) (i
 		err := s.Pool.QueryRow(ctx, `
 			select st."userId" from students st
 			 where st.id = $1 and (st."userId" = $2 or exists(
-			   select 1 from users u2 where u2.id = st."userId" and u2."nationalCode" = (
-			     select "nationalCode" from users where id = $2)))`, sid, uid).Scan(&userID)
+			   select 1 from users u2 where u2.id = st."userId" and u2."nationalCodeBlindIndex" = (
+			     select "nationalCodeBlindIndex" from users where id = $2)))`, sid, uid).Scan(&userID)
 		if err == nil {
 			return sid, userID, nil
 		}

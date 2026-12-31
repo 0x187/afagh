@@ -2,6 +2,7 @@
 package authn
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -30,11 +31,11 @@ type userRow struct {
 	UniversityID       *int64
 }
 
-const userSelectColumns = `id, "firstName", "lastName", "nationalCode", "passwordHash", "isActive", "mustChangePassword", "universityId"`
+const userSelectColumns = `id, "firstName", "lastName", "nationalCodeEnc", "passwordHash", "isActive", "mustChangePassword", "universityId"`
 
 func scanUserRow(row pgx.Row) (*userRow, error) {
 	var u userRow
-	err := row.Scan(&u.ID, &u.FirstName, &u.LastName, &u.NationalCode, &u.PasswordHash,
+	err := row.Scan(&u.ID, &u.FirstName, &u.LastName, pii.ScanCode(&u.NationalCode), &u.PasswordHash,
 		&u.IsActive, &u.MustChangePassword, &u.UniversityID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -225,7 +226,7 @@ func (s *Service) loginUserIDs(ctx context.Context, clean string) ([]*userRow, e
 		defer rows.Close()
 		for rows.Next() {
 			var u userRow
-			if err := rows.Scan(&u.ID, &u.FirstName, &u.LastName, &u.NationalCode, &u.PasswordHash,
+			if err := rows.Scan(&u.ID, &u.FirstName, &u.LastName, pii.ScanCode(&u.NationalCode), &u.PasswordHash,
 				&u.IsActive, &u.MustChangePassword, &u.UniversityID); err != nil {
 				return err
 			}
@@ -289,7 +290,7 @@ func (s *Service) loginUserIDs(ctx context.Context, clean string) ([]*userRow, e
 // userSelectColumnsSuffix lists users columns with the u. prefix — for joins that
 // have same-named columns (universityId/id/…) and would be ambiguous without qualification.
 func userSelectColumnsSuffix() string {
-	return `u.id, u."firstName", u."lastName", u."nationalCode", u."passwordHash", u."isActive", u."mustChangePassword", u."universityId"`
+	return `u.id, u."firstName", u."lastName", u."nationalCodeEnc", u."passwordHash", u."isActive", u."mustChangePassword", u."universityId"`
 }
 
 // Login is a port of login(): digit normalization, two-layer limiting (IP/account with reservation before
@@ -379,6 +380,12 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 	s.releaseRate(ctx, ipKey, accKey)
 
 	if len(matched) == 1 {
+		// rehash-on-login (upstream OWASP scrypt): silent upgrade, best-effort.
+		if PasswordHashNeedsRehash(matched[0].PasswordHash) && s.Pool != nil {
+			if nh, herr := HashPassword(password); herr == nil {
+				_, _ = s.Pool.Exec(ctx, `update users set "passwordHash" = $1 where id = $2`, nh, matched[0].ID)
+			}
+		}
 		mustChange, err := s.IssueSessionFor(ctx, w, matched[0].ID, remember)
 		if err != nil {
 			return nil, err

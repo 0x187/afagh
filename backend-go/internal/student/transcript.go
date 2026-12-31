@@ -5,6 +5,7 @@
 package student
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -350,7 +351,7 @@ func (s *Service) GetTranscript(ctx context.Context, userID int64, userName stri
 
 	// Masked national code
 	var nationalCode *string
-	_ = s.Pool.QueryRow(ctx, `select "nationalCode" from users where id = $1`, userID).Scan(&nationalCode)
+	_ = s.Pool.QueryRow(ctx, `select "nationalCodeEnc" from users where id = $1`, userID).Scan(pii.ScanCode(&nationalCode))
 	resp.NationalIDMasked = maskNationalCode(nationalCode)
 
 	studyRaw := ""

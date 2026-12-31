@@ -244,3 +244,94 @@ func MaskPii(value string) string {
 	}
 	return string(runes[:3]) + "*****" + string(runes[len(runes)-2:])
 }
+
+// DecryptMaybe decrypts an Enc column value for display: legacy plaintext
+// passes through, corrupt ciphertext becomes empty (never leaks ciphertext).
+func DecryptMaybe(value string) string {
+	if value == "" || !IsPiiCiphertext(value) {
+		return value
+	}
+	plain, err := DecryptPii(value)
+	if err != nil {
+		return ""
+	}
+	return plain
+}
+
+// DecryptMaybePtr is DecryptMaybe for nullable columns.
+func DecryptMaybePtr(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	out := DecryptMaybe(*value)
+	return &out
+}
+
+// CodeScanner wraps a *string or **string scan destination for an Enc
+// column and decrypts on scan (legacy plaintext passes through).
+type CodeScanner struct{ dst any }
+
+func ScanCode(dst any) CodeScanner { return CodeScanner{dst: dst} }
+
+func (c CodeScanner) Scan(src any) error {
+	var v *string
+	switch t := src.(type) {
+	case nil:
+	case string:
+		v = &t
+	case []byte:
+		s := string(t)
+		v = &s
+	default:
+		return errors.New("pii: unsupported scan source")
+	}
+	if v != nil {
+		d := DecryptMaybe(*v)
+		v = &d
+	}
+	switch d := c.dst.(type) {
+	case *string:
+		if v == nil {
+			*d = ""
+		} else {
+			*d = *v
+		}
+	case **string:
+		*d = v
+	default:
+		return errors.New("pii: unsupported scan destination")
+	}
+	return nil
+}
+
+// EncryptOrEmpty encrypts for storage; error/empty yields empty (fail-closed
+// callers that must not store plaintext get no value rather than raw PII).
+func EncryptOrEmpty(value string) string {
+	if value == "" {
+		return ""
+	}
+	enc, err := EncryptPii(value)
+	if err != nil {
+		return ""
+	}
+	return enc
+}
+
+// BlindOrEmpty is the blind index for equality search; error yields a value
+// that matches nothing.
+func BlindOrEmpty(value, context string) string {
+	b, err := BlindIndex(value, context)
+	if err != nil || b == "" {
+		return "\x00no-match"
+	}
+	return b
+}
+
+// BlindList maps values to blind indexes for = any($n) searches.
+func BlindList(values []string, context string) []string {
+	out := make([]string, 0, len(values))
+	for _, v := range values {
+		out = append(out, BlindOrEmpty(v, context))
+	}
+	return out
+}

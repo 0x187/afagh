@@ -7,6 +7,7 @@
 package authn
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -250,7 +251,7 @@ func (s *Service) FinishGovSso(ctx context.Context, w http.ResponseWriter, code,
 	}
 
 	rows, err := s.Pool.Query(ctx,
-		`select id, "isActive" from users where "nationalCode" = $1 order by id`, nc)
+		`select id, "isActive" from users where "nationalCodeBlindIndex" = $1 order by id`, pii.BlindOrEmpty(nc, "users.nationalCode"))
 	if err != nil {
 		return nil, err
 	}

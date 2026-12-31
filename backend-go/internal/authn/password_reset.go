@@ -8,6 +8,7 @@
 package authn
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -85,12 +86,7 @@ func (s *Service) resolveResetCandidates(ctx context.Context, clean string) ([]r
 		return nil, nil
 	}
 	linked := map[string]bool{clean: true}
-	if nc, ok := staffNCMap[clean]; ok {
-		for _, c := range ncToCodes[nc] {
-			linked[c] = true
-		}
-	}
-	for _, c := range ncToCodes[clean] {
+	for c := range s.linkedStaffCodes(ctx, clean) {
 		linked[c] = true
 	}
 	codes := make([]string, 0, len(linked))
@@ -109,7 +105,7 @@ func (s *Service) resolveResetCandidates(ctx context.Context, clean string) ([]r
 		for rows.Next() {
 			var c resetCandidate
 			var nc, mobile *string
-			if err := rows.Scan(&c.ID, &nc, &mobile, &c.IsActive); err != nil {
+			if err := rows.Scan(&c.ID, pii.ScanCode(&nc), &mobile, &c.IsActive); err != nil {
 				return nil, err
 			}
 			if nc != nil {
@@ -127,7 +123,7 @@ func (s *Service) resolveResetCandidates(ctx context.Context, clean string) ([]r
 	}
 
 	cands, err := collect(`
-		select u.id, u."nationalCode", u.mobile, coalesce(u."isActive",0)
+		select u.id, u."nationalCodeEnc", u.mobile, coalesce(u."isActive",0)
 		  from staff st join users u on u.id = st."userId"
 		 where st."staffCode" = any($1) order by u.id`, codes)
 	if err != nil {
@@ -135,7 +131,7 @@ func (s *Service) resolveResetCandidates(ctx context.Context, clean string) ([]r
 	}
 	if len(cands) == 0 {
 		cands, err = collect(`
-			select u.id, u."nationalCode", u.mobile, coalesce(u."isActive",0)
+			select u.id, u."nationalCodeEnc", u.mobile, coalesce(u."isActive",0)
 			  from students stu join users u on u.id = stu."userId"
 			 where stu."studentCode" = $1 order by u.id`, clean)
 		if err != nil {

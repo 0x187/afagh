@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"encoding/json"
 	"errors"
@@ -273,7 +274,7 @@ func (s *Service) SendTemplateTestMessage(ctx context.Context, pool *pgxpool.Poo
 	// ④ national code
 	if len(raw) == 10 {
 		if msg, err := tryUsers(func() ([][]any, error) {
-			rows, err := pool.Query(ctx, `select id, "firstName", "lastName", "nationalCode" from users where "nationalCode" = $1 order by id`, raw)
+			rows, err := pool.Query(ctx, `select id, "firstName", "lastName", "nationalCodeEnc" from users where "nationalCodeBlindIndex" = $1 order by id`, pii.BlindOrEmpty(raw, "users.nationalCode"))
 			if err != nil {
 				return nil, err
 			}

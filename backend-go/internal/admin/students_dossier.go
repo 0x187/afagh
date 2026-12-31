@@ -15,6 +15,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -428,7 +429,7 @@ type DossierStudent struct {
 
 // dossierStudentColumns is the shared column list of the big select in page.tsx.
 const dossierStudentColumns = `
-	st.id, st."studentCode", coalesce(u."nationalCode",''), coalesce(u."firstName",''), coalesce(u."lastName",''),
+	st.id, st."studentCode", coalesce(u."nationalCodeEnc",''), coalesce(u."firstName",''), coalesce(u."lastName",''),
 	coalesce(u."mobile",'—'), st."entryYear", coalesce(st."entryTerm",1), st."entryDate"::text, st.status,
 	st."samaStatusCode", coalesce(st."quotaType",'NORMAL'), coalesce(st."currentTermNo",1),
 	coalesce(m.name,'—'), coalesce(m."majorCode",'—'), coalesce(f.name,'—'),
@@ -458,7 +459,7 @@ const dossierStudentJoins = `
 
 func scanDossierStudent(row pgx.Row) (DossierStudent, error) {
 	var s DossierStudent
-	err := row.Scan(&s.ID, &s.StudentCode, &s.NationalCode, &s.FirstName, &s.LastName,
+	err := row.Scan(&s.ID, &s.StudentCode, pii.ScanCode(&s.NationalCode), &s.FirstName, &s.LastName,
 		&s.Mobile, &s.EntryYear, &s.EntryTerm, &s.EntryDate, &s.Status,
 		&s.SamaStatus, &s.QuotaType, &s.CurrentTerm,
 		&s.MajorName, &s.MajorCode, &s.FacultyName,
@@ -572,7 +573,7 @@ func (s *Service) GetStudentsDossierList(ctx context.Context, user *session.User
 	if qs := strings.TrimSpace(fa.ToEnDigits(q.Q)); qs != "" {
 		like := "%" + fa.EscapeLikeChars(qs) + "%"
 		faLike := "%" + fa.EscapeLikeChars(fa.NormalizeFa(q.Q)) + "%"
-		conds = append(conds, `(st."studentCode" ilike `+narg(like)+` or u."nationalCode" ilike `+narg(like)+
+		conds = append(conds, `(st."studentCode" ilike `+narg(like)+` or u."nationalCodeBlindIndex" = `+narg(pii.BlindOrEmpty(qs, "users.nationalCode"))+
 			` or `+faNormCol(`u."firstName"`)+` ilike `+narg(faLike)+` or `+faNormCol(`u."lastName"`)+` ilike `+narg(faLike)+`)`)
 	}
 	// Column filters (portal-style ServerTh filter row).
@@ -584,7 +585,7 @@ func (s *Service) GetStudentsDossierList(ctx context.Context, user *session.User
 		conds = append(conds, `(`+faNormCol(`u."firstName"`)+` ilike `+narg(faLike)+` or `+faNormCol(`u."lastName"`)+` ilike `+narg(faLike)+`)`)
 	}
 	if f := strings.TrimSpace(q.FNC); f != "" {
-		conds = append(conds, `u."nationalCode" ilike `+narg("%"+fa.EscapeLikeChars(fa.ToEnDigits(f))+"%"))
+		conds = append(conds, `u."nationalCodeBlindIndex" = `+narg(pii.BlindOrEmpty(fa.ToEnDigits(f), "users.nationalCode")))
 	}
 	if f := strings.TrimSpace(q.FMajor); f != "" {
 		conds = append(conds, faNormCol(`m.name`)+` ilike `+narg("%"+fa.EscapeLikeChars(fa.NormalizeFa(f))+"%"))
@@ -610,7 +611,7 @@ func (s *Service) GetStudentsDossierList(ctx context.Context, user *session.User
 	case "name":
 		orderClause = pgOrder(sortDir, `u."lastName"`) + ", " + pgOrder(sortDir, `u."firstName"`)
 	case "nc":
-		orderClause = pgOrder(sortDir, `u."nationalCode"`)
+		orderClause = pgOrder(sortDir, `st."studentCode"`) // national-code sort removed upstream (PII cutover)
 	case "major":
 		orderClause = pgOrder(sortDir, `m.name`)
 	case "degree":
@@ -2242,8 +2243,8 @@ func (s *Service) BulkResetRandomPasswords(ctx context.Context, user *session.Us
 		return 0, nil, err
 	}
 	rows, qerr := s.DB.Pool.Query(ctx, `
-		select id, "nationalCode" from users
-		 where "isActive" = 1 and "nationalCode" is not null and length("nationalCode") = 10
+		select id, "nationalCodeEnc" from users
+		 where "isActive" = 1 and "nationalCodeEnc" is not null
 		   and `+scopeWhere+` and ("universityId" = $1 or "universityId" is null)`, *uniID)
 	if qerr != nil {
 		return 0, nil, qerr
@@ -2255,7 +2256,7 @@ func (s *Service) BulkResetRandomPasswords(ctx context.Context, user *session.Us
 	targets := []target{}
 	for rows.Next() {
 		var t target
-		if rows.Scan(&t.id, &t.nc) == nil {
+		if rows.Scan(&t.id, pii.ScanCode(&t.nc)) == nil {
 			targets = append(targets, t)
 		}
 	}
@@ -2487,7 +2488,7 @@ func (s *Service) CreateStaffExpert(ctx context.Context, user *session.User, coo
 	}
 	var dup int64
 	if err := s.DB.Pool.QueryRow(ctx, `
-		select id from users where "nationalCode" = $1 and ("universityId" = $2 or "universityId" is null) limit 1`, nc, *uniID).Scan(&dup); err == nil {
+		select id from users where "nationalCodeBlindIndex" = $1 and ("universityId" = $2 or "universityId" is null) limit 1`, pii.BlindOrEmpty(nc, "users.nationalCode"), *uniID).Scan(&dup); err == nil {
 		return 0, errors.New("کاربری با این کد ملی از قبل وجود دارد.")
 	}
 	if err := s.DB.Pool.QueryRow(ctx, `
@@ -2508,10 +2509,10 @@ func (s *Service) CreateStaffExpert(ctx context.Context, user *session.User, coo
 	defer tx.Rollback(ctx) //nolint:errcheck
 	var userID int64
 	if err := tx.QueryRow(ctx, `
-		insert into users ("universityId","nationalCode","firstName","lastName","fatherName","birthCertNo",
+		insert into users ("universityId","nationalCodeEnc","nationalCodeBlindIndex","firstName","lastName","fatherName","birthCertNo",
 		                   "gender","mobile","email","passwordHash","isActive","mustChangePassword")
-		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1,1) returning id`,
-		*uniID, nc, fn, ln, emptyOrNil(in.FatherName), emptyOrNil(in.BirthCertNo),
+		values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,1,1) returning id`,
+		*uniID, pii.EncryptOrEmpty(nc), pii.BlindOrEmpty(nc, "users.nationalCode"), fn, ln, emptyOrNil(in.FatherName), emptyOrNil(in.BirthCertNo),
 		emptyOrNil(in.Gender), emptyOrNil(in.Mobile), emptyOrNil(in.Email), hash).Scan(&userID); err != nil {
 		return 0, err
 	}
@@ -2811,9 +2812,9 @@ func (s *Service) UpdateStaffProfile(ctx context.Context, user *session.User, co
 	var staffUni *int64
 	var curNC *string
 	if err := s.DB.Pool.QueryRow(ctx, `
-		select st."userId", st."universityId", u."nationalCode"
+		select st."userId", st."universityId", u."nationalCodeEnc"
 		  from staff st left join users u on u.id = st."userId"
-		 where st.id = $1`, staffID).Scan(&userID, &staffUni, &curNC); err != nil {
+		 where st.id = $1`, staffID).Scan(&userID, &staffUni, pii.ScanCode(&curNC)); err != nil {
 		return errors.New("پرونده یافت نشد.")
 	}
 	if staffUni != nil && *staffUni != *uniID {
@@ -2839,7 +2840,8 @@ func (s *Service) UpdateStaffProfile(ctx context.Context, user *session.User, co
 			if !reDigits10.MatchString(*c) {
 				return errors.New("کد ملی باید ۱۰ رقم باشد.")
 			}
-			ub.add("nationalCode", *c)
+			ub.add("nationalCodeEnc", pii.EncryptOrEmpty(*c))
+			ub.add("nationalCodeBlindIndex", pii.BlindOrEmpty(*c, "users.nationalCode"))
 		}
 	}
 	if v, ok := patch["birthDate"]; ok {
@@ -2970,7 +2972,7 @@ func (s *Service) LoadStaffBundle(ctx context.Context, user *session.User, cooki
 		conds = append(conds, `(
 			`+faNormCol(`u."firstName"`)+` ilike `+narg(pat)+` or `+faNormCol(`u."lastName"`)+` ilike `+narg(pat)+
 			` or `+faNormCol(`u."firstName" || ' ' || u."lastName"`)+` ilike `+narg(pat)+
-			` or `+faNormCol(`st."staffCode"`)+` ilike `+narg(pat)+` or `+faNormCol(`u."nationalCode"`)+` ilike `+narg(pat)+`)`)
+			` or `+faNormCol(`st."staffCode"`)+` ilike `+narg(pat)+` or u."nationalCodeBlindIndex" = `+narg(pii.BlindOrEmpty(fa.ToEnDigits(qs), "users.nationalCode"))+`)`)
 	}
 	where := strings.Join(conds, " and ")
 
@@ -2980,7 +2982,7 @@ func (s *Service) LoadStaffBundle(ctx context.Context, user *session.User, cooki
 		return nil, err
 	}
 	rows, qerr := s.DB.Pool.Query(ctx, `
-		select st.id, coalesce(st."staffCode",''), coalesce(u."nationalCode",''),
+		select st.id, coalesce(st."staffCode",''), coalesce(u."nationalCodeEnc",''),
 		       coalesce(u."firstName",''), coalesce(u."lastName",''),
 		       coalesce(nullif(u."mobile",''),'—'),
 		       coalesce(nullif(st."academicRank",''), coalesce(st."academicBase",''),'—'),
@@ -3005,7 +3007,7 @@ func (s *Service) LoadStaffBundle(ctx context.Context, user *session.User, cooki
 	staffUserIDs := []int64{}
 	for rows.Next() {
 		var it StaffItem
-		if err := rows.Scan(&it.ID, &it.StaffCode, &it.NationalCode, &it.FirstName, &it.LastName,
+		if err := rows.Scan(&it.ID, &it.StaffCode, pii.ScanCode(&it.NationalCode), &it.FirstName, &it.LastName,
 			&it.Mobile, &it.AcademicRank, &it.Degree, &it.StaffType,
 			&it.Department, &it.DepartmentCode, &it.Faculty, &it.FacultyCode,
 			&it.FieldOfStudy, &it.FieldMain, &it.LastDegreeUni, &it.LastDegreeCC,

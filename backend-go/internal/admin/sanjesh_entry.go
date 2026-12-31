@@ -928,11 +928,11 @@ func (s *Service) SanjeshUploadFile(ctx context.Context, user *session.User, uni
 		}
 		if _, err := tx.Exec(ctx, `
 			insert into "sanjesh_file_rows"
-			  ("fileId","universityId","rowNo","rawLine","dataJson","nationalCode",
+			  ("fileId","universityId","rowNo","rawLine","dataJson",
 			   "nationalCodeEnc","nationalCodeBlindIndex","nationalCodeValid","applicantNo",
 			   "uniqueId","fullName","rowHash","matchStatus","matchNote")
-			values ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-			fileID, *uniID, r.RowNo, r.RawLine, string(payload), r.NationalCode,
+			values ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+			fileID, *uniID, r.RowNo, r.RawLine, string(payload),
 			ncEnc, ncBlind, r.NationalCodeValid, r.ApplicantNo, r.UniqueID,
 			r.FullName, fp, status, note); err != nil {
 			return nil, err

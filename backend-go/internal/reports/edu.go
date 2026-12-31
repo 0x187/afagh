@@ -17,7 +17,7 @@ const stuFrom = `FROM students s
 	LEFT JOIN faculties fc ON fc.id = m."facultyId"`
 
 const stuCols = `s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
-	u."nationalCode" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st`
+	u."nationalCodeEnc" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st`
 
 var studentStatusFa = map[string]string{
 	"ACTIVE": "در حال تحصیل", "GRADUATED": "فارغ‌التحصیل", "EXPELLED": "اخراج",
@@ -292,7 +292,7 @@ func (s *Service) runIncomplete(ctx context.Context, f Filters) (*Result, error)
 	case "major":
 		extra = `s."majorId" IS NULL`
 	default:
-		extra = `(u."nationalCode" IS NULL OR u."nationalCode" !~ '^[0-9]{10}$')`
+		extra = `(u."nationalCodeEnc" IS NULL)` // raw validity regex removed with PII cutover
 	}
 	return s.studentList(ctx, []Column{
 		{Key: "code", Title: "شماره دانشجویی"}, {Key: "name", Title: "نام"}, {Key: "nc", Title: "کد ملی"},
@@ -344,7 +344,7 @@ func (s *Service) runTransfers(ctx context.Context, f Filters) (*Result, error) 
 	args := []any{}
 	where := studentWhere(f, &args)
 	rows, err := s.Pool.Query(ctx, `SELECT s."studentCode" AS code, u."firstName" || ' ' || u."lastName" AS name,
-		u."nationalCode" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st,
+		u."nationalCodeEnc" AS nc, m.name AS major, d.title AS degree, s."entryYear" AS y, s.status AS st,
 		sts."termCode" AS guest_transfer_term, sts."statusTitle" AS guest_transfer_status
 		FROM students s JOIN users u ON u.id = s."userId"
 		LEFT JOIN majors m ON m.id = s."majorId"

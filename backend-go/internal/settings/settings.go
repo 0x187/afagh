@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"backend-go/internal/pii"
 )
 
 const cacheTTL = 15 * time.Second
@@ -142,6 +144,13 @@ func (s *Store) Save(ctx context.Context, key, value string) error {
 		return errors.New("اتصال دیتابیس در دسترس نیست.")
 	}
 	value = NormalizeValue(def, value)
+	if def.Type == "secret" && value != "" && !pii.IsPiiCiphertext(value) {
+		enc, err := pii.EncryptPii(value)
+		if err != nil {
+			return err
+		}
+		value = enc
+	}
 	if _, err := s.pool().Exec(ctx, `
 		insert into system_settings ("key", value) values ($1,$2)
 		on conflict ("key") do update set value = excluded.value`, key, value); err != nil {
@@ -186,6 +195,20 @@ type Resolved struct {
 	HasEnv bool
 }
 
+// decryptStored mirrors decryptSettingValue: secret ciphertext is decrypted;
+// legacy plaintext passes through; corrupt ciphertext is treated as missing
+// (empty) so callers fall back to env/default and ciphertext never leaks.
+func decryptStored(def Def, value string) string {
+	if def.Type != "secret" || value == "" || !pii.IsPiiCiphertext(value) {
+		return value
+	}
+	plain, err := pii.DecryptPii(value)
+	if err != nil {
+		return ""
+	}
+	return plain
+}
+
 // ResolveAll mirrors resolveAllSettings: non-hidden defs with source.
 // Secret values are NOT masked here; the admin layer masks them before
 // anything reaches the browser (same split as Next page.tsx).
@@ -198,6 +221,7 @@ func (s *Store) ResolveAll(ctx context.Context) []Resolved {
 		}
 		env := envOf(def)
 		dbv, hasDB := rows[def.Key]
+		dbv = decryptStored(def, dbv)
 		if def.EnvOnly {
 			hasDB = false
 		}
@@ -253,7 +277,9 @@ func (s *Store) Get(ctx context.Context, key string) (string, error) {
 	}
 	rows := s.dbSettings(ctx)
 	if v, ok := rows[key]; ok && v != "" {
-		return v, nil
+		if decoded := decryptStored(def, v); decoded != "" {
+			return decoded, nil
+		}
 	}
 	if v := envOf(def); v != "" {
 		return v, nil

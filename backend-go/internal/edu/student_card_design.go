@@ -812,7 +812,7 @@ func (s *Service) CardDesignPage(ctx context.Context, user *session.User, uniCoo
 		var entry *int
 		var photoUserID *int64
 		err := s.Pool.QueryRow(ctx, `
-			select u."firstName", u."lastName", st."studentCode", u."nationalCode",
+			select u."firstName", u."lastName", st."studentCode", u."nationalCodeEnc",
 			       m.name, d.title, st."entryYear", st.status, st."userId",
 			       to_jsonb(u)->>'photoKey', uni.title, uni."logoUrl"
 			  from students st

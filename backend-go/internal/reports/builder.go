@@ -16,6 +16,7 @@
 package reports
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"encoding/json"
 	"errors"
@@ -261,7 +262,7 @@ const builderBalanceLedgerJoin = `LEFT JOIN LATERAL (
 var builderLedgerFields = []builderField{
 	{key: "studentCode", title: "شمارهٔ دانشجویی", sqlExpr: `s."studentCode"`, typ: "text", filterable: true, ops: []string{"eq", "like"}, groupable: true},
 	{key: "studentName", title: "نام دانشجو", sqlExpr: `u."firstName" || ' ' || u."lastName"`, typ: "text", filterable: true, ops: []string{"like"}},
-	{key: "nationalCode", title: "کد ملی", sqlExpr: `u."nationalCode"`, typ: "text", filterable: true, ops: []string{"eq", "like"}},
+	{key: "nationalCode", title: "کد ملی", sqlExpr: `u."nationalCodeEnc"`, typ: "text", filterable: true, ops: []string{"eq"}},
 	{key: "major", title: "رشته", sqlExpr: `m.name`, typ: "text", filterable: true, ops: []string{"like"}, groupable: true},
 	{key: "degree", title: "مقطع", sqlExpr: `d.title`, typ: "text", filterable: true, ops: []string{"like"}, groupable: true},
 	{key: "entryYear", title: "سال ورود", sqlExpr: `s."entryYear"`, typ: "number", filterable: true, ops: []string{"eq", "gte", "lte", "between"}, groupable: true},
@@ -282,7 +283,7 @@ var builderLedgerFields = []builderField{
 var builderBalanceFields = []builderField{
 	{key: "studentCode", title: "شمارهٔ دانشجویی", sqlExpr: `s."studentCode"`, typ: "text", filterable: true, ops: []string{"eq", "like"}, groupable: true},
 	{key: "studentName", title: "نام دانشجو", sqlExpr: `u."firstName" || ' ' || u."lastName"`, typ: "text", filterable: true, ops: []string{"like"}, groupable: true},
-	{key: "nationalCode", title: "کد ملی", sqlExpr: `u."nationalCode"`, typ: "text", filterable: true, ops: []string{"eq", "like"}},
+	{key: "nationalCode", title: "کد ملی", sqlExpr: `u."nationalCodeEnc"`, typ: "text", filterable: true, ops: []string{"eq"}},
 	{key: "major", title: "رشته", sqlExpr: `m.name`, typ: "text", filterable: true, ops: []string{"like"}, groupable: true},
 	{key: "degree", title: "مقطع", sqlExpr: `d.title`, typ: "text", filterable: true, ops: []string{"like"}, groupable: true},
 	{key: "entryYear", title: "سال ورود", sqlExpr: `s."entryYear"`, typ: "number", filterable: true, ops: []string{"eq", "gte", "lte", "between"}, groupable: true},
@@ -304,7 +305,7 @@ var builderPaymentFields = []builderField{
 	{key: "payerMobile", title: "موبایل پرداخت‌کننده", sqlExpr: `pt."payerMobile"`, typ: "text", filterable: true, ops: []string{"eq", "like"}},
 	{key: "studentCode", title: "شمارهٔ دانشجویی", sqlExpr: `s."studentCode"`, typ: "text", filterable: true, ops: []string{"eq", "like"}, groupable: true},
 	{key: "studentName", title: "نام دانشجو", sqlExpr: `u."firstName" || ' ' || u."lastName"`, typ: "text", filterable: true, ops: []string{"like"}},
-	{key: "nationalCode", title: "کد ملی", sqlExpr: `u."nationalCode"`, typ: "text", filterable: true, ops: []string{"eq", "like"}},
+	{key: "nationalCode", title: "کد ملی", sqlExpr: `u."nationalCodeEnc"`, typ: "text", filterable: true, ops: []string{"eq"}},
 	{key: "major", title: "رشته", sqlExpr: `m.name`, typ: "text", filterable: true, ops: []string{"like"}, groupable: true},
 	{key: "termCode", title: "نیمسال", sqlExpr: `t."termCode"`, typ: "text", filterable: true, ops: []string{"eq", "in"}, ref: "terms", groupable: true},
 	{key: "description", title: "شرح", sqlExpr: `pt.description`, typ: "text", filterable: true, ops: []string{"like"}},
@@ -700,6 +701,15 @@ func builderBuildWhere(source *builderSource, cfg *SavedReportConfig, university
 			*notes = append(*notes, bad)
 			continue
 		}
+		expr := field.sqlExpr
+		if field.key == "nationalCode" {
+			// PII cutover: equality only, via blind index.
+			expr = `u."nationalCodeBlindIndex"`
+			for i, v := range vals {
+				typed[i] = pii.BlindOrEmpty(fa.ToEnDigits(v), "users.nationalCode")
+				casts[i] = ""
+			}
+		}
 		bind := func(i int) string { return q.add(typed[i]) + casts[i] }
 
 		switch f.Op {
@@ -711,14 +721,14 @@ func builderBuildWhere(source *builderSource, cfg *SavedReportConfig, university
 			for i := range typed {
 				phs = append(phs, bind(i))
 			}
-			conds = append(conds, fmt.Sprintf("%s IN (%s)", field.sqlExpr, strings.Join(phs, ", ")))
+			conds = append(conds, fmt.Sprintf("%s IN (%s)", expr, strings.Join(phs, ", ")))
 		case "between":
 			if len(typed) < 2 {
 				continue
 			}
-			conds = append(conds, fmt.Sprintf("%s BETWEEN %s AND %s", field.sqlExpr, bind(0), bind(1)))
+			conds = append(conds, fmt.Sprintf("%s BETWEEN %s AND %s", expr, bind(0), bind(1)))
 		default:
-			conds = append(conds, fmt.Sprintf("%s %s %s", field.sqlExpr, opSQL, bind(0)))
+			conds = append(conds, fmt.Sprintf("%s %s %s", expr, opSQL, bind(0)))
 		}
 	}
 	return strings.Join(conds, " AND ")

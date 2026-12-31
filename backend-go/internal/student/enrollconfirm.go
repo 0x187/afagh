@@ -2,6 +2,7 @@
 package student
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"errors"
 	"strings"
@@ -106,11 +107,11 @@ func (s *Service) GetEnrollConfirm(ctx context.Context, userID int64, termCookie
 	// Live course data of this term (excluding dropped ones).
 	var fullName, nationalCode, majorName *string
 	_ = s.Pool.QueryRow(ctx, `
-		select (u."firstName" || ' ' || u."lastName"), u."nationalCode", m.name
+		select (u."firstName" || ' ' || u."lastName"), u."nationalCodeEnc", m.name
 		  from students st
 		  join users u on u.id = st."userId"
 		  left join majors m on m.id = st."majorId"
-		 where st.id = $1`, me.ID).Scan(&fullName, &nationalCode, &majorName)
+		 where st.id = $1`, me.ID).Scan(&fullName, pii.ScanCode(&nationalCode), &majorName)
 
 	rows, err := s.Pool.Query(ctx, `
 		select c.title, c.code, coalesce(c.units,0)::int, coalesce(o."groupNumber",0),

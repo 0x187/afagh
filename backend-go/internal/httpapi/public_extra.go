@@ -11,6 +11,7 @@
 package httpapi
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -774,7 +775,7 @@ func (a *PublicExtraAPI) extraProctorSessions(c *gin.Context) {
 			sess.ClockInStatus = *s.attendance
 		}
 		rrows, err := a.Pool.Query(ctx, `
-			select st.id, st."studentCode", u."firstName", u."lastName", u."nationalCode",
+			select st.id, st."studentCode", u."firstName", u."lastName", u."nationalCodeEnc",
 			       coalesce(mj.name,'—'), co.code, coalesce(co.title,''), sa."seatNumber", coalesce(sa."blockKey",''),
 			       coalesce(ea."isPresent",0), ea."checkInMethod", coalesce(ea."hasTemporaryPermit",0), ea."checkInTime"
 			  from seat_allocations sa
@@ -794,7 +795,7 @@ func (a *PublicExtraAPI) extraProctorSessions(c *gin.Context) {
 				var studentCode *int64
 				var present, permit int
 				var checkInTime *time.Time
-				if rrows.Scan(&it.StudentID, &studentCode, &firstName, &lastName, &nationalCode, &it.MajorTitle,
+				if rrows.Scan(&it.StudentID, &studentCode, &firstName, &lastName, pii.ScanCode(&nationalCode), &it.MajorTitle,
 					&it.CourseCode, &it.CourseTitle, &it.SeatNumber, &it.BlockKey, &present, &it.CheckInMethod,
 					&permit, &checkInTime) == nil {
 					it.StudentName = strings.TrimSpace(extraStr(firstName) + " " + extraStr(lastName))
@@ -1143,8 +1144,8 @@ func (a *PublicExtraAPI) extraResolveStudent(ctx context.Context, payload map[st
 		err := a.Pool.QueryRow(ctx, `
 			select st."userId" from students st
 			 where st.id = $1 and (st."userId" = $2 or exists(
-			   select 1 from users u2 where u2.id = st."userId" and u2."nationalCode" = (
-			     select "nationalCode" from users where id = $2)))`, sid, uid).Scan(&userID)
+			   select 1 from users u2 where u2.id = st."userId" and u2."nationalCodeBlindIndex" = (
+			     select "nationalCodeBlindIndex" from users where id = $2)))`, sid, uid).Scan(&userID)
 		if err == nil {
 			return sid
 		}

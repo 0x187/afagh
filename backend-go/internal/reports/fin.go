@@ -8,6 +8,7 @@
 package reports
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"fmt"
 	"regexp"
@@ -293,8 +294,7 @@ func finStudentWhere(q *qbuild, f Filters) []string {
 		c = append(c, fmt.Sprintf(`(EXISTS (SELECT 1 FROM enrollments en JOIN course_offerings co ON co.id = en."offeringId" JOIN academic_terms t2 ON t2.id = co."termId" WHERE en."studentId" = s.id AND t2."termCode" = %s) OR EXISTS (SELECT 1 FROM student_ledger sl2 JOIN academic_terms t3 ON t3.id = sl2."termId" WHERE sl2."studentId" = s.id AND t3."termCode" = %s))`, p, p))
 	}
 	if f.NationalCode != "" {
-		like := "%" + fa.EscapeLikeChars(fa.ToEnDigits(f.NationalCode)) + "%"
-		c = append(c, fmt.Sprintf(`u."nationalCode" ILIKE %s ESCAPE '\'`, q.add(like)))
+		c = append(c, fmt.Sprintf(`u."nationalCodeBlindIndex" = %s`, q.add(pii.BlindOrEmpty(fa.ToEnDigits(f.NationalCode), "users.nationalCode"))))
 	}
 	if f.Q != "" {
 		like := "%" + fa.EscapeLikeChars(fa.ToEnDigits(f.Q)) + "%"
@@ -303,7 +303,7 @@ func finStudentWhere(q *qbuild, f Filters) []string {
 		if nameCond == "" {
 			nameCond = "1 = 0"
 		}
-		c = append(c, fmt.Sprintf(`(s."studentCode" ILIKE %s ESCAPE '\' OR %s OR u."nationalCode" ILIKE %s ESCAPE '\')`, p, nameCond, p))
+		c = append(c, fmt.Sprintf(`(s."studentCode" ILIKE %s ESCAPE '\' OR %s)`, p, nameCond))
 	}
 	return c
 }

@@ -30,7 +30,7 @@ func regExtra(key, title, format, label, expr string) {
 }
 
 func init() {
-	regExtra("nc", "کد ملی", "", "", `u."nationalCode"`)
+	regExtra("nc", "کد ملی", "", "", `u."nationalCodeEnc"`)
 	regExtra("fatherName", "نام پدر", "", "", `u."fatherName"`)
 	regExtra("gender", "جنسیت", "", "gender", `u.gender`)
 	regExtra("mobile", "موبایل", "", "", `u.mobile`)

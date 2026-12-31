@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -122,8 +123,7 @@ func (s *Service) ListStudentCards(ctx context.Context, user *session.User, cook
 		like := "%" + fa.EscapeLikeChars(fa.ToEnDigits(q)) + "%"
 		args = append(args, like)
 		p := "$" + strconv.Itoa(len(args))
-		conds = append(conds, fmt.Sprintf(`(st."studentCode" ILIKE %s ESCAPE '\' OR u."nationalCode" ILIKE %s ESCAPE '\'
-			OR u."firstName" ILIKE %s ESCAPE '\' OR u."lastName" ILIKE %s ESCAPE '\')`, p, p, p, p))
+		conds = append(conds, fmt.Sprintf(`(st."studentCode" ILIKE %s ESCAPE '\' OR u."firstName" ILIKE %s ESCAPE '\' OR u."lastName" ILIKE %s ESCAPE '\')`, p, p, p))
 	}
 	where := strings.Join(conds, " and ")
 
@@ -143,7 +143,7 @@ func (s *Service) ListStudentCards(ctx context.Context, user *session.User, cook
 	dataArgs = append(dataArgs, cardPerPage, (page-1)*cardPerPage)
 	rows, err := s.DB.Pool.Query(ctx, `
 		select st.id, coalesce(st."studentCode",''), (u."firstName" || ' ' || u."lastName"),
-		       u."nationalCode", st.status, st."entryYear", m.name, d.title,
+		       u."nationalCodeEnc", st.status, st."entryYear", m.name, d.title,
 		       sc.id, sc."secureToken", sc."printStatus", sc."rfidSerialNumber",
 		       sc."issuedAt", sc."expiresAt", sc."designId",
 		       coalesce((select sum(case when sl."transactionType" in ('TUITION_CHARGE','CHARGE') then sl.amount else -sl.amount end)
@@ -164,7 +164,7 @@ func (s *Service) ListStudentCards(ctx context.Context, user *session.User, cook
 		var cardID *int64
 		var token, printStatus, rfid *string
 		var issuedAt, expiresAt *time.Time
-		if err := rows.Scan(&r.StudentID, &r.StudentCode, &r.FullName, &r.NationalCode, &r.Status,
+		if err := rows.Scan(&r.StudentID, &r.StudentCode, &r.FullName, pii.ScanCode(&r.NationalCode), &r.Status,
 			&r.EntryYear, &r.MajorName, &r.DegreeLevel, &cardID, &token, &printStatus, &rfid,
 			&issuedAt, &expiresAt, &r.DesignID, &r.Debt); err != nil {
 			continue
@@ -342,7 +342,7 @@ func (s *Service) StudentCardPrintData(ctx context.Context, user *session.User, 
 	var firstName, lastName, status *string
 	err := s.DB.Pool.QueryRow(ctx, `
 		select st.id, st."userId", coalesce(st."studentCode",''), u."firstName", u."lastName",
-		       u."nationalCode", st."entryYear", st.status, m.name, d.title,
+		       u."nationalCodeEnc", st."entryYear", st.status, m.name, d.title,
 		       coalesce(uni.title,''), uni."logoUrl", (coalesce(to_jsonb(u)->>'photoKey','') <> ''),
 		       sc."secureToken", sc."printStatus", sc."expiresAt", sc."designId"
 		  from students st

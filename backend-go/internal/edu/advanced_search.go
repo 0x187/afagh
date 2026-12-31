@@ -2,6 +2,7 @@
 package edu
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"fmt"
 	"regexp"
@@ -656,14 +657,14 @@ func (s *Service) AdvancedSearch(ctx context.Context, user *session.User, uniCoo
 			b.add(b.like(`s."studentCode"`, plan.CodePattern))
 		}
 		if plan.NationalIDPattern != nil {
-			b.add(b.like(`u."nationalCode"`, plan.NationalIDPattern))
+			b.add(`u."nationalCodeBlindIndex" = ` + b.arg(pii.BlindOrEmpty(NormalizeNationalIDInput(plan.NationalID), "users.nationalCode")))
 		}
 		qParts := []string{b.fullName(plan.Q)}
 		if plan.QCodePattern != nil {
 			qParts = append(qParts, b.like(`s."studentCode"`, plan.QCodePattern))
 		}
 		if plan.QNationalIDPattern != nil {
-			qParts = append(qParts, b.like(`u."nationalCode"`, plan.QNationalIDPattern))
+			qParts = append(qParts, `u."nationalCodeBlindIndex" = `+b.arg(pii.BlindOrEmpty(NormalizeNationalIDInput(plan.Q), "users.nationalCode")))
 		}
 		if c := joinOr(qParts); c != "" {
 			b.add(c)
@@ -683,7 +684,7 @@ func (s *Service) AdvancedSearch(ctx context.Context, user *session.User, uniCoo
 		limitArg := b.arg(plan.Limit + 1)
 		offsetArg := b.arg(plan.Offset)
 		rows, err := s.Pool.Query(ctx, `
-			select s.id, s."studentCode", u."firstName", u."lastName", u."nationalCode",
+			select s.id, s."studentCode", u."firstName", u."lastName", u."nationalCodeEnc",
 			       s."entryYear", s.status, m.name, f.name, d.title
 			  from students s
 			  join users u on u.id = s."userId"
@@ -864,7 +865,7 @@ func (s *Service) AdvancedSearch(ctx context.Context, user *session.User, uniCoo
 			}))
 		}
 		if plan.NationalIDPattern != nil {
-			b.add(b.like(`u."nationalCode"`, plan.NationalIDPattern))
+			b.add(`u."nationalCodeBlindIndex" = ` + b.arg(pii.BlindOrEmpty(NormalizeNationalIDInput(plan.NationalID), "users.nationalCode")))
 		}
 		qParts := []string{b.fullName(plan.Q)}
 		if plan.QCodePattern != nil {
@@ -873,7 +874,7 @@ func (s *Service) AdvancedSearch(ctx context.Context, user *session.User, uniCoo
 				b.like(`st."personnelNo"`, plan.QCodePattern))
 		}
 		if plan.QNationalIDPattern != nil {
-			qParts = append(qParts, b.like(`u."nationalCode"`, plan.QNationalIDPattern))
+			qParts = append(qParts, `u."nationalCodeBlindIndex" = `+b.arg(pii.BlindOrEmpty(NormalizeNationalIDInput(plan.Q), "users.nationalCode")))
 		}
 		if c := joinOr(qParts); c != "" {
 			b.add(c)
@@ -892,7 +893,7 @@ func (s *Service) AdvancedSearch(ctx context.Context, user *session.User, uniCoo
 		offsetArg := b.arg(plan.Offset)
 		rows, err := s.Pool.Query(ctx, `
 			select st.id, st."staffCode", st."personnelNo", u."firstName", u."lastName",
-			       u."nationalCode", st."academicRank", st.degree, st."fieldMain",
+			       u."nationalCodeEnc", st."academicRank", st.degree, st."fieldMain",
 			       st."isActive", f.name, d.name
 			  from staff st
 			  join users u on u.id = st."userId"

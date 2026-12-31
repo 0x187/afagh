@@ -3,6 +3,7 @@
 package lmsapi
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"fmt"
 	"strconv"
@@ -250,7 +251,7 @@ func (s *Service) Users(ctx context.Context, scope *Scope, q map[string]string, 
 			termCond = " and false" // term selected but not found → nobody
 		}
 		rows, err := s.Pool.Query(ctx, `
-			select st."studentCode", u."nationalCode", u."firstName", u."lastName",
+			select st."studentCode", u."nationalCodeEnc", u."firstName", u."lastName",
 			       u.email, u.mobile, m.name, st."entryYear", st.status
 			  from students st
 			  join users u on u.id = st."userId"
@@ -262,7 +263,7 @@ func (s *Service) Users(ctx context.Context, scope *Scope, q map[string]string, 
 				var username, status string
 				var nc, first, last, email, phone, major *string
 				var entryYear *int
-				if rows.Scan(&username, &nc, &first, &last, &email, &phone, &major, &entryYear, &status) != nil {
+				if rows.Scan(&username, pii.ScanCode(&nc), &first, &last, &email, &phone, &major, &entryYear, &status) != nil {
 					continue
 				}
 				row := map[string]any{
@@ -294,7 +295,7 @@ func (s *Service) Users(ctx context.Context, scope *Scope, q map[string]string, 
 			termCond = " and false"
 		}
 		rows, err := s.Pool.Query(ctx, `
-			select st."staffCode", u."nationalCode", u."firstName", u."lastName",
+			select st."staffCode", u."nationalCodeEnc", u."firstName", u."lastName",
 			       u.email, u.mobile, d.name
 			  from staff st
 			  join users u on u.id = st."userId"
@@ -305,7 +306,7 @@ func (s *Service) Users(ctx context.Context, scope *Scope, q map[string]string, 
 			for rows.Next() {
 				var username string
 				var nc, first, last, email, phone, dept *string
-				if rows.Scan(&username, &nc, &first, &last, &email, &phone, &dept) != nil {
+				if rows.Scan(&username, pii.ScanCode(&nc), &first, &last, &email, &phone, &dept) != nil {
 					continue
 				}
 				row := map[string]any{

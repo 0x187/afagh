@@ -5,6 +5,7 @@
 package student
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -126,7 +127,7 @@ func (s *Service) ListRequests(ctx context.Context, userID int64, userName strin
 	if me.DegreeLevelID != nil {
 		_ = s.Pool.QueryRow(ctx, `select title from degree_level_configs where id = $1`, *me.DegreeLevelID).Scan(&resp.DegreeTitle)
 	}
-	_ = s.Pool.QueryRow(ctx, `select "nationalCode" from users where id = $1`, userID).Scan(&resp.NationalCode)
+	_ = s.Pool.QueryRow(ctx, `select "nationalCodeEnc" from users where id = $1`, userID).Scan(pii.ScanCode(&resp.NationalCode))
 	uni := s.universityInfo(ctx, me.UniversityID)
 	resp.UniversityTitle = uni.Title
 	resp.UniversityLogo = uni.LogoURL

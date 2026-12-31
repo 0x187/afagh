@@ -14,6 +14,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1246,7 +1247,7 @@ func (s *Service) SanjeshRowsView(ctx context.Context, user *session.User, uniCo
 	idx := 2
 	if q = strings.TrimSpace(q); q != "" {
 		like := "%" + q + "%"
-		conds = append(conds, `("nationalCode" ilike $`+itoa(int64(idx))+` or "fullName" ilike $`+itoa(int64(idx))+
+		conds = append(conds, `("fullName" ilike $`+itoa(int64(idx))+
 			` or "applicantNo" ilike $`+itoa(int64(idx))+` or "uniqueId" ilike $`+itoa(int64(idx))+`)`)
 		args = append(args, like)
 		idx++
@@ -1268,7 +1269,7 @@ func (s *Service) SanjeshRowsView(ctx context.Context, user *session.User, uniCo
 		view.Pages = (view.Total + pageSize - 1) / pageSize
 	}
 	rows, err := s.DB.Pool.Query(ctx, `
-		select "id", "rowNo", "fullName", "nationalCode", "nationalCodeValid",
+		select "id", "rowNo", "fullName", "nationalCodeEnc", "nationalCodeValid",
 		       "applicantNo", "uniqueId", "studentId", "matchStatus", "matchNote"
 		  from "sanjesh_file_rows"
 		 where `+where+`
@@ -1279,7 +1280,7 @@ func (s *Service) SanjeshRowsView(ctx context.Context, user *session.User, uniCo
 	defer rows.Close()
 	for rows.Next() {
 		var r SanjeshListRow
-		if err := rows.Scan(&r.ID, &r.RowNo, &r.FullName, &r.NationalCode, &r.NationalCodeValid,
+		if err := rows.Scan(&r.ID, &r.RowNo, &r.FullName, pii.ScanCode(&r.NationalCode), &r.NationalCodeValid,
 			&r.ApplicantNo, &r.UniqueID, &r.StudentID, &r.MatchStatus, &r.MatchNote); err == nil {
 			view.Rows = append(view.Rows, r)
 		}
@@ -1308,7 +1309,7 @@ func (s *Service) SanjeshRowDetail(ctx context.Context, user *session.User, uniC
 	detail := &SanjeshRowDetail{File: file, Fields: []SanjeshFieldRow{}}
 	var row SanjeshListRow
 	err = s.DB.Pool.QueryRow(ctx, `
-		select "id", "rowNo", "fullName", "nationalCode", "nationalCodeValid",
+		select "id", "rowNo", "fullName", "nationalCodeEnc", "nationalCodeValid",
 		       "applicantNo", "uniqueId", "studentId", "matchStatus", "matchNote",
 		       "dataJson"::text, "rawLine", "rowHash"
 		  from "sanjesh_file_rows"
@@ -1353,7 +1354,7 @@ func (s *Service) SanjeshRunMatch(ctx context.Context, user *session.User, uniCo
 		nc *string
 	}
 	rows, err := s.DB.Pool.Query(ctx, `
-		select "id", "nationalCode" from "sanjesh_file_rows"
+		select "id", "nationalCodeEnc" from "sanjesh_file_rows"
 		 where "fileId" = $1 and "matchStatus" = 'PENDING'`, fileID)
 	if err != nil {
 		return nil, err
@@ -1361,7 +1362,7 @@ func (s *Service) SanjeshRunMatch(ctx context.Context, user *session.User, uniCo
 	srcRows := []ncRow{}
 	for rows.Next() {
 		var r ncRow
-		if err := rows.Scan(&r.id, &r.nc); err == nil {
+		if err := rows.Scan(&r.id, pii.ScanCode(&r.nc)); err == nil {
 			srcRows = append(srcRows, r)
 		}
 	}
@@ -1402,7 +1403,7 @@ func (s *Service) SanjeshRunMatch(ctx context.Context, user *session.User, uniCo
 	for found.Next() {
 		var nc string
 		var sid int64
-		if err := found.Scan(&nc, &sid); err == nil {
+		if err := found.Scan(pii.ScanCode(&nc), &sid); err == nil {
 			byCode[nc] = append(byCode[nc], sid)
 		}
 	}
@@ -1500,7 +1501,7 @@ func (s *Service) SanjeshMatchedView(ctx context.Context, user *session.User, un
 	}
 	view := &SanjeshMatchedView{File: file, Counters: counters, ReadyRows: []SanjeshReadyRow{}}
 	rows, err := s.DB.Pool.Query(ctx, `
-		select "id", "rowNo", "fullName", "nationalCode", "studentId", "matchStatus", "matchedAt"::text
+		select "id", "rowNo", "fullName", "nationalCodeEnc", "studentId", "matchStatus", "matchedAt"::text
 		  from "sanjesh_file_rows"
 		 where "fileId" = $1 and "matchStatus" in ('PENDING','MATCHED')
 		 order by "rowNo" asc limit 300`, fileID)
@@ -1510,7 +1511,7 @@ func (s *Service) SanjeshMatchedView(ctx context.Context, user *session.User, un
 	defer rows.Close()
 	for rows.Next() {
 		var r SanjeshReadyRow
-		if err := rows.Scan(&r.ID, &r.RowNo, &r.FullName, &r.NationalCode, &r.StudentID, &r.MatchStatus, &r.MatchedAt); err == nil {
+		if err := rows.Scan(&r.ID, &r.RowNo, &r.FullName, pii.ScanCode(&r.NationalCode), &r.StudentID, &r.MatchStatus, &r.MatchedAt); err == nil {
 			view.ReadyRows = append(view.ReadyRows, r)
 		}
 	}
@@ -1552,7 +1553,7 @@ func (s *Service) SanjeshStageMatched(ctx context.Context, user *session.User, u
 		dataJSON     string
 	}
 	rows, err := s.DB.Pool.Query(ctx, `
-		select "id", "rowNo", "nationalCode", "nationalCodeEnc", "nationalCodeBlindIndex",
+		select "id", "rowNo", "nationalCodeEnc", "nationalCodeEnc", "nationalCodeBlindIndex",
 		       "studentId", "fullName", "dataJson"::text
 		  from "sanjesh_file_rows"
 		 where "fileId" = $1 and "matchStatus" in ('PENDING','MATCHED')`, fileID)
@@ -1562,7 +1563,7 @@ func (s *Service) SanjeshStageMatched(ctx context.Context, user *session.User, u
 	srcRows := []stageRow{}
 	for rows.Next() {
 		var r stageRow
-		if err := rows.Scan(&r.id, &r.rowNo, &r.nationalCode, &r.ncEnc, &r.ncBlind,
+		if err := rows.Scan(&r.id, &r.rowNo, pii.ScanCode(&r.nationalCode), &r.ncEnc, &r.ncBlind,
 			&r.studentID, &r.fullName, &r.dataJSON); err == nil {
 			srcRows = append(srcRows, r)
 		}
@@ -1690,12 +1691,12 @@ func (s *Service) SanjeshStageMatched(ctx context.Context, user *session.User, u
 			}
 			if _, err := s.DB.Pool.Exec(ctx, `
 				update "admissions_staging" set
-					"nationalCode" = $2, "nationalCodeEnc" = $3, "nationalCodeBlindIndex" = $4,
-					"rawSanjeshData" = $5, "profileJson" = $6, "fullName" = $7, "mobile" = $8,
-					"studentId" = $9, "mappedMajorId" = coalesce($10, "mappedMajorId"), "status" = $11,
-					"universityId" = $12, "matchedAt" = now()
+					"nationalCodeEnc" = $2, "nationalCodeBlindIndex" = $3,
+					"rawSanjeshData" = $4, "profileJson" = $5, "fullName" = $6, "mobileEnc" = $7,
+					"studentId" = $8, "mappedMajorId" = coalesce($9, "mappedMajorId"), "status" = $10,
+					"universityId" = $11, "matchedAt" = now()
 				 where "id" = $1`,
-				prev.id, strDeref(r.nationalCode), r.ncEnc, r.ncBlind,
+				prev.id, r.ncEnc, r.ncBlind,
 				string(rawBytes), string(profileBytes), r.fullName, mobileArgOf(get("mobile")),
 				r.studentID, majorArg, finalStatus, fileUni); err != nil {
 				return nil, err
@@ -1709,11 +1710,11 @@ func (s *Service) SanjeshStageMatched(ctx context.Context, user *session.User, u
 		}
 		if _, err := s.DB.Pool.Exec(ctx, `
 			insert into "admissions_staging"
-				("nationalCode", "nationalCodeEnc", "nationalCodeBlindIndex", "rawSanjeshData",
-				 "profileJson", "fullName", "mobile", "studentId", "mappedMajorId", "status",
+				("nationalCodeEnc", "nationalCodeBlindIndex", "rawSanjeshData",
+				 "profileJson", "fullName", "mobileEnc", "studentId", "mappedMajorId", "status",
 				 "fileId", "rowNo", "matchedAt", "universityId")
-			 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now(),$13)`,
-			strDeref(r.nationalCode), r.ncEnc, r.ncBlind, string(rawBytes),
+			 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12)`,
+			r.ncEnc, r.ncBlind, string(rawBytes),
 			string(profileBytes), r.fullName, mobileArgOf(get("mobile")), r.studentID, majorArg, status,
 			fileID, r.rowNo, fileUni); err != nil {
 			return nil, err
@@ -1744,7 +1745,8 @@ func mobileArgOf(v string) any {
 	if v == "" {
 		return nil
 	}
-	return v
+	// staging mobile is encrypted at rest after the PII cutover (0191).
+	return pii.EncryptOrEmpty(v)
 }
 
 func sanjeshParseFloat(v string) float64 {
@@ -1791,7 +1793,7 @@ func (s *Service) SanjeshEnrolledView(ctx context.Context, user *session.User, u
 	}
 	view := &SanjeshEnrolledView{File: file, Staged: []SanjeshStagedRow{}}
 	rows, err := s.DB.Pool.Query(ctx, `
-		select g."id", g."rowNo", g."fullName", g."nationalCode", g."studentId", g."status",
+		select g."id", g."rowNo", g."fullName", g."nationalCodeEnc", g."studentId", g."status",
 		       g."onboardingStatus", g."assignedStudentCode", st."studentCode", g."matchedAt"::text
 		  from "admissions_staging" g
 		  left join "students" st on st."id" = g."studentId"
@@ -1803,7 +1805,7 @@ func (s *Service) SanjeshEnrolledView(ctx context.Context, user *session.User, u
 	defer rows.Close()
 	for rows.Next() {
 		var r SanjeshStagedRow
-		if err := rows.Scan(&r.ID, &r.RowNo, &r.FullName, &r.NationalCode, &r.StudentID, &r.Status,
+		if err := rows.Scan(&r.ID, &r.RowNo, &r.FullName, pii.ScanCode(&r.NationalCode), &r.StudentID, &r.Status,
 			&r.OnboardingStatus, &r.AssignedStudentCode, &r.StudentCode, &r.MatchedAt); err == nil {
 			if (r.StudentCode != nil && *r.StudentCode != "") || (r.AssignedStudentCode != nil && *r.AssignedStudentCode != "") {
 				view.WithCode++

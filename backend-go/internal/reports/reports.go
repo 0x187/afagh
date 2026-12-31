@@ -7,6 +7,7 @@
 package reports
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"fmt"
 	"math"
@@ -393,13 +394,12 @@ func studentWhere(f Filters, args *[]any) string {
 		conds = append(conds, `s."status" <> 'ACTIVE'`)
 	}
 	if f.NationalCode != "" {
-		like := "%" + fa.EscapeLikeChars(fa.ToEnDigits(strings.TrimSpace(f.NationalCode))) + "%"
-		conds = append(conds, fmt.Sprintf(`u."nationalCode" ILIKE %s ESCAPE '\'`, add(like)))
+		conds = append(conds, fmt.Sprintf(`u."nationalCodeBlindIndex" = %s`, add(pii.BlindOrEmpty(fa.ToEnDigits(strings.TrimSpace(f.NationalCode)), "users.nationalCode"))))
 	}
 	if f.Q != "" {
 		like := "%" + fa.EscapeLikeChars(fa.ToEnDigits(strings.TrimSpace(f.Q))) + "%"
 		p := add(like)
-		conds = append(conds, fmt.Sprintf(`(s."studentCode" ILIKE %s ESCAPE '\' OR u."firstName" ILIKE %s ESCAPE '\' OR u."lastName" ILIKE %s ESCAPE '\' OR u."nationalCode" ILIKE %s ESCAPE '\')`, p, p, p, p))
+		conds = append(conds, fmt.Sprintf(`(s."studentCode" ILIKE %s ESCAPE '\' OR u."firstName" ILIKE %s ESCAPE '\' OR u."lastName" ILIKE %s ESCAPE '\')`, p, p, p))
 	}
 	return strings.Join(conds, " AND ")
 }
@@ -472,7 +472,13 @@ func scanRows(rows pgx.Rows) []map[string]any {
 		}
 		m := make(map[string]any, len(names))
 		for i, name := range names {
-			m[name] = normalizeValue(vals[i])
+			v := normalizeValue(vals[i])
+			if name == "nationalCode" || name == "nc" {
+				if str, ok := v.(string); ok {
+					v = pii.DecryptMaybe(str)
+				}
+			}
+			m[name] = v
 		}
 		out = append(out, m)
 	}

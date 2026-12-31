@@ -2,6 +2,7 @@
 package professor
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -287,7 +288,7 @@ func (s *Service) buildContractView(ctx context.Context, st *Staff, termID int64
 		_ = s.DB.Pool.QueryRow(ctx, `select name from departments where id = $1`, *st.DepartmentID).Scan(&departmentName)
 	}
 	var nationalCode string
-	_ = s.DB.Pool.QueryRow(ctx, `select "nationalCode" from users where id = $1`, st.UserID).Scan(&nationalCode)
+	_ = s.DB.Pool.QueryRow(ctx, `select "nationalCodeEnc" from users where id = $1`, st.UserID).Scan(pii.ScanCode(&nationalCode))
 	digits := onlyDigits(st.StaffCode)
 	tail := digits
 	if len(tail) > 4 {

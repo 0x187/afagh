@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -54,7 +55,7 @@ func (s *Service) ListArchiveDocuments(ctx context.Context, user *session.User, 
 	rows, err := s.DB.Pool.Query(ctx, `
 		select d.id, coalesce(d."fileName",''), d."mimeType", coalesce(d."verificationStatus",'PENDING'),
 		       d."rejectionReason", d."uploadedAt"::text,
-		       coalesce(u."firstName" || ' ' || u."lastName",''), u."nationalCode",
+		       coalesce(u."firstName" || ' ' || u."lastName",''), u."nationalCodeEnc",
 		       coalesce(cat.title,'—'), coalesce(dt.title,'—')
 		  from student_documents d
 		  join users u on u.id = d."personUserId"
@@ -68,7 +69,7 @@ func (s *Service) ListArchiveDocuments(ctx context.Context, user *session.User, 
 	for rows.Next() {
 		var d ArchiveDoc
 		if err := rows.Scan(&d.ID, &d.FileName, &d.MimeType, &d.Status, &d.Reason, &d.UploadedAt,
-			&d.Student, &d.NationalCode, &d.Category, &d.DocType); err == nil {
+			&d.Student, pii.ScanCode(&d.NationalCode), &d.Category, &d.DocType); err == nil {
 			d.Student = strings.TrimSpace(d.Student)
 			resp.Rows = append(resp.Rows, d)
 		}

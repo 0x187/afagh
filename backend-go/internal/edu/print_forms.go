@@ -393,7 +393,7 @@ func (s *Service) GenerateStudentPrintForm(ctx context.Context, user *session.Us
 	err = s.Pool.QueryRow(ctx, `
 		select st.id, st."universityId", st."studentCode", st."entryYear", st.status,
 		       coalesce(u."firstName",''), coalesce(u."lastName",''),
-		       u."fatherName", u."nationalCode", u."birthCertNo", u."birthCertSeries",
+		       u."fatherName", u."nationalCodeEnc", u."birthCertNo", u."birthCertSeries",
 		       u.mobile, u.email, u.address, u."postalCode",
 		       m.name, d.title
 		  from students st

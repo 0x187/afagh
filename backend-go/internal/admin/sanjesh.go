@@ -2,6 +2,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"encoding/json"
 	"errors"
@@ -170,7 +171,7 @@ func (s *Service) CommitSanjesh(ctx context.Context, user *session.User, rows []
 			err := s.DB.Pool.QueryRow(ctx, `
 				select st.id, st."majorId" from students st
 				  join users u on u.id = st."userId"
-				 where u."nationalCode" = $1 limit 1`, *nc).Scan(&studentID, &majorID)
+				 where u."nationalCodeBlindIndex" = $1 limit 1`, pii.BlindOrEmpty(*nc, "users.nationalCode")).Scan(&studentID, &majorID)
 			found = err == nil
 		}
 		if !found {

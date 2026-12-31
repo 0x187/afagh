@@ -293,7 +293,7 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 		parvandehNo, birthCertNo, birthDate, photoKey   *string
 	)
 	_ = s.Pool.QueryRow(ctx, `
-		select (u."firstName" || ' ' || u."lastName"), u."nationalCode", m.name, d.title,
+		select (u."firstName" || ' ' || u."lastName"), u."nationalCodeEnc", m.name, d.title,
 		       m."majorCode", d."code", f.name,
 		       st."quotaType", st."tuitionType", st."studyingMode",
 		       st."admissionMethod", st."entryDate"::text,

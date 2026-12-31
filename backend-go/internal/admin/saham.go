@@ -13,6 +13,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"bytes"
 	"context"
 	"encoding/csv"
@@ -583,7 +584,7 @@ const sahamStudentSelect = `
 	  m."majorCode", m."name",
 	  s.status, ls."statusTitle", s."transferGuestStatus", le."termCode",
 	  s."studentCode", s."entryYear", s."entryTerm",
-	  us."firstName", us."lastName", us."gender", us."fatherName", us."birthCertNo", us."nationalCode",
+	  us."firstName", us."lastName", us."gender", us."fatherName", us."birthCertNo", us."nationalCodeEnc",
 	  s."maritalStatus", us."religion", to_char(us."birthDate", 'YYYY-MM-DD'),
 	  s."birthProvince", s."birthCity", s."nativeType",
 	  s."residenceProvince", s."residenceCity",
@@ -691,7 +692,7 @@ func (s *Service) SahamFetchStudents(ctx context.Context, universityID int64, f 
 			&r.TeachingMode, &r.StudyType, &r.DegreeCode, &r.DegreeTitle, &r.MajorCode, &r.MajorTitle,
 			&r.Status, &r.TermStatusTitle, &r.TransferGuest, &r.LastTermCode,
 			&r.StudentCode, &r.EntryYear, &r.EntryTerm,
-			&r.FirstName, &r.LastName, &r.Gender, &r.FatherName, &r.BirthCertNo, &r.NationalCode,
+			&r.FirstName, &r.LastName, &r.Gender, &r.FatherName, &r.BirthCertNo, pii.ScanCode(&r.NationalCode),
 			&r.MaritalStatus, &r.Religion, &r.BirthDate,
 			&r.BirthProvince, &r.BirthCity, &r.NativeType,
 			&r.ResProvince, &r.ResCity,
@@ -958,7 +959,7 @@ func (s *Service) SahamFetchInstructors(ctx context.Context, universityID, termI
 		  GROUP BY o."professorId"
 		)
 		SELECT st."universityId", u2."title", st."facultyId", f."name", dp."name",
-		  us."firstName", us."lastName", us."fatherName", us."gender", us."nationalCode", us."birthCertNo",
+		  us."firstName", us."lastName", us."fatherName", us."gender", us."nationalCodeEnc", us."birthCertNo",
 		  to_char(us."birthDate", 'YYYY-MM-DD'),
 		  COALESCE(st."birthProvince", ''), COALESCE(st."birthCity", ''), COALESCE(us."placeOfBirth", ''),
 		  st."maritalStatus", st."degree", st."fieldMain", st."fieldOfStudy", st."lastDegreeYear",
@@ -983,7 +984,7 @@ func (s *Service) SahamFetchInstructors(ctx context.Context, universityID, termI
 	for rows.Next() {
 		var r SahamInstructor
 		if err := rows.Scan(&r.UniversityID, &r.UniversityTitle, &r.FacultyID, &r.InstituteTitle, &r.DeptTitle,
-			&r.FirstName, &r.LastName, &r.FatherName, &r.Gender, &r.NationalCode, &r.BirthCertNo,
+			&r.FirstName, &r.LastName, &r.FatherName, &r.Gender, pii.ScanCode(&r.NationalCode), &r.BirthCertNo,
 			&r.BirthDate, &r.BirthProvince, &r.BirthCity, &r.BirthCityFallback,
 			&r.MaritalStatus, &r.Degree, &r.FieldMain, &r.FieldOfStudy, &r.LastDegreeYear,
 			&r.LastDegreeCountry, &r.LastDegreeUniversity, &r.EmploymentType, &r.CooperationType, &r.StaffType,
