@@ -133,7 +133,7 @@ func VerifySebRequest(providedConfig, providedRequest string, examID int64, url 
 	candidates := []string{url, strings.SplitN(url, "?", 2)[0]}
 	bodies := [][]byte{{}}
 	if len(body) > 0 {
-		bodies = append([][]byte{body}, bodies...)
+		bodies = [][]byte{body}
 	}
 	for _, c := range candidates {
 		for _, b := range bodies {
@@ -192,9 +192,11 @@ func BuildSebConfigXML(examID int64, examTitle, startURL, allowedOrigin, hashedQ
 	boolean("sendBrowserExamKey", true)
 	str("browserExamKey", examKey)
 	str("hashedAdminPassword", HashKey(unknownAdminPassword))
-	boolean("allowQuit", true)
-	str("hashedQuitPassword", hashedQuitPassword)
-	str("quitURLConfirmMessage", "خروج از آزمون فقط با گذرواژهٔ مراقب ممکن است.")
+	boolean("allowQuit", hashedQuitPassword != "")
+	if hashedQuitPassword != "" {
+		str("hashedQuitPassword", hashedQuitPassword)
+		str("quitURLConfirmMessage", "خروج از آزمون فقط با گذرواژهٔ مراقب ممکن است.")
+	}
 	str("quitURL", "")
 	boolean("allowSwitchToApplications", false)
 	boolean("allowFlashFullscreen", false)

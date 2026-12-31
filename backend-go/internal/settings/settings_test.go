@@ -12,9 +12,9 @@ type fakeReader struct{ rows map[string]string }
 func (f fakeReader) ReadAll(ctx context.Context) (map[string]string, error) { return f.rows, nil }
 
 func TestRegistryParityShape(t *testing.T) {
-	// 226 Next SETTING_DEFS + 2 hidden Go-only cron aliases.
-	if len(PhaseOneDefs) != 228 {
-		t.Fatalf("defs = %d, want 228", len(PhaseOneDefs))
+	// Next SETTING_DEFS after FINAL sync + hidden Go-only aliases.
+	if len(PhaseOneDefs) != 239 {
+		t.Fatalf("defs = %d, want 239", len(PhaseOneDefs))
 	}
 	seen := map[string]bool{}
 	visible, secrets, selects := 0, 0, 0
@@ -48,12 +48,12 @@ func TestRegistryParityShape(t *testing.T) {
 			}
 		}
 	}
-	// 224 visible = 226 Next defs minus 2 hidden student-card internals.
-	if visible != 224 {
-		t.Fatalf("visible = %d, want 224", visible)
+	// visible defs after FINAL sync.
+	if visible != 235 {
+		t.Fatalf("visible = %d, want 235", visible)
 	}
-	if selects != 11 {
-		t.Fatalf("selects = %d, want 11", selects)
+	if selects != 12 {
+		t.Fatalf("selects = %d, want 12", selects)
 	}
 	if len(Groups) != 15 {
 		t.Fatalf("groups = %d, want 15", len(Groups))
@@ -68,8 +68,8 @@ func TestResolveAllSourcesAndHidden(t *testing.T) {
 		"ENROLLMENT_WINDOW_OPEN": "false",
 	}}, PhaseOneDefs)
 	resolved := s.ResolveAll(context.Background())
-	if len(resolved) != 224 {
-		t.Fatalf("resolved = %d, want 224", len(resolved))
+	if len(resolved) != 235 {
+		t.Fatalf("resolved = %d, want 235", len(resolved))
 	}
 	byKey := map[string]Resolved{}
 	for _, r := range resolved {

@@ -117,6 +117,8 @@ type QuestionSnapshot struct {
 	AnswerKey         *AnswerKey       `json:"answerKey,omitempty"`
 	Explanation       *string          `json:"explanation,omitempty"`
 	PartialCreditMode string           `json:"partialCreditMode,omitempty"`
+	NegativeScore     float64          `json:"negativeScore,omitempty"`
+	Media             json.RawMessage  `json:"media,omitempty"`
 	Settings          json.RawMessage  `json:"settings,omitempty"`
 }
 
@@ -415,7 +417,7 @@ func scoreShortAnswer(accepted []string, answer string, score, negative float64,
 	return scoreResult{round2(-negative), boolp(false)}
 }
 
-func scoreMatching(pairs, answer map[string]string, score float64) scoreResult {
+func scoreMatching(pairs, answer map[string]string, score, negative float64) scoreResult {
 	if len(pairs) == 0 {
 		return scoreResult{0, nil}
 	}
@@ -432,10 +434,15 @@ func scoreMatching(pairs, answer map[string]string, score float64) scoreResult {
 		return scoreResult{0, nil}
 	}
 	ratio := float64(hits) / float64(len(pairs))
-	return scoreResult{round2(math.Max(0, score) * ratio), boolp(ratio == 1)}
+	wrong := answered - hits
+	val := math.Max(0, score)*ratio - math.Max(0, negative)*float64(wrong)/float64(len(pairs))
+	if val < -math.Max(0, negative) {
+		val = -math.Max(0, negative)
+	}
+	return scoreResult{round2(val), boolp(ratio == 1)}
 }
 
-func scoreOrdering(order, answer []string, score float64) scoreResult {
+func scoreOrdering(order, answer []string, score, negative float64) scoreResult {
 	if len(order) == 0 || len(answer) == 0 {
 		return scoreResult{0, nil}
 	}
@@ -446,7 +453,11 @@ func scoreOrdering(order, answer []string, score float64) scoreResult {
 		}
 	}
 	ratio := float64(hits) / float64(len(order))
-	return scoreResult{round2(math.Max(0, score) * ratio), boolp(ratio == 1)}
+	val := math.Max(0, score)*ratio - math.Max(0, negative)*(1-ratio)
+	if val < -math.Max(0, negative) {
+		val = -math.Max(0, negative)
+	}
+	return scoreResult{round2(val), boolp(ratio == 1)}
 }
 
 // ── Question grading (online-exam-grading.ts) ──
@@ -505,7 +516,7 @@ func GradeQuestion(snap QuestionSnapshot, answer *StudentAnswer, maxScore float6
 		if mode == "" {
 			mode = "PROPORTIONAL"
 		}
-		return ofScore(scoreChoice(snap.Type == "MCQ_MULTI", key.CorrectLabels, sel, maxScore, 0, mode))
+		return ofScore(scoreChoice(snap.Type == "MCQ_MULTI", key.CorrectLabels, sel, maxScore, snap.NegativeScore, mode))
 	case "TRUE_FALSE":
 		if key == nil || key.Kind != "CHOICE" {
 			return manualGrade()
@@ -514,7 +525,7 @@ func GradeQuestion(snap QuestionSnapshot, answer *StudentAnswer, maxScore float6
 		if len(sel) == 0 {
 			return zeroGrade()
 		}
-		return ofScore(scoreTrueFalse(inList(key.CorrectLabels, "TRUE"), sel[0], maxScore, 0))
+		return ofScore(scoreTrueFalse(inList(key.CorrectLabels, "TRUE"), sel[0], maxScore, snap.NegativeScore))
 	case "SHORT_ANSWER", "RANDOM_MATCHING":
 		if key == nil || key.Kind != "TEXT" {
 			return manualGrade()
@@ -523,7 +534,7 @@ func GradeQuestion(snap QuestionSnapshot, answer *StudentAnswer, maxScore float6
 		if strings.TrimSpace(v) == "" {
 			return zeroGrade()
 		}
-		return ofScore(scoreShortAnswer(key.AcceptedText, v, maxScore, 0, key.CaseSensitive))
+		return ofScore(scoreShortAnswer(key.AcceptedText, v, maxScore, snap.NegativeScore, key.CaseSensitive))
 	case "NUMERICAL":
 		if key == nil || key.Kind != "NUMERIC" {
 			return manualGrade()
@@ -532,7 +543,7 @@ func GradeQuestion(snap QuestionSnapshot, answer *StudentAnswer, maxScore float6
 		if strings.TrimSpace(v) == "" {
 			return zeroGrade()
 		}
-		return ofScore(scoreNumeric(key.AcceptedNums, key.Tolerance, v, maxScore, 0))
+		return ofScore(scoreNumeric(key.AcceptedNums, key.Tolerance, v, maxScore, snap.NegativeScore))
 	case "MATCHING":
 		if key == nil || key.Kind != "MATCH" {
 			return manualGrade()
@@ -540,7 +551,7 @@ func GradeQuestion(snap QuestionSnapshot, answer *StudentAnswer, maxScore float6
 		if answer == nil || answer.Kind != "MATCH" {
 			return zeroGrade()
 		}
-		return ofScore(scoreMatching(key.Pairs, answer.Pairs, maxScore))
+		return ofScore(scoreMatching(key.Pairs, answer.Pairs, maxScore, snap.NegativeScore))
 	case "ORDERING":
 		if key == nil || key.Kind != "ORDER" {
 			return manualGrade()
@@ -548,7 +559,7 @@ func GradeQuestion(snap QuestionSnapshot, answer *StudentAnswer, maxScore float6
 		if answer == nil || answer.Kind != "ORDER" {
 			return zeroGrade()
 		}
-		return ofScore(scoreOrdering(key.Order, answer.Order, maxScore))
+		return ofScore(scoreOrdering(key.Order, answer.Order, maxScore, snap.NegativeScore))
 	case "DESCRIPTION":
 		return zeroGrade()
 	default: // ESSAY + phase-2 types: never silently zero
@@ -588,7 +599,7 @@ func CanTransitionExam(from, to string) bool {
 }
 
 func IsExamEditable(status string) bool {
-	return status == "DRAFT" || status == "PENDING_APPROVAL"
+	return status == "DRAFT"
 }
 
 func IsExamAcceptingAttempts(status string) bool {

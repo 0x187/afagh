@@ -339,3 +339,45 @@ func settingOr(ctx context.Context, store *settings.Store, key, fallback string)
 }
 
 var errNotFound = fmt.Errorf("پیدا نشد")
+
+func (s *Service) strictSebRequired(ctx context.Context) bool {
+	if s.Settings == nil {
+		return true
+	}
+	v, err := s.Settings.Get(ctx, "ONLINE_EXAM_STRICT_SEB_REQUIRED")
+	if err != nil {
+		return true
+	}
+	return strings.TrimSpace(v) != "0"
+}
+func (s *Service) webcamRetentionDays(ctx context.Context) int {
+	if s.Settings == nil {
+		return 30
+	}
+	n := int(s.Settings.GetNumber(ctx, "ONLINE_EXAM_WEBCAM_RETENTION_DAYS", 30))
+	if n < 1 {
+		n = 1
+	}
+	if n > 365 {
+		n = 365
+	}
+	return n
+}
+
+// pickExamBankOwnerStaffID: creator if professor on an exam offering, else main offering professor.
+func (s *Service) pickExamBankOwnerStaffID(ctx context.Context, e *Exam) *int64 {
+	if e.CreatedByUserID != nil {
+		if staff := s.StaffByUser(ctx, *e.CreatedByUserID); staff != nil && s.professorOfExam(ctx, staff.ID, e.ID) {
+			return &staff.ID
+		}
+	}
+	var prof *int64
+	_ = s.Pool.QueryRow(ctx, `select "professorId" from course_offerings where id=$1`, e.OfferingID).Scan(&prof)
+	return prof
+}
+func clampExtraTimePercent(v int) int {
+	if v < 0 || v > 100 {
+		return 0
+	}
+	return v
+}

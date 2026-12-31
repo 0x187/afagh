@@ -182,6 +182,8 @@ type BankItemLike struct {
 	AnswerKeyJSON     json.RawMessage
 	Explanation       *string
 	PartialCreditMode string
+	NegativeScore     float64
+	MediaJSON         json.RawMessage
 }
 
 type BankOptionLike struct {
@@ -214,6 +216,7 @@ func BuildQuestionSnapshot(item BankItemLike, options []BankOptionLike) Question
 	return QuestionSnapshot{
 		Type: item.Type, Stem: item.Stem, StemFormat: stemFormat, Options: opts,
 		AnswerKey: key, Explanation: item.Explanation, PartialCreditMode: pcm,
+		NegativeScore: item.NegativeScore, Media: item.MediaJSON,
 	}
 }
 

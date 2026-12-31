@@ -112,7 +112,7 @@ func (s *Service) ListStudentExams(ctx context.Context, user *session.User) ([]S
 		      join online_exam_offerings eo3 on eo3."offeringId" = en3."offeringId" and eo3."examId" = e.id
 		      join course_offerings o3 on o3.id = en3."offeringId"
 		      join courses c2 on c2.id = o3."courseId"
-		     where en3."studentId" = $1
+		     where en3."studentId" = $1 and en3.status in ('REGISTERED','FINALIZED','PENDING_COUNCIL')
 		     order by en3.id
 		     limit 1
 		  ) so on true
@@ -188,7 +188,7 @@ func (s *Service) ExamCheck(ctx context.Context, user *session.User, examID int6
 	_ = s.Pool.QueryRow(ctx, `select exists(
 		select 1 from enrollments en
 		join online_exam_offerings eo on eo."offeringId" = en."offeringId"
-		where eo."examId"=$1 and en."studentId"=$2)`, examID, student.ID).Scan(&enrolled)
+		where eo."examId"=$1 and en."studentId"=$2 and en.status in ('REGISTERED','FINALIZED','PENDING_COUNCIL'))`, examID, student.ID).Scan(&enrolled)
 	if !enrolled {
 		return nil, errors.New("شما در این درس ثبت‌نام نشده‌اید.")
 	}
@@ -290,7 +290,7 @@ func (s *Service) CheckRunAccess(ctx context.Context, user *session.User, attemp
 	_, _ = s.Pool.Exec(ctx, `insert into online_exam_events ("attemptId", type, severity, "payloadJson")
 		values ($1,'SEB_MISMATCH',$2,$3::jsonb)`, attemptID, verdict.Severity, string(payload))
 	_, _ = s.Pool.Exec(ctx, `update online_exam_attempts set "sebMismatchCount" = "sebMismatchCount" + 1 where id=$1`, attemptID)
-	if verdict.Reason == "MISSING_HEADERS" {
+	if verdict.Reason == "MISSING_HEADERS" && !s.strictSebRequired(ctx) {
 		return ok
 	}
 	return RunAccess{Status: 403, Error: sebBlockMessage(verdict.Reason), Reason: verdict.Reason}
@@ -305,7 +305,7 @@ func strVal(p *string) string {
 
 func sebBlockMessage(reason string) string {
 	if reason == "MISSING_HEADERS" {
-		return "این آزمون در حالت مرورگر امن پیکربندی شده است. اگر مرورگر امن در دسترس نیست، می‌توانید در همین مرورگر ادامه دهید؛ این مورد ثبت می‌شود."
+		return "این آزمون فقط داخل Safe Exam Browser اجرا می‌شود. فایل پیکربندی را دریافت و آزمون را از داخل مرورگر امن باز کنید."
 	}
 	return "اعتبارسنجی مرورگر امن این درخواست نامعتبر است. فایل پیکربندی را دوباره دریافت کنید یا با مراقب تماس بگیرید."
 }
@@ -327,7 +327,7 @@ func (s *Service) CheckStartAccess(ctx context.Context, examID int64, providedCo
 	if err != nil {
 		return RunAccess{Status: 403, Error: "قفل مرورگر پیکربندی نشده است؛ با آموزش تماس بگیرید.", Reason: "SEB_NOT_CONFIGURED"}
 	}
-	if verdict.OK || verdict.Reason == "MISSING_HEADERS" {
+	if verdict.OK || (verdict.Reason == "MISSING_HEADERS" && !s.strictSebRequired(ctx)) {
 		return RunAccess{OK: true}
 	}
 	return RunAccess{Status: 403, Error: sebBlockMessage(verdict.Reason), Reason: verdict.Reason}
@@ -361,7 +361,7 @@ func (s *Service) StartAttempt(ctx context.Context, user *session.User, examID i
 	var enrollmentID int64
 	err = s.Pool.QueryRow(ctx, `select en.id from enrollments en
 		join online_exam_offerings eo on eo."offeringId" = en."offeringId"
-		where eo."examId"=$1 and en."studentId"=$2 order by en.id limit 1`, examID, student.ID).Scan(&enrollmentID)
+		where eo."examId"=$1 and en."studentId"=$2 and en.status in ('REGISTERED','FINALIZED','PENDING_COUNCIL') order by en.id limit 1`, examID, student.ID).Scan(&enrollmentID)
 	if err != nil {
 		return 0, errors.New("شما در این درس ثبت‌نام نشده‌اید.")
 	}
@@ -383,7 +383,10 @@ func (s *Service) StartAttempt(ctx context.Context, user *session.User, examID i
 		return 0, errors.New("تعداد تلاش‌های مجاز این آزمون تمام شده است.")
 	}
 	seed := newSeed()
-	win := ComputeExamWindow(now, e.DurationMinutes, e.EndAt, 0, e.GraceSeconds)
+	extraPct := 0
+	_ = s.Pool.QueryRow(ctx, `select coalesce("extraTimePercent",0) from online_exam_accommodations where "examId"=$1 and "studentId"=$2`, examID, student.ID).Scan(&extraPct)
+	extraPct = clampExtraTimePercent(extraPct)
+	win := ComputeExamWindow(now, e.DurationMinutes, e.EndAt, extraPct, e.GraceSeconds)
 	isStrict := e.LockdownLevel == "STRICT"
 	var quitHash *string
 	if isStrict {
@@ -406,11 +409,11 @@ func (s *Service) StartAttempt(ctx context.Context, user *session.User, examID i
 		insert into online_exam_attempts
 		  ("examId","studentId","enrollmentId","attemptNo",status,seed,"startedAt","expiresAt",
 		   "lastHeartbeatAt","ipFirst","ipLast","uaHash","lockdownLevelAtStart","webcamRequiredAtStart",
-		   "sebQuitPasswordHash","integrityScore")
-		values ($1,$2,$3,$4,'IN_PROGRESS',$5,$6,$7,$6,$8,$8,$9,$10,$11,$12,100)
+		   "sebQuitPasswordHash","integrityScore","extraTimePercent")
+		values ($1,$2,$3,$4,'IN_PROGRESS',$5,$6,$7,$6,$8,$8,$9,$10,$11,$12,100,$13)
 		returning id`,
 		examID, student.ID, enrollmentID, attemptNo, seed, now, win.ExpiresAt,
-		nullableStr(ip), uaHashOf(ua), e.LockdownLevel, boolInt(e.WebcamRequired), quitHash).Scan(&attemptID)
+		nullableStr(ip), uaHashOf(ua), e.LockdownLevel, boolInt(e.WebcamRequired), quitHash, extraPct).Scan(&attemptID)
 	if err != nil {
 		return 0, errors.New("شروع آزمون ناموفق بود.")
 	}
@@ -711,13 +714,18 @@ func (s *Service) SaveAnswer(ctx context.Context, user *session.User, attemptID,
 	var examID int64
 	var status string
 	var expiresAt time.Time
-	err = s.Pool.QueryRow(ctx, `select "examId", status, "expiresAt" from online_exam_attempts
-		where id=$1 and "studentId"=$2`, attemptID, student.ID).Scan(&examID, &status, &expiresAt)
+	var webcamReq int
+	var consentAt *time.Time
+	err = s.Pool.QueryRow(ctx, `select "examId", status, "expiresAt", "webcamRequiredAtStart", "webcamConsentAt" from online_exam_attempts
+		where id=$1 and "studentId"=$2`, attemptID, student.ID).Scan(&examID, &status, &expiresAt, &webcamReq, &consentAt)
 	if err != nil {
 		return nil, "", errors.New("تلاش پیدا نشد.")
 	}
 	if status != "IN_PROGRESS" {
 		return nil, "", errors.New("این تلاش بسته شده است.")
+	}
+	if webcamReq == 1 && consentAt == nil {
+		return nil, "WEBCAM_CONSENT_REQUIRED", errors.New("برای ذخیرهٔ پاسخ ابتدا رضایت وب‌کم را ثبت کنید.")
 	}
 	var grace int
 	_ = s.Pool.QueryRow(ctx, `select "graceSeconds" from online_exam_defs where id=$1`, examID).Scan(&grace)
@@ -734,8 +742,10 @@ func (s *Service) SaveAnswer(ctx context.Context, user *session.User, attemptID,
 	tag, err := s.Pool.Exec(ctx, `
 		with aq_upd as (
 		  update online_exam_attempt_questions
-		     set "answerJson" = $3::jsonb, "answerUpdatedAt" = $4
+		     set "answerJson" = $3::jsonb, "answerUpdatedAt" = $4,
+		         "answerSeq" = greatest("answerSeq", coalesce($7::bigint, "answerSeq"))
 		   where id = $1 and "attemptId" = $2
+		     and ($7::bigint is null or $7::bigint > "answerSeq")
 		     and ($5::timestamptz is null or "answerUpdatedAt" is null
 		          or "answerUpdatedAt" <= $5::timestamptz + interval '10 seconds')
 		  returning 1 as ok
@@ -744,7 +754,7 @@ func (s *Service) SaveAnswer(ctx context.Context, user *session.User, attemptID,
 		   set "lastHeartbeatAt" = $4
 		 where id = $2 and "studentId" = $6 and status = 'IN_PROGRESS'
 		   and exists (select 1 from aq_upd)`,
-		attemptQuestionID, attemptID, string(answerRaw), now, actionAt, student.ID)
+		attemptQuestionID, attemptID, string(answerRaw), now, actionAt, student.ID, seq)
 	if err != nil {
 		return nil, "", errors.New("ذخیرهٔ پاسخ ناموفق بود.")
 	}
@@ -773,8 +783,17 @@ func (s *Service) LogEvents(ctx context.Context, user *session.User, attemptID i
 		return err
 	}
 	var deviceHash *string
-	err = s.Pool.QueryRow(ctx, `select "deviceHash" from online_exam_attempts
-		where id=$1 and "studentId"=$2`, attemptID, student.ID).Scan(&deviceHash)
+	var attemptStatus string
+	err = s.Pool.QueryRow(ctx, `select "deviceHash", status from online_exam_attempts
+		where id=$1 and "studentId"=$2`, attemptID, student.ID).Scan(&deviceHash, &attemptStatus)
+	if err == nil && attemptStatus != "IN_PROGRESS" {
+		return nil
+	}
+	var existingEvents int
+	_ = s.Pool.QueryRow(ctx, `select count(*)::int from online_exam_events where "attemptId"=$1`, attemptID).Scan(&existingEvents)
+	if existingEvents >= 2000 {
+		return nil
+	}
 	if err != nil {
 		return errors.New("تلاش پیدا نشد.")
 	}
@@ -783,12 +802,20 @@ func (s *Service) LogEvents(ctx context.Context, user *session.User, attemptID i
 		payload       json.RawMessage
 	}
 	var clean []cleanEvent
-	for i, e := range events {
-		if i >= 20 {
+	allowedClient := map[string]bool{"TAB_BLUR": true, "WINDOW_BLUR": true, "TAB_FOCUS": true, "COPY_ATTEMPT": true, "CUT_ATTEMPT": true, "PASTE_ATTEMPT": true, "CONTEXT_MENU": true, "PRINT_ATTEMPT": true, "DRAG_ATTEMPT": true, "SELECT_ATTEMPT": true, "FULLSCREEN_EXIT": true, "NETWORK_LOSS": true, "WEBCAM_OFF": true, "WEBCAM_DENIED": true, "FACE_ABSENT": true, "EXTENDED_DISPLAY": true, "DEVTOOLS_HINT": true, "OTHER": true}
+	for _, e := range events {
+		if len(clean) >= 20 {
 			break
 		}
 		t := NormalizeEventType(e.Type)
-		clean = append(clean, cleanEvent{t, SeverityFor(t), e.Payload})
+		if !allowedClient[t] {
+			continue
+		}
+		payload := e.Payload
+		if len(payload) > 2000 {
+			payload = json.RawMessage(`{"truncated":true}`)
+		}
+		clean = append(clean, cleanEvent{t, SeverityFor(t), payload})
 	}
 	bound := strVal(deviceHash)
 	for _, e := range events {
@@ -810,7 +837,7 @@ func (s *Service) LogEvents(ctx context.Context, user *session.User, attemptID i
 			_, _ = s.Pool.Exec(ctx, `update online_exam_attempts set "deviceHash"=$2 where id=$1`, attemptID, hash)
 			continue
 		}
-		if hash != bound {
+		if hash != bound && len(clean) < 20 {
 			p, _ := json.Marshal(map[string]any{"from": bound[:8], "to": hash[:8]})
 			clean = append(clean, cleanEvent{"DEVICE_CHANGE", SeverityFor("DEVICE_CHANGE"), p})
 		}
@@ -860,8 +887,25 @@ func (s *Service) SubmitAttempt(ctx context.Context, user *session.User, attempt
 	if err != nil {
 		return nil, err
 	}
-	if !inList([]string{"MANUAL", "TIMEOUT", "FORCED", "PROCTOR", "NETWORK"}, reason) {
+	if !inList([]string{"MANUAL", "TIMEOUT"}, reason) {
 		reason = "MANUAL"
+	}
+	var webcamReq int
+	var consentAt, expiresAt *time.Time
+	var grace int
+	_ = s.Pool.QueryRow(ctx, `select a."webcamRequiredAtStart", a."webcamConsentAt", a."expiresAt", e."graceSeconds"
+		from online_exam_attempts a join online_exam_defs e on e.id=a."examId"
+		where a.id=$1 and a."studentId"=$2`, attemptID, student.ID).Scan(&webcamReq, &consentAt, &expiresAt, &grace)
+	if reason == "MANUAL" && webcamReq == 1 && consentAt == nil {
+		return nil, errors.New("WEBCAM_CONSENT_REQUIRED: برای ارسال دستی ابتدا رضایت وب‌کم را ثبت کنید.")
+	}
+	if expiresAt != nil {
+		if reason == "TIMEOUT" && time.Now().Before(*expiresAt) {
+			return nil, errors.New("هنوز زمان آزمون تمام نشده است.")
+		}
+		if reason == "MANUAL" && time.Now().After(expiresAt.Add(time.Duration(grace)*time.Second)) {
+			reason = "TIMEOUT"
+		}
 	}
 	return s.submitCore(ctx, attemptID, reason, user.ID, &student.ID)
 }
@@ -955,7 +999,9 @@ func (s *Service) submitCore(ctx context.Context, attemptID int64, reason string
 	needsManual := false
 	for _, q := range aqs {
 		g := GradeQuestion(q.snap, q.answer, q.score)
-		maxTotal += q.score
+		if q.snap.Type != "DESCRIPTION" {
+			maxTotal += q.score
+		}
 		if g.Score == nil || g.NeedsManual {
 			needsManual = true
 			if _, err := tx.Exec(ctx, `update online_exam_attempt_questions
@@ -977,7 +1023,7 @@ func (s *Service) submitCore(ctx context.Context, attemptID int64, reason string
 		percentage = round2(total / maxTotal * 100)
 	}
 	var passed *bool
-	if e.PassScore != nil {
+	if e.PassScore != nil && !needsManual {
 		p := percentage/100*20 >= *e.PassScore
 		passed = &p
 	}
@@ -1099,7 +1145,7 @@ func (s *Service) RecordWebcamConsent(ctx context.Context, user *session.User, a
 	} else {
 		_, _ = s.Pool.Exec(ctx, `update online_exam_attempts set "webcamConsentAt"=$2 where id=$1`, attemptID, now)
 	}
-	payload, _ := json.Marshal(map[string]any{"at": now.Format(time.RFC3339)})
+	payload, _ := json.Marshal(map[string]any{"at": now.Format(time.RFC3339), "retentionDays": s.webcamRetentionDays(ctx)})
 	_, _ = s.Pool.Exec(ctx, `insert into online_exam_events ("attemptId",type,severity,"payloadJson",ip)
 		values ($1,'WEBCAM_CONSENT',$2,$3::jsonb,$4)`, attemptID, SeverityFor("WEBCAM_CONSENT"), string(payload), nullableStr(ip))
 	return nil
@@ -1165,7 +1211,7 @@ func (s *Service) SaveWebcamShot(ctx context.Context, user *session.User, attemp
 		("attemptId", at, "objectKey", mime, bytes, trigger, "expiresAt")
 		values ($1,$2,$3,$4,$5,$6,$7) returning id`,
 		attemptID, now, key, mime, len(data), trigger,
-		now.Add(WebcamRetentionDays*24*time.Hour)).Scan(&shotID)
+		now.Add(time.Duration(s.webcamRetentionDays(ctx))*24*time.Hour)).Scan(&shotID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -1178,8 +1224,8 @@ func (s *Service) PurgeExpiredWebcamShots(ctx context.Context, limit int) (scann
 	if limit < 1 {
 		limit = 1
 	}
-	if limit > 500 {
-		limit = 500
+	if limit > 2000 {
+		limit = 2000
 	}
 	rows, err := s.Pool.Query(ctx, `select id, "objectKey" from online_exam_webcam_shots
 		where "deletedAt" is null and "expiresAt" <= now() limit $1`, limit)
@@ -1324,6 +1370,9 @@ func (s *Service) UploadAnswerFile(ctx context.Context, user *session.User, atte
 	if len(data) > uploadMaxBytes {
 		return "", "", errors.New("حجم فایل بیش از ۴ مگابایت است.")
 	}
+	if !magicMatchesMime(data, mime) {
+		return "", "", errors.New("محتوای فایل با فرمت اعلام‌شده نمی‌خواند.")
+	}
 	ext, ok := uploadMimeExt[mime]
 	if !ok {
 		return "", "", errors.New("فرمت مجاز نیست؛ فقط JPG/PNG/WebP، PDF و Word (doc/docx).")
@@ -1343,4 +1392,53 @@ func (s *Service) UploadAnswerFile(ctx context.Context, user *session.User, atte
 	s.audit(ctx, &user.ID, "ONLINE_EXAM_ANSWER_UPLOAD", "online_exam_attempts", attemptID,
 		map[string]any{"examId": examID, "attemptQuestionId": attemptQuestionID, "size": len(data), "mime": mime})
 	return key, url, nil
+}
+
+func magicMatchesMime(data []byte, mime string) bool {
+	if len(data) < 4 {
+		return false
+	}
+	switch mime {
+	case "image/jpeg":
+		return data[0] == 0xff && data[1] == 0xd8
+	case "image/png":
+		return string(data[:4]) == "\x89PNG"
+	case "image/webp":
+		return len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP"
+	case "application/pdf":
+		return string(data[:4]) == "%PDF"
+	case "application/msword":
+		return data[0] == 0xd0 && data[1] == 0xcf
+	case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+		return data[0] == 'P' && data[1] == 'K'
+	}
+	return false
+}
+
+// FinalizeOverdueAttempts auto-submits expired IN_PROGRESS attempts (lazy + cron).
+func (s *Service) FinalizeOverdueAttempts(ctx context.Context, examID *int64, limit int) (int, error) {
+	if limit < 1 || limit > 500 {
+		limit = 200
+	}
+	rows, err := s.Pool.Query(ctx, `select a.id from online_exam_attempts a join online_exam_defs e on e.id=a."examId"
+		where a.status='IN_PROGRESS' and a."expiresAt" + (e."graceSeconds" * interval '1 second') < now()
+		and ($1::bigint is null or a."examId"=$1) order by a.id limit $2`, examID, limit)
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	done := 0
+	for _, id := range ids {
+		if _, err := s.submitCore(ctx, id, "TIMEOUT", 0, nil); err == nil {
+			done++
+		}
+	}
+	return done, nil
 }
