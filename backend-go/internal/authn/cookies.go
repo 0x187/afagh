@@ -212,8 +212,12 @@ func (s *Service) writeSessionCookie(w http.ResponseWriter, token string, maxAge
 		opts.MaxAge = maxAgeSec
 	}
 	if hostPrefixEnabled(s.Cfg) && opts.Secure {
-		// path='/' and the absence of domain come from newSessionCookie — the __Host- requirement
+		// Single-write (upstream): only __Host-, and clear the legacy name.
 		http.SetCookie(w, newSessionCookie(session.CookieNameHost, token, opts))
+		clear := newSessionCookie(session.CookieName, "", opts)
+		clear.MaxAge = -1
+		http.SetCookie(w, clear)
+		return
 	}
 	http.SetCookie(w, newSessionCookie(session.CookieName, token, opts))
 }

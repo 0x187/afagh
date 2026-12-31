@@ -2,8 +2,8 @@
 //
 // applied only to "owner" routes (API v2 + SPA); responses proxied to
 // Next.js have their own headers and duplicating CSP can break the browser.
-// Note: frame-ancestors / X-Frame-Options are deliberately absent (the system runs on the intermediary domain
-// inside an iframe — the same documented decision in next.config.mjs).
+// frame-ancestors/X-Frame-Options SAMEORIGIN per upstream (cross-origin
+// embedding deliberately closed).
 package middleware
 
 import "net/http"
@@ -17,7 +17,8 @@ func SecurityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Permitted-Cross-Domain-Policies", "none")
 		h.Set("Permissions-Policy", "geolocation=(), microphone=(self), camera=(self), payment=()")
 		// minimal, safe CSP — the same value as next.config.mjs
-		h.Set("Content-Security-Policy", "object-src 'none'; base-uri 'self'")
+		h.Set("Content-Security-Policy", "object-src 'none'; base-uri 'self'; frame-ancestors 'self'")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
 		h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		next.ServeHTTP(w, r)
 	})

@@ -9,17 +9,24 @@ package authn
 import (
 	"backend-go/internal/pii"
 	"context"
+	"crypto"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -30,6 +37,7 @@ const govStateTTLSec = 5 * 60
 
 type govSsoConfig struct {
 	authURL, tokenURL, clientID, clientSecret, redirectURI, scope string
+	jwksURL, issuer                                               string
 }
 
 func isHTTPURL(v string) bool {
@@ -47,6 +55,11 @@ func govSsoConfigFromEnv(get func(string) string) *govSsoConfig {
 		clientSecret: strings.TrimSpace(get("AFAGH_GOV_SSO_CLIENT_SECRET")),
 		redirectURI:  strings.TrimSpace(get("AFAGH_GOV_SSO_REDIRECT_URI")),
 		scope:        strings.TrimSpace(get("AFAGH_GOV_SSO_SCOPE")),
+		jwksURL:      strings.TrimSpace(get("AFAGH_GOV_SSO_JWKS_URL")),
+		issuer:       strings.TrimSpace(get("AFAGH_GOV_SSO_ISSUER")),
+	}
+	if cfg.jwksURL != "" && !isHTTPURL(cfg.jwksURL) {
+		return nil
 	}
 	if cfg.scope == "" {
 		cfg.scope = "openid"
@@ -110,35 +123,181 @@ func extractGovNationalCode(claims map[string]any) (string, bool) {
 	return "", false
 }
 
-// nationalCodeFromTokenResponse: flat claims, else id_token payload
-// (decode only — signature/JWKS verification is the provider contract
-// caveat documented in Next; the code exchange itself is authenticated
-// with client_secret over the token endpoint).
-func nationalCodeFromTokenResponse(resp map[string]any) (string, bool) {
-	if nc, ok := extractGovNationalCode(resp); ok {
-		return nc, true
-	}
+// identityFromTokenResponse ports identityFromTokenResponse: flat claim, or
+// id_token only with a valid signature (RS256 via JWKS / HS256 via client
+// secret; alg=none and others rejected), exp/nbf (±60s), iss (if configured)
+// and aud containing clientId. Flat/id_token mismatch rejects everything.
+func identityFromTokenResponse(ctx context.Context, cfg *govSsoConfig, resp map[string]any) (string, bool) {
+	flat, hasFlat := extractGovNationalCode(resp)
 	idToken, _ := resp["id_token"].(string)
-	parts := strings.Split(idToken, ".")
-	if len(parts) != 3 {
-		return "", false
+	if strings.TrimSpace(idToken) == "" {
+		return flat, hasFlat
 	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		// tolerate padded encoding
-		payload, err = base64.URLEncoding.DecodeString(parts[1])
-		if err != nil {
-			return "", false
+	claims, ok := verifyGovIDToken(ctx, cfg, idToken)
+	if !ok {
+		if hasFlat {
+			return flat, true
 		}
-	}
-	var claims map[string]any
-	if json.Unmarshal(payload, &claims) != nil {
 		return "", false
 	}
-	return extractGovNationalCode(claims)
+	nested, hasNested := extractGovNationalCode(claims)
+	if hasFlat && hasNested && flat != nested {
+		return "", false
+	}
+	if hasNested {
+		return nested, true
+	}
+	return flat, hasFlat
 }
 
-func (cfg *govSsoConfig) authorizeURL(state string) string {
+var govJWKSCache struct {
+	sync.Mutex
+	url  string
+	at   time.Time
+	keys []map[string]any
+}
+
+func fetchGovJWKS(ctx context.Context, cfg *govSsoConfig) []map[string]any {
+	if cfg.jwksURL == "" {
+		return nil
+	}
+	govJWKSCache.Lock()
+	defer govJWKSCache.Unlock()
+	if govJWKSCache.url == cfg.jwksURL && time.Since(govJWKSCache.at) < 5*time.Minute {
+		return govJWKSCache.keys
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, cfg.jwksURL, nil)
+	if err != nil {
+		return nil
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		Keys []map[string]any `json:"keys"`
+	}
+	if json.Unmarshal(body, &doc) != nil {
+		return nil
+	}
+	govJWKSCache.url, govJWKSCache.at, govJWKSCache.keys = cfg.jwksURL, time.Now(), doc.Keys
+	return doc.Keys
+}
+
+func verifyGovIDToken(ctx context.Context, cfg *govSsoConfig, token string) (map[string]any, bool) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return nil, false
+	}
+	decode := func(s string) ([]byte, error) {
+		if b, err := base64.RawURLEncoding.DecodeString(s); err == nil {
+			return b, nil
+		}
+		return base64.URLEncoding.DecodeString(s)
+	}
+	headerRaw, err := decode(parts[0])
+	if err != nil {
+		return nil, false
+	}
+	var header map[string]any
+	if json.Unmarshal(headerRaw, &header) != nil {
+		return nil, false
+	}
+	payloadRaw, err := decode(parts[1])
+	if err != nil {
+		return nil, false
+	}
+	var claims map[string]any
+	if json.Unmarshal(payloadRaw, &claims) != nil {
+		return nil, false
+	}
+	sig, err := decode(parts[2])
+	if err != nil {
+		return nil, false
+	}
+	signingInput := parts[0] + "." + parts[1]
+	switch header["alg"] {
+	case "HS256":
+		mac := hmac.New(sha256.New, []byte(cfg.clientSecret))
+		mac.Write([]byte(signingInput))
+		if subtle.ConstantTimeCompare(mac.Sum(nil), sig) != 1 {
+			return nil, false
+		}
+	case "RS256":
+		kid, _ := header["kid"].(string)
+		keys := fetchGovJWKS(ctx, cfg)
+		var chosen map[string]any
+		for _, k := range keys {
+			if kid == "" || k["kid"] == kid {
+				chosen = k
+				break
+			}
+		}
+		if chosen == nil && len(keys) == 1 {
+			chosen = keys[0]
+		}
+		if chosen == nil {
+			return nil, false
+		}
+		nStr, _ := chosen["n"].(string)
+		eStr, _ := chosen["e"].(string)
+		nBytes, err1 := decode(nStr)
+		eBytes, err2 := decode(eStr)
+		if err1 != nil || err2 != nil || len(eBytes) == 0 || len(eBytes) > 4 {
+			return nil, false
+		}
+		e := 0
+		for _, b := range eBytes {
+			e = e<<8 | int(b)
+		}
+		pub := &rsa.PublicKey{N: new(big.Int).SetBytes(nBytes), E: e}
+		sum := sha256.Sum256([]byte(signingInput))
+		if rsa.VerifyPKCS1v15(pub, crypto.SHA256, sum[:], sig) != nil {
+			return nil, false
+		}
+	default:
+		return nil, false
+	}
+	now := time.Now().Unix()
+	if exp, ok := claims["exp"].(float64); ok && now > int64(exp)+60 {
+		return nil, false
+	}
+	if nbf, ok := claims["nbf"].(float64); ok && now+60 < int64(nbf) {
+		return nil, false
+	}
+	if cfg.issuer != "" && claims["iss"] != cfg.issuer {
+		return nil, false
+	}
+	switch aud := claims["aud"].(type) {
+	case string:
+		if aud != "" && aud != cfg.clientID {
+			return nil, false
+		}
+	case []any:
+		found := false
+		for _, a := range aud {
+			if a == cfg.clientID {
+				found = true
+			}
+		}
+		if !found {
+			return nil, false
+		}
+	}
+	return claims, true
+}
+
+func (cfg *govSsoConfig) authorizeURL(state, challenge string) string {
 	u, _ := url.Parse(cfg.authURL)
 	q := u.Query()
 	q.Set("response_type", "code")
@@ -146,6 +305,10 @@ func (cfg *govSsoConfig) authorizeURL(state string) string {
 	q.Set("redirect_uri", cfg.redirectURI)
 	q.Set("scope", cfg.scope)
 	q.Set("state", state)
+	if challenge != "" {
+		q.Set("code_challenge", challenge)
+		q.Set("code_challenge_method", "S256")
+	}
 	u.RawQuery = q.Encode()
 	return u.String()
 }
@@ -156,11 +319,19 @@ func (s *Service) BeginGovSso(ctx context.Context, next string) (string, error) 
 	if cfg == nil {
 		return "", nil
 	}
-	state, err := s.Signer.Sign(ctx, map[string]any{"k": "govsso", "n": safeNextPath(next)}, govStateTTLSec)
+	verifierBytes := make([]byte, 32)
+	if _, err := rand.Read(verifierBytes); err != nil {
+		return "", err
+	}
+	verifier := base64.RawURLEncoding.EncodeToString(verifierBytes)
+	challengeSum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(challengeSum[:])
+	// Verifier rides inside the signed, short-lived state token (never logged).
+	state, err := s.Signer.Sign(ctx, map[string]any{"k": "govsso", "n": safeNextPath(next), "v": verifier}, govStateTTLSec)
 	if err != nil {
 		return "", err
 	}
-	return cfg.authorizeURL(state), nil
+	return cfg.authorizeURL(state, challenge), nil
 }
 
 // GovSsoOutcome is the callback decision for the HTTP layer.
@@ -220,6 +391,9 @@ func (s *Service) FinishGovSso(ctx context.Context, w http.ResponseWriter, code,
 		"client_secret": {cfg.clientSecret},
 		"scope":         {cfg.scope},
 	}
+	if verifier, _ := payload["v"].(string); verifier != "" {
+		form.Set("code_verifier", verifier)
+	}
 	reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, cfg.tokenURL,
@@ -244,7 +418,7 @@ func (s *Service) FinishGovSso(ctx context.Context, w http.ResponseWriter, code,
 	if json.Unmarshal(body, &tokenResp) != nil {
 		return &GovSsoOutcome{Status: "exchange_failed"}, nil
 	}
-	nc, found := nationalCodeFromTokenResponse(tokenResp)
+	nc, found := identityFromTokenResponse(ctx, cfg, tokenResp)
 	if !found {
 		s.auditGovSso(ctx, nil, "GOV_SSO_NO_IDENTITY", "token response has no valid national code")
 		return &GovSsoOutcome{Status: "no_account"}, nil

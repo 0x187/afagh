@@ -1,6 +1,9 @@
 package authn
 
 import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"strings"
@@ -22,7 +25,7 @@ func TestGovSsoConfigFromEnv(t *testing.T) {
 	if cfg == nil || cfg.scope != "openid" {
 		t.Fatalf("full config must parse with default scope: %+v", cfg)
 	}
-	if u := cfg.authorizeURL("STATE"); !strings.Contains(u, "response_type=code") ||
+	if u := cfg.authorizeURL("STATE", "CHALLENGE"); !strings.Contains(u, "response_type=code") ||
 		!strings.Contains(u, "state=STATE") || !strings.Contains(u, "client_id=fake-client") {
 		t.Fatalf("authorize url wrong: %s", u)
 	}
@@ -54,12 +57,20 @@ func TestGovNationalCodeExtraction(t *testing.T) {
 	if _, ok := extractGovNationalCode(map[string]any{"national_code": "123"}); ok {
 		t.Fatal("short code must not extract")
 	}
-	payload, _ := json.Marshal(map[string]any{"nationalId": "0012345678"})
-	jwt := "h." + base64.RawURLEncoding.EncodeToString(payload) + ".s"
-	if nc, ok := nationalCodeFromTokenResponse(map[string]any{"id_token": jwt}); !ok || nc != "0012345678" {
-		t.Fatalf("id_token claim: %q %v", nc, ok)
+	payload, _ := json.Marshal(map[string]any{"nationalId": "0012345678", "aud": "fake-client"})
+	header, _ := json.Marshal(map[string]any{"alg": "HS256", "typ": "JWT"})
+	signing := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(payload)
+	mac := hmac.New(sha256.New, []byte("fake-secret-0123456789"))
+	mac.Write([]byte(signing))
+	jwt := signing + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	cfg := &govSsoConfig{clientID: "fake-client", clientSecret: "fake-secret-0123456789"}
+	if nc, ok := identityFromTokenResponse(context.Background(), cfg, map[string]any{"id_token": jwt}); !ok || nc != "0012345678" {
+		t.Fatalf("signed id_token claim: %q %v", nc, ok)
 	}
-	if _, ok := nationalCodeFromTokenResponse(map[string]any{"access_token": "x"}); ok {
+	if _, ok := identityFromTokenResponse(context.Background(), cfg, map[string]any{"id_token": signing + ".y"}); ok {
+		t.Fatal("unsigned id_token must be rejected")
+	}
+	if _, ok := identityFromTokenResponse(context.Background(), cfg, map[string]any{"access_token": "x"}); ok {
 		t.Fatal("no identity must fail")
 	}
 }
