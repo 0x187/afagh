@@ -1,12 +1,10 @@
-# به‌روزرسانی خودکار وابستگی‌ها — Dependabot
-# هدف: بستن پنجرهٔ آسیب‌پذیری وابستگی‌ها به‌صورت زمان‌بندی‌شده، نه واکنشی.
-# هر PR فقط یک اکوسیستم را لمس می‌کند تا triage و rollback ساده باشد.
+# به‌روزرسانی خودکار وابستگی‌ها — Dependabot (Go-only از 2026-12-31)
 # سند: docs/CI-SECURITY.md
 version: 2
 updates:
-  # ── npm: کالبد اصلی (afagh-next) ──
+  # ── npm: فرانت React ──
   - package-ecosystem: npm
-    directory: /afagh-next
+    directory: /frontend-react
     schedule:
       interval: weekly
       day: saturday
@@ -18,19 +16,26 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     groups:
-      # minor/patch در یک PR جمع می‌شوند؛ major جداگانه تا بازبینی دقیق شود.
       minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
-    # فقط زمانی Dependabot روی امنیت تمرکز کند که یافتهٔ واقعی باشد؛ در غیر این صورت
-    # به‌روزرسانی‌ها از دروازهٔ امنیتی (/.github/workflows/security.yml) عبور می‌کنند.
-    ignore:
-      - dependency-name: "next"
-        update-types: ["version-update:semver-major"]
 
-  # ── docker: ایمیج تولیدی (afagh-next/Dockerfile) ──
+  # ── gomod: بک‌ند Go ──
+  - package-ecosystem: gomod
+    directory: /backend-go
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Asia/Tehran
+    open-pull-requests-limit: 5
+    labels: [dependencies, security]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # ── docker: ایمیج‌های Go و React ──
   - package-ecosystem: docker
-    directory: /afagh-next
+    directory: /backend-go
     schedule:
       interval: weekly
       day: saturday
@@ -41,7 +46,19 @@ updates:
     commit-message:
       prefix: "chore(docker)"
 
-  # ── docker: استقرار محلی/سرور (docker-compose در ریشه) ──
+  - package-ecosystem: docker
+    directory: /frontend-react
+    schedule:
+      interval: weekly
+      day: saturday
+      time: "06:00"
+      timezone: Asia/Tehran
+    open-pull-requests-limit: 3
+    labels: [dependencies, docker]
+    commit-message:
+      prefix: "chore(docker)"
+
+  # ── docker: استقرار (docker-compose در ریشه) ──
   - package-ecosystem: docker
     directory: /
     schedule:

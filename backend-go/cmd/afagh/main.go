@@ -6,7 +6,7 @@
 //
 // Running locally:
 //
-//	AFAGH_NEXT_UPSTREAM=http://127.0.0.1:8080 PORT=8090 go run ./cmd/afagh
+//	AFAGH_SPA_UPSTREAM=http://127.0.0.1:5173 PORT=8090 go run ./cmd/afagh
 package main
 
 import (
@@ -30,7 +30,7 @@ func main() {
 	log := logger.For("main")
 	log.Info("starting", logger.Fields{
 		"version": cfg.Version, "env": cfg.Env, "port": cfg.Port,
-		"next_upstream": cfg.NextUpstream, "owned": cfg.OwnedPrefixes,
+		"owned": cfg.OwnedPrefixes,
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

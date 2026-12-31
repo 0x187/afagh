@@ -122,22 +122,26 @@ step "۲/۸ تنظیمات و رمزهای پروداکشن"
 ENV_FILE="$ROOT/.env"
 rnd() { tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-28}"; }
 if [ ! -f "$ENV_FILE" ]; then
-  PGPW="$(rnd 32)"; APPDBPW="$(rnd 32)"; MINIOPW="$(rnd 32)"; REDISPW="$(rnd 32)"; SIGNKEY="$(rnd 64)"
+  PGPW="$(rnd 32)"; APPDBPW="$(rnd 32)"; MINIOPW="$(rnd 32)"; REDISPW="$(rnd 32)"; SIGNKEY="$(rnd 64)"; PIIKEY="$(rnd 64)"; APPLICANTSECRET="$(rnd 48)"; VCLASSSECRET="$(rnd 48)"
   HOST_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
   cat > "$ENV_FILE" <<EOF
 # ساخته‌شده توسط deploy-debian.sh در $(date '+%Y-%m-%d %H:%M') — این فایل را جای امنی نگه دارید
 # فاز ۲: اپ به‌طور پیش‌فرض فقط روی loopback منتشر می‌شود (پشت Caddy/پروکسی).
-# برای انتشار عمومیِ صریح: APP_BIND=0.0.0.0
-APP_BIND=127.0.0.1
-APP_PORT=8080
+# برای انتشار عمومیِ صریح: BACKEND_GO_BIND=0.0.0.0
+BACKEND_GO_BIND=127.0.0.1
+BACKEND_GO_PORT=8090
 POSTGRES_PASSWORD=$PGPW
 # P0-3: رمز نقش محدود afagh_app — قبلاً اصلاً تولید نمی‌شد و compose به
-# پیش‌فرض ناامن «afagh-app-pass» می‌افتاد. hardening.mjs همین مقدار را روی نقش اعمال می‌کند.
+# پیش‌فرض ناامن «afagh-app-pass» می‌افتاد. hardening همین مقدار را روی نقش اعمال می‌کند.
 AFAGH_APP_DB_PASSWORD=$APPDBPW
 # فاز ۲: Redis با AUTH بالا می‌آید (پیش‌تر بدون رمز بود) — compose آن را اجباری می‌کند.
 REDIS_PASSWORD=$REDISPW
 # کلید اختصاصی امضای بکاپ SQL (گردشش آرشیو قدیمی را بیاعتبار نمیکند)
 AFAGH_BACKUP_SIGNING_KEY=$SIGNKEY
+# کلید رمزنگاری PII و رازهای پرتال داوطلب/کلاس مجازی (compose اجباری می‌کند)
+AFAGH_PII_KEY=$PIIKEY
+AFAGH_APPLICANT_PORTAL_SECRET=$APPLICANTSECRET
+AFAGH_VIRTUAL_CLASS_SECRET=$VCLASSSECRET
 PG_HOST_PORT=5432
 REDIS_HOST_PORT=6379
 MINIO_ROOT_USER=afagh
@@ -147,7 +151,7 @@ MINIO_CONSOLE_PORT=9001
 S3_BUCKET=afagh-archive
 
 # نشانی عمومی سامانه — مبنای QR کارت آزمون، لینک استعلام مدرک و بازگشت از درگاه پرداخت
-AFAGH_PUBLIC_BASE_URL=${BASE_URL_ARG:-http://${HOST_IP:-localhost}:${APP_PORT_ARG:-8080}}
+AFAGH_PUBLIC_BASE_URL=${BASE_URL_ARG:-http://${HOST_IP:-localhost}:${APP_PORT_ARG:-8090}}
 
 # سایر سرویس‌ها (BBB، Moodle، پیامک، درگاه پرداخت، استعلام‌ها) را می‌توانید همین‌جا
 # تعریف کنید یا بعد از نصب از پنل مدیر ← «پیکربندی سامانه» وارد کنید.
@@ -195,7 +199,7 @@ else
   fi
 fi
 if [ -n "$APP_PORT_ARG" ]; then
-  sed -i "s/^APP_PORT=.*/APP_PORT=$APP_PORT_ARG/" "$ENV_FILE"
+  sed -i "s/^BACKEND_GO_PORT=.*/BACKEND_GO_PORT=$APP_PORT_ARG/" "$ENV_FILE"
   ok "پورت اپ روی $APP_PORT_ARG تنظیم شد"
 fi
 if [ -n "$BASE_URL_ARG" ]; then
@@ -208,19 +212,17 @@ if [ -n "$BASE_URL_ARG" ]; then
 fi
 set -a; . "$ENV_FILE"; set +a
 
-# فاز ۲ / سازگاری عقب‌رو: در .envهای قدیمی مقدار APP_PORT به شکل «host:port» بود
-#   (مستند در INSTALL.md: APP_PORT=127.0.0.1:8080). حالا bind و port جدا شده‌اند؛ اگر
-#   مقدار شامل «:» بود آن را به APP_BIND و APP_PORT عددی تقسیم می‌کنیم تا همهٔ
-#   بررسی‌های پایین‌دست (ss/curl/URL) با پورت عددی کار کنند.
-case "${APP_PORT:-}" in
+# سازگاری عقب‌رو: .env قدیمی APP_BIND/APP_PORT داشت (دوران Next)؛ به
+# BACKEND_GO_BIND/BACKEND_GO_PORT نگاشت می‌شود تا بررسی‌های ss/curl/URL درست بمانند.
+BACKEND_GO_BIND="${BACKEND_GO_BIND:-${BACKEND_GO_BIND:-127.0.0.1}}"
+BACKEND_GO_PORT="${BACKEND_GO_PORT:-${APP_PORT:-8090}}"
+case "$BACKEND_GO_PORT" in
   *:*)
-    APP_BIND="${APP_PORT%%:*}"
-    APP_PORT="${APP_PORT##*:}"
+    BACKEND_GO_BIND="${BACKEND_GO_PORT%%:*}"
+    BACKEND_GO_PORT="${BACKEND_GO_PORT##*:}"
     ;;
 esac
-APP_BIND="${APP_BIND:-127.0.0.1}"
-APP_PORT="${APP_PORT:-8080}"
-export APP_BIND APP_PORT
+export BACKEND_GO_BIND BACKEND_GO_PORT
 
 # P0-3: fail-fast روی سکرت‌های ناامن — این اسکریپت فقط پروداکشن است (root + Debian)،
 # پس هیچ بهانه‌ای برای مقادیر پیش‌فرض/نمونه پذیرفته نیست.
@@ -256,7 +258,7 @@ done
 ok "سکرت‌ها با سیاست پروداکشن بررسی شدند (طول، عدم نمونه، عدم پیش‌فرض ضعیف)"
 
 if ss -ltn "sport = :$APP_PORT" 2>/dev/null | grep -q LISTEN; then
-  warn "پورت $APP_PORT روی هاست اشغال است — اگر مربوط به همین سامانه نیست، آزادش کنید"
+  warn "پورت $BACKEND_GO_PORT روی هاست اشغال است — اگر مربوط به همین سامانه نیست، آزادش کنید"
 fi
 
 dc() { docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"; }
@@ -291,11 +293,11 @@ else warn "سرویس migrator با کد $MIG_EXIT تمام شد — بررسی:
 printf "  … سرویس وب"
 APP_OK=0
 for _ in $(seq 1 60); do
-  CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${APP_PORT}/login" || true)
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${BACKEND_GO_PORT}/api/v2/health" || true)
   [ "$CODE" = "200" ] && { APP_OK=1; break; }
   printf "."; sleep 2
 done; echo ""
-[ "$APP_OK" = "1" ] && ok "سامانه روی پورت ${APP_PORT} پاسخ می‌دهد (HTTP 200)" || die "سامانه بالا نیامد — docker logs afagh_app"
+[ "$APP_OK" = "1" ] && ok "سامانه روی پورت ${BACKEND_GO_PORT} پاسخ می‌دهد (HTTP 200)" || die "سامانه بالا نیامد — docker logs afagh_backend_go"
 
 # M-2: scheduler فقط هنگام شروع /secrets/cron.env را می‌خواند، در حالی‌که
 # migrator (seed-base) همان فایل را در هر استقرار بازنویسی می‌کند و `dc up -d`
@@ -311,7 +313,7 @@ fi
 
 # ── ۵-ب) P0-2: راستی‌آزمایی همان پشتیبانی که پیش از مهاجرت ساخته شد ──
 printf "  … بررسی سلامت پشتیبان"
-BK_LINE=$(dc run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator node scripts/verify-backup.mjs 2>&1 | tail -1) || true
+BK_LINE=$(dc run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator verify-backup 2>&1 | tail -1) || true
 echo ""
 if [ -n "$BK_LINE" ]; then ok "$BK_LINE"; else warn "پشتیبان راستی‌آزمایی نشد — دستی: make verify-backup"; fi
 
@@ -325,7 +327,7 @@ if [ -n "$HAS_ADMIN" ]; then
   ok "حساب مدیر از قبل وجود دارد — رمز تازه‌ای ساخته نشد (برای چرخش: make admin)"
 else
   umask 077
-  if dc run --rm --no-deps migrator node scripts/create-admin.mjs --national-code "$ADMIN_NC" --show > "$CRED_FILE" 2>/dev/null; then
+  if dc run --rm --no-deps migrator create-admin --national-code "$ADMIN_NC" --show > "$CRED_FILE" 2>/dev/null; then
     chmod 600 "$CRED_FILE"
     ok "حساب مدیر اولیه ساخته شد · رمز فقط در فایل $CRED_FILE (chmod 600) — در ترمینال چاپ نشد"
   else
@@ -336,47 +338,38 @@ fi
 # ── ۶) دادهٔ نمونه (اختیاری) ─────────────────────────────────────
 step "۶/۸ دادهٔ نمونه"
 if [ "$WITH_DEMO" = "1" ]; then
-  if [ -f "$ROOT/afagh-erp/data/afagh.db" ]; then
-    docker run --rm --network "${PROJECT}_default" \
-      -e DATABASE_URL="postgres://afagh:${POSTGRES_PASSWORD}@postgres:5432/afagh_db" \
-      -e SQLITE_SOURCE=/data/afagh.db \
-      -v "$ROOT/afagh-erp/data/afagh.db:/data/afagh.db:ro" \
-      afagh-migrator:latest sh -c "node scripts/migrate-sqlite-to-pg.mjs" \
-      && ok "دادهٔ نمونه منتقل شد" || warn "انتقال دادهٔ نمونه ناموفق بود"
-  else
-    warn "فایل afagh-erp/data/afagh.db موجود نیست — از آن صرف‌نظر شد"
-  fi
+  warn "انتقال دادهٔ نمونهٔ sqlite در نسخهٔ Go-only پشتیبانی نمی‌شود — از آن صرف‌نظر شد"
 else
-  warn "رد شد (برای انتقال دادهٔ نمونه: --with-demo-data)"
+  warn "رد شد"
 fi
 
 # ── ۷) فایروال و جمع‌بندی ────────────────────────────────────────
 step "۷/۸ فایروال"
 # فاز ۲: فقط وقتی پورت روی همهٔ اینترفیس‌ها (عمومی) منتشر شده، ufw را باز می‌کنیم.
 #   با پیش‌فرض loopback (127.0.0.1) پورت از اینترنت بسته است و باید از Caddy/HTTPS استفاده کرد.
-case "${APP_BIND:-127.0.0.1}" in
+case "${BACKEND_GO_BIND:-127.0.0.1}" in
   0.0.0.0|::|"")
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
-      ufw allow "${APP_PORT}/tcp" >/dev/null 2>&1 && ok "پورت ${APP_PORT} در ufw باز شد" || warn "باز کردن پورت در ufw ناموفق بود"
+      ufw allow "${BACKEND_GO_PORT}/tcp" >/dev/null 2>&1 && ok "پورت ${BACKEND_GO_PORT} در ufw باز شد" || warn "باز کردن پورت در ufw ناموفق بود"
     else
-      warn "ufw فعال نیست — اگر فایروال دیگری دارید، پورت ${APP_PORT} را باز کنید"
+      warn "ufw فعال نیست — اگر فایروال دیگری دارید، پورت ${BACKEND_GO_PORT} را باز کنید"
     fi
     ;;
   *)
-    warn "پورت فقط روی ${APP_BIND} منتشر شد — از اینترنت بسته است (برای HTTPS از Caddy استفاده کنید)"
+    warn "پورت فقط روی ${BACKEND_GO_BIND} منتشر شد — از اینترنت بسته است (برای HTTPS از Caddy استفاده کنید)"
     ;;
 esac
 
 step "۸/۸ استقرار کامل شد"
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-# فاز ۲: سطر «دسترسی» بر اساس APP_BIND ساخته می‌شود (loopback در برابر انتشار عمومی).
-case "${APP_BIND:-127.0.0.1}" in
+# فاز ۲: سطر «دسترسی» بر اساس BACKEND_GO_BIND ساخته می‌شود (loopback در برابر انتشار عمومی).
+case "${BACKEND_GO_BIND:-127.0.0.1}" in
   127.0.0.1|localhost|::1)
-    REACH_LINE="      http://localhost:${APP_PORT}        (فقط روی همین سرور — از اینترنت بسته است)
+    REACH_LINE="      http://localhost:${BACKEND_GO_PORT}/app/        (فقط روی همین سرور — از اینترنت بسته است)
       برای دسترسی عمومی، DOMAIN را در .env بگذارید و HTTPS را بالا بیاورید: make up-https"
     ;;
   *)
-    REACH_LINE="      http://${IP:-SERVER_IP}:${APP_PORT}        (و http://localhost:${APP_PORT} روی خود سرور)"
+    REACH_LINE="      http://${IP:-SERVER_IP}:${BACKEND_GO_PORT}/app/        (و http://localhost:${BACKEND_GO_PORT}/app/ روی خود سرور)"
     ;;
 esac
 cat <<EOF
@@ -390,8 +383,7 @@ ${REACH_LINE}
              sudo cat $ROOT/bootstrap-credential.txt
       در اولین ورود، تغییر رمز اجباری است؛ پس از آن این فایل را پاک کنید:
              sudo rm $ROOT/bootstrap-credential.txt
-      (حساب‌های دمو با رمز 123456 در ایمیج تولید قفل‌اند؛ برای جعبهٔ نمایشی:
-             در .env  AFAGH_DEMO_LOCK=0 و AFAGH_DEMO_MODE=1 و سپس make build)
+      (حساب دمو با رمز ثابت وجود ندارد — فقط همین مدیر اولیه)
 
   ${B}پیکربندی سرویس‌های بیرونی:${N}
       پنل مدیر ← «⚙️ پیکربندی سامانه» — نشانی و کلید BigBlueButton/Moodle، پیامک،

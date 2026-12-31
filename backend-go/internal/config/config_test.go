@@ -5,38 +5,28 @@ import (
 	"testing"
 )
 
-// Strangler defaults must stay until parity is proven: Next upstream set,
-// only /api/v2 + /app owned.
-func TestLoadStranglerDefaults(t *testing.T) {
+// Go-only defaults: full owned prefix set, no Next upstream.
+func TestLoadGoOnlyDefaults(t *testing.T) {
 	t.Setenv("NODE_ENV", "development")
-	t.Setenv("DATABASE_URL", "postgres://x")
-	// Ensure the vars under test are unset, not inherited.
-	t.Setenv("AFAGH_NEXT_UPSTREAM", "http://127.0.0.1:8080")
+	t.Setenv("DATABASE_URL", "postgres://afagh:afagh@localhost:5432/afagh_db")
 	t.Setenv("AFAGH_OWNED_PREFIXES", "")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.NextUpstream == "" {
-		t.Fatal("default must keep the Next upstream (strangler)")
-	}
-	if got := strings.Join(cfg.OwnedPrefixes, ","); got != "/api/v2,/app" {
+	if got := strings.Join(cfg.OwnedPrefixes, ","); got != GoOnlyOwnedPrefixes {
 		t.Fatalf("default owned prefixes = %q", got)
 	}
 }
 
-// The documented Go-only switch: explicit empty upstream + full prefixes.
+// Explicit full prefix set keeps payment/SSO/PWA prefixes owned.
 func TestLoadGoOnly(t *testing.T) {
 	t.Setenv("NODE_ENV", "production")
 	t.Setenv("DATABASE_URL", "postgres://x")
-	t.Setenv("AFAGH_NEXT_UPSTREAM", "")
 	t.Setenv("AFAGH_OWNED_PREFIXES", GoOnlyOwnedPrefixes)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if cfg.NextUpstream != "" {
-		t.Fatalf("explicit empty upstream must stay empty, got %q", cfg.NextUpstream)
 	}
 	for _, want := range []string{"/api/v2", "/app", "/api/payment", "/api/auth/gov-sso", "/sw.js", "/manifest.webmanifest"} {
 		found := false
@@ -59,7 +49,7 @@ func TestLoadRejectsBadPrefix(t *testing.T) {
 	}
 }
 
-// Compose passes S3_ENDPOINT=minio + S3_PORT=9000 (Next contract).
+// Compose passes S3_ENDPOINT=minio + S3_PORT=9000.
 func TestS3EndpointJoin(t *testing.T) {
 	cases := []struct{ ep, port, want string }{
 		{"minio", "9000", "minio:9000"},

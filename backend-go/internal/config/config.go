@@ -1,10 +1,9 @@
 // ═══ Go service configuration (Afagh backend rewrite) ═══
 //
-// The environment variable contract is deliberately the same as afagh-next so that one
-// compose container can feed both services. In production the critical variables
-// (DATABASE_URL) are mandatory — the same fail-closed "requireEnvInProd" policy as in
-// afagh-next/src/db/index.ts: an empty or whitespace-only value counts as "unset"
-// and the service does not start.
+// In production the critical variables (DATABASE_URL) are mandatory —
+// fail-closed: an empty or whitespace-only value counts as "unset" and the
+// service does not start. Next was removed on 2026-12-31; the Go service is
+// the only entry point (docs/GO-ONLY-2026-12-31.md).
 package config
 
 import (
@@ -15,7 +14,7 @@ import (
 
 // Config holds all the configuration the service needs.
 type Config struct {
-	// Infrastructure (shared with afagh-next)
+	// Infrastructure
 	DatabaseURL    string // Schema owner pool (role afagh)
 	DatabaseURLApp string // Restricted afagh_app pool with RLS — only created in phase 0
 	RedisURL       string // empty = redis check in health is "skipped"
@@ -29,14 +28,13 @@ type Config struct {
 	Env     string // NODE_ENV compatibility: production | development
 	Version string // AFAGH_VERSION | APP_VERSION | dev
 
-	// Routing edge (strangler)
-	NextUpstream  string   // Next.js service address — every "unowned" route is proxied here
+	// Routing edge (Go-only)
 	SpaUpstream   string   // If set, the SPA is proxied from this address (dev: Vite)
 	SpaDist       string   // otherwise the path to the SPA's built dist folder (production)
-	OwnedPrefixes []string // Prefixes the Go service answers itself; the rest → Next
-	UploadsDist   string   // AFAGH_UPLOADS_DIST: directory served at /uploads (legacy Next-era files); empty = disabled
+	OwnedPrefixes []string // Prefixes the Go service answers itself; the rest → SPA fallback
+	UploadsDist   string   // AFAGH_UPLOADS_DIST: directory served at /uploads (legacy files); empty = disabled
 
-	// Security (the same ENVs as afagh-next)
+	// Security
 	AllowedExtraOrigins []string // ALLOWED_EXTRA_ORIGINS — CSRF allowlist
 	SessionCookiePrefix string   // AFAGH_SESSION_COOKIE_PREFIX: "host" = dual-read with __Host-afagh_session
 
@@ -53,21 +51,9 @@ func env(key, def string) string {
 	return def
 }
 
-// nextUpstreamFromEnv reads AFAGH_NEXT_UPSTREAM. Setting it to an empty string
-// explicitly disables the Next.js proxy (Go-only mode — the post-retirement
-// production shape); when the variable is unset the development default keeps
-// pointing at the local Next.js server.
-func nextUpstreamFromEnv() string {
-	if v, ok := os.LookupEnv("AFAGH_NEXT_UPSTREAM"); ok {
-		return strings.TrimSpace(v)
-	}
-	return "http://127.0.0.1:8080"
-}
-
 func isProduction(env string) bool { return env == "production" }
 
-// s3EndpointFromEnv joins S3_ENDPOINT + S3_PORT the way afagh-next does
-// (objectStore.ts: endPoint + separate port). Compose passes the bare host
+// s3EndpointFromEnv joins S3_ENDPOINT + S3_PORT (endPoint + separate port). Compose passes the bare host
 // ("minio") plus S3_PORT=9000; without the join the Go archive/health
 // clients would dial port 80 and every object operation would fail.
 // An endpoint that already carries a port (or a scheme+port) is left alone.
@@ -88,12 +74,9 @@ func s3EndpointFromEnv() string {
 	return ep + ":" + port
 }
 
-// GoOnlyOwnedPrefixes is the documented full-ownership prefix set for the
-// post-Next cutover (AFAGH_NEXT_UPSTREAM=""). It is NOT the default: parity
-// porting is still in flight, so production keeps the strangler defaults
-// (/api/v2,/app + Next upstream) until the owner flips these two variables.
-// Public root pages (/, /login, /help, …) need no prefix: in Go-only mode
-// the edge falls back to the SPA for every non-owned path.
+// GoOnlyOwnedPrefixes is the default full-ownership prefix set (Go-only
+// since 2026-12-31). Public root pages (/, /login, /help, …) need no
+// prefix: the edge falls back to the SPA for every non-owned path.
 const GoOnlyOwnedPrefixes = "/api/v2,/app,/api/payment,/api/auth/gov-sso,/uploads,/manifest.webmanifest,/sw.js,/offline.html,/icons,/fonts"
 
 // Load reads the configuration from the environment; in production a missing DATABASE_URL is a fatal error.
@@ -102,7 +85,6 @@ func Load() (*Config, error) {
 		Env:                 env("NODE_ENV", "development"),
 		Port:                env("PORT", "8090"),
 		Version:             env("AFAGH_VERSION", env("APP_VERSION", "dev")),
-		NextUpstream:        nextUpstreamFromEnv(),
 		SpaUpstream:         strings.TrimSpace(os.Getenv("AFAGH_SPA_UPSTREAM")),
 		SpaDist:             strings.TrimSpace(os.Getenv("AFAGH_SPA_DIST")),
 		UploadsDist:         strings.TrimSpace(os.Getenv("AFAGH_UPLOADS_DIST")),
@@ -141,7 +123,7 @@ func Load() (*Config, error) {
 	}
 
 	cfg.OwnedPrefixes = nil
-	for _, p := range strings.Split(env("AFAGH_OWNED_PREFIXES", "/api/v2,/app"), ",") {
+	for _, p := range strings.Split(env("AFAGH_OWNED_PREFIXES", GoOnlyOwnedPrefixes), ",") {
 		if p = strings.TrimSpace(p); p != "" {
 			if !strings.HasPrefix(p, "/") {
 				return nil, fmt.Errorf("[config] AFAGH_OWNED_PREFIXES: پیشوند باید با «/» شروع شود: %q", p)

@@ -135,7 +135,7 @@ func (a *App) buildHTTP() {
 	a.adminAPI.RegisterIntegrationsCons2(g)
 }
 
-// buildServer wraps the gin engine in the strangler edge and creates the
+// buildServer wraps the gin engine in the routing edge and creates the
 // root http.Server.
 func (a *App) buildServer() error {
 	var spaHandler http.Handler
@@ -147,17 +147,7 @@ func (a *App) buildServer() error {
 		}
 		spaHandler = newHostPreservingProxy(u)
 	}
-	var nextUpstream *url.URL
-	if a.Cfg.NextUpstream != "" {
-		u, err := url.Parse(a.Cfg.NextUpstream)
-		if err != nil {
-			logger.For("app").Error("next_upstream_invalid", logger.Fields{"error": err.Error()})
-			return fmt.Errorf("parse next upstream: %w", err)
-		}
-		nextUpstream = u
-	}
-
-	root := edge.Root(a.Cfg.OwnedPrefixes, a.gin, spaHandler, a.Cfg.SpaDist, nextUpstream, a.Cfg.AllowedExtraOrigins)
+	root := edge.Root(a.Cfg.OwnedPrefixes, a.gin, spaHandler, a.Cfg.SpaDist, a.Cfg.AllowedExtraOrigins)
 	if a.Cfg.UploadsDist != "" {
 		root = withUploads(root, a.Cfg.UploadsDist)
 	}

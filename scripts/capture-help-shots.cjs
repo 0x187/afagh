@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const BASE = 'http://localhost:8081';
-const OUT_DIR = '/root/afagh/afagh-next/public/help';
+const OUT_DIR = 'frontend-react/public/help';
 
 const ACCOUNTS = {
   admin: { code: '1000000001', role: 'admin' },
@@ -175,7 +175,7 @@ async function captureJob(browser, jobName) {
       }
       await page.waitForTimeout(2000);
       await redactPage(page);
-      const outPath = path.join('/root/afagh/afagh-next/public/help', jobName, `${p.slug}-1.png`);
+      const outPath = path.join('frontend-react/public/help', jobName, `${p.slug}-1.png`);
       fs.mkdirSync(path.dirname(outPath), { recursive: true });
       await page.screenshot({ path: outPath, fullPage: true });
       console.log(`    saved ${outPath}`);

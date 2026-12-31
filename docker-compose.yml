@@ -12,15 +12,14 @@
 #  ⚠ سیاست پروداکشن (گیت CI «دروازهٔ انتشار» همین را چک می‌کند):
 #     · رمز دیتابیس/شیء بدون پیش‌فرض‌اند و compose بدون .env رد می‌شود
 #     · پشتیبانِ پیش‌از‌مهاجرت در volume afagh_backups می‌ماند و راستی‌آزمایی می‌شود
-#     · اسکیما فقط با مهاجرت نسخه‌دار (drizzle/*.sql) جلو می‌رود، نه drizzle-kit push
+#     · اسکیما فقط با مهاجرت نسخه‌دار (backend-go/migrations/*.sql، تعبیه‌شده در migrator Go) جلو می‌رود
 #     · حساب مدیر اولیه با رمز تصادفی و تغییر اجباری ساخته می‌شود (make admin)
 #
-#  قرارداد .env: پروداکشن = ریشهٔ ریپو (.env کنار همین فایل)؛
-#  توسعهٔ محلی = afagh-next/.env (ساختهٔ install-docker.ps1/.sh) که فقط
-#  زیرساخت dev در afagh-next/docker-compose.yml را تغذیه می‌کند.
+#  قرارداد .env: ریشهٔ ریپو (.env کنار همین فایل).
+#  از 2026-12-31 سامانه Go-only است: Next از ریپو حذف شد و migrator هم Go است
+#  (سند تصمیم: docs/GO-ONLY-2026-12-31.md).
 #
-#      app       → Next.js            روی ${APP_BIND:-127.0.0.1}:${APP_PORT:-8080} (پشت پروکسی/Caddy)
-#      backend-go→ لبهٔ Go (strangler) روی ${BACKEND_GO_BIND:-127.0.0.1}:${BACKEND_GO_PORT:-8090}
+#      backend-go→ لبهٔ Go (تنها ورودی عمومی) روی ${BACKEND_GO_BIND:-127.0.0.1}:${BACKEND_GO_PORT:-8090}
 #      frontend-react → SPA استاتیک (nginx) فقط برای backend-go؛ انتشار محلی جهت smoke
 #      postgres  → PostgreSQL 16      فقط روی 127.0.0.1
 #      redis     → Redis 7            فقط روی 127.0.0.1
@@ -29,8 +28,8 @@
 #
 #  دستورهای پرکاربرد:
 #      docker compose ps                 وضعیت
-#      docker compose logs -f app        لاگ زنده
-#      docker compose restart app        ری‌استارت
+#      docker compose logs -f backend-go  لاگ زنده
+#      docker compose restart backend-go  ری‌استارت
 #      docker compose down               توقف (داده حفظ می‌شود)
 #      docker compose down -v            توقف + حذف کامل داده
 #      make help                         میان‌بُرهای آماده
@@ -42,26 +41,23 @@ name: afagh
 
 # ── متغیرهای مشترک سرویس‌های اپ ──
 # B-P1-4: لنگرها از هم جدا شدند تا «رمز مالک اسکیما» (DATABASE_URL) فقط در
-#   x-owner-db-env تعریف شود و صریحاً در migrator و app ادغام گردد (<<: [*common-env, *owner-db-env]).
-#   این کار تناقضِ قدیمیِ «app رمز مالک را نمی‌گیرد» را برطرف می‌کند، بدون آنکه اپ بشکند.
+#   x-owner-db-env تعریف شود و صریحاً در migrator و backend-go ادغام گردد (<<: [*common-env, *owner-db-env]).
 x-common-env: &common-env
   # منطقهٔ زمانی سامانه: تبدیل‌های جلالیِ محلی (calendar.ts) بر مبنای ساعت پروسس‌اند؛
   # بدون این مقدار کانتینر روی UTC می‌افتد و تاریخ/ساعت نمایشی چند ساعت جابه‌جا می‌شود.
   TZ: Asia/Tehran
-  # اتصال اپ با نقش محدود afagh_app (RLS فعال — توسط hardening.mjs ساخته می‌شود)
+  # اتصال اپ با نقش محدود afagh_app (RLS فعال — توسط migrator Go ساخته می‌شود)
   DATABASE_URL_APP: postgres://afagh_app:${AFAGH_APP_DB_PASSWORD:?AFAGH_APP_DB_PASSWORD تنظیم نشده — رمز نقش afagh_app؛ با «./deploy-debian.sh» خودکار ساخته می‌شود}@postgres:5432/afagh_db
 
-# ── استخر مالک اسکیما (BYPASSRLS) — فقط migrator و app ──
-# دلیل حضور در app: استخرِ مالک در src/db/index.ts در زمان import ساخته می‌شود
-#   و صدها ماژول قدیمی هنوز مستقیماً از آن نوشته/می‌خوانند؛ حذف ناگهانی
-#   DATABASE_URL پروداکشن را fail-fast متوقف می‌کند. حذف تدریجی در
-#   docs/architecture/adr-2026-12-24-audit-decisions.md پیگیری می‌شود.
+# ── استخر مالک اسکیما (BYPASSRLS) — فقط migrator و backend-go ──
+# Go برای مسیرهای مدیریتی/مهاجرتی به استخر مالک نیاز دارد و بدون DATABASE_URL
+#   در production بالا نمی‌آید (fail-closed).
 x-owner-db-env: &owner-db-env
-  DATABASE_URL: postgres://afagh:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD تنظیم نشده — «make env» را بزنید و در .env مقدار تصادفی قوی بگذارید (سیاستِ scripts/lib/secret-policy.mjs)}@postgres:5432/afagh_db
+  DATABASE_URL: postgres://afagh:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD تنظیم نشده — «make env» را بزنید و در .env مقدار تصادفی قوی بگذارید (سیاستِ backend-go/internal/migrator)}@postgres:5432/afagh_db
   # نقش کم‌مجوز پشتیبان (afagh_backup): migrator این رمز را برای ساخت/به‌روزرسانی نقش
   #   می‌گیرد و اپ تنها وقتی DATABASE_URL_BACKUP مقداردهی شود، پشتیبان/بازیابی را
   #   با آن اجرا می‌کند (در غیر این صورت به استخر مالک برمی‌گردد — ر.ک
-  #   afagh-next/scripts/phase3/README.md و backup-actions.ts).
+  #   اسناد پشتیبان در docs/).
   AFAGH_BACKUP_DB_PASSWORD: ${AFAGH_BACKUP_DB_PASSWORD:-}
   DATABASE_URL_BACKUP: ${AFAGH_BACKUP_DB_PASSWORD:+postgres://afagh_backup:${AFAGH_BACKUP_DB_PASSWORD}@postgres:5432/afagh_db}
   # حالت دمو: ۱ = حساب‌های دمو فعال؛ در production حتماً ۰ (پیش‌فرض خاموش)
@@ -75,7 +71,7 @@ x-owner-db-env: &owner-db-env
   S3_ENDPOINT: minio
   S3_PORT: "9000"
   S3_BUCKET: ${S3_BUCKET:-afagh-archive}
-  # D5/S14: حساب سرویس محدود MinIO بر کلید روت مقدم است (src/lib/objectStore.ts).
+  # D5/S14: حساب سرویس محدود MinIO بر کلید روت مقدم است.
   #   وقتی MINIO_ACCESS_KEY/MINIO_SECRET_KEY تنظیم شوند، اپ و پشتیبان با همان حساب
   #   محدود کار می‌کنند؛ در غیر این صورت fallback کلید روت حفظ می‌شود (با هشدار لاگ).
   #   باکت پشتیبان جدا از باکت اسناد است (MINIO_BACKUP_BUCKET).
@@ -156,10 +152,10 @@ x-owner-db-env: &owner-db-env
   AFAGH_STAFF_NC_MAP_PATH: ${AFAGH_STAFF_NC_MAP_PATH:-}
   # 🔐 قفل مرورگر آزمون آنلاین (SEB): راز مشتق‌سازی کلید هر آزمون. خالی بماند،
   #   آزمون‌های STRICT در production با ۴۰۳ و پیام «قفل پیکربندی نشده» بسته می‌شوند
-  #   (fail-closed عمدی). تولید: node afagh-next/scripts/lib/secret-policy.mjs --gen 48
+  #   (fail-closed عمدی). تولید: afagh-migrator gen-secret
   AFAGH_SEB_SECRET: ${AFAGH_SEB_SECRET:-}
   # 🔐 راز نشست کماختیار پرتال داوطلب و گیت ورود کلاس مجازی (fail-closed در production)
-  #   تولید: node afagh-next/scripts/lib/secret-policy.mjs --gen 48
+  #   تولید: afagh-migrator gen-secret
   AFAGH_APPLICANT_PORTAL_SECRET: ${AFAGH_APPLICANT_PORTAL_SECRET:?AFAGH_APPLICANT_PORTAL_SECRET تنظیم نشده — راز نشست پرتال داوطلب}
   AFAGH_VIRTUAL_CLASS_SECRET: ${AFAGH_VIRTUAL_CLASS_SECRET:?AFAGH_VIRTUAL_CLASS_SECRET تنظیم نشده — راز گیت کلاس مجازی}
   # 🔐 رمزنگاری داده‌های هویتی (کد ملی سنجش، کارت دانشجویی…). ۶۴ hex یا عبارت عبور قوی.
@@ -289,17 +285,20 @@ services:
   # یک‌بار اجرا می‌شود و تمام: ساخت/به‌روزرسانی جدول‌ها، ایندکس‌ها و RLS
   migrator:
     build:
-      context: ./afagh-next
-      target: migrator
+      context: ./backend-go
+      dockerfile: Dockerfile.migrator
     image: afagh-migrator:latest
     container_name: afagh_migrator
     restart: "no"
     logging: *default-logging
-    # فاز ۲: رمز خام AFAGH_APP_DB_PASSWORD فقط این‌جا لازم است (hardening.mjs آن را
+    # فاز ۲: رمز خام AFAGH_APP_DB_PASSWORD فقط این‌جا لازم است (hardening آن را
     #   روی نقش اعمال می‌کند). DATABASE_URL (مالک اسکیما) از *owner-db-env می‌آید.
     environment:
       <<: [*common-env, *owner-db-env]
       AFAGH_APP_DB_PASSWORD: ${AFAGH_APP_DB_PASSWORD:?AFAGH_APP_DB_PASSWORD تنظیم نشده — رمز نقش afagh_app}
+      # برای گیت make check-env (afagh-migrator check-env)
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD تنظیم نشده}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD تنظیم نشده}
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 512
@@ -316,71 +315,10 @@ services:
         condition: service_healthy
     networks: [dbnet]
 
-  app:
-    build:
-      context: ./afagh-next
-      target: runner
-      args:
-        # روی سرور کم‌حافظه کمترش کنید (مثلاً 1536) — .env: NODE_MAX_OLD_SPACE=1536
-        # بیلد با «exit code: 137» = OOM است: swap بسازید و این مقدار را کم کنید.
-        NODE_MAX_OLD_SPACE: ${NODE_MAX_OLD_SPACE:-2048}
-        # آرگومان اضافهٔ next build — مثلاً NEXT_BUILD_ARGS=--webpack
-        NEXT_BUILD_ARGS: ${NEXT_BUILD_ARGS:-}
-        # P0-4: حساب‌های دمو با رمز شناخته‌شده در ایمیج تولید قفل‌اند. فقط برای
-        # ایمیج نمایشی باز کنید:  AFAGH_DEMO_LOCK=0 make build
-        AFAGH_DEMO_LOCK: ${AFAGH_DEMO_LOCK:-1}
-        # RUM/CWV (مرحلهٔ ۴): پیشفرض خاموش. فقط با مقدار 1 در .env،Next
-        # جمعآورندهٔ بی نام سنجههای Core Web Vitals را وارد باندل میکند.
-        NEXT_PUBLIC_RUM_ENABLED: ${NEXT_PUBLIC_RUM_ENABLED:-1}
-    image: afagh-app:latest
-    container_name: afagh_app
-    restart: unless-stopped
-    logging: *default-logging
-    # B-P1-4 (اصلاح کامنت نادرست فاز ۲): app هنوز DATABASE_URL (استخر مالک اسکیما)
-    #   را دریافت می‌کند، چون استخر مالک در src/db/index.ts ساخته می‌شود و ۴۶۹ ماژول
-    #   قدیمی write به آن وابسته‌اند؛ حذفش بی‌دلیل پروداکشن را می‌شکند (پیگیری در ADR).
-    #   آنچه واقعاً حذف شده، تزریق جداگانهٔ متغیر خام AFAGH_APP_DB_PASSWORD است
-    #   (فقط migrator آن را می‌گیرد؛ رمز نقش afagh_app درون DATABASE_URL_APP interpolation می‌شود).
-    environment:
-      <<: [*common-env, *owner-db-env]
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: [ALL]
-    pids_limit: 512
-    # گاردریل حافظه (بک‌لاگ بهینه‌سازی): سقف ۳ گیگ — مصرف فعلی ~۱.۲ گیگ
-    # به‌علاوهٔ سقف هیپ Node (NODE_MAX_OLD_SPACE، پیش‌فرض ۲۰۴۸ مگ).
-    mem_limit: 3g
-    volumes:
-      - afagh_uploads:/app/public/uploads
-      # نگاشت legacy کد استاد ← کد ملی: پوشهٔ JSON سمت سرور (AFAGH_STAFF_NC_MAP_PATH=/opt/afagh-info/staff-nc-map.json)؛
-      # مقصد داخل کانتینر /opt است چون /root کانتینر 700 است و کاربر nextjs از آن عبور نمی‌کند.
-      - /root/information-afagh:/opt/afagh-info:ro
-    # فاز ۲: به‌طور پیش‌فرض فقط روی 127.0.0.1 منتشر می‌شود (پشت Caddy/پروکسی).
-    #   برای انتشار عمومی صریح: APP_BIND=0.0.0.0 (فقط وقتی خودتان HTTP/TLS را مدیریت می‌کنید).
-    ports: ['${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080']
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      migrator:
-        condition: service_completed_successfully
-    networks:
-      - dbnet
-      - default
-
-
-  # ── لبهٔ Go + SPA React (cutover — strangler) ──────────────────────────
-  # پیش‌فرض: Next دست‌نخورده می‌ماند؛ backend-go فقط پیشوندهای مالک‌شده
-  # (/api/v2 و /app) را خودش جواب می‌دهد و بقیه را به app پروکسی می‌کند.
-  # برای اینکه ترافیک عمومی از لبهٔ Go رد شود، Caddy را با
-  # AFAGH_EDGE_UPSTREAM=backend-go:8090 بالا بیاورید (docker-compose.https.yml).
-  #
-  # سوییچ فقط-Go (پس از اثبات پارتی — پیش‌فرض هنوز نیست):
-  #   AFAGH_NEXT_UPSTREAM=            (خالیِ صریح؛ بدون «:» در compose زیر)
-  #   AFAGH_OWNED_PREFIXES=/api/v2,/app,/login,/student,/professor,/admin,…
-  #   AFAGH_EDGE_UPSTREAM=backend-go:8090
-  # سپس سرویس app را متوقف کنید. مسیرهای غیرمالک در حالت فقط-Go به SPA
-  # fallback می‌شوند (صفحات عمومی ریشه). جزئیات: docs/CUTOVER-GO-REACT.md
+  # ── لبهٔ Go + SPA React (Go-only) ─────────────────────────────────────
+  # backend-go تنها ورودی عمومی است: پیشوندهای مالک‌شده را خودش جواب
+  # می‌دهد و بقیه را به SPA (frontend-react) fallback می‌کند. پروکسی Next
+  # وجود ندارد. جزئیات: docs/GO-ONLY-2026-12-31.md
   frontend-react:
     build:
       context: ./frontend-react
@@ -408,27 +346,17 @@ services:
     restart: unless-stopped
     logging: *default-logging
     environment:
-      <<: *common-env
+      # Go-only: همهٔ env مالک (S3/SMS/پرداخت/OTP/SEB/PII/…) به backend-go
+      # می‌رسد؛ پیش‌تر بخشی از آن فقط به app (Next) می‌رسید.
+      <<: [*common-env, *owner-db-env]
       NODE_ENV: production
       PORT: "8090"
-      # Go در production بدون DATABASE_URL (استخر مالک) بالا نمی‌آید؛
-      # DATABASE_URL_APP در common-env فقط استخر RLS است. REDIS_URL و
-      # سکرت‌های OTP/SEB/متقاضی هم مستقیم از .env خوانده می‌شوند.
-      DATABASE_URL: postgres://afagh:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD تنظیم نشده}@postgres:5432/afagh_db
-      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD تنظیم نشده}@redis:6379
-      AFAGH_APPLICANT_PORTAL_SECRET: ${AFAGH_APPLICANT_PORTAL_SECRET:?AFAGH_APPLICANT_PORTAL_SECRET تنظیم نشده}
-      AFAGH_SEB_SECRET: ${AFAGH_SEB_SECRET:-}
-      AFAGH_OTP_SECRET: ${AFAGH_OTP_SECRET:-}
-      TICKET_TOKEN_SECRET: ${TICKET_TOKEN_SECRET:-}
-      AFAGH_COOKIE_SECURE: ${AFAGH_COOKIE_SECURE:-true}
-      AFAGH_PUBLIC_BASE_URL: ${AFAGH_PUBLIC_BASE_URL:-}
       AFAGH_VERSION: ${AFAGH_VERSION:-dev}
-      # بدون «:» عمداً: AFAGH_NEXT_UPSTREAM= (خالی) یعنی حالت فقط-Go و نباید
-      # با پیش‌فرض جایگزین شود؛ نبودِ متغیر یعنی پروکسی به Next.
-      AFAGH_NEXT_UPSTREAM: ${AFAGH_NEXT_UPSTREAM-http://app:8080}
       AFAGH_SPA_UPSTREAM: http://frontend-react:8080
-      AFAGH_OWNED_PREFIXES: ${AFAGH_OWNED_PREFIXES:-/api/v2,/app}
-      # فایل‌های آپلود دوران Next در /uploads سرو می‌شوند (فقط‌خواندنی).
+      # پیش‌فرض Go-only: callback پرداخت/SSO و فایل‌های PWA هم مالک Go‌اند؛
+      # بدون این‌ها به SPA fallback می‌افتادند و می‌شکستند.
+      AFAGH_OWNED_PREFIXES: ${AFAGH_OWNED_PREFIXES:-/api/v2,/app,/api/payment,/api/auth/gov-sso,/uploads,/manifest.webmanifest,/sw.js,/offline.html,/icons,/fonts}
+      # فایل‌های آپلود قدیمی در /uploads سرو می‌شوند (فقط‌خواندنی).
       AFAGH_UPLOADS_DIST: /uploads
       # ورود دولتی — خالی = دکمه پنهان و endpointها inert (fail-closed).
       AFAGH_GOV_SSO_AUTH_URL: ${AFAGH_GOV_SSO_AUTH_URL:-}
@@ -448,10 +376,13 @@ services:
     pids_limit: 512
     # هر verify لاگین با پارامتر OWASP (N=131072,r=8) حدود 128MiB بافر ROMix
     # می‌خواهد و هم‌زمانی پیش‌فرض ۴ است؛ سقف 512m قبلی heap را روی سقف قفل
-    # و لاگین را چندثانیه‌ای می‌کرد (بنچمارک 2026-12-31). اپ Next ‏3g دارد.
+    # و لاگین را چندثانیه‌ای می‌کرد (بنچمارک 2026-12-31).
     mem_limit: 2g
     volumes:
       - afagh_uploads:/uploads:ro
+      # نگاشت legacy کد استاد ← کد ملی: پوشهٔ JSON سمت سرور
+      # (AFAGH_STAFF_NC_MAP_PATH=/opt/afagh-info/staff-nc-map.json)
+      - /root/information-afagh:/opt/afagh-info:ro
     ports: ['${BACKEND_GO_BIND:-127.0.0.1}:${BACKEND_GO_PORT:-8090}:8090']
     depends_on:
       postgres:
@@ -478,7 +409,7 @@ services:
     container_name: afagh_scheduler
     restart: unless-stopped
     logging: *default-logging
-    # 🔐 با uid مالکِ فایل کلیدها (10001 = nextjs) اجرا می‌شود: seed-base کلیدها را
+    # 🔐 با uid مالکِ فایل کلیدها (10001 = afaghmig در ایمیج migrator) اجرا می‌شود: seed-base کلیدها را
     # 0600/مالک خودش می‌نویسد و چون cap_drop: ALL شامل CAP_DAC_OVERRIDE است،
     # روتِ بدون قابلیت هم نمی‌تواند 0600ِ غیرمالک را بخواند — همین یک خط، ریشهٔ
     # خطای «Permission denied» در `. /secrets/cron.env` بود.

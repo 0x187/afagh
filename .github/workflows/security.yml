@@ -46,72 +46,31 @@ jobs:
           # برای سازمان‌های خصوصی، یک سکرت GITLEAKS_LICENSE لازم است (اختیاری):
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
-  # ── ۲) ممیزی وابستگی‌های production ──
+  # ── ۲) ممیزی وابستگی‌ها: React (npm) + Go (govulncheck) ──
   dependency-audit:
-    name: وابستگی‌ها — npm audit
+    name: وابستگی‌ها — npm audit + govulncheck
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: afagh-next } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: afagh-next/package-lock.json }
-      # npm audit+v6 بدون نیاز به node_modules کار می‌کند (فقط package-lock.json).
-      # گزارش انسانی برای triage — همیشه سبز می‌ماند تا ورودی دستی داشته باشیم.
-      - name: گزارش آسیب‌پذیری‌ها (غیرمسدودکننده)
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend-react/package-lock.json }
+      - name: گزارش آسیب‌پذیری‌های React (غیرمسدودکننده)
+        working-directory: frontend-react
         run: npm audit --omit=dev || true
-      # دروازهٔ سخت: high/critical باید CI را قرمز کند.
-      - name: دروازهٔ high/critical (مسدودکننده)
+      - name: دروازهٔ high/critical React (مسدودکننده)
+        working-directory: frontend-react
         run: npm audit --omit=dev --audit-level=high
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend-go/go.mod }
+      - name: govulncheck بک‌ند Go
+        working-directory: backend-go
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-  # ── ۳) تایپ‌چک سراسری ──
-  typecheck:
-    name: کالبد — تایپ‌چک امنیتی
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: afagh-next } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: afagh-next/package-lock.json }
-      - run: npm ci
-      # اسکریپت ``typecheck`` در afagh-next/package.json موجود است (tsc --noEmit).
-      # زنجیرهٔ زیر برای وقتی است که روزی نام اسکریپت تغییر کرد، بومی‌نپاشد:
-      - name: اجرای typecheck
-        run: |
-          if node -e "process.exit(require('./package.json').scripts?.typecheck ? 0 : 1)"; then
-            npm run typecheck
-          else
-            echo "ℹ️ اسکریپت typecheck وجود ندارد — مستقیم tsc اجرا می‌شود."
-            npx tsc --noEmit
-          fi
-
-  # ── ۴) گارد استاتیک Batch 1 (مسدودکننده) ──
-  # شاهدهای سختِ امنیت آزمون و بانک سؤالات: S01، S03، S04، S05، S06، S07، S08، S14
-  # سند اجرایی: docs/SECURITY-TEST-CHECKLIST-20.md
-  static-guard:
-    name: گارد استاتیک آزمون و امنیت
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: afagh-next } }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: afagh-next/package-lock.json }
-      - run: npm ci
-      - name: گارد S01/S03/S04/S05/S06/S07/S08/S14
-        run: npm run security:guard
-      - name: هدرهای امنیتی لبه و کش آزمون + گاردهای Batch 2
-        run: |
-          npx tsx tests/arch-edge-headers.test.ts
-          npx tsx tests/security-exam-headers.test.ts
-          npx tsx tests/security-batch2-guards.test.ts
-
-  # ── ۵) SAST — Semgrep (گزارش‌دهنده در دور نخست) ──
-  # warn-only تا غربال اولیهٔ یافتهها بدون قفل ناگهانی انتشار انجام شود؛
-  # پس از پاک‌سازی، خروجی SARIF به‌عنوان آرتیفکت نگه داشته می‌شود.
+  # ── ۳) SAST — Semgrep (گزارش‌دهنده) ──
   sast-semgrep:
     name: SAST — Semgrep (گزارش)
     runs-on: ubuntu-latest
     continue-on-error: true
-    defaults: { run: { working-directory: afagh-next } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -120,18 +79,18 @@ jobs:
         run: |
           python -m pip install --quiet semgrep
           semgrep scan --config p/owasp-top-ten --config p/security-audit \
-            --metrics=off --sarif --output semgrep.sarif src || true
+            --metrics=off --sarif --output semgrep.sarif backend-go frontend-react/src || true
           semgrep scan --config p/owasp-top-ten --config p/security-audit \
-            --metrics=off --text src || true
+            --metrics=off --text backend-go frontend-react/src || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: semgrep-sarif
-          path: afagh-next/semgrep.sarif
+          path: semgrep.sarif
           retention-days: 14
           if-no-files-found: warn
 
-  # ── ۶) اسکن کانتینر/فایل — Trivy (S18، گزارش‌دهنده) ──
+  # ── ۴) اسکن کانتینر/فایل — Trivy (گزارش‌دهنده) ──
   trivy-scan:
     name: Trivy — HIGH/CRITICAL
     runs-on: ubuntu-latest
@@ -140,7 +99,7 @@ jobs:
       - uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: fs
-          scan-ref: afagh-next
+          scan-ref: .
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '0'
@@ -148,7 +107,21 @@ jobs:
       - uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: config
-          scan-ref: afagh-next/Dockerfile
+          scan-ref: backend-go/Dockerfile
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+          format: table
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: backend-go/Dockerfile.migrator
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+          format: table
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: frontend-react/Dockerfile
           severity: HIGH,CRITICAL
           exit-code: '0'
           format: table

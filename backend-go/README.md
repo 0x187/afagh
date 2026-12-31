@@ -1,58 +1,51 @@
 # بکند Go آفاق (backend-go)
 
-بازنویسی بkend سامانهٔ جامع آفاق با Go — فاز ۰ (زیرساخت strangler).
+بک‌ند سامانهٔ جامع آفاق با Go — از 2026-12-31 تنها بک‌ند سامانه است
+(Next حذف شد؛ سند تصمیم: `docs/GO-ONLY-2026-12-31.md`).
 
 ## معماری
 
 سرویس Go **لبهٔ مسیریابی** است (Caddy → Go):
 
-- مسیرهای مالک‌شده (`AFAGH_OWNED_PREFIXES`، پیش‌فرض `/api/v2` و `/app`):
-  - `/api/v2/*` → API این سرویس (Gin) + هدرهای امنیتی + CSRF
-  - `/app/*` → SPA جدید (`frontend-react`) — پروکسی به `AFAGH_SPA_UPSTREAM` (dev) یا فایل‌های `AFAGH_SPA_DIST` (production)
-- بقیهٔ مسیرها → پروکسی به Next.js (`AFAGH_NEXT_UPSTREAM`)
+- مسیرهای مالک‌شده (`AFAGH_OWNED_PREFIXES`؛ پیش‌فرض مجموعهٔ کامل Go-only):
+  - `/api/*` → API این سرویس (Gin) + هدرهای امنیتی + CSRF
+  - بقیهٔ پیشوندها → SPA (`frontend-react`) — پروکسی به `AFAGH_SPA_UPSTREAM` (dev) یا فایل‌های `AFAGH_SPA_DIST` (production)
+- هر مسیر دیگر → fallback به SPA (صفحات عمومی در ریشه)
 
-سوییچ هر ماژول = افزودن یک پیشوند به `AFAGH_OWNED_PREFIXES` — بدون تغییر Caddy و بدون داون‌تایم.
+## migrator و مایگریشن‌ها
 
-## پارتی با afagh-next (قراردادهای حفظ‌شده)
-
-| موضوع | مرجع قدیم | اینجا |
-|---|---|---|
-| سشن | `src/lib/auth.ts` — توکن ۶۴-hex، ذخیرهٔ sha256، dual-read `__Host-afagh_session` | `internal/session` |
-| RLS | `src/db/index.ts` — `withUserRls` با `set_config('app.user_id')` | `internal/db.WithUserRls` (fail-closed در production) |
-| CSRF | `src/lib/security.ts` — Origin/Referer + `ALLOWED_EXTRA_ORIGINS` | `internal/middleware/csrf.go` |
-| هدرهای امنیتی | `next.config.mjs` | `internal/middleware/security.go` |
-| health | `src/app/api/health/route.ts` — db/redis/minio با مهلت ۳ ثانیه | `/api/v2/health` |
-| لاگ | `src/lib/logger.ts` — JSON یک‌خطی `level/time/app/env/msg` | `internal/logger` |
-| کوکی/transport | `src/lib/proxy-trust.ts` | فاز ۱ (هنگام ست‌کردن کوکی در login) |
+`cmd/migrator` جایگزین ایمیج migrator قبلی است: پشتیبان fail-closed →
+مایگریشن‌های نسخه‌دار (`migrations/`، تعبیه‌شده در باینری، همان دفتر
+drizzle قبلی) → پچ‌های اسکیما → seed پایه → کدهای سهام → hardening/RLS →
+راستی‌آزمایی پشتیبان. زیرفرمان‌ها: `migrate [--baseline]`، `backup`،
+`verify-backup`، `create-admin`، `seed-base`، `seed-permissions`،
+`hardening`، `check-env`، `gen-secret`.
 
 ## اجرای محلی
 
 ```bash
-# زیرساخت dev (پستگرس/ردیس/مینیو) — از afagh-next:
-cd ../afagh-next && docker compose -p afagh-dev up -d
+# کل پشته (پیشنهادی):
+docker compose up -d --build        # از ریشهٔ ریپو → http://127.0.0.1:8090/app/
 
-# سرویس Go:
-cd ../backend-go
+# فقط بک‌ند روی هاست:
 go build -o backend-go-dev ./cmd/afagh
 DATABASE_URL='postgres://afagh:afagh@127.0.0.1:5432/afagh_db' \
-REDIS_URL='redis://127.0.0.1:6380' \
-PORT=8091 \
-AFAGH_SPA_DIST=../frontend-react/dist \
-./backend-go-dev
+PORT=8091 AFAGH_SPA_DIST=../frontend-react/dist ./backend-go-dev
 
-# تست:
 go test ./...
 ```
 
 ## ساختار
 
 ```
-cmd/afagh/          نقطهٔ شروع
-internal/config/    ENVها (همان قرارداد afagh-next، fail-closed در production)
-internal/logger/    لاگر JSON
+cmd/afagh/          نقطهٔ شروع سرویس
+cmd/migrator/       migrator و ابزارهای اپراتور
+migrations/         SQLهای نسخه‌دار + journal + پچ‌ها + hardening + کاتالوگ مجوزها
+internal/config/    ENVها (fail-closed در production)
+internal/edge/      لبهٔ مسیریابی + سرو SPA
+internal/migrator/  منطق migrator/seed/hardening/backup/create-admin
 internal/db/        دو استخر pgx (مالک + RLS) با withUserRls
-internal/session/   سشن مشترک با Next (sha256، dual-read کوکی)
-internal/httpapi/   هندلرهای /api/v2 (health، session)
+internal/session/   سشن (sha256، dual-read کوکی)
+internal/httpapi/   هندلرهای /api/v2
 internal/middleware/ هدرهای امنیتی، CSRF، لاگ دسترسی/ریکاوری
-internal/edge/      لبهٔ مسیریابی strangler + سرو SPA
 ```

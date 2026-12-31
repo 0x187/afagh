@@ -1,0 +1,26 @@
+# ═══ Afagh migrator image (Go) — replaces the afagh-next migrator stage ═══
+# Runs the six fail-closed steps: backup → versioned migrations → patches →
+# seed → saham codes → hardening/RLS → verify backup. Migrations, patches,
+# hardening SQL and the permissions catalog are embedded in the binary
+# (backend-go/migrations), so the image carries no Node and no Next files.
+# postgresql16-client provides pg_dump/pg_restore for the backup steps.
+FROM golang:1.27-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/afagh-migrator ./cmd/migrator
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates tzdata postgresql16-client \
+ && addgroup -g 10001 afaghmig \
+ && adduser -D -H -u 10001 -G afaghmig afaghmig \
+ && mkdir -p /backups /secrets \
+ && chown afaghmig:afaghmig /backups /secrets
+COPY --from=build /out/afagh-migrator /usr/local/bin/afagh-migrator
+USER afaghmig
+ENV NODE_ENV=production \
+    AFAGH_REQUIRE_BACKUP=1 \
+    AFAGH_BACKUP_DIR=/backups
+WORKDIR /home/afaghmig
+ENTRYPOINT ["afagh-migrator"]

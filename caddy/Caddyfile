@@ -1,31 +1,26 @@
 # HTTPS خودکار با Let's Encrypt — دامنه از متغیر DOMAIN خوانده می‌شود
 {$DOMAIN} {
 	encode zstd gzip
-	# پیش‌فرض Next؛ برای لبهٔ Go: AFAGH_EDGE_UPSTREAM=backend-go:8090
-	reverse_proxy {$AFAGH_EDGE_UPSTREAM:app:8080}
+	# لبهٔ Go تنها ورودی عمومی است (Go-only)
+	reverse_proxy {$AFAGH_EDGE_UPSTREAM:backend-go:8090}
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
-		# سیاست قاب/ضدکلیک‌جکینگ (هماهنگ و صریح با next.config.mjs در هر دو لایه اعمال می‌شود):
+		# سیاست قاب/ضدکلیک‌جکینگ (در هر دو لایه اعمال می‌شود):
 		# قاب‌بندی فقط هم‌مبدأ مجاز است. جاسازی cross-origin از دامنهٔ واسط یا هر دامنهٔ خارجی
 		# عمداً بسته است؛ بازکردنش نیازمند تغییر هماهنگ در Caddy و next.config.mjs همراه با
 		# allow-list صریح است (هرگز wildcard `*` نه در frame-ancestors و نه در X-Frame-Options).
 		X-Frame-Options "SAMEORIGIN"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		# حذف هدر Server که توسط سرور بالادستی (Next.js/Reverse Proxy) ارسال میشود تا اطلاعات بنر سرور افشا نشود
+		# حذف هدر Server بالادستی تا اطلاعات بنر سرور افشا نشود
 		-Server
 
 		# --- Content-Security-Policy ---
-		# این برنامه بر پایه Next.js 16 (App Router) است و هنوز CSP مبتنی بر nonce برای آن پیادهسازی نشده است.
-		# Next.js در حالت App Router اسکریپتهای inline (برای hydration و bootstrap دادهها) و همچنین استایلهای inline
-		# تزریقشده را در HTML قرار میدهد؛ بنابراین تا زمانی که CSP غیرceمحور (nonce-based) پیاده نشود، باید
-		# 'unsafe-inline' در script-src مجاز باشد، در غیر این صورت بارگذاری برنامه کاملاً شکسته میشود.
-		# نکته امنیتی: 'unsafe-inline' ریسک XSS را افزایش میدهد، اما چون default-src و connect-src روی 'self' قفل
-		# شدهاند و object-src 'none' است و frame-ancestors 'self' دارد، سطح حمله محدود میماند.
-		# برنامه QR را بهصورت SVG با dangerouslySetInnerHTML رندر میکند و تصاویر را از blob:/data: میخواند؛
-		# به همین دلیل img-src شامل data: و blob: شده است. همهچیز same-origin سرو میشود.
-		# توجه: این هدر CSP بالادستی (next.config.mjs) را بازنویسی می‌کند؛ هر دو CSP باید
-		# `frame-ancestors 'self'` داشته باشند تا سیاست قاب بین لایه‌ها واگرا نشود.
+		# SPA ری‌اکت اسکریپت/استایل inline دارد؛ تا CSP مبتنی بر nonce پیاده نشود
+		# 'unsafe-inline' در script-src لازم است. default-src و connect-src روی
+		# 'self' قفل‌اند و object-src 'none' و frame-ancestors 'self' است.
+		# QR به‌صورت SVG و تصاویر از blob:/data: خوانده می‌شوند؛ img-src شامل
+		# data: و blob: است. همه‌چیز same-origin سرو می‌شود.
 		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
 
 		# --- Permissions-Policy ---

@@ -3,7 +3,6 @@ package edge
 import (
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +10,6 @@ import (
 
 const tagAPI = "API"
 const tagSPA = "SPA"
-const tagNext = "NEXT"
 
 func handler(tag string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -19,26 +17,20 @@ func handler(tag string) http.Handler {
 	})
 }
 
-// TestRootDispatch isolates the edge routing with a fake Next server
-// (it never connects to the host's real port 8080).
+// TestRootDispatch isolates the edge routing: owned API prefixes reach the
+// API, everything else falls back to the SPA (Go-only; no Next proxy).
 func TestRootDispatch(t *testing.T) {
-	nextSrv := httptest.NewServer(handler(tagNext))
-	defer nextSrv.Close()
-	nextURL, err := url.Parse(nextSrv.URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := Root([]string{"/api/v2", "/app"}, handler(tagAPI), handler(tagSPA), "", nextURL, nil)
+	h := Root([]string{"/api/v2", "/app"}, handler(tagAPI), handler(tagSPA), "", nil)
 
 	cases := []struct{ path, want string }{
 		{"/api/v2/health", tagAPI},
 		{"/api/v2/session", tagAPI},
 		{"/app/", tagSPA},
 		{"/app/student/enroll", tagSPA},
-		{"/login", tagNext},
-		{"/student", tagNext},
-		{"/api/health", tagNext}, // the old health still belongs to Next
-		{"/", tagNext},
+		{"/login", tagSPA},
+		{"/student", tagSPA},
+		{"/api/health", tagSPA},
+		{"/", tagSPA},
 	}
 	for _, tc := range cases {
 		t.Run(tc.path, func(t *testing.T) {
@@ -57,10 +49,7 @@ func TestSPAFallback(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, "index.html"), []byte("INDEX"), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, "assets", "app.js"), []byte("JS"), 0o644)
 
-	nextSrv := httptest.NewServer(handler(tagNext))
-	defer nextSrv.Close()
-	nextURL, _ := url.Parse(nextSrv.URL)
-	h := Root([]string{"/app"}, nil, nil, dir, nextURL, nil)
+	h := Root([]string{"/app"}, nil, nil, dir, nil)
 
 	// client route → index.html
 	w := httptest.NewRecorder()
@@ -88,14 +77,13 @@ func TestSPAFallback(t *testing.T) {
 	}
 }
 
-// TestGoOnlyNoUpstream — with a nil Next upstream (post-retirement mode),
-// non-owned paths fall back to the static SPA instead of proxying.
+// TestGoOnlyNoUpstream — non-owned paths fall back to the static SPA.
 func TestGoOnlyNoUpstream(t *testing.T) {
 	dir := t.TempDir()
 	_ = os.WriteFile(filepath.Join(dir, "index.html"), []byte("INDEX"), 0o644)
 	_ = os.WriteFile(filepath.Join(dir, "verify.js"), []byte("JS"), 0o644)
 
-	h := Root([]string{"/api/v2", "/app"}, handler(tagAPI), nil, dir, nil, nil)
+	h := Root([]string{"/api/v2", "/app"}, handler(tagAPI), nil, dir, nil)
 
 	// public client route at the root → index.html
 	w := httptest.NewRecorder()
@@ -141,7 +129,7 @@ func TestIsAPIPath(t *testing.T) {
 	}
 }
 
-// Go-only with the full documented prefix set: public root pages and PWA
+// With the full documented prefix set: public root pages and PWA
 // files fall back to the SPA dist, legacy payment/SSO API prefixes reach
 // the Go API (prefix stripped), and a foreign-Referer gateway callback GET
 // is not CSRF-blocked while a foreign-Referer POST still is.
@@ -153,7 +141,7 @@ func TestGoOnlyFullPrefixes(t *testing.T) {
 	api := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("API:" + r.URL.Path))
 	})
-	h := Root(owned, api, nil, dir, nil, nil)
+	h := Root(owned, api, nil, dir, nil)
 
 	cases := []struct{ path, want string }{
 		{"/", "INDEX"},

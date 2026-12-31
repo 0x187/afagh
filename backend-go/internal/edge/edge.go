@@ -1,20 +1,17 @@
-// ═══ Strangler routing edge ═══
+// ═══ Routing edge (Go-only) ═══
 //
-// The Go service becomes the traffic entry point (Caddy → Go):
-//   - owned routes (AFAGH_OWNED_PREFIXES prefixes: default /api/v2 and /app)
+// The Go service is the traffic entry point (Caddy → Go):
+//   - owned routes (AFAGH_OWNED_PREFIXES; default = config.GoOnlyOwnedPrefixes)
 //     → /api/* prefix: the service's own API (gin) + security headers + CSRF
 //     → the rest         : SPA — proxy to AFAGH_SPA_UPSTREAM (dev/Vite) or
 //     AFAGH_SPA_DIST files with fallback to index.html
-//   - anything else → proxy to Next.js (AFAGH_NEXT_UPSTREAM) preserving Host
+//   - anything else → SPA fallback (public pages live at the root)
 //
-// Switching each module in production = adding a prefix to AFAGH_OWNED_PREFIXES
-// with no Caddy change and no downtime.
+// Next.js was removed on 2026-12-31; there is no upstream proxy anymore.
 package edge
 
 import (
 	"net/http"
-	"net/http/httputil"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -47,18 +44,9 @@ func IsAPIPath(owned []string, p string) bool {
 }
 
 // Root builds the full root handler (routing + security headers + CSRF + logging).
-// When nextUpstream is nil (AFAGH_NEXT_UPSTREAM="" — Next.js retired), non-owned
-// paths fall back to the SPA (public pages live at the root) instead of proxying.
-func Root(owned []string, api http.Handler, spa http.Handler, spaDist string, nextUpstream *url.URL, extraOrigins []string) http.Handler {
-	var next http.Handler
-	if nextUpstream != nil && nextUpstream.Host != "" {
-		next = &httputil.ReverseProxy{Rewrite: func(req *httputil.ProxyRequest) {
-			req.SetURL(nextUpstream)
-			req.Out.Host = nextUpstream.Host
-		}}
-	}
-
-	// Go-only fallback for non-owned paths: SPA proxy (dev) or static dist.
+// Non-owned paths fall back to the SPA (public pages live at the root).
+func Root(owned []string, api http.Handler, spa http.Handler, spaDist string, extraOrigins []string) http.Handler {
+	// Fallback for non-owned paths: SPA proxy (dev) or static dist.
 	var fallback http.Handler
 	switch {
 	case spa != nil:
@@ -85,8 +73,6 @@ func Root(owned []string, api http.Handler, spa http.Handler, spaDist string, ne
 		prefix, ok := IsOwned(owned, req.URL.Path)
 		if !ok {
 			switch {
-			case next != nil:
-				next.ServeHTTP(w, req)
 			case fallback != nil:
 				middleware.SecurityHeaders(fallback).ServeHTTP(w, req)
 			default:
@@ -97,8 +83,8 @@ func Root(owned []string, api http.Handler, spa http.Handler, spaDist string, ne
 		if strings.HasPrefix(prefix, "/api/") {
 			// External callbacks (payment gateway / gov SSO) arrive as GET
 			// redirects from a foreign Referer and carry their own proof
-			// (gateway verify / signed state); Next exempts them from CSRF
-			// too. Everything else: CSRF before any write — port of assertCsrf.
+			// (gateway verify / signed state). Everything else: CSRF before any
+			// write — port of assertCsrf.
 			if !isExternalCallback(req) && !middleware.AssertSameOrigin(w, req, extraOrigins) {
 				return
 			}

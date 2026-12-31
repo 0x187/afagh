@@ -4,10 +4,8 @@
 #  ۱) در فایل .env بگذارید:
 #         DOMAIN=edu.example.ac.ir
 #         AFAGH_PUBLIC_BASE_URL=https://edu.example.ac.ir
-#     ⚠ APP_BIND پیش‌فرض 127.0.0.1 است؛ پس اپ مستقیم از اینترنت باز نیست و
-#       فقط از طریق همین Caddy (روی ۸۰/۴۴۳) در دسترس است. برای پورت دیگر: APP_PORT=9090
-#       (پیش‌فرض ۸۰۸۰). فقط اگر خودتان TLS/پروکسی را جای دیگری مدیریت می‌کنید
-#       APP_BIND=0.0.0.0 بگذارید.
+#     ⚠ BACKEND_GO_BIND پیش‌فرض 127.0.0.1 است؛ پس اپ مستقیم از اینترنت باز نیست و
+#       فقط از طریق همین Caddy (روی ۸۰/۴۴۳) در دسترس است.
 #  ۲) اجرا:
 #         docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
 #     یا:  make up-https
@@ -22,8 +20,8 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?متغیر DOMAIN را در .env تعریف کنید}
-      # app:8080 = Next (پیش‌فرض) | backend-go:8090 = لبهٔ Go (strangler/فقط-Go)
-      AFAGH_EDGE_UPSTREAM: ${AFAGH_EDGE_UPSTREAM:-app:8080}
+      # لبهٔ Go تنها ورودی عمومی است (Go-only)
+      AFAGH_EDGE_UPSTREAM: ${AFAGH_EDGE_UPSTREAM:-backend-go:8090}
     ports:
       - '80:80'
       - '443:443'
@@ -33,7 +31,6 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - app
       - backend-go
 
 volumes:

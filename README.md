@@ -1,36 +1,27 @@
 # سامانه جامع آموزشی دانشگاه آفاق
 
-> **وضعیت فعلی (۲۰۲۶-۱۱-۰۱):** بازنویسی کامل بک‌ند **Go** (`backend-go/`) و فرانت **React** (`frontend-react/`) با الگوی strangler انجام شده است — نقشهٔ مستندات: [`docs/README.md`](docs/README.md) · وضعیت: [`docs/REWRITE-STATUS.md`](docs/REWRITE-STATUS.md) · راهنمای توسعه: [`docs/ENGINEERING-GUIDE.md`](docs/ENGINEERING-GUIDE.md)
+> **وضعیت فعلی (2026-12-31):** سامانه **Go-only** است — بک‌ند **Go** (`backend-go/`)، فرانت **React** (`frontend-react/`) و migrator هم Go است؛ Next از ریپو حذف شد. سند تصمیم و مسیر سینک آینده: [`docs/GO-ONLY-2026-12-31.md`](docs/GO-ONLY-2026-12-31.md) · نقشهٔ مستندات: [`docs/README.md`](docs/README.md) · راهنمای توسعه: [`docs/ENGINEERING-GUIDE.md`](docs/ENGINEERING-GUIDE.md)
 
-پروژهٔ کامل یک سیستم دانشگاهی مدرن در دو نسل — هر دو از یک طراحی واحد (سند اصلی) پیاده‌سازی شده‌اند و E2E تست‌اند:
-
-| | مسیر | پشته | توضیح |
-|---|---|---|---|
-| **کالبد مدرن** | [`afagh-next/`](afagh-next/README.md) | Next.js 14 + PostgreSQL + Drizzle + Redis + MinIO | سه داشبورد ایزوله، امضای الکترونیک، اتاق انتظار Redis، RLS کامل، Object Storage |
+| مسیر | پشته | توضیح |
+|---|---|---|
+| `backend-go/` | Go + PostgreSQL + Redis + MinIO | لبهٔ مسیریابی، API، migrator و مایگریشن‌های تعبیه‌شده |
+| `frontend-react/` | React + Vite | SPA داشبوردها و صفحات عمومی |
 
 ## شروع سریع
-
-```bash
-./install.sh    # نقش‌ها + ۷۳ جدول + RLS + دادهٔ دمو + Redis + بیلد
-./start.sh      # کالبد روی :8080
-```
 
 **استقرار پروداکشن با Docker (پیشنهادی):**
 
 ```bash
-docker compose up -d --build     # یا: make up   → http://SERVER_IP:8080
+sudo ./deploy-debian.sh          # سرور تازهٔ Debian: نصب داکر + رمزهای تصادفی + استقرار
+# یا دستی:
+make env                         # ساخت .env — رمزهای CHANGE_ME را عوض کنید
+make up                          # → http://127.0.0.1:8090/app/
+make admin                       # ساخت مدیر اولیه (رمز تصادفی + تغییر اجباری)
 make up-https                    # اختیاری: پشت Caddy با HTTPS خودکار (DOMAIN در .env)
-sudo ./deploy-debian.sh          # سرور تازهٔ Debian 13: نصب داکر + رمزهای تصادفی + استقرار
 ```
 
-**نصب توسعه با Docker (ویندوز / لینوکس / مک):**
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install-docker.ps1 -WithDemoData   # ویندوز
-./install-docker.sh --with-demo-data                                          # لینوکس/مک
-```
-
-جزئیات کامل: [`INSTALL.md`](INSTALL.md)
+**ویندوز:** `afagh.cmd` (دابل‌کلیک) — جزئیات: [`RUN-WINDOWS.md`](RUN-WINDOWS.md)
+**جزئیات کامل نصب:** [`INSTALL.md`](INSTALL.md)
 
 ## انتقال داده از سرورهای قدیمی
 
@@ -95,11 +86,7 @@ powershell -ExecutionPolicy Bypass -File .\install-docker.ps1 -WithDemoData   # 
 پنل مدیریت، با یک **رمز یکبارمصرف تصادفی** ایجاد می‌شوند که فقط یک‌بار (در فایل اعتبارنامه با
 مجوز `۰۶۰۰`) به مدیر/اپراتور نشان داده می‌شود و در **اولین ورود، تغییر رمز اجباری** است.
 
-| نقش | شناسهٔ ورود (کد ملی) | مقصد |
-|---|---|---|
-| مدیر | 0000000001 | `/admin` — کارتابل + حقوق + بایگانی |
-| استاد | 0011111111 | `/professor` — کلاس‌ها + امضای الکترونیک |
-| دانشجو | 31412001 | `/student` — کارنامه + انتخاب واحد |
+مدیر اولیه با `make admin` ساخته می‌شود (کد ملی پیش‌فرض `1000000001`، رمز تصادفی در فایل اعتبارنامهٔ ۰۶۰۰، تغییر اجباری در اولین ورود). حساب دمو با رمز ثابت وجود ندارد.
 
 ## قابلیت‌های شاخص
 

@@ -24,16 +24,16 @@ env: ## ساخت فایل .env از روی نمونه (در صورت نبود)
 	@echo "⚠ سه سکرت POSTGRES_PASSWORD / AFAGH_APP_DB_PASSWORD / MINIO_ROOT_PASSWORD را از CHANGE_ME_* به مقادیر تصادفی تغییر دهید"
 
 # P0-1: fail-fast روی سکرت‌های ناامن پیش از بالا آوردن سامانه.
-# سیاست از یک جای واحد خوانده می‌شود: afagh-next/scripts/lib/secret-policy.mjs
+# سیاست از یک جای واحد خوانده می‌شود: backend-go/internal/migrator (secretpolicy.go)
 # (طول حداقل، مقدار نمونه، پیش‌فرض‌های ضعیفِ شناخته‌شده). گیت CI هم همین را می‌زند.
 # توسعهٔ محلی: ALLOW_WEAK_SECRETS=1 make up
 check-env: env ## بررسی سکرت‌های .env (سیاست پروداکشن — fail-fast)
-	@node afagh-next/scripts/lib/secret-policy.mjs --check .env
+	@$(DC) run --rm --no-deps migrator check-env
 
 
 up: check-env ## بالا آوردن کل سامانه (بیلد در صورت نیاز)
 	$(DC) up -d --build
-	@echo "✓ سامانه روی http://localhost:$${APP_PORT:-8080} در حال اجراست (bind: $${APP_BIND:-127.0.0.1})"
+	@echo "✓ سامانه روی http://localhost:$${BACKEND_GO_PORT:-8090}/app/ در حال اجراست (bind: $${BACKEND_GO_BIND:-127.0.0.1})"
 
 up-https: check-env ## اجرا پشت Caddy با HTTPS خودکار (نیازمند DOMAIN در .env)
 	$(DC) $(HTTPS) up -d --build
@@ -47,8 +47,8 @@ mem: ## گزارش حافظه/swap سرور + سقف هیپ پیشنهادی ب�
 swap: ## ساخت swap برای بیلد روی سرور کم‌حافظه (رفع «exit code: 137»)
 	sudo bash scripts/ensure-build-memory.sh
 
-build-lowmem: ## بیلد با هیپ ۱۵۳۶ مگابایت — سرور ۲ گیگی (اول make swap)
-	NODE_MAX_OLD_SPACE=1536 $(DC) build
+build-lowmem: ## بیلد کم‌حافظه (Go-only؛ بیلد سبک است)
+	$(DC) build
 
 rebuild: ## ساخت ایمیج‌ها بدون کش و اجرای مجدد
 	$(DC) build --no-cache
@@ -61,10 +61,10 @@ stop: ## خاموش کردن موقت سرویس‌ها
 	$(DC) stop
 
 restart: ## ری‌استارت سرویس وب
-	$(DC) restart app
+	$(DC) restart backend-go
 
 logs: ## لاگ زندهٔ سرویس وب
-	$(DC) logs -f --tail=100 app
+	$(DC) logs -f --tail=100 backend-go
 
 logs-all: ## لاگ زندهٔ همهٔ سرویس‌ها
 	$(DC) logs -f --tail=50
@@ -74,21 +74,21 @@ ps: ## وضعیت سرویس‌ها
 
 health: ## بررسی سلامت سامانه
 	@$(DC) ps
-	@echo -n "  HTTP /login → "; curl -s -o /dev/null -w "%{http_code}\n" http://$${APP_BIND:-127.0.0.1}:$${APP_PORT:-8080}/login
+	@echo -n "  HTTP /api/v2/health → "; curl -s -o /dev/null -w "%{http_code}\n" http://$${BACKEND_GO_BIND:-127.0.0.1}:$${BACKEND_GO_PORT:-8090}/api/v2/health
 
 migrate: ## اجرای دوبارهٔ مهاجرت دیتابیس (بعد از تغییر schema) + تازه‌سازی کلیدهای scheduler
 	$(DC) run --rm migrator
 	$(DC) restart scheduler
 
 backup: ## پشتیبان فشرده + امضای sha256 + کپی خودکار به میزبان/خارج از سرور
-	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups -e AFAGH_BACKUP_KEEP=$${AFAGH_BACKUP_KEEP:-14} migrator node scripts/backup-db.mjs
+	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups -e AFAGH_BACKUP_KEEP=$${AFAGH_BACKUP_KEEP:-14} migrator backup
 	@$(MAKE) --no-print-directory backup-offsite
 
 verify-backup: ## راستی‌آزمایی آخرین پشتیبان (sha256 + pg_restore --list)
-	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator node scripts/verify-backup.mjs
+	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator verify-backup
 
 drill: ## DR drill: بازگردانی پشتیبان در دیتابیس موقت + مقایسهٔ ردیف‌ها و RLS
-	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator node scripts/verify-backup.mjs --restore-db afagh_drill
+	$(DC) run --rm --no-deps -e AFAGH_BACKUP_DIR=/backups migrator verify-backup --restore-db afagh_drill
 
 copy-backups-to-host: ## کپی پشتیبان‌ها از volume به دیسک میزبان (برای NAS/آفلاین)
 	@mkdir -p $${DEST:-backups}
@@ -121,7 +121,7 @@ backup-offsite: copy-backups-to-host ## کپی به میزبان + rsync/scp ب�
 restore: ## بازگردانی پشتیبانِ plain SQL:  make restore FILE=backups/afagh_....sql
 	@test -n "$(FILE)" || (echo "استفاده: make restore FILE=backups/afagh_....sql" ; exit 1)
 	$(DC) exec -T postgres psql -v ON_ERROR_STOP=1 -U afagh -d afagh_db < $(FILE)
-	@echo "✓ بازگردانی انجام شد — پس از آن make verify-backup و ری‌استارت app را بزنید"
+	@echo "✓ بازگردانی انجام شد — پس از آن make verify-backup و ری‌استارت backend-go را بزنید"
 
 restore-dump: ## بازگردانی پشتیبان فشرده (dump):  make restore-dump FILE=backups/afagh_....dump
 	@test -n "$(FILE)" || (echo "استفاده: make restore-dump FILE=backups/afagh_....dump" ; exit 1)
@@ -129,7 +129,7 @@ restore-dump: ## بازگردانی پشتیبان فشرده (dump):  make rest
 	@echo "✓ بازگردانی dump انجام شد"
 
 admin: ## ساخت/چرخش حساب مدیر اولیه (رمز تصادفی + تغییر اجباری در اولین ورود)
-	$(DC) run --rm --no-deps -e AFAGH_CREDENTIAL_FILE=/backups/.afagh-admin-credential migrator node scripts/create-admin.mjs --show
+	$(DC) run --rm --no-deps -e AFAGH_CREDENTIAL_FILE=/backups/.afagh-admin-credential migrator create-admin --show
 
 psql: ## کنسول تعاملی PostgreSQL
 	$(DC) exec postgres psql -U afagh -d afagh_db
@@ -138,7 +138,7 @@ redis-cli: ## کنسول تعاملی Redis (با رمزِ REDIS_PASSWORD داخ
 	$(DC) exec redis sh -c 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning'
 
 shell: ## ورود به کانتینر سرویس وب
-	$(DC) exec app sh
+	$(DC) exec backend-go sh
 
 update: ## گرفتن آخرین کد، بیلد مجدد و ری‌استارت
 	git pull --ff-only
