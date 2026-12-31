@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { faNumber, toEnDigits } from '@/lib/fa';
 import {
   addDeskCheque, addDeskDiscount, addDeskLoan, addDeskSponsorship,
-  chargeDeskFormula, clearDeskCheque, deleteDeskCheque, deleteDeskDiscount,
+  chargeDeskFormula, chargeSpecialTerm, clearDeskCheque, previewSpecialTerm, deleteDeskCheque, deleteDeskDiscount,
   deleteDeskLoan, deleteDeskSponsorship, getDeskManage, reviewDeskLoan,
   setDeskChequeStatus, setDeskDiscountStatus, setDeskLoanStatus,
   setDeskSponsorshipStatus, type DeskManage,
@@ -639,6 +639,12 @@ function FormulaTab({ m, busy, act, confirmAct }: TabProps) {
   const [ledgerType, setLedgerType] = useState('CHARGE');
   const [ledgerAmount, setLedgerAmount] = useState('');
   const [ledgerDesc, setLedgerDesc] = useState('');
+  const specialQ = useQuery({
+    queryKey: ['special-term', m.studentId, termId],
+    queryFn: () => previewSpecialTerm(m.studentId, Number(termId)),
+    enabled: !!termId,
+  });
+  const special = specialQ.data?.preview;
   const f = m.formula?.formulaId ? m.formula : null;
   const en = m.enhanced;
   const showEnhanced = en && (en.fixedCoefficient !== 1 || en.variableCoefficient !== 1
@@ -697,6 +703,22 @@ function FormulaTab({ m, busy, act, confirmAct }: TabProps) {
           <Button type="submit" size="sm" disabled={busy || !termId}>شارژ فرمولی</Button>
         </div>
       </form>
+      {special?.special && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">
+          <h4 className="mb-1 font-black text-amber-900">
+            وضعیت ویژهٔ نیمسال: «{special.special.statusTitle}»
+            {special.exempt ? ' — معاف از سیستم شهریه (مبلغ صورتحساب صفر)' : ''}
+          </h4>
+          <p>{special.special.note}</p>
+          <p className="mt-1">مبلغ فرمول: <b className="tabular-nums">
+            {faNumber(special.special.charge.total)} ریال</b></p>
+          <Button type="button" size="sm" className="mt-2" disabled={busy || !termId}
+            onClick={() => confirmAct('فاکتور وضعیت ویژه در دفتر مالی صادر/به‌روز شود؟',
+              () => chargeSpecialTerm(m.studentId, Number(termId)))}>
+            صدور فاکتور وضعیت ویژه
+          </Button>
+        </div>
+      )}
       <form className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-4"
         onSubmit={(e) => {
           e.preventDefault();

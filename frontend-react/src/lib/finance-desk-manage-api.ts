@@ -105,3 +105,17 @@ export const deleteDeskLoan = (id: number) => post('/admin/finance/desk/loan/del
 export const chargeDeskFormula = (studentId: number, termId: number) =>
   apiPost<{ ok: true; amount: number }>('/admin/finance/desk/charge-formula',
     { studentId, termId });
+
+export type SpecialTermPreview = {
+  special: {
+    kind: string; statusTitle: string; note: string;
+    charge: { fixed: number; variable: number; total: number; formula: string };
+  } | null;
+  exempt: boolean;
+};
+export const previewSpecialTerm = (studentId: number, termId: number) =>
+  apiPost<{ ok: true; preview: SpecialTermPreview }>('/admin/finance/desk/special-term/preview',
+    { studentId, termId });
+export const chargeSpecialTerm = (studentId: number, termId: number) =>
+  apiPost<{ ok: true; amount: number; exempt: boolean }>('/admin/finance/desk/special-term/charge',
+    { studentId, termId });

@@ -31,6 +31,8 @@ func (a *AdminAPI) registerFinanceDeskManage(r gin.IRouter) {
 	r.POST("/admin/finance/desk/loan/review", a.deskLoanReview)
 	r.POST("/admin/finance/desk/loan/delete", a.deskLoanDelete)
 	r.POST("/admin/finance/desk/charge-formula", a.deskChargeFormula)
+	r.POST("/admin/finance/desk/special-term/preview", a.deskSpecialPreview)
+	r.POST("/admin/finance/desk/special-term/charge", a.deskSpecialCharge)
 }
 
 func (a *AdminAPI) deskManage(c *gin.Context) {
@@ -246,4 +248,38 @@ func (a *AdminAPI) deskChargeFormula(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "amount": amount})
+}
+
+func (a *AdminAPI) deskSpecialPreview(c *gin.Context) {
+	user := a.requireFinance(c)
+	if user == nil {
+		return
+	}
+	body, ok := bindWaveC[admin.ChargeByFormulaInput](a, c)
+	if !ok {
+		return
+	}
+	res, err := a.Svc.PreviewSpecialTermCharge(c.Request.Context(), user, a.uniCookie(c), body.StudentID, body.TermID)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "preview": res})
+}
+
+func (a *AdminAPI) deskSpecialCharge(c *gin.Context) {
+	user := a.requireFinance(c)
+	if user == nil {
+		return
+	}
+	body, ok := bindWaveC[admin.ChargeByFormulaInput](a, c)
+	if !ok {
+		return
+	}
+	amount, exempt, err := a.Svc.ChargeSpecialTerm(c.Request.Context(), user, a.uniCookie(c), body.StudentID, body.TermID)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "amount": amount, "exempt": exempt})
 }

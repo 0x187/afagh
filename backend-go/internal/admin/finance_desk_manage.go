@@ -521,8 +521,8 @@ func fixedCapTx(ctx context.Context, tx pgx.Tx, studentID, termID int64, exclude
 	_ = tx.QueryRow(ctx, `
 		select coalesce(sum(amount),0)::float8 from student_ledger
 		 where "studentId" = $1 and "termId" = $2
-		   and "transactionType" in ('TUITION_CHARGE','CHARGE') and amount > 0`,
-		studentID, termID).Scan(&charges)
+		   and "transactionType" = any($3) and amount > 0`,
+		studentID, termID, finance.DebtLedgerTypes).Scan(&charges)
 	var d, sp float64
 	_ = tx.QueryRow(ctx, `
 		select coalesce(sum(amount),0)::float8 from student_discounts
@@ -1317,25 +1317,67 @@ func (s *Service) ChargeByFormula(ctx context.Context, user *session.User, cooki
 	if amount <= 0 || amount > money.MaxRials || float64(amount) != calc.Total {
 		return 0, errors.New("مبلغ محاسبه‌شده نامعتبر است")
 	}
-	tx, err := s.DB.Pool.Begin(ctx)
+	var settings tuition.Settings
+	if s.Store != nil {
+		settings = s.Store
+	}
+	charged, _, err := tuition.New(s.DB.Pool, settings).ChargeTermTuitionWithOptions(ctx, in.StudentID, in.TermID, true, tuition.ChargeOptions{
+		ReferenceID:  &formulaID,
+		FormulaTitle: *calc.FormulaTitle,
+		ActorUserID:  &user.ID,
+		AuditAction:  "FINANCE_TUITION_CHARGED_BY_FORMULA",
+	})
 	if err != nil {
 		return 0, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-	var ledgerID int64
-	if err := tx.QueryRow(ctx, `
-		insert into student_ledger ("universityId","studentId","termId","transactionType",amount,description,"referenceId")
-		values ($1,$2,$3,'TUITION_CHARGE',$4,$5,$6) returning id`,
-		uniID, in.StudentID, in.TermID, amount,
-		fmt.Sprintf("شهریه بر اساس فرمول «%s»", *calc.FormulaTitle), formulaID).Scan(&ledgerID); err != nil {
-		return 0, err
-	}
-	if err := s.writeAdminAuditTx(ctx, tx, user.ID, "FINANCE_TUITION_CHARGED", "student_ledger", ledgerID,
-		auditJSON(map[string]any{"studentId": in.StudentID, "amount": amount, "formulaId": formulaID, "termId": in.TermID})); err != nil {
-		return 0, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
-	}
+	amount = int64(math.Round(charged))
 	return amount, nil
+}
+
+// ── Leave/withdrawal special-term charge ──
+
+type SpecialTermPreview struct {
+	Special *tuition.SpecialTermCharge `json:"special"`
+	Exempt  bool                       `json:"exempt"`
+}
+
+func (s *Service) tuitionEngine() *tuition.Engine {
+	var settings tuition.Settings
+	if s.Store != nil {
+		settings = s.Store
+	}
+	return tuition.New(s.DB.Pool, settings)
+}
+
+func (s *Service) PreviewSpecialTermCharge(ctx context.Context, user *session.User, cookie string, studentID, termID int64) (*SpecialTermPreview, error) {
+	if _, err := s.requireStudentUni(ctx, user, cookie, studentID); err != nil {
+		return nil, err
+	}
+	eng := s.tuitionEngine()
+	special := eng.ResolveSpecialTermCharge(ctx, studentID, termID)
+	exempt := false
+	if special != nil {
+		var mode *string
+		_ = s.DB.Pool.QueryRow(ctx, `select "studyingMode" from students where id = $1`, studentID).Scan(&mode)
+		modes := []tuition.CourseModeRow{}
+		if rows, err := s.DB.Pool.Query(ctx, `select code, "appliesTuition"::float8 from course_modes`); err == nil {
+			for rows.Next() {
+				var m tuition.CourseModeRow
+				if rows.Scan(&m.Code, &m.AppliesTuition) == nil {
+					modes = append(modes, m)
+				}
+			}
+			rows.Close()
+		}
+		exempt = !tuition.TuitionAppliesForMode(mode, modes)
+	}
+	return &SpecialTermPreview{Special: special, Exempt: exempt}, nil
+}
+
+func (s *Service) ChargeSpecialTerm(ctx context.Context, user *session.User, cookie string, studentID, termID int64) (float64, bool, error) {
+	if _, err := s.requireStudentUni(ctx, user, cookie, studentID); err != nil {
+		return 0, false, err
+	}
+	charged, _, exempt, err := s.tuitionEngine().ChargeLeaveWithdrawalTuition(ctx, studentID, termID, &user.ID)
+	return charged, exempt, err
 }

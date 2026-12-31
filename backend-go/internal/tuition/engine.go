@@ -404,14 +404,44 @@ func (e *Engine) ComputeTermTuition(ctx context.Context, studentID, termID int64
 	return out, nil
 }
 
-// ChargeTermTuition charges the computed tuition into the financial ledger (idempotent via
-// referenceId=termId and type TUITION_CHARGE; row lock + unique partial backstop).
+// ChargeOptions mirrors upstream chargeTermTuition opts.
+type ChargeOptions struct {
+	ReferenceID  *int64
+	FormulaTitle string
+	ActorUserID  *int64
+	AuditAction  string
+	// AmountOverride/DescriptionOverride: special-term (leave/withdrawal)
+	// charges computed by the leave module; nil = normal computed tuition.
+	AmountOverride      *float64
+	DescriptionOverride string
+}
+
 func (e *Engine) ChargeTermTuition(ctx context.Context, studentID, termID int64, includeFixed bool) (float64, float64, error) {
+	return e.ChargeTermTuitionWithOptions(ctx, studentID, termID, includeFixed, ChargeOptions{})
+}
+
+// ChargeTermTuitionWithOptions charges into the ledger atomically:
+// INSERT ... ON CONFLICT on the partial unique index (upstream F2 — catching
+// 23505 inside a transaction aborts it with 25P02).
+func (e *Engine) ChargeTermTuitionWithOptions(ctx context.Context, studentID, termID int64, includeFixed bool, opts ChargeOptions) (float64, float64, error) {
+	// Leave/withdrawal: the defined formula is the single invoice source;
+	// withdrawal without a rule never falls back to a normal charge.
+	if opts.AmountOverride == nil && e.GetSpecialTermStatus(ctx, studentID, termID) != nil {
+		special := e.ResolveSpecialTermCharge(ctx, studentID, termID)
+		if special == nil {
+			return 0, 0, nil // NO_SPECIAL_RULE
+		}
+		charged, _, _, err := e.ChargeLeaveWithdrawalTuition(ctx, studentID, termID, opts.ActorUserID)
+		return charged, charged, err
+	}
 	t, err := e.ComputeTermTuition(ctx, studentID, termID, includeFixed)
 	if err != nil {
 		return 0, 0, err
 	}
 	amount := t.TotalTuition
+	if opts.AmountOverride != nil {
+		amount = *opts.AmountOverride
+	}
 	if amount < 0 {
 		amount = 0
 	}
@@ -433,6 +463,16 @@ func (e *Engine) ChargeTermTuition(ctx context.Context, studentID, termID int64,
 	}
 	desc := fmt.Sprintf("شهریهٔ ترم «%s» — ثابت %s + متغیر %s%s%s",
 		termTitle, fmtNum(t.FixedTuitionAfterCoeff), fmtNum(t.VariableTuitionAfterCoeff), subjectNote, coeffNote)
+	if opts.FormulaTitle != "" {
+		desc = fmt.Sprintf("شهریه بر اساس فرمول «%s» — %s", opts.FormulaTitle, desc)
+	}
+	if opts.DescriptionOverride != "" {
+		desc = opts.DescriptionOverride
+	}
+	referenceID := termID
+	if opts.ReferenceID != nil {
+		referenceID = *opts.ReferenceID
+	}
 
 	tx, err := e.Pool.Begin(ctx)
 	if err != nil {
@@ -486,35 +526,23 @@ func (e *Engine) ChargeTermTuition(ctx context.Context, studentID, termID int64,
 	if amount == 0 && err != nil {
 		return 0, t.TotalTuition, tx.Commit(ctx)
 	}
-	if err == nil {
-		if _, err := tx.Exec(ctx, `
-			update student_ledger set amount = $2, description = $3 where id = $1`,
-			existingID, fmtNum(amount), desc); err != nil {
-			return 0, 0, err
-		}
-	} else {
-		if _, err := tx.Exec(ctx, `
-			insert into student_ledger ("studentId","termId","transactionType",amount,description,"referenceId","universityId")
-			values ($1,$2,'TUITION_CHARGE',$3,$4,$2,$5)`,
-			studentID, termID, fmtNum(amount), desc, *uniID); err != nil {
-			// Concurrent races are rare (unique backstop): update the winning row.
-			if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "23505") {
-				var winner int64
-				if err2 := tx.QueryRow(ctx, `
-					select id from student_ledger
-					 where "studentId" = $1 and "termId" = $2 and "transactionType" = 'TUITION_CHARGE'
-					 for update`, studentID, termID).Scan(&winner); err2 == nil {
-					if _, err3 := tx.Exec(ctx, `update student_ledger set amount = $2, description = $3 where id = $1`,
-						winner, fmtNum(amount), desc); err3 != nil {
-						return 0, 0, err3
-					}
-				} else {
-					return 0, 0, err
-				}
-			} else {
-				return 0, 0, err
-			}
-		}
+	var ledgerID int64
+	if err := tx.QueryRow(ctx, `
+		insert into student_ledger ("studentId","termId","transactionType",amount,description,"referenceId","universityId")
+		values ($1,$2,'TUITION_CHARGE',$3,$4,$5,$6)
+		on conflict ("studentId","termId","transactionType") where "transactionType" = 'TUITION_CHARGE'
+		do update set amount = excluded.amount, description = excluded.description,
+		              "referenceId" = excluded."referenceId"
+		returning id`,
+		studentID, termID, fmtNum(amount), desc, referenceID, *uniID).Scan(&ledgerID); err != nil {
+		return 0, 0, err
+	}
+	if opts.ActorUserID != nil && opts.AuditAction != "" {
+		_, _ = tx.Exec(ctx, `
+			insert into audit_logs ("actorUserId", action, "entityType", "entityId", details)
+			values ($1,$2,'student_ledger',$3,$4)`,
+			*opts.ActorUserID, opts.AuditAction, ledgerID,
+			fmt.Sprintf(`{"studentId":%d,"termId":%d,"amount":%s}`, studentID, termID, fmtNum(amount)))
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, 0, err
