@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -323,7 +324,7 @@ export function AdminDegreePrintPage() {
                 className="rounded-lg bg-muted px-3 py-2 text-xs font-black">خروجی آزمایشی</a>
             </>
           ) : (
-            <Button size="sm" onClick={() => window.print()}>🖨️ چاپ سند</Button>
+            <Button size="sm" onClick={() => openPrintStudio()}>🖨️ چاپ سند</Button>
           )}
           {data.qrUrl ? (
             <a href={data.qrUrl} target="_blank" rel="noreferrer"

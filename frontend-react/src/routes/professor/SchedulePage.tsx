@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -74,7 +75,7 @@ export function ProfessorSchedulePage() {
 
       {/* میان‌بُرهای سریع؛ در موبایل برچسب کوتاه دارند. */}
       <div className="no-print grid grid-cols-3 gap-2">
-        <button type="button" onClick={() => window.print()}
+        <button type="button" onClick={() => openPrintStudio()}
           className="flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200">
           <span aria-hidden="true">🖨️</span>
           <span className="hidden sm:inline">چاپ برنامه هفتگی</span><span className="sm:hidden">چاپ</span>

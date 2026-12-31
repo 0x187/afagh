@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Gavel, Printer, Wallet } from 'lucide-react';
 import { useState } from 'react';
@@ -56,7 +57,7 @@ export function ProfessorPayrollPage() {
               {d.computed ? (settled ? 'تسویهٔ نهایی انجام شده است.' : 'فیش این ترم محاسبه شده است.') : 'فیش این ترم هنوز محاسبه نشده است.'}
             </p>
           </div>
-          {d.computed ? <Button size="sm" className="bg-white/15 text-white hover:bg-white/25" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> چاپ</Button> : null}
+          {d.computed ? <Button size="sm" className="bg-white/15 text-white hover:bg-white/25" onClick={() => openPrintStudio()}><Printer className="size-4" aria-hidden /> چاپ</Button> : null}
         </CardContent>
       </Card>
 

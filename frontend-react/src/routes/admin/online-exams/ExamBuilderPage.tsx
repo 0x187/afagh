@@ -100,7 +100,7 @@ export function OnlineExamBuilderPage() {
       lockdownLevel: exam.lockdownLevel, webcamRequired: exam.webcamRequired,
       webcamIntervalSeconds: String(exam.webcamIntervalSeconds),
       resultPolicy: exam.resultPolicy, reviewPolicy: exam.reviewPolicy,
-      gradeComponent: exam.gradeComponent, requireEduApproval: exam.requireEduApproval,
+      gradeComponent: exam.gradeComponent, gradeSyncMode: exam.gradeSyncMode ?? 'REPORT_ONLY', description: exam.description ?? '', requireEduApproval: exam.requireEduApproval,
       levelCuts: Array.isArray(exam.levelCuts)
         ? (exam.levelCuts as { label: string; minPercent: number }[]).map((c) => `${c.label}:${c.minPercent}`).join('، ')
         : '',
@@ -155,7 +155,7 @@ export function OnlineExamBuilderPage() {
         lockdownLevel: str('lockdownLevel'), webcamRequired: bool('webcamRequired'),
         webcamIntervalSeconds: Number(str('webcamIntervalSeconds')),
         resultPolicy: str('resultPolicy'), reviewPolicy: str('reviewPolicy'),
-        gradeComponent: str('gradeComponent'), requireEduApproval: bool('requireEduApproval'),
+        gradeComponent: str('gradeComponent'), gradeSyncMode: str('gradeSyncMode'), description: str('description'), requireEduApproval: bool('requireEduApproval'),
         levelCuts,
       });
     }, 'تنظیمات ذخیره شد ✅');
@@ -236,6 +236,8 @@ export function OnlineExamBuilderPage() {
               <Select label="رفتار سؤال" value={str('questionBehaviour')} options={BEHAVIOUR_FA} onChange={(v) => set('questionBehaviour', v)} />
               <Select label="محاسبهٔ نمرهٔ چند تلاش" value={str('gradingMethod')} options={GRADING_METHOD_FA} onChange={(v) => set('gradingMethod', v)} />
               <Select label="مؤلفهٔ نمره" value={str('gradeComponent')} options={GRADE_COMPONENT_FA} onChange={(v) => set('gradeComponent', v)} />
+              <Select label="انتقال نمره به کارنامه" value={str('gradeSyncMode') || 'REPORT_ONLY'} options={{ REPORT_ONLY: 'فقط گزارش', MANUAL_APPLY: 'اعمال دستی مدیر/کارشناس', AUTO: 'اعمال خودکار' }} onChange={(v) => set('gradeSyncMode', v)} />
+              <label className="block text-xs font-bold">توضیح صفحهٔ اول آزمون<Input className="mt-1" value={str('description')} onChange={(e) => set('description', e.target.value)} /></label>
               <label className="block text-xs font-bold">
                 شروع (شمسی، مثل 1405/10/20 09:00)
                 <Input className="mt-1" dir="ltr" value={str('startAt')} onChange={(e) => set('startAt', e.target.value)} />
@@ -268,8 +270,7 @@ export function OnlineExamBuilderPage() {
             </div>
             {str('lockdownLevel') === 'STRICT' && (
               <p className="text-xs font-bold text-amber-800">
-                قفل سخت (SEB) وب‌کم اجباری می‌خواهد. دانشجویان موبایل/مرورگر عادی هم می‌توانند ادامه دهند؛
-                نبود هدر SEB ثبت می‌شود ولی مسدود نمی‌کند.
+                قفل سخت (SEB) وب‌کم اجباری می‌خواهد. در حالت سخت، ورود بدون SEB مسدود است مگر مدیر تنظیم STRICT را خاموش کند.
               </p>
             )}
           </fieldset>
@@ -312,7 +313,7 @@ export function OnlineExamBuilderPage() {
                 {QUESTION_TYPE_FA[row.type] ?? row.type}
               </span>
               <span className="min-w-0 flex-1 truncate">{row.stem}</span>
-              {row.poolGroupId && <span className="text-[10px] font-bold text-muted-foreground">استخر</span>}
+              {row.poolGroupId && <span className="text-[10px] font-bold text-muted-foreground">انتخاب تصادفی</span>}
               {editable ? (
                 <>
                   <Input className="w-20" inputMode="decimal" defaultValue={row.score}
@@ -440,7 +441,7 @@ export function OnlineExamBuilderPage() {
 
       <Card>
         <CardContent className="space-y-3 p-4">
-          <h2 className="text-sm font-black">استخر سؤال (قرعه‌کشی)</h2>
+          <h2 className="text-sm font-black">انتخاب تصادفی سؤال</h2>
           {detail.poolRules.map((p) => (
             <div key={p.id} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
               <span className="font-bold">
@@ -478,7 +479,7 @@ export function OnlineExamBuilderPage() {
                 tagFilter: pool.tagFilter || null, typeFilter: pool.typeFilter || null,
                 drawCount: Number(pool.drawCount), scoreEach: Number(pool.scoreEach),
                 drawMode: pool.drawMode,
-              }), 'قاعدهٔ استخر ذخیره شد ✅')}>افزودن استخر</Button>
+              }), 'قاعدهٔ انتخاب تصادفی ذخیره شد ✅')}>افزودن انتخاب تصادفی</Button>
             </div>
           )}
         </CardContent>

@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/ui/dialog';
 import { BedDouble, Printer, Search, X } from 'lucide-react';
@@ -164,7 +165,7 @@ export function AdminDormPage() {
             </div>
             <div className="no-print flex justify-end gap-2">
               <Button size="sm" variant="outline" onClick={() => setPrintRow(null)}>بستن</Button>
-              <Button size="sm" onClick={() => window.print()}>چاپ</Button>
+              <Button size="sm" onClick={() => openPrintStudio()}>چاپ</Button>
             </div>
           </div>
         </Modal>

@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { Printer, ReceiptText, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -223,7 +224,7 @@ export function StudentFinancePage() {
   function doPrint() {
     setPrinting(true);
     window.setTimeout(() => {
-      window.print();
+      openPrintStudio();
       setPrinting(false);
     }, 60);
   }
@@ -342,7 +343,7 @@ export function StudentFinanceTranscriptPage() {
   });
   function doPrint() {
     setPrinting(true);
-    window.setTimeout(() => { window.print(); setPrinting(false); }, 60);
+    openPrintStudio(); setPrinting(false);
   }
   if (isLoading) return <div className="space-y-4"><Skeleton className="h-24 w-full" /><Skeleton className="h-[60vh] w-full" /></div>;
   if (isError || !data) return <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">دریافت اطلاعات مالی ناموفق بود.</CardContent></Card>;

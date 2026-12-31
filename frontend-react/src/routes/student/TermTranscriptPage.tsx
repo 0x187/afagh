@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Printer } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -199,7 +200,7 @@ export function StudentTermTranscriptPage() {
               ))}
             </select>
           ) : null}
-          <Button size="sm" onClick={() => window.print()}>
+          <Button size="sm" onClick={() => openPrintStudio()}>
             <Printer className="size-4" aria-hidden />
             چاپ کارنامهٔ نیمسال
           </Button>

@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { Map, Printer, ShoppingCart } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -48,7 +49,7 @@ export function StudentChartPage() {
   function doPrint() {
     setPrinting(true);
     window.setTimeout(() => {
-      window.print();
+      openPrintStudio();
       setPrinting(false);
     }, 60);
   }

@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Printer } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
@@ -78,7 +79,7 @@ export function StudentCardPrintPage() {
           <Button size="sm" variant="outline" asChild>
             <Link to="/admin/student-cards"><ArrowRight className="size-3.5" aria-hidden /> بازگشت</Link>
           </Button>
-          <Button size="sm" onClick={() => window.print()}><Printer className="size-4" aria-hidden /> چاپ / ذخیره PDF</Button>
+          <Button size="sm" onClick={() => openPrintStudio()}><Printer className="size-4" aria-hidden /> چاپ / ذخیره PDF</Button>
         </div>
       </div>
 

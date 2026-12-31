@@ -1,5 +1,6 @@
 // ═══ Wave D applicant portal pages (public, OTP auth) — port of
 // afagh-next applicant/, applicant/receipt, applicant/receipt/print-forms ═══
+import { openPrintStudio } from '@/lib/print-settings';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -353,7 +354,7 @@ export function ApplicantReceiptPage() {
   return (
     <Shell>
       <div className="flex flex-wrap gap-2 print:hidden">
-        <Button size="sm" onClick={() => window.print()}>چاپ رسید</Button>
+        <Button size="sm" onClick={() => openPrintStudio()}>چاپ رسید</Button>
         <Link to="/applicant/receipt/print-forms">
           <Button size="sm" variant="outline">چاپ فرم‌های ثبت‌نام، تعهد و تأییدیه</Button>
         </Link>
@@ -446,7 +447,7 @@ export function ApplicantPrintFormsPage() {
             <option value="UNOFFICIAL">نسخهٔ غیررسمی (ماسک‌شده)</option>
           </select>
         </Field>
-        <Button size="sm" onClick={() => window.print()}>چاپ فرم</Button>
+        <Button size="sm" onClick={() => openPrintStudio()}>چاپ فرم</Button>
         <Link to="/applicant/receipt">
           <Button size="sm" variant="outline">بازگشت به رسید</Button>
         </Link>

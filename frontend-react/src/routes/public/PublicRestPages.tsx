@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
@@ -762,7 +763,7 @@ export function HelpPage() {
               </p>
             </div>
           </div>
-          <button type="button" onClick={() => window.print()} className="rounded-lg border border-border px-2 py-1 text-[11px] font-bold print:hidden">
+          <button type="button" onClick={() => openPrintStudio()} className="rounded-lg border border-border px-2 py-1 text-[11px] font-bold print:hidden">
             <Printer className="ml-1 inline size-3.5" aria-hidden /> نسخهٔ چاپی
           </button>
         </div>

@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, IdCard, Printer, ScanLine, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -36,7 +37,7 @@ export function StudentExamCardPage() {
   function doPrint() {
     setPrinting(true);
     window.setTimeout(() => {
-      window.print();
+      openPrintStudio();
       setPrinting(false);
     }, 60);
   }

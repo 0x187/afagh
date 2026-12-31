@@ -286,6 +286,7 @@ export function AttemptRunnerPage() {
         </CardContent>
       </Card>
 
+      {policy?.webcamRequired && !state.lockdown.webcamConsent && <p className="rounded-md bg-amber-50 p-3 text-sm font-bold text-amber-900">رضایت وب‌کم برای ذخیرهٔ پاسخ و ثبت نهایی لازم است.</p>}
       {msg && (
         <div className="flex items-center justify-between gap-2 rounded-md bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-900">
           <span>{msg}</span>
@@ -407,6 +408,7 @@ export function AttemptRunnerPage() {
   );
 }
 
+const FA_LABELS: Record<string,string> = { A:'الف', B:'ب', C:'ج', D:'د', E:'ه', F:'و', G:'ز', H:'ح' };
 function QuestionCard({ question, answer, onChange, attemptId, onError }: {
   question: StudentQuestion;
   answer?: StudentAnswer;
@@ -445,7 +447,7 @@ function QuestionCard({ question, answer, onChange, attemptId, onError }: {
                   checked={selected.includes(o.label)}
                   onChange={() => toggleChoice(o.label, question.type === 'MCQ_MULTI')}
                 />
-                <span className="font-black">{o.label})</span> {o.body}
+                <span className="font-black">{FA_LABELS[o.label] ?? o.label})</span> {o.body}
               </label>
             ))}
           </div>

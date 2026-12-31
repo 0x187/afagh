@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Printer, ScrollText } from 'lucide-react';
 import { useState } from 'react';
@@ -119,7 +120,7 @@ export function StudentTranscriptPage() {
     setPrinting(true);
     // After one tick, the print class is applied to the document and the window opens.
     window.setTimeout(() => {
-      window.print();
+      openPrintStudio();
       setPrinting(false);
     }, 60);
   }

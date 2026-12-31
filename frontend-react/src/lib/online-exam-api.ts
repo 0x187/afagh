@@ -110,7 +110,7 @@ export type MonitorRow = {
   attemptId: number | null; status: string; attemptNo: number;
   answered: number; total: number; integrity: number; hardEvents: number;
   sebMismatches: number; webcamShots: number; webcamConsent: boolean;
-  extendedMinutes: number; score: number | null; percentage: number | null;
+  extendedMinutes: number; extraTimePercent?: number; score: number | null; percentage: number | null;
   startedAt: string | null; expiresAt: string | null; lastHeartbeatAt: string | null;
   online: boolean; lastEventType: string | null; lastEventAt: string | null;
 };
@@ -299,7 +299,7 @@ export type AttemptState = {
   };
   lockdown: {
     policy: RunPolicy; webcamConsent: boolean; sebRequest: boolean;
-    extendedMinutes: number; integrity: number;
+    extendedMinutes: number; extraTimePercent?: number; integrity: number;
   };
   serverNow: string; remainingMs: number; graceEndsMs: number;
   questions: StudentQuestion[];
@@ -552,3 +552,8 @@ export function faDateTime(iso: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleString('fa-IR', { dateStyle: 'medium', timeStyle: 'short' });
 }
+
+export const applyGradeSyncs = (examId: number) =>
+  apiPost<{ total: number; applied: number; failed: number }>(`/admin/online-exams/${examId}/apply-grade-syncs`, {});
+export const reviewSheet = (attemptId: number) =>
+  apiGet<{ attemptId: number; phase: string; questions: unknown[] }>(`/exam/attempt/${attemptId}/review-sheet`);

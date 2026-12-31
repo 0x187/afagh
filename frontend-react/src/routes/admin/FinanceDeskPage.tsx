@@ -3,6 +3,7 @@
 // per-term balances, clearance, fish payment + receipt, recent ledger with
 // reversal) + embedded discount/sponsorship/cheque/loan/formula editing
 // (FinanceStudentManage, port of Next FinanceStudentClient).
+import { openPrintStudio } from '@/lib/print-settings';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -220,7 +221,7 @@ function FishPaymentForm({ studentId, terms, defaultTermId, studentName, student
             </p>
           </div>
           <div className="flex justify-center print:hidden">
-            <Button variant="secondary" onClick={() => window.print()}>
+            <Button variant="secondary" onClick={() => openPrintStudio()}>
               <span aria-hidden>🖨️</span> چاپ رسید #{faNumber(receipt.ledgerId)}
             </Button>
           </div>

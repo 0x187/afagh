@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -79,7 +80,7 @@ function AttendanceControls({ data, go }: {
         </div>
         <button
           type="button"
-          onClick={() => window.print()}
+          onClick={() => openPrintStudio()}
           className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-slate-900 print:hidden"
         >
           <span aria-hidden>🖨️</span>

@@ -2,6 +2,7 @@
 // Ports of admin/finance/reports/{faculty-financial,semester-financial,
 // ops-health} in Next — Sama print forms (A4 landscape) and the suspicious
 // cheque/payment + tuition-rule health report with controlled CSV export.
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -139,7 +140,7 @@ function LegacyShell({ title, sub, children }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link to="/admin/finance/reports" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold">بازگشت به گزارش‌ها</Link>
-          <button type="button" onClick={() => window.print()} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold">چاپ</button>
+          <button type="button" onClick={() => openPrintStudio()} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold">چاپ</button>
         </div>
       </div>
       {children}

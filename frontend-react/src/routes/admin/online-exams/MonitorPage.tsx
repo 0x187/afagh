@@ -238,7 +238,7 @@ export function OnlineExamMonitorPage() {
                           : 'bg-muted'}`}>
                       {r.online ? 'آنلاین' : ATTEMPT_STATUS_FA[r.status] ?? r.status}
                     </span>
-                    {r.extendedMinutes > 0 && <div>+{faDigits(r.extendedMinutes)} دقیقه</div>}
+                    {r.extendedMinutes > 0 && <div>+{faDigits(r.extendedMinutes)} دقیقه</div>}{(r.extraTimePercent ?? 0) > 0 && <div>تسهیلات {faDigits(r.extraTimePercent ?? 0)}٪</div>}<button type="button" className="underline" onClick={() => { const v = window.prompt('درصد تسهیلات زمان (۰ تا ۱۰۰؛ ۰ = حذف)', String(r.extraTimePercent ?? 0)); if (v != null) void act({ action: 'SET_EXTRA_TIME', studentId: r.studentId, extraTimePercent: Number(v) }, 'تسهیلات زمان ذخیره شد.'); }}>تسهیلات زمان</button>
                   </td>
                   <td className="p-2 text-center">{faDigits(r.answered)}/{faDigits(r.total)}</td>
                   <td className={`p-2 text-center font-black ${r.integrity < 70 ? 'text-rose-700' : ''}`}>

@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits } from '@/lib/fa';
 import {
   ATTEMPT_STATUS_FA, OBJECTION_STATUS_FA, QUESTION_TYPE_FA, examAnalysis,
-  faDateTime, gradingAttempt, gradingQueue, manualGrade, publishResults,
+  faDateTime, gradingAttempt, gradingQueue, manualGrade, publishResults, applyGradeSyncs,
 } from '@/lib/online-exam-api';
 
 // ═══ تصحیح آزمون — port of admin/online-exams/[id]/grading (+ analysis) ═══
@@ -91,6 +91,7 @@ export function OnlineExamGradingPage() {
 
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => void doPublish()}>انتشار نتایج تصحیح‌شده</Button>
+        <Button variant="outline" disabled={busy} onClick={() => void (async () => { setBusy(true); try { const r = await applyGradeSyncs(examId); setMsg(`اعمال در کارنامه: ${faDigits(r.applied)} از ${faDigits(r.total)} (${faDigits(r.failed)} ناموفق)`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } })()}>اعمال نمره‌ها در کارنامه</Button>
       </div>
 
       {analysis && analysis.summary.attempts > 0 && (

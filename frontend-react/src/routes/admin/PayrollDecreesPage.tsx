@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/components/ui/dialog';
 import { FileSignature, Printer, Trash2 } from 'lucide-react';
@@ -172,7 +173,7 @@ export function PayrollDecreesPage() {
               <CardTitle className="flex items-center justify-between text-sm">
                 <span>ابلاغ شمارهٔ {faNumber(detail.secretariatNo)} — {detail.staffName}</span>
                 <div className="flex gap-1">
-                  <Button size="sm" variant="outline" className="h-7" onClick={() => window.print()}><Printer className="size-3.5" aria-hidden /></Button>
+                  <Button size="sm" variant="outline" className="h-7" onClick={() => openPrintStudio()}><Printer className="size-3.5" aria-hidden /></Button>
                   <Button size="sm" variant="ghost" className="h-7" onClick={() => setDetail(null)}>بستن</Button>
                 </div>
               </CardTitle>

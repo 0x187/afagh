@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, GraduationCap, Printer, ShieldAlert, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -47,7 +48,7 @@ function VerifiedHeader({ title, subtitle }: { title: string; subtitle?: string 
       </div>
       <div className="flex items-center gap-2">
         <span className="text-[11px] text-muted-foreground">استعلام برخط سامانهٔ آفاق</span>
-        <button type="button" onClick={() => window.print()} className="rounded-lg border border-border px-2 py-1 text-[11px] font-bold print:hidden">
+        <button type="button" onClick={() => openPrintStudio()} className="rounded-lg border border-border px-2 py-1 text-[11px] font-bold print:hidden">
           <Printer className="ml-1 inline size-3.5" aria-hidden /> چاپ
         </button>
       </div>

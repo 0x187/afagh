@@ -1,3 +1,4 @@
+import { openPrintStudio } from '@/lib/print-settings';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarRange, Printer } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -127,7 +128,7 @@ export function AdminWeeklyBoardPage() {
             </select>
           </div>
           <div className="ms-auto">
-            <Button size="sm" onClick={() => window.setTimeout(() => window.print(), 60)}>
+            <Button size="sm" onClick={() => openPrintStudio()}>
               <Printer className="size-4" aria-hidden /> چاپ تخته
             </Button>
           </div>
