@@ -103,6 +103,9 @@ BEGIN
     $sql$;
   END IF;
 
+  -- گرنت جدول تازه‌ساخته (در 0194 هنوز وجود نداشت تا گرنت بگیرد).
+  EXECUTE 'GRANT SELECT ON "student_course_tuition_overrides" TO afagh_app';
+
   -- document_verify_codes برای نقش اپ بسته می‌ماند.
   EXECUTE 'REVOKE SELECT ON "document_verify_codes" FROM afagh_app';
 END $do$;

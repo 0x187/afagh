@@ -158,6 +158,19 @@ if (BASELINE) {
   }
 }
 
+// ── ۳-ج) نقش afagh_app پیش از مهاجرت‌ها (نصب تازه) ──
+// چند مهاجرت (0058/0061/…) سیاست RLS برای afagh_app می‌سازند ولی نقش را
+// hardening بعد از مهاجرت‌ها ایجاد می‌کرد ⇒ نصب تازه روی DB خالی می‌شکست.
+// نقش این‌جا NOLOGIN و بدون رمز ساخته می‌شود؛ hardening.mjs بعداً LOGIN و
+// رمز AFAGH_APP_DB_PASSWORD را روی آن می‌نشاند. روی نصب موجود بی‌اثر است.
+await c.query(`
+  DO $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'afagh_app') THEN
+      CREATE ROLE afagh_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
+    END IF;
+  END $$`);
+
 // ── ۴) اعمال مهاجرت‌های نسخه‌دار (تراکنشی، فقط pending) ──
 await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
 

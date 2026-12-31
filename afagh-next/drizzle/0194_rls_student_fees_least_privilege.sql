@@ -116,7 +116,7 @@ BEGIN
   "roles", "saved_reports", "schedule_conflict_reviews", "scheduled_warnings",
   "schedules", "seat_allocations", "sessions", "signature_otps",
   "staff", "staff_activity_entries", "staff_roles", "staff_term_roles",
-  "student_cards", "student_class_attendance", "student_course_grants", "student_course_tuition_overrides",
+  "student_cards", "student_class_attendance", "student_course_grants",
   "student_discounts", "student_documents", "student_ledger", "student_loans",
   "student_requests", "student_sponsorships", "student_subject_fees", "student_term_states",
   "student_tuition_overrides", "students", "subject_fee_types", "teaching_decrees",
