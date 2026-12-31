@@ -6,6 +6,7 @@
 package edu
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1029,7 +1030,7 @@ func (s *Service) BuildDocVars(ctx context.Context, kind string, uniID *int64, d
 			  left join degree_level_configs d on d.id = st."degreeLevelId"
 			 where st.id = $1`, studentID).
 			Scan(&studentCode, &entryYear, &status, &studentUni, &firstName, &lastName,
-				&nationalCode, &majorName, &degreeTitle)
+				pii.ScanCode(&nationalCode), &majorName, &degreeTitle)
 		if err != nil || (studentUni != nil && uniID != nil && *studentUni != *uniID) {
 			return nil, errors.New("دانشجو یافت نشد یا به دانشگاه فعال تعلق ندارد.")
 		}

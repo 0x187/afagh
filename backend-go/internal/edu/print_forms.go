@@ -6,6 +6,7 @@
 package edu
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -402,7 +403,7 @@ func (s *Service) GenerateStudentPrintForm(ctx context.Context, user *session.Us
 		  left join degree_level_configs d on d.id = st."degreeLevelId"
 		 where st."universityId" = $1 and st.id = $2 limit 1`, uniID, studentID).
 		Scan(&st.ID, &st.UniversityID, &st.StudentCode, &st.EntryYear, &status,
-			&st.FirstName, &st.LastName, &st.FatherName, &st.NationalCode,
+			&st.FirstName, &st.LastName, &st.FatherName, pii.ScanCode(&st.NationalCode),
 			&st.BirthCertNo, &st.BirthCertSeries, &st.Mobile, &st.Email,
 			&st.Address, &st.PostalCode, &st.Major, &st.Degree)
 	if err != nil || st.UniversityID != uniID {

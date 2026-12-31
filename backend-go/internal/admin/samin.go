@@ -10,6 +10,7 @@
 package admin
 
 import (
+	"backend-go/internal/pii"
 	"bytes"
 	"context"
 	"crypto/aes"
@@ -582,7 +583,7 @@ func (s *Service) SaminBuildStudentPayload(ctx context.Context, studentID int64)
 		  s."totalTakenUnits", s."totalPassedUnits", s."totalFailedUnits", s."saminDescription"
 		from students s join users u on u.id = s."userId"
 		where s.id = $1`, studentID).Scan(
-		&uNationalCode, &uPassport, &uFirstName, &uLastName, &uFirstNameEn, &uLastNameEn,
+		pii.ScanCode(&uNationalCode), &uPassport, &uFirstName, &uLastName, &uFirstNameEn, &uLastNameEn,
 		&uBirthCertNo, &uBirthCertSeries, &uBirthPlaceCode, &uPlaceOfBirth, &uIssuePlaceCode, &uPlaceOfIssue,
 		&uBirthDate, &uNationality, &uReligion, &uAddress, &uPostalCode, &uEmail, &uMobile,
 		&uFatherName, &uGender, &uIsAlive, &uSaminPersonPk, &uSaminIsVerified, &uSaminVerifyCheckDate,

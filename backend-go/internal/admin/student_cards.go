@@ -353,7 +353,7 @@ func (s *Service) StudentCardPrintData(ctx context.Context, user *session.User, 
 		  left join student_cards sc on sc."studentId" = st.id
 		 where st.id = $1`, studentID).
 		Scan(&out.StudentID, &out.UserID, &out.StudentCode, &firstName, &lastName,
-			&out.NationalCode, &out.EntryYear, &status, &out.MajorName, &out.DegreeTitle,
+			pii.ScanCode(&out.NationalCode), &out.EntryYear, &status, &out.MajorName, &out.DegreeTitle,
 			&out.University, &out.LogoURL, &out.HasPhoto,
 			&out.CardToken, &out.CardStatus, &expires, &out.DesignID)
 	if err != nil {

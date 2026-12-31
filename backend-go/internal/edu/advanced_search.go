@@ -701,7 +701,7 @@ func (s *Service) AdvancedSearch(ctx context.Context, user *session.User, uniCoo
 		for rows.Next() {
 			var r AdvancedSearchStudent
 			var first, last, national *string
-			if err := rows.Scan(&r.ID, &r.StudentCode, &first, &last, &national,
+			if err := rows.Scan(&r.ID, &r.StudentCode, &first, &last, pii.ScanCode(&national),
 				&r.EntryYear, &r.Status, &r.MajorName, &r.FacultyName, &r.DegreeTitle); err != nil {
 				data.QueryError = true
 				data.Students = []AdvancedSearchStudent{}
@@ -909,7 +909,7 @@ func (s *Service) AdvancedSearch(ctx context.Context, user *session.User, uniCoo
 		for rows.Next() {
 			var r AdvancedSearchProfessor
 			var first, last, national *string
-			if err := rows.Scan(&r.ID, &r.StaffCode, &r.PersonnelNo, &first, &last, &national,
+			if err := rows.Scan(&r.ID, &r.StaffCode, &r.PersonnelNo, &first, &last, pii.ScanCode(&national),
 				&r.AcademicRank, &r.Degree, &r.FieldMain, &r.IsActive,
 				&r.FacultyName, &r.DepartmentName); err != nil {
 				data.QueryError = true

@@ -5,6 +5,7 @@
 package edu
 
 import (
+	"backend-go/internal/pii"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -822,7 +823,7 @@ func (s *Service) CardDesignPage(ctx context.Context, user *session.User, uniCoo
 			  left join universities uni on uni.id = st."universityId"
 			 where st."universityId" = $1 and st.status = 'ACTIVE'
 			 order by st.id desc limit 1`, uniID).
-			Scan(&first, &last, &code, &national, &major, &degree, &entry, &status,
+			Scan(&first, &last, &code, pii.ScanCode(&national), &major, &degree, &entry, &status,
 				&photoUserID, &photoKey, &rowUni, &logo)
 		if err == nil {
 			sample.FirstName, sample.LastName, sample.StudentCode = first, last, code
