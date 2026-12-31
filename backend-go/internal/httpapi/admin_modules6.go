@@ -349,6 +349,9 @@ func (a *AdminAPI) samaSyncTrigger(c *gin.Context) {
 	if user == nil {
 		return
 	}
+	// Weekly Sama TSV cap is 8 MiB per file (upstream 413 fix); bound the
+	// whole multipart body before parsing.
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, (16<<20)+(512<<10))
 	readFile := func(field string) []byte {
 		fh, err := c.FormFile(field)
 		if err != nil || fh == nil || fh.Size == 0 {
@@ -359,7 +362,7 @@ func (a *AdminAPI) samaSyncTrigger(c *gin.Context) {
 			return nil
 		}
 		defer f.Close()
-		data, err := io.ReadAll(io.LimitReader(f, 64<<20))
+		data, err := io.ReadAll(io.LimitReader(f, (8<<20)+1))
 		if err != nil {
 			return nil
 		}

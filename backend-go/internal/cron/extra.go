@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"backend-go/internal/bi"
 	"backend-go/internal/graduation"
@@ -244,11 +245,69 @@ func (e *Engine) RunGreetingsCron(ctx context.Context) (map[string]any, error) {
 
 // RunGraduationScanCron is the scheduled graduation scan — it calls the existing service
 // (backend-go/internal/graduation — Scan with GRAD_AUTO_SCAN/force).
+func parseHHMM(v string) (int, bool) {
+	parts := strings.Split(strings.TrimSpace(v), ":")
+	if len(parts) != 2 {
+		return 0, false
+	}
+	var hh, mm int
+	if _, err := fmt.Sscanf(parts[0], "%d", &hh); err != nil || hh < 0 || hh > 23 {
+		return 0, false
+	}
+	if _, err := fmt.Sscanf(parts[1], "%d", &mm); err != nil || mm < 0 || mm > 59 || len(parts[1]) != 2 {
+		return 0, false
+	}
+	return hh*60 + mm, true
+}
+
 func (e *Engine) RunGraduationScanCron(ctx context.Context, force bool) (map[string]any, error) {
 	if auxGrad == nil {
 		return nil, errors.New("سرویس فارغ‌التحصیلی به موتور کرون متصل نیست (cron.SetGraduationService در main.go).")
 	}
-	res, err := auxGrad.Scan(ctx, nil, nil, force)
+	at := "02:30"
+	status := "ALL"
+	var majorID *int64
+	if e.Settings != nil {
+		if v, _ := e.Settings.Get(ctx, "GRAD_SCAN_DAILY_AT"); strings.TrimSpace(v) != "" {
+			at = strings.TrimSpace(v)
+		}
+		if v, _ := e.Settings.Get(ctx, "GRAD_SCAN_FILTER_STATUS"); v == "ACTIVE" || v == "PENDING_GRADUATION" {
+			status = v
+		}
+		if n := e.Settings.GetNumber(ctx, "GRAD_SCAN_FILTER_MAJOR_ID", 0); n > 0 {
+			id := int64(n)
+			majorID = &id
+		}
+	}
+	slotDate := ""
+	if !force {
+		if atMin, ok := parseHHMM(at); ok {
+			loc, _ := time.LoadLocation("Asia/Tehran")
+			if loc == nil {
+				loc = time.FixedZone("Asia/Tehran", 3*3600+1800)
+			}
+			now := time.Now().In(loc)
+			nowMin := now.Hour()*60 + now.Minute()
+			delta := (nowMin - atMin + 1440) % 1440
+			if delta >= 35 {
+				return map[string]any{"skipped": true, "reason": "outside_window", "scheduledAt": at}, nil
+			}
+			slot := now
+			if nowMin < atMin {
+				slot = now.AddDate(0, 0, -1)
+			}
+			slotDate = slot.Format("2006-01-02")
+			if e.Settings != nil {
+				if last, _ := e.Settings.Get(ctx, "GRAD_SCAN_LAST_RUN_DATE"); strings.TrimSpace(last) == slotDate {
+					return map[string]any{"skipped": true, "reason": "already_ran_tonight", "scheduledAt": at, "slotDate": slotDate}, nil
+				}
+			}
+		}
+	}
+	res, err := auxGrad.ScanWithStatus(ctx, nil, majorID, force, status)
+	if err == nil && slotDate != "" && e.Settings != nil {
+		_ = e.Settings.Save(ctx, "GRAD_SCAN_LAST_RUN_DATE", slotDate)
+	}
 	if err != nil {
 		return nil, err
 	}

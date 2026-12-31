@@ -35,6 +35,10 @@ func (a *AdminAPI) financeStudent(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسهٔ دانشجو نامعتبر است."})
 		return
 	}
+	if _, err := a.Svc.RequireStudentUni(c.Request.Context(), user, a.uniCookie(c), id); err != nil {
+		a.fail(c, err)
+		return
+	}
 	resp, err := a.StudentFinance.GetFinanceByStudentID(c.Request.Context(), id, termIDFromCookie(c))
 	if err != nil {
 		a.fail(c, err)

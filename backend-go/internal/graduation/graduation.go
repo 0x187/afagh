@@ -556,6 +556,11 @@ type ScanOpinion struct {
 
 // Scan ports runGraduationScan.
 func (s *Service) Scan(ctx context.Context, studentIDs []int64, majorID *int64, force bool) (*ScanResult, error) {
+	return s.ScanWithStatus(ctx, studentIDs, majorID, force, "ALL")
+}
+
+// ScanWithStatus adds the upstream status filter (ALL|ACTIVE|PENDING_GRADUATION).
+func (s *Service) ScanWithStatus(ctx context.Context, studentIDs []int64, majorID *int64, force bool, status string) (*ScanResult, error) {
 	res := &ScanResult{Opinions: []ScanOpinion{}}
 	enabled := s.Settings != nil && s.Settings.GetBool(ctx, "GRAD_AUTO_SCAN")
 	if !enabled && !force {
@@ -564,6 +569,9 @@ func (s *Service) Scan(ctx context.Context, studentIDs []int64, majorID *int64, 
 	}
 	args := []any{}
 	conds := []string{`status in ('ACTIVE','PENDING_GRADUATION')`}
+	if status == "ACTIVE" || status == "PENDING_GRADUATION" {
+		conds = []string{"status = '" + status + "'"}
+	}
 	if len(studentIDs) > 0 {
 		args = append(args, studentIDs)
 		conds = append(conds, fmt.Sprintf(`id = any($%d)`, len(args)))

@@ -21,6 +21,11 @@ import (
 	"backend-go/internal/session"
 )
 
+// RequireStudentUni is the exported object-level finance read/write guard.
+func (s *Service) RequireStudentUni(ctx context.Context, user *session.User, cookie string, studentID int64) (int64, error) {
+	return s.requireStudentUni(ctx, user, cookie, studentID)
+}
+
 // requireStudentUni mirrors actions/shared.ts requireStudentUni.
 func (s *Service) requireStudentUni(ctx context.Context, user *session.User, cookie string, studentID int64) (int64, error) {
 	uniID := s.UniversityID(ctx, user, cookie)
