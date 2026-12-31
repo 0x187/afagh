@@ -172,6 +172,9 @@ export function useIdleLock(user: { id: number; rememberDevice?: boolean } | nul
     setUi(initialUnlockUiState());
     setLocked(true);
     lockedRef.current = true;
+    // Record the lock server-side too (lockNowAction upstream) so a refresh
+    // cannot bypass a client-only lock; best-effort, idempotent.
+    void apiPost('/session/lock-now', {}).catch(() => {});
   }, []);
 
   const applyServerState = useCallback(

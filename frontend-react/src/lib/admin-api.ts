@@ -735,3 +735,158 @@ export async function deleteWelfareFund(id: number): Promise<void> {
 export async function assignLoanToFund(loanId: number, fundId: number | null): Promise<void> {
   await apiPost<{ ok: boolean }>('/admin/finance/welfare/assign-loan', { loanId, fundId });
 }
+
+// ─────────────────── Organizational departments (admin/departments) ───────────────────
+
+export type OrgDepartment = {
+  id: number; name: string; code: string | null; kind: 'ACADEMIC' | 'GENERAL';
+  isActive: boolean; facultyId: number; facultyName: string; facultyCode: string | null;
+  headStaffId: number | null; headName: string | null; headUserId: number | null;
+  members: number; coursesCount: number; majorsCount: number;
+};
+
+export type OrgStaffPick = {
+  id: number; userId: number | null; name: string; staffCode: string | null;
+  rank: string | null; deptId: number | null; deptName: string | null;
+};
+
+export type DepartmentsOrgWorkspace = {
+  departments: OrgDepartment[];
+  faculties: { id: number; name: string; code: string | null }[];
+  staff: OrgStaffPick[];
+  orphanCourses: number;
+  orphanMajors: number;
+};
+
+export async function getDepartmentsOrg(): Promise<DepartmentsOrgWorkspace> {
+  const res = await apiGet<{ ok: boolean; data: DepartmentsOrgWorkspace }>('/admin/departments/org');
+  return res.data;
+}
+
+export type DepartmentInput = {
+  name: string; facultyId: number; code: string; kind: string;
+  isActive?: boolean; headStaffId?: number | null;
+};
+
+export async function createDepartment(input: DepartmentInput): Promise<number> {
+  const res = await apiPost<{ ok: boolean; data: { id: number } }>('/admin/departments/org/create', input);
+  return res.data.id;
+}
+
+export async function updateDepartment(id: number, input: DepartmentInput): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/departments/org/update', { id, ...input });
+}
+
+export async function setDepartmentHead(deptId: number, staffId: number | null): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/departments/org/head', { deptId, staffId });
+}
+
+export async function setStaffDepartment(staffId: number, deptId: number | null): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/departments/org/staff', { staffId, deptId });
+}
+
+export async function setFacultyCode(facultyId: number, code: string): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/departments/org/faculty-code', { facultyId, code });
+}
+
+export type OrgGroupContent = {
+  courses: { id: number; code: string; title: string }[];
+  majors: { id: number; code: string | null; name: string }[];
+};
+
+export async function getDepartmentContent(deptId: number): Promise<OrgGroupContent> {
+  const res = await apiGet<{ ok: boolean; data: OrgGroupContent }>(`/admin/departments/org/content?deptId=${deptId}`);
+  return res.data;
+}
+
+export type OrphanCourse = { id: number; code: string; title: string; courseType: string | null };
+export type OrphanMajor = { id: number; code: string | null; name: string };
+export type OrphanPage<T> = { rows: T[]; total: number; page: number; per: number };
+
+export async function getOrphanCourses(q: string, page: number, per = 20): Promise<OrphanPage<OrphanCourse>> {
+  const res = await apiGet<{ ok: boolean; data: OrphanPage<OrphanCourse> }>(
+    `/admin/departments/org/orphans?kind=courses&q=${encodeURIComponent(q)}&page=${page}&per=${per}`,
+  );
+  return res.data;
+}
+
+export async function getOrphanMajors(q: string, page: number, per = 20): Promise<OrphanPage<OrphanMajor>> {
+  const res = await apiGet<{ ok: boolean; data: OrphanPage<OrphanMajor> }>(
+    `/admin/departments/org/orphans?kind=majors&q=${encodeURIComponent(q)}&page=${page}&per=${per}`,
+  );
+  return res.data;
+}
+
+export async function assignOrphans(deptId: number, kind: 'courses' | 'majors', ids: number[], all = false): Promise<number> {
+  const res = await apiPost<{ ok: boolean; data: { moved: number } }>('/admin/departments/org/assign-orphans', { deptId, kind, ids, all });
+  return res.data.moved;
+}
+
+export async function unassignFromDepartment(kind: 'course' | 'major', id: number): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/departments/org/unassign', { kind, id });
+}
+
+// ── Evaluation form bank + assignments (cluster B) ──
+
+export type EvalBankOption = { id: number; questionId: number; optionLabel: string; scoreValue: number };
+export type EvalBankQuestion = {
+  id: number; formId: number; questionText: string; questionType: string;
+  weight: number; orderIndex: number | null; options: EvalBankOption[];
+};
+export type EvalBankAssignment = {
+  id: number; formId: number; departmentId: number | null; departmentName: string | null;
+  courseType: string | null; practicalOnly: number;
+};
+export type EvalBankForm = {
+  id: number; title: string; targetType: string | null; universityId: number | null;
+  editable: boolean; questions: EvalBankQuestion[]; assignments: EvalBankAssignment[];
+  status: string; publishErrors: string[];
+};
+export type EvalBankData = {
+  forms: EvalBankForm[];
+  departments: { id: number; name: string }[];
+};
+export type EvalQuestionInput = {
+  formId: number; questionText: string; questionType: string; weight: number;
+  orderIndex?: number | null; optionsText?: string;
+  options?: { label: string; scoreValue: number }[];
+};
+
+export async function getEvaluationBank(): Promise<EvalBankData> {
+  const res = await apiGet<{ ok: boolean; data: EvalBankData }>('/admin/evaluations/bank');
+  return res.data;
+}
+
+export async function createEvaluationForm(title: string, targetType: string): Promise<void> {
+  await apiPost('/admin/evaluations/forms', { title, targetType });
+}
+
+export async function updateEvaluationForm(id: number, title: string, targetType: string): Promise<void> {
+  await apiPost('/admin/evaluations/forms/update', { id, title, targetType });
+}
+
+export async function deleteEvaluationForm(id: number): Promise<void> {
+  await apiPost('/admin/evaluations/forms/delete', { id });
+}
+
+export async function createEvaluationQuestion(input: EvalQuestionInput): Promise<void> {
+  await apiPost('/admin/evaluations/questions', input);
+}
+
+export async function updateEvaluationQuestion(id: number, input: EvalQuestionInput): Promise<void> {
+  await apiPost('/admin/evaluations/questions/update', { id, ...input });
+}
+
+export async function deleteEvaluationQuestion(id: number): Promise<void> {
+  await apiPost('/admin/evaluations/questions/delete', { id });
+}
+
+export async function createFormAssignment(input: {
+  formId: number; departmentId: number | null; courseType: string; practicalOnly: boolean;
+}): Promise<void> {
+  await apiPost('/admin/evaluations/assignments', input);
+}
+
+export async function deleteFormAssignment(id: number): Promise<void> {
+  await apiPost('/admin/evaluations/assignments/delete', { id });
+}

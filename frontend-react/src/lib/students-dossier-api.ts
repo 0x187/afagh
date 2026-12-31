@@ -472,3 +472,34 @@ export function saveUserRoles(userId: number, roleIds: number[]): Promise<{ ok: 
 export function requestStepUp(scope: string, password: string): Promise<{ ok: boolean; error?: string }> {
   return apiPost<{ ok: boolean; error?: string }>('/step-up/request', { scope, password });
 }
+
+// ── Term status + complete deletion ──
+
+export type TermStatusType = { code: number; title: string };
+
+export async function getTermStatusTypes(): Promise<TermStatusType[]> {
+  const res = await apiGet<{ ok: boolean; data: { types: TermStatusType[] } }>(
+    '/admin/students/dossier/term-status-types',
+  );
+  return res.data.types;
+}
+
+export async function setStudentTermStatus(studentId: number, code: number): Promise<string> {
+  const res = await apiPost<{ ok: boolean; data: { title: string } }>(
+    '/admin/students/dossier/term-status', { studentId, code },
+  );
+  return res.data.title;
+}
+
+export async function setStudentTermState(input: {
+  studentId: number; termCode: string; statusCode: number; reason: string;
+}): Promise<string> {
+  const res = await apiPost<{ ok: boolean; data: { title: string } }>(
+    '/admin/students/dossier/term-state', input,
+  );
+  return res.data.title;
+}
+
+export async function deleteStudentCompletely(studentId: number): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/students/dossier/delete-completely', { studentId });
+}

@@ -200,3 +200,29 @@ export async function runSamaSync(input: {
   if (!res.ok || !payload) throw new Error(payload?.error || `خطای سرور (${res.status})`);
   return payload.data ?? { ok: payload.ok, error: payload.error };
 }
+
+// ─────────────────── User-role temporal validity ───────────────────
+
+export type UserRoleValidityRole = {
+  roleId: number; roleCode: string; roleTitle: string;
+  validFrom: string | null; validUntil: string | null;
+  validFromJalali: string; validUntilJalali: string;
+  active: boolean; statusLabel: string;
+};
+
+export type UserRoleValidityUser = {
+  userId: number; name: string; nationalCode: string; roles: UserRoleValidityRole[];
+};
+
+export async function getUserRoleAssignments(search = '', limit = 50): Promise<UserRoleValidityUser[]> {
+  const res = await apiGet<{ ok: boolean; data: { users: UserRoleValidityUser[]; now: string } }>(
+    `/admin/permissions/role-assignments?search=${encodeURIComponent(search)}&limit=${limit}`,
+  );
+  return res.data.users;
+}
+
+export async function updateUserRoleValidity(
+  userId: number, roleId: number, validFrom: string | null, validUntil: string | null,
+): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/permissions/role-validity', { userId, roleId, validFrom, validUntil });
+}

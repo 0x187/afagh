@@ -241,3 +241,21 @@ export async function resolveAlumni(input: { requestId: number; status: 'IN_REVI
   const d = await act<{ rows: AlumniRow[] }>('alumni/resolve', input);
   return d?.rows ?? [];
 }
+
+// ── Finance-only service-fee settlement (service-fees.ts port) ──
+// Roles ADMIN/FINANCE_EXPERT/FINANCE on the server; the student can never
+// confirm their own payment.
+
+export async function settleStampFeeByFinance(auditId: number): Promise<{ ledgerTxnId: number; amount: number }> {
+  const res = await apiPost<{ ok: boolean; data: { ledgerTxnId: number; amount: number } }>(
+    '/admin/finance/settle-stamp-fee', { auditId },
+  );
+  return res.data;
+}
+
+export async function confirmAlumniFeeByFinance(requestId: number): Promise<{ ledgerTxnId: number; amount: number }> {
+  const res = await apiPost<{ ok: boolean; data: { ledgerTxnId: number; amount: number } }>(
+    '/admin/finance/confirm-alumni-fee', { requestId },
+  );
+  return res.data;
+}

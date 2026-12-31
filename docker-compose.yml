@@ -355,7 +355,7 @@ services:
       AFAGH_SPA_UPSTREAM: http://frontend-react:8080
       # پیش‌فرض Go-only: callback پرداخت/SSO و فایل‌های PWA هم مالک Go‌اند؛
       # بدون این‌ها به SPA fallback می‌افتادند و می‌شکستند.
-      AFAGH_OWNED_PREFIXES: ${AFAGH_OWNED_PREFIXES:-/api/v2,/app,/api/payment,/api/auth/gov-sso,/uploads,/manifest.webmanifest,/sw.js,/offline.html,/icons,/fonts}
+      AFAGH_OWNED_PREFIXES: ${AFAGH_OWNED_PREFIXES:-/api/v2,/app,/api/payment,/api/auth/gov-sso,/api/telegram,/uploads,/manifest.webmanifest,/sw.js,/offline.html,/icons,/fonts}
       # فایل‌های آپلود قدیمی در /uploads سرو می‌شوند (فقط‌خواندنی).
       AFAGH_UPLOADS_DIST: /uploads
       # ورود دولتی — خالی = دکمه پنهان و endpointها inert (fail-closed).

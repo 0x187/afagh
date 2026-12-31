@@ -35,6 +35,8 @@ func (a *AdminAPI) RegisterModule6(r gin.IRouter) {
 	r.POST("/admin/permissions/save", a.permissionsSaveRole)
 	r.POST("/admin/permissions/roles", a.permissionsCreateRole)
 	r.POST("/admin/permissions/roles/delete", a.permissionsDeleteRole)
+	r.GET("/admin/permissions/role-assignments", a.permissionsRoleAssignments)
+	r.POST("/admin/permissions/role-validity", a.permissionsRoleValidityUpdate)
 
 	// Universities management.
 	r.GET("/admin/universities", a.universitiesAdmin)

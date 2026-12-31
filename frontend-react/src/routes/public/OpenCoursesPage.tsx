@@ -65,6 +65,24 @@ export function OpenCoursesPage() {
                     {c.startDate ? <span className="col-span-2 flex items-center gap-1 text-muted-foreground"><CalendarDays className="size-3.5" aria-hidden /> {faDigits(c.startDate)} تا {faDigits(c.endDate)}</span> : null}
                   </div>
                   {c.scheduleText ? <p className="text-[10px] text-muted-foreground">🕐 {c.scheduleText}</p> : null}
+                  {c.instructorBio ? (
+                    <div className="rounded-xl bg-muted/40 p-2.5 text-[11px] leading-5">
+                      <p className="mb-0.5 font-bold">👨‍🏫 مدرس و رزومه:</p>
+                      <p className="text-muted-foreground"><b className="text-foreground">{c.instructorName}</b>: {c.instructorBio}</p>
+                    </div>
+                  ) : null}
+                  {c.syllabus.length > 0 ? (
+                    <div className="rounded-xl bg-muted/40 p-2.5 text-[11px] leading-5">
+                      <p className="mb-1 font-bold">📑 سرفصل‌های آموزشی دوره:</p>
+                      <ul className="list-inside list-disc space-y-0.5 text-muted-foreground">
+                        {c.syllabus.map((s, i) => <li key={i}>{s}</li>)}
+                      </ul>
+                    </div>
+                  ) : null}
+                  <p className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-2.5 py-1.5 text-[11px]">
+                    <span>شرط صدور گواهینامه:</span>
+                    <b>کسب حداقل نمره {faDigits(c.passingGrade)} از ۲۰</b>
+                  </p>
                   <Button size="sm" className="w-full" disabled={c.enrolledCount >= c.capacity} onClick={() => setSelected(c)}>
                     {c.enrolledCount >= c.capacity ? 'ظرفیت تکمیل' : 'ثبت‌نام در دوره'}
                   </Button>

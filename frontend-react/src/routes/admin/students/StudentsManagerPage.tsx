@@ -43,6 +43,7 @@ import {
   RolesModal, CreateStaffModal, PasswordModal,
 } from './dossier-modals';
 import type { GradeEditState, BulkModalState, CreateStaffFields } from './dossier-modals';
+import { StudentTermStatusDelete } from './term-status-delete';
 
 // ── Sama lookups: raw code → Persian title (دوره.txt / شيوه آموزش.txt / نحوه ورود.txt) ──
 const COURSE_TYPE_FA: Record<string, string> = {
@@ -833,6 +834,15 @@ function StudentsManagerInner() {
               </b>
             </div>
           </div>
+
+          {currentStudent && (
+            <StudentTermStatusDelete
+              key={`term-del-${currentStudent.id}`}
+              studentId={currentStudent.id}
+              studentCode={currentStudent.studentCode}
+              onMsg={showToast}
+            />
+          )}
 
           {/* ── combined info tab — section 1: identity ── */}
           {stuTab === 'info_combined' && currentStudent && (

@@ -10,6 +10,7 @@ import { faNumber, faRial } from '@/lib/fa';
 import {
   getChannels,
   getTracker,
+  payStampFee,
   saveChannel,
   submitSajjad,
   uploadGraduationPhoto,
@@ -131,6 +132,13 @@ export function StudentGraduationPage() {
       setMsg('عکس شما ثبت شد.');
       await qc.invalidateQueries({ queryKey: ['student-tracker'] });
     },
+    onError: (e: Error) => setMsg(e.message),
+  });
+  // payStampAction port: fail-closed — the server only returns the guidance
+  // to settle through the finance unit; no ledger row is written here.
+  const stampMut = useMutation({
+    mutationFn: (auditId: number) => payStampFee(auditId),
+    onSuccess: () => setMsg('پرداخت هزینهٔ تمبر باید از طریق واحد مالی انجام و تأیید شود.'),
     onError: (e: Error) => setMsg(e.message),
   });
 
@@ -321,6 +329,10 @@ export function StudentGraduationPage() {
                 <p className="text-[11px] leading-5 text-muted-foreground">
                   مبلغ را به واحد مالی پرداخت کنید؛ پس از تأیید کارشناس مالی، وضعیت این بند خودکار «تسویه‌شده» می‌شود.
                 </p>
+                <Button size="sm" variant="outline" disabled={stampMut.isPending}
+                  onClick={() => stampMut.mutate(audit.id)}>
+                  پرداخت هزینهٔ تمبر
+                </Button>
               </div>
             ) : null}
           </CardContent>

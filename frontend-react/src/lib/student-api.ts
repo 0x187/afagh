@@ -716,6 +716,11 @@ export async function submitSajjad(auditId: number, code: string): Promise<void>
   await apiPost('/student/graduation/sajjad', { auditId, code });
 }
 
+// payStampAction port: fail-closed — always returns the finance-unit guidance.
+export async function payStampFee(auditId: number): Promise<void> {
+  await apiPost('/student/graduation/pay-stamp', { auditId });
+}
+
 export async function uploadGraduationPhoto(auditId: number, file: File): Promise<void> {
   const body = new FormData();
   body.append('auditId', String(auditId));
@@ -827,4 +832,26 @@ export async function requestThesisDefense(auditId: number): Promise<void> {
 // submitGradeObjectionAction; separate from the review-request panel paths.
 export async function submitGradeObjection(enrollmentId: number, requestText: string): Promise<void> {
   await apiPost('/student/grade-objections', { enrollmentId, requestText });
+}
+
+// ── Course evaluation submit (cluster B) ──
+
+export type CourseEvaluationPayload = {
+  profMastery: number;
+  profTeachingSkill: number;
+  profDiscipline: number;
+  profRespect: number;
+  roomProjector: number;
+  roomAirCondition: number;
+  roomLighting: number;
+  roomCleanliness: number;
+  comment?: string;
+};
+
+export async function submitCourseEvaluation(
+  enrollmentId: number, payload: CourseEvaluationPayload,
+): Promise<{ responseId: number }> {
+  const res = await apiPost<{ ok: boolean; data: { responseId: number } }>(
+    '/student/exam-card/evaluation', { enrollmentId, payload });
+  return res.data;
 }

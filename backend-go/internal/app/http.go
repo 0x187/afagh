@@ -60,6 +60,7 @@ func (a *App) buildHTTP() {
 
 	// ── Phase 6+: admin core and satellites ──
 	a.adminAPI.Register(g)
+	a.adminAPI.RegisterOptions(g)
 	a.adminAPI.RegisterModule6(g)
 	a.adminAPI.RegisterSmallPages(g)
 	a.adminAPI.RegisterStudentsDossier(g)
@@ -93,6 +94,12 @@ func (a *App) buildHTTP() {
 	(&httpapi.CronAPI{Engine: a.cronEngine, Limiter: a.limiter}).Register(g)
 	(&httpapi.CronExtraAPI{Engine: a.cronEngine, Limiter: a.limiter}).Register(g)
 	(&httpapi.MessengerAPI{Store: a.store, Svc: a.messagingSvc, Limiter: a.limiter}).Register(g)
+	// Cluster A parity: Telegram webhook (legacy /api/telegram/webhook path)
+	// + client-error/perf telemetry endpoints.
+	(&httpapi.TelegramWebhookAPI{
+		Store: a.store, Svc: a.messagingSvc, Settings: a.settings, Limiter: a.limiter,
+	}).Register(g)
+	(&httpapi.TelemetryAPI{}).Register(g)
 	(&httpapi.PublicAPI{
 		Pool: a.DB.Pool, Settings: a.settings,
 		Verify:  &publicverify.Service{Student: a.studentSvc, Signer: a.signer, Pool: a.DB.Pool},

@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -86,6 +87,70 @@ func (s *Service) httpPost(ctx context.Context, urlStr, contentType string, body
 		req.Header.Set(k, v)
 	}
 	client := &http.Client{Timeout: s.timeoutMs()}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("HTTP %d: %s", resp.StatusCode, truncate(string(out), 160))
+	}
+	return string(out), nil
+}
+
+// encodeURIComponent mirrors the JS builtin (unreserved set kept verbatim,
+// space is %20 — not the '+' of url.QueryEscape).
+func encodeURIComponent(v string) string {
+	var b strings.Builder
+	for _, c := range []byte(v) {
+		switch {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9',
+			c == '-', c == '_', c == '.', c == '!', c == '~', c == '*', c == '\'', c == '(', c == ')':
+			b.WriteByte(c)
+		default:
+			fmt.Fprintf(&b, "%%%02X", c)
+		}
+	}
+	return b.String()
+}
+
+// customSmsURL expands the CUSTOM provider URL template — first occurrence of
+// each placeholder, exactly like the JS String.replace in messaging.ts.
+func customSmsURL(template, to, text, sender, key string) string {
+	u := strings.Replace(template, "{to}", encodeURIComponent(to), 1)
+	u = strings.Replace(u, "{text}", encodeURIComponent(text), 1)
+	u = strings.Replace(u, "{sender}", encodeURIComponent(sender), 1)
+	u = strings.Replace(u, "{key}", encodeURIComponent(key), 1)
+	return u
+}
+
+// httpGetGuarded GETs a settings-supplied URL through the project SSRF guard
+// (settings.AssertSafeURL — DNS must resolve only to public addresses, or the
+// host is operator-allowlisted via AFAGH_SSRF_ALLOW_HOSTS). Redirects are
+// re-validated and must stay same-origin, max 5 (ssrf-guard.ts).
+func (s *Service) httpGetGuarded(ctx context.Context, urlStr, settingKey string) (string, error) {
+	if err := settings.AssertSafeURL(ctx, urlStr, settingKey, true); err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.timeoutMs())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, urlStr, nil)
+	if err != nil {
+		return "", err
+	}
+	client := &http.Client{
+		Timeout: s.timeoutMs(),
+		CheckRedirect: func(next *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return errors.New("ریدایرکت بیش از حد مجاز است.")
+			}
+			if next.URL.Scheme != via[0].URL.Scheme || next.URL.Host != via[0].URL.Host {
+				return errors.New("ریدایرکت به مبدأ دیگر مجاز نیست.")
+			}
+			return settings.AssertSafeURL(next.Context(), next.URL.String(), settingKey, true)
+		},
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -184,17 +249,14 @@ func (s *Service) SendSMS(ctx context.Context, to, text string) DeliveryResult {
 		payload, _ := json.Marshal(map[string]any{"username": sender, "password": key, "to": to, "from": sender, "text": text})
 		ref, err = s.httpPost(ctx, root+"/api/SendSMS/SendSMS", "application/json", payload, nil)
 	default:
+		// CUSTOM (or any internal service): GET on the URL template from
+		// settings, through the SSRF guard — port of the else branch in
+		// sendSms (messaging.ts), which fetches with no init (GET).
 		if base == "" {
 			err = errors.New("برای سرویس دلخواه، «نشانی سرویس پیامک» را با جای‌گاه‌های {to} و {text} پر کنید.")
 			break
 		}
-		u := strings.NewReplacer(
-			"{to}", url.QueryEscape(to),
-			"{text}", url.QueryEscape(text),
-			"{sender}", url.QueryEscape(sender),
-			"{key}", url.QueryEscape(key),
-		).Replace(base)
-		ref, err = s.httpPost(ctx, u, "application/json", nil, nil)
+		ref, err = s.httpGetGuarded(ctx, customSmsURL(base, to, text, sender, key), "SMS_BASE_URL")
 	}
 	ref = truncate(ref, 100)
 	duration := int(time.Since(started).Milliseconds())
@@ -240,6 +302,16 @@ func (s *Service) messengerConfig(ctx context.Context, channel string) (token, b
 	}
 }
 
+// transientMessengerErr mirrors isTransient in sendMessenger (messaging.ts):
+// abort/timeout, HTTP 5xx, or a network-level failure. Go's error strings for
+// the same failures ("context deadline exceeded", "dial tcp … i/o timeout")
+// are covered by the timeout/deadline alternatives.
+var transientMessengerRe = regexp.MustCompile(`(?i)abort|deadline exceeded|timeout|HTTP 5\d\d|fetch failed|network|ECONNRESET|ETIMEDOUT|ENOTFOUND|socket|connection reset|connection refused|no such host`)
+
+func isTransientMessengerErr(err error) bool {
+	return err != nil && transientMessengerRe.MatchString(err.Error())
+}
+
 // SendMessenger is the port of sendMessenger.
 func (s *Service) SendMessenger(ctx context.Context, channel, chatID, text string) DeliveryResult {
 	started := time.Now()
@@ -260,7 +332,22 @@ func (s *Service) SendMessenger(ctx context.Context, channel, chatID, text strin
 		urlStr = root + "/" + token + "/sendMessage"
 	}
 	payload, _ := json.Marshal(map[string]any{"chat_id": chatID, "text": text})
-	ref, err := s.httpPost(ctx, urlStr, "application/json", payload, nil)
+	// One retry on a transient failure only (timeout/outage/5xx) after 800ms —
+	// messenger APIs are sometimes slow and a single attempt loses the login
+	// code on that channel (sendMessenger in messaging.ts).
+	var ref string
+	var err error
+	for attempt := 0; attempt < 2; attempt++ {
+		ref, err = s.httpPost(ctx, urlStr, "application/json", payload, nil)
+		if err == nil || attempt == 1 || !isTransientMessengerErr(err) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			attempt = 1
+		case <-time.After(800 * time.Millisecond):
+		}
+	}
 	duration := int(time.Since(started).Milliseconds())
 	if err != nil {
 		return DeliveryResult{Channel: channel, Target: ptr(chatID), Status: "FAILED", Error: ptr(err.Error()), DurationMs: duration}

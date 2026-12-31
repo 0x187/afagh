@@ -12,6 +12,7 @@ import {
   advanceDossier,
   alumniRequests,
   autoClearance,
+  confirmAlumniFeeByFinance,
   deleteDepartment,
   deliverDegree,
   getDossier,
@@ -26,6 +27,7 @@ import {
   saveDepartment,
   scanGraduation,
   setClearance,
+  settleStampFeeByFinance,
   startClearance,
   waiveSajjad,
   type AlumniRow,
@@ -271,6 +273,13 @@ export function AdminGraduationPage() {
               await refresh();
             })
           }
+          onConfirmFee={(requestId) =>
+            withBusy(async () => {
+              const r = await confirmAlumniFeeByFinance(requestId);
+              setMsg({ kind: 'ok', text: `هزینهٔ خدمت تسویه شد (${money(r.amount)}).` });
+              await refresh();
+            })
+          }
           onReload={async () => {
             await alumniRequests(alumniFilter);
             await refresh();
@@ -398,13 +407,14 @@ function DeptsTab({ depts, busy, onSaved, onError }: {
   );
 }
 
-function AlumniTab({ rows, services, busy, filter, onFilter, onResolve, onReload }: {
+function AlumniTab({ rows, services, busy, filter, onFilter, onResolve, onConfirmFee, onReload }: {
   rows: AlumniRow[];
   services: { code: string; title: string; hint: string; fee: number }[];
   busy: boolean;
   filter: string;
   onFilter: (s: string) => void;
   onResolve: (input: { requestId: number; status: 'IN_REVIEW' | 'DONE' | 'REJECTED'; note?: string }, okText: string) => void;
+  onConfirmFee: (requestId: number) => void;
   onReload: () => Promise<void>;
 }) {
   const [note, setNote] = useState('');
@@ -451,6 +461,12 @@ function AlumniTab({ rows, services, busy, filter, onFilter, onResolve, onReload
                   <td className="p-2 font-bold">{ALUMNI_STATUS[r.status] ?? r.status}</td>
                   <td className="p-2 text-[10px]">{dt(r.createdAt)}</td>
                   <td className="flex gap-1 p-2">
+                    {r.status === 'AWAITING_PAYMENT' ? (
+                      <Button size="sm" className="h-6 bg-emerald-700 px-2 text-[10px] text-white hover:bg-emerald-800" disabled={busy}
+                        onClick={() => { if (window.confirm('دریافت وجه تأیید و هزینهٔ خدمت تسویه شود؟ (فقط واحد مالی)')) onConfirmFee(r.id); }}>
+                        تأیید پرداخت (مالی)
+                      </Button>
+                    ) : null}
                     <Button size="sm" className="h-6 px-2 text-[10px]" disabled={busy} onClick={() => onResolve({ requestId: r.id, status: 'DONE', note: note || undefined }, 'انجام شد.')}>انجام شد</Button>
                     <Button size="sm" variant="destructive" className="h-6 px-2 text-[10px]" disabled={busy} onClick={() => onResolve({ requestId: r.id, status: 'REJECTED', note: note || undefined }, 'رد شد.')}>رد</Button>
                   </td>
@@ -666,6 +682,19 @@ function DossierDrawer({ d, steps, busy, onClose, onDossier, onMsg }: {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" className="h-7 text-[10px]" disabled={busy} onClick={() => void act(() => advanceDossier(a.id), 'وضعیت پرونده بازمحاسبه شد.')}>بازمحاسبهٔ وضعیت</Button>
+              {a.stampFeeAmount > 0 && !a.stampFeePaid ? (
+                <Button size="sm" className="h-7 bg-emerald-700 text-[10px] text-white hover:bg-emerald-800" disabled={busy}
+                  onClick={() => {
+                    if (!window.confirm(`تسویهٔ هزینهٔ تمبر ابطال (${money(a.stampFeeAmount)}) پس از دریافت وجه ثبت شود؟ (فقط واحد مالی)`)) return;
+                    void act(async () => {
+                      const r = await settleStampFeeByFinance(a.id);
+                      onMsg('ok', `هزینهٔ تمبر تسویه شد (${money(r.amount)}).`);
+                      return advanceDossier(a.id);
+                    });
+                  }}>
+                  تسویهٔ تمبر (واحد مالی)
+                </Button>
+              ) : null}
               <Button size="sm" className="h-7 text-[10px]" disabled={busy} onClick={() => void act(() => issueDegree({ auditId: a.id, degreeType: 'TEMPORARY' }).then((r) => { onMsg('ok', `گواهینامهٔ موقت صادر شد (${r.serialNo}).`); return r.dossier; }))}>صدور گواهینامهٔ موقت</Button>
               <Button size="sm" className="h-7 bg-indigo-700 text-[10px] text-white hover:bg-indigo-800" disabled={busy} onClick={() => void act(async () => {
                 const r = await requestMinistryCode(a.id);

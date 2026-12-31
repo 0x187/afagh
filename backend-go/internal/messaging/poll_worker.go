@@ -364,9 +364,19 @@ func (s *Service) pollLoop(rdb *redis.Client, channel string, run *pollRun) {
 	}
 }
 
+// PollDisabled mirrors instrumentation.ts: AFAGH_POLL_DISABLED=1 (exactly "1")
+// disables the messenger poll worker at startup.
+func PollDisabled() bool {
+	return os.Getenv("AFAGH_POLL_DISABLED") == "1"
+}
+
 // StartAllPolling starts all poll channels — a channel without a token gets one info
 // log and is skipped (not a warn every minute). Called once from main at startup.
 func (s *Service) StartAllPolling(rdb *redis.Client) {
+	if PollDisabled() {
+		pollLog.Info("poll_disabled_env", nil)
+		return
+	}
 	if rdb == nil {
 		pollLog.Info("poll_disabled_no_redis", nil)
 		return

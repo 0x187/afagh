@@ -31,6 +31,7 @@ func (a *StudentAPI) Register(r gin.IRouter) {
 	r.GET("/student/dashboard", a.dashboard)
 	r.GET("/student/transcript", a.transcript)
 	r.GET("/student/exam-card", a.examCard)
+	r.POST("/student/exam-card/evaluation", a.submitCourseEvaluation)
 	r.GET("/student/enroll-confirm", a.enrollConfirm)
 	r.GET("/student/virtual-classes", a.virtualClasses)
 	r.POST("/student/virtual-classes/join", a.virtualClassJoin)
@@ -45,6 +46,7 @@ func (a *StudentAPI) Register(r gin.IRouter) {
 	r.GET("/student/graduation", a.graduationTracker)
 	r.POST("/student/graduation/sajjad", a.graduationSajjad)
 	r.POST("/student/graduation/photo", a.graduationPhoto)
+	r.POST("/student/graduation/pay-stamp", a.graduationPayStamp)
 	r.GET("/student/channels", a.channels)
 	r.POST("/student/channels", a.saveChannel)
 	r.GET("/student/thesis", a.thesis)
@@ -491,6 +493,32 @@ func (a *StudentAPI) graduationPhoto(c *gin.Context) {
 		return
 	}
 	if err := a.Svc.AttachGraduationPhoto(c.Request.Context(), user.ID, rec.ID, auditID, fileHeader.Filename, fileHeader.Header.Get("Content-Type"), buf); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
+}
+
+// graduationPayStamp ports payStampAction: fail-closed guidance only — the
+// stamp fee is settled by the finance unit, never by the student.
+func (a *StudentAPI) graduationPayStamp(c *gin.Context) {
+	user := a.requireStudent(c)
+	if user == nil {
+		return
+	}
+	rec, err := a.Svc.Resolve(c.Request.Context(), user.ID)
+	if err != nil || rec == nil {
+		c.JSON(http.StatusNotFound, gin.H{"ok": false, "error": "پروندهٔ دانشجویی یافت نشد."})
+		return
+	}
+	var body struct {
+		AuditID int64 `json:"auditId"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || body.AuditID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "شناسهٔ پرونده نامعتبر است."})
+		return
+	}
+	if err := a.Svc.PayStampGuidance(c.Request.Context(), rec.ID, body.AuditID); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
 		return
 	}

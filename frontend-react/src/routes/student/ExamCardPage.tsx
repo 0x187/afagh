@@ -1,5 +1,5 @@
 import { openPrintStudio } from '@/lib/print-settings';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, IdCard, Printer, ScanLine, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faRial } from '@/lib/fa';
-import { getStudentExamCard } from '@/lib/student-api';
+import { getStudentExamCard, submitCourseEvaluation, type CourseEvaluationPayload } from '@/lib/student-api';
 
 // ═══ Exam card and session entry — port of student/exam-card ═══
 
@@ -207,9 +207,164 @@ export function StudentExamCardPage() {
         </div>
       </div>
 
+      <CourseEvaluationSection
+        open={data.evaluationWindow.open}
+        message={data.evaluationWindow.message}
+        courses={card.courses}
+      />
+
       <p className="no-print text-center text-[10px] text-muted-foreground">
         این برگه با QR امضاشده صادر شده است؛ تغییر یا تکثیر آن موجب بطلان کارت می‌شود.
       </p>
     </div>
+  );
+}
+
+// ═══ Course evaluation (cluster B) ═══
+// Port of the evaluation form in upstream student/exam-card: 8 dimensions
+// (professor + classroom) scored 1..5 plus a free comment, submittable
+// once per enrollment and only while the evaluation window is open.
+
+const EVAL_DIMENSIONS: { key: keyof Omit<CourseEvaluationPayload, 'comment'>; label: string }[] = [
+  { key: 'profMastery', label: 'تسلط علمی و تسلط بر محتوای درس' },
+  { key: 'profTeachingSkill', label: 'مهارت تدریس و انتقال مطالب' },
+  { key: 'profDiscipline', label: 'نظم و پایبندی به برنامهٔ کلاس' },
+  { key: 'profRespect', label: 'احترام و رفتار مناسب با دانشجویان' },
+  { key: 'roomProjector', label: 'کیفیت ویدئوپروژکتور و تجهیزات سمعی‌بصری' },
+  { key: 'roomAirCondition', label: 'وضعیت تهویه و سیستم سرمایش/گرمایش' },
+  { key: 'roomLighting', label: 'کیفیت روشنایی و دید کلاس' },
+  { key: 'roomCleanliness', label: 'نظافت و وضعیت صندلی‌ها و کلاس' },
+];
+const EVAL_SCORE_LABELS = ['خیلی کم', 'کم', 'متوسط', 'زیاد', 'خیلی زیاد'];
+
+function CourseEvaluationSection({ open, message, courses }: {
+  open: boolean;
+  message: string;
+  courses: { enrollmentId: number; courseTitle: string; professorName: string; hasEvaluated: boolean }[];
+}) {
+  const qc = useQueryClient();
+  const [enrollmentId, setEnrollmentId] = useState<number | null>(null);
+  const [scores, setScores] = useState<Record<string, number>>(
+    () => Object.fromEntries(EVAL_DIMENSIONS.map((d) => [d.key, 3])),
+  );
+  const [comment, setComment] = useState('');
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const pending = courses.filter((c) => !c.hasEvaluated);
+  const selected = enrollmentId ?? pending[0]?.enrollmentId ?? null;
+
+  const submitMut = useMutation({
+    mutationFn: () => submitCourseEvaluation(selected!, {
+      profMastery: scores.profMastery,
+      profTeachingSkill: scores.profTeachingSkill,
+      profDiscipline: scores.profDiscipline,
+      profRespect: scores.profRespect,
+      roomProjector: scores.roomProjector,
+      roomAirCondition: scores.roomAirCondition,
+      roomLighting: scores.roomLighting,
+      roomCleanliness: scores.roomCleanliness,
+      comment: comment.trim() || undefined,
+    }),
+    onSuccess: async () => {
+      setMsg({ kind: 'ok', text: 'ارزشیابی شما ثبت شد. سپاسگزاریم.' });
+      setComment('');
+      setEnrollmentId(null);
+      await qc.invalidateQueries({ queryKey: ['student-exam-card'] });
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  });
+
+  return (
+    <Card className="no-print">
+      <CardContent className="space-y-3 pt-4">
+        <h2 className="text-sm font-black">ارزشیابی درس و استاد</h2>
+        <p className="text-[11px] text-muted-foreground">{message}</p>
+        {msg ? (
+          <p className={`rounded-lg border px-3 py-2 text-[11px] font-bold ${msg.kind === 'ok'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+            : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200'}`}>
+            {msg.text}
+          </p>
+        ) : null}
+        {courses.length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">درسی برای ارزشیابی وجود ندارد.</p>
+        ) : pending.length === 0 ? (
+          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+            ارزشیابی همهٔ درس‌های این نیمسال ثبت شده است.
+          </p>
+        ) : (
+          <>
+            <label className="block space-y-1 text-[11px]">
+              <span className="font-bold">درس</span>
+              <select
+                value={selected ?? ''}
+                onChange={(e) => setEnrollmentId(Number(e.target.value))}
+                disabled={!open}
+                className="h-9 w-full max-w-md rounded-lg border border-input bg-card px-2 text-xs"
+              >
+                {pending.map((c) => (
+                  <option key={c.enrollmentId} value={c.enrollmentId}>
+                    {c.courseTitle} — {c.professorName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {EVAL_DIMENSIONS.map((d) => (
+                <div key={d.key} className="rounded-xl border border-border p-2">
+                  <p className="text-[11px] font-bold">{d.label}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1" role="radiogroup" aria-label={d.label}>
+                    {EVAL_SCORE_LABELS.map((label, i) => {
+                      const value = i + 1;
+                      const active = scores[d.key] === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={!open}
+                          onClick={() => setScores({ ...scores, [d.key]: value })}
+                          className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${active
+                            ? 'border-indigo-700 bg-indigo-700 text-white'
+                            : 'border-border bg-card text-muted-foreground'}`}
+                        >
+                          {faDigits(value)} {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <label className="block space-y-1 text-[11px]">
+              <span className="font-bold">نظر آزاد (اختیاری)</span>
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                disabled={!open}
+                rows={3}
+                maxLength={2000}
+                className="w-full rounded-lg border border-input bg-transparent px-3 py-2 text-xs"
+                placeholder="نظر شما دربارهٔ استاد و کلاس…"
+              />
+            </label>
+            <Button size="sm" disabled={!open || selected == null || submitMut.isPending} onClick={() => submitMut.mutate()}>
+              {submitMut.isPending ? 'در حال ثبت…' : 'ثبت ارزشیابی'}
+            </Button>
+            {!open ? (
+              <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                پنجرهٔ ارزشیابی بسته است و ثبت پاسخ ممکن نیست.
+              </p>
+            ) : null}
+          </>
+        )}
+        {courses.some((c) => c.hasEvaluated) ? (
+          <p className="text-[11px] text-muted-foreground">
+            ثبت‌شده: {courses.filter((c) => c.hasEvaluated).map((c) => c.courseTitle).join('، ')}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

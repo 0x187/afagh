@@ -77,7 +77,7 @@ func s3EndpointFromEnv() string {
 // GoOnlyOwnedPrefixes is the default full-ownership prefix set (Go-only
 // since 2026-12-31). Public root pages (/, /login, /help, …) need no
 // prefix: the edge falls back to the SPA for every non-owned path.
-const GoOnlyOwnedPrefixes = "/api/v2,/app,/api/payment,/api/auth/gov-sso,/uploads,/manifest.webmanifest,/sw.js,/offline.html,/icons,/fonts"
+const GoOnlyOwnedPrefixes = "/api/v2,/app,/api/payment,/api/auth/gov-sso,/api/telegram,/uploads,/manifest.webmanifest,/sw.js,/offline.html,/icons,/fonts"
 
 // Load reads the configuration from the environment; in production a missing DATABASE_URL is a fatal error.
 func Load() (*Config, error) {

@@ -70,6 +70,12 @@ func (a *AdminAPI) RegisterStudentsDossier(r gin.IRouter) {
 	r.POST("/admin/students/dossier/backfill-roles", a.dossierBackfillRoles)
 	r.POST("/admin/students/dossier/create-staff", a.dossierCreateStaff)
 	r.POST("/admin/students/dossier/save-roles", a.dossierSaveRoles)
+
+	// Term status + complete deletion (admin_student_term.go).
+	r.GET("/admin/students/dossier/term-status-types", a.dossierTermStatusTypes)
+	r.POST("/admin/students/dossier/term-status", a.dossierSetTermStatus)
+	r.POST("/admin/students/dossier/term-state", a.dossierSetTermState)
+	r.POST("/admin/students/dossier/delete-completely", a.dossierDeleteStudentCompletely)
 }
 
 // ── small helpers ──

@@ -23,6 +23,7 @@ import {
   type OverviewItem,
 } from '@/lib/payroll-api';
 import { TermRatesProfilesCards } from '@/routes/admin/EvaluationStaffPage';
+import { PayrollCoefficientsRules } from '@/routes/admin/PayrollCoefficientsRules';
 
 // ═══ Teaching pay desk — port of admin/payroll (real calculation) ═══
 
@@ -225,6 +226,7 @@ export function AdminPayrollPage() {
           </CardContent>
         </Card>
       ) : null}
+      <PayrollCoefficientsRules />
       <TermRatesProfilesCards />
     </div>
   );

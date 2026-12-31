@@ -411,3 +411,55 @@ export async function addThesisDraw(input: { supervisionId: number; termId: numb
 export async function deleteThesisDraw(id: number): Promise<void> {
   await apiPost<{ ok: boolean }>('/admin/payroll/thesis/draws/delete', { id });
 }
+
+// ─────────────────── Teaching coefficients + calculation rules ───────────────────
+
+export type TeachingCoefficient = {
+  id: number; ruleName: string; multiplier: number;
+  versionId: number | null; minStudents: number | null; stepSize: number | null;
+  stepIncrement: number | null; capUnits: number | null; universityId: number | null;
+};
+
+export async function getTeachingCoefficients(): Promise<TeachingCoefficient[]> {
+  const res = await apiGet<{ ok: boolean; data: { coefficients: TeachingCoefficient[] } }>('/admin/payroll/coefficients');
+  return res.data.coefficients;
+}
+
+export async function saveTeachingCoefficient(ruleName: string, multiplier: number, updateOnly = false): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/payroll/coefficients', { ruleName, multiplier, updateOnly });
+}
+
+export async function deleteTeachingCoefficient(id: number): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/payroll/coefficients/delete', { id });
+}
+
+export type CalculationRule = {
+  id: number;
+  offeringType: string | null; professorRole: string | null; academicRank: string | null;
+  expression: string | null; departmentId: number | null; courseType: string | null;
+  repeatNumber: number | null; flatBase: number | null; classMode: string;
+  minStudents: number | null; maxStudents: number | null; perStudentHours: number | null;
+  title: string | null; isActive: number; universityId: number | null;
+};
+
+export type CalculationRuleInput = Omit<CalculationRule, 'id' | 'universityId' | 'title'> & { title: string };
+
+export async function getCalculationRules(all = true): Promise<CalculationRule[]> {
+  const res = await apiGet<{ ok: boolean; data: { rules: CalculationRule[] } }>(
+    `/admin/payroll/calculation-rules${all ? '?all=1' : ''}`,
+  );
+  return res.data.rules;
+}
+
+export async function createCalculationRule(input: CalculationRuleInput): Promise<number> {
+  const res = await apiPost<{ ok: boolean; data: { id: number } }>('/admin/payroll/calculation-rules', input);
+  return res.data.id;
+}
+
+export async function updateCalculationRule(id: number, input: CalculationRuleInput): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/payroll/calculation-rules/update', { id, ...input });
+}
+
+export async function deleteCalculationRule(id: number): Promise<void> {
+  await apiPost<{ ok: boolean }>('/admin/payroll/calculation-rules/delete', { id });
+}

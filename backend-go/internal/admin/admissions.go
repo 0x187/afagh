@@ -33,6 +33,11 @@ type StagingItem struct {
 	StudentID       *int64         `json:"studentId"`
 	Mobile          *string        `json:"mobile"`
 	RawSanjeshData  map[string]any `json:"rawSanjeshData"`
+	// Cluster B: decision / numbering / file linkage for the two-step flow.
+	DecisionNote        *string `json:"decisionNote"`
+	AssignedStudentCode *string `json:"assignedStudentCode"`
+	FileID              *int64  `json:"fileId"`
+	EntryYear           *int    `json:"entryYear"`
 }
 
 // MappingItem is a Sanjesh code mapping.
@@ -86,6 +91,9 @@ type AdmissionsData struct {
 	DegreeLevels []DegreeLevelOption `json:"degreeLevels"`
 	Formulas     []FormulaItem       `json:"formulas"`
 	APILogs      []ApiAuditItem      `json:"apiLogs"`
+	// Cluster B: formula-model library + entry methods for assign UI.
+	FormulaModels []FormulaModelItem `json:"formulaModels"`
+	EntryMethods  []string           `json:"entryMethods"`
 }
 
 // EnsureDefaultSanjeshMappings creates the default mappings only when the table is empty.
@@ -135,6 +143,10 @@ func (s *Service) AdmissionsList(ctx context.Context, uniID int64) (*AdmissionsD
 	out := &AdmissionsData{
 		StagingList: []StagingItem{}, Mappings: []MappingItem{}, Majors: []MajorOption{},
 		DegreeLevels: []DegreeLevelOption{}, Formulas: []FormulaItem{}, APILogs: []ApiAuditItem{},
+		FormulaModels: []FormulaModelItem{}, EntryMethods: EntryMethods,
+	}
+	if models, err := s.ListFormulaModels(ctx, uniID); err == nil {
+		out.FormulaModels = models
 	}
 	scope := `("universityId" = $1 or "universityId" is null)`
 
@@ -204,13 +216,15 @@ func (s *Service) AdmissionsList(ctx context.Context, uniID int64) (*AdmissionsD
 
 	// Staging — last 50 rows
 	if rows, err := s.DB.Pool.Query(ctx, `
-		select id, "nationalCodeEnc", "fullName", "mappedMajorId", status, "quotaType", "studentId", "mobileEnc", "rawSanjeshData"
+		select id, "nationalCodeEnc", "fullName", "mappedMajorId", status, "quotaType", "studentId", "mobileEnc", "rawSanjeshData",
+		       "decisionNote", "assignedStudentCode", "fileId", "entryYear"
 		  from admissions_staging where `+scope+` order by id desc limit 50`, uniID); err == nil {
 		for rows.Next() {
 			var it StagingItem
 			var raw *string
 			if err := rows.Scan(&it.ID, pii.ScanCode(&it.NationalCode), &it.FullName, &it.MappedMajorID,
-				&it.Status, &it.QuotaType, &it.StudentID, pii.ScanCode(&it.Mobile), &raw); err != nil {
+				&it.Status, &it.QuotaType, &it.StudentID, pii.ScanCode(&it.Mobile), &raw,
+				&it.DecisionNote, &it.AssignedStudentCode, &it.FileID, &it.EntryYear); err != nil {
 				continue
 			}
 			it.RawSanjeshData = map[string]any{}
@@ -880,16 +894,24 @@ func (s *Service) SaveSanjeshMapping(ctx context.Context, uniID int64, sanjeshCo
 	return err
 }
 
-// SaveStudentIDFormula ports saveStudentIdFormulaAction.
+// SaveStudentIDFormula ports saveStudentIdFormulaAction, including the
+// syntax validation and the pre-save uniqueness check (cluster B).
 func (s *Service) SaveStudentIDFormula(ctx context.Context, uniID int64, degreeLevelID int64, formula string) error {
 	formula = strings.TrimSpace(formula)
 	if formula == "" || len(formula) > 255 {
 		return errors.New("فرمول نامعتبر است.")
 	}
+	if errs := ValidateStudentIDFormula(formula); len(errs) > 0 {
+		return errors.New(strings.Join(errs, " ؛ "))
+	}
 	var existingID int64
+	var currentSeq int
 	err := s.DB.Pool.QueryRow(ctx, `
-		select id from student_id_formulas where "degreeLevelId" = $1 and ("universityId" = $2 or "universityId" is null) limit 1`,
-		degreeLevelID, uniID).Scan(&existingID)
+		select id, coalesce("currentSequence",0) from student_id_formulas where "degreeLevelId" = $1 and ("universityId" = $2 or "universityId" is null) limit 1`,
+		degreeLevelID, uniID).Scan(&existingID, &currentSeq)
+	if err := s.CheckFormulaUniqueness(ctx, formula, degreeLevelID, uniID, 1405, currentSeq+1); err != nil {
+		return err
+	}
 	if err == nil {
 		_, err = s.DB.Pool.Exec(ctx, `update student_id_formulas set formula = $2 where id = $1`, existingID, formula)
 		return err

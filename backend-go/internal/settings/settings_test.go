@@ -211,3 +211,34 @@ func TestIsThesisDegreeCode(t *testing.T) {
 		t.Fatal("safe set must survive extraCodes without MS")
 	}
 }
+
+// Cluster A parity: the six ONLINE_EXAM_* settings read their env fallback
+// with the AFAGH_ prefix (upstream settings.ts); the finalize cron secret
+// stays unprefixed.
+func TestOnlineExamEnvPrefix(t *testing.T) {
+	want := map[string]string{
+		"ONLINE_EXAM_STRICT_SEB_REQUIRED":   "AFAGH_ONLINE_EXAM_STRICT_SEB_REQUIRED",
+		"ONLINE_EXAM_FORMAL_TYPES":          "AFAGH_ONLINE_EXAM_FORMAL_TYPES",
+		"ONLINE_EXAM_PLANNING_TYPES":        "AFAGH_ONLINE_EXAM_PLANNING_TYPES",
+		"ONLINE_EXAM_MAX_DURATION_MINUTES":  "AFAGH_ONLINE_EXAM_MAX_DURATION_MINUTES",
+		"ONLINE_EXAM_TARGET_TOTAL_SCORE":    "AFAGH_ONLINE_EXAM_TARGET_TOTAL_SCORE",
+		"ONLINE_EXAM_WEBCAM_RETENTION_DAYS": "AFAGH_ONLINE_EXAM_WEBCAM_RETENTION_DAYS",
+		"ONLINE_EXAM_FINALIZE_CRON_SECRET":  "ONLINE_EXAM_FINALIZE_CRON_SECRET",
+		"ONLINE_EXAM_DASHBOARD_SHOW":        "AFAGH_ONLINE_EXAM_DASHBOARD_SHOW",
+	}
+	store := New(nil, PhaseOneDefs)
+	for key, env := range want {
+		def, ok := store.Def(key)
+		if !ok {
+			t.Fatalf("missing def %s", key)
+		}
+		if def.Env != env {
+			t.Errorf("%s env = %q, want %q", key, def.Env, env)
+		}
+	}
+	// The prefixed env var actually feeds the setting.
+	t.Setenv("AFAGH_ONLINE_EXAM_MAX_DURATION_MINUTES", "90")
+	if got := store.GetNumber(context.Background(), "ONLINE_EXAM_MAX_DURATION_MINUTES", 120); got != 90 {
+		t.Fatalf("GetNumber = %v, want 90 from AFAGH_ env", got)
+	}
+}

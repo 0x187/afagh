@@ -47,6 +47,7 @@ func (a *SessionLockAPI) Register(r gin.IRouter) {
 	r.POST("/session/ping", a.ping)
 	r.GET("/session/ping", a.ping) // SPA contract compatibility (no body = status query)
 	r.POST("/session/unlock", a.unlock)
+	r.POST("/session/lock-now", a.lockNow)
 }
 
 type pingBody struct {
@@ -126,6 +127,27 @@ func (a *SessionLockAPI) ping(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "locked": false, "timeoutMin": timeoutMin, "reauthMin": reauthMin})
+}
+
+// lockNow is the port of lockNowAction: record the idle lock server-side the
+// moment the client timer fires, so a refresh cannot bypass a client-only
+// lock. No password needed — it only flags the caller's own session; lifting
+// it requires the password (unlock). {ok:false} without a session.
+func (a *SessionLockAPI) lockNow(c *gin.Context) {
+	token := session.ReadToken(parseCookies(c.Request))
+	var user *session.User
+	if token != "" {
+		user, _ = a.Store.Get(c.Request.Context(), token, false)
+	}
+	if user == nil {
+		c.JSON(http.StatusOK, gin.H{"ok": false})
+		return
+	}
+	if err := a.Locks.SetLock(c.Request.Context(), user.ID); err != nil {
+		c.JSON(http.StatusOK, gin.H{"ok": false})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
 type unlockBody struct {

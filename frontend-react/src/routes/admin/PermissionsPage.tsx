@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits } from '@/lib/fa';
 import { createRole, deleteRole, getPermissionsWorkspace, saveRolePermissions, type PermissionRow, type PermissionsWorkspace } from '@/lib/admin-modules6-api';
+import { RoleValiditySection } from '@/routes/admin/RoleValiditySection';
 
 // ═══ ماتریس پویا و مدیریت سطوح دسترسی (RBAC) — port of admin/permissions ═══
 
@@ -195,6 +196,8 @@ export function PermissionsPage() {
           <p className="text-[10px] text-muted-foreground">کد نقش باید ۳ تا ۳۲ نویسهٔ لاتین بزرگ، رقم یا زیرخط باشد و با حرف شروع شود.</p>
         </CardContent>
       </Card>
+
+      <RoleValiditySection />
     </div>
   );
 }

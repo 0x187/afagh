@@ -9,16 +9,32 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits, faNumber, toEnDigits } from '@/lib/fa';
 import {
+  assignStudentNumbers,
+  cancelAdmission,
+  createFormulaModel,
+  deleteFormulaModel,
+  deleteSanjeshFile,
+  finalRegisterStudents,
   getAdmissionsBundle,
-  importStaged,
+  getExistingForStaging,
   registerManualStudent,
+  revertImported,
+  revertNumberAssigned,
+  revertResolved,
+  revertStagedFile,
+  revokeAssignedNumbers,
   saveSanjeshMapping,
   saveStudentIdFormula,
+  setStagingDecision,
   stageSanjesh,
   testIrandoc,
+  updateFormulaModel,
   type AdmissionsBundle,
+  type FormulaModelItem,
   type IrandocResult,
   type ManualAdmissionInput,
+  type RevertResult,
+  type StagingDecision,
   type StagingItem,
 } from '@/lib/admissions-api';
 
@@ -103,6 +119,9 @@ function StagingTab({ bundle, onMsg, onRefresh }: {
   const [rawText, setRawText] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [mapping, setMapping] = useState({ code: '', majorId: bundle.majors[0]?.id ?? 0, quota: '' });
+  const [entryMethod, setEntryMethod] = useState('');
+  const [majorStarts, setMajorStarts] = useState<Record<number, string>>({});
+  const [fileId, setFileId] = useState('');
 
   const stageMut = useMutation({
     mutationFn: () => stageSanjesh(rawText, 1405),
@@ -113,16 +132,57 @@ function StagingTab({ bundle, onMsg, onRefresh }: {
     },
     onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
   });
-  const importMut = useMutation({
-    mutationFn: () => importStaged([...selected]),
+  const selectedRows = bundle.stagingList.filter((r) => selected.has(r.id));
+  const selectedByStatus = (status: string) => selectedRows.filter((r) => r.status === status).map((r) => r.id);
+  const assignMut = useMutation({
+    mutationFn: () => {
+      const starts: Record<number, number> = {};
+      for (const [mid, val] of Object.entries(majorStarts)) {
+        const n = Number(toEnDigits(val));
+        if (Number.isFinite(n) && n > 0) starts[Number(mid)] = Math.floor(n);
+      }
+      return assignStudentNumbers(selectedByStatus('RESOLVED'), entryMethod, starts);
+    },
     onSuccess: async (r) => {
-      const fail = r.failures.length ? ` — ${faNumber(r.failures.length)} خطا` : '';
-      onMsg({ kind: r.failures.length ? 'err' : 'ok', text: `${faNumber(r.imported.length)} دانشجو ثبت شد${fail}.` });
+      const linked = r.items.filter((i) => i.linked).length;
+      const created = Math.max(0, r.count - linked);
+      const parts: string[] = [];
+      if (created > 0) parts.push(`${faNumber(created)} شمارهٔ دانشجویی جدید صادر شد`);
+      if (linked > 0) parts.push(`${faNumber(linked)} ردیف به پروندهٔ موجود وصل شد`);
+      const pw = r.items.filter((i) => i.tempPassword);
+      if (pw.length) {
+        parts.push(`رمز موقت (فقط یک‌بار): ${pw.slice(0, 8).map((i) => `${i.studentCode}/${i.tempPassword}`).join('، ')}${pw.length > 8 ? ' …' : ''}`);
+      }
+      if (r.failures.length) parts.push(`${faNumber(r.failures.length)} خطا: ${r.failures[0].error}`);
+      onMsg({ kind: r.failures.length ? 'err' : 'ok', text: parts.join(' — ') || 'موردی برای پردازش نبود.' });
       setSelected(new Set());
       await onRefresh();
     },
     onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
   });
+  const finalMut = useMutation({
+    mutationFn: () => finalRegisterStudents(selectedByStatus('NUMBER_ASSIGNED')),
+    onSuccess: async (r) => {
+      const fail = r.failures.length ? ` — ${faNumber(r.failures.length)} خطا` : '';
+      onMsg({ kind: r.failures.length ? 'err' : 'ok', text: `${faNumber(r.count)} دانشجو ثبت قطعی شد${fail}.` });
+      setSelected(new Set());
+      await onRefresh();
+    },
+    onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
+  });
+  const revertMut = useMutation({
+    mutationFn: (fn: () => Promise<RevertResult>) => fn(),
+    onSuccess: async (r) => {
+      const fail = r.failures.length ? ` — ${faNumber(r.failures.length)} ناموفق: ${r.failures[0].error}` : '';
+      onMsg({ kind: r.failures.length ? 'err' : 'ok', text: `${r.message}${fail}` });
+      setSelected(new Set());
+      await onRefresh();
+    },
+    onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
+  });
+  const runRevert = (label: string, fn: () => Promise<RevertResult>) => {
+    if (window.confirm(label)) revertMut.mutate(fn);
+  };
   const mapMut = useMutation({
     mutationFn: () => saveSanjeshMapping(mapping.code.trim(), mapping.majorId, mapping.quota),
     onSuccess: async () => {
@@ -134,7 +194,17 @@ function StagingTab({ bundle, onMsg, onRefresh }: {
   });
 
   const resolved = bundle.stagingList.filter((s) => s.status === 'RESOLVED' && !s.studentId);
-  const allSelected = resolved.length > 0 && resolved.every((s) => selected.has(s.id));
+  const selectable = bundle.stagingList.filter((s) => ['RESOLVED', 'NUMBER_ASSIGNED', 'IMPORTED'].includes(s.status ?? ''));
+  const allSelected = selectable.length > 0 && selectable.every((s) => selected.has(s.id));
+  const selectedResolved = selectedByStatus('RESOLVED');
+  const selectedNumbered = selectedByStatus('NUMBER_ASSIGNED');
+  const selectedImported = selectedByStatus('IMPORTED');
+  const selectedRegistered = [...selectedNumbered, ...selectedImported];
+  const startMajors = [...new Map(
+    selectedRows.filter((r) => r.status === 'RESOLVED' && r.mappedMajorId)
+      .map((r) => [r.mappedMajorId as number, r.mappedMajorName ?? `رشته ${r.mappedMajorId}`]),
+  ).entries()];
+  const fileIds = [...new Set(bundle.stagingList.map((r) => r.fileId).filter((v): v is number => v != null))];
   const toggle = (id: number) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -164,22 +234,83 @@ function StagingTab({ bundle, onMsg, onRefresh }: {
             <h3 className="text-xs font-black">۲) داوطلبان Staging ({faNumber(bundle.stagingList.length)} ردیف اخیر)</h3>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => setSelected(new Set(resolved.map((s) => s.id)))}>انتخاب همهٔ آماده‌ها</Button>
-              <Button size="sm" disabled={selected.size === 0 || importMut.isPending} onClick={() => importMut.mutate()}>
-                {importMut.isPending ? 'در حال ثبت…' : `ثبت نهایی ${faNumber(selected.size)} نفر`}
-              </Button>
+              <Button size="sm" variant="outline" onClick={() => setSelected(new Set(bundle.stagingList.filter((s) => s.status === 'NUMBER_ASSIGNED').map((s) => s.id)))}>انتخاب شماره‌دارها</Button>
             </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-muted/30 p-2">
+            <label className="space-y-1 text-[10px] text-muted-foreground"><span>روش ورود (برای صدور شماره)</span>
+              <select value={entryMethod} onChange={(e) => setEntryMethod(e.target.value)} className="h-8 w-52 rounded-lg border border-input bg-card px-2 text-[11px]">
+                <option value="">— انتخاب کنید —</option>
+                {(bundle.entryMethods ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+            {startMajors.map(([mid, name]) => (
+              <label key={mid} className="space-y-1 text-[10px] text-muted-foreground"><span>شروع سریال {name} (خالی=خودکار)</span>
+                <Input value={majorStarts[mid] ?? ''} onChange={(e) => setMajorStarts({ ...majorStarts, [mid]: toEnDigits(e.target.value) })}
+                  className="h-8 w-28 font-mono" dir="ltr" placeholder="001" />
+              </label>
+            ))}
+            <Button size="sm" disabled={selectedResolved.length === 0 || !entryMethod || assignMut.isPending} onClick={() => assignMut.mutate()}>
+              {assignMut.isPending ? 'در حال صدور…' : `صدور شماره برای ${faNumber(selectedResolved.length)} نفر`}
+            </Button>
+            <Button size="sm" variant="outline" disabled={selectedNumbered.length === 0 || finalMut.isPending} onClick={() => finalMut.mutate()}>
+              {finalMut.isPending ? 'در حال ثبت…' : `ثبت قطعی ${faNumber(selectedNumbered.length)} شماره‌دار`}
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="font-bold text-muted-foreground">برگشت مرحله (روی انتخاب‌شده‌ها):</span>
+            <Button size="sm" variant="outline" className="h-7" disabled={!selectedImported.length || revertMut.isPending}
+              onClick={() => runRevert(`برگشت ${selectedImported.length} ردیف IMPORTED به RESOLVED؟ پرونده و ثبت‌نام‌ها دست‌نخورده می‌مانند.`, () => revertImported(selectedImported))}>
+              IMPORTED ← RESOLVED
+            </Button>
+            <Button size="sm" variant="outline" className="h-7" disabled={!selectedNumbered.length || revertMut.isPending}
+              onClick={() => runRevert(`برگشت ${selectedNumbered.length} ردیف NUMBER_ASSIGNED به RESOLVED؟ شمارهٔ صادرشده حفظ می‌شود.`, () => revertNumberAssigned(selectedNumbered))}>
+              NUMBER_ASSIGNED ← RESOLVED
+            </Button>
+            <Button size="sm" variant="outline" className="h-7" disabled={!selectedResolved.length || revertMut.isPending}
+              onClick={() => runRevert(`برگشت ${selectedResolved.length} ردیف RESOLVED به PENDING_MAPPING؟ نگاشت و تصمیم پاک می‌شود.`, () => revertResolved(selectedResolved))}>
+              RESOLVED ← PENDING
+            </Button>
+            <Button size="sm" variant="outline" className="h-7" disabled={!selectedRegistered.length || revertMut.isPending}
+              onClick={() => runRevert(`کنسل (غیرفعال‌سازی) ${selectedRegistered.length} دانشجوی ثبت‌شده؟ رکورد برای حسابرسی می‌ماند.`, () => cancelAdmission(selectedRegistered, 'cancel'))}>
+              کنسل ثبت‌شده‌ها
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 text-rose-600" disabled={!selectedRegistered.length || revertMut.isPending}
+              onClick={() => runRevert(`حذف شمارهٔ ${selectedRegistered.length} دانشجو و پروندهٔ ساخته‌شده؟ فقط بدون سابقهٔ آموزشی/مالی (فقط مدیر).`, () => revokeAssignedNumbers(selectedRegistered))}>
+              حذف شماره‌ها
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 text-rose-600" disabled={!selectedRegistered.length || revertMut.isPending}
+              onClick={() => runRevert(`حذف کامل و غیرقابل بازگشت ${selectedRegistered.length} دانشجو؟ فقط بدون سابقه (فقط مدیر).`, () => cancelAdmission(selectedRegistered, 'purge'))}>
+              حذف کامل دانشجویان
+            </Button>
+            {fileIds.length > 0 ? (
+              <>
+                <select value={fileId} onChange={(e) => setFileId(e.target.value)} className="h-7 rounded-lg border border-input bg-card px-2 text-[11px]">
+                  <option value="">فایل سنجش…</option>
+                  {fileIds.map((id) => <option key={id} value={id}>فایل {faNumber(id)}</option>)}
+                </select>
+                <Button size="sm" variant="outline" className="h-7" disabled={!fileId || revertMut.isPending}
+                  onClick={() => runRevert(`برگشت فایل ${fileId} به FIELDS_READY؟ ردیف‌های پذیرش این فایل حذف می‌شوند.`, () => revertStagedFile(Number(fileId)))}>
+                  STAGED ← FIELDS_READY
+                </Button>
+                <Button size="sm" variant="outline" className="h-7 text-rose-600" disabled={!fileId || revertMut.isPending}
+                  onClick={() => runRevert(`حذف کامل فایل ${fileId} و همهٔ ردیف‌های آن؟ غیرقابل بازگشت (فقط مدیر).`, () => deleteSanjeshFile(Number(fileId)))}>
+                  حذف کامل فایل
+                </Button>
+              </>
+            ) : null}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-right text-[11px]">
               <thead className="bg-muted/60 text-muted-foreground">
                 <tr>
-                  <th className="p-2"><input type="checkbox" checked={allSelected} onChange={(e) => setSelected(e.target.checked ? new Set(resolved.map((s) => s.id)) : new Set())} /></th>
+                  <th className="p-2"><input type="checkbox" checked={allSelected} onChange={(e) => setSelected(e.target.checked ? new Set(selectable.map((s) => s.id)) : new Set())} /></th>
                   {['کد ملی', 'نام', 'کد سنجش', 'نوع آزمون', 'مقطع', 'گروه رشته', 'رشتهٔ دانشگاه', 'سهمیه', 'کد دانشگاه', 'وضعیت'].map((h) => <th key={h} className="whitespace-nowrap p-2 text-right font-black">{h}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {bundle.stagingList.map((s: StagingItem) => {
-                  const ready = s.status === 'RESOLVED' && !s.studentId;
+                  const ready = ['RESOLVED', 'NUMBER_ASSIGNED', 'IMPORTED'].includes(s.status ?? '');
                   return (
                     <tr key={s.id} className="border-t border-border/50">
                       <td className="p-2 text-center">{ready ? <input type="checkbox" checked={selected.has(s.id)} onChange={() => toggle(s.id)} /> : null}</td>
@@ -193,9 +324,14 @@ function StagingTab({ bundle, onMsg, onRefresh }: {
                       <td className="p-2">{s.rawSanjeshData?.quota ?? s.quotaType ?? '—'}</td>
                       <td className="p-2 font-mono" dir="ltr">{s.rawSanjeshData?.universityCode ?? '—'}</td>
                       <td className="p-2">
-                        <Badge variant={s.studentId ? 'success' : s.status === 'RESOLVED' ? 'accent' : 'warning'}>
-                          {s.studentId ? 'ثبت‌شده' : s.status === 'RESOLVED' ? 'آمادهٔ ثبت' : 'بدون نگاشت'}
+                        <Badge variant={s.status === 'IMPORTED' ? 'success' : s.status === 'NUMBER_ASSIGNED' ? 'accent' : s.status === 'RESOLVED' ? 'accent' : s.status === 'REJECTED' ? 'destructive' : 'warning'}>
+                          {s.status === 'IMPORTED' ? 'ثبت قطعی'
+                            : s.status === 'NUMBER_ASSIGNED' ? `شماره صادر${s.assignedStudentCode ? `: ${s.assignedStudentCode}` : ''}`
+                            : s.status === 'RESOLVED' ? 'آمادهٔ صدور شماره'
+                            : s.status === 'REJECTED' ? 'ردشده'
+                            : 'بدون نگاشت'}
                         </Badge>
+                        {s.decisionNote ? <span className="ms-1 text-[10px] text-muted-foreground" dir="ltr">{s.decisionNote}</span> : null}
                       </td>
                     </tr>
                   );
@@ -206,6 +342,8 @@ function StagingTab({ bundle, onMsg, onRefresh }: {
           </div>
         </CardContent>
       </Card>
+
+      <ExistingDecisionPanel onMsg={onMsg} onRefresh={onRefresh} />
 
       <Card>
         <CardContent className="space-y-2 pt-4">
@@ -266,7 +404,11 @@ function StagingTab({ bundle, onMsg, onRefresh }: {
 }
 
 function FormulaTab({ bundle, onMsg, onRefresh }: {
-  bundle: { degreeLevels: { id: number; title: string; code: string }[]; formulas: { degreeLevelId: number | null; formula: string; currentSequence: number | null }[] };
+  bundle: {
+    degreeLevels: { id: number; title: string; code: string }[];
+    formulas: { degreeLevelId: number | null; formula: string; currentSequence: number | null }[];
+    formulaModels: FormulaModelItem[];
+  };
   onMsg: (m: { kind: 'ok' | 'err'; text: string }) => void;
   onRefresh: () => Promise<unknown>;
 }) {
@@ -339,6 +481,14 @@ function FormulaTab({ bundle, onMsg, onRefresh }: {
           </div>
         </CardContent>
       </Card>
+
+      <FormulaModelsCard
+        models={bundle.formulaModels ?? []}
+        currentFormula={formula}
+        onApply={(f) => setFormula(f)}
+        onMsg={onMsg}
+        onRefresh={onRefresh}
+      />
     </div>
   );
 }
@@ -455,5 +605,193 @@ function IrandocTab({ onMsg }: { onMsg: (m: { kind: 'ok' | 'err'; text: string }
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+// ═══ Existing-profile decision panel (cluster B) ═══
+// Staging rows whose national code already has a student profile in the
+// same entry year: auto-link rows need no decision; the rest get an
+// explicit ALLOW_DUPLICATE / REPLACE / REJECT / CLEAR decision.
+
+function ExistingDecisionPanel({ onMsg, onRefresh }: {
+  onMsg: (m: { kind: 'ok' | 'err'; text: string }) => void;
+  onRefresh: () => Promise<unknown>;
+}) {
+  const qc = useQueryClient();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['admissions-existing'], queryFn: getExistingForStaging, staleTime: 20_000,
+  });
+  const decideMut = useMutation({
+    mutationFn: (v: { stagingId: number; decision: StagingDecision }) => setStagingDecision(v.stagingId, v.decision),
+    onSuccess: async () => {
+      onMsg({ kind: 'ok', text: 'تصمیم ثبت شد.' });
+      await qc.invalidateQueries({ queryKey: ['admissions-existing'] });
+      await onRefresh();
+    },
+    onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
+  });
+
+  if (isLoading) return null;
+  if (isError) {
+    return (
+      <Card><CardContent className="py-4 text-center text-xs text-muted-foreground">
+        بررسی پرونده‌های موجود ناموفق بود{error instanceof Error ? `: ${error.message}` : ''}.
+      </CardContent></Card>
+    );
+  }
+  if (!data || data.length === 0) return null;
+
+  const decisionButtons: { key: StagingDecision; label: string }[] = [
+    { key: 'ALLOW_DUPLICATE', label: 'پروندهٔ دوم مجاز' },
+    { key: 'REPLACE', label: 'جایگزین پروندهٔ قبلی' },
+    { key: 'REJECT', label: 'رد این ردیف' },
+    { key: 'CLEAR', label: 'پاک‌کردن تصمیم' },
+  ];
+
+  return (
+    <Card>
+      <CardContent className="space-y-2 pt-4">
+        <h3 className="text-xs font-black">پرونده‌های از قبل موجود برای ردیف‌های صف ({faNumber(data.length)})</h3>
+        <p className="text-[11px] text-muted-foreground">
+          ردیف‌های «وصل خودکار» هنگام صدور شماره به همان پرونده وصل می‌شوند و تصمیم نمی‌خواهند.
+          برای بقیه، تصمیم صریح لازم است؛ بدون تصمیم، صدور شماره پروندهٔ دوم نمی‌سازد.
+        </p>
+        <div className="space-y-2">
+          {data.map((item) => (
+            <div key={item.stagingId} className="rounded-xl border border-border p-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <b>{item.fullName ?? '—'}</b>
+                <span className="font-mono" dir="ltr">{faDigits(item.nationalCode)}</span>
+                <span className="text-muted-foreground">
+                  پذیرش تازه: {item.newMajorName ?? '—'} — ورودی {faDigits(item.newEntryYear)}
+                </span>
+                {item.decision ? <Badge variant="warning">تصمیم: {item.decision}</Badge> : null}
+                {item.autoLink ? (
+                  <Badge variant="success">
+                    وصل خودکار به {item.autoLink.studentCode} ({item.autoLink.reason === 'same-major-id' ? 'همان رشته' : 'نام رشته یکسان'})
+                  </Badge>
+                ) : null}
+              </div>
+              <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                {item.existing.map((e) => (
+                  <li key={e.studentCode}>
+                    پروندهٔ موجود: <span className="font-mono" dir="ltr">{e.studentCode}</span> — {e.majorName ?? '—'}
+                    {' '}ورودی {faDigits(e.entryYear)} نیمسال {faDigits(e.entryTerm)} — {e.status}
+                    {e.acceptanceType ? ` — ${e.acceptanceType}` : ''}
+                  </li>
+                ))}
+              </ul>
+              {!item.autoLink ? (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {decisionButtons.map((b) => (
+                    <Button key={b.key} size="sm" variant="outline" className="h-7"
+                      disabled={decideMut.isPending}
+                      onClick={() => decideMut.mutate({ stagingId: item.stagingId, decision: b.key })}>
+                      {b.label}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ═══ Formula-model library (cluster B) ═══
+// Templates only; applying a model fills the formula field above and the
+// active per-degree formula is still saved separately. Global models are
+// read-only.
+
+function FormulaModelsCard({ models, currentFormula, onApply, onMsg, onRefresh }: {
+  models: FormulaModelItem[];
+  currentFormula: string;
+  onApply: (formula: string) => void;
+  onMsg: (m: { kind: 'ok' | 'err'; text: string }) => void;
+  onRefresh: () => Promise<unknown>;
+}) {
+  const [form, setForm] = useState({ title: '', formula: '', note: '' });
+  const [editId, setEditId] = useState<number | null>(null);
+  const saveMut = useMutation({
+    mutationFn: () => editId
+      ? updateFormulaModel(editId, form.title, form.formula.trim() || currentFormula, form.note)
+      : createFormulaModel(form.title, form.formula.trim() || currentFormula, form.note),
+    onSuccess: async () => {
+      onMsg({ kind: 'ok', text: editId ? 'مدل فرمول ویرایش شد.' : 'مدل فرمول به کتابخانه اضافه شد.' });
+      setForm({ title: '', formula: '', note: '' });
+      setEditId(null);
+      await onRefresh();
+    },
+    onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
+  });
+  const deleteMut = useMutation({
+    mutationFn: (id: number) => deleteFormulaModel(id),
+    onSuccess: async () => { onMsg({ kind: 'ok', text: 'مدل حذف شد.' }); await onRefresh(); },
+    onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
+  });
+
+  return (
+    <Card className="lg:col-span-2">
+      <CardContent className="space-y-2 pt-4">
+        <h3 className="text-xs font-black">کتابخانهٔ مدل‌های فرمول ({faNumber(models.length)})</h3>
+        <p className="text-[11px] text-muted-foreground">
+          مدل فقط الگوست؛ «اعمال» آن را در فیلد فرمول مقطع می‌نشاند و ذخیرهٔ فرمول فعال جداگانه انجام می‌شود.
+          مدل‌های سراسری فقط خواندنی‌اند.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-right text-[11px]">
+            <thead className="bg-muted/60 text-muted-foreground">
+              <tr>{['عنوان', 'فرمول', 'توضیح', 'عملیات'].map((h) => <th key={h} className="p-2 text-right font-black">{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {models.map((m) => (
+                <tr key={m.id} className="border-t border-border/50">
+                  <td className="p-2 font-bold">{m.title}{!m.editable ? <Badge variant="outline" className="ms-1">سراسری</Badge> : null}</td>
+                  <td className="p-2 font-mono text-[10px]" dir="ltr">{m.formula}</td>
+                  <td className="p-2 text-muted-foreground">{m.note ?? '—'}</td>
+                  <td className="p-2">
+                    <div className="flex gap-1">
+                      <Button size="sm" variant="outline" className="h-7" onClick={() => onApply(m.formula)}>اعمال</Button>
+                      {m.editable ? (
+                        <>
+                          <Button size="sm" variant="ghost" className="h-7"
+                            onClick={() => { setEditId(m.id); setForm({ title: m.title, formula: m.formula, note: m.note ?? '' }); }}>
+                            ویرایش
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-7 text-rose-600" disabled={deleteMut.isPending}
+                            onClick={() => { if (window.confirm(`مدل «${m.title}» حذف شود؟`)) deleteMut.mutate(m.id); }}>
+                            حذف
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {models.length === 0 ? <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">مدلی ثبت نشده است.</td></tr> : null}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="space-y-1 text-[10px] text-muted-foreground"><span>عنوان مدل *</span>
+            <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="h-8 w-48" />
+          </label>
+          <label className="space-y-1 text-[10px] text-muted-foreground"><span>فرمول (خالی = فرمول فعلی مقطع)</span>
+            <Input value={form.formula} onChange={(e) => setForm({ ...form, formula: e.target.value })} className="h-8 w-72 font-mono text-[11px]" dir="ltr" placeholder={currentFormula} />
+          </label>
+          <label className="space-y-1 text-[10px] text-muted-foreground"><span>توضیح</span>
+            <Input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className="h-8 w-48" />
+          </label>
+          <Button size="sm" disabled={saveMut.isPending || !form.title.trim()} onClick={() => saveMut.mutate()}>
+            {editId ? 'ذخیرهٔ ویرایش مدل' : 'افزودن مدل'}
+          </Button>
+          {editId ? (
+            <Button size="sm" variant="outline" onClick={() => { setEditId(null); setForm({ title: '', formula: '', note: '' }); }}>انصراف</Button>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
