@@ -3,7 +3,8 @@
 // Go backend core for login/logout/password change/account switch. File layout:
 //
 //	authn.go          — service, configuration, injected interfaces, result types
-//	password.go       — scrypt Verify/Hash + dummy hash (constant-time padding)
+//	password.go       — Verify/Hash dispatch (Argon2id new, scrypt legacy)
+//	argon2.go         — Argon2id PHC hashing, parameters, dummy hash
 //	cookies.go        — cookie transport matrix (port of proxy-trust.ts) + write/clear
 //	login.go          — login/chooseLoginAccount + same-person expansion
 //	changepassword.go — password change with the same validation messages
@@ -24,7 +25,11 @@
 //	AFAGH_COOKIE_SAMESITE       — auto|lax|none|strict (default lax)
 //	AFAGH_SESSION_COOKIE_PREFIX — «host» ⇒ dual-write of the __Host-afagh_session name
 //	AFAGH_SESSION_MAX_HOURS     — absolute session limit (default 4, range 1..24)
-//	AFAGH_SCRYPT_N              — scrypt N parameter (default 16384, allowed floor)
+//	AFAGH_ARGON2_MEMORY_KIB     — Argon2id memory (default 65536, OWASP floor 19456)
+//	AFAGH_ARGON2_TIME           — Argon2id iterations (default 3, floor 2)
+//	AFAGH_ARGON2_PARALLELISM    — Argon2id lanes (default 1)
+//	AFAGH_PASSWORD_HASH_CONCURRENCY — derivation concurrency bound (default 4)
+//	AFAGH_SCRYPT_N              — legacy only: verify scrypt hashes made with raised N
 package authn
 
 import (

@@ -16,8 +16,8 @@ func TestScryptNodeParity(t *testing.T) {
 	}
 }
 
-// Go hashes must be compatible with the Node side (same algorithm): build the hash and
-// verify it again with the default parameters.
+// New hashes are Argon2id (argon2_test.go covers the PHC format in depth):
+// build the hash and verify it again.
 func TestHashAndVerifyRoundTrip(t *testing.T) {
 	h, err := HashPassword("Secret12345")
 	if err != nil {
@@ -32,7 +32,7 @@ func TestHashAndVerifyRoundTrip(t *testing.T) {
 	if VerifyPasswordIgnoreErr("x", "garbage") {
 		t.Fatal("فرمت بد نباید تأیید شود")
 	}
-	if VerifyPasswordIgnoreErr("x", DUMMY_PASSWORD_HASH) {
+	if VerifyPasswordIgnoreErr("x", dummyPasswordHash()) {
 		t.Fatal("هش ساختگی هرگز نباید تأیید شود")
 	}
 }

@@ -294,7 +294,7 @@ func userSelectColumnsSuffix() string {
 }
 
 // Login is a port of login(): digit normalization, two-layer limiting (IP/account with reservation before
-// scrypt), exponential backoff, constant-time padding, a normalized password variant, and
+// password hashing), exponential backoff, constant-time padding, a normalized password variant, and
 // a multi-account mode with a signed 5-minute token.
 func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, password, clientIP string, remember bool) (*LoginResult, error) {
 	clean := ToEnDigits(strings.TrimSpace(identifier))
@@ -333,8 +333,8 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 		}
 	}
 	if !accAllowed {
-		// Constant-time padding: the "rate-limited" path also pays the scrypt cost.
-		VerifyPasswordIgnoreErr(password, DUMMY_PASSWORD_HASH)
+		// Constant-time padding: the "rate-limited" path also pays the hashing cost.
+		VerifyPasswordIgnoreErr(password, dummyPasswordHash())
 		return &LoginResult{OK: false, Error: msgLoginFailed}, nil
 	}
 
@@ -358,10 +358,11 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 		}
 	}
 	if !hasActive {
-		VerifyPasswordIgnoreErr(password, DUMMY_PASSWORD_HASH)
+		VerifyPasswordIgnoreErr(password, dummyPasswordHash())
 	}
 
 	matched := make([]*userRow, 0, len(cands))
+	matchedPassword := password
 	for _, cand := range cands {
 		if cand.IsActive != 1 {
 			continue
@@ -369,6 +370,7 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 		for _, pw := range variants {
 			if VerifyPasswordIgnoreErr(pw, cand.PasswordHash) {
 				matched = append(matched, cand)
+				matchedPassword = pw
 				break
 			}
 		}
@@ -380,9 +382,12 @@ func (s *Service) Login(ctx context.Context, w http.ResponseWriter, identifier, 
 	s.releaseRate(ctx, ipKey, accKey)
 
 	if len(matched) == 1 {
-		// rehash-on-login (upstream OWASP scrypt): silent upgrade, best-effort.
+		// rehash-on-login: silent upgrade to current Argon2id parameters
+		// (from scrypt or older Argon2id), best-effort, never fails login.
+		// Uses the variant that actually matched so digit normalization
+		// cannot change the stored credential.
 		if PasswordHashNeedsRehash(matched[0].PasswordHash) && s.Pool != nil {
-			if nh, herr := HashPassword(password); herr == nil {
+			if nh, herr := HashPassword(matchedPassword); herr == nil {
 				_, _ = s.Pool.Exec(ctx, `update users set "passwordHash" = $1 where id = $2`, nh, matched[0].ID)
 			}
 		}

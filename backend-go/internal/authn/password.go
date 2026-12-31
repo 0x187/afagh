@@ -1,12 +1,13 @@
-// ═══ Password hashing — scrypt port from afagh-next/src/lib/auth.ts ═══
+// ═══ Password hashing — Argon2id (new) + scrypt (legacy verify only) ═══
 //
-// Storage format (phase zero): «salt:hash» hex — 16-byte random salt, keyLen 32,
-// r=8, p=1 — parameters compatible with Node crypto.scrypt. Constant-time comparison and
-// a dummy "000…:000…" hash for constant-time padding on the "user not found" path.
+// New hashes are Argon2id PHC strings (argon2.go). Existing scrypt hashes —
+// legacy «salt:hash» hex and «v2:N:r:p:salt:hash» — keep verifying here and
+// are transparently rehashed to Argon2id on successful login. Constant-time
+// comparison throughout; a dummy Argon2id hash (dummyPasswordHash) pads the
+// "user not found" / rate-limited paths at current-parameter cost.
 package authn
 
 import (
-	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
@@ -48,7 +49,7 @@ func resolveScryptN(raw string, production bool) (int, error) {
 	return int(f), nil
 }
 
-// scryptKey derives with the shared parameters — salt is consumed as a "hex string"
+// scryptKey derives with the legacy parameters (verify-only path) — salt is consumed as a "hex string"
 // (not decoded bytes) to be equivalent to Node scryptSync.
 //
 // Derivation goes through scryptDerive (scrypt_fast.go): identical output to
@@ -69,16 +70,15 @@ func scryptKeyParams(password, saltHex string, n, r, p int) ([]byte, error) {
 // scryptKeyLen is the output key length — 32 bytes (64 hex characters).
 const scryptKeyLen = 32
 
-// DUMMY_PASSWORD_HASH is a dummy hash with a valid format (32 zeros : 64 zeros) — only for
-// constant-time padding on the "user not found" path; we never build a real hash with it.
-const DUMMY_PASSWORD_HASH = "v2:131072:8:1:00000000000000000000000000000000:0000000000000000000000000000000000000000000000000000000000000000"
-
 // VerifyPassword is a line-by-line port of verifyPassword:
 //   - bad format (missing salt/hash) ⇒ false without error
 //   - invalid hex hash ⇒ false without error (equivalent to Node's half-open Buffer whose length
 //     does not match the 32-byte derivation)
 //   - length comparison + timing-safe
 func VerifyPassword(password, stored string) (bool, error) {
+	if isArgon2Hash(stored) {
+		return verifyArgon2(password, stored), nil
+	}
 	if strings.HasPrefix(stored, "v2:") {
 		parts := strings.Split(stored, ":")
 		if len(parts) != 6 {
@@ -123,24 +123,28 @@ func VerifyPassword(password, stored string) (bool, error) {
 	return len(calc2) == len(known) && subtle.ConstantTimeCompare(calc2, known) == 1, nil
 }
 
-// PasswordHashNeedsRehash mirrors passwordHashNeedsRehash.
+// PasswordHashNeedsRehash reports whether a stored hash should be upgraded
+// to current Argon2id parameters on successful login: any scrypt hash
+// (legacy or v2), or an Argon2id hash below current parameters. Malformed
+// hashes return false — they cannot verify, so there is nothing to rehash.
 func PasswordHashNeedsRehash(stored string) bool {
-	if !strings.HasPrefix(stored, "v2:") {
-		return strings.Contains(stored, ":")
+	if isArgon2Hash(stored) {
+		p, _, _, ok := parseArgon2PHC(stored)
+		if !ok {
+			return false
+		}
+		cur, err := currentArgon2Params()
+		if err != nil {
+			return false
+		}
+		return p.memoryKiB < cur.memoryKiB || p.time < cur.time ||
+			p.parallelism < cur.parallelism || p.keyLen != cur.keyLen
 	}
-	parts := strings.Split(stored, ":")
-	if len(parts) != 6 {
-		return false
+	if strings.HasPrefix(stored, "v2:") {
+		return len(strings.Split(stored, ":")) == 6
 	}
-	n, err := strconv.Atoi(parts[1])
-	if err != nil {
-		return false
-	}
-	cur, err := scryptParams()
-	if err != nil {
-		return false
-	}
-	return n < cur || parts[2] != "8" || parts[3] != "1"
+	salt, hash, ok := strings.Cut(stored, ":")
+	return ok && salt != "" && hash != ""
 }
 
 // VerifyPasswordIgnoreErr is for constant-time padding paths that in TS are called with
@@ -150,20 +154,9 @@ func VerifyPasswordIgnoreErr(password, stored string) bool {
 	return err == nil && ok
 }
 
-// HashPassword is a port of hashPassword — output is «salt:hash» hex with a 16-byte random salt.
+// HashPassword creates a NEW password hash: Argon2id PHC at current
+// parameters (argon2.go). All creation points (registration, password
+// change/reset, create-admin, seed, rehash-on-login) go through here.
 func HashPassword(password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	saltHex := hex.EncodeToString(salt)
-	buf, err := scryptKey(password, saltHex)
-	if err != nil {
-		return "", err
-	}
-	n, err := scryptParams()
-	if err != nil {
-		return "", err
-	}
-	return "v2:" + strconv.Itoa(n) + ":8:1:" + saltHex + ":" + hex.EncodeToString(buf), nil
+	return hashPasswordArgon2(password)
 }

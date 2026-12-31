@@ -30,9 +30,19 @@ import (
 	"golang.org/x/crypto/scrypt"
 )
 
-var scryptSem = sync.OnceValue(func() chan struct{} {
+// deriveSem bounds ALL password derivations (Argon2id and legacy scrypt):
+// AFAGH_PASSWORD_HASH_CONCURRENCY, falling back to the legacy
+// AFAGH_SCRYPT_CONCURRENCY name, default 4, clamped 1..16. Worst-case
+// derivation memory at the default: 4 x 64MiB (Argon2id) or, during the
+// migration window, 4 x ~128MiB (legacy scrypt) — both inside the backend
+// container's 2g limit.
+var deriveSem = sync.OnceValue(func() chan struct{} {
 	n := 4
-	if raw := strings.TrimSpace(os.Getenv("AFAGH_SCRYPT_CONCURRENCY")); raw != "" {
+	raw := strings.TrimSpace(os.Getenv("AFAGH_PASSWORD_HASH_CONCURRENCY"))
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv("AFAGH_SCRYPT_CONCURRENCY"))
+	}
+	if raw != "" {
 		if v, err := strconv.Atoi(raw); err == nil {
 			n = v
 		}
@@ -46,9 +56,9 @@ var scryptSem = sync.OnceValue(func() chan struct{} {
 	return make(chan struct{}, n)
 })
 
-// scryptDerive runs one scrypt derivation under the concurrency bound.
+// scryptDerive runs one legacy scrypt derivation under the shared bound.
 func scryptDerive(password, salt []byte, n, r, p, keyLen int) ([]byte, error) {
-	sem := scryptSem()
+	sem := deriveSem()
 	sem <- struct{}{}
 	defer func() { <-sem }()
 	return scrypt.Key(password, salt, n, r, p, keyLen)

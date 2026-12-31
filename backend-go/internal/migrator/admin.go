@@ -42,7 +42,7 @@ func randomAdminPassword(length int) string {
 
 // CreateAdmin ports scripts/create-admin.mjs: random strong password,
 // mustChangePassword, credential file 0600, PII envelope + blind index.
-// The password hash uses the Go v2 format (OWASP scrypt parameters).
+// The password hash is Argon2id PHC (authn.HashPassword).
 func CreateAdmin(ctx context.Context, opts AdminOptions) error {
 	if opts.NationalCode == "" {
 		opts.NationalCode = "1000000001"
