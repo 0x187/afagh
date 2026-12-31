@@ -8,9 +8,8 @@
 //      re-export نمی‌کند، ولی drizzle.config.ts هر دو را در schema دارد)
 //    • patches.sql: 9 دستور CREATE TABLE (هر 9 مورد هم‌پوشان با همین 285 جدول) و
 //      121 دستور ALTER TABLE برای افزودن ستون/قیدهای تکمیلی؛ بنابراین جدولِ
-//      «فقط-در-patches» وجود ندارد (اما document_verify_codes و
-//      student_course_tuition_overrides فعلاً CREATE TABLE در drizzle/*.sql یا
-//      patches.sql ندارند و باید در مهاجرت افزایشی آینده اضافه شوند).
+//      «فقط-در-patches» وجود ندارد (document_verify_codes و
+//      student_course_tuition_overrides در مهاجرت 0197 ساخته می‌شوند).
 //  لایهٔ سخت‌سازی (ایندکس/پارتیشن/RLS — سند §۲۰۹۳–۲۲۴۰) → src/db/pg-hardening.sql
 //  مهاجرت پروداکشن: scripts/migrate-db.mjs (drizzle/*.sql) → apply-patches.mjs، نه push.
 // ══════════════════════════════════════════════════════════════════════

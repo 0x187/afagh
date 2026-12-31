@@ -26,7 +26,7 @@
  *  یا میان‌بُر:  make admin
  * ════════════════════════════════════════════════════════════════════════
  */
-import { randomBytes, scrypt as _scrypt } from 'node:crypto';
+import { createCipheriv, createHmac, randomBytes, scrypt as _scrypt, scryptSync } from 'node:crypto';
 import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -34,6 +34,46 @@ import pg from 'pg';
 import { POLICY } from './lib/secret-policy.mjs';
 
 const scrypt = promisify(_scrypt);
+/**
+ * PII کد ملی — عیناً قرارداد src/lib/pii.ts (ستون خام nationalCode در 0187 حذف شد):
+ * nationalCodeEnc = AES-256-GCM با پاکت v1:iv:tag:data و
+ * nationalCodeBlindIndex = HMAC با context ثابت users.nationalCode.
+ * کلید از AFAGH_PII_KEY؛ در production نبودنش fail-closed است.
+ */
+function piiKey() {
+  const raw = (process.env.AFAGH_PII_KEY ?? '').trim();
+  if (!raw) {
+    if (process.env.NODE_ENV === 'production') {
+      console.error('❌ AFAGH_PII_KEY تعریف نشده است — ساخت مدیر در production بدون کلید PII ممکن نیست.');
+      process.exit(2);
+    }
+    console.warn('⚠ AFAGH_PII_KEY تنظیم نشده — کلید توسعهٔ عمومی pii.ts استفاده می‌شود (فقط محلی).');
+    return scryptSync('afagh-dev-pii-key-not-for-production', 'afagh:pii:v1', 32,
+      { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  }
+  if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, 'hex');
+  return scryptSync(raw, 'afagh:pii:v1', 32, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+}
+function normalizeNc(v) {
+  return String(v ?? '')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[\s\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+    .replace(/[‐‑‒–—―−-]/g, '')
+    .trim();
+}
+function ncPiiFields(nc) {
+  const key = piiKey();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(String(nc), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  const indexKey = createHmac('sha256', key).update('afagh:pii:v1:blind-index').digest();
+  const blind = createHmac('sha256', indexKey)
+    .update(`v1|users.nationalCode|${normalizeNc(nc)}`, 'utf8').digest('hex');
+  return { enc: `v1:${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`, blind };
+}
+
 const argv = process.argv.slice(2);
 const flag = (n) => argv.includes(n);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; };
@@ -81,7 +121,8 @@ try {
   const [firstName, ...rest] = String(fullName).trim().split(/\s+/);
   const lastName = rest.join(' ') || '—';
 
-  const existing = await c.query('select id from users where "nationalCode"=$1', [nationalCode]);
+  const ncPii = ncPiiFields(nationalCode);
+  const existing = await c.query('select id from users where "nationalCodeBlindIndex"=$1', [ncPii.blind]);
   let userId;
   if (existing.rows.length) {
     if (!flag('--reset')) {
@@ -91,9 +132,9 @@ try {
     userId = existing.rows[0].id;
   } else {
     const ins = await c.query(
-      `insert into users ("nationalCode","firstName","lastName","passwordHash","isActive","mustChangePassword")
-       values ($1,$2,$3,$4,1,$5) returning id`,
-      [nationalCode, firstName, lastName, await hashPassword(password), forceChange ? 1 : 0]);
+      `insert into users ("nationalCodeEnc","nationalCodeBlindIndex","firstName","lastName","passwordHash","isActive","mustChangePassword")
+       values ($1,$2,$3,$4,$5,1,$6) returning id`,
+      [ncPii.enc, ncPii.blind, firstName, lastName, await hashPassword(password), forceChange ? 1 : 0]);
     userId = ins.rows[0].id;
   }
   if (existing.rows.length) {

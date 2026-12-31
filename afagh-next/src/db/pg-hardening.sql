@@ -63,7 +63,7 @@ GRANT SELECT ON
   "defense_sessions", "degree_level_configs", "departments", "discipline_cases",
   "doc_sign_otps", "document_requests", "dorm_residences", "educational_regulations",
   "electronic_documents", "english_enrollment_approvals", "enroll_bypass_requests", "enrollment_supervisor_reviews",
-  "enrollments", "evaluation_source_weights", "exam_attendances", "exam_calendar_configs",
+  "enrollments", "evaluation_source_weights", "evaluation_submissions", "exam_attendances", "exam_calendar_configs",
   "exam_halls", "exam_invigilators", "exam_minutes", "exam_payments",
   "exam_remuneration_rates", "exam_session_staff_attendance", "exam_sessions", "expert_scopes",
   "faculties", "financial_budgets", "financial_clearances", "financial_contract_invoices",
@@ -145,7 +145,7 @@ REVOKE SELECT ON "system_settings", "integrations_config", "audit_logs", "api_au
              "verification_otps", "step_api_actions", "document_signatures",
              "curriculum_approvals",
              "sanjesh_templates", "sanjesh_files", "sanjesh_file_fields",
-             "sanjesh_file_rows", "sanjesh_value_maps"
+             "sanjesh_file_rows", "sanjesh_value_maps", "document_verify_codes"
   FROM afagh_app;
 ALTER TABLE "system_settings" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "integrations_config" ENABLE ROW LEVEL SECURITY;
@@ -166,6 +166,8 @@ ALTER TABLE "sanjesh_files" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "sanjesh_file_fields" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "sanjesh_file_rows" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "sanjesh_value_maps" ENABLE ROW LEVEL SECURITY;
+-- توکن استعلام سند: deny-all برای نقش اپ (فقط مالک می‌خواند)
+ALTER TABLE "document_verify_codes" ENABLE ROW LEVEL SECURITY;
 
 -- جداول پشتیبان دستیِ اطلاعات شخصی (مثل enr_extra_backup_14051 که با studentId ساخته
 -- شده‌اند): اگر موجود باشند RLS می‌گیرند (بدون سیاست = deny-all برای نقش اپ) تا چک
@@ -2150,7 +2152,7 @@ CREATE POLICY oea_accommodation_write ON "online_exam_accommodations" FOR ALL TO
 ALTER TABLE "student_subject_fees" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS student_subject_fees_self_read ON "student_subject_fees";
 CREATE POLICY student_subject_fees_self_read ON "student_subject_fees" FOR SELECT TO afagh_app
-  USING ("studentId" IN (
+  USING ("student_id" IN (
     SELECT "id" FROM "students"
     WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int
   ));
@@ -2181,3 +2183,36 @@ CREATE POLICY student_course_tuition_overrides_admin_read ON "student_course_tui
   );
 
 -- گرنت SELECT حداقلی صریح در ابتدای این فایل اعمال می‌شود (بخش ③-۱).
+
+
+-- ════════════════════════════════════════════════════════════════════════
+--  نصب تازه (2026-12-31): سیاست‌هایی که مهاجرت‌ها بدون نقش afagh_app رد
+--  می‌کردند یا اصلاً نداشتند و گیت hardening را می‌بستند. نقش در ابتدای
+--  همین فایل ساخته شده است، پس این‌جا بدون شرط اعمال می‌شوند؛ مهاجرت
+--  0197 همین‌ها را برای نصب موجود به‌صورت مشروط همگرا می‌کند.
+-- ════════════════════════════════════════════════════════════════════════
+
+ALTER TABLE "staff_term_roles" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS staff_term_roles_self_read ON "staff_term_roles";
+CREATE POLICY staff_term_roles_self_read ON "staff_term_roles" FOR SELECT TO afagh_app
+  USING ("staffId" IN (SELECT "id" FROM "staff" WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int));
+
+ALTER TABLE "evaluation_submissions" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS evaluation_submissions_self_read ON "evaluation_submissions";
+CREATE POLICY evaluation_submissions_self_read ON "evaluation_submissions" FOR SELECT TO afagh_app
+  USING (
+    "respondentUserId" = nullif(current_setting('app.user_id', true), '')::int
+    OR "studentId" IN (SELECT "id" FROM "students" WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int)
+  );
+DROP POLICY IF EXISTS evaluation_submissions_admin_read ON "evaluation_submissions";
+CREATE POLICY evaluation_submissions_admin_read ON "evaluation_submissions" FOR SELECT TO afagh_app
+  USING (
+    EXISTS (SELECT 1 FROM "user_roles" ur JOIN "roles" r ON r."id" = ur."roleId"
+            WHERE ur."userId" = nullif(current_setting('app.user_id', true), '')::int
+              AND r."code" IN ('ADMIN', 'EDU_EXPERT', 'VICE_EDU'))
+  );
+
+ALTER TABLE "user_notification_prefs" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS user_notification_prefs_self_read ON "user_notification_prefs";
+CREATE POLICY user_notification_prefs_self_read ON "user_notification_prefs" FOR SELECT TO afagh_app
+  USING ("userId" = nullif(current_setting('app.user_id', true), '')::int);

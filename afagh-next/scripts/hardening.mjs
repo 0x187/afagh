@@ -267,6 +267,8 @@ try {
     'online_exam_review_requests',
     // درخواست مدرک از دانشجو (0167) — studentUserId دارد ⇒ RLS اجباری
     'document_requests',
+    // نصب تازه (2026-12-31): سیاست‌ها در pg-hardening.sql/0197
+    'evaluation_submissions','user_notification_prefs','student_course_tuition_overrides','document_verify_codes','staff_term_roles','student_subject_fees',
   'review_window_grants',
     // مشخصات ترمی استاد (0155) — staffId دارد ⇒ RLS اجباری (سیاست: professor_term_profiles_admin_read)
     'professor_term_profiles',

@@ -28,6 +28,23 @@ import { existsSync, mkdirSync, statSync, readFileSync, writeFileSync, readdirSy
 import path from 'node:path';
 
 const PG_URL = process.env.DATABASE_URL;
+/** رشتهٔ اتصال هرگز در argv/لاگ نیاید: رمز فقط از PGPASSWORD داده می‌شود. */
+function redactUrl(text) {
+  return String(text ?? '').replace(/(postgres(?:ql)?:\/\/[^:\s/@]+:)[^@\s]+@/g, '$1***@');
+}
+function pgDumpArgs(file) {
+  try {
+    const u = new URL(PG_URL);
+    const args = ['-h', u.hostname || 'localhost', '-p', u.port || '5432',
+      '-U', decodeURIComponent(u.username || 'postgres'),
+      '-d', decodeURIComponent(u.pathname.replace(/^\//, '') || 'postgres'),
+      '-Fc', '-f', file];
+    return { args, env: { ...process.env, PGPASSWORD: decodeURIComponent(u.password || '') } };
+  } catch {
+    return { args: ['-Fc', '-f', file], env: process.env };
+  }
+}
+
 /**
  * P0-2: مقصد پشتیبان باید *ماندگار* باشد.
  *   • در ایمیج migrator، /backups یک volume مشترک است (afagh_backups) —
@@ -142,9 +159,10 @@ if (!OUT_DIR) {
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 const file = path.join(OUT_DIR, `afagh-${stamp}.dump`);
 try {
-  execFileSync('pg_dump', [PG_URL, '-Fc', '-f', file], { stdio: 'inherit' });
+  const { args, env } = pgDumpArgs(file);
+  execFileSync('pg_dump', args, { stdio: 'inherit', env });
 } catch (err) {
-  console.error('❌ پشتیبان‌گیری ناموفق — استقرار متوقف شد (حفظ داده مقدم بر تغییر است):', err.message);
+  console.error('❌ پشتیبان‌گیری ناموفق — استقرار متوقف شد (حفظ داده مقدم بر تغییر است):', redactUrl(err.message));
   process.exit(1);
 }
 
@@ -168,7 +186,7 @@ try {
     (publicTables === 0 ? ' · دیتابیس خالی بود — اندازهٔ کوچک طبیعی است' : ''),
   );
 } catch (err) {
-  console.error('❌ پشتیبان ساخته شد ولی راستی‌آزمایی نشد — همان بی‌اتکا بودن است؛ استقرار متوقف شد:', err.message);
+  console.error('❌ پشتیبان ساخته شد ولی راستی‌آزمایی نشد — همان بی‌اتکا بودن است؛ استقرار متوقف شد:', redactUrl(err.message));
   try { rmSync(file, { force: true }); } catch {}
   process.exit(1);
 }

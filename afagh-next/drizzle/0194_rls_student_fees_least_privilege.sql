@@ -32,7 +32,7 @@ BEGIN
     EXECUTE 'DROP POLICY IF EXISTS student_subject_fees_self_read ON "student_subject_fees"';
     EXECUTE $sql$
       CREATE POLICY student_subject_fees_self_read ON "student_subject_fees" FOR SELECT TO afagh_app
-        USING ("studentId" IN (
+        USING ("student_id" IN (
           SELECT "id" FROM "students"
           WHERE "userId" = nullif(current_setting('app.user_id', true), '')::int
         ))
