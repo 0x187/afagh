@@ -101,6 +101,11 @@ func (s *Service) assertCourse(ctx context.Context, courseID, universityID *int6
 // ListBankQuestions — privileged only (page guard), current-university scoped.
 func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, cookie, q, qType, status string, courseID *int64) ([]BankQuestion, []CourseOption, error) {
 	uniID := s.CurrentUniversityID(ctx, user, cookie)
+	var ownerID *int64
+	if staff := s.StaffByUser(ctx, user.ID); staff != nil {
+		ownerID = &staff.ID
+	}
+	privileged := IsPrivileged(user)
 	rows, err := s.Pool.Query(ctx, `
 		select b.id, b."universityId", b."courseId", coalesce(c.title,''), b."ownerStaffId",
 		       b.type, b.stem, b.difficulty, b."topicTags", b."defaultScore"::float8,
@@ -109,12 +114,13 @@ func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, coo
 		  from question_bank_items b
 		  left join courses c on c.id = b."courseId"
 		 where ($1::int is null or b."universityId" = $1 or b."universityId" is null)
+		   and (($6 and (b."ownerStaffId" is null or b."ownerStaffId" = $7)) or (not $6 and b."ownerStaffId" = $7))
 		   and ($2 = '' or b.stem ilike '%' || $2 || '%' or coalesce(b."topicTags",'') ilike '%' || $2 || '%')
 		   and ($3 = '' or b.type = $3)
 		   and ($4 = '' or b.status = $4)
 		   and ($5::int is null or b."courseId" = $5)
 		 order by b."updatedAt" desc, b.id desc
-		 limit 500`, uniID, strings.TrimSpace(q), qType, status, courseID)
+		 limit 500`, uniID, strings.TrimSpace(q), qType, status, courseID, privileged, ownerID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -187,6 +193,13 @@ func (s *Service) ListCourses(ctx context.Context, uniID *int64) ([]CourseOption
 
 func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cookie string, in BankQuestionInput) (int64, error) {
 	uniID := s.CurrentUniversityID(ctx, user, cookie)
+	var ownerID *int64
+	if staff := s.StaffByUser(ctx, user.ID); staff != nil {
+		ownerID = &staff.ID
+	}
+	if !IsPrivileged(user) && ownerID == nil {
+		return 0, errors.New("پروندهٔ استاد پیدا نشد.")
+	}
 	normalized, errMsg := NormalizeBankQuestion(in)
 	if errMsg != "" {
 		return 0, errors.New(errMsg)
@@ -212,7 +225,8 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 	if in.ID != nil && *in.ID > 0 {
 		var exists bool
 		_ = tx.QueryRow(ctx, `select exists(select 1 from question_bank_items where id=$1
-			and ($2::int is null or "universityId"=$2 or "universityId" is null))`, *in.ID, uniID).Scan(&exists)
+			and ($2::int is null or "universityId"=$2 or "universityId" is null)
+			and (($3 and ("ownerStaffId" is null or "ownerStaffId"=$4)) or (not $3 and "ownerStaffId"=$4)))`, *in.ID, uniID, IsPrivileged(user), ownerID).Scan(&exists)
 		if !exists {
 			return 0, errors.New("سؤال پیدا نشد یا به این دانشگاه تعلق ندارد.")
 		}
@@ -248,7 +262,7 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 	}
 
 	id, err := insertBankItem(ctx, tx, bankInsert{
-		UniversityID: uniID, CourseID: in.CourseID, Normalized: normalized,
+		UniversityID: uniID, CourseID: in.CourseID, OwnerStaffID: ownerID, Normalized: normalized,
 		Stem: strings.TrimSpace(in.Stem), Difficulty: difficulty,
 		TopicTags: trimPtr(in.TopicTags), Score: in.Score,
 		NegativeScore: math.Max(0, in.NegativeScore), Explanation: trimPtr(in.Explanation),
@@ -262,9 +276,14 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 	return id, tx.Commit(ctx)
 }
 
-func (s *Service) bankItemInScope(ctx context.Context, id int64, uniID *int64) (usage int, ok bool) {
+func (s *Service) bankItemInScope(ctx context.Context, user *session.User, id int64, uniID *int64) (usage int, ok bool) {
+	var ownerID *int64
+	if staff := s.StaffByUser(ctx, user.ID); staff != nil {
+		ownerID = &staff.ID
+	}
 	err := s.Pool.QueryRow(ctx, `select "usageCount" from question_bank_items where id=$1
-		and ($2::int is null or "universityId"=$2 or "universityId" is null)`, id, uniID).Scan(&usage)
+		and ($2::int is null or "universityId"=$2 or "universityId" is null)
+		and (($3 and ("ownerStaffId" is null or "ownerStaffId"=$4)) or (not $3 and "ownerStaffId"=$4))`, id, uniID, IsPrivileged(user), ownerID).Scan(&usage)
 	return usage, err == nil
 }
 
@@ -273,7 +292,7 @@ func (s *Service) SetBankQuestionStatus(ctx context.Context, user *session.User,
 		return errors.New("وضعیت نامعتبر است.")
 	}
 	uniID := s.CurrentUniversityID(ctx, user, cookie)
-	if _, ok := s.bankItemInScope(ctx, id, uniID); !ok {
+	if _, ok := s.bankItemInScope(ctx, user, id, uniID); !ok {
 		return errors.New("سؤال پیدا نشد.")
 	}
 	tx, err := s.Pool.Begin(ctx)
@@ -290,7 +309,7 @@ func (s *Service) SetBankQuestionStatus(ctx context.Context, user *session.User,
 
 func (s *Service) DeleteBankQuestion(ctx context.Context, user *session.User, cookie string, id int64) error {
 	uniID := s.CurrentUniversityID(ctx, user, cookie)
-	usage, ok := s.bankItemInScope(ctx, id, uniID)
+	usage, ok := s.bankItemInScope(ctx, user, id, uniID)
 	if !ok {
 		return errors.New("سؤال پیدا نشد.")
 	}
@@ -338,16 +357,12 @@ func (s *Service) ImportQuestions(ctx context.Context, user *session.User, cooki
 			return nil, errors.New("آزمون منتشرشده قابل ویرایش نیست.")
 		}
 		exam = e
-		if !IsPrivileged(user) {
-			staff := s.StaffByUser(ctx, user.ID)
-			if staff == nil {
-				return nil, errors.New("پروندهٔ استاد پیدا نشد.")
-			}
-			ownerStaffID = &staff.ID
-		}
-	} else if !IsPrivileged(user) {
-		return nil, errors.New("دسترسی مجاز نیست.")
 	}
+	staff := s.StaffByUser(ctx, user.ID)
+	if staff == nil {
+		return nil, errors.New("ورود سؤال فقط برای استاد مجاز است.")
+	}
+	ownerStaffID = &staff.ID
 
 	bad := 0
 	for _, r := range parsed.Rows {
@@ -417,17 +432,8 @@ func (s *Service) ImportQuestions(ctx context.Context, user *session.User, cooki
 	if len(stems) > 0 {
 		var rows pgx.Rows
 		var err error
-		if exam != nil {
-			rows, err = s.Pool.Query(ctx, `select id, stem, type from question_bank_items
-				where stem = any($1) and ($2::int is null and "universityId" is null
-				      or $2::int is not null and ("universityId" = $2 or "universityId" is null))`,
-				stems, universityID)
-		} else {
-			rows, err = s.Pool.Query(ctx, `select id, stem, type from question_bank_items
-				where stem = any($1) and (($2::int is not null and "universityId" = $2)
-				      or ($2::int is null and "universityId" is null))`,
-				stems, universityID)
-		}
+		rows, err = s.Pool.Query(ctx, `select id, stem, type from question_bank_items
+			where stem = any($1) and "ownerStaffId" = $2`, stems, ownerStaffID)
 		if err == nil {
 			for rows.Next() {
 				var id int64

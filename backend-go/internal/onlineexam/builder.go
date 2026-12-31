@@ -91,7 +91,9 @@ type ExamSettingsInput struct {
 	WebcamIntervalSeconds   *int            `json:"webcamIntervalSeconds"`
 	ResultPolicy            string          `json:"resultPolicy"`
 	ReviewPolicy            string          `json:"reviewPolicy"`
+	Description             string          `json:"description"`
 	GradeComponent          string          `json:"gradeComponent"`
+	GradeSyncMode           string          `json:"gradeSyncMode"`
 	RequireEduApproval      bool            `json:"requireEduApproval"`
 	ReviewMatrix            json.RawMessage `json:"reviewMatrix"`
 	LevelCuts               json.RawMessage `json:"levelCuts"`

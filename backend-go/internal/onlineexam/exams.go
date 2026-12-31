@@ -162,6 +162,63 @@ func (s *Service) SaveExamSettings(ctx context.Context, user *session.User, exam
 	if !v.OK {
 		return errors.New(strings.Join(v.Errors, " "))
 	}
+	// Formal/planning policy + role locks (upstream wave).
+	formalTypes := map[string]bool{}
+	if s.Settings != nil {
+		raw, _ := s.Settings.Get(ctx, "ONLINE_EXAM_FORMAL_TYPES")
+		for _, t := range strings.Split(raw, ",") {
+			formalTypes[strings.TrimSpace(t)] = true
+		}
+	}
+	if len(formalTypes) == 0 {
+		formalTypes = map[string]bool{"FINAL": true, "MIDTERM": true}
+	}
+	newType := in.ExamType
+	if !inList(ExamTypes, newType) {
+		newType = e.ExamType
+	}
+	if !IsPrivileged(user) {
+		if formalTypes[e.ExamType] && newType != e.ExamType {
+			return errors.New("تغییر نوع آزمون رسمی برای استاد قفل است.")
+		}
+		// admin-only fields preserved for professor
+		in.LockdownLevel, in.WebcamRequired, in.GraceSeconds = e.LockdownLevel, e.WebcamRequired, float64(e.GraceSeconds)
+		in.GradeComponent, in.GradeSyncMode, in.RequireEduApproval = e.GradeComponent, e.GradeSyncMode, e.RequireEduApproval
+	}
+	if formalTypes[newType] {
+		maxDur := 120.0
+		if s.Settings != nil {
+			maxDur = s.Settings.GetNumber(ctx, "ONLINE_EXAM_MAX_DURATION_MINUTES", 120)
+		}
+		if in.AttemptsAllowed != 1 {
+			return errors.New("آزمون رسمی فقط یک تلاش دارد.")
+		}
+		if in.DeliveryMode != "SCHEDULED" {
+			return errors.New("آزمون رسمی باید هم‌زمان برگزار شود.")
+		}
+		if in.DurationMinutes > maxDur {
+			return errors.New("مدت آزمون رسمی از سقف مجاز بیشتر است.")
+		}
+		if in.QuestionsPerPage != 1 {
+			return errors.New("در آزمون رسمی هر صفحه فقط یک سؤال دارد.")
+		}
+		if v.StartAt != nil && v.EndAt == nil {
+			end := v.StartAt.Add(time.Duration(in.DurationMinutes) * time.Minute)
+			v.EndAt = &end
+		}
+		// conflict with active exams sharing offering/term
+		if v.StartAt != nil && v.EndAt != nil {
+			var conflict bool
+			_ = s.Pool.QueryRow(ctx, `select exists(select 1 from online_exam_defs x
+				join online_exam_offerings xo on xo."examId"=x.id
+				join online_exam_offerings eo on eo."offeringId"=xo."offeringId" and eo."examId"=$1
+				where x.id<>$1 and x."termId"=$2 and x.status in ('PUBLISHED','RUNNING','PENDING_APPROVAL')
+				and x."startAt" < $4 and x."endAt" > $3)`, examID, e.TermID, v.StartAt, v.EndAt).Scan(&conflict)
+			if conflict {
+				return errors.New("با آزمون فعال دیگری در همین ارائه تداخل زمانی دارد.")
+			}
+		}
+	}
 	// enum fallbacks (fail-closed to current values when unknown)
 	pick := func(val string, list []string, cur string) string {
 		if inList(list, val) {
@@ -199,14 +256,14 @@ func (s *Service) SaveExamSettings(ctx context.Context, user *session.User, exam
 	defer tx.Rollback(ctx)
 	_, err = tx.Exec(ctx, `
 		update online_exam_defs set
-		  title=$2, "examType"=$3, "deliveryMode"=$4, "structureMode"=$5, "gradingMode"=$6,
+		  title=$2, description=$30, "examType"=$3, "deliveryMode"=$4, "structureMode"=$5, "gradingMode"=$6,
 		  "questionBehaviour"=$7, "gradingMethod"=$8, "startAt"=$9, "endAt"=$10,
 		  "durationMinutes"=$11, "graceSeconds"=$12, "attemptsAllowed"=$13, "passScore"=$14,
 		  "shuffleQuestions"=$15, "shuffleOptions"=$16, "questionsPerPage"=$17,
 		  "allowBackwardNav"=$18, "allowReviewBeforeSubmit"=$19, "lockdownLevel"=$20,
 		  "webcamRequired"=$21, "webcamIntervalSeconds"=$22, "requireProctor"=$23,
 		  "resultPolicy"=$24, "reviewPolicy"=$25, "reviewMatrix"=$26::jsonb,
-		  "gradeComponent"=$27, "requireEduApproval"=$28, "levelCuts"=$29::jsonb, "updatedAt"=now()
+		  "gradeComponent"=$27, "gradeSyncMode"=$31, "requireEduApproval"=$28, "levelCuts"=$29::jsonb, "updatedAt"=now()
 		where id=$1`,
 		examID, strings.TrimSpace(in.Title),
 		pick(in.ExamType, ExamTypes, e.ExamType),
@@ -226,7 +283,8 @@ func (s *Service) SaveExamSettings(ctx context.Context, user *session.User, exam
 		pick(in.ReviewPolicy, ReviewPolicies, e.ReviewPolicy),
 		reviewMatrix,
 		pick(in.GradeComponent, []string{"NONE", "MIDTERM", "FINAL", "HOMEWORK", "PRACTICAL", "PARTICIPATION"}, e.GradeComponent),
-		boolInt(in.RequireEduApproval), levelCuts)
+		boolInt(in.RequireEduApproval), levelCuts, trimPtr(&in.Description),
+		pick(in.GradeSyncMode, []string{"REPORT_ONLY", "MANUAL_APPLY", "AUTO"}, e.GradeSyncMode))
 	if err != nil {
 		return err
 	}
@@ -361,7 +419,7 @@ func (s *Service) ExamDetail(ctx context.Context, user *session.User, examID int
 	}
 	// eligible counts per pool
 	if len(d.PoolRules) > 0 {
-		cands, _ := s.poolCandidates(ctx, s.resolveExamUniversityID(ctx, e))
+		cands, _ := s.poolCandidates(ctx, s.resolveExamUniversityID(ctx, e), s.pickExamBankOwnerStaffID(ctx, e))
 		used := map[int64]bool{}
 		for _, q := range d.Questions {
 			if q.QuestionID != nil {
@@ -515,6 +573,11 @@ func (s *Service) DeleteSection(ctx context.Context, user *session.User, section
 	if err := assertEditable(e); err != nil {
 		return err
 	}
+	var poolCount int
+	_ = s.Pool.QueryRow(ctx, `select count(*)::int from online_exam_pool_rules where "sectionId"=$1`, sectionID).Scan(&poolCount)
+	if poolCount > 0 {
+		return errors.New("بخشی که قاعدهٔ انتخاب تصادفی دارد حذف نمی‌شود.")
+	}
 	_, err = s.Pool.Exec(ctx, `delete from online_exam_sections where id=$1`, sectionID)
 	return err
 }
@@ -539,10 +602,14 @@ func (s *Service) AddExamQuestions(ctx context.Context, user *session.User, exam
 	if len(ids) == 0 {
 		return 0, errors.New("سؤالی انتخاب نشده است.")
 	}
+	ownerID := s.pickExamBankOwnerStaffID(ctx, e)
+	if staff := s.StaffByUser(ctx, user.ID); staff != nil && !IsPrivileged(user) {
+		ownerID = &staff.ID
+	}
 	rows, err := s.Pool.Query(ctx, `
 		select id, "defaultScore"::float8 from question_bank_items
-		 where id = any($1) and status <> 'RETIRED'
-		   and ($2::int is null or "universityId" = $2 or "universityId" is null)`, ids, uni)
+		 where id = any($1) and status <> 'RETIRED' and "ownerStaffId" = $3
+		   and ($2::int is null or "universityId" = $2 or "universityId" is null)`, ids, uni, ownerID)
 	if err != nil {
 		return 0, err
 	}
@@ -780,11 +847,15 @@ func (s *Service) DeletePoolRule(ctx context.Context, user *session.User, id int
 
 // ── Publish lifecycle ──
 
-func (s *Service) poolCandidates(ctx context.Context, uni *int64) ([]PoolCandidate, error) {
+func (s *Service) poolCandidates(ctx context.Context, uni *int64, ownerID ...*int64) ([]PoolCandidate, error) {
+	var owner *int64
+	if len(ownerID) > 0 {
+		owner = ownerID[0]
+	}
 	rows, err := s.Pool.Query(ctx, `
 		select id, type, difficulty, "topicTags", "courseId" from question_bank_items
-		 where status <> 'RETIRED'
-		   and ($1::int is null or "universityId" = $1 or "universityId" is null)`, uni)
+		 where status <> 'RETIRED' and "ownerStaffId" = $2
+		   and ($1::int is null or "universityId" = $1 or "universityId" is null)`, uni, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -843,7 +914,7 @@ func (s *Service) PublishExam(ctx context.Context, user *session.User, examID in
 		return 0, 0, "", err
 	}
 
-	cands, err := s.poolCandidatesTx(ctx, tx, uni)
+	cands, err := s.poolCandidatesTx(ctx, tx, uni, s.pickExamBankOwnerStaffID(ctx, e))
 	if err != nil {
 		return 0, 0, "", err
 	}
@@ -858,6 +929,17 @@ func (s *Service) PublishExam(ctx context.Context, user *session.User, examID in
 		}
 		urows.Close()
 	}
+	union := map[int64]bool{}
+	totalDraw := 0
+	for _, p := range pools {
+		for _, c := range PoolEligible(cands, p.rule, used) {
+			union[c.ID] = true
+		}
+		totalDraw += p.rule.DrawCount
+	}
+	if totalDraw > len(union) {
+		return 0, 0, "", errors.New("مجموع انتخاب تصادفی از سؤال‌های واجد شرایط یکتا بیشتر است.")
+	}
 	for _, p := range pools {
 		eligible := PoolEligible(cands, p.rule, used)
 		if len(eligible) < p.rule.DrawCount {
@@ -868,6 +950,23 @@ func (s *Service) PublishExam(ctx context.Context, user *session.User, examID in
 			return 0, 0, "", fmt.Errorf("استخر «%s» فقط %d سؤال واجد شرایط دارد؛ %d لازم است.", tag, len(eligible), p.rule.DrawCount)
 		}
 		if p.drawMode != "FIXED" {
+			type frozenQ struct {
+				QuestionID int64            `json:"questionId"`
+				Snapshot   QuestionSnapshot `json:"snapshot"`
+			}
+			frozen := []frozenQ{}
+			for _, q := range eligible {
+				snap, err := s.snapshotForBankItem(ctx, tx, q.ID)
+				if err != nil {
+					return 0, 0, "", err
+				}
+				frozen = append(frozen, frozenQ{q.ID, snap})
+			}
+			raw, _ := json.Marshal(frozen)
+			if _, err := tx.Exec(ctx, `update online_exam_pool_rules set "frozenPoolJson"=$2::jsonb where id=$1`, p.id, string(raw)); err != nil {
+				return 0, 0, "", err
+			}
+			totalScore += float64(p.rule.DrawCount) * p.scoreEach
 			continue
 		}
 		picked := PickPoolCandidates(cands, p.rule, fmt.Sprintf("exam:%d:pool:%d", examID, p.id), used)
@@ -952,11 +1051,15 @@ func (s *Service) PublishExam(ctx context.Context, user *session.User, examID in
 	return len(qlist), totalScore, status, nil
 }
 
-func (s *Service) poolCandidatesTx(ctx context.Context, tx pgx.Tx, uni *int64) ([]PoolCandidate, error) {
+func (s *Service) poolCandidatesTx(ctx context.Context, tx pgx.Tx, uni *int64, ownerID ...*int64) ([]PoolCandidate, error) {
+	var owner *int64
+	if len(ownerID) > 0 {
+		owner = ownerID[0]
+	}
 	rows, err := tx.Query(ctx, `
 		select id, type, difficulty, "topicTags", "courseId" from question_bank_items
-		 where status <> 'RETIRED'
-		   and ($1::int is null or "universityId" = $1 or "universityId" is null)`, uni)
+		 where status <> 'RETIRED' and "ownerStaffId" = $2
+		   and ($1::int is null or "universityId" = $1 or "universityId" is null)`, uni, owner)
 	if err != nil {
 		return nil, err
 	}
@@ -974,9 +1077,9 @@ func (s *Service) poolCandidatesTx(ctx context.Context, tx pgx.Tx, uni *int64) (
 func (s *Service) snapshotForBankItem(ctx context.Context, q querier, itemID int64) (QuestionSnapshot, error) {
 	var item BankItemLike
 	var stemFormat, pcm *string
-	err := q.QueryRow(ctx, `select id, type, stem, "stemFormat", "answerKeyJson", explanation, "partialCreditMode"
+	err := q.QueryRow(ctx, `select id, type, stem, "stemFormat", "answerKeyJson", explanation, "partialCreditMode", "negativeScore"::float8, "mediaJson"
 		from question_bank_items where id=$1`, itemID).
-		Scan(&item.ID, &item.Type, &item.Stem, &stemFormat, &item.AnswerKeyJSON, &item.Explanation, &pcm)
+		Scan(&item.ID, &item.Type, &item.Stem, &stemFormat, &item.AnswerKeyJSON, &item.Explanation, &pcm, &item.NegativeScore, &item.MediaJSON)
 	if err != nil {
 		return QuestionSnapshot{}, err
 	}
@@ -1031,7 +1134,11 @@ func (s *Service) UnpublishExam(ctx context.Context, user *session.User, examID 
 		return err
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_UNPUBLISH", "online_exam_defs", examID, map[string]any{})
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	_, _ = s.FinalizeOpenAttempts(ctx, examID)
+	return nil
 }
 
 func (s *Service) ApproveExam(ctx context.Context, user *session.User, examID int64) error {
@@ -1051,7 +1158,7 @@ func (s *Service) ApproveExam(ctx context.Context, user *session.User, examID in
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `update online_exam_defs set status='PUBLISHED',
-		"publishedAt"=now(), "publishedByUserId"=$2, "updatedAt"=now() where id=$1`, examID, user.ID); err != nil {
+		"publishedAt"=now(), "publishedByUserId"=coalesce("publishedByUserId",$2), "updatedAt"=now() where id=$1`, examID, user.ID); err != nil {
 		return err
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_APPROVE", "online_exam_defs", examID, map[string]any{})
@@ -1076,7 +1183,11 @@ func (s *Service) CloseExam(ctx context.Context, user *session.User, examID int6
 		return err
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_CLOSE", "online_exam_defs", examID, map[string]any{})
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	_, _ = s.FinalizeOpenAttempts(ctx, examID)
+	return nil
 }
 
 // ── Copy / link / unlink ──

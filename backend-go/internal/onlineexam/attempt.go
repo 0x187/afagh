@@ -64,6 +64,7 @@ type StudentExamRow struct {
 }
 
 func (s *Service) ListStudentExams(ctx context.Context, user *session.User) ([]StudentExamRow, error) {
+	_, _ = s.FinalizeOverdueAttempts(ctx, nil, 200)
 	student, err := s.StudentByUser(ctx, user.ID)
 	if err != nil {
 		return []StudentExamRow{}, nil
@@ -460,27 +461,53 @@ func (s *Service) StartAttempt(ctx context.Context, user *session.User, examID i
 		id        int64
 		rule      PoolRuleInput
 		scoreEach float64
+		frozen    json.RawMessage
 	}
 	var pools []poolRow
 	prows, err := tx.Query(ctx, `select id, "tagFilter", "typeFilter", "difficultyMin",
-		"difficultyMax", "drawCount", "scoreEach"::float8 from online_exam_pool_rules
+		"difficultyMax", "drawCount", "scoreEach"::float8, "frozenPoolJson" from online_exam_pool_rules
 		where "examId"=$1 and "drawMode"='PER_STUDENT'`, examID)
 	if err == nil {
 		for prows.Next() {
 			var p poolRow
 			if prows.Scan(&p.id, &p.rule.TagFilter, &p.rule.TypeFilter, &p.rule.DifficultyMin,
-				&p.rule.DifficultyMax, &p.rule.DrawCount, &p.scoreEach) == nil {
+				&p.rule.DifficultyMax, &p.rule.DrawCount, &p.scoreEach, &p.frozen) == nil {
 				pools = append(pools, p)
 			}
 		}
 		prows.Close()
 	}
 	if len(pools) > 0 {
-		cands, err := s.poolCandidatesTx(ctx, tx, examUni)
+		cands, err := s.poolCandidatesTx(ctx, tx, examUni, s.pickExamBankOwnerStaffID(ctx, e))
 		if err != nil {
 			return 0, err
 		}
 		for _, p := range pools {
+			if len(p.frozen) > 0 && string(p.frozen) != "null" {
+				var frozen []struct {
+					QuestionID int64            `json:"questionId"`
+					Snapshot   QuestionSnapshot `json:"snapshot"`
+				}
+				_ = json.Unmarshal(p.frozen, &frozen)
+				var avail []int
+				for i, f := range frozen {
+					if !usedBank[f.QuestionID] {
+						avail = append(avail, i)
+					}
+				}
+				if len(avail) < p.rule.DrawCount {
+					return 0, fmt.Errorf("استخر آزمون به اندازهٔ کافی سؤال واجد شرایط ندارد (%d/%d).", len(avail), p.rule.DrawCount)
+				}
+				// deterministic shuffle of indices
+				idx := ShuffleWithSeed(avail, fmt.Sprintf("%s:pool:%d", seed, p.id))
+				for _, i := range idx[:p.rule.DrawCount] {
+					f := frozen[i]
+					usedBank[f.QuestionID] = true
+					qid := f.QuestionID
+					builtList = append(builtList, built{nil, &qid, p.scoreEach, f.Snapshot})
+				}
+				continue
+			}
 			picked := PickPoolCandidates(cands, p.rule, fmt.Sprintf("%s:pool:%d", seed, p.id), usedBank)
 			if len(picked) < p.rule.DrawCount {
 				return 0, fmt.Errorf("استخر آزمون به اندازهٔ کافی سؤال واجد شرایط ندارد (%d/%d).", len(picked), p.rule.DrawCount)
@@ -1423,6 +1450,28 @@ func (s *Service) FinalizeOverdueAttempts(ctx context.Context, examID *int64, li
 	rows, err := s.Pool.Query(ctx, `select a.id from online_exam_attempts a join online_exam_defs e on e.id=a."examId"
 		where a.status='IN_PROGRESS' and a."expiresAt" + (e."graceSeconds" * interval '1 second') < now()
 		and ($1::bigint is null or a."examId"=$1) order by a.id limit $2`, examID, limit)
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	done := 0
+	for _, id := range ids {
+		if _, err := s.submitCore(ctx, id, "TIMEOUT", 0, nil); err == nil {
+			done++
+		}
+	}
+	return done, nil
+}
+
+func (s *Service) FinalizeOpenAttempts(ctx context.Context, examID int64) (int, error) {
+	rows, err := s.Pool.Query(ctx, `select id from online_exam_attempts where "examId"=$1 and status='IN_PROGRESS' order by id limit 500`, examID)
 	if err != nil {
 		return 0, err
 	}
