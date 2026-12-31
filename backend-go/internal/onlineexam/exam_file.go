@@ -85,7 +85,7 @@ func (s *Service) ExamFileByKey(ctx context.Context, user *session.User, key str
 		var found bool
 		_ = s.Pool.QueryRow(ctx, `select exists(
 			select 1 from online_exam_webcam_shots
-			 where "objectKey" = $1 and "attemptId" = $2)`, key, attemptID).Scan(&found)
+			 where "objectKey" = $1 and "attemptId" = $2 and "deletedAt" is null)`, key, attemptID).Scan(&found)
 		if !found {
 			return nil, &ExamFileError{404, "تصویر وب‌کم پیدا نشد."}
 		}
@@ -95,7 +95,7 @@ func (s *Service) ExamFileByKey(ctx context.Context, user *session.User, key str
 	var own bool
 	_ = s.Pool.QueryRow(ctx, `select exists(
 		select 1 from students where id = $1 and "userId" = $2)`, studentID, user.ID).Scan(&own)
-	allowed := own || IsPrivileged(user)
+	allowed := own
 	if !allowed {
 		if _, err := s.LoadExamForUser(ctx, user, examID); err == nil {
 			allowed = true

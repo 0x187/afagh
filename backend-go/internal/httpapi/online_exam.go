@@ -101,6 +101,7 @@ func (a *OnlineExamAPI) Register(r gin.IRouter) {
 	r.GET("/admin/online-exams/:id/grading/:attemptId", a.gradingAttempt)
 	r.POST("/admin/online-exams/:id/grading/:attemptId", a.manualGrade)
 	r.POST("/admin/online-exams/:id/publish-results", a.publishResults)
+	r.POST("/admin/online-exams/:id/apply-grade-syncs", a.applyGradeSyncs)
 	r.GET("/admin/online-exams/:id/analysis", a.analysis)
 	r.GET("/admin/online-exams/:id/results-csv", a.resultsCSV)
 	r.GET("/admin/online-exams/:id/report", a.examReport)
@@ -137,6 +138,7 @@ func (a *OnlineExamAPI) Register(r gin.IRouter) {
 	// ── Exam run (SEB-guarded) ──
 	r.POST("/exam/start", a.examStart)
 	r.GET("/exam/attempt/:id", a.attemptState)
+	r.GET("/exam/attempt/:id/review-sheet", a.reviewSheet)
 	r.PATCH("/exam/attempt/:id/answer", a.saveAnswer)
 	r.POST("/exam/attempt/:id/heartbeat", a.heartbeat)
 	r.POST("/exam/attempt/:id/events", a.logEvents)
@@ -1080,7 +1082,7 @@ func (a *OnlineExamAPI) saveAnswer(c *gin.Context) {
 	if user == nil {
 		return
 	}
-	body := a.readBody(c, 1<<20)
+	body := a.readBody(c, 256<<10)
 	attemptID := paramID(c, "id")
 	if !a.guardRun(c, user, attemptID, body) {
 		return
@@ -1122,7 +1124,7 @@ func (a *OnlineExamAPI) heartbeat(c *gin.Context) {
 		examFail(c, err)
 		return
 	}
-	examOK(c, gin.H{"at": time.Now()})
+	examOK(c, gin.H{"at": time.Now(), "serverNow": time.Now()})
 }
 
 func (a *OnlineExamAPI) logEvents(c *gin.Context) {
@@ -1130,7 +1132,7 @@ func (a *OnlineExamAPI) logEvents(c *gin.Context) {
 	if user == nil {
 		return
 	}
-	body := a.readBody(c, 1<<20)
+	body := a.readBody(c, 128<<10)
 	attemptID := paramID(c, "id")
 	if !a.guardRun(c, user, attemptID, body) {
 		return
@@ -1226,7 +1228,7 @@ func (a *OnlineExamAPI) uploadAnswer(c *gin.Context) {
 		return
 	}
 	attemptID := paramID(c, "id")
-	raw := a.readBody(c, 6<<20)
+	raw := a.readBody(c, (4<<20)+(512<<10))
 	if !a.guardRun(c, user, attemptID, raw) {
 		return
 	}
@@ -1297,7 +1299,7 @@ func (a *OnlineExamAPI) examFile(c *gin.Context) {
 	}
 	c.Header("Content-Disposition", disposition+"; filename*=UTF-8''"+url.PathEscape(f.FileName))
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Cache-Control", "private, max-age=300")
+	c.Header("Cache-Control", "no-store")
 	c.Data(http.StatusOK, f.ContentType, f.Data)
 }
 
@@ -1330,4 +1332,29 @@ func (a *OnlineExamAPI) webcamPurge(c *gin.Context) {
 		return
 	}
 	examOK(c, gin.H{"scanned": scanned, "removed": removed, "failed": failed})
+}
+
+func (a *OnlineExamAPI) applyGradeSyncs(c *gin.Context) {
+	user := a.requireRoles(c, onlineexam.PrivilegedRoles)
+	if user == nil {
+		return
+	}
+	res, err := a.Svc.ApplyPendingGradeSyncs(c.Request.Context(), user, paramID(c, "id"))
+	if err != nil {
+		examFail(c, err)
+		return
+	}
+	examOK(c, res)
+}
+func (a *OnlineExamAPI) reviewSheet(c *gin.Context) {
+	user := a.requireRoles(c, []string{"STUDENT"})
+	if user == nil {
+		return
+	}
+	sheet, err := a.Svc.StudentReviewSheet(c.Request.Context(), user, paramID(c, "id"))
+	if err != nil {
+		examFail(c, err)
+		return
+	}
+	examOK(c, sheet)
 }

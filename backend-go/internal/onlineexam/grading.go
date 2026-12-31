@@ -254,8 +254,16 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 		return nil, errors.New("تلاش هنوز در حال اجراست.")
 	}
 	var qMax float64
-	err = s.Pool.QueryRow(ctx, `select score::float8 from online_exam_attempt_questions
-		where id=$1 and "attemptId"=$2`, attemptQuestionID, attemptID).Scan(&qMax)
+	var snapRaw json.RawMessage
+	err = s.Pool.QueryRow(ctx, `select score::float8, "snapshotJson" from online_exam_attempt_questions
+		where id=$1 and "attemptId"=$2`, attemptQuestionID, attemptID).Scan(&qMax, &snapRaw)
+	if err == nil && IsPrivileged(user) {
+		var snap QuestionSnapshot
+		_ = json.Unmarshal(snapRaw, &snap)
+		if snap.AnswerKey != nil && snap.Type != "ESSAY" {
+			return nil, errors.New("مدیر/کارشناس فقط سؤال‌های تشریحی را دستی تصحیح می‌کند.")
+		}
+	}
 	if err != nil {
 		return nil, errors.New("سؤال تلاش پیدا نشد.")
 	}
@@ -283,7 +291,7 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 		max = *maxScore
 	}
 	if max <= 0 {
-		_ = tx.QueryRow(ctx, `select coalesce(sum(score),0)::float8 from online_exam_attempt_questions where "attemptId"=$1`, attemptID).Scan(&max)
+		_ = tx.QueryRow(ctx, `select coalesce(sum(score) filter (where coalesce("snapshotJson"->>'type','') <> 'DESCRIPTION'),0)::float8 from online_exam_attempt_questions where "attemptId"=$1`, attemptID).Scan(&max)
 	}
 	total = round2(maxFloat(0, total))
 	max = round2(max)
@@ -359,10 +367,12 @@ func (s *Service) ManualGrade(ctx context.Context, user *session.User, examID, a
 }
 
 type PublishResult struct {
-	Published     int `json:"published"`
-	Synced        int `json:"synced"`
-	Skipped       int `json:"skipped"`
-	Notifications int `json:"notifications"`
+	Published     int    `json:"published"`
+	Synced        int    `json:"synced"`
+	Skipped       int    `json:"skipped"`
+	Notifications int    `json:"notifications"`
+	AppliedSyncs  int    `json:"appliedSyncs"`
+	SyncStatus    string `json:"syncStatus"`
 }
 
 func (s *Service) PublishResults(ctx context.Context, user *session.User, examID int64) (*PublishResult, error) {
@@ -421,20 +431,78 @@ func (s *Service) PublishResults(ctx context.Context, user *session.User, examID
 				return nil, err
 			}
 			res.Published++
-			if a.percentage != nil && a.enrollmentID != nil {
-				score20 := round2(*a.percentage / 5)
-				note := fmt.Sprintf("از آزمون آنلاین «%s» — گزارشی (بدون انتقال خودکار به کارنامه)", e.Title)
-				if _, err := tx.Exec(ctx, `
-					insert into online_exam_grade_syncs
-					  ("attemptId","enrollmentId","examId",component,status,score,note)
-					values ($1,$2,$3,$4,'REPORT_ONLY',$5,$6)
-					on conflict ("examId", "enrollmentId", component) do update
-					  set score=excluded.score, status=excluded.status, note=excluded.note, "attemptId"=excluded."attemptId"`,
-					a.id, a.enrollmentID, examID, e.GradeComponent, score20, note); err != nil {
-					return nil, err
-				}
-				res.Synced++
+		}
+		// chosen score per enrollment by gradingMethod
+		byEnroll := map[int64][]attemptRow{}
+		var enrollOrder []int64
+		for _, a := range attempts {
+			if a.enrollmentID == nil || a.percentage == nil {
+				continue
 			}
+			if _, ok := byEnroll[*a.enrollmentID]; !ok {
+				enrollOrder = append(enrollOrder, *a.enrollmentID)
+			}
+			byEnroll[*a.enrollmentID] = append(byEnroll[*a.enrollmentID], a)
+		}
+		mode := normalizeGradeSyncMode(e.GradeSyncMode)
+		_, hasComponent := componentField[strings.ToUpper(e.GradeComponent)]
+		syncStatus := "REPORT_ONLY"
+		if hasComponent && mode == "AUTO" {
+			syncStatus = "APPLIED"
+		} else if hasComponent && mode == "MANUAL_APPLY" {
+			syncStatus = "PENDING"
+		}
+		res.SyncStatus = syncStatus
+		for _, enrollID := range enrollOrder {
+			list := byEnroll[enrollID]
+			rep := list[len(list)-1]
+			score20 := round2(*rep.percentage / 5)
+			switch strings.ToUpper(e.GradingMethod) {
+			case "FIRST":
+				rep = list[0]
+				score20 = round2(*rep.percentage / 5)
+			case "HIGHEST":
+				for _, a := range list {
+					if *a.percentage >= *rep.percentage {
+						rep = a
+					}
+				}
+				score20 = round2(*rep.percentage / 5)
+			case "AVERAGE":
+				sum := 0.0
+				for _, a := range list {
+					sum += *a.percentage
+				}
+				score20 = round2(sum / float64(len(list)) / 5)
+			}
+			status := syncStatus
+			note := fmt.Sprintf("از آزمون آنلاین «%s» — %s", e.Title, status)
+			var prev *float64
+			var appliedBy *int64
+			if status == "APPLIED" {
+				p, aerr := applySyncRowToTranscript(ctx, tx, enrollID, e.GradeComponent, &score20, user.ID,
+					fmt.Sprintf("اعمال خودکار نمرهٔ آزمون «%s» در کارنامه", e.Title))
+				if aerr != nil {
+					status = "FAILED"
+					note = "اعمال خودکار ناموفق: " + aerr.Error()
+				} else {
+					prev = p
+					appliedBy = &user.ID
+					res.AppliedSyncs++
+				}
+			}
+			if _, err := tx.Exec(ctx, `
+				insert into online_exam_grade_syncs
+				  ("attemptId","enrollmentId","examId",component,status,score,note,"previousValue","appliedByUserId","appliedAt")
+				values ($1,$2,$3,$4,$5,$6,$7,$8,$9,case when $9::bigint is null then null else now() end)
+				on conflict ("examId", "enrollmentId", component) do update
+				  set score=excluded.score, status=excluded.status, note=excluded.note,
+				      "attemptId"=excluded."attemptId", "previousValue"=excluded."previousValue",
+				      "appliedByUserId"=excluded."appliedByUserId", "appliedAt"=excluded."appliedAt"`,
+				rep.id, enrollID, examID, e.GradeComponent, status, score20, note, prev, appliedBy); err != nil {
+				return nil, err
+			}
+			res.Synced++
 		}
 		// P1-E3: «نمرات منتشر شد» for every published attempt — one per user,
 		// filtered by each user's examEvents pref (only explicit 0 opts out).

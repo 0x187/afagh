@@ -17,6 +17,7 @@ import (
 	"backend-go/internal/graduation"
 	"backend-go/internal/logger"
 	"backend-go/internal/messaging"
+	"backend-go/internal/onlineexam"
 )
 
 // collectRows is the minimal pgx rows interface for collecting recipients.
@@ -370,8 +371,8 @@ func (e *Engine) RunExamWebcamPurgeCron(ctx context.Context, limit int) (map[str
 	if limit < 1 {
 		limit = 1
 	}
-	if limit > 500 {
-		limit = 500
+	if limit > 2000 {
+		limit = 2000
 	}
 	rows, err := e.Pool.Query(ctx, `
 		select id, "objectKey" from online_exam_webcam_shots
@@ -416,4 +417,10 @@ func (e *Engine) RunExamWebcamPurgeCron(ctx context.Context, limit int) (map[str
 		removed++
 	}
 	return map[string]any{"scanned": len(shots), "removed": removed, "failed": failed}, nil
+}
+
+func (e *Engine) RunOnlineExamFinalizeCron(ctx context.Context) (map[string]any, error) {
+	svc := onlineexam.New(e.Pool, nil, e.Settings, e.Archive)
+	done, err := svc.FinalizeOverdueAttempts(ctx, nil, 500)
+	return map[string]any{"finalized": done}, err
 }

@@ -53,6 +53,11 @@ var cronExtraJobs = map[string]cronExtraJob{
 		Audit: "CRON_EXAM_WEBCAM_PURGE", RunError: "پاک‌سازی تصاویر وب‌کم ناموفق بود؛ دوباره تلاش کنید.",
 		StatusHint: "اجرای واقعی پاک‌سازی فقط با POST انجام می‌شود.",
 	},
+	"online-exam-finalize": {
+		SecretKey: "ONLINE_EXAM_FINALIZE_CRON_SECRET", EnvName: "ONLINE_EXAM_FINALIZE_CRON_SECRET", RateKey: "cron:exam-finalize",
+		Audit: "CRON_ONLINE_EXAM_FINALIZE", RunError: "نهایی‌سازی تلاش‌های منقضی ناموفق بود.",
+		StatusHint: "اجرای واقعی نهایی‌سازی فقط با POST انجام می‌شود.",
+	},
 	"bi-refresh": {
 		SecretKey: "BI_CRON_SECRET", EnvName: "BI_CRON_SECRET", RateKey: "cron:bi",
 		Audit: "CRON_BI_REFRESH", RunError: "تازه‌سازی BI ناموفق بود؛ دوباره تلاش کنید.",
@@ -134,7 +139,9 @@ func (a *CronExtraAPI) run(c *gin.Context, name string) {
 	case "messenger-link-purge":
 		res, err = a.Engine.RunLinkPurgeCron(ctx)
 	case "exam-webcam-purge":
-		res, err = a.Engine.RunExamWebcamPurgeCron(ctx, 200)
+		res, err = a.Engine.RunExamWebcamPurgeCron(ctx, 2000)
+	case "online-exam-finalize":
+		res, err = a.Engine.RunOnlineExamFinalizeCron(ctx)
 	case "bi-refresh":
 		termID := new(int64)
 		if v, perr := strconv.ParseInt(c.Query("termId"), 10, 64); perr == nil && v > 0 {

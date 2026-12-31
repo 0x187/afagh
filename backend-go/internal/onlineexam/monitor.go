@@ -15,28 +15,29 @@ import (
 )
 
 type MonitorRow struct {
-	StudentID       int64      `json:"studentId"`
-	StudentCode     string     `json:"studentCode"`
-	StudentName     string     `json:"studentName"`
-	AttemptID       *int64     `json:"attemptId"`
-	Status          string     `json:"status"`
-	AttemptNo       int        `json:"attemptNo"`
-	Answered        int        `json:"answered"`
-	Total           int        `json:"total"`
-	Integrity       int        `json:"integrity"`
-	HardEvents      int        `json:"hardEvents"`
-	SebMismatches   int        `json:"sebMismatches"`
-	WebcamShots     int        `json:"webcamShots"`
-	WebcamConsent   bool       `json:"webcamConsent"`
-	ExtendedMinutes int        `json:"extendedMinutes"`
-	Score           *float64   `json:"score"`
-	Percentage      *float64   `json:"percentage"`
-	StartedAt       *time.Time `json:"startedAt"`
-	ExpiresAt       *time.Time `json:"expiresAt"`
-	LastHeartbeatAt *time.Time `json:"lastHeartbeatAt"`
-	Online          bool       `json:"online"`
-	LastEventType   *string    `json:"lastEventType"`
-	LastEventAt     *time.Time `json:"lastEventAt"`
+	StudentID        int64      `json:"studentId"`
+	StudentCode      string     `json:"studentCode"`
+	StudentName      string     `json:"studentName"`
+	AttemptID        *int64     `json:"attemptId"`
+	Status           string     `json:"status"`
+	AttemptNo        int        `json:"attemptNo"`
+	Answered         int        `json:"answered"`
+	Total            int        `json:"total"`
+	Integrity        int        `json:"integrity"`
+	HardEvents       int        `json:"hardEvents"`
+	SebMismatches    int        `json:"sebMismatches"`
+	WebcamShots      int        `json:"webcamShots"`
+	WebcamConsent    bool       `json:"webcamConsent"`
+	ExtendedMinutes  int        `json:"extendedMinutes"`
+	ExtraTimePercent int        `json:"extraTimePercent"`
+	Score            *float64   `json:"score"`
+	Percentage       *float64   `json:"percentage"`
+	StartedAt        *time.Time `json:"startedAt"`
+	ExpiresAt        *time.Time `json:"expiresAt"`
+	LastHeartbeatAt  *time.Time `json:"lastHeartbeatAt"`
+	Online           bool       `json:"online"`
+	LastEventType    *string    `json:"lastEventType"`
+	LastEventAt      *time.Time `json:"lastEventAt"`
 }
 
 type Incident struct {
@@ -97,7 +98,7 @@ func (s *Service) MonitorData(ctx context.Context, user *session.User, examID in
 		       coalesce(a."sebMismatchCount",0),
 		       (select count(*) from online_exam_webcam_shots w
 		         where w."attemptId" = a.id and w."deletedAt" is null)::int,
-		       a."webcamConsentAt", coalesce(a."extendedMinutes",0),
+		       a."webcamConsentAt", coalesce(a."extendedMinutes",0), coalesce((select "extraTimePercent" from online_exam_accommodations ac where ac."examId"=$1 and ac."studentId"=st.id),0),
 		       a.score::float8, a.percentage::float8, a."startedAt", a."expiresAt", a."lastHeartbeatAt",
 		       (select ev.type from online_exam_events ev
 		         where ev."attemptId" = a.id order by ev.id desc limit 1),
@@ -124,7 +125,7 @@ func (s *Service) MonitorData(ctx context.Context, user *session.User, examID in
 		var consentAt *time.Time
 		if rows.Scan(&r.StudentID, &r.StudentCode, &r.StudentName, &r.AttemptID, &r.Status,
 			&r.AttemptNo, &r.Answered, &r.Total, &r.Integrity, &r.HardEvents, &r.SebMismatches,
-			&r.WebcamShots, &consentAt, &r.ExtendedMinutes, &r.Score, &r.Percentage,
+			&r.WebcamShots, &consentAt, &r.ExtendedMinutes, &r.ExtraTimePercent, &r.Score, &r.Percentage,
 			&r.StartedAt, &r.ExpiresAt, &r.LastHeartbeatAt, &r.LastEventType, &r.LastEventAt) != nil {
 			continue
 		}
@@ -218,15 +219,17 @@ func (s *Service) WebcamShots(ctx context.Context, user *session.User, examID, a
 // ── Proctor actions ──
 
 type ProctorAction struct {
-	Action      string  `json:"action"`
-	AttemptID   int64   `json:"attemptId"`
-	Minutes     float64 `json:"minutes"`
-	Reason      string  `json:"reason"`
-	Type        string  `json:"type"`
-	Description string  `json:"description"`
-	IncidentID  int64   `json:"incidentId"`
-	Resolution  string  `json:"resolution"`
-	Status      string  `json:"status"`
+	Action           string  `json:"action"`
+	AttemptID        int64   `json:"attemptId"`
+	Minutes          float64 `json:"minutes"`
+	Reason           string  `json:"reason"`
+	Type             string  `json:"type"`
+	Description      string  `json:"description"`
+	IncidentID       int64   `json:"incidentId"`
+	Resolution       string  `json:"resolution"`
+	Status           string  `json:"status"`
+	StudentID        int64   `json:"studentId"`
+	ExtraTimePercent float64 `json:"extraTimePercent"`
 }
 
 type ProctorActionResult struct {
@@ -256,6 +259,34 @@ func (s *Service) ProctorAction(ctx context.Context, user *session.User, examID 
 	}
 
 	switch in.Action {
+	case "SET_EXTRA_TIME":
+		if !IsPrivileged(user) {
+			return nil, errors.New("تسهیلات زمان فقط برای نقش مدیریتی است.")
+		}
+		pct := clampExtraTimePercent(int(math.Round(in.ExtraTimePercent)))
+		var enrolled bool
+		_ = s.Pool.QueryRow(ctx, `select exists(select 1 from enrollments en
+			join online_exam_offerings eo on eo."offeringId"=en."offeringId"
+			where eo."examId"=$1 and en."studentId"=$2 and en.status in ('REGISTERED','FINALIZED','PENDING_COUNCIL'))`,
+			examID, in.StudentID).Scan(&enrolled)
+		if !enrolled {
+			return nil, errors.New("دانشجو در این آزمون ثبت‌نام فعال ندارد.")
+		}
+		if pct == 0 {
+			_, err := s.Pool.Exec(ctx, `delete from online_exam_accommodations where "examId"=$1 and "studentId"=$2`, examID, in.StudentID)
+			if err != nil {
+				return nil, err
+			}
+		} else if _, err := s.Pool.Exec(ctx, `insert into online_exam_accommodations
+			("examId","studentId","extraTimePercent",reason,"grantedByUserId") values ($1,$2,$3,$4,$5)
+			on conflict ("examId","studentId") do update set "extraTimePercent"=excluded."extraTimePercent",
+			reason=excluded.reason,"grantedByUserId"=excluded."grantedByUserId","updatedAt"=now()`,
+			examID, in.StudentID, pct, nullableStr(in.Reason), user.ID); err != nil {
+			return nil, err
+		}
+		s.audit(ctx, &user.ID, "ONLINE_EXAM_SET_EXTRA_TIME", "online_exam_defs", examID,
+			map[string]any{"studentId": in.StudentID, "extraTimePercent": pct})
+		return &ProctorActionResult{OK: true}, nil
 	case "VOID":
 		status, err := attemptOfExam()
 		if err != nil {
