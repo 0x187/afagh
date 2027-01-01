@@ -418,7 +418,7 @@ func (s *Service) financeChunkRows(ctx context.Context, chunk []financeCandidate
 	sponsorRows := []sponRow{}
 	srows, err := s.DB.Pool.Query(ctx, `
 		select id, "studentId", "termId", coalesce("coverageKind",''),
-		       coalesce(greatest(coalesce("fixedPercent",0), coalesce("variablePercent",0)), percent),
+		       coalesce(greatest(coalesce("fixed_percent",0), coalesce("variable_percent",0)), percent),
 		       amount::float8
 		  from student_sponsorships
 		 where status in ('CONFIRMED','PAID') and "studentId" = any($1)`+termCond, aggArgs...)
