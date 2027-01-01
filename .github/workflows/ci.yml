@@ -104,7 +104,7 @@ jobs:
             SELECT 'afagh_app_safe=' || (NOT rolsuper AND NOT rolbypassrls) FROM pg_roles WHERE rolname='afagh_app';
             SELECT 'admin=' || count(*) FROM users u JOIN user_roles ur ON ur.\"userId\"=u.id
               JOIN roles r ON r.id=ur.\"roleId\" WHERE r.code='ADMIN';" | tee /tmp/gates.out
-          grep -q '^journal=204$' /tmp/gates.out
+          grep -q '^journal=206$' /tmp/gates.out
           grep -Eq '^rls=1(3[7-9]|[4-9][0-9])$|^rls=[2-9][0-9][0-9]$' /tmp/gates.out
           grep -q '^afagh_app_safe=true$' /tmp/gates.out
           grep -q '^admin=1$' /tmp/gates.out
