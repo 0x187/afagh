@@ -16,13 +16,41 @@ func (a *AdminAPI) financeStudents(c *gin.Context) {
 	if user == nil {
 		return
 	}
+	// Term scope from the header switcher cookie (upstream admin/finance:
+	// getTermScope selectedId; absent = all terms). Page size 50 like
+	// upstream; totals/total cover the full filtered population.
+	const pageSize = 50
+	page, _ := strconv.Atoi(c.Query("page"))
+	if page < 1 {
+		page = 1
+	}
 	resp, err := a.Svc.ListFinanceStudents(c.Request.Context(), user, a.uniCookie(c),
-		strings.TrimSpace(c.Query("q")), c.Query("debtors") == "1")
+		strings.TrimSpace(c.Query("q")), c.Query("debtors") == "1",
+		termIDFromCookie(c), pageSize, (page-1)*pageSize)
 	if err != nil {
 		a.fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "data": resp})
+	pageCount := (resp.Total + pageSize - 1) / pageSize
+	if pageCount < 1 {
+		pageCount = 1
+	}
+	if page > pageCount {
+		// Stale page beyond the end: serve the last page, not an empty one.
+		page = pageCount
+		resp, err = a.Svc.ListFinanceStudents(c.Request.Context(), user, a.uniCookie(c),
+			strings.TrimSpace(c.Query("q")), c.Query("debtors") == "1",
+			termIDFromCookie(c), pageSize, (page-1)*pageSize)
+		if err != nil {
+			a.fail(c, err)
+			return
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
+		"students": resp.Students, "totals": resp.Totals,
+		"total": resp.Total, "debtorTotal": resp.DebtorTotal, "termId": resp.TermID,
+		"page": page, "pageCount": pageCount, "pageSize": pageSize,
+	}})
 }
 
 func (a *AdminAPI) financeStudent(c *gin.Context) {

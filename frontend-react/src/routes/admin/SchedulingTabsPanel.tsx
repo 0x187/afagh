@@ -10,9 +10,12 @@ import {
   applyScheduleModel,
   borrowSchedulingRoomShift,
   copySchedulingRoomGrantsFromPreviousTerm,
+  expertOverrideGrant,
   getSchedulingTabsData,
   previewScheduleModels,
   releaseSchedulingRoomShift,
+  saveSchedulingTermCalendar,
+  setOfferingCohortMerge,
   upsertSchedulingRoomGrant,
   type ScheduleModelApplyResult,
   type ScheduleModelsPreviewData,
@@ -145,6 +148,8 @@ export function SchedulingTabsPanel({
           professor={selectedProfessor}
           onProfessor={setProfessorId}
           onEditAvailability={onEditAvailability}
+          busy={busy}
+          run={run}
         />
       ) : null}
 
@@ -274,11 +279,15 @@ function WeeklyMatrix({
   professor,
   onProfessor,
   onEditAvailability,
+  busy,
+  run,
 }: {
   data: SchedulingTabsData;
   professor: SchedulingTabsData['professors'][number] | null;
   onProfessor: (id: number) => void;
   onEditAvailability: (staffId: number) => void;
+  busy: boolean;
+  run: (fn: () => Promise<string>) => Promise<void>;
 }) {
   if (!professor) return <p className="text-[11px] text-muted-foreground">استادی در دامنهٔ شما نیست.</p>;
   const offerings = data.approvedOfferings.filter((o) => o.professorId === professor.id);
@@ -363,6 +372,19 @@ function WeeklyMatrix({
                           <div className="text-muted-foreground">
                             {offering.roomName} · {faDigits(offering.units)} واحد · {offering.weekType === 'EVEN' ? 'زوج' : offering.weekType === 'ODD' ? 'فرد' : 'هر هفته'}
                           </div>
+                          <Button
+                            size="sm"
+                            variant={offering.cohortMerged ? 'default' : 'outline'}
+                            className="mt-1 h-6 px-2 text-[9px]"
+                            disabled={busy}
+                            title="اعلام همین ارائه برای هر دو نیمسال ورود (مهر و بهمن)؛ هدف‌گیری ثبت‌نام تغییر نمی‌کند"
+                            onClick={() => void run(async () => {
+                              const result = await setOfferingCohortMerge(offering.offeringId, !offering.cohortMerged);
+                              return result.message;
+                            })}
+                          >
+                            {offering.cohortMerged ? 'ادغام مهر+بهمن ✓' : 'ادغام مهر+بهمن'}
+                          </Button>
                         </div>
                       ))}
                     </td>
@@ -517,6 +539,20 @@ function DeptRooms({
                         return `شیفت ${SHIFT_LABELS[grant.shift] ?? grant.shift} سالن «${room.name}» آزاد شد.`;
                       })}>آزادسازی</Button>
                     ) : null}
+                    {canEdit && selectedDepartment > 0 && grant.ownerDepartmentId !== selectedDepartment ? (
+                      <Button size="sm" variant="outline" className="ms-auto h-7 text-[10px]" disabled={busy} title="بازتخصیص سهمیه توسط کارشناس آموزش؛ فقط در فاز REVIEW" onClick={() => {
+                        if (!window.confirm(`سهمیهٔ شیفت ${SHIFT_LABELS[grant.shift] ?? grant.shift} سالن «${room.name}» از «${grant.ownerName}» گرفته و به گروه انتخابی داده شود؟ (فقط فاز REVIEW)`)) return;
+                        void run(async () => {
+                          const result = await expertOverrideGrant({
+                            termId,
+                            classroomId: room.id,
+                            shift: grant.shift,
+                            toDepartmentId: selectedDepartment,
+                          });
+                          return result.message;
+                        });
+                      }}>Override کارشناس</Button>
+                    ) : null}
                     {canEdit && grant.status === 'RELEASED' ? (
                       <Button size="sm" variant="outline" className="ms-auto h-7 text-[10px]" disabled={busy || !selectedDepartment} onClick={() => void run(async () => {
                         await borrowSchedulingRoomShift({ termId, classroomId: room.id, departmentId: selectedDepartment, shift: grant.shift });
@@ -570,6 +606,28 @@ function TermCalendar({
   termId: number;
 }) {
   const calendar = data.termCalendar;
+  const [calendarForm, setCalendarForm] = useState({
+    classStartDate: calendar.classStartJalali ?? '',
+    classEndDate: calendar.classEndJalali ?? '',
+    examStartDate: calendar.examStartJalali ?? '',
+    examEndDate: calendar.examEndJalali ?? '',
+    weeksCount: calendar.weeksCount ? String(calendar.weeksCount) : '',
+  });
+  const [calendarSource, setCalendarSource] = useState('');
+  const nextCalendarSource = JSON.stringify([
+    calendar.id, calendar.classStartJalali, calendar.classEndJalali,
+    calendar.examStartJalali, calendar.examEndJalali, calendar.weeksCount,
+  ]);
+  if (calendarSource !== nextCalendarSource) {
+    setCalendarSource(nextCalendarSource);
+    setCalendarForm({
+      classStartDate: calendar.classStartJalali ?? '',
+      classEndDate: calendar.classEndJalali ?? '',
+      examStartDate: calendar.examStartJalali ?? '',
+      examEndDate: calendar.examEndJalali ?? '',
+      weeksCount: calendar.weeksCount ? String(calendar.weeksCount) : '',
+    });
+  }
   const sessionsByOffering = workspace?.sessionsByOffering ?? {};
   const offeringsWithSessions = Object.values(sessionsByOffering).filter((summary) => summary.total > 0).length;
   const makeupCount = workspace?.makeupSessions.length ?? 0;
@@ -594,9 +652,61 @@ function TermCalendar({
       </div>
       <p className="text-[11px] text-muted-foreground">
         {calendar.title} · {calendar.weeksCount ? `${faNumber(calendar.weeksCount)} هفته` : 'تعداد هفته ثبت نشده'}.
-        تاریخ‌های بالا از تقویم ترم در پایگاه داده خوانده می‌شوند و در این تب ویرایش/ذخیره نمی‌شوند؛
-        تولید جلسات فقط تعداد جلسات و تعطیلات زیر را می‌گیرد و بازهٔ کلاس را از پایگاه داده می‌خواند.
+        تاریخ‌های تقویم ترم در پایگاه داده ذخیره می‌شوند و تولید جلسات بازهٔ کلاس را از همان‌جا می‌خواند.
       </p>
+
+      {data.capabilities.canEditTermCalendar ? (
+        <div className="flex flex-wrap items-end gap-2">
+          {([
+            ['classStartDate', 'شروع کلاس‌ها'],
+            ['classEndDate', 'پایان کلاس‌ها'],
+            ['examStartDate', 'شروع امتحانات'],
+            ['examEndDate', 'پایان امتحانات'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+              {label} (جلالی)
+              <Input
+                value={calendarForm[key]}
+                onChange={(e) => setCalendarForm({ ...calendarForm, [key]: e.target.value })}
+                className="h-8 w-32"
+                placeholder="۱۴۰۵/۰۷/۰۱"
+              />
+            </label>
+          ))}
+          <label className="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+            تعداد هفته
+            <Input
+              value={calendarForm.weeksCount}
+              onChange={(e) => setCalendarForm({ ...calendarForm, weeksCount: e.target.value })}
+              className="h-8 w-24"
+              inputMode="numeric"
+            />
+          </label>
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => void run(async () => {
+              const weeks = calendarForm.weeksCount.trim()
+                ? Number(toEnDigits(calendarForm.weeksCount.trim()))
+                : null;
+              await saveSchedulingTermCalendar({
+                termId,
+                classStartDate: toEnDigits(calendarForm.classStartDate.trim()),
+                classEndDate: toEnDigits(calendarForm.classEndDate.trim()),
+                examStartDate: toEnDigits(calendarForm.examStartDate.trim()),
+                examEndDate: toEnDigits(calendarForm.examEndDate.trim()),
+                weeksCount: weeks,
+              });
+              return 'تقویم ترم ذخیره شد.';
+            })}
+          >
+            ذخیرهٔ تقویم ترم
+          </Button>
+          <span className="text-[10px] text-muted-foreground">خالی‌گذاشتن هر تاریخ یعنی حذف آن از تقویم ترم.</span>
+        </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">ویرایش تقویم ترم با کارشناس آموزش است؛ مدیرگروه این تاریخ‌ها را فقط مشاهده می‌کند.</p>
+      )}
 
       <div className="grid grid-cols-2 gap-2 text-center text-[11px] lg:grid-cols-4">
         <div className="rounded-xl border border-border p-2"><b>{faNumber(workspace?.sessionsTotal ?? 0)}</b><div className="text-[9px] text-muted-foreground">جلسات تولیدشده</div></div>

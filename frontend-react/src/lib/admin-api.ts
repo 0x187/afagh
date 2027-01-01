@@ -163,6 +163,17 @@ export async function getWeeklyBoard(from?: number | null, to?: number | null): 
   return res.data;
 }
 
+// Door-sign poster QR: Go mints the image (existing qr package) for
+// <public-base>/p/room-<id>; empty qrDataUrl = caption-only poster,
+// same fallback as upstream on QR failure.
+export type DoorSignRoomQr = { roomId: number; qrUrl: string; qrDataUrl: string };
+
+export async function getDoorSignRoomQr(roomId: number): Promise<DoorSignRoomQr> {
+  const res = await apiGet<{ ok: boolean; data: DoorSignRoomQr }>(
+    `/admin/weekly-board/room-qr/${roomId}`);
+  return res.data;
+}
+
 // SettingView parity with afagh-next settings-shared.ts; secret values arrive masked.
 export type AdminSetting = {
   key: string;
@@ -387,13 +398,23 @@ export type FinanceStudentsData = {
     loans: number;
     balance: number;
     debtorCount: number;
+    studentCount: number;
   };
+  // Full-population counters (students is one 50-row page); termId is the
+  // header-switcher semester scope, null = all terms.
+  total: number;
+  debtorTotal: number;
+  termId: number | null;
+  page: number;
+  pageCount: number;
+  pageSize: number;
 };
 
-export async function getFinanceStudents(params: { q?: string; onlyDebtors?: boolean }): Promise<FinanceStudentsData> {
+export async function getFinanceStudents(params: { q?: string; onlyDebtors?: boolean; page?: number }): Promise<FinanceStudentsData> {
   const q = new URLSearchParams();
   if (params.q) q.set('q', params.q);
   if (params.onlyDebtors) q.set('debtors', '1');
+  if (params.page && params.page > 1) q.set('page', String(params.page));
   const res = await apiGet<{ ok: boolean; data: FinanceStudentsData }>(`/admin/finance?${q.toString()}`);
   return res.data;
 }

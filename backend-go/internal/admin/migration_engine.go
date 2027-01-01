@@ -2267,6 +2267,15 @@ func (s *Service) migCommitRest(ctx context.Context, entity string, rows []map[s
 		depts, _ := s.migRows(ctx, `select id, name, coalesce("departmentCode",'') as code from departments where true`+cond, args...)
 		enriched, prereqN, coreqN, equivN := 0, 0, 0, 0
 		for _, r := range rows {
+			// Count every row carrying a parseable requisite (not only newly
+			// inserted courses) so a re-run still triggers the structured
+			// sync below; the sync itself is idempotent.
+			if curriculumEditParseRequisiteText(migStr(r, "prereqText")) != nil {
+				prereqN++
+			}
+			if curriculumEditParseRequisiteText(migStr(r, "coreqText")) != nil {
+				coreqN++
+			}
 			degreeID := s.migResolveDegree(ctx, src, migStr(r, "degreeCode"), migStr(r, "degreeName"))
 			var deptID *int64
 			if dc := migStr(r, "deptCode"); dc != "" {
@@ -2319,12 +2328,6 @@ func (s *Service) migCommitRest(ctx context.Context, entity string, rows []map[s
 				nilIfEmpty(migStr(r, "prereqText")), nilIfEmpty(coreq), nilIfEmpty(equiv)).Scan(&id)
 			if err == nil && id > 0 {
 				inserted++
-				if migStr(r, "prereqText") != "" {
-					prereqN++
-				}
-				if coreq != "" {
-					coreqN++
-				}
 				if equiv != "" {
 					equivN++
 				}
@@ -2352,7 +2355,15 @@ func (s *Service) migCommitRest(ctx context.Context, entity string, rows []map[s
 			rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: fmt.Sprintf("%d درسِ موجود با اطلاعات این فایل کامل شد — مقادیر پرشدهٔ قبلی دست نخورد.", enriched)})
 		}
 		if prereqN+coreqN+equivN > 0 {
-			rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: fmt.Sprintf("از جدول دروس خوانده شد: %d درس با پیش‌نیاز، %d با هم‌نیاز و %d با دروس هم‌ارز (متن خام نگه داشته شد؛ همگام‌سازی قواعد از ماژول برنامهٔ درسی انجام می‌شود).", prereqN, coreqN, equivN)})
+			rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: fmt.Sprintf("از جدول دروس خوانده شد: %d درس با پیش‌نیاز، %d با هم‌نیاز و %d با دروس هم‌ارز.", prereqN, coreqN, equivN)})
+		}
+		// Structured requisite sync (upstream engine.ts:1040-1057 →
+		// syncRequisiteRulesFromCourses): materialise courses.prereqText /
+		// coRequisites into course_rules for every curriculum version that
+		// contains the course. Raw text alone is not the end state.
+		if prereqN+coreqN > 0 {
+			stats, err := s.migSyncRequisiteRules(ctx, uni)
+			migReportRequisiteSync(rep, stats, err, true)
 		}
 	case "term":
 		for _, r := range rows {
@@ -2704,6 +2715,14 @@ func (s *Service) migCommitRest(ctx context.Context, entity string, rows []map[s
 		if rolesFromBank > 0 {
 			rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: fmt.Sprintf("نقش %d درس در فایل خالی بود — نوع درس از بانک دروس خوانده شد.", rolesFromBank)})
 		}
+		// Courses imported before any chart existed only kept raw requisite
+		// text; now that versions contain courses, materialise the rules.
+		// Idempotent and manual rules are preserved, so this is safe on
+		// every curriculum commit that linked at least one course.
+		if linked > 0 {
+			stats, err := s.migSyncRequisiteRules(ctx, uni)
+			migReportRequisiteSync(rep, stats, err, false)
+		}
 	default:
 		return 0, 0, errors.New("نوع داده نامعتبر است.")
 	}
@@ -2756,6 +2775,309 @@ func migRoleFromBankType(courseType string) string {
 		return "COMPENSATORY"
 	default:
 		return "CORE"
+	}
+}
+
+// ── Structured requisite sync (port of lib/requisite-sync.ts) ─────────────
+//
+// courses.prereqText / courses.coRequisites are the global legacy source;
+// course_rules are scoped to a curriculum version ("syllabusId"). This is
+// the bridge upstream runs inside the course migration commit: parse the
+// raw text into a logic tree, keep only codes that exist in the course
+// bank, and insert one PREREQ/COREQ rule per (version, course) that lacks
+// one. Existing (manual or previously synced) rules are never overwritten,
+// which makes re-running a migration commit idempotent. All reads and
+// inserts happen in one transaction, so a failure leaves no partial rules.
+
+type migRequisiteSyncStats struct {
+	Versions        int
+	CoursesWithPre  int
+	CoursesWithCo   int
+	PrereqRules     int
+	CoreqRules      int
+	SkippedExisting int
+	UnresolvedCodes []string
+}
+
+type migBankCourse struct {
+	ID           int64
+	Code         string
+	PrereqText   string
+	CoRequisites string
+	UniversityID *int64
+}
+
+type migRequisiteScope struct {
+	VersionID int64
+	CourseID  int64
+}
+
+type migRuleInsert struct {
+	CourseID     int64
+	VersionID    int64
+	RuleType     string
+	LogicTree    string
+	UniversityID *int64
+}
+
+// migFilterKnownCodes restricts a parsed tree to codes present in the bank
+// (known maps upper-cased code → canonical stored code, so leaf casing
+// matches the exact codes the enroll engine keys passed courses by).
+// Unknown and self references are dropped and reported, never written as
+// broken rules.
+func migFilterKnownCodes(node *CurriculumEditLogicNode, known map[string]string, selfCode string, unresolved map[string]bool) *CurriculumEditLogicNode {
+	if node == nil {
+		return nil
+	}
+	if node.Operator == "" {
+		if node.Course == "" {
+			return node // non-course leaf (units/semester) passes through
+		}
+		canonical, ok := known[strings.ToUpper(strings.TrimSpace(node.Course))]
+		if !ok || strings.EqualFold(canonical, selfCode) {
+			unresolved[strings.ToUpper(strings.TrimSpace(node.Course))] = true
+			return nil
+		}
+		out := *node
+		out.Course = canonical
+		return &out
+	}
+	out := &CurriculumEditLogicNode{Operator: node.Operator, Conditions: []CurriculumEditLogicNode{}}
+	for _, child := range node.Conditions {
+		if filtered := migFilterKnownCodes(&child, known, selfCode, unresolved); filtered != nil {
+			out.Conditions = append(out.Conditions, *filtered)
+		}
+	}
+	if len(out.Conditions) == 0 {
+		return nil
+	}
+	return curriculumEditFlattenRule(out)
+}
+
+// migPlanRequisiteSync is the pure planning half of the sync (unit-tested):
+// given the bank, the version↔course scope and the set of existing
+// "version|course|type" rules, decide exactly which rules to insert.
+func migPlanRequisiteSync(bank []migBankCourse, scope []migRequisiteScope, existing map[string]bool) ([]migRuleInsert, migRequisiteSyncStats) {
+	stats := migRequisiteSyncStats{UnresolvedCodes: []string{}}
+	known := map[string]string{}
+	byID := map[int64]migBankCourse{}
+	for _, c := range bank {
+		known[strings.ToUpper(strings.TrimSpace(c.Code))] = c.Code
+		byID[c.ID] = c
+	}
+	unresolved := map[string]bool{}
+	prereqTrees := map[int64]*CurriculumEditLogicNode{}
+	coreqTrees := map[int64]*CurriculumEditLogicNode{}
+	for _, c := range bank {
+		if tree := migFilterKnownCodes(curriculumEditParseRequisiteText(c.PrereqText), known, c.Code, unresolved); tree != nil {
+			prereqTrees[c.ID] = tree
+			stats.CoursesWithPre++
+		}
+		if tree := migFilterKnownCodes(curriculumEditParseRequisiteText(c.CoRequisites), known, c.Code, unresolved); tree != nil {
+			coreqTrees[c.ID] = tree
+			stats.CoursesWithCo++
+		}
+	}
+	for code := range unresolved {
+		stats.UnresolvedCodes = append(stats.UnresolvedCodes, code)
+	}
+	sort.Strings(stats.UnresolvedCodes)
+	if len(prereqTrees) == 0 && len(coreqTrees) == 0 {
+		return nil, stats
+	}
+
+	versions := map[int64]bool{}
+	seenScope := map[migRequisiteScope]bool{}
+	planned := map[string]bool{}
+	var inserts []migRuleInsert
+	for _, row := range scope {
+		versions[row.VersionID] = true
+		if seenScope[row] {
+			continue
+		}
+		seenScope[row] = true
+		course, ok := byID[row.CourseID]
+		if !ok {
+			continue
+		}
+		for _, item := range []struct {
+			ruleType string
+			tree     *CurriculumEditLogicNode
+		}{{"PREREQ", prereqTrees[row.CourseID]}, {"COREQ", coreqTrees[row.CourseID]}} {
+			if item.tree == nil {
+				continue
+			}
+			key := fmt.Sprintf("%d|%d|%s", row.VersionID, row.CourseID, item.ruleType)
+			if existing[key] || planned[key] {
+				stats.SkippedExisting++
+				continue
+			}
+			raw, err := json.Marshal(item.tree)
+			if err != nil {
+				continue
+			}
+			planned[key] = true
+			inserts = append(inserts, migRuleInsert{
+				CourseID: row.CourseID, VersionID: row.VersionID,
+				RuleType: item.ruleType, LogicTree: string(raw),
+				UniversityID: course.UniversityID,
+			})
+			if item.ruleType == "PREREQ" {
+				stats.PrereqRules++
+			} else {
+				stats.CoreqRules++
+			}
+		}
+	}
+	stats.Versions = len(versions)
+	sort.Slice(inserts, func(i, j int) bool {
+		if inserts[i].VersionID != inserts[j].VersionID {
+			return inserts[i].VersionID < inserts[j].VersionID
+		}
+		if inserts[i].CourseID != inserts[j].CourseID {
+			return inserts[i].CourseID < inserts[j].CourseID
+		}
+		return inserts[i].RuleType < inserts[j].RuleType
+	})
+	return inserts, stats
+}
+
+// migSyncRequisiteRules runs the sync for one destination university
+// (nil = unscoped, matching the rest of the migration engine) in a single
+// transaction: bank + scope + existing rules are read and the missing
+// rules inserted atomically.
+func (s *Service) migSyncRequisiteRules(ctx context.Context, uni *int64) (migRequisiteSyncStats, error) {
+	var stats migRequisiteSyncStats
+	tx, err := s.DB.Pool.Begin(ctx)
+	if err != nil {
+		return stats, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	cond, args := migUniCond(`"universityId"`, uni, false, 1)
+	rows, err := tx.Query(ctx, `
+		select id, code, coalesce(to_jsonb(courses)->>'prereqText',''),
+		       coalesce("coRequisites",''), "universityId"
+		  from courses where true`+cond, args...)
+	if err != nil {
+		return stats, err
+	}
+	var bank []migBankCourse
+	for rows.Next() {
+		var c migBankCourse
+		if err := rows.Scan(&c.ID, &c.Code, &c.PrereqText, &c.CoRequisites, &c.UniversityID); err != nil {
+			rows.Close()
+			return stats, err
+		}
+		if c.UniversityID == nil {
+			c.UniversityID = uni
+		}
+		bank = append(bank, c)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return stats, err
+	}
+	rows.Close()
+
+	vCond, vArgs := migUniCond(`cv."universityId"`, uni, false, 1)
+	srows, err := tx.Query(ctx, `
+		select cc."curriculumVersionId", cc."courseId"
+		  from curriculum_courses cc
+		  join curriculum_versions cv on cv.id = cc."curriculumVersionId"
+		 where true`+vCond, vArgs...)
+	if err != nil {
+		return stats, err
+	}
+	var scope []migRequisiteScope
+	for srows.Next() {
+		var row migRequisiteScope
+		if err := srows.Scan(&row.VersionID, &row.CourseID); err != nil {
+			srows.Close()
+			return stats, err
+		}
+		scope = append(scope, row)
+	}
+	if err := srows.Err(); err != nil {
+		srows.Close()
+		return stats, err
+	}
+	srows.Close()
+
+	existing := map[string]bool{}
+	erows, err := tx.Query(ctx, `
+		select "syllabusId", "courseId", "ruleType" from course_rules
+		 where "syllabusId" is not null and "ruleType" in ('PREREQ','COREQ')`)
+	if err != nil {
+		return stats, err
+	}
+	for erows.Next() {
+		var versionID, courseID int64
+		var ruleType string
+		if err := erows.Scan(&versionID, &courseID, &ruleType); err != nil {
+			erows.Close()
+			return stats, err
+		}
+		existing[fmt.Sprintf("%d|%d|%s", versionID, courseID, ruleType)] = true
+	}
+	if err := erows.Err(); err != nil {
+		erows.Close()
+		return stats, err
+	}
+	erows.Close()
+
+	inserts, stats := migPlanRequisiteSync(bank, scope, existing)
+	// Batched multi-row insert (upstream chunks at 500) inside the same tx.
+	for start := 0; start < len(inserts); start += 500 {
+		end := min(start+500, len(inserts))
+		var sb strings.Builder
+		sb.WriteString(`insert into course_rules ("courseId", "syllabusId", "ruleType", "logicTree", "universityId") values `)
+		vals := []any{}
+		for i, ins := range inserts[start:end] {
+			if i > 0 {
+				sb.WriteString(",")
+			}
+			base := len(vals)
+			fmt.Fprintf(&sb, "($%d,$%d,$%d,$%d,$%d)", base+1, base+2, base+3, base+4, base+5)
+			vals = append(vals, ins.CourseID, ins.VersionID, ins.RuleType, ins.LogicTree, ins.UniversityID)
+		}
+		if _, err := tx.Exec(ctx, sb.String(), vals...); err != nil {
+			return stats, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return stats, err
+	}
+	return stats, nil
+}
+
+// migReportRequisiteSync folds sync stats into the migration report using
+// upstream's messages. announceSkipped is set for the course commit (where
+// the user just supplied requisite text); the curriculum commit stays quiet
+// when there was nothing new to write.
+func migReportRequisiteSync(rep *MigEngineReport, stats migRequisiteSyncStats, err error, announceSkipped bool) {
+	if err != nil {
+		rep.Errors = append(rep.Errors, MigRowMsg{Row: 0, Msg: "همگام‌سازی ساخت‌یافتهٔ پیش‌نیاز/هم‌نیاز انجام نشد: " + err.Error() + " — متن خام در بانک دروس نگه داشته شد؛ اجرای دوبارهٔ مهاجرت یا دکمهٔ «همگام‌سازی پیش‌نیاز از جدول دروس» در برنامهٔ درسی آن را کامل می‌کند."})
+		return
+	}
+	switch {
+	case stats.PrereqRules+stats.CoreqRules > 0:
+		msg := fmt.Sprintf("%d قاعدهٔ پیش‌نیاز و %d قاعدهٔ هم‌نیاز از جدول دروس به چارت %d نسخه اضافه شد.", stats.PrereqRules, stats.CoreqRules, stats.Versions)
+		if stats.SkippedExisting > 0 {
+			msg += fmt.Sprintf(" %d قاعدهٔ موجود دست‌نخورده ماند.", stats.SkippedExisting)
+		}
+		rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: msg})
+	case stats.Versions == 0 && stats.CoursesWithPre+stats.CoursesWithCo > 0:
+		rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: "پیش‌نیاز‌ها خوانده شد ولی هنوز هیچ چارتی درس ندارد؛ پس از تعریف چارت، همگام‌سازی قواعد با مهاجرت چارت یا دکمهٔ «همگام‌سازی پیش‌نیاز از جدول دروس» انجام می‌شود."})
+	case announceSkipped && stats.SkippedExisting > 0:
+		rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: fmt.Sprintf("قواعد پیش‌نیاز/هم‌نیاز از قبل در چارت‌ها بود (%d قاعده) و دست‌نخورده ماند.", stats.SkippedExisting)})
+	}
+	if len(stats.UnresolvedCodes) > 0 {
+		sample := stats.UnresolvedCodes
+		if len(sample) > 6 {
+			sample = sample[:6]
+		}
+		rep.Warnings = append(rep.Warnings, MigRowMsg{Row: 0, Msg: fmt.Sprintf("%d کد پیش‌نیاز/هم‌نیاز در بانک دروس نبود یا خودارجاع بود و قاعده‌اش ساخته نشد (نمونه: %s).", len(stats.UnresolvedCodes), strings.Join(sample, "، "))})
 	}
 }
 

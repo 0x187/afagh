@@ -30,10 +30,11 @@ export function GradeMinutesSheet({ offering, termTitle, professorName, universi
   const [archived, setArchived] = useState(false);
   const [msg, setMsg] = useState('');
   const isPass = (g: number) => g >= 10;
-  // نسبت تئوری/عملی در Next از coTaughtDetails می‌آمد؛ در payload Go نیست،
-  // پس همان پیش‌فرض‌های Next (۶۰/۴۰) نمایش داده می‌شود.
-  const theoryPct = 60;
-  const labPct = 40;
+  // نسبت واقعی تئوری/عملی از payload Go (sharePercentage، معادل
+  // coTaughtDetails آپ‌استریم)؛ فقط وقتی نسبت ثبت نشده همان پیش‌فرض
+  // آپ‌استریم (۶۰/۴۰) می‌آید: (ratio || 0.6) * 100.
+  const theoryPct = Math.round((offering.theoryWeightRatio || 0.6) * 1000) / 10;
+  const labPct = Math.round((offering.labWeightRatio || 0.4) * 1000) / 10;
 
   return (
     <div className="print-area space-y-6 rounded-3xl border-2 border-slate-800 bg-white p-6 text-slate-900 shadow-xl dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100">

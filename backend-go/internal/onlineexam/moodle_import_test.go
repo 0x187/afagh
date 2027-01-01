@@ -157,3 +157,48 @@ func TestParseMoodleXMLRowErrors(t *testing.T) {
 		t.Fatalf("rows = %+v", res.Rows)
 	}
 }
+
+// Embedded <file> payloads and @@PLUGINFILE@@ image references are ignored,
+// exactly as upstream FINAL moodle-xml-import.ts (no file handling at all):
+// the question imports from its text, and no base64 or pluginfile reference
+// leaks into stem/options/explanation.
+func TestParseMoodleXMLEmbeddedFilesIgnored(t *testing.T) {
+	const payload = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII="
+	xmlText := `<quiz>
+	  <question type="multichoice">
+	    <questiontext format="html"><text><![CDATA[<p>شکل را ببینید. کدام درست است؟</p><p><img src="@@PLUGINFILE@@/diagram.png" alt="شکل"></p>]]></text><file name="diagram.png" path="/" encoding="base64">` + payload + `</file></questiontext>
+	    <generalfeedback format="html"><text><![CDATA[توضیح پاسخ]]></text><file name="note.pdf" path="/" encoding="base64">` + payload + `</file></generalfeedback>
+	    <single>true</single>
+	    <answer fraction="100" format="html"><text><![CDATA[گزینهٔ درست]]></text><file name="a.png" path="/" encoding="base64">` + payload + `</file></answer>
+	    <answer fraction="0" format="html"><text><![CDATA[گزینهٔ نادرست]]></text></answer>
+	  </question>
+	  <question type="essay">
+	    <questiontext format="html"><text><![CDATA[<p><img src="@@PLUGINFILE@@/only.png"></p>]]></text><file name="only.png" path="/" encoding="base64">` + payload + `</file></questiontext>
+	  </question>
+	</quiz>`
+	res := ParseMoodleXMLImport([]byte(xmlText))
+	if len(res.HeaderErrors) != 0 || len(res.Rows) != 2 {
+		t.Fatalf("header/rows: %+v", res)
+	}
+	q := res.Rows[0].Question
+	if q == nil || !res.Rows[0].OK {
+		t.Fatalf("row0 not ok: %+v", res.Rows[0])
+	}
+	if q.Stem != "شکل را ببینید. کدام درست است؟" {
+		t.Errorf("stem = %q", q.Stem)
+	}
+	blob := q.Stem + "|" + q.Options[0].Body + "|" + q.Options[1].Body
+	if q.Explanation != nil {
+		blob += "|" + *q.Explanation
+	}
+	for _, leak := range []string{payload, "PLUGINFILE", "diagram.png", "note.pdf", "a.png"} {
+		if strings.Contains(blob, leak) {
+			t.Errorf("embedded file leaked %q into %q", leak, blob)
+		}
+	}
+	// Image-only stem: upstream cleanText likewise leaves an empty stem,
+	// so the row errors instead of importing a picture question.
+	if res.Rows[1].OK || !strings.Contains(strings.Join(res.Rows[1].Errors, " "), "صورت سؤال خالی") {
+		t.Fatalf("image-only row = %+v", res.Rows[1])
+	}
+}

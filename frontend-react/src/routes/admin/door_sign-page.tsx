@@ -8,7 +8,7 @@ import { DoorSignDetailSelect, DoorSignPoster, readDoorSignDetail, type DoorSign
 import { PrintStudioButton } from '@/components/print/print_studio';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getWeeklyBoard } from '@/lib/admin-api';
+import { getDoorSignRoomQr, getWeeklyBoard } from '@/lib/admin-api';
 
 export function DoorSignPage() {
   const [roomId, setRoomId] = useState<number | null>(null);
@@ -33,6 +33,15 @@ export function DoorSignPage() {
     [data, room],
   );
   const buildingName = entries.find((r) => r.buildingName)?.buildingName ?? null;
+  // QR تأیید حضور استاد — Go تولید می‌کند؛ خطا یعنی پوستر فقط با کپشن
+  // (همان fallback آپ‌استریم هنگام خطای تولید QR).
+  const qrQ = useQuery({
+    queryKey: ['admin-door-sign-qr', room?.id],
+    queryFn: () => getDoorSignRoomQr(room!.id),
+    enabled: room != null,
+    staleTime: 300_000,
+    retry: false,
+  });
 
   if (q.isLoading) return <Skeleton className="h-96 w-full" />;
   if (q.isError || !data) {
@@ -83,6 +92,7 @@ export function DoorSignPage() {
             printCount={printCount}
             startHour={data.hourFrom}
             endHour={data.hourTo}
+            qrDataUrl={qrQ.data?.roomId === room.id ? qrQ.data.qrDataUrl || undefined : undefined}
           />
         </div>
       ) : (

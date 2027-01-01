@@ -372,6 +372,9 @@ export type GradeOffering = {
   isCoTaught: boolean;
   coTaughtRole: string | null;
   coPartnerName: string | null;
+  // نسبت واقعی تئوری/عملی (۰..۱) از sharePercentage؛ null = درس مشترک نیست
+  theoryWeightRatio: number | null;
+  labWeightRatio: number | null;
   isFinalized: boolean;
   finalizedAt: string | null;
   finalSignatureHash: string | null;

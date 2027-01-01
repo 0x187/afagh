@@ -25,9 +25,10 @@ export function AdminFinancePage() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [onlyDebtors, setOnlyDebtors] = useState(false);
+  const [page, setPage] = useState(1);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['admin-finance', query, onlyDebtors],
-    queryFn: () => getFinanceStudents({ q: query, onlyDebtors }),
+    queryKey: ['admin-finance', query, onlyDebtors, page],
+    queryFn: () => getFinanceStudents({ q: query, onlyDebtors, page }),
     staleTime: 20_000,
   });
 
@@ -46,7 +47,7 @@ export function AdminFinancePage() {
           <p className="mt-0.5 text-xs text-emerald-100">فهرست دانشجویان با ماندهٔ مالی — ورود مستقیم به کارنامهٔ مالی هر دانشجو</p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
-              ['دانشجوی فهرست‌شده', faNumber(data.students.length), `${faNumber(t.debtorCount)} بدهکار`],
+              ['دانشجوی فهرست‌شده', faNumber(data.total), `${faNumber(t.debtorCount)} بدهکار`],
               ['جمع شهریه (ریال)', faNumber(t.charges), undefined],
               ['جمع تخفیف (ریال)', faNumber(t.discounts), `بنیاد: ${faNumber(t.sponsorships)}`],
               ['ماندهٔ خالص (ریال)', faNumber(Math.abs(t.balance)), t.balance > 0 ? 'بدهکار' : t.balance < 0 ? 'بستانکار' : 'تسویه'],
@@ -81,9 +82,10 @@ export function AdminFinancePage() {
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="کد دانشجویی یا نام…" className="pr-9" onKeyDown={(e) => { if (e.key === 'Enter') setQuery(search); }} />
           </div>
           <label className="flex items-center gap-1.5 text-xs font-bold">
-            <input type="checkbox" checked={onlyDebtors} onChange={(e) => setOnlyDebtors(e.target.checked)} /> فقط بدهکاران
+            <input type="checkbox" checked={onlyDebtors} onChange={(e) => { setOnlyDebtors(e.target.checked); setPage(1); }} /> فقط بدهکاران
           </label>
-          <Button size="sm" onClick={() => setQuery(search)}>نمایش</Button>
+          <Button size="sm" onClick={() => { setQuery(search); setPage(1); }}>نمایش</Button>
+          {data.termId ? <span className="text-[11px] font-bold text-muted-foreground">🗓 دامنهٔ نیمسال جاری</span> : <span className="text-[11px] font-bold text-muted-foreground">همهٔ نیمسال‌ها</span>}
         </CardContent>
       </Card>
 
@@ -125,6 +127,14 @@ export function AdminFinancePage() {
           </table>
         </CardContent>
       </Card>
+
+      {data.pageCount > 1 && (
+        <div className="flex items-center justify-between gap-2 text-xs font-bold">
+          <Button size="sm" variant="outline" disabled={data.page <= 1} onClick={() => setPage(data.page - 1)}>قبلی</Button>
+          <span>صفحهٔ {faNumber(data.page)} از {faNumber(data.pageCount)} · {faNumber(data.total)} دانشجو</span>
+          <Button size="sm" variant="outline" disabled={data.page >= data.pageCount} onClick={() => setPage(data.page + 1)}>بعدی</Button>
+        </div>
+      )}
     </div>
   );
 }

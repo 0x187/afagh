@@ -217,6 +217,7 @@ type SchedDemand struct {
 	ProgramTitle    string `json:"programTitle"`
 	CohortID        string `json:"cohortId"`
 	CohortTitle     string `json:"cohortTitle"`
+	CohortMerged    bool   `json:"cohortMerged"`
 	IsSharedService bool   `json:"isSharedService"`
 	OfferingScope   string `json:"offeringScope"`
 }
@@ -424,7 +425,8 @@ func (s *Service) schedListDemands(ctx context.Context, termID int64, uniID *int
 		select o.id, c.id, c."departmentId", c.code, c.title, c."units"::text,
 		       coalesce(c."courseType",'عمومی'), o.capacity, o."groupNumber", o."professorId",
 		       o."enrolledCount", o."targetMajorId", m.name, o."entryYearStart", o."entryYearEnd",
-		       o."isSharedService", coalesce(c."offeringScope",'DEPARTMENTAL')
+		       o."isSharedService", coalesce(c."offeringScope",'DEPARTMENTAL'),
+		       coalesce(o."cohortMerged",0), o."cohortMergeFrom", o."cohortMergeTo"
 		  from course_offerings o
 		  join courses c on c.id = o."courseId"
 		  left join majors m on m.id = o."targetMajorId"
@@ -454,11 +456,12 @@ func (s *Service) schedListDemands(ctx context.Context, termID int64, uniID *int
 		var targetMajorID *int64
 		var majorName *string
 		var yearStart, yearEnd *int
-		var shared int
+		var shared, merged int
+		var mergeFrom, mergeTo *int
 		if err := rows.Scan(&r.OfferingID, &r.CourseID, &r.CourseDeptID, &r.Code, &r.Title, &r.Units,
 			&r.CourseType, &r.Capacity, &r.GroupNumber, &r.ProfessorID,
 			&r.EnrolledCount, &targetMajorID, &majorName, &yearStart, &yearEnd,
-			&shared, &r.OfferingScope); err != nil {
+			&shared, &r.OfferingScope, &merged, &mergeFrom, &mergeTo); err != nil {
 			continue
 		}
 		if targetMajorID != nil {
@@ -474,6 +477,14 @@ func (s *Service) schedListDemands(ctx context.Context, termID int64, uniID *int
 		} else {
 			r.CohortID = "ALL"
 			r.CohortTitle = "کلیهٔ ورودی‌ها"
+		}
+		if merged == 1 && mergeFrom != nil {
+			to := *mergeFrom
+			if mergeTo != nil {
+				to = *mergeTo
+			}
+			r.CohortMerged = true
+			r.CohortTitle = cohortMergeTitle(*mergeFrom, to)
 		}
 		r.IsCoTaught = coTaught[r.OfferingID]
 		r.IsSharedService = shared == 1
@@ -531,6 +542,9 @@ type schedDemandRaw struct {
 	yearStart     *int
 	yearEnd       *int
 	shared        int
+	merged        int
+	mergeFrom     *int
+	mergeTo       *int
 }
 
 // schedListCurriculumDemands curriculum-based demand for a major.
@@ -543,7 +557,8 @@ func (s *Service) schedListCurriculumDemands(ctx context.Context, termID, progra
 		select o.id, c.id, c."departmentId", c.code, c.title, c."units"::text,
 		       coalesce(c."courseType",'عمومی'), o.capacity, o."groupNumber", o."professorId",
 		       o."enrolledCount", o."targetMajorId", m.name, o."entryYearStart", o."entryYearEnd",
-		       o."isSharedService", coalesce(c."offeringScope",'DEPARTMENTAL')
+		       o."isSharedService", coalesce(c."offeringScope",'DEPARTMENTAL'),
+		       coalesce(o."cohortMerged",0), o."cohortMergeFrom", o."cohortMergeTo"
 		  from course_offerings o
 		  join courses c on c.id = o."courseId"
 		  left join majors m on m.id = o."targetMajorId"
@@ -564,7 +579,7 @@ func (s *Service) schedListCurriculumDemands(ctx context.Context, termID, progra
 		if err := rows.Scan(&r.OfferingID, &r.CourseID, &r.CourseDeptID, &r.Code, &r.Title, &r.Units,
 			&r.CourseType, &r.Capacity, &r.GroupNumber, &r.ProfessorID,
 			&r.EnrolledCount, &r.targetMajorID, &r.majorName, &r.yearStart, &r.yearEnd,
-			&r.shared, &r.OfferingScope); err != nil {
+			&r.shared, &r.OfferingScope, &r.merged, &r.mergeFrom, &r.mergeTo); err != nil {
 			continue
 		}
 		raws = append(raws, r)
@@ -610,6 +625,14 @@ func (s *Service) schedDecorateDemands(ctx context.Context, raws []schedDemandRa
 		} else {
 			d.CohortID = "ALL"
 			d.CohortTitle = "کلیهٔ ورودی‌ها"
+		}
+		if r.merged == 1 && r.mergeFrom != nil {
+			to := *r.mergeFrom
+			if r.mergeTo != nil {
+				to = *r.mergeTo
+			}
+			d.CohortMerged = true
+			d.CohortTitle = cohortMergeTitle(*r.mergeFrom, to)
 		}
 		d.IsCoTaught = coTaught[d.OfferingID]
 		d.IsSharedService = r.shared == 1

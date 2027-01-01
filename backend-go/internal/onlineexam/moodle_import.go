@@ -3,6 +3,16 @@
 // Port of lib/moodle-xml-import.ts into the same ImportedQuestion shape the
 // tabular import produces, so preview/commit behave identically.
 //
+// Embedded files: upstream FINAL@0345388a ignores Moodle's <file> elements
+// (base64 payloads next to <text>) and @@PLUGINFILE@@ references —
+// moodle-xml-import.ts never reads a `file` node (textOf/cleanText only
+// consume #text/text/#cdata, lines 33-67, and the question mapping reads
+// questiontext/generalfeedback/answer text only, lines 141-156), and the
+// <img> tag carrying the reference is stripped by cleanText. This port is
+// equivalent by construction: the decode struct has no file field, and
+// cleanMoodleText strips the img tag. Pinned by
+// TestParseMoodleXMLEmbeddedFilesIgnored.
+//
 // Security: the file is untrusted professor input.
 //   - hard size cap (MaxMoodleXMLBytes) and row cap (MaxImportRows);
 //   - DOCTYPE/ENTITY declarations are rejected outright — no XXE, no

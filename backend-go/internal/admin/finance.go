@@ -41,10 +41,15 @@ type FinanceStudentRow struct {
 	Balance        float64 `json:"balance"`
 }
 
-// FinanceStudentsResponse finance dashboard response.
+// FinanceStudentsResponse finance dashboard response. Students is one page
+// (Limit/Offset); Totals/Total/DebtorTotal cover the full filtered
+// population, exactly like upstream getFinanceWorklist summary+total.
 type FinanceStudentsResponse struct {
-	Students []FinanceStudentRow `json:"students"`
-	Totals   FinanceTotals       `json:"totals"`
+	Students    []FinanceStudentRow `json:"students"`
+	Totals      FinanceTotals       `json:"totals"`
+	Total       int                 `json:"total"`
+	DebtorTotal int                 `json:"debtorTotal"`
+	TermID      *int64              `json:"termId"`
 }
 
 // FinanceTotals dashboard totals.
@@ -54,9 +59,11 @@ type FinanceTotals struct {
 	Sponsorships   float64 `json:"sponsorships"`
 	Payments       float64 `json:"payments"`
 	ChequesCleared float64 `json:"chequesCleared"`
+	ChequesPending float64 `json:"chequesPending"`
 	Loans          float64 `json:"loans"`
 	Balance        float64 `json:"balance"`
 	DebtorCount    int     `json:"debtorCount"`
+	StudentCount   int     `json:"studentCount"`
 }
 
 // FinanceListFilters finance list filters (aligned with FinanceListFilters in Next).
@@ -66,20 +73,131 @@ type FinanceListFilters struct {
 	MajorID       *int64
 	DegreeLevelID *int64
 	EntryYear     *int
-	Limit         int
+	// Status: "" = no status filter (legacy Go callers), "ALL" = every
+	// status, anything else = exact students.status (upstream page passes
+	// ACTIVE/ALL). Applied in SQL before pagination, never after.
+	Status string
+	// TermID: semester scope from the header switcher (afagh_term cookie).
+	// nil/<=0 = all terms; a term outside the active university is ignored
+	// (all terms), mirroring upstream resolveSelectedTerm.
+	TermID *int64
+	// Limit is the page size only (upstream clamp 1..2000, default 50);
+	// it never caps the population, totals or debtor filtering.
+	Limit  int
+	Offset int
 }
 
-// ListFinanceStudents listFinanceStudents port without report-module filters.
-func (s *Service) ListFinanceStudents(ctx context.Context, user *session.User, uniCookie, q string, onlyDebtors bool) (*FinanceStudentsResponse, error) {
+const (
+	financeDefaultPageSize = 50
+	financeMaxPageSize     = 2000
+	// Chunk size for the aggregate queries: bounds each query's id array
+	// and result set while streaming the full population (no hard cap).
+	financeChunkSize = 1000
+)
+
+func normalizeFinancePage(limit, offset int) (int, int) {
+	if limit <= 0 {
+		limit = financeDefaultPageSize
+	}
+	if limit > financeMaxPageSize {
+		limit = financeMaxPageSize
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
+}
+
+// financeTermScope: only a positive term id scopes the aggregates.
+func financeTermScope(termID *int64) *int64 {
+	if termID == nil || *termID <= 0 {
+		return nil
+	}
+	return termID
+}
+
+// financeTermCond is the term-scope fragment for one aggregate query whose
+// id array is $1; the term id binds as $2. "" when unscoped (all terms).
+func financeTermCond(scope *int64) string {
+	if scope == nil {
+		return ""
+	}
+	return ` and "termId" = $2`
+}
+
+func financeAggArgs(ids []int64, scope *int64) []any {
+	if scope == nil {
+		return []any{ids}
+	}
+	return []any{ids, *scope}
+}
+
+// applyFinanceWorklist is the upstream order of operations: full population
+// balances → debtor filter → sort (balance desc, code asc) → page slice.
+// Totals cover the displayed set (debtor-filtered when OnlyDebtors, as in
+// upstream summary); DebtorTotal counts debtors in the full population.
+func applyFinanceWorklist(rows []FinanceStudentRow, onlyDebtors bool, limit, offset int) (page []FinanceStudentRow, totals FinanceTotals, total, debtorTotal int) {
+	limit, offset = normalizeFinancePage(limit, offset)
+	displayed := rows
+	if onlyDebtors {
+		displayed = []FinanceStudentRow{}
+		for _, r := range rows {
+			if r.Balance > 0 {
+				displayed = append(displayed, r)
+			}
+		}
+	}
+	for _, r := range rows {
+		if r.Balance > 0 {
+			debtorTotal++
+		}
+	}
+	sort.SliceStable(displayed, func(i, j int) bool {
+		if displayed[i].Balance != displayed[j].Balance {
+			return displayed[i].Balance > displayed[j].Balance
+		}
+		return displayed[i].StudentCode < displayed[j].StudentCode
+	})
+	total = len(displayed)
+	totals.StudentCount = total
+	totals.DebtorCount = debtorTotal
+	for _, r := range displayed {
+		totals.Charges += r.Charges
+		totals.Discounts += r.Discounts
+		totals.Sponsorships += r.Sponsorships
+		totals.Payments += r.Payments
+		totals.ChequesCleared += r.ChequesCleared
+		totals.ChequesPending += r.ChequesPending
+		totals.Loans += r.Loans
+		totals.Balance += r.Balance
+	}
+	page = []FinanceStudentRow{}
+	if offset < total {
+		end := offset + limit
+		if end > total {
+			end = total
+		}
+		page = displayed[offset:end]
+	}
+	return page, totals, total, debtorTotal
+}
+
+// ListFinanceStudents one page of the finance inbox (term-scoped when
+// termID is set; nil = all terms).
+func (s *Service) ListFinanceStudents(ctx context.Context, user *session.User, uniCookie, q string, onlyDebtors bool, termID *int64, limit, offset int) (*FinanceStudentsResponse, error) {
 	return s.ListFinanceStudentsFiltered(ctx, user, uniCookie, FinanceListFilters{
-		Q: q, OnlyDebtors: onlyDebtors, Limit: 1000,
+		Q: q, OnlyDebtors: onlyDebtors, TermID: termID, Limit: limit, Offset: offset,
 	})
 }
 
-// ListFinanceStudentsFiltered listFinanceStudents port (lib/finance-engine/list-students.ts):
-// The balance comes from the same computeTermAdjustments used by the transcript, so
-// the dashboard and transcript figures cannot diverge. An uncleared check is not counted as "paid"
-// and appears in a separate column.
+// ListFinanceStudentsFiltered listFinanceStudents/getFinanceWorklist port
+// (lib/finance-engine/list-students.ts): the full filtered population is
+// streamed in chunks, balances are computed for everyone, then the debtor
+// filter, sort and page slice run — the 2000 cap is only the page size,
+// never the population (the old code limited base rows by student code
+// before computing balances, truncating totals and debtor pages).
+// Term scope applies to all five aggregates (ledger, discounts,
+// sponsorships, cheques, loans); nil = all terms.
 func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session.User, uniCookie string, f FinanceListFilters) (*FinanceStudentsResponse, error) {
 	resp := &FinanceStudentsResponse{Students: []FinanceStudentRow{}}
 	uniID := s.UniversityID(ctx, user, uniCookie)
@@ -87,12 +205,27 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 	if uniID == nil {
 		return resp, nil
 	}
+	scope := financeTermScope(f.TermID)
+	if scope != nil {
+		// Foreign/stale term ⇒ all terms (upstream resolveSelectedTerm);
+		// the university scope on students still applies either way.
+		var ok bool
+		if err := s.DB.Pool.QueryRow(ctx,
+			`select exists(select 1 from academic_terms where id = $1 and "universityId" = $2)`,
+			*scope, *uniID).Scan(&ok); err != nil || !ok {
+			scope = nil
+		}
+	}
+	resp.TermID = scope
 
 	args := []any{*uniID}
 	conds := []string{`st."universityId" = $1`}
 	add := func(v any) string {
 		args = append(args, v)
 		return "$" + strconv.Itoa(len(args))
+	}
+	if status := strings.TrimSpace(f.Status); status != "" && !strings.EqualFold(status, "ALL") {
+		conds = append(conds, `st.status = `+add(status))
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		// Codes are English; Persian digits in input are normalized + wildcard escaping.
@@ -110,63 +243,118 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 	if f.EntryYear != nil {
 		conds = append(conds, `st."entryYear" = `+add(*f.EntryYear))
 	}
-	limit := f.Limit
-	if limit <= 0 {
-		limit = 1000
-	}
-	if limit > 2000 {
-		limit = 2000
-	}
-	args = append(args, limit)
-	limitArg := "$" + strconv.Itoa(len(args))
 
-	// Base student row.
-	type baseRow struct {
-		ID           int64
-		UserID       int64
-		Code         string
-		FirstName    *string
-		LastName     *string
-		FullName     string
-		NationalCode *string
-		MajorTitle   *string
-		DegreeTitle  *string
-		EntryYear    *int
-		Status       *string
+	// Candidate population: ids + codes only (details/PII are fetched for
+	// the final page only). No LIMIT — streamed row by row.
+	candidates := []financeCandidate{}
+	crows, err := s.DB.Pool.Query(ctx, `
+		select st.id, coalesce(st."studentCode",'')
+		  from students st
+		  join users u on u.id = st."userId"
+		 where `+strings.Join(conds, " and ")+`
+		 order by st."studentCode" asc`, args...)
+	if err != nil {
+		return nil, err
 	}
-	base := []baseRow{}
-	brows, err := s.DB.Pool.Query(ctx, `
-		select st.id, st."userId", coalesce(st."studentCode",''),
-		       u."firstName", u."lastName",
+	for crows.Next() {
+		var cand financeCandidate
+		if err := crows.Scan(&cand.ID, &cand.Code); err == nil {
+			candidates = append(candidates, cand)
+		}
+	}
+	crows.Close()
+	if err := crows.Err(); err != nil {
+		return nil, err
+	}
+	if len(candidates) == 0 {
+		return resp, nil
+	}
+
+	termCond := financeTermCond(scope)
+	computed := make([]FinanceStudentRow, 0, len(candidates))
+	for start := 0; start < len(candidates); start += financeChunkSize {
+		end := start + financeChunkSize
+		if end > len(candidates) {
+			end = len(candidates)
+		}
+		chunk := candidates[start:end]
+		ids := make([]int64, len(chunk))
+		for i, cand := range chunk {
+			ids[i] = cand.ID
+		}
+		aggArgs := financeAggArgs(ids, scope)
+		rows, err := s.financeChunkRows(ctx, chunk, aggArgs, termCond)
+		if err != nil {
+			return nil, err
+		}
+		computed = append(computed, rows...)
+	}
+
+	page, totals, total, debtorTotal := applyFinanceWorklist(computed, f.OnlyDebtors, f.Limit, f.Offset)
+	resp.Totals = totals
+	resp.Total = total
+	resp.DebtorTotal = debtorTotal
+	if len(page) == 0 {
+		return resp, nil
+	}
+
+	// Display details for the page rows only, preserving page order.
+	pageIDs := make([]int64, len(page))
+	for i, r := range page {
+		pageIDs[i] = r.StudentID
+	}
+	details := map[int64]*FinanceStudentRow{}
+	drows, err := s.DB.Pool.Query(ctx, `
+		select st.id, st."userId", u."firstName", u."lastName",
 		       coalesce(u."firstName" || ' ' || u."lastName",''),
-		       u."nationalCodeEnc",
-		       m.name, d.title, st."entryYear", st.status
+		       u."nationalCodeEnc", m.name, d.title, st."entryYear", st.status
 		  from students st
 		  join users u on u.id = st."userId"
 		  left join majors m on m.id = st."majorId"
 		  left join degree_level_configs d on d.id = st."degreeLevelId"
-		 where `+strings.Join(conds, " and ")+`
-		 order by st."studentCode" asc limit `+limitArg, args...)
+		 where st.id = any($1) and st."universityId" = $2`, pageIDs, *uniID)
 	if err != nil {
 		return nil, err
 	}
-	for brows.Next() {
-		var b baseRow
-		if err := brows.Scan(&b.ID, &b.UserID, &b.Code, &b.FirstName, &b.LastName, &b.FullName,
-			pii.ScanCode(&b.NationalCode), &b.MajorTitle, &b.DegreeTitle, &b.EntryYear, &b.Status); err == nil {
-			base = append(base, b)
+	for drows.Next() {
+		var r FinanceStudentRow
+		if err := drows.Scan(&r.StudentID, &r.UserID, &r.FirstName, &r.LastName, &r.FullName,
+			pii.ScanCode(&r.NationalCode), &r.MajorTitle, &r.DegreeTitle, &r.EntryYear, &r.Status); err == nil {
+			r.FullName = strings.TrimSpace(r.FullName)
+			cp := r
+			details[r.StudentID] = &cp
 		}
 	}
-	brows.Close()
-	if len(base) == 0 {
-		return resp, nil
+	drows.Close()
+	if err := drows.Err(); err != nil {
+		return nil, err
 	}
-	ids := make([]int64, len(base))
-	for i, b := range base {
-		ids[i] = b.ID
+	for i := range page {
+		if d := details[page[i].StudentID]; d != nil {
+			page[i].UserID = d.UserID
+			page[i].FirstName = d.FirstName
+			page[i].LastName = d.LastName
+			page[i].FullName = d.FullName
+			page[i].NationalCode = d.NationalCode
+			page[i].MajorTitle = d.MajorTitle
+			page[i].DegreeTitle = d.DegreeTitle
+			page[i].EntryYear = d.EntryYear
+			page[i].Status = d.Status
+		}
 	}
+	resp.Students = page
+	return resp, nil
+}
 
-	// Five aggregate queries instead of a per-student loop.
+// financeChunkRows computes balances for one chunk of candidates from the
+// five term-scoped aggregates. Aggregate query failures are returned, not
+// swallowed into zero balances.
+type financeCandidate struct {
+	ID   int64
+	Code string
+}
+
+func (s *Service) financeChunkRows(ctx context.Context, chunk []financeCandidate, aggArgs []any, termCond string) ([]FinanceStudentRow, error) {
 	type ledgerAggRow struct {
 		StudentID int64
 		TermID    *int64
@@ -176,16 +364,20 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 	ledgerAgg := []ledgerAggRow{}
 	lrows, err := s.DB.Pool.Query(ctx, `
 		select "studentId", "termId", "transactionType", sum(amount)::float8
-		  from student_ledger where "studentId" = any($1)
-		 group by "studentId", "termId", "transactionType"`, ids)
-	if err == nil {
-		for lrows.Next() {
-			var r ledgerAggRow
-			if err := lrows.Scan(&r.StudentID, &r.TermID, &r.Type, &r.Total); err == nil {
-				ledgerAgg = append(ledgerAgg, r)
-			}
+		  from student_ledger where "studentId" = any($1)`+termCond+`
+		 group by "studentId", "termId", "transactionType"`, aggArgs...)
+	if err != nil {
+		return nil, err
+	}
+	for lrows.Next() {
+		var r ledgerAggRow
+		if err := lrows.Scan(&r.StudentID, &r.TermID, &r.Type, &r.Total); err == nil {
+			ledgerAgg = append(ledgerAgg, r)
 		}
-		lrows.Close()
+	}
+	lrows.Close()
+	if err := lrows.Err(); err != nil {
+		return nil, err
 	}
 
 	type discRow struct {
@@ -200,15 +392,19 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 	drows, err := s.DB.Pool.Query(ctx, `
 		select id, "studentId", "termId", coalesce(kind,''), percent, amount::float8
 		  from student_discounts
-		 where status = 'APPROVED' and "studentId" = any($1)`, ids)
-	if err == nil {
-		for drows.Next() {
-			var r discRow
-			if err := drows.Scan(&r.ID, &r.StudentID, &r.TermID, &r.Kind, &r.Percent, &r.Amount); err == nil {
-				discountRows = append(discountRows, r)
-			}
+		 where status = 'APPROVED' and "studentId" = any($1)`+termCond, aggArgs...)
+	if err != nil {
+		return nil, err
+	}
+	for drows.Next() {
+		var r discRow
+		if err := drows.Scan(&r.ID, &r.StudentID, &r.TermID, &r.Kind, &r.Percent, &r.Amount); err == nil {
+			discountRows = append(discountRows, r)
 		}
-		drows.Close()
+	}
+	drows.Close()
+	if err := drows.Err(); err != nil {
+		return nil, err
 	}
 
 	type sponRow struct {
@@ -225,15 +421,19 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 		       coalesce(greatest(coalesce("fixedPercent",0), coalesce("variablePercent",0)), percent),
 		       amount::float8
 		  from student_sponsorships
-		 where status in ('CONFIRMED','PAID') and "studentId" = any($1)`, ids)
-	if err == nil {
-		for srows.Next() {
-			var r sponRow
-			if err := srows.Scan(&r.ID, &r.StudentID, &r.TermID, &r.Kind, &r.Percent, &r.Amount); err == nil {
-				sponsorRows = append(sponsorRows, r)
-			}
+		 where status in ('CONFIRMED','PAID') and "studentId" = any($1)`+termCond, aggArgs...)
+	if err != nil {
+		return nil, err
+	}
+	for srows.Next() {
+		var r sponRow
+		if err := srows.Scan(&r.ID, &r.StudentID, &r.TermID, &r.Kind, &r.Percent, &r.Amount); err == nil {
+			sponsorRows = append(sponsorRows, r)
 		}
-		srows.Close()
+	}
+	srows.Close()
+	if err := srows.Err(); err != nil {
+		return nil, err
 	}
 
 	type chequeAggRow struct {
@@ -244,16 +444,20 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 	chequeAgg := []chequeAggRow{}
 	crows, err := s.DB.Pool.Query(ctx, `
 		select "studentId", coalesce(status,''), sum(amount)::float8
-		  from payment_cheques where "studentId" = any($1)
-		 group by "studentId", status`, ids)
-	if err == nil {
-		for crows.Next() {
-			var r chequeAggRow
-			if err := crows.Scan(&r.StudentID, &r.Status, &r.Total); err == nil {
-				chequeAgg = append(chequeAgg, r)
-			}
+		  from payment_cheques where "studentId" = any($1)`+termCond+`
+		 group by "studentId", status`, aggArgs...)
+	if err != nil {
+		return nil, err
+	}
+	for crows.Next() {
+		var r chequeAggRow
+		if err := crows.Scan(&r.StudentID, &r.Status, &r.Total); err == nil {
+			chequeAgg = append(chequeAgg, r)
 		}
-		crows.Close()
+	}
+	crows.Close()
+	if err := crows.Err(); err != nil {
+		return nil, err
 	}
 
 	type loanAggRow struct {
@@ -264,16 +468,20 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 	loanAgg := []loanAggRow{}
 	larows, err := s.DB.Pool.Query(ctx, `
 		select "studentId", coalesce(status,''), sum(amount)::float8
-		  from student_loans where "studentId" = any($1)
-		 group by "studentId", status`, ids)
-	if err == nil {
-		for larows.Next() {
-			var r loanAggRow
-			if err := larows.Scan(&r.StudentID, &r.Status, &r.Total); err == nil {
-				loanAgg = append(loanAgg, r)
-			}
+		  from student_loans where "studentId" = any($1)`+termCond+`
+		 group by "studentId", status`, aggArgs...)
+	if err != nil {
+		return nil, err
+	}
+	for larows.Next() {
+		var r loanAggRow
+		if err := larows.Scan(&r.StudentID, &r.Status, &r.Total); err == nil {
+			loanAgg = append(loanAgg, r)
 		}
-		larows.Close()
+	}
+	larows.Close()
+	if err := larows.Err(); err != nil {
+		return nil, err
 	}
 
 	// Ledger breakdown using the canonical ledger-balance vocabulary.
@@ -332,62 +540,29 @@ func (s *Service) ListFinanceStudentsFiltered(ctx context.Context, user *session
 		loansByStudent[l.StudentID] += l.Total
 	}
 
-	for _, b := range base {
+	out := make([]FinanceStudentRow, 0, len(chunk))
+	for _, cand := range chunk {
 		adjustments := finance.ComputeTermAdjustments(
-			termChargesByStudent[b.ID], discountsByStudent[b.ID], sponsorsByStudent[b.ID])
+			termChargesByStudent[cand.ID], discountsByStudent[cand.ID], sponsorsByStudent[cand.ID])
 		var charges, discounts, sponsorships float64
 		for _, a := range adjustments {
 			charges += a.Charges
 			discounts += a.Discounts
 			sponsorships += a.Sponsorships
 		}
-		discounts += ledgerCreditsByStudent[b.ID]
+		discounts += ledgerCreditsByStudent[cand.ID]
 		r := FinanceStudentRow{
-			StudentID: b.ID, UserID: b.UserID, StudentCode: b.Code,
-			FirstName: b.FirstName, LastName: b.LastName,
-			FullName: strings.TrimSpace(b.FullName), NationalCode: b.NationalCode,
-			MajorTitle: b.MajorTitle, DegreeTitle: b.DegreeTitle, EntryYear: b.EntryYear, Status: b.Status,
+			StudentID: cand.ID, StudentCode: cand.Code,
 			Charges: charges, Discounts: discounts, Sponsorships: sponsorships,
-			Payments:       paymentsByStudent[b.ID],
-			ChequesCleared: chequesByStudent[b.ID][0],
-			ChequesPending: chequesByStudent[b.ID][1],
-			Loans:          loansByStudent[b.ID],
+			Payments:       paymentsByStudent[cand.ID],
+			ChequesCleared: chequesByStudent[cand.ID][0],
+			ChequesPending: chequesByStudent[cand.ID][1],
+			Loans:          loansByStudent[cand.ID],
 		}
 		r.Balance = charges - discounts - sponsorships - r.Payments - r.Loans
-		resp.Students = append(resp.Students, r)
+		out = append(out, r)
 	}
-
-	// Sorting: balance descending, then student code.
-	sort.SliceStable(resp.Students, func(i, j int) bool {
-		if resp.Students[i].Balance != resp.Students[j].Balance {
-			return resp.Students[i].Balance > resp.Students[j].Balance
-		}
-		return resp.Students[i].StudentCode < resp.Students[j].StudentCode
-	})
-
-	if f.OnlyDebtors {
-		out := []FinanceStudentRow{}
-		for _, r := range resp.Students {
-			if r.Balance > 0 {
-				out = append(out, r)
-			}
-		}
-		resp.Students = out
-	}
-
-	for _, r := range resp.Students {
-		resp.Totals.Charges += r.Charges
-		resp.Totals.Discounts += r.Discounts
-		resp.Totals.Sponsorships += r.Sponsorships
-		resp.Totals.Payments += r.Payments
-		resp.Totals.ChequesCleared += r.ChequesCleared
-		resp.Totals.Loans += r.Loans
-		resp.Totals.Balance += r.Balance
-		if r.Balance > 0 {
-			resp.Totals.DebtorCount++
-		}
-	}
-	return resp, nil
+	return out, nil
 }
 
 // LedgerTxn ledger transaction.

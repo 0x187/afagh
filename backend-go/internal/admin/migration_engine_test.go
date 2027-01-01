@@ -3,6 +3,7 @@ package admin
 import (
 	"archive/zip"
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -218,6 +219,82 @@ func TestMigXLSXWriterEscapesAndGuardsFormulas(t *testing.T) {
 	}
 	if !found {
 		t.Error("formula guard / escaping missing in sheet xml")
+	}
+}
+
+func TestMigPlanRequisiteSync(t *testing.T) {
+	bank := []migBankCourse{
+		{ID: 1, Code: "Ce-101"},
+		{ID: 2, Code: "CE-102"},
+		// OR group + unknown code + self reference: unknown/self are
+		// dropped and reported, leaf casing canonicalised to bank code.
+		{ID: 3, Code: "CE-201", PrereqText: "ce-101 یا CE-102 و CE-999 و CE-201", CoRequisites: "CE-101,CE-102"},
+		{ID: 4, Code: "CE-301", PrereqText: "CE-888"}, // unknown only → no rule
+	}
+	scope := []migRequisiteScope{
+		{VersionID: 10, CourseID: 3},
+		{VersionID: 10, CourseID: 3}, // duplicate scope row deduped
+		{VersionID: 11, CourseID: 3},
+		{VersionID: 10, CourseID: 4},
+		{VersionID: 10, CourseID: 99}, // not in bank
+	}
+	existing := map[string]bool{"11|3|PREREQ": true} // manual rule preserved
+
+	inserts, stats := migPlanRequisiteSync(bank, scope, existing)
+	// v10: PREREQ+COREQ for course 3; v11: COREQ only (PREREQ exists).
+	if len(inserts) != 3 || stats.PrereqRules != 1 || stats.CoreqRules != 2 {
+		t.Fatalf("inserts=%d stats=%+v", len(inserts), stats)
+	}
+	if stats.SkippedExisting != 1 || stats.Versions != 2 {
+		t.Fatalf("skipped/versions: %+v", stats)
+	}
+	if stats.CoursesWithPre != 1 || stats.CoursesWithCo != 1 {
+		t.Fatalf("coursesWith: %+v", stats)
+	}
+	joined := strings.Join(stats.UnresolvedCodes, ",")
+	for _, code := range []string{"CE-999", "CE-201", "CE-888"} {
+		if !strings.Contains(joined, code) {
+			t.Errorf("unresolved missing %s: %v", code, stats.UnresolvedCodes)
+		}
+	}
+	var prereq string
+	for _, ins := range inserts {
+		if ins.RuleType == "PREREQ" {
+			prereq = ins.LogicTree
+		}
+		if strings.Contains(ins.LogicTree, "CE-999") || strings.Contains(ins.LogicTree, "CE-201") {
+			t.Errorf("broken leaf written: %s", ins.LogicTree)
+		}
+	}
+	// (Ce-101 OR CE-102): OR preserved, canonical casing from the bank.
+	if !strings.Contains(prereq, `"operator":"OR"`) || !strings.Contains(prereq, `"course":"Ce-101"`) {
+		t.Errorf("prereq tree = %s", prereq)
+	}
+
+	// Idempotent: planning again with the inserted rules present inserts
+	// nothing and reports every rule as already existing.
+	for _, ins := range inserts {
+		existing[fmt.Sprintf("%d|%d|%s", ins.VersionID, ins.CourseID, ins.RuleType)] = true
+	}
+	again, stats2 := migPlanRequisiteSync(bank, scope, existing)
+	if len(again) != 0 || stats2.SkippedExisting != 4 {
+		t.Fatalf("second plan inserts=%d stats=%+v", len(again), stats2)
+	}
+}
+
+func TestMigPlanRequisiteSyncNoChart(t *testing.T) {
+	bank := []migBankCourse{
+		{ID: 1, Code: "CE-101"},
+		{ID: 2, Code: "CE-201", PrereqText: "CE-101"},
+	}
+	inserts, stats := migPlanRequisiteSync(bank, nil, nil)
+	if len(inserts) != 0 || stats.Versions != 0 || stats.CoursesWithPre != 1 {
+		t.Fatalf("inserts=%d stats=%+v", len(inserts), stats)
+	}
+	rep := &MigEngineReport{}
+	migReportRequisiteSync(rep, stats, nil, true)
+	if len(rep.Warnings) != 1 || !strings.Contains(rep.Warnings[0].Msg, "هیچ چارتی") {
+		t.Fatalf("warnings=%+v", rep.Warnings)
 	}
 }
 

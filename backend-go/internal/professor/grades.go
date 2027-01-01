@@ -66,15 +66,20 @@ type Rubric struct {
 
 // GradeOffering is an offering in the gradebook.
 type GradeOffering struct {
-	ID                 int64          `json:"id"`
-	Code               string         `json:"code"`
-	Title              string         `json:"title"`
-	GroupNumber        int            `json:"groupNumber"`
-	Units              float64        `json:"units"`
-	CourseType         string         `json:"courseType"`
-	IsCoTaught         bool           `json:"isCoTaught"`
-	CoRole             *string        `json:"coTaughtRole"`
-	CoPartnerName      *string        `json:"coPartnerName"`
+	ID            int64   `json:"id"`
+	Code          string  `json:"code"`
+	Title         string  `json:"title"`
+	GroupNumber   int     `json:"groupNumber"`
+	Units         float64 `json:"units"`
+	CourseType    string  `json:"courseType"`
+	IsCoTaught    bool    `json:"isCoTaught"`
+	CoRole        *string `json:"coTaughtRole"`
+	CoPartnerName *string `json:"coPartnerName"`
+	// Theory/lab weight ratios (0..1) for the grade-minutes sheet; nil when
+	// not co-taught. Source: offering_professors.sharePercentage, same
+	// definition as upstream coTaughtDetails and serverCoTeach below.
+	TheoryWeightRatio  *float64       `json:"theoryWeightRatio"`
+	LabWeightRatio     *float64       `json:"labWeightRatio"`
 	IsFinalized        bool           `json:"isFinalized"`
 	FinalizedAt        *string        `json:"finalizedAt"`
 	FinalSignatureHash *string        `json:"finalSignatureHash"`
@@ -83,6 +88,25 @@ type GradeOffering struct {
 	Rubric             Rubric         `json:"rubric"`
 	Students           []GradeStudent `json:"students"`
 	Appeals            []GradeAppeal  `json:"appeals"`
+}
+
+// coTaughtRatiosFromShares ports the upstream coTaughtDetails ratio
+// definition: theory ratio = highest offering_professors.sharePercentage
+// (the lead), lab ratio = the remainder, both clamped to 0..1. Fewer than
+// two instructors is not co-taught → nil, nil.
+func coTaughtRatiosFromShares(shares []float64) (theory, lab *float64) {
+	if len(shares) < 2 {
+		return nil, nil
+	}
+	lead := shares[0]
+	for _, s := range shares[1:] {
+		if s > lead {
+			lead = s
+		}
+	}
+	t := math.Max(0, math.Min(1, lead/100))
+	l := math.Max(0, math.Min(1, 1-t))
+	return &t, &l
 }
 
 // GradesResponse is the gradebook response.
@@ -237,6 +261,11 @@ func (s *Service) GetGrades(ctx context.Context, userID int64, cookie *int64) (*
 		isCo := len(coList) >= 2
 		var role *string
 		var partner *string
+		shares := make([]float64, 0, len(coList))
+		for _, r := range coList {
+			shares = append(shares, r.Share)
+		}
+		theoryRatio, labRatio := coTaughtRatiosFromShares(shares)
 		if isCo {
 			for _, r := range coList {
 				if r.StaffID == st.ID {
@@ -262,6 +291,7 @@ func (s *Service) GetGrades(ctx context.Context, userID int64, cookie *int64) (*
 		item := GradeOffering{
 			ID: o.ID, Code: o.Code, Title: o.Title, GroupNumber: o.Group, Units: o.Units,
 			CourseType: mapCourseType(o.Nature), IsCoTaught: isCo, CoRole: role, CoPartnerName: partner,
+			TheoryWeightRatio: theoryRatio, LabWeightRatio: labRatio,
 			IsFinalized: o.FinalizedAt != nil, FinalizedAt: finalizedAt,
 			FinalSignatureHash: o.GradesHash, GradeDeadline: term.GradeDeadline,
 			IsThesis: strings.Contains(strings.ToLower(o.OfferingType), "THESIS") || strings.Contains(o.Title, "پایان‌نامه"),

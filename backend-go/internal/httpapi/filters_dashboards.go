@@ -11,8 +11,9 @@
 //     /admin/student-finance/ledger is only a raw ledger list (and fail-open
 //     when no university is active — this endpoint is fail-closed).
 //   - finance worklist filters (admin/finance/page.tsx): major/degree/entryYear/
-//     q/debtors/all-status + pagination + KPI summary over the already-ported
-//     ListFinanceStudentsFiltered engine (previously only q/debtors wired).
+//     q/debtors/all-status + term scope (afagh_term cookie) + pagination + KPI
+//     summary over the ListFinanceStudentsFiltered engine (full-population
+//     streaming, no 2000-row cap; previously only q/debtors wired).
 //
 // Register via RegisterFiltersDashboards in the central route file (wiring
 // report); nothing here touches existing routes.
@@ -693,8 +694,11 @@ func (a *AdminAPI) fdStudentFinanceDashboard(c *gin.Context) {
 
 // fdFinanceWorklist: GET ?majorId&degreeLevelId&entryYear&q&debtors=1&all=1|0&page
 // Status scope mirrors upstream: all=1 ⇒ ALL, all=0 ⇒ ACTIVE-only,
-// absent ⇒ search implies ALL else ACTIVE. Term scope is not applied by the
-// existing engine (reported as open); everything else is upstream-shaped.
+// absent ⇒ search implies ALL else ACTIVE. Term scope comes from the
+// header switcher cookie (afagh_term; absent = all terms), applied by the
+// engine to all five aggregates. Pagination is engine-side after the
+// debtor filter + sort over the full population (no 2000-row cap; 2000 is
+// only the engine's max page size, this endpoint pages by 50).
 func (a *AdminAPI) fdFinanceWorklist(c *gin.Context) {
 	user := a.requireRoles(c, []string{"ADMIN", "FINANCE_EXPERT", "FINANCE"})
 	if user == nil {
@@ -723,10 +727,20 @@ func (a *AdminAPI) fdFinanceWorklist(c *gin.Context) {
 	default:
 		scopeAll = q != ""
 	}
+	statusScope := "ACTIVE"
+	if scopeAll {
+		statusScope = "ALL"
+	}
+	const pageSize = 50
+	page, _ := strconv.Atoi(c.Query("page"))
+	if page < 1 {
+		page = 1
+	}
 	f := admin.FinanceListFilters{
 		Q: q, OnlyDebtors: c.Query("debtors") == "1",
 		MajorID: parseOpt("majorId"), DegreeLevelID: parseOpt("degreeLevelId"),
-		Limit: 2000,
+		Status: statusScope, TermID: termIDFromCookie(c),
+		Limit: pageSize, Offset: (page - 1) * pageSize,
 	}
 	if ey := parseOpt("entryYear"); ey != nil {
 		v := int(*ey)
@@ -737,36 +751,27 @@ func (a *AdminAPI) fdFinanceWorklist(c *gin.Context) {
 		a.fail(c, err)
 		return
 	}
-	rows := resp.Students
-	if !scopeAll {
-		filtered := []admin.FinanceStudentRow{}
-		for _, r := range rows {
-			if r.Status == nil || *r.Status == "ACTIVE" || *r.Status == "" {
-				filtered = append(filtered, r)
-			}
-		}
-		rows = filtered
+	pageCount := (resp.Total + pageSize - 1) / pageSize
+	if pageCount < 1 {
+		pageCount = 1
 	}
-	// Summary over the full filtered set (upstream summary), then paginate 50.
-	summary := gin.H{"studentCount": len(rows), "debtorCount": 0,
-		"charges": 0.0, "discounts": 0.0, "sponsorships": 0.0, "payments": 0.0,
-		"loans": 0.0, "chequesCleared": 0.0, "pendingCheques": 0.0, "balance": 0.0}
-	add := func(k string, v float64) { summary[k] = summary[k].(float64) + v }
-	for _, r := range rows {
-		add("charges", r.Charges)
-		add("discounts", r.Discounts)
-		add("sponsorships", r.Sponsorships)
-		add("payments", r.Payments)
-		add("loans", r.Loans)
-		add("chequesCleared", r.ChequesCleared)
-		add("pendingCheques", r.ChequesPending)
-		add("balance", r.Balance)
-		if r.Balance > 0 {
-			summary["debtorCount"] = summary["debtorCount"].(int) + 1
+	if page > pageCount {
+		page = pageCount
+		f.Offset = (page - 1) * pageSize
+		resp, err = a.Svc.ListFinanceStudentsFiltered(ctx, user, a.uniCookie(c), f)
+		if err != nil {
+			a.fail(c, err)
+			return
 		}
 	}
-	collected := summary["payments"].(float64) + summary["chequesCleared"].(float64) + summary["loans"].(float64)
-	netDebtBase := summary["charges"].(float64) - summary["discounts"].(float64) - summary["sponsorships"].(float64)
+	// Summary over the full filtered set (upstream summary), from the engine.
+	t := resp.Totals
+	summary := gin.H{"studentCount": t.StudentCount, "debtorCount": t.DebtorCount,
+		"charges": t.Charges, "discounts": t.Discounts, "sponsorships": t.Sponsorships,
+		"payments": t.Payments, "loans": t.Loans, "chequesCleared": t.ChequesCleared,
+		"pendingCheques": t.ChequesPending, "balance": t.Balance}
+	collected := t.Payments + t.ChequesCleared + t.Loans
+	netDebtBase := t.Charges - t.Discounts - t.Sponsorships
 	rate := 0
 	if netDebtBase > 0 {
 		rate = int(collected / netDebtBase * 100)
@@ -778,31 +783,14 @@ func (a *AdminAPI) fdFinanceWorklist(c *gin.Context) {
 	}
 	summary["collectionRate"] = rate
 
-	const pageSize = 50
-	page, _ := strconv.Atoi(c.Query("page"))
-	if page < 1 {
-		page = 1
-	}
-	pageCount := (len(rows) + pageSize - 1) / pageSize
-	if pageCount < 1 {
-		pageCount = 1
-	}
-	effPage := page
-	if effPage > pageCount {
-		effPage = pageCount
-	}
-	from := (effPage - 1) * pageSize
-	to := from + pageSize
-	if to > len(rows) {
-		to = len(rows)
-	}
-	pageRows := rows[from:to]
+	pageRows := resp.Students
 	if pageRows == nil {
 		pageRows = []admin.FinanceStudentRow{}
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{
-		"rows": pageRows, "summary": summary, "total": len(rows),
-		"page": effPage, "pageCount": pageCount, "pageSize": pageSize,
+		"rows": pageRows, "summary": summary, "total": resp.Total,
+		"debtorTotal": resp.DebtorTotal, "termId": resp.TermID,
+		"page": page, "pageCount": pageCount, "pageSize": pageSize,
 		"scopeAll": scopeAll,
 	}})
 }

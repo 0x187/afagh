@@ -1739,7 +1739,13 @@ func extraNullInt(v *int64) any {
 }
 
 // extraRoomPublic — public header of the QR page (sessionless, like Next which shows the header to everyone).
+// Scope is exactly the upstream pre-login header: university title + room
+// name/building/floor/isActive — no schedule or people data. Rate-limited
+// per IP because room ids are sequential and enumerable.
 func (a *PublicExtraAPI) extraRoomPublic(c *gin.Context) {
+	if !a.extraAllow(c, "public-room:"+OpsClientIP(c), 120, 600) {
+		return
+	}
 	roomID := extraRoomCode(c.Param("code"))
 	if roomID == 0 {
 		c.JSON(http.StatusOK, gin.H{"ok": true, "data": gin.H{"found": false, "reason": "badroom"}})

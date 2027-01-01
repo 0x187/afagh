@@ -54,6 +54,7 @@ export type SchedDemandRow = {
   offeringId: number; courseId: number; courseDeptId: number | null; code: string; title: string; units: string; courseType: string;
   capacity: number; groupNumber: number; professorId: number | null; isCoTaught: boolean;
   enrolledCount: number; programId: number; programTitle: string; cohortId: string; cohortTitle: string;
+  cohortMerged: boolean;
   isSharedService: boolean; offeringScope: string;
 };
 export type SchedApprovedRow = {

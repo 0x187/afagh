@@ -184,7 +184,7 @@ export type SchedulingTabsData = {
     capacity: number; enrolledCount: number; dayOfWeek: number | null;
     startTime: string; endTime: string; roomId: number | null; roomName: string;
     buildingName: string; programId: number | null; programTitle: string;
-    programIds: number[]; cohortTitle: string; weekType: string;
+    programIds: number[]; cohortTitle: string; cohortMerged: boolean; weekType: string;
     ownerDepartmentId: number | null; courseDeptId: number | null;
   }[];
   availabilities: {
@@ -205,6 +205,7 @@ export type SchedulingTabsData = {
     canApplyModels: boolean;
     canApplyCompact: boolean;
     canGenerateSessions: boolean;
+    canEditTermCalendar: boolean;
   };
 };
 
@@ -301,3 +302,73 @@ export const previewScheduleModels = (input: { termId: number; programId: number
 
 export const applyScheduleModel = (input: { termId: number; programId: number | null; model: string }) =>
   apiPost<{ ok: boolean; data: ScheduleModelApplyResult }>('/admin/scheduling/models/apply', input).then((r) => r.data);
+
+export type ExamSeatSessionSummary = {
+  sessionId: number;
+  examDate: string;
+  startTime: string;
+  allocated: number;
+  hallsUsed: number;
+};
+
+export type ExamSeatGenerationResult = {
+  ok: boolean;
+  termId: number;
+  sessionCount: number;
+  allocated: number;
+  perSession: ExamSeatSessionSummary[];
+  message: string;
+};
+
+export const generateExamSeatAllocations = (termId: number) =>
+  apiPost<{ ok: boolean; data: ExamSeatGenerationResult }>('/admin/exams/planning/seats', { termId }).then((r) => r.data);
+
+export type OfferingCohortMergeResult = {
+  offeringId: number;
+  merged: boolean;
+  entryYearStart: number | null;
+  entryYearEnd: number | null;
+  cohortTitle: string;
+  message: string;
+};
+
+export const setOfferingCohortMerge = (offeringId: number, merge: boolean) =>
+  apiPost<{ ok: boolean; data: OfferingCohortMergeResult }>(
+    '/admin/scheduling/offering-cohort-merge',
+    { offeringId, merge },
+  ).then((r) => r.data);
+
+export type ExpertOverrideGrantResult = {
+  termId: number;
+  classroomId: number;
+  shift: string;
+  previousOwnerDepartmentId: number | null;
+  toDepartmentId: number;
+  grants: SchedulingRoomGrantsData;
+  message: string;
+};
+
+export const expertOverrideGrant = (input: {
+  termId: number;
+  classroomId: number;
+  shift: string;
+  toDepartmentId: number;
+}) =>
+  apiPost<{ ok: boolean; data: ExpertOverrideGrantResult }>(
+    '/admin/scheduling/room-grants/expert-override',
+    input,
+  ).then((r) => r.data);
+
+export type SchedulingTermCalendar = SchedulingTabsData['termCalendar'];
+
+export type SchedulingTermCalendarInput = {
+  termId: number;
+  classStartDate: string;
+  classEndDate: string;
+  examStartDate: string;
+  examEndDate: string;
+  weeksCount: number | null;
+};
+
+export const saveSchedulingTermCalendar = (input: SchedulingTermCalendarInput) =>
+  apiPost<{ ok: boolean; data: SchedulingTermCalendar }>('/admin/scheduling/term-calendar', input).then((r) => r.data);

@@ -9,7 +9,6 @@ import (
 	"errors"
 	"math"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -143,12 +142,13 @@ func (s *Service) serverCoTeach(ctx context.Context, offeringID, staffID int64) 
 			role = "LAB"
 		}
 	}
-	sorted := append([]r{}, list...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].share > sorted[j].share })
-	theory := math.Max(0, math.Min(1, sorted[0].share/100))
-	lab := math.Max(0, math.Min(1, 1-theory))
+	shares := make([]float64, 0, len(list))
+	for _, row := range list {
+		shares = append(shares, row.share)
+	}
+	theory, lab := coTaughtRatiosFromShares(shares)
 	return coTeachInfo{isCoTaught: true, role: role,
-		ratios: &CoTaughtRatios{Theory: theory, Lab: lab}}
+		ratios: &CoTaughtRatios{Theory: *theory, Lab: *lab}}
 }
 
 var exemptNatures = map[string]bool{

@@ -1429,6 +1429,13 @@
       "when": 1801200000000,
       "tag": "0197_fresh_install_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1801300000000,
+      "tag": "0198_offering_cohort_merge",
+      "breakpoints": true
     }
   ]
 }

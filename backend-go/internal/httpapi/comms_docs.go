@@ -630,7 +630,6 @@ func (a *CommsAPI) notificationsList(c *gin.Context) {
 	}
 	defer rows.Close()
 	items := []map[string]any{}
-	unread := 0
 	for rows.Next() {
 		var id int64
 		var eventCode, payload string
@@ -648,13 +647,21 @@ func (a *CommsAPI) notificationsList(c *gin.Context) {
 				text = t
 			}
 		}
-		if !isRead {
-			unread++
-		}
 		items = append(items, map[string]any{
 			"id": id, "eventCode": eventCode, "text": text,
 			"isRead": isRead, "createdAt": createdAt,
 		})
+	}
+	rows.Close()
+	// Exact unread total over all of the user's notifications (upstream
+	// api/notifications: separate count(*) where isRead=0) — the bell must
+	// not cap at the 30 rows listed above.
+	var unread int
+	if err := a.Pool.QueryRow(ctx, `
+		select count(*)::int from notifications where "userId"=$1 and "isRead"=0`,
+		user.ID).Scan(&unread); err != nil {
+		commsFail(c, http.StatusInternalServerError, "خواندن اعلان‌ها انجام نشد.")
+		return
 	}
 	commsOK(c, gin.H{
 		"items": items, "unreadCount": unread,

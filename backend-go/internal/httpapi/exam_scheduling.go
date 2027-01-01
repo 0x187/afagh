@@ -57,6 +57,95 @@ func (a *AdminAPI) RegisterExamScheduling(r gin.IRouter) {
 	r.POST("/admin/scheduling/models/preview", a.schedulingModelsPreview)
 	r.POST("/admin/scheduling/models/apply", a.schedulingModelApply)
 	r.GET("/admin/scheduling/tabs-data", a.schedulingTabsData)
+
+	r.POST("/admin/exams/planning/seats", a.examPlanningSeats)
+	r.GET("/admin/curriculum/undoable-transfers", a.curriculumUndoableTransfers)
+	r.POST("/admin/scheduling/offering-cohort-merge", a.schedulingOfferingCohortMerge)
+	r.POST("/admin/scheduling/room-grants/expert-override", a.schedulingExpertOverrideGrant)
+	r.POST("/admin/scheduling/term-calendar", a.schedulingTermCalendarSave)
+}
+
+func (a *AdminAPI) examPlanningSeats(c *gin.Context) {
+	user := a.requireRoles(c, examSchedulingEditorRoles)
+	if user == nil {
+		return
+	}
+	var in struct {
+		TermID int64 `json:"termId"`
+	}
+	if !examSchedulingDecode(c, &in) {
+		return
+	}
+	res, err := a.Svc.GenerateExamSeatAllocations(c.Request.Context(), user, a.uniCookie(c), in.TermID)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": res})
+}
+
+func (a *AdminAPI) curriculumUndoableTransfers(c *gin.Context) {
+	user := a.requireRoles(c, examSchedulingEditorRoles)
+	if user == nil {
+		return
+	}
+	res, err := a.Svc.ListUndoableTransfers(c.Request.Context(), user, a.uniCookie(c))
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": res})
+}
+
+func (a *AdminAPI) schedulingOfferingCohortMerge(c *gin.Context) {
+	user := a.requireRoles(c, examSchedulingViewerRoles)
+	if user == nil {
+		return
+	}
+	var in admin.OfferingCohortMergeInput
+	if !examSchedulingDecode(c, &in) {
+		return
+	}
+	res, err := a.Svc.SetOfferingCohortMerge(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": res})
+}
+
+func (a *AdminAPI) schedulingExpertOverrideGrant(c *gin.Context) {
+	user := a.requireRoles(c, examSchedulingEditorRoles)
+	if user == nil {
+		return
+	}
+	var in admin.ExpertOverrideGrantInput
+	if !examSchedulingDecode(c, &in) {
+		return
+	}
+	res, err := a.Svc.ExpertOverrideGrant(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": res})
+}
+
+func (a *AdminAPI) schedulingTermCalendarSave(c *gin.Context) {
+	user := a.requireRoles(c, examSchedulingEditorRoles)
+	if user == nil {
+		return
+	}
+	var in admin.SchedulingTermCalendarInput
+	if !examSchedulingDecode(c, &in) {
+		return
+	}
+	res, err := a.Svc.SaveSchedulingTermCalendar(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		a.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "data": res})
 }
 
 func (a *AdminAPI) examPlanning(c *gin.Context) {

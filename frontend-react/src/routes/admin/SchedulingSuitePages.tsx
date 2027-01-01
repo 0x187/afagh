@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { setOfferingCohortMerge } from '@/lib/exam-scheduling-api';
 import { faDigits, faNumber, toEnDigits } from '@/lib/fa';
 import {
   allocateRoomQuotas,
@@ -743,7 +744,26 @@ export function AdminSchedulingPage({ scope = 'admin' }: { scope?: 'admin' | 'de
                             <Td>{faNumber(d.capacity)}</Td>
                             <Td>{faNumber(d.enrolledCount)}</Td>
                             <Td>{profName(d.professorId)}</Td>
-                            <Td className="text-[10px]">{d.programTitle} / {d.cohortTitle}</Td>
+                            <Td className="text-[10px]">
+                              {d.programTitle} / {d.cohortTitle}
+                              <Button
+                                size="sm"
+                                variant={d.cohortMerged ? 'default' : 'outline'}
+                                className="mt-1 block h-6 px-2 text-[9px]"
+                                title="اعلام همین ارائه برای هر دو نیمسال ورود (مهر و بهمن)؛ هدف‌گیری ثبت‌نام تغییر نمی‌کند"
+                                onClick={async () => {
+                                  try {
+                                    const result = await setOfferingCohortMerge(d.offeringId, !d.cohortMerged);
+                                    setMsg({ kind: 'ok', text: result.message });
+                                    await refreshSched();
+                                  } catch (e) {
+                                    setMsg({ kind: 'err', text: e instanceof Error ? e.message : 'ثبت ادغام نیمسال ورود ناموفق بود.' });
+                                  }
+                                }}
+                              >
+                                {d.cohortMerged ? 'ادغام مهر+بهمن ✓' : 'ادغام مهر+بهمن'}
+                              </Button>
+                            </Td>
                             <Td>
                               <span className="flex flex-wrap gap-1">
                                 {d.isSharedService ? <Badge variant="warning" className="text-[9px]">مشترک</Badge> : null}

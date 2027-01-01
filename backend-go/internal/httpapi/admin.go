@@ -73,6 +73,7 @@ func (a *AdminAPI) Register(r gin.IRouter) {
 	r.POST("/admin/evaluations/assignments", a.evaluationAssignmentCreate)
 	r.POST("/admin/evaluations/assignments/delete", a.evaluationAssignmentDelete)
 	r.GET("/admin/weekly-board", a.weeklyBoard)
+	r.GET("/admin/weekly-board/room-qr/:id", a.doorSignRoomQR)
 	r.GET("/admin/settings", a.settings)
 	r.POST("/admin/settings", a.saveSetting)
 	r.POST("/admin/settings/batch", a.saveSettingsBatch)

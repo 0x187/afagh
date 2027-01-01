@@ -94,6 +94,19 @@ export const getCurriculumEditData = (versionId: number) =>
 export const updateCurriculumEditMeta = (versionId: number, patch: Record<string, unknown>) =>
   apiPost<{ ok: boolean; data: CurriculumEditMeta }>(`/admin/curriculum/versions/${versionId}/edit/meta`, patch).then((r) => r.data);
 
+export type UndoableTransfer = {
+  id: number;
+  versionCode: string;
+  title: string;
+  majorName: string;
+  sourceNote: string | null;
+  createdAt: string | null;
+  courseCount: number;
+};
+
+export const listUndoableTransfers = () =>
+  apiGet<{ ok: boolean; data: UndoableTransfer[] }>('/admin/curriculum/undoable-transfers').then((r) => r.data);
+
 export const deleteCurriculumEditVersion = (versionId: number) =>
   apiDelete<{ ok: boolean; data: { message: string; versionCode: string; title: string; courses: number; rules: number } }>(
     `/admin/curriculum/versions/${versionId}/edit`,

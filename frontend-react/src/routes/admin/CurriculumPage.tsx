@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { faNumber } from '@/lib/fa';
+import { deleteCurriculumEditVersion, listUndoableTransfers } from '@/lib/curriculum-edit-api';
+import { faDigits, faNumber } from '@/lib/fa';
 import { PlanningModeToggle } from '@/routes/admin/CurriculumCoveragePage';
 import {
   assignCurriculumSemester, createCurriculumVersion, curriculumAction,
@@ -99,6 +100,14 @@ export function AdminCurriculumPage() {
         )}
       </div>
 
+      <UndoableTransfersCard
+        onMsg={setMsg}
+        onChanged={async (deletedId) => {
+          if (selected === deletedId) setSelected(null);
+          await refresh();
+        }}
+      />
+
       {selected ? (
         <CurriculumEditPanel
           versionId={selected}
@@ -116,6 +125,74 @@ export function AdminCurriculumPage() {
         <CreateModal majors={majors} onClose={() => setShowCreate(false)} onSaved={async (text) => { setMsg({ kind: 'ok', text }); setShowCreate(false); await refresh(); }} />
       ) : null}
     </div>
+  );
+}
+
+function UndoableTransfersCard({
+  onMsg,
+  onChanged,
+}: {
+  onMsg: (m: { kind: 'ok' | 'err'; text: string }) => void;
+  onChanged: (deletedId: number) => Promise<void>;
+}) {
+  const qc = useQueryClient();
+  const transfers = useQuery({
+    queryKey: ['curriculum-undoable-transfers'],
+    queryFn: listUndoableTransfers,
+    staleTime: 15_000,
+  });
+  const undo = useMutation({
+    mutationFn: (id: number) => deleteCurriculumEditVersion(id),
+    onSuccess: async (result, id) => {
+      onMsg({ kind: 'ok', text: result.message });
+      await qc.invalidateQueries({ queryKey: ['curriculum-undoable-transfers'] });
+      await onChanged(id);
+    },
+    onError: (e: Error) => onMsg({ kind: 'err', text: e.message }),
+  });
+
+  return (
+    <Card>
+      <CardContent className="space-y-2 pt-4">
+        <h2 className="text-sm font-black">انتقال‌های اخیر کاتالوگ</h2>
+        <p className="text-[11px] text-muted-foreground">
+          نسخه‌های پیش‌نویسی که با کپی عمیق از نسخهٔ دیگری ساخته شده‌اند؛ «لغو انتقال» همان حذف گارددار نسخهٔ منتشرنشده است.
+        </p>
+        {transfers.isLoading ? <Skeleton className="h-16 w-full" /> : null}
+        {transfers.isError ? (
+          <p className="text-[11px] text-rose-600">
+            {transfers.error instanceof Error ? transfers.error.message : 'خواندن فهرست انتقال‌ها ناموفق بود.'}
+          </p>
+        ) : null}
+        {(transfers.data ?? []).map((transfer) => (
+          <div key={transfer.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-2.5 text-[11px]">
+            <span className="font-black">{transfer.title}</span>
+            <span className="font-mono text-[10px] text-muted-foreground" dir="ltr">{transfer.versionCode}</span>
+            <span className="text-muted-foreground">
+              {transfer.majorName} · {faNumber(transfer.courseCount)} درس
+              {transfer.sourceNote ? ` · ${transfer.sourceNote}` : ''}
+              {transfer.createdAt ? ` · ${faDigits(transfer.createdAt.slice(0, 10))}` : ''}
+            </span>
+            <Button
+              size="sm"
+              variant="destructive"
+              className="ms-auto h-7 text-[10px]"
+              disabled={undo.isPending}
+              onClick={() => {
+                if (window.confirm(`انتقال «${transfer.title}» (${transfer.versionCode}) لغو و نسخهٔ پیش‌نویس با ${transfer.courseCount} درس حذف شود؟ این عمل قابل بازگشت نیست.`)) {
+                  undo.mutate(transfer.id);
+                }
+              }}
+            >
+              <Trash2 className="size-3.5" aria-hidden /> لغو انتقال
+            </Button>
+          </div>
+        ))}
+        {!transfers.isLoading && !transfers.isError && (transfers.data ?? []).length === 0 ? (
+          <p className="text-[11px] text-muted-foreground">انتقال قابل لغوی نیست.</p>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 

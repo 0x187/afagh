@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarRange, Gauge, Layers3, Sparkles } from 'lucide-react';
+import { Armchair, CalendarRange, Gauge, Layers3, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -9,12 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  generateExamSeatAllocations,
   getExamPlanning,
   getExamSlotSuggestions,
   saveExamZoning,
   scheduleExamCluster,
   scheduleExamOffering,
   type ExamScheduleResult,
+  type ExamSeatGenerationResult,
   type ExamSlot,
   type ExamZoning,
 } from '@/lib/exam-scheduling-api';
@@ -57,6 +59,7 @@ export function ExamSchedulingPanel({ termId, onChanged }: { termId: number; onC
   const [slot, setSlot] = useState<ExamSlot>({ date: '', startTime: '08:00', endTime: '10:00' });
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [result, setResult] = useState<ExamScheduleResult | null>(null);
+  const [seats, setSeats] = useState<ExamSeatGenerationResult | null>(null);
 
   const [zoningSource, setZoningSource] = useState('');
   const nextZoningSource = JSON.stringify(planning.data?.zoning ?? null);
@@ -91,6 +94,16 @@ export function ExamSchedulingPanel({ termId, onChanged }: { termId: number; onC
     mutationFn: () => saveExamZoning({ termId, ...zoning } satisfies ExamZoning),
     onSuccess: async () => {
       setMsg({ kind: 'ok', text: 'بازه‌های zoning امتحانات ذخیره شد.' });
+      await refresh();
+    },
+    onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
+  });
+
+  const seatsMut = useMutation({
+    mutationFn: () => generateExamSeatAllocations(termId),
+    onSuccess: async (res) => {
+      setSeats(res);
+      setMsg({ kind: 'ok', text: res.message });
       await refresh();
     },
     onError: (e: Error) => setMsg({ kind: 'err', text: e.message }),
@@ -191,6 +204,52 @@ export function ExamSchedulingPanel({ termId, onChanged }: { termId: number; onC
               </div>
             )}
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            <Armchair className="size-4 text-rose-600" aria-hidden /> تولید صندلی امتحان
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+            <Button
+              size="sm"
+              disabled={seatsMut.isPending}
+              onClick={() => {
+                if (window.confirm('تخصیص صندلی همهٔ سشن‌های این ترم بازتولید شود؟ تخصیص قبلی سشن‌های دارای درس پاک و از نو ساخته می‌شود.')) {
+                  seatsMut.mutate();
+                }
+              }}
+            >
+              {seatsMut.isPending ? 'در حال تخصیص صندلی…' : 'تولید/بازتولید صندلی همهٔ سشن‌ها'}
+            </Button>
+            <span>فقط دانشجویان ثبت‌نامی (REGISTERED) ارائه‌هایی که اسلات امتحانشان با سشن یکی است؛ سالن بزرگ‌تر اول پر می‌شود و شمارهٔ بلوک هر ۳۰ صندلی عوض می‌شود.</span>
+          </div>
+          {seats ? (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-right text-[11px]">
+                <thead className="bg-muted/60">
+                  <tr><th className="p-2">تاریخ</th><th className="p-2">ساعت شروع</th><th className="p-2">صندلی تخصیص‌یافته</th><th className="p-2">سالن استفاده‌شده</th></tr>
+                </thead>
+                <tbody>
+                  {seats.perSession.map((row) => (
+                    <tr key={row.sessionId} className="border-t border-border/50">
+                      <td className="p-2">{faDigits(row.examDate)}</td>
+                      <td className="p-2">{faDigits(row.startTime)}</td>
+                      <td className="p-2">{faNumber(row.allocated)}</td>
+                      <td className="p-2">{faNumber(row.hallsUsed)}</td>
+                    </tr>
+                  ))}
+                  {seats.perSession.length === 0 ? (
+                    <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">سشن امتحانی برای این ترم نیست.</td></tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 

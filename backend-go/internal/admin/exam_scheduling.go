@@ -1599,6 +1599,7 @@ type SchedulingTabsOffering struct {
 	ProgramTitle      string  `json:"programTitle"`
 	ProgramIDs        []int64 `json:"programIds"`
 	CohortTitle       string  `json:"cohortTitle"`
+	CohortMerged      bool    `json:"cohortMerged"`
 	WeekType          string  `json:"weekType"`
 	OwnerDepartmentID *int64  `json:"ownerDepartmentId"`
 	CourseDeptID      *int64  `json:"courseDeptId"`
@@ -1632,6 +1633,7 @@ type SchedulingTabsCapabilities struct {
 	CanApplyModels      bool `json:"canApplyModels"`
 	CanApplyCompact     bool `json:"canApplyCompact"`
 	CanGenerateSessions bool `json:"canGenerateSessions"`
+	CanEditTermCalendar bool `json:"canEditTermCalendar"`
 }
 
 // SchedulingTabsData is the complete payload for the three missing tabs and
@@ -1692,6 +1694,7 @@ func (s *Service) GetSchedulingTabsData(ctx context.Context, user *session.User,
 			CanPreviewModels: true, CanApplyModels: true,
 			CanApplyCompact:     hasRole(user, "ADMIN", "DEP_HEAD"),
 			CanGenerateSessions: editor,
+			CanEditTermCalendar: editor,
 		},
 	}
 
@@ -1908,6 +1911,7 @@ func (s *Service) GetSchedulingTabsData(ctx context.Context, user *session.User,
 		       coalesce(to_char(sc."startTime",'HH24:MI'),''), coalesce(to_char(sc."endTime",'HH24:MI'),''),
 		       sc."roomId", cr.name, cr."buildingName",
 		       o."targetMajorId", m.name, o."entryYearStart", o."entryYearEnd",
+		       coalesce(o."cohortMerged",0), o."cohortMergeFrom", o."cohortMergeTo",
 		       coalesce(sc."weekPattern", sc."scheduleType", 'ALL'),
 		       o."ownerDepartmentId", c."departmentId"
 		  from schedules sc
@@ -1930,11 +1934,13 @@ func (s *Service) GetSchedulingTabsData(ctx context.Context, user *session.User,
 		var first string
 		var last, roomName, buildingName, majorName *string
 		var yearStart, yearEnd *int
+		var merged int
+		var mergeFrom, mergeTo *int
 		var weekType string
 		if err := orows.Scan(&r.OfferingID, &r.CourseID, &r.Code, &r.Title, &r.Units,
 			&r.GroupNumber, &r.ProfessorID, &first, &last, &r.Capacity, &r.EnrolledCount,
 			&r.DayOfWeek, &r.StartTime, &r.EndTime, &r.RoomID, &roomName, &buildingName,
-			&r.ProgramID, &majorName, &yearStart, &yearEnd, &weekType,
+			&r.ProgramID, &majorName, &yearStart, &yearEnd, &merged, &mergeFrom, &mergeTo, &weekType,
 			&r.OwnerDepartmentID, &r.CourseDeptID); err != nil {
 			orows.Close()
 			return nil, err
@@ -1965,6 +1971,14 @@ func (s *Service) GetSchedulingTabsData(ctx context.Context, user *session.User,
 			r.CohortTitle = fmt.Sprintf("ورودی %d تا %d", *yearStart, *yearEnd)
 		} else {
 			r.CohortTitle = "کلیهٔ ورودی‌ها"
+		}
+		if merged == 1 && mergeFrom != nil {
+			to := *mergeFrom
+			if mergeTo != nil {
+				to = *mergeTo
+			}
+			r.CohortMerged = true
+			r.CohortTitle = cohortMergeTitle(*mergeFrom, to)
 		}
 		weekType = strings.ToUpper(strings.TrimSpace(weekType))
 		if weekType != "EVEN" && weekType != "ODD" {

@@ -161,27 +161,23 @@ func OpsDemoMode() bool {
 
 // opsDemoPayload is fully synthetic (demo-student-data/demo-professor-data
 // shape): invented names/numbers only, no DB read, so demo can never leak
-// real records even if wired onto a populated database.
+// real records even if wired onto a populated database. Per-page showcase
+// payloads live in demo_pages.go / demo_pages_professor.go and are indexed
+// under "pages" (GET /ops/demo/pages/:role/:page).
 func opsDemoPayload() gin.H {
 	return gin.H{
 		"demo": true,
 		"student": gin.H{
-			"name": "دانشجوی نمونه", "studentCode": "DEMO-001",
-			"major": "مهندسی نرم‌افزار (نمایشی)", "term": "نیمسال نمایشی",
-			"courses": []gin.H{
-				{"title": "درس نمایشی ۱", "units": 3, "grade": 18.5},
-				{"title": "درس نمایشی ۲", "units": 2, "grade": 17.0},
-			},
+			"name": "علی رضایی اصل", "studentCode": "31412001",
+			"major": "مهندسی کامپیوتر", "term": demoStudentTermTitle,
 			"balance": 0,
 		},
 		"professor": gin.H{
-			"name": "استاد نمونه", "staffCode": "DEMO-F101",
-			"department": "گروه نمایشی",
-			"courses": []gin.H{
-				{"title": "درس نمایشی ۱", "students": 24},
-			},
+			"name": demoProfessorName, "staffCode": "F-101",
+			"department": demoDepartmentName,
 		},
-		"notice": "داده‌ها کاملاً ساختگی‌اند و از پایگاه داده خوانده نشده‌اند.",
+		"pages":  demoPageIndex(),
+		"notice": demoNotice,
 	}
 }
 
@@ -234,6 +230,7 @@ type OpsParityAPI struct{}
 // RegisterOpsParity registers cluster-10 HTTP endpoints (wiring reported).
 func (a *OpsParityAPI) RegisterOpsParity(r gin.IRouter) {
 	r.GET("/ops/demo", a.demo)
+	r.GET("/ops/demo/pages/:role/:page", a.demoPageHandler)
 	r.GET("/ops/proxy-trust", a.proxyTrustStatus)
 }
 
