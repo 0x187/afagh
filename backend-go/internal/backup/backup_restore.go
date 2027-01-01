@@ -106,9 +106,8 @@ func validRestoreConfirm(s string) bool {
 // ── Signed-dump verification (streaming, gzip or plain) ────────────────────
 
 type dumpInfo struct {
-	plan       RestorePlan
-	header     string
-	statements []string // only filled when collect=true and size is sane
+	plan   RestorePlan
+	header string
 }
 
 // verifySignedFile streams the file once: HMAC over the body, header capture,

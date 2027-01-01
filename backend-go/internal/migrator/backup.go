@@ -17,6 +17,9 @@ import (
 	"time"
 )
 
+// afaghDumpRe matches pre-deploy backup dump file names.
+var afaghDumpRe = regexp.MustCompile(`^afagh-.*\.dump$`)
+
 // pgConnArgs splits DATABASE_URL into pg_dump/pg_restore arguments; the
 // password travels only via PGPASSWORD, never argv or logs.
 func pgConnArgs(rawURL string) (args []string, env []string, err error) {
@@ -199,7 +202,7 @@ func Backup(ctx context.Context) error {
 		entries, _ := os.ReadDir(outDir)
 		var dumps []string
 		for _, e := range entries {
-			if matched, _ := regexp.MatchString(`^afagh-.*\.dump$`, e.Name()); matched {
+			if afaghDumpRe.MatchString(e.Name()) {
 				dumps = append(dumps, e.Name())
 			}
 		}
@@ -244,7 +247,7 @@ func findBackup(explicit string) string {
 		}
 		var dumps []string
 		for _, e := range entries {
-			if matched, _ := regexp.MatchString(`^afagh-.*\.dump$`, e.Name()); matched {
+			if afaghDumpRe.MatchString(e.Name()) {
 				dumps = append(dumps, e.Name())
 			}
 		}

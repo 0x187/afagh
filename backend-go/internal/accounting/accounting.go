@@ -920,7 +920,6 @@ type backfillStats struct {
 	zeroAmount    int
 	duplicates    int
 	closedPeriods int
-	unbalanced    int
 	debitSum      int64
 	creditSum     int64
 	unmatched     map[string]int

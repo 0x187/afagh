@@ -314,9 +314,7 @@ func sanjeshRawScoreColumns(n int) []sanjeshBuiltinColumn {
 func sanjeshBuiltinTemplates() []sanjeshBuiltinTemplate {
 	expand := func(cols []sanjeshBuiltinColumn) []sanjeshBuiltinColumn {
 		out := []sanjeshBuiltinColumn{}
-		for _, c := range cols {
-			out = append(out, c)
-		}
+		out = append(out, cols...)
 		return out
 	}
 	decode := func(keys ...string) map[string][]SanjeshDecodeEntry {
@@ -1255,7 +1253,6 @@ func (s *Service) SanjeshRowsView(ctx context.Context, user *session.User, uniCo
 	if status = strings.TrimSpace(status); status != "" {
 		conds = append(conds, `"matchStatus" = $`+itoa(int64(idx)))
 		args = append(args, status)
-		idx++
 	}
 	where := strings.Join(conds, " and ")
 

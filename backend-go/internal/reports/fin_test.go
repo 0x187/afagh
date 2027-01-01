@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -172,7 +173,7 @@ func TestFinDispatchCovers32Kinds(t *testing.T) {
 	}
 	// Unknown kind → nil (falls through to the not-ported summary).
 	s := &Service{}
-	res, err := s.runFinanceReports(nil, "active-term", Filters{})
+	res, err := s.runFinanceReports(context.Background(), "active-term", Filters{})
 	if res != nil || err != nil {
 		t.Fatalf("unknown kind must fall through: %v %v", res, err)
 	}

@@ -647,8 +647,8 @@ func (s *Service) buildFinance(ctx context.Context, userID int64, me *Record, te
 	// educational metadata and tuition coefficient come from the same bundle.
 	courseRows := map[int64][]FinanceCourse{}
 	courseBasis := map[int64]string{}
-	tariffGroupCodes := map[int64]*string{}
-	priceCodesByTerm := map[int64]tuition.TermPriceCodes{}
+	var tariffGroupCodes map[int64]*string
+	var priceCodesByTerm map[int64]tuition.TermPriceCodes
 	{
 		termIDs := make([]int64, 0, len(statements))
 		for _, st := range statements {

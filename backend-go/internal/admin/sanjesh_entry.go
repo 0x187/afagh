@@ -257,47 +257,6 @@ func sanjeshParseBirthDate(raw string) *string {
 	return &v
 }
 
-var sanjeshMultiYearSplit = regexp.MustCompile(`[,،;|/]+`)
-
-// sanjeshParseMultiYear port of parseMultiYear ("1404,0000,0000" → 1404).
-func sanjeshParseMultiYear(raw string) *int {
-	if sanjeshIsAbsent(raw) {
-		return nil
-	}
-	for _, p := range sanjeshMultiYearSplit.Split(sanjeshNormalizeDigits(raw), -1) {
-		d := sanjeshDigitsOnly(p)
-		if len(d) == 4 {
-			n, _ := strconv.Atoi(d)
-			if n >= 1300 && n <= 1500 {
-				return &n
-			}
-		}
-	}
-	return nil
-}
-
-// sanjeshParseRawInt port of parseRawInt.
-func sanjeshParseRawInt(raw string) *int {
-	if sanjeshIsAbsent(raw) {
-		return nil
-	}
-	var b strings.Builder
-	for _, r := range sanjeshNormalizeDigits(raw) {
-		if (r >= '0' && r <= '9') || r == '-' {
-			b.WriteRune(r)
-		}
-	}
-	v := b.String()
-	if v == "" || v == "-" {
-		return nil
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil {
-		return nil
-	}
-	return &n
-}
-
 // sanjeshCleanText port of cleanText.
 func sanjeshCleanText(raw string) *string {
 	v := sanjeshSpaceRun.ReplaceAllString(strings.TrimSpace(raw), " ")

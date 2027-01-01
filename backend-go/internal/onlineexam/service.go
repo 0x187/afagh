@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -135,8 +134,6 @@ func (s *Service) audit(ctx context.Context, userID *int64, action, entityType s
 	auditTx(ctx, tx, userID, action, entityType, entityID, details)
 	_ = tx.Commit(ctx)
 }
-
-func i64p(v int64) *int64 { return &v }
 
 // ── Exam row ──
 
@@ -310,35 +307,6 @@ func assertEditable(e *Exam) error {
 	}
 	return nil
 }
-
-func (s *Service) examOfferingIDs(ctx context.Context, examID int64) []int64 {
-	rows, err := s.Pool.Query(ctx, `select "offeringId" from online_exam_offerings where "examId" = $1 order by "offeringId"`, examID)
-	if err != nil {
-		return nil
-	}
-	defer rows.Close()
-	var out []int64
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
-func settingOr(ctx context.Context, store *settings.Store, key, fallback string) string {
-	if store == nil {
-		return fallback
-	}
-	v, err := store.Get(ctx, key)
-	if err != nil || strings.TrimSpace(v) == "" {
-		return fallback
-	}
-	return v
-}
-
-var errNotFound = fmt.Errorf("پیدا نشد")
 
 func (s *Service) strictSebRequired(ctx context.Context) bool {
 	if s.Settings == nil {

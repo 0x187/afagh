@@ -1409,7 +1409,6 @@ func (s *Service) GetStudentCohortStats(ctx context.Context, user *session.User,
 	if stuUni != nil {
 		conds = append(conds, fmt.Sprintf(`"universityId" = $%d`, idx))
 		args = append(args, *stuUni)
-		idx++
 	}
 	rows, qerr2 := s.DB.Pool.Query(ctx, `select id from students where `+strings.Join(conds, " and ")+` limit `+strconv.Itoa(cohortGPACap), args...)
 	if qerr2 != nil {

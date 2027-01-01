@@ -1058,26 +1058,6 @@ func engineOptions(dyn *BuilderCatalogOptions) map[string][]BuilderOption {
 
 // ─────────────────── saved reports CRUD (actions.ts) ───────────────────
 
-// builderRoles may build/edit saved reports.
-var builderRoles = []string{"ADMIN", "EDU_EXPERT", "FINANCE_EXPERT", "FINANCE"}
-
-// runnerRoles may run saved reports.
-var runnerRoles = []string{
-	"ADMIN", "EDU_EXPERT", "ARCHIVE_EXPERT", "MILITARY_OFFICER",
-	"FINANCE_EXPERT", "FINANCE", "CASHIER",
-}
-
-func hasAnyRole(user *session.User, roles []string) bool {
-	for _, r := range user.Roles {
-		for _, want := range roles {
-			if r == want {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // builderCanSee — visibility check (canSee in actions.ts).
 func builderCanSee(ownerUserID int64, visibility string, allowedRoles []string, user *session.User) bool {
 	if ownerUserID == user.ID {
@@ -1124,40 +1104,40 @@ const builderSavedSelect = `select r.id, r.name, r.description, r."sourceKey", r
 	left join users u on u.id = r."ownerUserId"`
 
 func scanSavedReport(rows pgx.Rows, user *session.User) (*SavedReportRow, bool, error) {
-	for rows.Next() {
-		var r SavedReportRow
-		var configBytes, rolesBytes []byte
-		var createdAt, updatedAt time.Time
-		var desc *string
-		if err := rows.Scan(&r.ID, &r.Name, &desc, &r.SourceKey, &configBytes, &r.Visibility,
-			&rolesBytes, &r.OwnerUserID, &createdAt, &updatedAt, &r.OwnerName); err != nil {
-			return nil, false, err
-		}
-		r.Description = desc
-		r.CreatedAt = createdAt.UTC().Format(time.RFC3339Nano)
-		r.UpdatedAt = updatedAt.UTC().Format(time.RFC3339Nano)
-		r.Config = SavedReportConfig{}
-		if len(configBytes) > 0 {
-			if err := json.Unmarshal(configBytes, &r.Config); err != nil {
-				r.Config = SavedReportConfig{}
-			}
-		}
-		r.AllowedRoles = []string{}
-		if len(rolesBytes) > 0 {
-			_ = json.Unmarshal(rolesBytes, &r.AllowedRoles)
-		}
-		src := builderGetSource(r.SourceKey)
-		if src != nil {
-			r.SourceTitle = src.title
-			r.SourceIcon = src.icon
-		} else {
-			r.SourceTitle = r.SourceKey
-			r.SourceIcon = "📄"
-		}
-		r.IsOwner = user != nil && r.OwnerUserID == user.ID
-		return &r, true, nil
+	if !rows.Next() {
+		return nil, false, nil
 	}
-	return nil, false, nil
+	var r SavedReportRow
+	var configBytes, rolesBytes []byte
+	var createdAt, updatedAt time.Time
+	var desc *string
+	if err := rows.Scan(&r.ID, &r.Name, &desc, &r.SourceKey, &configBytes, &r.Visibility,
+		&rolesBytes, &r.OwnerUserID, &createdAt, &updatedAt, &r.OwnerName); err != nil {
+		return nil, false, err
+	}
+	r.Description = desc
+	r.CreatedAt = createdAt.UTC().Format(time.RFC3339Nano)
+	r.UpdatedAt = updatedAt.UTC().Format(time.RFC3339Nano)
+	r.Config = SavedReportConfig{}
+	if len(configBytes) > 0 {
+		if err := json.Unmarshal(configBytes, &r.Config); err != nil {
+			r.Config = SavedReportConfig{}
+		}
+	}
+	r.AllowedRoles = []string{}
+	if len(rolesBytes) > 0 {
+		_ = json.Unmarshal(rolesBytes, &r.AllowedRoles)
+	}
+	src := builderGetSource(r.SourceKey)
+	if src != nil {
+		r.SourceTitle = src.title
+		r.SourceIcon = src.icon
+	} else {
+		r.SourceTitle = r.SourceKey
+		r.SourceIcon = "📄"
+	}
+	r.IsOwner = user != nil && r.OwnerUserID == user.ID
+	return &r, true, nil
 }
 
 // ListSaved ports listSavedReports — visible saved reports of the caller's university.

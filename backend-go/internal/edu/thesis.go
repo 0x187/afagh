@@ -413,8 +413,6 @@ func isPostgraduateDegree(code string) bool {
 	return false
 }
 
-var thesisAdminRoles = []string{"ADMIN", "DEP_HEAD", "VICE_EDU", "EDU_EXPERT"}
-
 // ThesisBoardData ports loadBoardAction. DEP_HEAD is scoped to own department.
 func (s *Service) ThesisBoardData(ctx context.Context, user *session.User, uniCookie, termCookie string, academicYearIn int) (*ThesisBoard, error) {
 	uniID, err := s.UniversityID(ctx, user, uniCookie)

@@ -45,29 +45,6 @@ func (a *EduExpertAPI) Register(r gin.IRouter) {
 	r.POST("/admin/edu-expert-assign/term/clear", a.eduExpertClearTerm)
 }
 
-// requireRoles — pattern from student_cards.go.
-func (a *EduExpertAPI) requireRoles(c *gin.Context, roles []string) *session.User {
-	token := session.ReadToken(parseCookies(c.Request))
-	if token == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "error": "ابتدا وارد شوید."})
-		return nil
-	}
-	user, _ := a.Store.Get(c.Request.Context(), token, false)
-	if user == nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"ok": false, "error": "ابتدا وارد شوید."})
-		return nil
-	}
-	for _, r := range user.Roles {
-		for _, want := range roles {
-			if r == want {
-				return user
-			}
-		}
-	}
-	c.JSON(http.StatusForbidden, gin.H{"ok": false, "error": "دسترسی غیرمجاز"})
-	return nil
-}
-
 func (a *EduExpertAPI) uniCookie(c *gin.Context) string {
 	if v, err := c.Cookie(scope.UniversityCookie); err == nil {
 		return v

@@ -15,7 +15,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"backend-go/internal/cron"
 	"backend-go/internal/onlineexam"
 	"backend-go/internal/ratelimit"
 	"backend-go/internal/scope"
@@ -154,7 +153,7 @@ func (a *OnlineExamAPI) Register(r gin.IRouter) {
 
 	// Cron exam-webcam-purge is registered by CronExtraAPI (cron engine,
 	// scheduler-driven); registering it here too would panic on duplicate
-	// routes. The service-level purge below remains for reuse/tests.
+	// routes.
 
 	_ = allowed
 }
@@ -1386,37 +1385,6 @@ func (a *OnlineExamAPI) examFile(c *gin.Context) {
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cache-Control", "no-store")
 	c.Data(http.StatusOK, f.ContentType, f.Data)
-}
-
-// ── Webcam purge cron ──
-
-func (a *OnlineExamAPI) webcamPurgeStatus(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"ok": true, "hint": "اجرای واقعی پاکسازی فقط با POST انجام می‌شود."})
-}
-
-func (a *OnlineExamAPI) webcamPurge(c *gin.Context) {
-	ctx := c.Request.Context()
-	if a.Limiter != nil {
-		allowed, _, err := a.Limiter.Allow(ctx, "cron:exam-webcam-purge:"+OpsClientIP(c), 20, 60)
-		if err == nil && !allowed {
-			c.JSON(http.StatusTooManyRequests, gin.H{"ok": false, "error": "تعداد درخواست‌ها بیش از حد مجاز است."})
-			return
-		}
-	}
-	expected := ""
-	if a.Settings != nil {
-		expected, _ = a.Settings.Get(ctx, "EXAM_WEBCAM_CRON_SECRET")
-	}
-	if expected == "" || !cron.SecretMatches(c.GetHeader("x-cron-secret"), expected) {
-		c.JSON(http.StatusForbidden, gin.H{"ok": false, "error": "دسترسی غیرمجاز"})
-		return
-	}
-	scanned, removed, failed, err := a.Svc.PurgeExpiredWebcamShots(ctx, 200)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"ok": false, "error": "پاکسازی تصاویر وب‌کم ناموفق بود."})
-		return
-	}
-	examOK(c, gin.H{"scanned": scanned, "removed": removed, "failed": failed})
 }
 
 func (a *OnlineExamAPI) applyGradeSyncs(c *gin.Context) {

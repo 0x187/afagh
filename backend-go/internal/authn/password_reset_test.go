@@ -27,7 +27,9 @@ func TestNormalizeMobileAndHashResetOTP(t *testing.T) {
 	if HashResetOTP(7, "123456") == HashResetOTP(8, "123456") {
 		t.Fatal("otp hash must bind user id")
 	}
-	if HashResetOTP(7, "123456") != HashResetOTP(7, "123456") {
+	first := HashResetOTP(7, "123456")
+	second := HashResetOTP(7, "123456")
+	if first != second {
 		t.Fatal("otp hash must be deterministic")
 	}
 }

@@ -181,10 +181,3 @@ func strPtr(s string) *string {
 	v := strings.TrimSpace(s)
 	return &v
 }
-
-func intPtrOrNil(v int64) *int64 {
-	if v <= 0 {
-		return nil
-	}
-	return &v
-}
