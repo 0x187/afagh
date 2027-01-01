@@ -222,6 +222,7 @@ var rlsTables = []string{
 	"online_exam_grade_syncs",
 	"online_exam_result_publications",
 	"question_bank_items",
+	"question_banks",
 	"online_exam_defs",
 	"online_exam_questions",
 	"online_exam_pool_rules",

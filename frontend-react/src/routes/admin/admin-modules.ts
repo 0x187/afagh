@@ -1219,7 +1219,7 @@ export const ADMIN_MODULES: AdminModule[] = [
     "title": "بانک سؤال",
     "desc": "سؤال‌های آزمون‌های آنلاین و واردسازی گروهی",
     "group": "exam",
-    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU"],
+    "roles": ["ADMIN", "EDU_EXPERT", "VICE_EDU", "PROFESSOR"],
     "permissions": [],
     "accent": "from-emerald-900 to-emerald-950 border-emerald-700/50",
     "iconBg": "bg-emerald-700/80 border-emerald-500/50",

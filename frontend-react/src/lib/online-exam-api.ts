@@ -23,6 +23,12 @@ export type OfferingOption = {
   groupNumber: number; mergeKey: string | null;
 };
 
+// کلید مشترک «ادغام واقعی»؟ (SOLO یعنی عمداً جدا شده → نشان نمی‌خواهد)
+export function isMergedOfferingKey(mergeKey: string | null | undefined): boolean {
+  const k = String(mergeKey ?? '').trim();
+  return k !== '' && !k.startsWith('SOLO-');
+}
+
 export type ExamSection = {
   id: number; examId: number; title: string; order: number;
   timeLimitMinutes: number | null; instructions?: string | null;
@@ -48,8 +54,15 @@ export type ExamDetail = {
 
 export type BankOptionView = { label: string; body: string; isCorrect: boolean; matchKey: string | null };
 
+export type QuestionBank = {
+  id: number; name: string; courseId: number | null;
+  courseTitle: string | null; courseCode: string | null;
+  description: string | null; isActive: number; questionCount: number;
+};
+
 export type BankQuestion = {
   id: number; universityId: number | null; courseId: number | null; courseTitle?: string;
+  bankId: number | null; bankName?: string;
   type: string; stem: string; difficulty: number | null; topicTags: string | null;
   defaultScore: number; negativeScore: number; answerKey?: unknown;
   mediaJson?: { key: string; name?: string }[];
@@ -60,7 +73,8 @@ export type BankQuestion = {
 export type CourseOption = { id: number; code: string; title: string };
 
 export type BankQuestionInput = {
-  id?: number | null; courseId?: number | null; type: string; stem: string;
+  id?: number | null; courseId?: number | null; bankId?: number | null;
+  type: string; stem: string;
   score: number; negativeScore: number; difficulty?: number | null;
   topicTags?: string | null; explanation?: string | null; status?: string;
   options: { body: string; isCorrect: boolean; matchKey?: string | null }[];
@@ -389,14 +403,22 @@ export const webcamShots = (examId: number, attemptId: number) =>
   unwrap(apiGet<Envelope<{ shots: WebcamShot[] }>>(`/admin/online-exams/${examId}/monitor/webcam?attemptId=${attemptId}`));
 
 // ── Question bank ──
-export const listBank = (q: string, type: string, status: string, courseId: number | null) => {
+export const listBank = (q: string, type: string, status: string, courseId: number | null, bank: string = '') => {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (type) params.set('type', type);
   if (status) params.set('status', status);
   if (courseId) params.set('courseId', String(courseId));
-  return unwrap(apiGet<Envelope<{ questions: BankQuestion[]; courses: CourseOption[] }>>(`/admin/question-bank?${params}`));
+  if (bank) params.set('bank', bank);
+  return unwrap(apiGet<Envelope<{ questions: BankQuestion[]; courses: CourseOption[]; banks: QuestionBank[] }>>(`/admin/question-bank?${params}`));
 };
+export type QuestionBankInput = { name: string; courseId?: number | null; description?: string | null };
+export const createQuestionBank = (body: QuestionBankInput) =>
+  unwrap(apiPost<Envelope<{ id: number }>>('/admin/question-banks', body));
+export const updateQuestionBank = (id: number, body: QuestionBankInput) =>
+  unwrap(apiPatch<Envelope<{ saved: boolean }>>(`/admin/question-banks/${id}`, body));
+export const deleteQuestionBank = (id: number) =>
+  unwrap(apiDelete<Envelope<{ deleted: boolean }>>(`/admin/question-banks/${id}`));
 export const saveBankQuestion = (body: BankQuestionInput) =>
   unwrap(apiPost<Envelope<{ id: number }>>('/admin/question-bank', body));
 export const setBankStatus = (id: number, status: string) =>
@@ -417,12 +439,13 @@ export const importBankPreview = (file: File) => {
   form.set('mode', 'preview');
   return uploadForm<{ preview: ImportPreview }>('/admin/question-bank/import', form);
 };
-export const importBankCommit = (file: File, examId: number | null, courseId: number | null, status: string) => {
+export const importBankCommit = (file: File, examId: number | null, courseId: number | null, status: string, bankId: number | null = null) => {
   const form = new FormData();
   form.set('file', file);
   form.set('mode', 'commit');
   if (examId) form.set('examId', String(examId));
   if (courseId) form.set('courseId', String(courseId));
+  if (bankId) form.set('bankId', String(bankId));
   if (status) form.set('status', status);
   return uploadForm<{ inserted: number; duplicateInFile: number; duplicateInDb: number; addedToExam: number; unresolved: { line: number; message: string }[] }>(
     '/admin/question-bank/import', form);

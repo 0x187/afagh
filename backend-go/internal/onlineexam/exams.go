@@ -697,6 +697,11 @@ func (s *Service) CreateExamQuestion(ctx context.Context, user *session.User, ex
 	var courseID *int64
 	_ = s.Pool.QueryRow(ctx, `select "courseId" from course_offerings where id=$1`, e.OfferingID).Scan(&courseID)
 	uni := s.resolveExamUniversityID(ctx, e)
+	// بانک اختیاری: فقط بانک فعالِ خود استاد قابل اتصال است؛ درس سؤال در
+	// این مسیر درس ارائه‌ی آزمون می‌ماند.
+	if _, err := s.assertBank(ctx, in.BankID, ownerStaffID, uni); err != nil {
+		return 0, err
+	}
 	var difficulty *int
 	if in.Difficulty != nil && *in.Difficulty >= 1 && *in.Difficulty <= 5 {
 		d := int(math.Round(*in.Difficulty))
@@ -708,7 +713,7 @@ func (s *Service) CreateExamQuestion(ctx context.Context, user *session.User, ex
 	}
 	defer tx.Rollback(ctx)
 	id, err := insertBankItem(ctx, tx, bankInsert{
-		UniversityID: uni, CourseID: courseID, OwnerStaffID: ownerStaffID,
+		UniversityID: uni, CourseID: courseID, BankID: in.BankID, OwnerStaffID: ownerStaffID,
 		Normalized: normalized, Stem: strings.TrimSpace(in.Stem), Difficulty: difficulty,
 		TopicTags: trimPtr(in.TopicTags), Score: in.Score,
 		NegativeScore: math.Max(0, in.NegativeScore), Explanation: trimPtr(in.Explanation),

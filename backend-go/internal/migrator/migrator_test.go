@@ -10,15 +10,15 @@ func TestJournalCompleteAndMonotonic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 205 {
-		t.Fatalf("expected 205 migrations, got %d", len(files))
+	if len(files) != 206 {
+		t.Fatalf("expected 206 migrations, got %d", len(files))
 	}
 	for i := 1; i < len(files); i++ {
 		if files[i].When <= files[i-1].When {
 			t.Fatalf("journal when not increasing at %s", files[i].Tag)
 		}
 	}
-	if files[0].Tag != "0000_natural_mandroid" || files[len(files)-1].Tag != "0198_offering_cohort_merge" {
+	if files[0].Tag != "0000_natural_mandroid" || files[len(files)-1].Tag != "0199_question_banks" {
 		t.Fatalf("unexpected first/last: %s … %s", files[0].Tag, files[len(files)-1].Tag)
 	}
 	for _, f := range files {

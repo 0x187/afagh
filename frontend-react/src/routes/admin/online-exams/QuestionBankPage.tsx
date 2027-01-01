@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits } from '@/lib/fa';
 import {
-  BANK_STATUS_FA, QUESTION_TYPE_FA, deleteBankQuestion, importBankCommit,
-  importBankPreview, listBank, saveBankQuestion, setBankStatus,
-  type BankQuestion, type BankQuestionInput, type ImportPreview,
+  BANK_STATUS_FA, QUESTION_TYPE_FA, createQuestionBank, deleteBankQuestion,
+  deleteQuestionBank, importBankCommit, importBankPreview, listBank,
+  saveBankQuestion, setBankStatus, updateQuestionBank,
+  type BankQuestion, type BankQuestionInput, type ImportPreview, type QuestionBank,
 } from '@/lib/online-exam-api';
 import { questionMediaUrl, type QuestionMediaItem } from '@/lib/question-media-api';
 import { QuestionMediaField } from './QuestionMediaField';
@@ -20,7 +21,7 @@ const selectCls = 'h-9 w-full rounded-md border border-input bg-background px-2 
 const CREATABLE = ['MCQ_SINGLE', 'MCQ_MULTI', 'TRUE_FALSE', 'SHORT_ANSWER', 'NUMERICAL', 'MATCHING', 'ORDERING', 'ESSAY', 'DESCRIPTION'];
 
 type FormState = {
-  id: number | null; type: string; stem: string; courseId: string;
+  id: number | null; type: string; stem: string; courseId: string; bankId: string;
   score: string; negativeScore: string; difficulty: string; topicTags: string;
   explanation: string; status: string;
   options: { body: string; isCorrect: boolean; matchKey: string }[];
@@ -29,7 +30,7 @@ type FormState = {
 };
 
 const emptyForm: FormState = {
-  id: null, type: 'MCQ_SINGLE', stem: '', courseId: '', score: '1',
+  id: null, type: 'MCQ_SINGLE', stem: '', courseId: '', bankId: '', score: '1',
   negativeScore: '0', difficulty: '', topicTags: '', explanation: '', status: 'DRAFT',
   options: [
     { body: '', isCorrect: true, matchKey: '' },
@@ -46,6 +47,7 @@ function formFromQuestion(q: BankQuestion): FormState {
   return {
     id: q.id, type: q.type, stem: q.stem,
     courseId: q.courseId ? String(q.courseId) : '',
+    bankId: q.bankId ? String(q.bankId) : '',
     score: String(q.defaultScore), negativeScore: String(q.negativeScore),
     difficulty: q.difficulty ? String(q.difficulty) : '',
     topicTags: q.topicTags ?? '', explanation: q.explanation ?? '', status: q.status,
@@ -65,17 +67,21 @@ export function QuestionBankPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [bankFilter, setBankFilter] = useState('');
+  const [bankForm, setBankForm] = useState<{ id: number | null; name: string; courseId: string; description: string } | null>(null);
+  const [importBankId, setImportBankId] = useState('');
   const [form, setForm] = useState<FormState>(emptyForm);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const q = useQuery({
-    queryKey: ['question-bank', search, typeFilter, statusFilter],
-    queryFn: () => listBank(search, typeFilter, statusFilter, null),
+    queryKey: ['question-bank', search, typeFilter, statusFilter, bankFilter],
+    queryFn: () => listBank(search, typeFilter, statusFilter, null, bankFilter),
   });
   const questions = q.data?.questions ?? [];
   const courses = q.data?.courses ?? [];
+  const banks = q.data?.banks ?? [];
 
   const refresh = () => void qc.invalidateQueries({ queryKey: ['question-bank'] });
 
@@ -86,6 +92,7 @@ export function QuestionBankPage() {
       const body: BankQuestionInput = {
         id: form.id, type: form.type, stem: form.stem,
         courseId: form.courseId ? Number(form.courseId) : null,
+        bankId: form.bankId ? Number(form.bankId) : null,
         score: Number(form.score) || 0,
         negativeScore: Number(form.negativeScore) || 0,
         difficulty: form.difficulty ? Number(form.difficulty) : null,
@@ -131,7 +138,7 @@ export function QuestionBankPage() {
         setPreview(r.preview);
         setImportFile(file);
       } else {
-        const r = await importBankCommit(file, null, null, '');
+        const r = await importBankCommit(file, null, null, '', importBankId ? Number(importBankId) : null);
         setPreview(null);
         setImportFile(null);
         setMsg(`وارد شد: ${faDigits(r.inserted)} سؤال (تکراری در فایل: ${faDigits(r.duplicateInFile)}، در بانک: ${faDigits(r.duplicateInDb)})`);
@@ -142,6 +149,48 @@ export function QuestionBankPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const doSaveBank = async () => {
+    if (!bankForm) return;
+    setMsg(null);
+    setBusy(true);
+    try {
+      const body = {
+        name: bankForm.name,
+        courseId: bankForm.courseId ? Number(bankForm.courseId) : null,
+        description: bankForm.description || null,
+      };
+      if (bankForm.id) await updateQuestionBank(bankForm.id, body);
+      else await createQuestionBank(body);
+      setBankForm(null);
+      setMsg('بانک سؤال ذخیره شد ✅');
+      refresh();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doDeleteBank = async (b: QuestionBank) => {
+    if (!window.confirm(`بانک «${b.name}» حذف شود؟ سؤال‌های داخل آن حذف نمی‌شوند و فقط بدون بانک می‌مانند.`)) return;
+    setBusy(true);
+    try {
+      await deleteQuestionBank(b.id);
+      if (bankFilter === String(b.id)) setBankFilter('');
+      setMsg('بانک سؤال حذف شد.');
+      refresh();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onBankChange = (bankId: string) => {
+    const b = banks.find((x) => String(x.id) === bankId);
+    setForm({ ...form, bankId, courseId: b?.courseId ? String(b.courseId) : form.courseId });
   };
 
   const needsOptions = ['MCQ_SINGLE', 'MCQ_MULTI', 'MATCHING', 'ORDERING'].includes(form.type);
@@ -160,6 +209,83 @@ export function QuestionBankPage() {
 
       <Card>
         <CardContent className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-black">بانک‌های سؤال</h2>
+              <p className="text-[11px] text-muted-foreground">برای هر درس خاص یک یا چند بانک بسازید و سؤال‌ها را داخل آن نگه دارید.</p>
+            </div>
+            <Button variant="outline" size="sm" disabled={busy}
+              onClick={() => setBankForm({ id: null, name: '', courseId: '', description: '' })}>
+              + بانک جدید برای درس
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant={bankFilter === '' ? 'default' : 'outline'} size="sm" onClick={() => setBankFilter('')}>
+              همهٔ سؤال‌ها
+            </Button>
+            <Button variant={bankFilter === 'none' ? 'default' : 'outline'} size="sm" onClick={() => setBankFilter('none')}>
+              بدون بانک
+            </Button>
+            {banks.map((b) => (
+              <Button key={b.id} variant={bankFilter === String(b.id) ? 'default' : 'outline'} size="sm"
+                onClick={() => setBankFilter(String(b.id))}>
+                {b.name}{b.courseTitle ? ` · ${b.courseTitle}` : ''} ({faDigits(b.questionCount)})
+              </Button>
+            ))}
+          </div>
+          {banks.length === 0 && (
+            <p className="text-xs text-muted-foreground">
+              هنوز بانکی نساخته‌اید. با دکمهٔ «بانک جدید برای درس» یک بانک برای درس خاص بسازید (مثلاً «بانک میان‌ترم ریاضی ۱»).
+            </p>
+          )}
+          {banks.map((b) => (
+            <div key={b.id} className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-xs">
+              <span className="font-black">{b.name}</span>
+              <span className="text-muted-foreground">
+                {b.courseTitle ? `${b.courseTitle}${b.courseCode ? ` (${b.courseCode})` : ''}` : 'بانک عمومی (بدون درس)'}
+                {' · '}{faDigits(b.questionCount)} سؤال
+                {b.description ? ` · ${b.description}` : ''}
+              </span>
+              <span className="ms-auto flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setBankFilter(String(b.id))}>نمایش سؤال‌ها</Button>
+                <Button variant="outline" size="sm" disabled={busy}
+                  onClick={() => setBankForm({
+                    id: b.id, name: b.name,
+                    courseId: b.courseId ? String(b.courseId) : '',
+                    description: b.description ?? '',
+                  })}>
+                  ویرایش
+                </Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => void doDeleteBank(b)}>حذف بانک</Button>
+              </span>
+            </div>
+          ))}
+          {bankForm && (
+            <div className="grid gap-3 rounded-md bg-muted/50 p-3 md:grid-cols-3">
+              <Input placeholder="نام بانک (مثلاً بانک میان‌ترم ریاضی ۱)" value={bankForm.name}
+                onChange={(e) => setBankForm({ ...bankForm, name: e.target.value })} />
+              <select className={selectCls} value={bankForm.courseId}
+                onChange={(e) => setBankForm({ ...bankForm, courseId: e.target.value })}>
+                <option value="">بدون درس مشخص (عمومی)</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>{c.title}{c.code ? ` (${c.code})` : ''}</option>
+                ))}
+              </select>
+              <Input placeholder="توضیح (اختیاری)" value={bankForm.description}
+                onChange={(e) => setBankForm({ ...bankForm, description: e.target.value })} />
+              <div className="flex gap-2">
+                <Button size="sm" disabled={busy} onClick={() => void doSaveBank()}>
+                  {bankForm.id ? 'ذخیرهٔ بانک' : 'ساخت بانک'}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setBankForm(null)}>انصراف</Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-3 p-4">
           <h2 className="text-sm font-black">{form.id ? 'ویرایش سؤال' : 'سؤال جدید'}</h2>
           <div className="grid gap-3 md:grid-cols-4">
             <select className={selectCls} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
@@ -171,6 +297,12 @@ export function QuestionBankPage() {
               <option value="">بدون درس مشخص</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>{c.title}{c.code ? ` (${c.code})` : ''}</option>
+              ))}
+            </select>
+            <select className={selectCls} value={form.bankId} onChange={(e) => onBankChange(e.target.value)}>
+              <option value="">بدون بانک</option>
+              {banks.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}{b.courseTitle ? ` · ${b.courseTitle}` : ''}</option>
               ))}
             </select>
             <Input placeholder="بارم" inputMode="decimal" value={form.score}
@@ -265,6 +397,13 @@ export function QuestionBankPage() {
             فایل XML خروجی Moodle هم مستقیم پذیرفته می‌شود؛ پیش‌نمایش خطای هر سطر را نشان می‌دهد و تا رفع خطا چیزی ثبت نمی‌شود.
           </p>
           <div className="flex flex-wrap items-center gap-2">
+            <select className={`${selectCls} max-w-64`} value={importBankId}
+              onChange={(e) => setImportBankId(e.target.value)}>
+              <option value="">واردسازی بدون بانک</option>
+              {banks.map((b) => (
+                <option key={b.id} value={b.id}>داخل بانک: {b.name}{b.courseTitle ? ` · ${b.courseTitle}` : ''}</option>
+              ))}
+            </select>
             <input ref={fileRef} type="file" accept=".xlsx,.csv,.xml" className="text-sm"
               onChange={(e) => { setImportFile(e.target.files?.[0] ?? null); setPreview(null); }} />
             <Button variant="outline" disabled={busy} onClick={() => void doImport(false)}>پیش‌نمایش</Button>
@@ -309,8 +448,15 @@ export function QuestionBankPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-4">
         <Input placeholder="جست‌وجو…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className={selectCls} value={bankFilter} onChange={(e) => setBankFilter(e.target.value)}>
+          <option value="">همهٔ بانک‌ها</option>
+          <option value="none">بدون بانک</option>
+          {banks.map((b) => (
+            <option key={b.id} value={b.id}>{b.name}</option>
+          ))}
+        </select>
         <select className={selectCls} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
           <option value="">همهٔ نوع‌ها</option>
           {Object.entries(QUESTION_TYPE_FA).map(([k, v]) => (
@@ -340,6 +486,7 @@ export function QuestionBankPage() {
                   </span>
                   <span className="rounded-full bg-muted px-2 py-0.5 font-bold">{BANK_STATUS_FA[item.status] ?? item.status}</span>
                   {item.courseTitle && <span className="text-muted-foreground">{item.courseTitle}</span>}
+                  {item.bankName && <span className="rounded-full bg-sky-100 px-2 py-0.5 font-bold text-sky-900">🗂️ {item.bankName}</span>}
                   <span className="text-muted-foreground">
                     بارم {faDigits(item.defaultScore)} · استفاده {faDigits(item.usageCount)} · نسخه {faDigits(item.version)}
                   </span>

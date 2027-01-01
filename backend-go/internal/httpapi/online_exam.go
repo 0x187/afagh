@@ -112,6 +112,9 @@ func (a *OnlineExamAPI) Register(r gin.IRouter) {
 	// ── Admin: question bank ──
 	r.GET("/admin/question-bank", a.listBank)
 	r.POST("/admin/question-bank", a.saveBank)
+	r.POST("/admin/question-banks", a.createBank)
+	r.PATCH("/admin/question-banks/:id", a.updateBank)
+	r.DELETE("/admin/question-banks/:id", a.deleteQuestionBank)
 	r.POST("/admin/question-bank/import", a.importBank)
 	r.GET("/admin/question-bank/template", a.bankTemplate)
 	r.POST("/admin/question-bank/:id/status", a.bankStatus)
@@ -656,25 +659,29 @@ func (a *OnlineExamAPI) webcamShots(c *gin.Context) {
 // ── Question bank handlers ──
 
 func (a *OnlineExamAPI) listBank(c *gin.Context) {
-	user := a.requireRoles(c, onlineexam.PrivilegedRoles)
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
 	if user == nil {
 		return
 	}
-	var courseID *int64
+	var courseID, bankID *int64
 	if v, err := strconv.ParseInt(c.Query("courseId"), 10, 64); err == nil && v > 0 {
 		courseID = &v
 	}
-	questions, courses, err := a.Svc.ListBankQuestions(c.Request.Context(), user, a.uniCookie(c),
-		c.Query("q"), c.Query("type"), c.Query("status"), courseID)
+	noBank := c.Query("bank") == "none"
+	if v, err := strconv.ParseInt(c.Query("bank"), 10, 64); err == nil && v > 0 {
+		bankID = &v
+	}
+	questions, courses, banks, err := a.Svc.ListBankQuestions(c.Request.Context(), user, a.uniCookie(c),
+		c.Query("q"), c.Query("type"), c.Query("status"), courseID, bankID, noBank)
 	if err != nil {
 		examFail(c, err)
 		return
 	}
-	examOK(c, gin.H{"questions": questions, "courses": courses})
+	examOK(c, gin.H{"questions": questions, "courses": courses, "banks": banks})
 }
 
 func (a *OnlineExamAPI) saveBank(c *gin.Context) {
-	user := a.requireRoles(c, onlineexam.PrivilegedRoles)
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
 	if user == nil {
 		return
 	}
@@ -692,7 +699,7 @@ func (a *OnlineExamAPI) saveBank(c *gin.Context) {
 }
 
 func (a *OnlineExamAPI) bankStatus(c *gin.Context) {
-	user := a.requireRoles(c, onlineexam.PrivilegedRoles)
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
 	if user == nil {
 		return
 	}
@@ -711,7 +718,7 @@ func (a *OnlineExamAPI) bankStatus(c *gin.Context) {
 }
 
 func (a *OnlineExamAPI) deleteBank(c *gin.Context) {
-	user := a.requireRoles(c, onlineexam.PrivilegedRoles)
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
 	if user == nil {
 		return
 	}
@@ -722,8 +729,55 @@ func (a *OnlineExamAPI) deleteBank(c *gin.Context) {
 	examOK(c, gin.H{"deleted": true})
 }
 
+func (a *OnlineExamAPI) createBank(c *gin.Context) {
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
+	if user == nil {
+		return
+	}
+	var in onlineexam.QuestionBankInput
+	if c.ShouldBindJSON(&in) != nil {
+		examFail(c, fmt.Errorf("ورودی نامعتبر است."))
+		return
+	}
+	id, err := a.Svc.CreateBank(c.Request.Context(), user, a.uniCookie(c), in)
+	if err != nil {
+		examFail(c, err)
+		return
+	}
+	examOK(c, gin.H{"id": id})
+}
+
+func (a *OnlineExamAPI) updateBank(c *gin.Context) {
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
+	if user == nil {
+		return
+	}
+	var in onlineexam.QuestionBankInput
+	if c.ShouldBindJSON(&in) != nil {
+		examFail(c, fmt.Errorf("ورودی نامعتبر است."))
+		return
+	}
+	if err := a.Svc.UpdateBank(c.Request.Context(), user, a.uniCookie(c), paramID(c, "id"), in); err != nil {
+		examFail(c, err)
+		return
+	}
+	examOK(c, gin.H{"saved": true})
+}
+
+func (a *OnlineExamAPI) deleteQuestionBank(c *gin.Context) {
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
+	if user == nil {
+		return
+	}
+	if err := a.Svc.DeleteBank(c.Request.Context(), user, a.uniCookie(c), paramID(c, "id")); err != nil {
+		examFail(c, err)
+		return
+	}
+	examOK(c, gin.H{"deleted": true})
+}
+
 func (a *OnlineExamAPI) bankTemplate(c *gin.Context) {
-	user := a.requireRoles(c, onlineexam.PrivilegedRoles)
+	user := a.requireRoles(c, onlineexam.AllowedRoles)
 	if user == nil {
 		return
 	}
@@ -787,15 +841,18 @@ func (a *OnlineExamAPI) importBank(c *gin.Context) {
 		examOK(c, gin.H{"preview": parsed})
 		return
 	}
-	var examID, courseID *int64
+	var examID, courseID, bankID *int64
 	if v, err := strconv.ParseInt(c.PostForm("examId"), 10, 64); err == nil && v > 0 {
 		examID = &v
 	}
 	if v, err := strconv.ParseInt(c.PostForm("courseId"), 10, 64); err == nil && v > 0 {
 		courseID = &v
 	}
+	if v, err := strconv.ParseInt(c.PostForm("bankId"), 10, 64); err == nil && v > 0 {
+		bankID = &v
+	}
 	res, err := a.Svc.ImportQuestions(c.Request.Context(), user, a.uniCookie(c),
-		examID, courseID, c.PostForm("status"), parsed)
+		examID, courseID, bankID, c.PostForm("status"), parsed)
 	if err != nil {
 		examFail(c, err)
 		return

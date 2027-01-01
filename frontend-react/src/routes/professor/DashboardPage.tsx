@@ -66,7 +66,7 @@ function OnlineExamDashboardCard() {
   });
   if (!data?.dashboardShow) return null;
   return (
-    <Link to="/admin/online-exams"
+    <Link to="/professor/online-exams"
       className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-md dark:border-indigo-900 dark:bg-indigo-950">
       <span className="text-2xl">🧪</span>
       <span className="min-w-0 flex-1">

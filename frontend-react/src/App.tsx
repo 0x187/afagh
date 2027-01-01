@@ -72,6 +72,7 @@ const ProfessorEvaluationPage = lazyNamed(() => import('@/routes/professor/Evalu
 const ProfessorPerformancePage = lazyNamed(() => import('@/routes/professor/PerformancePage'), 'ProfessorPerformancePage');
 const ProfessorLessonPlanPage = lazyNamed(() => import('@/routes/professor/LessonPlanPage'), 'ProfessorLessonPlanPage');
 const ProfessorPayrollPage = lazyNamed(() => import('@/routes/professor/PayrollPage'), 'ProfessorPayrollPage');
+const ProfessorOnlineExamsHubPage = lazyNamed(() => import('@/routes/professor/OnlineExamsHubPage'), 'ProfessorOnlineExamsHubPage');
 // Wave A gaps: professor/student virtual classes + recordings
 const ProfessorVirtualClassesPage = lazyNamed(() => import('@/routes/professor/VirtualClassesPage'), 'ProfessorVirtualClassesPage');
 const ProfessorVirtualRecordingsPage = lazyNamed(() => import('@/routes/professor/VirtualRecordingsPage'), 'ProfessorVirtualRecordingsPage');
@@ -335,6 +336,7 @@ export function App() {
           <Route path="professor/evaluation" element={<ProfessorEvaluationPage />} />
           <Route path="professor/performance" element={<ProfessorPerformancePage />} />
           <Route path="professor/payroll" element={<ProfessorPayrollPage />} />
+          <Route path="professor/online-exams" element={<ProfessorOnlineExamsHubPage />} />
           {/* Wave A gaps: professor virtual classes */}
           <Route path="professor/virtual-classes" element={<ProfessorVirtualClassesPage />} />
           <Route path="professor/virtual-classes/recordings" element={<ProfessorVirtualRecordingsPage />} />

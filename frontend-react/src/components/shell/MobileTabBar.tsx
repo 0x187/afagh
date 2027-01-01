@@ -82,6 +82,7 @@ const PROFESSOR_MENU: Tab[] = [
   { to: '/professor/broadcast', label: 'پیام به کلاس', icon: Megaphone },
   { to: '/professor/documents', label: 'اسناد و امضا', icon: FolderOpen },
   { to: '/professor/payroll', label: 'فیش حقوق', icon: Landmark },
+  { to: '/professor/online-exams', label: 'آزمون آنلاین', icon: ClipboardCheck },
 ];
 
 const ADMIN_TABS: Tab[] = [

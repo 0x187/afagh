@@ -350,6 +350,7 @@ type BankOptionInput struct {
 type BankQuestionInput struct {
 	ID            *int64            `json:"id"`
 	CourseID      *int64            `json:"courseId"`
+	BankID        *int64            `json:"bankId"`
 	Type          string            `json:"type"`
 	Stem          string            `json:"stem"`
 	Score         float64           `json:"score"`

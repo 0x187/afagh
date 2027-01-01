@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,13 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { faDigits } from '@/lib/fa';
 import {
-  EXAM_STATUS_FA, EXAM_TYPE_FA, LOCKDOWN_FA, createExam, faDateTime, listExams,
+  EXAM_STATUS_FA, EXAM_TYPE_FA, LOCKDOWN_FA, createExam, faDateTime, isMergedOfferingKey, listExams,
 } from '@/lib/online-exam-api';
 
 // ═══ آزمون‌های آنلاین — port of admin/online-exams (list + create) ═══
 
 const selectCls =
   'h-9 w-full rounded-md border border-input bg-background px-2 text-sm';
+
 
 export function OnlineExamsListPage() {
   const qc = useQueryClient();
@@ -25,6 +26,13 @@ export function OnlineExamsListPage() {
   const [title, setTitle] = useState('');
   const [examType, setExamType] = useState('QUIZ');
   const [filter, setFilter] = useState('');
+
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const el = document.getElementById(hash.slice(1));
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [hash]);
 
   const q = useQuery({ queryKey: ['online-exams'], queryFn: listExams });
   const exams = (q.data?.exams ?? []).filter(
@@ -74,7 +82,7 @@ export function OnlineExamsListPage() {
 
       {msg && <p className="rounded-md bg-rose-50 p-3 text-sm font-bold text-rose-800">{msg}</p>}
 
-      <Card>
+      <Card id="new-exam" className="scroll-mt-24">
         <CardContent className="space-y-3 p-4">
           <h2 className="text-sm font-black">ساخت آزمون جدید</h2>
           <div className="grid gap-3 md:grid-cols-4">
@@ -82,7 +90,7 @@ export function OnlineExamsListPage() {
               <option value="">انتخاب درس…</option>
               {offerings.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {o.title} — گروه {faDigits(o.groupNumber)}{o.code ? ` (${o.code})` : ''}
+                  {isMergedOfferingKey(o.mergeKey) ? '🔗 ' : ''}{o.title} — گروه {faDigits(o.groupNumber)}{o.term ? ` (${o.term})` : o.code ? ` (${o.code})` : ''}
                 </option>
               ))}
             </select>
@@ -97,7 +105,9 @@ export function OnlineExamsListPage() {
         </CardContent>
       </Card>
 
-      <Input placeholder="جست‌وجو در آزمون‌ها…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <div id="exams" className="scroll-mt-24">
+        <Input placeholder="جست‌وجو در آزمون‌ها…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      </div>
 
       {q.isLoading ? (
         <Skeleton className="h-40 w-full" />
@@ -125,7 +135,7 @@ export function OnlineExamsListPage() {
                   {' · '}{faDigits(e.questionCount ?? 0)} سؤال · {faDigits(e.attemptCount ?? 0)} تلاش
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1 text-xs font-bold">
-                  <Link className="text-indigo-700 hover:underline" to={`/admin/online-exams/${e.id}`}>ویرایش و تنظیمات</Link>
+                  <Link className="text-indigo-700 hover:underline" to={`/admin/online-exams/${e.id}`}>سازنده</Link>
                   <Link className="text-indigo-700 hover:underline" to={`/admin/online-exams/${e.id}/monitor`}>نظارت زنده</Link>
                   <Link className="text-indigo-700 hover:underline" to={`/admin/online-exams/${e.id}/grading`}>تصحیح</Link>
                   <Link className="text-indigo-700 hover:underline" to={`/admin/online-exams/${e.id}/report`}>گزارش</Link>

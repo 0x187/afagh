@@ -19,6 +19,8 @@ type BankQuestion struct {
 	UniversityID  *int64              `json:"universityId"`
 	CourseID      *int64              `json:"courseId"`
 	CourseTitle   string              `json:"courseTitle,omitempty"`
+	BankID        *int64              `json:"bankId"`
+	BankName      string              `json:"bankName,omitempty"`
 	OwnerStaffID  *int64              `json:"ownerStaffId,omitempty"`
 	Type          string              `json:"type"`
 	Stem          string              `json:"stem"`
@@ -45,6 +47,7 @@ type BankOptionView struct {
 type bankInsert struct {
 	UniversityID      *int64
 	CourseID          *int64
+	BankID            *int64
 	OwnerStaffID      *int64
 	Normalized        *NormalizedBankQuestion
 	Stem              string
@@ -77,13 +80,13 @@ func insertBankItem(ctx context.Context, tx pgx.Tx, in bankInsert) (int64, error
 	var id int64
 	err := tx.QueryRow(ctx, `
 		insert into question_bank_items
-		  ("universityId","courseId","ownerStaffId",type,stem,"stemFormat",difficulty,"topicTags",
-		   "defaultScore","negativeScore","partialCreditMode","answerKeyJson",explanation,status,"createdByUserId","mediaJson")
-		values ($1,$2,$3,$4,$5,'MARKDOWN',$6,$7,$8,$9,$14,$10::jsonb,$11,$12,$13,$15::jsonb)
+		  ("universityId","courseId","bankId","ownerStaffId",type,stem,"stemFormat",difficulty,"topicTags",
+		   "defaultScore","negativeScore","partialCreditMode","answerKeyJson",explanation,status,"createdByUserID","mediaJson")
+		values ($1,$2,$16,$3,$4,$5,'MARKDOWN',$6,$7,$8,$9,$14,$10::jsonb,$11,$12,$13,$15::jsonb)
 		returning id`,
 		in.UniversityID, in.CourseID, in.OwnerStaffID, in.Normalized.Type, in.Stem,
 		in.Difficulty, in.TopicTags, in.Score, in.NegativeScore, keyJSON,
-		in.Explanation, in.Status, in.CreatedByUserID, partial, mediaJSON).Scan(&id)
+		in.Explanation, in.Status, in.CreatedByUserID, partial, mediaJSON, in.BankID).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -110,8 +113,217 @@ func (s *Service) assertCourse(ctx context.Context, courseID, universityID *int6
 	return nil
 }
 
-// ListBankQuestions — privileged only (page guard), current-university scoped.
-func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, cookie, q, qType, status string, courseID *int64) ([]BankQuestion, []CourseOption, error) {
+// ── Question banks (course-scoped folders; upstream 5fbdcee3) ──
+
+// QuestionBank is one professor-owned bank, optionally tied to a course.
+type QuestionBank struct {
+	ID            int64   `json:"id"`
+	Name          string  `json:"name"`
+	CourseID      *int64  `json:"courseId"`
+	CourseTitle   *string `json:"courseTitle"`
+	CourseCode    *string `json:"courseCode"`
+	Description   *string `json:"description"`
+	IsActive      int     `json:"isActive"`
+	QuestionCount int     `json:"questionCount"`
+}
+
+type QuestionBankInput struct {
+	Name        string  `json:"name"`
+	CourseID    *int64  `json:"courseId"`
+	Description *string `json:"description"`
+}
+
+// ValidateBankName mirrors createBankAction/updateBankAction name rules
+// (trimmed, 2..200 runes — varchar(200) in the schema).
+func ValidateBankName(name string) (string, string) {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) < 2 {
+		return "", "نام بانک سؤال حداقل ۲ نویسه باشد."
+	}
+	if len([]rune(name)) > 200 {
+		return "", "نام بانک سؤال خیلی طولانی است."
+	}
+	return name, ""
+}
+
+// BankCourseOverride: when a question sits in a bank, the bank's course is
+// authoritative (upstream saveQuestionAction: «درس بانک مرجع است»).
+func BankCourseOverride(bankCourseID, inputCourseID *int64, hasBank bool) *int64 {
+	if hasBank {
+		return bankCourseID
+	}
+	return inputCourseID
+}
+
+// assertBank resolves an owned, active bank in university scope and returns
+// its course. A bank owned by another professor is indistinguishable from a
+// missing one (upstream assertBank).
+func (s *Service) assertBank(ctx context.Context, bankID, ownerStaffID, universityID *int64) (*int64, error) {
+	if bankID == nil || *bankID <= 0 {
+		return nil, nil
+	}
+	if ownerStaffID == nil {
+		return nil, errors.New("بانک سؤال انتخاب‌شده پیدا نشد یا متعلق به شما نیست.")
+	}
+	var courseID *int64
+	err := s.Pool.QueryRow(ctx, `select "courseId" from question_banks
+		where id=$1 and "ownerStaffId"=$2 and "isActive"=1
+		  and ($3::int is null or "universityId"=$3 or "universityId" is null)`,
+		*bankID, *ownerStaffID, universityID).Scan(&courseID)
+	if err != nil {
+		return nil, errors.New("بانک سؤال انتخاب‌شده پیدا نشد یا متعلق به شما نیست.")
+	}
+	return courseID, nil
+}
+
+// ListBanks returns the caller's own active banks with question counts
+// (upstream question-bank page bankRows + bankCounts). Callers without a
+// staff profile get an empty list.
+func (s *Service) ListBanks(ctx context.Context, user *session.User, cookie string) ([]QuestionBank, error) {
+	uniID := s.CurrentUniversityID(ctx, user, cookie)
+	staff := s.StaffByUser(ctx, user.ID)
+	if staff == nil {
+		return []QuestionBank{}, nil
+	}
+	rows, err := s.Pool.Query(ctx, `
+		select b.id, b.name, b."courseId", c.title, c.code, b.description, b."isActive",
+		       (select count(*)::int from question_bank_items i
+		         where i."bankId" = b.id and i."ownerStaffId" = $2)
+		  from question_banks b
+		  left join courses c on c.id = b."courseId"
+		 where b."ownerStaffId" = $2 and b."isActive" = 1
+		   and ($1::int is null or b."universityId" = $1 or b."universityId" is null)
+		 order by b."updatedAt" desc, b.id desc`, uniID, staff.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []QuestionBank{}
+	for rows.Next() {
+		var b QuestionBank
+		if rows.Scan(&b.ID, &b.Name, &b.CourseID, &b.CourseTitle, &b.CourseCode,
+			&b.Description, &b.IsActive, &b.QuestionCount) == nil {
+			out = append(out, b)
+		}
+	}
+	return out, rows.Err()
+}
+
+// requireBankOwner mirrors upstream requireProfessorStaff for bank CRUD:
+// only a user with a staff profile owns banks.
+func (s *Service) requireBankOwner(ctx context.Context, user *session.User) (int64, error) {
+	staff := s.StaffByUser(ctx, user.ID)
+	if staff == nil {
+		return 0, errors.New("پروندهٔ استاد پیدا نشد.")
+	}
+	return staff.ID, nil
+}
+
+func (s *Service) CreateBank(ctx context.Context, user *session.User, cookie string, in QuestionBankInput) (int64, error) {
+	ownerID, err := s.requireBankOwner(ctx, user)
+	if err != nil {
+		return 0, err
+	}
+	name, errMsg := ValidateBankName(in.Name)
+	if errMsg != "" {
+		return 0, errors.New(errMsg)
+	}
+	uniID := s.CurrentUniversityID(ctx, user, cookie)
+	if err := s.assertCourse(ctx, in.CourseID, uniID); err != nil {
+		return 0, err
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	var id int64
+	if err := tx.QueryRow(ctx, `insert into question_banks
+		("universityId","courseId","ownerStaffId",name,description,"createdByUserId")
+		values ($1,$2,$3,$4,$5,$6) returning id`,
+		uniID, in.CourseID, ownerID, name, trimPtr(in.Description), user.ID).Scan(&id); err != nil {
+		return 0, err
+	}
+	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_BANK_CREATE", "question_banks", id,
+		map[string]any{"name": name, "courseId": in.CourseID})
+	return id, tx.Commit(ctx)
+}
+
+func (s *Service) UpdateBank(ctx context.Context, user *session.User, cookie string, id int64, in QuestionBankInput) error {
+	ownerID, err := s.requireBankOwner(ctx, user)
+	if err != nil {
+		return err
+	}
+	name, errMsg := ValidateBankName(in.Name)
+	if errMsg != "" {
+		return errors.New(errMsg)
+	}
+	uniID := s.CurrentUniversityID(ctx, user, cookie)
+	if err := s.assertCourse(ctx, in.CourseID, uniID); err != nil {
+		return err
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `update question_banks
+		set name=$3, "courseId"=$4, description=$5, "updatedAt"=now()
+		where id=$1 and "ownerStaffId"=$2
+		  and ($6::int is null or "universityId"=$6 or "universityId" is null)`,
+		id, ownerID, name, in.CourseID, trimPtr(in.Description), uniID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errors.New("بانک سؤال پیدا نشد.")
+	}
+	// هم‌ترازی درس سؤال‌های داخل بانک با درس بانک (upstream updateBankAction)
+	if _, err := tx.Exec(ctx, `update question_bank_items
+		set "courseId"=$2, "updatedAt"=now() where "bankId"=$1`, id, in.CourseID); err != nil {
+		return err
+	}
+	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_BANK_UPDATE", "question_banks", id,
+		map[string]any{"name": name, "courseId": in.CourseID})
+	return tx.Commit(ctx)
+}
+
+func (s *Service) DeleteBank(ctx context.Context, user *session.User, cookie string, id int64) error {
+	ownerID, err := s.requireBankOwner(ctx, user)
+	if err != nil {
+		return err
+	}
+	uniID := s.CurrentUniversityID(ctx, user, cookie)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var exists bool
+	_ = tx.QueryRow(ctx, `select exists(select 1 from question_banks
+		where id=$1 and "ownerStaffId"=$2
+		  and ($3::int is null or "universityId"=$3 or "universityId" is null))`,
+		id, ownerID, uniID).Scan(&exists)
+	if !exists {
+		return errors.New("بانک سؤال پیدا نشد.")
+	}
+	// سؤال‌ها حذف نمی‌شوند؛ فقط ارتباط بانک‌شان جدا می‌شود.
+	if _, err := tx.Exec(ctx, `update question_bank_items
+		set "bankId"=null, "updatedAt"=now() where "bankId"=$1`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `delete from question_banks where id=$1`, id); err != nil {
+		return err
+	}
+	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_BANK_DELETE", "question_banks", id, map[string]any{})
+	return tx.Commit(ctx)
+}
+
+// ListBankQuestions — AllowedRoles (page guard), current-university scoped.
+// Professors see only their own questions; privileged users their own plus
+// ownerless ones (pre-existing Go scoping). bankID/noBank mirror the
+// upstream bank filter (?bank=<id>|none).
+func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, cookie, q, qType, status string, courseID, bankID *int64, noBank bool) ([]BankQuestion, []CourseOption, []QuestionBank, error) {
 	uniID := s.CurrentUniversityID(ctx, user, cookie)
 	var ownerID *int64
 	if staff := s.StaffByUser(ctx, user.ID); staff != nil {
@@ -119,22 +331,26 @@ func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, coo
 	}
 	privileged := IsPrivileged(user)
 	rows, err := s.Pool.Query(ctx, `
-		select b.id, b."universityId", b."courseId", coalesce(c.title,''), b."ownerStaffId",
+		select b.id, b."universityId", b."courseId", coalesce(c.title,''), b."bankId",
+		       coalesce(qb.name,''), b."ownerStaffId",
 		       b.type, b.stem, b.difficulty, b."topicTags", b."defaultScore"::float8,
 		       b."negativeScore"::float8, b."answerKeyJson", b."mediaJson", b.explanation, b.status,
 		       b.version, b."usageCount"
 		  from question_bank_items b
 		  left join courses c on c.id = b."courseId"
+		  left join question_banks qb on qb.id = b."bankId"
 		 where ($1::int is null or b."universityId" = $1 or b."universityId" is null)
 		   and (($6 and (b."ownerStaffId" is null or b."ownerStaffId" = $7)) or (not $6 and b."ownerStaffId" = $7))
 		   and ($2 = '' or b.stem ilike '%' || $2 || '%' or coalesce(b."topicTags",'') ilike '%' || $2 || '%')
 		   and ($3 = '' or b.type = $3)
 		   and ($4 = '' or b.status = $4)
 		   and ($5::int is null or b."courseId" = $5)
+		   and (not $9 or b."bankId" is null)
+		   and ($8::int is null or b."bankId" = $8)
 		 order by b."updatedAt" desc, b.id desc
-		 limit 500`, uniID, strings.TrimSpace(q), qType, status, courseID, privileged, ownerID)
+		 limit 500`, uniID, strings.TrimSpace(q), qType, status, courseID, privileged, ownerID, bankID, noBank)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	defer rows.Close()
 	out := []BankQuestion{}
@@ -142,7 +358,7 @@ func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, coo
 	for rows.Next() {
 		var b BankQuestion
 		var mediaRaw json.RawMessage
-		if rows.Scan(&b.ID, &b.UniversityID, &b.CourseID, &b.CourseTitle, &b.OwnerStaffID,
+		if rows.Scan(&b.ID, &b.UniversityID, &b.CourseID, &b.CourseTitle, &b.BankID, &b.BankName, &b.OwnerStaffID,
 			&b.Type, &b.Stem, &b.Difficulty, &b.TopicTags, &b.DefaultScore,
 			&b.NegativeScore, &b.AnswerKey, &mediaRaw, &b.Explanation, &b.Status,
 			&b.Version, &b.UsageCount) == nil {
@@ -153,7 +369,7 @@ func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, coo
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if len(ids) > 0 {
 		orows, err := s.Pool.Query(ctx, `select "questionId", coalesce(label,''), body, "isCorrect", "matchKey"
@@ -178,7 +394,8 @@ func (s *Service) ListBankQuestions(ctx context.Context, user *session.User, coo
 		}
 	}
 	courses, _ := s.ListCourses(ctx, uniID)
-	return out, courses, nil
+	banks, _ := s.ListBanks(ctx, user, cookie)
+	return out, courses, banks, nil
 }
 
 type CourseOption struct {
@@ -218,7 +435,13 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 	if errMsg != "" {
 		return 0, errors.New(errMsg)
 	}
-	if err := s.assertCourse(ctx, in.CourseID, uniID); err != nil {
+	// بانک اختیاری است؛ اگر باشد مالکیت/فعال‌بودن چک و درس بانک مرجع می‌شود.
+	bankCourseID, err := s.assertBank(ctx, in.BankID, ownerID, uniID)
+	if err != nil {
+		return 0, err
+	}
+	courseID := BankCourseOverride(bankCourseID, in.CourseID, in.BankID != nil && *in.BankID > 0)
+	if err := s.assertCourse(ctx, courseID, uniID); err != nil {
 		return 0, err
 	}
 	var difficulty *int
@@ -263,15 +486,15 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 			keyJSON = string(raw)
 		}
 		if _, err := tx.Exec(ctx, `update question_bank_items set
-			"universityId"=$2, "courseId"=$3, type=$4, stem=$5, "stemFormat"='MARKDOWN',
+			"universityId"=$2, "courseId"=$3, "bankId"=$15, type=$4, stem=$5, "stemFormat"='MARKDOWN',
 			difficulty=$6, "topicTags"=$7, "defaultScore"=$8, "negativeScore"=$9,
 			"partialCreditMode"='PROPORTIONAL', "answerKeyJson"=$10::jsonb, explanation=$11,
 			status=$12, version = version + 1, "updatedAt"=now(),
 			"mediaJson"=case when $13 then $14::jsonb else "mediaJson" end
 			where id=$1`,
-			*in.ID, uniID, in.CourseID, normalized.Type, strings.TrimSpace(in.Stem),
+			*in.ID, uniID, courseID, normalized.Type, strings.TrimSpace(in.Stem),
 			difficulty, trimPtr(in.TopicTags), in.Score, math.Max(0, in.NegativeScore),
-			keyJSON, trimPtr(in.Explanation), status, mediaProvided, mediaJSON); err != nil {
+			keyJSON, trimPtr(in.Explanation), status, mediaProvided, mediaJSON, in.BankID); err != nil {
 			return 0, err
 		}
 		if _, err := tx.Exec(ctx, `delete from question_bank_options where "questionId"=$1`, *in.ID); err != nil {
@@ -285,12 +508,12 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 			}
 		}
 		auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_BANK_UPDATE", "question_bank_items", *in.ID,
-			map[string]any{"type": normalized.Type})
+			map[string]any{"type": normalized.Type, "bankId": in.BankID})
 		return *in.ID, tx.Commit(ctx)
 	}
 
 	id, err := insertBankItem(ctx, tx, bankInsert{
-		UniversityID: uniID, CourseID: in.CourseID, OwnerStaffID: ownerID, Normalized: normalized,
+		UniversityID: uniID, CourseID: courseID, BankID: in.BankID, OwnerStaffID: ownerID, Normalized: normalized,
 		Stem: strings.TrimSpace(in.Stem), Difficulty: difficulty,
 		TopicTags: trimPtr(in.TopicTags), Score: in.Score,
 		NegativeScore: math.Max(0, in.NegativeScore), Explanation: trimPtr(in.Explanation),
@@ -300,7 +523,7 @@ func (s *Service) SaveBankQuestion(ctx context.Context, user *session.User, cook
 		return 0, err
 	}
 	auditTx(ctx, tx, &user.ID, "ONLINE_EXAM_BANK_CREATE", "question_bank_items", id,
-		map[string]any{"type": normalized.Type})
+		map[string]any{"type": normalized.Type, "bankId": in.BankID})
 	return id, tx.Commit(ctx)
 }
 
@@ -372,7 +595,7 @@ type ImportCommitResult struct {
 // ImportQuestions mirrors api/admin/question-bank/import: preview is handled by
 // the caller via ParseQuestionImport; this commits (all-or-nothing on row errors).
 func (s *Service) ImportQuestions(ctx context.Context, user *session.User, cookie string,
-	examID *int64, courseID *int64, statusOverride string, parsed ImportParseResult) (*ImportCommitResult, error) {
+	examID *int64, courseID *int64, bankID *int64, statusOverride string, parsed ImportParseResult) (*ImportCommitResult, error) {
 
 	var exam *Exam
 	var ownerStaffID *int64
@@ -415,6 +638,19 @@ func (s *Service) ImportQuestions(ctx context.Context, user *session.User, cooki
 	var statusPtr *string
 	if statusOverride == "APPROVED" || statusOverride == "DRAFT" {
 		statusPtr = &statusOverride
+	}
+	// بانک اختیاری ایمپورت: مالکیت چک می‌شود و درس بانک (اگر دارد) مرجع
+	// درس پیش‌فرض می‌شود؛ درس صریح هر سطر همچنان برنده است (upstream).
+	if bankID != nil && *bankID > 0 {
+		bankCourseID, err := s.assertBank(ctx, bankID, ownerStaffID, universityID)
+		if err != nil {
+			return nil, errors.New("بانک سؤال انتخاب‌شده پیدا نشد.")
+		}
+		if bankCourseID != nil {
+			courseID = bankCourseID
+		}
+	} else {
+		bankID = nil
 	}
 
 	courses, _ := s.ListCourses(ctx, universityID)
@@ -532,7 +768,7 @@ func (s *Service) ImportQuestions(ctx context.Context, user *session.User, cooki
 			status = *statusPtr
 		}
 		id, err := insertBankItem(ctx, tx, bankInsert{
-			UniversityID: universityID, CourseID: cid, OwnerStaffID: ownerStaffID,
+			UniversityID: universityID, CourseID: cid, BankID: bankID, OwnerStaffID: ownerStaffID,
 			Normalized: normalized, Stem: q.Stem, Difficulty: q.Difficulty,
 			TopicTags: q.TopicTags, Score: q.Score, NegativeScore: q.NegativeScore,
 			Explanation: q.Explanation, Status: status, CreatedByUserID: user.ID,
